@@ -35,7 +35,7 @@ export class RangeLobby{
       <p role="status"></p>
       <button data-range="resume">${key('Esc','B')} Return to bench</button>
     </div>`
-    landscapeReady.then(()=>firingLine(range.el('.firing-line')))
+    landscapeReady.then(()=>firingLine(range.el('.firing-line'),range.scene.high))
     this.name=range.el('.range-name')
     this.name.value=range.settings.callsign||''
     this.input=range.el('.range-code')

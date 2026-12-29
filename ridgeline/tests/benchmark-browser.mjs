@@ -73,6 +73,7 @@ export async function checkBenchmark(html,shots=false){
     assert.equal(await p.evaluate('testGame.bench.mode'),'results')
     await click(p,'bench-copy')
     const r=await p.evaluate('JSON.parse(copied)')
+    assert.equal(r.assetQuality,'high')
     assert.equal(r.durationSeconds,60);assert.equal(r.missionResult.status,'won')
     assert.equal(r.framesAtLeast1s,r.frames)
     assert.match(await p.locator('.bench-report').textContent(),/Longest gap/)

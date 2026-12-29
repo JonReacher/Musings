@@ -17,9 +17,13 @@ globalThis.FileReader??=class {
   async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend()}
 }
 
-const dir='reports/equipment'
+const args=process.argv.slice(2)
+const high=args[0]==='--high'
+if(high)args.shift()
+const dir=high?'reports/equipment-high':'reports/equipment'
 const exporter=new GLTFExporter(),files={},manifest=[],items=[]
 const material=new T.MeshBasicMaterial(),palette=new Map()
+material.userData.highAssets=high
 const text=object=>new TextEncoder().encode(JSON.stringify(object,null,2)+'\n')
 const motion={Magazine:'mag',Slide:'slide',Bolt:'bolt',Cylinder:'cylinder'}
 
@@ -42,6 +46,7 @@ function withMaterials(source,finish){
       m.name='R'+rough+'-M'+metal
       if(painted){
         m.userData.coating=finish
+        if(high)m.userData.highAssets=true
         m.name+='-'+finish
       }
       palette.set(key,m)
@@ -126,7 +131,7 @@ async function exportItem(source,id,file){
     ...metadata,grips,magazine:!!mag,parts:model.children.filter(x=>x.isGroup).map(x=>x.name)}
 }
 async function exportBuild({gun,labels}){
-  const file=gun.key+'.glb',folder='reports/builds/'
+  const file=gun.key+'.glb',folder=high?'reports/builds-high/':'reports/builds/'
   const model=equipmentReference(gun,material)
   Object.assign(model.userData,{buildKey:gun.key,slots:gun.slots})
   const info=await exportItem(model,gun.id,file)
@@ -169,13 +174,13 @@ async function exportLibrary(){
     await mkdir(dirname(dir+'/'+name),{recursive:true})
     await writeFile(dir+'/'+name,data)
   }
-  const archive='reports/Ghost-Commander-Equipment.zip'
+  const archive=high?'reports/Ghost-Commander-Equipment-High.zip':'reports/Ghost-Commander-Equipment.zip'
   await writeFile(archive,zipSync(files))
   console.log('Exported and reimported '+ids.length+' equipment models and '+items.length+' attachments in '+archive)
 }
 
 try{
-  const request=exportRequest(process.argv.slice(2))
+  const request=exportRequest(args)
   if(!request)await exportLibrary()
   else if(request.list)console.log(request.list)
   else await exportBuild(request)

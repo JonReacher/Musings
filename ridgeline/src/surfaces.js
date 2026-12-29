@@ -2,12 +2,14 @@ import * as T from 'three'
 import {Batch} from './mesh.js'
 import {BARK,ROCK,PLANK,TILE,SLATE,FLAT,LAMP,GLASS,STEEL,CARGO,FLAP,TAILGATE,LASHING,CARDON} from './scenery.js'
 import {clamp} from './world.js'
+import {PAINT,ILLUMINATED} from './high/paint.js'
+import {reliefColor} from './high/materials.js'
 import photo from '../assets/surfaces.webp'
 import normal from '../assets/relief.webp'
 
 // Texture arrays keep adjacent tiles out of each other's mip chains. Samples
 // and vertex colors enter the common lighting shader in display space.
-function sheet(url,size,isNormal){
+function texture(isNormal){
   const pixel=new Uint8Array(9*4)
   for(let i=0;i<9;i++)pixel.set(isNormal?[128,128,241,255]:[119,115,107,255],4*i)
   const tex=new T.DataArrayTexture(pixel,1,1,9)
@@ -15,6 +17,10 @@ function sheet(url,size,isNormal){
   tex.wrapS=tex.wrapT=T.RepeatWrapping
   tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
   tex.generateMipmaps=true;tex.anisotropy=isNormal?1:2;tex.needsUpdate=true
+  return tex
+}
+function sheet(url,size,isNormal){
+  const tex=texture(isNormal)
   const img=new Image()
   img.onload=()=>{
     const sheet=document.createElement('canvas')
@@ -31,18 +37,37 @@ function sheet(url,size,isNormal){
     tex.dispose()
     tex.image={width:size,height:size,depth:9,data}
     tex.userData.ready=true;tex.needsUpdate=true
+    if(!isNormal&&enhanced)develop()
   }
-  img.onerror=()=>{tex.userData.failed=true}
+  img.onerror=()=>{
+    tex.userData.failed=true
+    if(!isNormal&&enhanced)enhanced.surface.userData.failed=true
+  }
   img.src=url
   return tex
 }
-let library
-export const materials=()=>library??={surface:sheet(photo,512,false),relief:sheet(normal,256,true)}
+let library,enhanced
+function develop(){
+  const tex=enhanced.surface
+  tex.dispose()
+  tex.image={...library.surface.image,data:reliefColor(library.surface.image.data)}
+  tex.userData.ready=true;tex.needsUpdate=true
+}
+export function materials(high=false){
+  library??={surface:sheet(photo,512,false),relief:sheet(normal,256,true)}
+  if(!high)return library
+  if(!enhanced){
+    enhanced={surface:texture(false),relief:library.relief}
+    if(library.surface.userData.ready)develop()
+    if(library.surface.userData.failed)enhanced.surface.userData.failed=true
+  }
+  return enhanced
+}
 // World-space textile directions are in metres. An explicit layer within a
 // surface group overrides the usual defaults for timber or painted trim.
 const metres=[2,2.15,1.84,3.5,2.14,2.8,3.7,2.5,2.7]
 export class Village extends Batch{
-  constructor(){super();this.grain=[];this.layer=FLAT}
+  constructor(high=false){super();this.grain=[];this.layer=FLAT;this.high=high}
   use(surface,scale=1,layer=surface){this.layer=layer;this.repeat=scale;return this}
   put(g,...args){
     const first=this.positions.length/3
@@ -59,7 +84,7 @@ export class Village extends Batch{
     const k=this.layer,e=this.location.elements,r=1/((this.repeat||1)*(metres[k]||1))
     const baseX=e[12],baseZ=e[14],baseY=e[13]
     const offset=(.38*baseX+.67*baseZ)%1
-    const uv=geometry?.attributes.uv,shade=geometry?.attributes.shade
+    const uv=geometry?.attributes.uv,shade=geometry?.attributes.shade,patina=geometry?.attributes.patina
     // Projecting each smoothed corner onto its own dominant axis can
     // stretch a whole rock face into a stripe. Both boulders and cliffs
     // carry their own UVs. Wrap a whole number of repeats.
@@ -70,6 +95,9 @@ export class Village extends Batch{
       if(shade){
         const t=j/3-first,f=shade.getX(t)
         c[j]*=f;c[j+1]*=f;c[j+2]*=f
+        if(patina){
+          c[j]*=patina.getX(t);c[j+1]*=patina.getY(t);c[j+2]*=patina.getZ(t)
+        }
         if(k===CARDON){
           this.grain.push(uv.getX(t),uv.getY(t)*13,k)
           continue
@@ -89,7 +117,7 @@ export class Village extends Batch{
         this.grain.push(uv.getX(t),h,face)
         continue
       }
-      if(k===GLASS||k===LASHING){
+      if(k===GLASS||k===LASHING||k===PAINT||k===ILLUMINATED){
         const t=j/3-first
         this.grain.push(uv.getX(t),uv.getY(t),k)
         continue

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {Batch} from '../src/mesh.js'
+import {sliceSide} from '../src/background.js'
 import {CardOrder,Occluders,TerrainIndex,cullEnvironment,staticBounds} from '../src/visibility.js'
 
 function camera(fov=70){
@@ -70,6 +71,47 @@ test('a distant trim tile returns at higher resolution or while aiming, with fix
   assert.equal(trim.visible,true)
   assert.deepEqual(trim.geometry.index.array,original)
   assert.deepEqual(trim.geometry.drawRange,{start:0,count:Infinity})
+})
+
+test('a landscape tile uses exactly one silhouette and restores the nearby model when scoped',()=>{
+  const env=world(),large=tile(85),coarse=tile(85.3),trim=tile(85.2)
+  for(const mesh of [large,coarse,trim]){
+    Object.assign(mesh.userData,{lodBox:large.geometry.boundingBox,range:.176,distant:mesh===coarse})
+    env.scenery.push(mesh)
+  }
+  trim.userData.trim=.081
+  for(const [angle,height,expected] of [[70,360,coarse],[70,540,coarse],[70,720,large],[12,540,large],[70,360,coarse]]){
+    cull(env,camera(angle),height)
+    assert.deepEqual([large,coarse].filter(m=>m.visible),[expected])
+    assert.equal(trim.visible,angle===12)
+  }
+})
+
+test('Siesta can skip hidden batches past the High sky dome without clipping the actor frustum',()=>{
+  const cam=camera(),env=world(),village=tile(258),beyond=tile(305)
+  env.scenery.push(village,beyond)
+  const matrix=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  const frustum=new T.Frustum().setFromProjectionMatrix(matrix)
+  env.uniforms={aridTerrain:{value:true}}
+  for(const tier of ['basic','high','high','basic']){
+    env.assetQuality=tier
+    cullEnvironment(env,cam,frustum,28)
+    assert(village.visible)
+    assert.equal(beyond.visible,tier==='basic')
+    assert(frustum.intersectsBox(beyond.geometry.boundingBox))
+  }
+})
+
+test('the split-row plane skips only batches lying entirely above or below the seam',()=>{
+  const box=new T.Box3(new T.Vector3(-4,1,-12),new T.Vector3(2,6,-6))
+  for(const x of [-1,.23,1])for(const y of [-1,1])for(const z of [-.8,.4]){
+    for(let w=-12;w<16;w++){
+      const distances=[]
+      for(const a of [-4,2])for(const b of [1,6])for(const c of [-12,-6])distances.push(a*x+b*y+c*z+w)
+      const side=distances.every(d=>d>.01)?1:distances.every(d=>d<-.01)?-1:0
+      assert.equal(sliceSide(box,x,y,z,w),side)
+    }
+  }
 })
 
 test('wall cones reject only fully covered bounds and skip near-plane intersections',()=>{

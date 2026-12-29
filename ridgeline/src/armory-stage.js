@@ -6,8 +6,9 @@ const home=part=>({angle:part?.53:.19,tilt:part?.29:.18,zoom:1,panX:0,panY:0})
 // All camera motion is local to the studio. Neither the field camera nor
 // the equipped build should change when inspecting a catalog entry.
 export class ArmoryStage {
-  constructor(canvas){
+  constructor(canvas,assetQuality){
     this.canvas=canvas
+    this.assetQuality=assetQuality
     this.camera=home()
     this.part=null
     this.lowPower=this.braced=false
@@ -103,7 +104,7 @@ export class ArmoryStage {
   draw(moving=false){
     if(!moving)this.stop()
     if(!this.canvas.isConnected)return
-    drawItem(this.canvas,this.gun.model||this.gun,{...this.camera,moving,progressive:true,part:this.part,
+    drawItem(this.canvas,this.gun.model||this.gun,{...this.camera,moving,progressive:true,part:this.part,assetQuality:this.assetQuality,
       lowPower:!this.part&&this.lowPower,braced:(!this.part||this.part==='under')&&this.braced,
       constrainPan:(w,h)=>this.constrainPan(w,h)})
     const root=this.canvas.closest('#sq-armory')

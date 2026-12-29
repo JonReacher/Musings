@@ -34,8 +34,8 @@ function glass(rgba,o,u,v,x,y,fresnel,round){
   rgba[o+2]=20+shine*1.07+falloff*(25+top*31)+lower*6+rim*21
 }
 function raster(part,rgba,depth,w,h,scale,cx,cy,angle,tilt,detail){
-  const {z,indices,lit,uv,shine}=part
-  const texture=part.painted&&coatingMap()
+  const {z,indices,lit,uv,shine,paint,decals}=part
+  const texture=part.painted&&coatingMap(part.high)
   const gx=Math.cos(angle)*.56,gy=Math.sin(tilt)*.54
   const fresnel=(1-Math.abs(Math.sin(angle)*Math.cos(tilt)))**2
   if(x.length<z.length){
@@ -57,6 +57,7 @@ function raster(part,rgba,depth,w,h,scale,cx,cy,angle,tilt,detail){
     const dr=lit[v]-r,dg=lit[v+1]-g,db=lit[v+2]-blue
     const er=lit[t]-r,eg=lit[t+1]-g,eb=lit[t+2]-blue
     const layer=uv?uv[u+2]:-1
+    const decal=paint&&decals[u+2]
     const wood=part.patrol&&part.c[u]>.26&&part.c[u]>1.48*part.c[u+1]&&part.c[u]<.8
     const tag=!detail?255:layer<=-2?0:wood?3:part.s[a*2+1]>.54?2:part.s[a*2]>.83?4:1
     const ds=ey/area,dt=-dy/area
@@ -70,7 +71,13 @@ function raster(part,rgba,depth,w,h,scale,cx,cy,angle,tilt,detail){
         depth[k]=d
         const o=k*4
         const R=r+l*dr+m*er,G=g+l*dg+m*eg,B=blue+l*db+m*eb
-        if(layer<=-2){
+        if(decal){
+          const f=1-l-m
+          const tx=(f*decals[u]+l*decals[v]+m*decals[t])*1024|0
+          const ty=(f*decals[u+1]+l*decals[v+1]+m*decals[t+1])*1024|0
+          const j=(tx+ty*1024)*4
+          rgba[o]=R*paint[j]/255;rgba[o+1]=G*paint[j+1]/255;rgba[o+2]=B*paint[j+2]/255
+        }else if(layer<=-2){
           const f=1-l-m
           const s=f*uv[u]+l*uv[v]+m*uv[t],q=f*uv[u+1]+l*uv[v+1]+m*uv[t+1]
           glass(rgba,o,s,q,part.n[u+2]*gx,gy,fresnel,layer===-2)

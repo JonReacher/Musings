@@ -10,6 +10,7 @@ import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/u
 import {fileLimit,protectedLibrary,readMission} from './files.js'
 import {Perspective} from './perspective.js'
 import {thumbnail} from './thumbnails.js'
+import {ASSET_QUALITY} from '../../ridgeline/src/asset-quality.js'
 import {duplicate,normalize,toolKeywords} from './editing.js'
 import {sculptBrush} from './terrain.js'
 import {applyTerrain,terrainButton,terrainDialog,terrainInspector} from './terrain-panel.js'
@@ -303,6 +304,11 @@ export class Editor extends MissionEditor{
     const panel=$('.ed-palette'),sections=$$('.ed-palette section')
     panel.insertAdjacentHTML('beforeend',`
       ${terrainButton()}
+      <label class="ed-quality">Asset quality
+        <select id="ed-quality" data-opt="assetQuality" title="Models and materials in the library, 3D view and playtest">
+          ${Object.entries(ASSET_QUALITY).map(([v,label])=>`<option value="${v}" ${this.app.settings.assetQuality===v?'selected':''}>${label}</option>`).join('')}
+        </select>
+      </label>
       <div class="ed-search">${magnifier}
         <input id="ed-search" type="search" aria-label="Search tools and assets" placeholder="Search assets" autocomplete="off">
         <kbd>/</kbd>
@@ -337,16 +343,28 @@ export class Editor extends MissionEditor{
     for(const category of ['Assets','Markers','Paint'])list.append(...sections.filter(g=>g.dataset.group===category))
     // Keep startup responsive. The original glyph stays usable while a
     // decorative preview is waiting for its frame.
+    const refreshPreviews=()=>{
+      cancelAnimationFrame(this.previewFrame)
+      this.previewQueue=previews.slice()
+      this.previewFrame=requestAnimationFrame(preview)
+    }
     const preview=()=>{
       if(!panel.isConnected)return
       const start=performance.now()
       do{
-        const b=previews.shift()
-        b.querySelector('svg').replaceWith(thumbnail(b.dataset.kind))
-      }while(previews.length&&performance.now()-start<6)
-      if(previews.length)requestAnimationFrame(preview)
+        const b=this.previewQueue.shift()
+        b.querySelector('svg,canvas,img').replaceWith(thumbnail(b.dataset.kind,0,this.app.settings.assetQuality))
+      }while(this.previewQueue.length&&performance.now()-start<6)
+      if(this.previewQueue.length)this.previewFrame=requestAnimationFrame(preview)
     }
-    requestAnimationFrame(preview)
+    refreshPreviews()
+    $('#ed-quality').onchange=e=>{
+      this.app.settings.assetQuality=e.target.value
+      this.app.persist('assetQuality')
+      refreshPreviews()
+      this.view?.update()
+      this.inspect()
+    }
     search.oninput=()=>this.filterTools('All')
     search.onkeydown=e=>{
       if(e.code==='Escape'){
@@ -400,7 +418,7 @@ export class Editor extends MissionEditor{
     if(fieldTypes[this.kind]?.[3]){
       const title=panel.querySelector('h2')
       title.classList.add('ed-asset-name')
-      title.querySelector('svg').replaceWith(thumbnail(this.kind,o?.r??this.rotation))
+      title.querySelector('svg').replaceWith(thumbnail(this.kind,o?.r??this.rotation,this.app.settings.assetQuality))
     }
     if(o){
       const bound=this.chart.bound+(sel.line!=null?16:-1)

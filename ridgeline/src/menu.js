@@ -9,10 +9,11 @@ import {rng} from './world.js'
 import {Chart} from './cartography.js'
 import {desertRange,practiceMap,practiceName,depotMap,depotName} from './practice.js'
 import {PRESETS} from './view.js'
+import {ASSET_QUALITY,defaultAssets} from './asset-quality.js'
 import {setupButton,kitDebrief} from './setup.js'
 import {recoveryPanel} from './diagnostics.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
-export const defaults={...defaultGraphics,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,
+export const defaults={...defaultGraphics,assetQuality:defaultAssets,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,
   voice:true,radioVolume:85,radioBrief:false,radioCaptions:false,
   sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
@@ -123,7 +124,7 @@ export function drawBrief(app){
   if(app.map.range){
     const c=$('#range-preview').getContext('2d')
     c.translate(450,450)
-    landscapeReady.then(()=>mesa(c,900,900,700,-.4,.05))
+    landscapeReady.then(()=>mesa(c,900,900,700,-.4,.05,app.settings.assetQuality==='high'))
     $('#range-slot').onchange=e=>app.rangeSlot=+e.target.value
   }else new Chart($('#tactical'),app.map).draw()
   $('#maps')?.addEventListener('change',e=>{
@@ -206,6 +207,8 @@ export function settings(app,controls=false){
         ${bindings(s).map(([title,thing,k,p])=>`${title?`<h3>${title}</h3>`:''}<div class="binding"><span>${thing}</span><b>${k}</b><b>${p}</b></div>`).join('')}</div>
       </div>`:`<div class="prefs enters">
       <section class="pane stack"><div class="eyebrow">Display</div>
+        ${choice('assetQuality','Asset quality',ASSET_QUALITY)}
+        <p class="muted small">High adds detail to models and materials. Basic uses the original assets for faster play.${app.sim?' Changes take effect on your next deployment.':''}</p>
         <label class="pref">Render quality<select data-opt="quality">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}" ${k===s.quality?'selected':''}>${v}</option>`).join('')}</select></label>
         <label class="pref">Renderer<select data-opt="backend"><option value="auto" ${s.backend==='auto'?'selected':''}>Automatic</option><option value="gpu" ${s.backend==='gpu'?'selected':''}>WebGL 2</option><option value="cpu" ${s.backend==='cpu'?'selected':''}>Software</option></select></label>
         ${toggle('adaptive','Adaptive resolution')}

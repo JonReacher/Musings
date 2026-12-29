@@ -9,6 +9,10 @@ import {masonry,postLevel} from './wall-ground.js'
 import {tint} from './mesh.js'
 import {wheelSpecs} from './vehicle-ground.js'
 import {meshGround,placement,localGround} from './grounding.js'
+import {alpineTrim,glazing} from './high/alpine.js'
+import {carrierTrim,logisticsTruck} from './high/vehicles.js'
+import {rails,stonework,supplies} from './high/cover.js'
+import {trunk,shrub,fissures} from './high/nature.js'
 
 export const BARK=0,ROCK=1,PLANK=2,PLASTER=3,STONE=4,TILE=5,SLATE=6
 export const FLAT=-1,GLASS=-2,LAMP=-3,STEEL=-4,BEAM=-5
@@ -37,8 +41,12 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
         const h=2+random()*3,az=random()*TAU
         batch.fine().rod(0,h,0,.62*Math.cos(az),h+.13,.62*Math.sin(az),.055,0x513d2d,.3,4,true)
       }
+      if(batch.high)trunk(batch,profile)
     }
-    if(k==='bush')bushes.push(o)
+    if(k==='bush'){
+      bushes.push(o)
+      if(batch.high)shrub(batch,profile)
+    }
     if(k==='rock')boulder(batch,random,terrain,profile)
     if(k==='armor')carrier(batch,fit)
     if(['wall','fence','crate','truck'].includes(k))prop(batch,k,random,k==='truck'?fit:profile)
@@ -79,6 +87,7 @@ function boulder(b,r,terrain,fit){
   const palette=arid?[0xb27550,0xa87458,0xc99469,0x9f6249]:[0x9c9689,0x7e8074,0x7d817e,0xa49c8f]
   const col=palette[Math.floor(r()*4)]
   b.use(ROCK)
+  const far=b.high&&b.distant?.()
   const e=b.location.elements,seed=Math.floor((Math.abs(e[12])+71)%6)
   const rx=.06+r()*.27,ry=r()*2,rz=.13+r()*.26
   if(arid&&e[5]>4){
@@ -88,10 +97,21 @@ function boulder(b,r,terrain,fit){
     b.put(sandstone(kind),0,.43,0,1.84,1.95,1.53,col,rx*.34,ry,rz*.27)
     b.put(sandstone((kind+7)%24),.91,.08,.63,1.03,1.34,.96,tint(col,.87),-.11,.31,.18)
     b.put(sandstone((kind+13)%24),-.78,.17,-.71,.99,1.56,.92,tint(col,.96),.13,.8,-.09)
+    if(far){
+      far.put(sandstone(kind,true),0,.43,0,1.84,1.95,1.53,col,rx*.34,ry,rz*.27)
+      far.put(sandstone((kind+7)%24,true),.91,.08,.63,1.03,1.34,.96,tint(col,.87),-.11,.31,.18)
+      far.put(sandstone((kind+13)%24,true),-.78,.17,-.71,.99,1.56,.92,tint(col,.96),.13,.8,-.09)
+    }
   }else{
-    b.put(outcrop(seed),0,.49,0,1.88,1.94,1.51,col,rx,ry,rz)
-    b.put(outcrop((seed+1)%6),.91,.31,.63,1.03,1.23,.96,tint(col,.88),.15,.31,.63)
-    b.put(outcrop((seed+3)%6),-.78,.17,-.71,.99,1.42,.92,tint(col,.95),.4,.8,.1)
+    const shape=(i,main=false)=>b.high?fissures(outcrop(i),i,arid,main):outcrop(i)
+    b.put(shape(seed,true),0,.49,0,1.88,1.94,1.51,col,rx,ry,rz)
+    b.put(shape((seed+1)%6),.91,.31,.63,1.03,1.23,.96,tint(col,.88),.15,.31,.63)
+    b.put(shape((seed+3)%6),-.78,.17,-.71,.99,1.42,.92,tint(col,.95),.4,.8,.1)
+    if(far){
+      far.put(shape(seed),0,.49,0,1.88,1.94,1.51,col,rx,ry,rz)
+      far.oval(.91,.31,.63,1.03,1.23,.96,tint(col,.88),false,.15,.31,.63)
+      far.oval(-.78,.17,-.71,.99,1.42,.92,tint(col,.95),false,.4,.8,.1)
+    }
   }
   for(let i=0;i<6;i++){
     const a=r()*TAU,x=Math.sin(a)*1.7,z=Math.cos(a)*1.64
@@ -121,12 +141,14 @@ function prop(b,k,r,fit){
       for(const h of [.44,.88])b.box((i-1.5)*1.5,a+dy/2+h,-.08,
         len+.08,.205*1.5/len,.085,0x795c42,0,0,Math.atan2(dy,1.5))
     }
+    if(b.high)rails(b,levels)
   }else if(k==='wall'){
     b.use(STONE)
     const {runs,caps}=masonry(fit)
     for(const {left,right,y,drop} of runs)
       b.solid((left+right)/2,y+.426-drop/2,0,right-left,1.876+drop,.564,0x928775)
     for(const {x,y} of caps)b.use(ROCK).box(x,y+1.429,0,.854,.154,.661,tint(0x9b9182,.9+r()*.17))
+    if(b.high)stonework(b,runs)
   }else if(k==='crate'){
     b.use(PLANK)
     for(let i=0;i<3;i++){
@@ -137,6 +159,7 @@ function prop(b,k,r,fit){
         b.box(x,y,z,.99,.084,.064,0x978366,0,0,.51)
       }
       for(const dx of [-.43,.43])b.box(x+dx,y,0,.08,.725,1.43,0x36342b)
+      if(b.high)supplies(b,x,y,i===2)
     }
   }else if(k==='truck'){
     b.box(0,.64,0,2.12,.49,5.74,0x2a3030)
@@ -165,6 +188,7 @@ function prop(b,k,r,fit){
       b.use(STEEL)
     }
     b.box(0,1.18,-2.918,.85,.44,.04,0x212823)
+    if(b.high)logisticsTruck(b,fit)
   }
 }
 
@@ -233,6 +257,7 @@ function carrier(b,fit){
     b.box(s*.54,1.971,1.75,.86,.08,1.51,0x4d5746)
     for(let j=0;j<4;j++)b.box(s*.54,2.014,1.26+.31*j,.727,.037,.115,0x373f37)
   }
+  if(b.high)carrierTrim(b,fit)
 }
 
 
@@ -279,6 +304,7 @@ function building(b,k,r,lights,skirt=1.235){
       b.box(s*(w*.5+.04),y,zz,.133,sh+.18,1.16,wood)
       const lit=r()<.19
       b.use(lit?LAMP:GLASS).box(s*(w*.5+.11),y,zz,.09,sh,.98,lit?0xeaa860:glaze)
+      if(b.high)glazing(b,s*(w*.5+.161),y,zz,.98,sh,s*PI/2,lit,church)
       b.use(PLANK)
       b.box(s*(w*.5+.165),y,zz,.04,sh,.067,wood)
       b.box(s*(w*.5+.175),y+.13,zz,.04,.05,1.04,wood)
@@ -289,6 +315,7 @@ function building(b,k,r,lights,skirt=1.235){
       b.box(x,y,z,1.34,1.69,.11,wood)
       const lit=r()<.27
       b.use(lit?LAMP:GLASS).box(x,y,z+s*.071,1.12,1.42,.072,lit?0xf4ad66:glaze)
+      if(b.high)glazing(b,x,y,z+s*.114,1.12,1.42,s===1?0:PI,lit,church)
       b.use(PLANK)
       b.box(x,y,z+s*.118,.075,1.43,.042,wood)
       b.box(x,y+.135,z+s*.119,1.19,.068,.04,wood)
@@ -342,6 +369,7 @@ function building(b,k,r,lights,skirt=1.235){
     b.use(STEEL).tube(0,16.18,3.37,.052,1.26,0x292b26)
     b.box(0,16.48,3.37,.7,.083,.1,0x292b26)
   }
+  if(b.high)alpineTrim(b,k,w,d,h,wall,tile)
 }
 function chapelFront(b,z,lintel,lights){
   const iron=0x363632,stone=0xc0b199

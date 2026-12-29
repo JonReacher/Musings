@@ -9,9 +9,11 @@ import {refine,cancelRefine} from './studio-refine.js'
 // including on machines where creating a WebGL context is unsafe. The mesh
 // and its surface channels are the ones used in the mission.
 const inspected=new Map(),thumbnails=new Map()
-const material=new T.MeshBasicMaterial()
-function acquire(item,small,part,open,braced){
-  const key=(part?item.key+'/'+part:open?item.key+'/open':item.key||item)+(braced?'/braced':'')
+const basicMaterial=new T.MeshBasicMaterial(),highMaterial=new T.MeshBasicMaterial()
+highMaterial.userData.highAssets=true
+function acquire(item,small,part,open,braced,high){
+  const material=high?highMaterial:basicMaterial
+  const key=(part?item.key+'/'+part:open?item.key+'/open':item.key||item)+(braced?'/braced':'')+(high?'/high':'')
   if(!small&&inspected.has(key))return inspected.get(key)
   const model=part?attachmentModel(item,part,material):itemModel(item,material,small?2:0)
   if(!model)return null
@@ -26,7 +28,7 @@ function acquire(item,small,part,open,braced){
     const g=mesh.geometry
     g.applyMatrix4(mesh.matrixWorld)
     const {position,normal,color,surface,grain}=g.attributes,n=position.count
-    parts.push({patrol:item.role==='guard',painted:grain&&['woodland','desert'].includes(item.slots?.finish),uv:grain?.array,shine:grain?new Float32Array(n):null,p:position.array,n:normal.array,c:color.array,s:surface.array,indices:g.index.array,
+    parts.push({high,patrol:item.role==='guard',painted:grain&&['woodland','desert'].includes(item.slots?.finish),uv:grain?.array,shine:grain?new Float32Array(n):null,p:position.array,n:normal.array,c:color.array,s:surface.array,indices:g.index.array,
       x:new Float32Array(n),y:new Float32Array(n),z:new Float32Array(n),lit:new Float32Array(n*3)})
     g.dispose()
   })
@@ -77,7 +79,8 @@ function fill(canvas,w,h,pixels){
   canvas.width=w;canvas.height=h
   canvas.getContext('2d').putImageData(new ImageData(pixels,w,h),0,0)
 }
-export function drawItem(canvas,id,{angle=.17,tilt=.16,zoom=1,panX=0,panY=0,moving=false,progressive=false,thumbnail=false,part=null,lowPower=false,braced=false,constrainPan}={}){
+export function drawItem(canvas,id,{angle=.17,tilt=.16,zoom=1,panX=0,panY=0,moving=false,progressive=false,thumbnail=false,part=null,lowPower=false,braced=false,constrainPan,assetQuality='basic'}={}){
+  const high=assetQuality==='high'
   const item=typeof id==='string'&&Object.hasOwn(ARMORY,id)?ARMORY[id]:id
   const cw=canvas.clientWidth,ch=canvas.clientHeight
   if(!cw||!ch)return
@@ -86,14 +89,14 @@ export function drawItem(canvas,id,{angle=.17,tilt=.16,zoom=1,panX=0,panY=0,movi
   const limit=moving?Math.max(135000,300000/zoom**.54):thumbnail?110000:2900000
   const ratio=Math.min(moving?1:Math.max(2,density*1.42),Math.sqrt(limit/(cw*ch)))
   const w=Math.max(1,Math.round(cw*ratio)),h=Math.max(1,Math.round(ch*ratio))
-  const key=thumbnail?[item.key||id,part,w,h,angle,tilt,zoom,panX,panY].join(':'):null
+  const key=thumbnail?[high,item.key||id,part,w,h,angle,tilt,zoom,panX,panY].join(':'):null
   const dest=canvas.getContext('2d')
   canvas.width=Math.max(1,Math.round(cw*density))
   canvas.height=Math.max(1,Math.round(ch*density))
   let source=thumbnail&&thumbnails.get(key)
   if(!source){
     const studio=acquire(item,thumbnail,part,!thumbnail&&lowPower&&item.sight?.flip,
-      !thumbnail&&braced&&item.slots?.under==='bipod')
+      !thumbnail&&braced&&item.slots?.under==='bipod',high)
     if(!studio)return false
     const {parts,handheld}=studio
     const orbit=handheld?angle+.97:angle,detail=!moving&&!thumbnail

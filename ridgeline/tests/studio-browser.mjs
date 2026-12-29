@@ -29,7 +29,7 @@ try{
     const result=await page.evaluate(async mode=>{
       const first=configure('carbine',{optic:'g33',rail:'ngal',finish:'woodland'})
       const last=configure('m17',{optic:'acro',rail:'x400',finish:'desert'})
-      const view={angle:.73,tilt:.23,zoom:1.37}
+      const view={angle:.73,tilt:.23,zoom:1.37,assetQuality:'high'}
       const paint=(weapon,options={})=>drawItem(screenA,weapon,{...options,progressive:true})
       const settle=async()=>{
         for(let i=0;i<550&&screenA.dataset.studio==='refining';i++)await new Promise(r=>setTimeout(r,20))
@@ -57,11 +57,18 @@ try{
       paint(first,{...view,part:'optic'})
       states.push(await settle())
       const c=equal(first,{...view,part:'optic'})
-      return {states,identical:a&&b&&c}
+      const sample=assetQuality=>{
+        drawItem(screenB,first,{thumbnail:true,assetQuality})
+        return screenB.toDataURL()
+      }
+      const basic=sample('basic')
+      const separated=basic!==sample('high')&&basic===sample('basic')
+      return {states,identical:a&&b&&c,separated}
     },mode)
     assert.deepEqual(errors,[])
     assert.deepEqual(result.states,mode==='worker'?['ready','moving','ready','ready']:['local','local','local'],mode)
     assert(result.identical,mode+' changed image')
+    assert(result.separated,mode+' reused a thumbnail from another asset tier')
     console.log('Armory inspection ·',mode,'· fitted and detached pixels match')
     await page.close()
   }

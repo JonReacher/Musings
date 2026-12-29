@@ -1,3 +1,13 @@
+// Classify an entire world-space box against the plane through the eye
+// and the split row. Keep a small overlap for rounding at grazing angles.
+// Positive means the whole batch is above the split (worker only).
+export function sliceSide({min,max},x,y,z,w){
+  const near=x*(x<0?max.x:min.x)+y*(y<0?max.y:min.y)+z*(z<0?max.z:min.z)+w
+  if(near>.01)return 1
+  const far=x*(x<0?min.x:max.x)+y*(y<0?min.y:max.y)+z*(z<0?min.z:max.z)+w
+  return far<-.01?-1:0
+}
+
 // Self-contained so the single-file game can create a dedicated raster
 // worker even on origins without shared memory or cross-origin isolation.
 function backgroundThread(){
@@ -8,6 +18,10 @@ function backgroundThread(){
       kernel.init(1,1)
       kernel.terrainSpan(data.span,data.arid,data.generated)
       new Uint8Array(kernel.memory.buffer,65536,data.textures.byteLength).set(data.textures)
+      if(data.paint){
+        new Uint32Array(kernel.memory.buffer,kernel.fieldAddress(),data.paint.length).set(data.paint)
+        kernel.preparePaint(kernel.fieldAddress())
+      }
       kernel.materials(true)
       self.postMessage(null)
       return
@@ -59,7 +73,9 @@ export class Background {
     try{
       // The worker only shades scenery. Character maps stay on the main thread.
       const textures=new Uint8Array(r.fast.memory.buffer,65536,r.fast.fieldAddress()-65536).slice()
-      this.worker.postMessage({module:r.module,textures,span:r.span,arid:r.arid,generated:r.generated},[textures.buffer])
+      const paint=r.paint?.slice()
+      this.worker.postMessage({module:r.module,textures,paint,span:r.span,arid:r.arid,generated:r.generated},
+        paint?[textures.buffer,paint.buffer]:[textures.buffer])
     }catch{this.close()}
   }
   reset(){
@@ -98,15 +114,25 @@ export class Background {
       this.cache=r.cache
       this.loaded=new WeakMap()
       this.free=r.fast.fieldAddress()
+      if(r.paint)this.free+=4*(1024**2+512**2+256**2+128**2+64**2+32**2)
       this.limit=r.fast.fieldLimit()
       this.arena=r.arenaStart
     }
     let scratch=0
+    const matrix=view.camera.matrixWorldInverse.elements,k=(r.h*.5-rows)/r.f
+    const x=matrix[1]+k*matrix[2],y=matrix[5]+k*matrix[6]
+    const z=matrix[9]+k*matrix[10],planeW=matrix[13]+k*matrix[14]
     // New meshes are drawn in full on their first local upload.
     r.backgroundMeshes(view.env,(obj,mode,index)=>{
       const g=obj.geometry,d=r.cache.get(g),length=Math.min(index.count,g.drawRange.count)
+      obj.userData.workerOnly=false
       if(!length)return
       if(!d?.start)return
+      if(r.paint&&g.boundingBox&&(mode===0||mode===1)){
+        const side=sliceSide(g.boundingBox,x,y,z,planeW)
+        if(side<0)return
+        obj.userData.workerOnly=side>0
+      }
       let slot=this.loaded.get(d)
       if(!slot){
         const size=d.end-d.start
@@ -132,7 +158,6 @@ export class Background {
     })
     if(!commands.length)return
     const {w,h,haze}=r,cam=view.camera,arena=this.arena,capacity=arena+scratch
-    const matrix=cam.matrixWorldInverse.elements
     const packet=this.packet?.length>=2*rows*w?this.packet:null
     if(packet)transfer.push(packet.buffer)
     try{

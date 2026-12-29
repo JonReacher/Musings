@@ -40,8 +40,9 @@ function profile(sides,levels,sample,wraps=1){
 // A vertical joint runs through the whole cliff. The softer seams
 // recede between harder beds, with a small sun-bleached lip above each.
 const cliffs=[]
-export function sandstone(seed){
-  if(cliffs[seed])return cliffs[seed]
+export function sandstone(seed,distant=false){
+  const key=seed+(distant?24:0)
+  if(cliffs[key])return cliffs[key]
   const r=rng(739+seed*12971),sides=16
   const cut=.07+r()*.24,rim=.47+r()*.17,lean=r()*.32-.16
   const beds=[[-1.15,.82,.69],[-.31,1,.89],[cut-.105,.97,.98],
@@ -54,13 +55,17 @@ export function sandstone(seed){
     const radius=(.87+.15*r()-(split?.14:0))/Math.pow(x**4+z**4,.19)
     return {x:x*radius,z:z*radius,tilt:.14*x-.08*z+.13*(r()-.5),light:split?.72:.94+r()*.12}
   })
-  const g=profile(sides,beds.length,(i,j)=>{
+  // Keep the same joint angles, topmost lip and base at a distance.
+  // Only the inset seams between horizontal beds can disappear.
+  const levels=distant?[0,1,5,8,10,11]:null
+  const g=profile(sides,levels?.length||beds.length,(i,j)=>{
+    if(levels)j=levels[j]
     const {x,z,tilt,light}=joints[i],[h,width,shade]=beds[j]
     const d=width*(1+.045*Math.sin(i*43+j*2+seed))
     const y=h+tilt*width*(j<9?.55:.95)
     return [x*d+h*lean,y,z*d,(h+1.15)/PI,shade*light]
   })
-  return cliffs[seed]=g
+  return cliffs[key]=g
 }
 
 // Sweep alternating valleys and ribs along each elbow. The longitudinal

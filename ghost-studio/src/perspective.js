@@ -95,6 +95,7 @@ export class Perspective{
   }
   rebuild(){
     const {map,lastTerrain}=this.editor
+    const {assetQuality}=this.editor.app.settings
     const extract=at(map,'extract')
     // Removing a marker shifts array indices even when scenery is unchanged.
     if(this.indexed!==map){
@@ -102,7 +103,7 @@ export class Perspective{
       this.props=map.items.flatMap((o,index)=>fieldTypes[o.k][3]?[index]:[])
     }
     // Guard movement, selection and renaming only change the overlay.
-    if(this.env&&lastTerrain===this.geometryKey&&map.seed===this.seed&&
+    if(this.env&&this.env.assetQuality===assetQuality&&lastTerrain===this.geometryKey&&map.seed===this.seed&&
        this.extract.x===extract.x&&this.extract.z===extract.z)return false
     this.clear()
     // CheckMission can reject a blocked draft. Still render it so the
@@ -117,14 +118,14 @@ export class Perspective{
     // the terrain mesh. Leave out all solids to place beneath roofs and to
     // avoid raycasting every terrain triangle on every pointer sample.
     this.surface=new World({items:[],roads:[],terrain:world.terrain})
-    this.env=environment(this.scene,{map:m,world,extract})
+    this.env=environment(this.scene,{map:m,world,extract},assetQuality)
     this.geometryKey=lastTerrain;this.seed=m.seed;this.extract=extract
     this.shapes=[]
     // One pick target per editable item, independent of the tile batches.
     for(const index of this.props){
       const o=m.items[index]
       const fit=placement(o,world.meshGround)
-      const mesh=pickMesh(o,fit,world.terrain)
+      const mesh=pickMesh(o,fit,world.terrain,assetQuality)
       if(mesh){this.shapes.push(mesh);continue}
       const {w,d,h}=size(o),{y}=fit
       const {min,max}=o.k==='fence'||fit.skirt?footprintRange(o,world.meshGround):{min:y,max:y}
@@ -192,7 +193,8 @@ export class Perspective{
         const env=this.env
         this.decoding=true
         const images=[env.sky.material.uniforms.skyMap,env.terrain.material.uniforms.ground,env.cover.pines.material.uniforms.map]
-        Promise.allSettled(images.map(u=>u.value.image?.decode())).then(()=>this.update())
+        // The High fir is an already drawn canvas, with no image decoder.
+        Promise.allSettled(images.map(u=>u.value.image?.decode?.())).then(()=>this.update())
       }
       this.element.dataset.ready='true'
     }

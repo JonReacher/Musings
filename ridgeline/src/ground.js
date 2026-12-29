@@ -3,6 +3,7 @@ import {TAU,alpine,edgeDist,heightRows,size} from './world.js'
 import {makeTexture} from './mesh.js'
 import {lighting} from './light.js'
 import {direction} from './sun.js'
+import {verge} from './high/materials.js'
 
 // The software renderer samples a single light map. Bake the grazing
 // sunrise into it so the two sides of a ridge no longer light identically.
@@ -79,7 +80,7 @@ export function exposedRock(terrain){
 // Shared light and trail mask. Baked once per generated, edited or loaded map.
 // R = road coverage and rutting. G = low-end sun proxy. B = local contact AO.
 // Alpha falls from 255 to 128 on cliffs, retaining RGB during canvas upload.
-export function groundMask(map,poles=[]){
+export function groundMask(map,poles=[],high=false){
   let samples
   const out=makeTexture(1024,1024,(ctx,w)=>{
     const terrain=map.terrain??alpine,span=terrain.span,scale=w/span
@@ -94,7 +95,10 @@ export function groundMask(map,poles=[]){
     if(!terrain.arid)for(const line of map.roads){
       road.beginPath()
       for(const p of line)road.lineTo(p.x,p.z)
-      for(const [width,v] of [[6.75,.08],[5.35,.18],[4.78,.32],[4.18,.61],[3.76,.79],[3.33,.94],[2.35,.84],[1.81,.69],[1.03,.54],[.42,.48]]){
+      const profile=high?
+        [[6.75,.062],[5.35,.137],[4.78,.321],[4.18,.55],[3.76,.683],[3.33,.74],[2.63,.841],[2.257,1],[1.773,.916],[1.43,.591],[.956,.41],[.433,.318]]:
+        [[6.75,.08],[5.35,.18],[4.78,.32],[4.18,.61],[3.76,.79],[3.33,.94],[2.35,.84],[1.81,.69],[1.03,.54],[.42,.48]]
+      for(const [width,v] of profile){
         road.strokeStyle='rgb('+Math.round(v*255)+' 0 0)'
         road.lineWidth=width;road.stroke()
       }
@@ -178,6 +182,7 @@ export function groundMask(map,poles=[]){
       pixels[i+2]=contact[i]
       pixels[i+3]=rock?255-127*rock((x+.5)/scale-span/2,(y+.5)/scale-span/2):255
     }
+    if(high)verge(pixels,w,span,terrain.arid)
     samples=pixels
     ctx.putImageData(combined,0,0)
   })
@@ -188,8 +193,8 @@ export function groundMask(map,poles=[]){
 // Large fields are culled as 128 m patches. They share one shader and use
 // world coordinates throughout. Compute shared edge normals from neighbouring
 // heights across the tile boundary, not from only one tile's triangles.
-function terrainTiles(terrain,mat,n,stretch){
-  const step=64,heights=new Float32Array((n+1)**2)
+function terrainTiles(terrain,mat,n,stretch,step=64){
+  const heights=new Float32Array((n+1)**2)
   const coord=Float32Array.from({length:n+1},(_,i)=>stretch(2*i-n))
   for(let z=0,k=0;z<=n;z++)for(let x=0;x<=n;x++)
     heights[k++]=terrain.height(coord[x],coord[z])
@@ -223,11 +228,15 @@ function terrainTiles(terrain,mat,n,stretch){
   return root
 }
 
-function terrainMesh(terrain,mat){
+function terrainMesh(terrain,mat,high){
   // Even a 2× church centred at the map limit must stay on the same 2 m
   // lattice as placement and collision. Stretch only the distant backdrop.
   const edge=terrain.bound+(terrain.arid?2:terrain.graded||terrain.generated?24:12),n=edge+26
   const stretch=t=>Math.abs(t)>edge?Math.sign(t)*(edge+(Math.abs(t)-edge)*4.6):t
+  // In Siesta, a camera inside a room used to transform all 133,225
+  // terrain vertices, including the mountains behind it. Keep the exact
+  // two metre lattice and split the upload into immutable 48 m patches.
+  if(high&&terrain.arid&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch,24)
   if(terrain.generated&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch)
   const geo=new T.PlaneGeometry(2*n,2*n,n,n)
   geo.rotateX(-Math.PI/2)
@@ -415,5 +424,5 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         #endif
       }`})
   mat.name='Meadow, verge and trail'
-  return terrainMesh(terrain,mat)
+  return terrainMesh(terrain,mat,!!uniforms.paintTex)
 }

@@ -10,32 +10,56 @@ import {cables} from './cables.js'
 import {tufts,scrubMap,tuftData} from './undergrowth.js'
 import {atmosphere as fog,makeMaterial} from './light.js'
 import {dressVillage} from './village.js'
+import {paintedAtlas} from './high/atlas.js'
+import {firCrown} from './high/botany.js'
+import {landscapeImage} from './high/materials.js'
 import desertSky from '../assets/siesta-sky.webp'
 import desertSoil from '../assets/siesta-soil.webp'
 import skySrc from '../assets/alps.webp'
 import pineSrc from '../assets/fir.webp'
 import grassSrc from '../assets/grass.webp'
-const files={}
-export function preload(map){
-  materials()
-  const assets={sky:skySrc,pine:pineSrc,grass:grassSrc}
-  if(map?.terrain?.arid)Object.assign(assets,{desertSky,desertSoil})
+const files={},detailed={}
+export function preload(map,assetQuality){
+  const high=assetQuality==='high',library=high?detailed:files
+  materials(high)
+  const desert=!!map?.terrain?.arid
+  const assets=desert?{desertSky,desertSoil}:{sky:skySrc,grass:grassSrc}
+  if(!high)assets.pine=pineSrc
   for(const [name,src] of Object.entries(assets)){
-    if(files[name])continue
-    const tex=files[name]=new T.TextureLoader().load(src)
-    if(name==='sky'||name==='desertSky')tex.wrapS=T.MirroredRepeatWrapping
+    if(library[name])continue
+    const sky=name==='sky'||name==='desertSky'
+    const tex=library[name]=new T.TextureLoader().load(src,t=>{
+      if(high)t.image=landscapeImage(t.image,sky,desert,{horizon:sky})
+    })
+    if(sky)tex.wrapS=T.MirroredRepeatWrapping
     if(name==='grass'||name==='desertSoil'){tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;tex.anisotropy=2}
   }
+  return library
 }
 
 // Keep narrow trim separate from the large surfaces of a tile. The CPU
 // colour cache and the sun bake both see immutable, whole meshes.
 const TRIM=.1
+const distanceCuts={rock:.176,palm:.113,cactus:.124,agave:.124}
 class Scenery extends Village {
-  constructor(blockers){
-    super()
+  constructor(blockers,high,range){
+    super(high)
     this.blockers=blockers
-    this.trim=new Village()
+    this.trim=new Village(high)
+    this.range=range
+  }
+  // A separate range for small High fittings. Allocate only for decorated
+  // tiles, and inherit the full transform, including vehicle suspension.
+  detail(){
+    const close=this.close??=new Village(true)
+    close.location.copy(this.location)
+    return close.use(this.layer,this.repeat)
+  }
+  distant(){
+    if(!this.range)return null
+    const far=this.far??=new Village(true)
+    far.location.copy(this.location)
+    return far.use(this.layer,this.repeat)
   }
   fine(){
     this.trim.location.copy(this.location)
@@ -56,10 +80,11 @@ class Scenery extends Village {
     if(keep!==7)this.fine().box(x,y,z,w,h,d,col,rx,ry,rz,7^keep)
   }
 }
-export function environment(scene,sim){
-  preload(sim.map)
+export function environment(scene,sim,assetQuality='basic'){
+  const library=preload(sim.map,assetQuality)
+  const high=assetQuality==='high'
   const random=rng(sim.map.seed),{arid,bound,span,height}=sim.world.terrain
-  const panorama=arid?files.desertSky:files.sky
+  const panorama=arid?library.desertSky:library.sky
   // Put the panorama on the sphere before interpolation. Its UVs already
   // encode azimuth and elevation, including the wrap at the back. Below
   // -22.5 degrees the terrain fills the view even at the map boundary.
@@ -83,25 +108,58 @@ export function environment(scene,sim){
   const poles=sim.map.roads.slice(0,arid?1:4).map(line=>line
     .map(p=>({x:p.x+3.46,z:p.z+.4}))
     .filter(p=>!sim.world.blocked(p.x,p.z,.28)&&!sim.world.roomAt(p.x,p.z,.39)))
-  const shadows=groundMask(sim.map,poles)
+  const shadows=groundMask(sim.map,poles,high)
   // These three textures use fixed seeds. Share their CPU-side canvas data
   // across drafts just like the artwork, even when GPU resources are freed.
   const detail=files.grain??=grain()
-  const {surface,relief}=materials()
+  const {surface,relief}=materials(high)
   const uniform={...sunUniforms(),groundSpan:{value:span},aridTerrain:{value:!!arid},
     shadowTex:{value:shadows},grainTex:{value:detail},
     uPhoto:{value:surface},relief:{value:relief},panorama:{value:panorama},lantern:{value:new T.Vector3(0,-500,0)}}
+  if(high)uniform.paintTex={value:paintedAtlas()}
   const material=makeMaterial(uniform,'static'),mobile=makeMaterial(uniform,'mobile'),gun=makeMaterial(uniform,'gun')
-  const terrain=makeTerrain(uniform,arid?files.desertSoil:files.grass,sim.world.terrain)
+  mobile.userData.highAssets=gun.userData.highAssets=high
+  const terrain=makeTerrain(uniform,arid?library.desertSoil:library.grass,sim.world.terrain)
   scene.add(terrain)
-  const trees=[],bushes=[],tiles=new Map(),lights=[],blockers=new Occluders()
+  const trees=[],bushes=[],tiles=new Map(),scenery=[],lights=[],blockers=new Occluders()
   function tile(x,z,kind){
     // Cull a room's contents independently of the streets and roof above.
-    const id=kind==='interior'?'room '+x+','+z:Math.floor(x/27)+Math.floor(z/27)*128
-    if(!tiles.has(id))tiles.set(id,new Scenery(blockers))
+    const room=kind==='interior'
+    const range=high&&distanceCuts[kind]||0
+    // Small street tiles keep a nearby shop from pulling a whole block's
+    // fittings into view. The larger landscape groups stay inexpensive.
+    const step=high&&!range?13.5:27
+    const cell=Math.floor(x/step)+Math.floor(z/step)*256
+    const id=room?'room '+x+','+z:range?range+'/'+cell:cell
+    if(!tiles.has(id)){
+      const batch=new Scenery(blockers,high,range)
+      batch.room=room
+      batch.key=id
+      batch.remaining=0
+      tiles.set(id,batch)
+    }
     return tiles.get(id)
   }
-  populate(sim.map,random,tile,trees,bushes,lights)
+  // Large maps can use hundreds of megabytes for the expandable arrays
+  // alone. Count the placements per tile without sampling the random
+  // stream. Pack a finished tile as soon as the next placement starts.
+  if(high){
+    for(const {k,x,z,plan} of sim.map.items){
+      tile(x,z,k).remaining++
+      if(plan)tile(x,z,'interior').remaining++
+    }
+    let finished
+    populate(sim.map,random,(x,z,kind)=>{
+      if(finished)pack(finished)
+      const batch=tile(x,z,kind)
+      // Keep the smaller plant and street groups open for authored
+      // rows of agave, flowerpots, overhead wires and other road details.
+      const substantial=batch.room||kind==='rock'||batch.indices.length+batch.trim.indices.length>12000
+      finished=--batch.remaining===0&&substantial?batch:null
+      return batch
+    },trees,bushes,lights)
+    if(finished)pack(finished)
+  }else populate(sim.map,random,tile,trees,bushes,lights)
   if(arid)dressVillage(sim,tile)
   else for(let j=0;j<670;j++){
     const outer=bound+52,x=random()*2*outer-outer,z=random()*2*outer-outer
@@ -111,16 +169,31 @@ export function environment(scene,sim){
   const wires=cables(addDetails(sim,random,tile,poles),uniform.lightDir)
   if(wires)scene.add(wires)
   if(lights.length)uniform.lantern.value.copy(lights[0])
-  const scenery=[]
-  for(const main of tiles.values())for(const batch of [main,main.trim]){
-    if(!batch.indices.length)continue
-    const mesh=staticBounds(batch.mesh(material))
-    mesh.userData.trim=batch===main.trim?TRIM:0
-    scene.add(mesh)
-    scenery.push(mesh)
+  function pack(main){
+    let box
+    for(const batch of [main,main.trim,main.close,main.far]){
+      if(!batch?.indices.length)continue
+      const mesh=staticBounds(batch.mesh(material))
+      if(batch===main)box=mesh.geometry.boundingBox
+      const info=mesh.userData
+      if(batch===main.trim)info.trim=high?(main.room?.057:.081):TRIM
+      else if(batch===main.close)info.trim=.026
+      else if(high&&main.room)info.trim=.144
+      // Use one shared bound for both sides of the cut. The frustum and
+      // occlusion tests are still performed on each actual mesh.
+      if(main.far&&box){
+        info.lodBox=box
+        info.range=main.range
+        info.distant=batch===main.far
+      }
+      scene.add(mesh)
+      scenery.push(mesh)
+    }
+    tiles.delete(main.key)
   }
-  const cover=foliage(scene,trees,bushes,sim,uniform,random)
-  return {sky,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  for(const batch of tiles.values())pack(batch)
+  const cover=foliage(scene,trees,bushes,sim,uniform,random,high)
+  return {assetQuality,sky,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
@@ -133,13 +206,14 @@ function grain(){
     ctx.putImageData(pix,0,0)
   },true)
 }
-function foliage(scene,trees,bushes,sim,uniforms,random){
+function foliage(scene,trees,bushes,sim,uniforms,random,high){
   const {height,arid,bound,field,generated,span}=sim.world.terrain
   // Keep the existing grass budget on large maps without creating one
   // draw call per tuft. Root coordinates are packed as signed shorts.
   const patch=generated&&bound>=256?80:20,columns=Math.ceil(2*bound/patch)
   const precision=bound>500?32:bound>112?64:256
-  const grassTex=files.tufts??=tufts(),scrubTex=files.scrub??=scrubMap()
+  const grassTex=files[high?'meadow':'tufts']??=tufts(high)
+  const scrubTex=files[high?'thicket':'scrub']??=scrubMap(high)
   function layer(map,grass){
     // Average only covered colour in the mip chain. Unassociated alpha
     // mixes transparent black into the small blades and needles.
@@ -331,7 +405,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
     }
     return {quad,pine,add}
   }
-  const pines=layer(files.pine,false),meadows=new Map(),scrub=layer(scrubTex,false)
+  const pines=layer(high?firCrown():files.pine,false),meadows=new Map(),scrub=layer(scrubTex,false)
   for(const o of trees){
     const h=o.s*(.86+random()*.33)*12.7,w=h*(.38+random()*.115)
     for(let j=0;j<2;j++)pines.pine(o.x,o.y,o.z,w,h,o.angle+j*PI*.5,.9+random()*.25)
@@ -398,7 +472,18 @@ function addDetails(sim,r,tile,poles){
       b.use(STEEL)
       for(const s of [-.56,.56]){
         b.tube(x+s,y+5.76,z,.051,.23,0xa59675,1,5)
+        if(b.high){
+          const f=b.fine()
+          f.rod(x,y+5.081,z,x+s,y+5.578,z,.038,0x424541,1,4,true)
+          for(const h of [5.739,5.816])f.tube(x+s,y+h,z,.084,.045,0xb9b08f,.81,6)
+        }
         if(last)spans.push([{x:x+s,y:y+5.82,z},{x:last.x+s,y:last.y+5.82,z:last.z}])
+      }
+      if(b.high){
+        const f=b.fine()
+        f.tube(x,y+5.073,z,.123,.148,0x51483c,1,7)
+        f.tube(x,y+1.609,z,.119,.326,0xbd873b,1,7)
+        for(const h of [1.529,1.687])f.tube(x,y+h,z,.126,.052,0x352f2a,1,7)
       }
       last={x,y,z}
     }
@@ -410,6 +495,13 @@ function addDetails(sim,r,tile,poles){
     b.tube(x,y+.44,z,.035,1.04,0x58513b)
     b.box(x,y+.84,z,.113,.24,.12,0x68efad)
     b.box(x,y+.79,z,.135,.063,.14,0xe9f8b6)
+    if(b.high){
+      const f=b.fine()
+      f.tube(x,y+.107,z,.107,.27,0x403d37,.63,7)
+      f.tube(x,y+.709,z,.091,.164,0x42403b,1,8)
+      f.tube(x,y+.977,z,.092,.052,0x373933,.78,8)
+      for(const h of [.233,.481,.731])f.tube(x,y+h,z,.052,.077,0xbca561,1,6)
+    }
   }
   for(let i=0;i<500;i++){
     const x=(r()*2-1)*(bound-10),z=(r()*2-1)*(bound-10),y=height(x,z)

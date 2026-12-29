@@ -35,7 +35,7 @@ function texture(){
 // Project the lane in the same vertical field of view as the game camera.
 // Each quadrilateral joins the same two points at successive depth planes.
 // Recessed lighting continues into the painted reflections on the floor.
-function hall(c,w,h,f,grain){
+function hall(c,w,h,f,grain,high){
   const left=-w/2,top=-h/2
   rect(c,left,top,w,h,fill(c,0,top,0,-top,'#080f11','#273436','#0f1618'))
   for(let i=Math.ceil(stations.at(-1)/4.5);i>=0;i--){
@@ -70,6 +70,23 @@ function hall(c,w,h,f,grain){
       quad(c,1.78,1.62,2.04,1.62,k,n,'#10191e9c')
       quad(c,3.05,1.62,3.5,1.62,k,n,'#000a118c')
       const z=f/(depth+2.3)
+      if(high&&d>2){
+        // Safety paint on the lanes and a recessed conduit below the
+        // wall lights. These live in the cached room, away from the card.
+        for(let j=0;j<6;j++){
+          const start=depth+.75*j
+          quad(c,1.78,1.62,2.04,1.62,f/(start+.19),f/(start+.44),'#e4a6539e')
+          quad(c,1.79,1.62,1.819,1.62,f/(start+.19),f/(start+.44),'#fee4a489')
+        }
+        quad(c,3.46,-.63,3.46,-.579,k,n,'#0f1d21')
+        quad(c,3.46,-.622,3.46,-.611,k,n,'#b1c1b5')
+        for(let j=0;j<3;j++){
+          const u=depth+.47+j*1.17
+          quad(c,3.462,-1.099,3.462,-.914,f/u,f/(u+1.26),'#111718')
+          quad(c,3.452,-1.099,3.452,-1.079,f/u,f/(u+1.26),'#859594')
+          quad(c,3.45,-.68,3.45,-.53,f/u,f/(u+.08),'#536365')
+        }
+      }
       quad(c,.95,1.62,2.14,1.62,k,n,fill(c,0,lower,0,1.62*n,'#c6f9ed00','#c6f9ed20','#c6f9ed00'))
       quad(c,3.48,-1.05,3.48,-.96,f/(depth+.48),f/(depth+3.96),'#92a3a1')
       quad(c,3.48,-1.02,3.48,-.98,f/(depth+.48),f/(depth+3.96),'#def9ef')
@@ -77,6 +94,10 @@ function hall(c,w,h,f,grain){
       disc(c,x,-z,1.75*z,halo(c,x,-z,1.75*z,'#d4fff053','#8adacf12','#84decb00'))
       rect(c,1.06*z,-2*z,1.02*z,.138*z,'#090f10')
       rect(c,1.13*z,-1.96*z,.9*z,.068*z,'#e5fff9')
+      if(high&&z>15){
+        rect(c,1.13*z,-1.934*z,.9*z,.009*z,'#82afac')
+        for(const x of [1.08,1.36,1.8,2.036])rect(c,x*z,-1.98*z,.021*z,.09*z,'#384343')
+      }
       disc(c,1.6*z,-1.9*z,1.2*z,halo(c,1.6*z,-1.9*z,1.2*z,'#efffeaa8','#d7ffef18','#adeaca00'))
       // Vertical returns, wear strips and the reflective lane number.
       rect(c,3.13*k,front,.41*k,lower-front,fill(c,3.13*k,0,3.54*k,0,'#34474a','#19252a','#10171c'))
@@ -86,6 +107,15 @@ function hall(c,w,h,f,grain){
       for(let j=0;j<3;j++)rect(c,3.23*k,(.7+.15*j)*k,.2*k,.072*k,'#de9954')
       rect(c,3.2*k,-1.14*k,.25*k,.32*k,'#12191a')
       rect(c,3.2*k,-1.14*k,.25*k,.034*k,'#de9954')
+      if(high&&k>30){
+        for(const y of [-1.42,-.68,.37,1.32]){
+          disc(c,3.347*k,y*k,.038*k,'#060f10')
+          disc(c,3.34*k,(y-.008)*k,.023*k,'#818c86')
+        }
+        rect(c,3.29*k,-.443*k,.102*k,.293*k,'#101819')
+        rect(c,3.313*k,-.403*k,.054*k,.095*k,'#73dfae')
+        rect(c,3.313*k,-.278*k,.054*k,.095*k,'#733b27')
+      }
       if(k>31){
         c.save();c.translate(3.325*k,-.958*k);c.scale(s,.98)
         c.font='bold '+.154*k+'px monospace';c.textAlign='center';c.textBaseline='middle'
@@ -163,9 +193,9 @@ export function steelFace(c,session,r,mini=false){
   }
   c.restore()
 }
-function outdoor(c,w,h,f,session,p){
+function outdoor(c,w,h,f,session,p,high){
   const {wind,targets,card:focus}=session
-  mesa(c,w,h,f,p.yaw,p.pitch)
+  mesa(c,w,h,f,p.yaw,p.pitch,high)
   const sp=Math.sin(p.pitch),cp=Math.cos(p.pitch)
   // Aim the camera and trace rounds against the same angular target faces.
   for(let i=targets.length-1;i>=0;i--){
@@ -210,10 +240,11 @@ function outdoor(c,w,h,f,session,p){
     }
     c.restore()
   }
-  bench(c,w,h,f,session.bench,p)
+  bench(c,w,h,f,session.bench,p,high)
 }
 export class RangeScene{
-  constructor(){
+  constructor(high=false){
+    this.high=high
     this.base=document.createElement('canvas')
     this.grain=texture()
     landscapeReady.then(()=>{this.revision=null})
@@ -231,7 +262,7 @@ export class RangeScene{
         this.outside=true
         this.revision=session.revision;this.f=f;this.w=w;this.h=h
         ctx.save();ctx.translate(w/2,h/2)
-        outdoor(ctx,w,h,f,session,sight)
+        outdoor(ctx,w,h,f,session,sight,this.high)
         ctx.restore()
         baseColor.set(new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer))
       }
@@ -245,7 +276,7 @@ export class RangeScene{
       this.base.width=w+2*pad;this.base.height=h+2*pad
       const c=this.base.getContext('2d')
       c.translate(w/2+pad,h/2+pad)
-      hall(c,this.base.width,this.base.height,f,this.grain)
+      hall(c,this.base.width,this.base.height,f,this.grain,this.high)
       this.revision=null
     }
     if(this.revision!==session.revision){
@@ -263,7 +294,15 @@ export class RangeScene{
       rect(ctx,-1.04*r,-1.065*r,r*2.08,r*2.106,'#0a1112')
       rect(ctx,-1.04*r,-1.073*r,r*2.08,r*.026,'#899490')
       card(ctx,session,r)
-      for(const s of [-1,1])rect(ctx,s*.38*r-.07*r,-1.04*r,.14*r,.096*r,'#25312f')
+      for(const s of [-1,1]){
+        const x=s*.38*r
+        rect(ctx,x-.07*r,-1.04*r,.14*r,.096*r,'#25312f')
+        if(this.high&&r>28){
+          rect(ctx,x-.061*r,-1.04*r,.122*r,.014*r,'#a8b8b1')
+          rect(ctx,x-.053*r,-.967*r,.106*r,.011*r,'#495552')
+          disc(ctx,x,-.995*r,.016*r,'#cab589')
+        }
+      }
       ctx.restore()
       baseColor.set(new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer))
     }

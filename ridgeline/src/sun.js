@@ -38,7 +38,7 @@ export function bakeSun(renderer,scene,env,quality){
     fragmentShader:`varying vec2 st;uniform sampler2D needles;void main(){if(texture2D(needles,st).a<.47)discard;gl_FragColor=vec4(1.);}`
   })
   for(const node of scene.children){
-    if(!node.isMesh)continue
+    if(!node.isMesh||node.userData.distant)continue
     const pine=node===env.cover.pines
     if(pine?!ready:node.material!==env.material&&node!==env.terrain)continue
     blockers.add(new T.Mesh(node.geometry,pine?tree:solid))

@@ -1,9 +1,10 @@
 import {makeTexture} from './mesh.js'
 import {PI,TAU,rng} from './world.js'
+import {wildflowers,leaf} from './high/botany.js'
 
 // Seeded silhouette cards. Two distinct groups on one sheet, a dense dark
 // root mat, arching blades, and a much sparser crown of warm seed heads.
-export function tufts(){
+export function tufts(high=false){
   return makeTexture(512,256,(c,w,h)=>{
     const r=rng(741)
     for(let col=0;col<2;col++){
@@ -28,6 +29,7 @@ export function tufts(){
           }
         }
       }
+      if(high)wildflowers(c,col)
       c.restore()
     }
   })
@@ -35,7 +37,7 @@ export function tufts(){
 
 // Alpine scrub has low branching fans unlike the upright pine canopy.
 // Leaf pairs are drawn back to front with darker inner branches.
-export function scrubMap(){
+export function scrubMap(high=false){
   return makeTexture(512,512,c=>{
     const r=rng(1541)
     for(let layer=0;layer<4;layer++){
@@ -54,9 +56,14 @@ export function scrubMap(){
             const p=k*.173,x2=x+(u-x)*p,y2=y+(v-y)*p
             const a=(k%2?1:-1)*.81+.32*sign+(.5-r())*.67
             const l=5+r()*10
-            c.beginPath();c.ellipse(x2+Math.sin(a)*l*.8,y2-Math.cos(a)*l*.69,l*.45,l,a,0,TAU)
+            const u2=x2+Math.sin(a)*l*.8,v2=y2-Math.cos(a)*l*.69
             const lum=Math.floor(19+r()*15+14*(1-y2/510)+4*(layer===0?1:-1))
-            c.fillStyle='hsl('+Math.floor(62+r()*28)+' 32% '+lum+'%)';c.fill()
+            const tone=Math.floor(62+r()*28)
+            if(high)leaf(c,u2,v2,a,l,lum,tone+9,k===5&&z%3===0&&j%3===0)
+            else{
+              c.beginPath();c.ellipse(u2,v2,l*.45,l,a,0,TAU)
+              c.fillStyle='hsl('+tone+' 32% '+lum+'%)';c.fill()
+            }
           }
         }
       }

@@ -6,6 +6,7 @@ import {resetMotion,advanceMotion,solvePose} from './motion.js'
 import {height} from './world.js'
 import {populateIdentity} from './identity.js'
 import {fieldAtlas} from './field-atlas.js'
+import {tailor} from './high/gear.js'
 import {muzzleFlash} from './flash.js'
 import {weaponFor} from './kits.js'
 import {fieldRigs,fieldBlade} from './field-weapons.js'
@@ -28,11 +29,11 @@ export async function prepareOutfit(settings){
   }catch{return}
   if(shared)return
   unpack(new Uint8Array(raw),settings.backend==='cpu')
-  fieldAtlas(shared.atlas)
+  fieldAtlas(shared.atlas,settings.assetQuality==='high')
 }
 
 // The Armory can draw the first-person sleeves without spawning field soldiers.
-export const sleeveAtlas=()=>fieldAtlas((shared||uniform(true)).atlas)
+export const sleeveAtlas=high=>fieldAtlas((shared||uniform(true)).atlas,high)
 
 function uniform(laptop){
   if(!shared||shared.laptop&&!laptop){
@@ -45,19 +46,20 @@ function uniform(laptop){
 }
 
 // Handheld accessories use the same mobile shader and light as the body.
-function accessory(part){
+function accessory(part,channels){
   const g=new T.BufferGeometry()
   g.setIndex(new T.BufferAttribute(part.indices,1))
   g.setAttribute('position',new T.BufferAttribute(part.position,3))
   g.setAttribute('normal',new T.BufferAttribute(part.normals,3))
-  g.setAttribute('color',new T.BufferAttribute(part.colors,3))
+  const colors=channels?tailor(channels,part,part.colors.slice()):part.colors
+  g.setAttribute('color',new T.BufferAttribute(colors,3))
   g.setAttribute('grain',new T.BufferAttribute(fabric({lods:[part]},0,0),3))
   g.setAttribute('kit',new T.BufferAttribute(part.dyes,4,true))
   g.setAttribute('bindPoint',g.attributes.position)
   return g
 }
 
-function knives(source,guard){
+function knives(source,guard,channels){
   const {stowed}=source.props
   const colors=stowed.colors.slice(),rubber=source.channels.indexOf('rubber')
   // Carry the issued grip colour and its moulded bands onto the sheath.
@@ -66,7 +68,7 @@ function knives(source,guard){
     if(stowed.position[i+1]<=.835||stowed.dyes[i/3*4]!==rubber)continue
     for(let j=0;j<3;j++)colors[i+j]*=grip[j]
   }
-  return {stowed:accessory({...stowed,colors}),blade:accessory(fieldBlade(guard,source.channels.indexOf('gun')))}
+  return {stowed:accessory({...stowed,colors},channels),blade:accessory(fieldBlade(guard,source.channels.indexOf('gun')),channels)}
 }
 
 const bore=new T.Vector3(0,0,-1),direction=new T.Vector3()
@@ -81,11 +83,12 @@ function wardrobe(rig,i){
     bindPoint:new T.BufferAttribute(source.position,3),
     kit:new T.BufferAttribute(source.dyes,4,true),
     teams:{},
-    outfit(team,role){
-      const key=role??team
+    outfit(team,role,high){
+      const key=(role??team)+(high?'/high':'')
       if(!this.teams[key]){
         const colors=dress(rig,i,team),grain=fabric(rig,i,team)
         if(role)dressCartel(rig,i,role,colors,grain)
+        if(high)tailor(rig.channels,source,colors)
         this.teams[key]={color:new T.BufferAttribute(colors,3),grain:new T.BufferAttribute(grain,3)}
       }
       return this.teams[key]
@@ -130,7 +133,7 @@ function makeLevel(level){
   geometry.setAttribute('kit',piece.kit)
   const u=this.sim?.units[id]
   const role=this.sim?.intel&&side===2?(u?.lookout?'lookout':u?.patrol?'patrol':'guard'):null
-  const {color,grain}=piece.outfit(side,role)
+  const {color,grain}=piece.outfit(side,role,this.material.userData.highAssets)
   const base=rig.lods[level]
   const face=level<2?populateIdentity(base,id,side,rig.channels,color.array,level):null
   geometry.setAttribute('color',face&&face.colors!==color.array?new T.BufferAttribute(face.colors,3):color)
@@ -157,10 +160,11 @@ export function soldierModels(sim,material,laptop){
 // actually uses. Neither outfits nor equipment add per-part draw calls.
 export function uniforms(material,laptop){
   const source=uniform(laptop),spark=muzzleFlash()
-  const gear=Object.fromEntries(['empty','sling','binoculars'].map(key=>[key,accessory(source.props[key])]))
-  const allied=knives(source,false),patrol=knives(source,true)
+  const high=!!material.userData.highAssets,channels=high&&source.channels
+  const gear=Object.fromEntries(['empty','sling','binoculars'].map(key=>[key,accessory(source.props[key],channels)]))
+  const allied=knives(source,false,channels),patrol=knives(source,true,channels)
   const select=fieldRigs(source)
-  material.uniforms.fieldAtlas={value:fieldAtlas(source.atlas)}
+  material.uniforms.fieldAtlas={value:fieldAtlas(source.atlas,high)}
   material.uniforms.skinChannel={value:source.channels.indexOf('skin')/255}
   material.uniforms.eyeChannel={value:source.channels.indexOf('eye')/255}
   return u=>{

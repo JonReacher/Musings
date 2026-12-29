@@ -1,0 +1,128 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {MeshBasicMaterial} from 'three'
+import {assetQuality} from '../src/asset-quality.js'
+import {Batch} from '../src/mesh.js'
+import {rng,item,fieldTypes} from '../src/world.js'
+import {planInteriors} from '../src/rooms.js'
+import {populate} from '../src/scenery.js'
+import {PAINT,ILLUMINATED} from '../src/high/paint.js'
+import {verge} from '../src/high/materials.js'
+import {itemModel,attachmentModel} from '../src/weapon-models.js'
+import {coatingMap} from '../src/weapons/coating.js'
+import {ARMORY,configure} from '../src/arsenal.js'
+import {TOOLS} from '../src/kits.js'
+
+test('asset quality defaults to High independently of display presets and malformed options',()=>{
+  assert.equal(assetQuality('basic'),'basic')
+  for(const raw of ['high','native','low','constructor','__proto__',null,undefined,{},['basic']])
+    assert.equal(assetQuality(raw),'high')
+})
+
+// Use the same builders as the 3D editor, without a browser or photo
+// decoder. Track the inputs to visibility and the mission random stream.
+class Sample extends Batch{
+  panels=0
+  solids=[]
+  use(surface,scale=1,layer=surface){this.layer=layer;this.repeat=scale;return this}
+  fine(){return this}
+  detail(){return this}
+  distant(){
+    const far=this.far??=new Sample()
+    far.location.copy(this.location)
+    return far.use(this.layer,this.repeat)
+  }
+  solid(...args){
+    this.solids.push([this.location.toArray(),...args])
+    this.box(...args)
+  }
+  put(g,...args){
+    if(this.layer===PAINT||this.layer===ILLUMINATED){
+      this.panels++
+      assert(g.attributes.uv.array.every(v=>0<v&&v<1))
+    }
+    super.put(g,...args)
+  }
+}
+function draw(map,high){
+  const b=new Sample(),r=rng(543),trees=[],bushes=[],lights=[]
+  b.high=high
+  populate(map,r,()=>b,trees,bushes,lights)
+  return {b,scene:{trees,bushes,lights,solids:b.solids,next:r()}}
+}
+function validate(b,k){
+  const n=b.positions.length
+  assert(n>0&&n===b.colors.length&&n===b.normals.length,k)
+  for(const values of [b.positions,b.colors,b.normals])assert(values.every(Number.isFinite),k)
+  assert(b.indices.length>0&&b.indices.length%3===0&&b.indices.every(v=>v>=0&&v<n/3),k)
+}
+test('every High asset adds detail on slopes without changing plans, occluders, lights, foliage placement or subsequent rolls',()=>{
+  const scenery=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3])
+  assert.equal(scenery.length,27)
+  let painted=0
+  for(const k of scenery)for(const r of [0,1,2,3]){
+    const map={version:1,items:[item(k,-7,9,r,[.5,1,1.35,2][r])],
+      terrain:{height:(x,z)=>.189*x+.085*z+.17*Math.sin(z)}}
+    planInteriors(map)
+    const original=JSON.stringify(map),basic=draw(map,false),high=draw(map,true)
+    assert.equal(JSON.stringify(map),original,k)
+    assert.deepEqual(high.scene,basic.scene,k)
+    assert.equal(basic.b.panels,0)
+    assert(!basic.b.far)
+    assert(high.b.indices.length>basic.b.indices.length,k)
+    // Includes all the furniture inside the largest village building.
+    assert(high.b.indices.length<3*16000,k)
+    validate(high.b,k)
+    if(high.b.far){
+      validate(high.b.far,k)
+      assert(high.b.far.indices.length<high.b.indices.length/2,k)
+    }
+    if(high.b.panels)painted++
+  }
+  assert(painted>=60)
+})
+
+test('wear on the road preserves rock exposure, the desert road mask and repeatable bakes',()=>{
+  const original=new Uint8ClampedArray(64*64*4).fill(137)
+  for(const arid of [true,false]){
+    const a=original.slice(),b=original.slice()
+    verge(a,64,196,arid);verge(b,64,196,arid)
+    assert.deepEqual(a,b)
+    assert(a.some(v=>v!==137))
+    assert(a.every((v,i)=>i%4!==3&&(!arid||i%4!==0)||v===137))
+  }
+})
+
+test('all field and Armory finishes preserve positions, normals, grip points and moving assemblies',()=>{
+  const high=new MeshBasicMaterial(),basic=new MeshBasicMaterial()
+  high.userData.highAssets=true
+  function compare(a,b){
+    assert.deepEqual(a.userData.grips,b.userData.grips)
+    const pieces=[]
+    a.traverse(m=>pieces.push(m))
+    let changed=false
+    b.traverse(m=>{
+      const other=pieces.shift()
+      assert.equal(m.name,other.name)
+      const before=other.geometry,after=m.geometry
+      assert.deepEqual(before.index.array,after.index.array)
+      for(const name of ['position','normal','grain'])
+        assert.deepEqual(before.attributes[name]?.array,after.attributes[name]?.array)
+      assert(after.attributes.surface.array.every(Number.isFinite))
+      const rgb=after.attributes.color.array
+      assert(rgb.every(Number.isFinite))
+      changed||=rgb.some((v,i)=>v!==before.attributes.color.array[i])
+    })
+    assert.equal(pieces.length,0)
+    assert(changed,a.name)
+  }
+  for(const name of [...Object.keys(ARMORY),...Object.keys(TOOLS),'knife','6kh5'])
+    compare(itemModel(name,basic,1),itemModel(name,high,1))
+  const custom=configure('carbine',{finish:'woodland',optic:'g33',rail:'ngal'})
+  for(const slot of ['optic','rail'])compare(attachmentModel(custom,slot,basic),attachmentModel(custom,slot,high))
+  const original=coatingMap().slice(),worn=coatingMap(true)
+  assert.equal(worn.length,original.length)
+  assert(worn.some((v,i)=>v!==original[i]))
+  assert.deepEqual(coatingMap(),original)
+  assert.equal(coatingMap(true),worn)
+})

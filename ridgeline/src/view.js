@@ -3,9 +3,10 @@ import {chooseRenderer,softwareCanvas} from './software.js'
 import {graphicsRecovery} from './recovery.js'
 import {FrameBudget,pixels,PRESETS,renderScale,effectiveQuality} from './performance.js'
 import {configureMaterials} from './quality.js'
+import {assetQuality} from './asset-quality.js'
 import * as T from 'three'
 import {cullEnvironment} from './visibility.js'
-import {environment,preload} from './landscape.js'
+import {environment} from './landscape.js'
 import {bakeSun,prepareLight} from './sun.js'
 import {createContacts} from './actor-shadows.js'
 import {createShade,createShadows,poseActors,drawActorShadows} from './field-actors.js'
@@ -55,7 +56,6 @@ export class View {
     this.quality='medium';this.scale=0
     this.sparks=[];this.kick=0;this.aim=0;this.step=0;this.walk=0;this.crouch=0;this.clock=0
     this.shade=createShade()
-    preload()
   }
   load(sim,side,settings){
     // Cache exactly one scene for restarts and editor playtests. The editor
@@ -64,7 +64,7 @@ export class View {
     const {seed,items,roads,terrainPaint,landform}=sim.map
     // The software renderer appends each new mesh to its geometry cache.
     // Rebuild the scene when the lobby has supplied a different weapon set.
-    const key=JSON.stringify([side,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
+    const key=JSON.stringify([assetQuality(settings.assetQuality),side,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
       [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
@@ -112,7 +112,7 @@ export class View {
     }
   }
   buildScene(sim,side){
-    const env=this.env=environment(this.scene,sim)
+    const env=this.env=environment(this.scene,sim,assetQuality(this.settings.assetQuality))
     this.people=soldierModels(sim,env.mobile,!!this.renderer.software)
     this.gun=weapon(env.gun,side,weaponFor(sim.players[side]));this.hands.add(this.gun)
     // Glass, the sight dot and flash blend over the finished world. Put

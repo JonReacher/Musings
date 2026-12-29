@@ -8,6 +8,7 @@ import {KITS,TOOLS} from '../src/kits.js'
 import {logo,esc} from '../src/ui.js'
 
 const sheets=[[],[]]
+const high=process.argv.includes('--high')
 const item=(id,name,detail,part='',angle=.16,tilt=.13)=>({id,name,detail,part,angle,tilt})
 function section(index,name,note,columns,rows){
   sheets[index].push({name,note,columns,rows})
@@ -108,18 +109,18 @@ try{
         </section>`).join('')}
       <footer><b>Squad setup   /   Armory</b><span>In-game models · profiles scaled to fit</span><span>0${i+1} / 02</span></footer></main>`)
     await page.addScriptTag({content:code})
-    await page.evaluate(async rows=>{
+    await page.evaluate(async ([rows,assetQuality])=>{
       await document.fonts.ready
       const models=document.querySelectorAll('canvas')
       for(const [j,{id,name,part,angle,tilt}] of rows.entries()){
         const c=models[j],gun=readBuild(id)||id
-        if(!drawItem(c,gun,{part,angle,tilt}))throw Error('Missing preview '+name)
+        if(!drawItem(c,gun,{part,angle,tilt,assetQuality}))throw Error('Missing preview '+name)
         for(const node of c.parentNode.querySelectorAll('p,h3')){
           if(node.scrollWidth>node.clientWidth+1||node.clientHeight>40)throw Error('Label overflow '+name)
         }
       }
-    },cards)
-    const file='reports/Ghost-Commander-'+(i?'Attachments':'Armory')
+    },[cards,high?'high':'basic'])
+    const file='reports/Ghost-Commander-'+(i?'Attachments':'Armory')+(high?'-High':'')
     await page.screenshot({path:file+'.jpg',quality:97,fullPage:true})
     console.log(file+'.jpg  ·  '+cards.length+' items')
     if(process.argv.includes('--review')){

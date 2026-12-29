@@ -27,6 +27,19 @@ const RGB:i32=TILES+128*1024
 let fieldReady:bool=false
 export function fieldAddress():i32{return FIELD}
 export function fieldLimit():i32{return TILES}
+// The optional High atlas lives in the mesh arena, so Basic keeps the
+// previous fixed memory footprint. The worker borrows unused field pages.
+let paint:i32=0
+let fullDetail:f32=.034
+let fadeEnd:f32=.024
+export function preparePaint(base:i32):void{
+  paint=base
+  // Keep the roof courses and larger timber faces legible across a
+  // street. The same reciprocal-depth interval preserves the fade slope.
+  fullDetail=base?.022:.034
+  fadeEnd=base?.012:.024
+  if(base)mipChain(base,base+4194304,1024,0,true)
+}
 export function prepareField():void{
   for(let layer=0;layer<7;layer++){
     mipChain(FIELD+(layer<<20),FIELD_MIP+layer*PAGE_MIP,512,0,true)
@@ -35,11 +48,13 @@ export function prepareField():void{
 }
 // Keep 32 grain texels across each of the 1024 light-map cells.
 let grainRate:f32=167.18368
+let grainScale:f32=1.
 let wideField:bool=false
 let arid:bool=false
 let generated:bool=false
 export function terrainSpan(m:f32,desert:bool,sculpted:bool):void{
   grainRate=32768./m
+  grainScale=desert?m/196.:1.
   arid=desert
   generated=sculpted
   wideField=!desert&&m>260.
@@ -349,13 +364,19 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
     store<i32>(coords+4*x,min(2047,i32(u*2047.)))
     store<f32>(factors+4*x,2190.29/Mathf.sqrt(1.+dx*dx))
   }
+  // Beyond Siesta's sight range, ease into the panoramic mountains at
+  // the same distance as the WebGL sky dome. Never change depth here.
+  const far:f32=paint&&arid?1./260.:0.
+  const scaleAir:f32=256./(1./260.-1./290.)
   for(let y:i32=firstRow;y<endRow;++y){
     const el:f32=Mathf.atan((cy-f32(y))/scale)+inclination
     const sky=el>=-.22
+    const threshold:f32=sky?far:0.
     let i=0,row=y*width*4
     if(ASC_FEATURE_SIMD){
       for(;i+16<=4*width;i+=16){
-        const empty=i32x4.eq(v128.load(DEPTH+row+i),int4(0))
+        const depth=v128.load(DEPTH+row+i)
+        const empty=f32x4.le(depth,float4(threshold))
         if(!v128.any_true(empty))continue
         let col=int4(0xff7a837d)
         if(sky){
@@ -363,17 +384,23 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
           const j=bounded4(round4(f32x4.sub(float4(1813.142),f32x4.mul(float4(el),v))),2047)
           col=sample4(texel4(SKY,v128.load(coords+i),j,11))
         }
-        v128.store(RGB+row+i,v128.bitselect(col,v128.load(RGB+row+i),empty))
+        const previous=v128.load(RGB+row+i)
+        if(threshold>0.&&v128.any_true(v128.and(depth,empty))){
+          const t=bounded4(round4(f32x4.mul(f32x4.sub(float4(far),depth),float4(scaleAir))),256)
+          col=mix4(previous,col,t)
+        }
+        v128.store(RGB+row+i,v128.bitselect(col,previous,empty))
       }
     }
     for(;i<width*4;i+=4){
       const offset=row+i
-      if(load<f32>(DEPTH+offset)>0)continue
+      const z=load<f32>(DEPTH+offset)
+      if(z>threshold)continue
       if(!sky){store<u32>(RGB+offset,0xff7a837d);continue}
       const v:f32=load<f32>(factors+i)
       const j:i32=min(2047,max(0,rounded(1813.142-el*v)))
       const col:u32=load<u32>(SKY+((j*2048+load<i32>(coords+i))<<2))
-      store<u32>(RGB+offset,col)
+      store<u32>(RGB+offset,z>0.?mix(load<u32>(RGB+offset),col,min<u32>(256,rounded((far-z)*scaleAir))):col)
     }
   }
 }
@@ -395,7 +422,7 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
   const s=f32(side)/z
   const x=rounded(u*s)&(side-1),t=rounded(v*s)&(side-1)
   const light=u32(load<u16>(page+((t*side+x)<<1)))
-  const k=!cliff&&z<.034?max(0,rounded((z-.024)*25600.)):256
+  const k=!cliff&&z<fullDetail?max(0,rounded((z-fadeEnd)*25600.)):256
   const add=((light>>8)*k)>>8
   return light>>8?mix(color,0xffcadce6,add):dim(color,256-((light*k)>>8))
 }
@@ -515,19 +542,20 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
 }
 // Filter the baked colour and the road profile in 1/32-cell coordinates.
 // On large fields a single light texel covers up to two metres, so filter
-// the meadow and shadows too. Siesta only needs this pass on the roads.
+// the meadow and shadows too. Basic Siesta only filters the roads.
 function coverSample(k:u32,x:i32,z:i32):u32{
-  if(!wideField&&!(k>>24))return k
-  if(wideField){
+  if(!wideField&&!paint&&!(k>>24))return k
+  if(wideField||paint){
     x=max(-16368,min(16351,x));z=max(-16368,min(16351,z))
   }
   const mx=max(0,min(1022,512+((x-16)>>5))),mz=max(0,min(1022,512+((z-16)>>5)))
   const p=COVER+((mz*1024+mx)<<2)
   const a=load<u32>(p),b=load<u32>(p+4),c=load<u32>(p+4096),d=load<u32>(p+4100)
   const u=u32((x-16)&31),v=u32((z-16)&31)
+  const color=mix(mix(a,b,u*8),mix(c,d,u*8),v*8)
+  if(!wideField&&!((a|b|c|d)>>24))return color&0xffffff
   const top=(a>>24)*(32-u)+(b>>24)*u,bottom=(c>>24)*(32-u)+(d>>24)*u
   const profile=(top*(32-v)+bottom*v+512)>>10
-  const color=mix(mix(a,b,u*8),mix(c,d,u*8),v*8)
   // The rock projection flag belongs to the nearest texel. Keep its
   // colour smooth without letting interpolation erase steep cliff faces.
   if(wideField)return (color&0xffffff)|((k>>24==255?255:min<u32>(254,profile))<<24)
@@ -548,7 +576,7 @@ let eyeY:f32=0,upX:f32=0,upY:f32=0,upOrigin:f32=0
   const mx=bounded4(i32x4.add(int4(512),i32x4.shr_s(x,5)),1023)
   const mz=bounded4(i32x4.add(int4(512),i32x4.shr_s(t,5)),1023)
   let mask=sample4(texel4(COVER,mx,mz,10))
-  if(wideField||arid&&v128.any_true(i32x4.shr_u(mask,24))){
+  if(wideField||arid&&(paint||v128.any_true(i32x4.shr_u(mask,24)))){
     mask=i32x4.replace_lane(mask,0,coverSample(i32x4.extract_lane(mask,0),i32x4.extract_lane(x,0),i32x4.extract_lane(t,0)))
     mask=i32x4.replace_lane(mask,1,coverSample(i32x4.extract_lane(mask,1),i32x4.extract_lane(x,1),i32x4.extract_lane(t,1)))
     mask=i32x4.replace_lane(mask,2,coverSample(i32x4.extract_lane(mask,2),i32x4.extract_lane(x,2),i32x4.extract_lane(t,2)))
@@ -605,8 +633,8 @@ let eyeY:f32=0,upX:f32=0,upY:f32=0,upOrigin:f32=0
   const light=sample4(addr)
   let sub=v128.and(light,int4(255))
   let add=v128.and(i32x4.shr_u(light,8),int4(255))
-  if(!cliff&&v128.any_true(f32x4.lt(q,float4(.034)))){
-    const k=bounded4(round4(f32x4.mul(f32x4.sub(q,float4(.024)),float4(25600))),256)
+  if(!cliff&&v128.any_true(f32x4.lt(q,float4(fullDetail)))){
+    const k=bounded4(round4(f32x4.mul(f32x4.sub(q,float4(fadeEnd)),float4(25600))),256)
     sub=i32x4.shr_u(i32x4.mul(sub,k),8)
     add=i32x4.shr_u(i32x4.mul(add,k),8)
   }
@@ -771,6 +799,7 @@ let eyeY:f32=0,upX:f32=0,upY:f32=0,upOrigin:f32=0
 class Ground{}
 class Cutout{}
 class Photo{}
+class Painted{}
 class Boulder{}
 class Overlay{}
 // Curved rocks share the standard material sampler. Only their close faces
@@ -793,12 +822,14 @@ class Overlay{}
 export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32):void{
   if(mode==1)return raster<Ground>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   if(mode==2||mode==3||mode==15)return raster<Cutout>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
+  if(mode==13||mode==14)return raster<Painted>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   if(mode>=6)return raster<Photo>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   raster<Overlay>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
 }
 function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32,stops:u32=0):void{
   const ground=idof<T>()==idof<Ground>()
   const card=idof<T>()==idof<Cutout>()
+  const painted=idof<T>()==idof<Painted>()
   const curved=idof<T>()==idof<Boulder>()
   const photo=idof<T>()==idof<Photo>()||curved
   const overlay=idof<T>()==idof<Overlay>()
@@ -843,8 +874,27 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
     const hi=mipSize(max<f32>(az,max<f32>(bz,cz))*d+.1)
     if(lo==hi){fixed=lo;pageBase=mipOffset(lo)}
   }
-  if(ground){
-    const density=focal*(az+bz+cz)/3.
+  let paintWidth:i32=0
+  if(painted){
+    // Estimate the texel footprint from the projected area. All of a
+    // planar quad uses one of six filtered levels. Clamp the footprint
+    // to the 4 x 4 atlas cell so even a tiny clock never samples a tyre.
+    if(!paint)return
+    const u=au/az,v=av/az
+    const ratio=Mathf.abs(((bu/bz-u)*(cv/cz-v)-(bv/bz-v)*(cu/cz-u))/area)*1048576.
+    level=ratio<3?0:ratio<12?1:ratio<48?2:ratio<192?3:ratio<768?4:5
+    page=levelAddress(paint,paint+4194304,1024,level)
+    texSide=1024>>level
+    const labels=u>=.75&&v>=.75
+    paintWidth=texSide>>(labels?3:2)
+    const cells:f32=labels?8.:4.
+    tex=sampleFloor(u*cells)*paintWidth
+    pageBase=sampleFloor(v*cells)*paintWidth
+    fog=min<u32>(158,u32(2.61/(az+bz+cz+.001)))
+  }else if(ground){
+    // Siesta stretches the same 512px tile over 3.6 times the distance.
+    // Select the mip from its world size as well as the projected depth.
+    const density=focal*(az+bz+cz)/3.*(paint?grainScale:1.)
     level=density>180?0:density>90?1:density>45?2:density>22.5?3:density>11?4:5
     page=levelAddress(GRASS,TURF_MIPS,512,level)
   }else if(card){
@@ -875,7 +925,7 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
     let i:i32=(y*width+left)<<2
     // Keep the tiny glass and shadow overlays scalar. Never read the
     // next scanline to fill a vector, including at odd adaptive widths.
-    if(ASC_FEATURE_SIMD&&!overlay&&i+16<=stop){
+    if(ASC_FEATURE_SIMD&&!overlay&&!painted&&i+16<=stop){
       let zz=span4(z,dzdx),uu=span4(u,dudx),vv=span4(v,dvdx)
       const stepZ=float4(4*dzdx),stepU=float4(4*dudx),stepV=float4(4*dvdx)
       for(;i+16<=stop;i+=16,zz=f32x4.add(zz,stepZ),uu=f32x4.add(uu,stepU),vv=f32x4.add(vv,stepV)){
@@ -908,6 +958,17 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
     }
     if(overlay&&mode==0){
       for(;i<stop;i+=4,z+=dzdx)if(z>load<f32>(DEPTH+i)){store<f32>(DEPTH+i,z);store<u32>(RGB+i,color)}
+    }else if(painted){
+      const lastU=tex+paintWidth-1,lastV=pageBase+paintWidth-1
+      for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
+        if(z<=load<f32>(DEPTH+i))continue
+        const scale=f32(texSide)/z
+        const x=max(tex,min(lastU,sampleFloor(u*scale))),t=max(pageBase,min(lastV,sampleFloor(v*scale)))
+        const sample=load<u32>(page+((x+t*texSide)<<2))
+        const value=illuminate(sample,f32(color&255)*.56,f32(color>>8&255)*.56,f32(color>>16&255)*.56)
+        store<u32>(RGB+i,mix(value,haze,fog))
+        store<f32>(DEPTH+i,z)
+      }
     }else if(card){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
@@ -1269,8 +1330,14 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       shade=kind?surfaceColor(kind,colors+12*vid,colors+12*(n+vid)):load<u32>(colors+(j/3)*4)
       if(kind!=2){
         const d:f32=3./(z1+z2+z3)
+        if(grain&&paint&&load<f32>(grain+12*vid+8)>=7.){
+          const va=grain+12*vid,vb=grain+12*load<i32>(src+4),vc=grain+12*load<i32>(src+8)
+          triangle(6+i32(load<f32>(va+8)),shade,x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
+            x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+4)*z2,x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+4)*z3)
+          continue
+        }
         shade=mix(shade,haze,min<u32>(158,u32(max<f32>(0,(d-2.)*.87))))
-        if(grain&&ready&&(d<30.||(area< -16.&&max<f32>(z1,max<f32>(z2,z3))>.024))){
+        if(grain&&ready&&(d<30.||(area< -16.&&max<f32>(z1,max<f32>(z2,z3))>fadeEnd))){
           const va=grain+12*vid
           const layer=<i32>load<f32>(va+8)
           if(layer>=0&&layer<7){

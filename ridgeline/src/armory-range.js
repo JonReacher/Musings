@@ -96,7 +96,9 @@ export class ArmoryRange{
     this.low=owner.stage.lowPower
     this.app.sound.start()
     this.feedback=new WeaponFeedback({sim:this.sim,side:0,sound:this.app.sound})
-    this.gun=weapon(new MeshBasicMaterial(),owner.setup.side,this.spec)
+    const material=new MeshBasicMaterial()
+    material.userData.highAssets=this.settings.assetQuality==='high'
+    this.gun=weapon(material,owner.setup.side,this.spec)
     this.hands=new Scene()
     this.hands.add(this.gun)
     this.camera=new PerspectiveCamera()
@@ -105,8 +107,8 @@ export class ArmoryRange{
     this.renderer=new Software(this.canvas)
     this.renderer.handSun=new Vector3(-.4,.88,.23).normalize()
     this.renderer.handShade=.76
-    this.cloth=sleeveAtlas()
-    this.scene=new RangeScene()
+    this.cloth=sleeveAtlas(material.userData.highAssets)
+    this.scene=new RangeScene(material.userData.highAssets)
     this.clock=this.aim=this.kick=this.acc=0
     this.blocked=!!(this.app.input.padButtons[7]||this.app.input.padButtons[6])
     this.indoorLabel=this.el('.range-title span').textContent

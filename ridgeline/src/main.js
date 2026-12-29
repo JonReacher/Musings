@@ -10,6 +10,7 @@ import {$,$$,read,write,ico,btn,head,logo,esc,toast} from './ui.js'
 import {defaultMap,checkMission,clone} from './world.js'
 import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
 import {View,PRESETS} from './view.js'
+import {assetQuality,ASSET_QUALITY} from './asset-quality.js'
 import {Controls} from './controls.js'
 import {applyCommand} from './commands.js'
 import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
@@ -28,6 +29,7 @@ import {SquadSetup} from './setup.js'
 class GhostCommander {
   constructor(){
     this.settings={...defaults,...read('options',{})}
+    this.settings.assetQuality=assetQuality(this.settings.assetQuality)
     if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality=defaults.quality
     // Trial links leave saved display preferences alone, even if the
     // player changes unrelated options during a test.
@@ -39,6 +41,12 @@ class GhostCommander {
         {quality:'native',adaptive:false,backend:'auto',fps:true}
       this.beforeTrial=Object.fromEntries(Object.keys(trial).map(k=>[k,this.settings[k]]))
       Object.assign(this.settings,trial)
+    }
+    const assets=params.get('assets')
+    if(Object.hasOwn(ASSET_QUALITY,assets)){
+      this.beforeTrial??={}
+      this.beforeTrial.assetQuality=this.settings.assetQuality
+      this.settings.assetQuality=assets
     }
     this.layout=validLayout(read('wheel',null))
     const squad=read('squad',null)
@@ -86,7 +94,7 @@ class GhostCommander {
     this.studio=document.documentElement.hasAttribute('data-studio')
     this.show(this.studio?'editor':'menu')
     this.bench.menuReady()
-    preload()
+    preload(null,this.settings.assetQuality)
     prepareOutfit(this.settings)
     if(/^#join=/i.test(location.hash))this.visit('online')
     else if(params.has('diagnostics'))this.gpu.open()
@@ -138,7 +146,7 @@ class GhostCommander {
     if(screen!=='game'){this.input.unlock();this.tapFire=false}
     switch(screen){
       case 'menu':this.view?.clear();this.history=[];this.playtest=false;this.practice=null;this.side=0;layer.innerHTML=home(this);break
-      case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload(this.map);break
+      case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload(this.map,this.settings.assetQuality);break
       case 'setup':this.setup.show();break
       case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
       case 'diagnostics':this.gpu.show();break

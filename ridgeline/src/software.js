@@ -13,6 +13,7 @@ import {plume} from './flash.js'
 import {projectShadow} from './actor-shadows.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
+import {PAINT,ILLUMINATED} from './high/paint.js'
 import {scopeRadius} from './kits.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
@@ -141,6 +142,8 @@ export class Software {
       // Keep the immutable panorama and photo library over mission restarts.
       this.lastImage[2]=null
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
+      this.paint=this.paintCache=null
+      this.fast?.preparePaint(0)
     }}
     this.info={render:{calls:0,triangles:0}}
     this.missing=new Uint32Array(1024*1024);this.missing.fill(pack(97,105,65))
@@ -238,6 +241,7 @@ export class Software {
       colMap[x]=Math.min(2047,(u*2047)|0)
       elevation[x]=1/Math.sqrt(1+dx*dx)
     }
+    const far=this.paint&&this.arid?1/260:0
     for(let y=0;y<h;y++){
       const el=Math.atan((cy-y)/f)+pitch
       if(el<-.22){
@@ -246,9 +250,11 @@ export class Software {
       }
       const base=y*w
       for(let x=0;x<w;x++){
-        if(depth[base+x])continue
+        const i=base+x,z=depth[i]
+        if(z>far)continue
         const j=Math.min(2047,Math.max(0,((.886-1.07*el*elevation[x])*2047)|0))
-        rgb[base+x]=sky[(j<<11)+colMap[x]]
+        const color=sky[(j<<11)+colMap[x]]
+        rgb[i]=z?mix(rgb[i],color,Math.min(256,Math.round(256*(far-z)/(1/260-1/290)))):color
       }
     }
   }
@@ -297,6 +303,22 @@ export class Software {
       }
     }
   }
+  bindPaint(texture){
+    if(!texture||this.paintCache===this.cache)return
+    this.paintCache=this.cache
+    this.paint=pixels(texture,1024)
+    if(!this.fast)return
+    // Full 1024² image and its five mip levels, before any mesh uploads.
+    // A larger adaptive framebuffer invalidates the mesh arena as a unit.
+    const start=this.arena,mem=this.fast.memory
+    this.arena+=4*(1024**2+512**2+256**2+128**2+64**2+32**2)
+    if(this.arena>mem.buffer.byteLength){
+      mem.grow(Math.ceil((this.arena-mem.buffer.byteLength)/65536)+16)
+      this.refreshBuffers()
+    }
+    new Uint32Array(mem.buffer,start,this.paint.length).set(this.paint)
+    this.fast.preparePaint(start)
+  }
   renderScene(view,parallel=false){
     const env=view.env
     this.parallelFrame=false
@@ -316,6 +338,7 @@ export class Software {
       this.lastCam=''
     }
     if(!raw)this.surface=null
+    this.bindPaint(env.uniforms.paintTex?.value)
     this.bindCloth(env.uniforms.fieldAtlas?.value)
     this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true,this.fast?0:205)
     this.tuft=pixels(env.cover.grassTex,256,true,this.fast?0:162)
@@ -370,14 +393,25 @@ export class Software {
       }
       const task=rows&&worker.submit(this,view,rows)
       const start=task&&performance.now()
+      let upperUploads=false
       if(early)this.opaqueWeapon(view)
       if(task){this.split=rows;this.fast.rows(rows,this.h)}
       this.backgroundMeshes(env,(obj,mode,index)=>{
+        // The worker's commands include this entire batch. Count it once
+        // in the frame report without transforming it on both threads.
+        if(task&&obj.userData.workerOnly){
+          this.info.render.calls++
+          this.info.render.triangles+=Math.min(index.count,obj.geometry.drawRange.count)/3
+          return
+        }
         const upload=task&&!this.cache.has(obj.geometry)
-        if(upload){this.split=0;this.fast.rows(0,this.h)}
+        if(upload){this.split=0;this.fast.rows(0,this.h);upperUploads=true}
         this.raster(obj,inv,mode,0,obj.matrixWorld,index)
         if(upload){this.split=rows;this.fast.rows(rows,this.h)}
       })
+      // A newly visible patch is local on its first frame, including
+      // pixels above the split. Finish its horizon blend before merging.
+      if(upperUploads&&this.arid&&this.paint)this.fast.rows(0,this.h)
       if(this.sky)this.skybox(view.camera)
       if(task){
         this.split=0;this.fast.rows(0,this.h)
@@ -552,7 +586,7 @@ export class Software {
   }
   weapon(view,pass){
     const inv=view.handcam.matrixWorldInverse
-    this.handDetail=view.quality==='high'
+    this.handDetail=view.quality==='high'||view.env?.assetQuality==='high'
     this.near=.025;this.f=this.cy*view.handcam.projectionMatrix.elements[5]
     if(pass!=='overlay')view.hands.updateMatrixWorld()
     if(pass!=='full'){
@@ -699,6 +733,7 @@ export class Software {
           const sun=this.ambient?.54+.46*this.sunlight(p[i],p[i+2]):1
           let c=shade(colors,normals,i,model.elements,0,sun)
           const layer=attributes.grain?.array[i+2]
+          if(layer===ILLUMINATED)c=mix(c,0xffffffff,214)
           if(layer===LAMP)c=mix(c,0xff82cbff,175)
           if(layer===PANE)c=mix(c,0xff62544a,74)
           // Bake the chapel lantern into the cached colour of nearby trim.
@@ -806,7 +841,7 @@ export class Software {
         const depth=3/(z[a]+z[b]+z[c]||1)
         color=mix(color,this.haze,Math.min(158,Math.max(0,~~((depth-2)*.87))))
       }
-      const which=outfit?OUTFIT+1+grain[3*a+2]:grain&&grain[3*a+2]>=0&&z[a]+z[b]+z[c]>.1?6+grain[3*a+2]:mode
+      const which=outfit?OUTFIT+1+grain[3*a+2]:grain&&grain[3*a+2]>=0&&(grain[3*a+2]>=PAINT||z[a]+z[b]+z[c]>(this.paint?.057:.1))?6+grain[3*a+2]:mode
       if(flags&16){
         const clipped=clip([point(a),point(b),point(c)],near,cx,cy,f)
         for(let i=2;i<clipped.length;i++){
@@ -869,7 +904,7 @@ export class Software {
           depth[i]=z;buf[i]=fog?mix(src,shade,fog):src
         }
       }else if(mode===TERRAIN){
-        const wide=this.generated&&this.span>260
+        const wide=this.generated&&this.span>260||this.arid&&this.paint
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue
           const d=1/z,x=u*d,t=v*d
@@ -922,6 +957,13 @@ export class Software {
           const blue=ab*a+(cb>>16&255)*b+(cc>>16&255)*c
           const pixel=pack((t&255)*red/128,(t>>8&255)*green/128,(t>>16&255)*blue/128)
           buf[i]=haze?mix(pixel,shade,haze):pixel
+          depth[i]=z
+        }
+      }else if((mode===6+PAINT||mode===6+ILLUMINATED)&&this.paint){
+        for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
+          if(z<=depth[i])continue
+          const k=1024/z,t=this.paint[(v*k&1023)*1024+(u*k&1023)]
+          buf[i]=pack((t&255)*(color&255)/229,(t>>8&255)*(color>>8&255)/229,(t>>16&255)*(color>>16&255)/229)
           depth[i]=z
         }
       }else if(mode>=6){

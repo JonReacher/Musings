@@ -836,3 +836,60 @@ test('close weapon reflections use the material channels without changing projec
   }
   compare()
 })
+
+test('High paint stays inside its atlas cell at both label sizes, including the smallest mip',()=>{
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const base=wasm.fieldAddress(),paint=new Uint32Array(mem,base,1024**2)
+    const dark=0xff000000,red=0xff0000ee
+    paint.fill(0xff00ee00)
+    for(const [first,last] of [[0,256],[768,896]]){
+      for(let y=first;y<last;y++)paint.fill(red,1024*y+first,1024*y+last)
+    }
+    wasm.preparePaint(base)
+    try{
+      for(const [origin,limit,mode] of [[0,.25,13],[.75,.875,14]]){
+        for(const reach of [origin+.02,limit+.75]){
+          rgb.fill(blank);depth.fill(0)
+          // Overshoot deliberately. The triangle begins in a red cell
+          // and must never sample green, even at the edge of a label.
+          wasm.triangle(mode,0xffffff,0,0,1,origin,origin,32,0,1,reach,origin,0,32,1,origin,reach)
+          assert(depth.every(z=>z===1))
+          assert(rgb.every(v=>(v&255)>150&&!(v&0xff00)&&v!==dark))
+        }
+      }
+    }finally{wasm.preparePaint(0)}
+    rgb.fill(blank);depth.fill(0)
+    wasm.triangle(13,0xffffff,0,0,1,0,0,32,0,1,.1,0,0,32,1,0,.1)
+    assert(rgb.every(c=>c===blank))
+    assert(depth.every(z=>z===0))
+  }
+  compare()
+})
+
+test('the High desert horizon blends beyond sight range without disturbing depth',()=>{
+  const blue=0xffdda477
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const skyMap=new Uint32Array(mem,sky,2048**2),before=skyMap.slice()
+    try{
+      skyMap.fill(blue)
+      wasm.terrainSpan(708,true,false)
+      wasm.preparePaint(wasm.fieldAddress())
+      rgb.fill(blank)
+      const samples=[0,1/310,1/275,1/260,1/220]
+      for(let i=0;i<count;i++)depth[i]=samples[i%5]
+      const original=depth.slice()
+      wasm.backdrop(0,32,0)
+      for(let i=0;i<count;i++){
+        if(i%5<2)assert.equal(rgb[i],blue)
+        else if(i%5===2)assert((rgb[i]&255)>(blank&255)&&(rgb[i]&255)<(blue&255))
+        else assert.equal(rgb[i],blank)
+      }
+      assert.deepEqual(depth,original)
+    }finally{
+      skyMap.set(before)
+      wasm.preparePaint(0)
+      wasm.terrainSpan(196,false,false)
+    }
+  }
+  compare()
+})

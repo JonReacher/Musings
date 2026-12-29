@@ -13,6 +13,8 @@
 .ed-palette{justify-content:flex-start;gap:10px;padding:var(--ed-pad) 0 0;overflow:hidden}
 .ed-palette>.ed-tools,.ed-search,#ed-empty{flex:none;margin:0 var(--ed-pad)}
 .ed-palette>.ed-tools button{min-height:36px}
+.ed-quality{flex:none;display:flex;align-items:center;justify-content:space-between;margin:0 var(--ed-pad);color:#c6d1cb;font-size:.98rem}
+.ed-quality select{width:46%;max-width:140px;min-height:30px;padding:3px 8px;font-size:.95rem;font-weight:600}
 .ed-search,.ed-position label{display:flex;align-items:center;background:#0a1312;border:1px solid var(--line2);color:var(--muted);padding:0 .62rem;gap:.48rem}
 .ed-search input,.ed-position input{width:100%;border:none;background:none;color:var(--ink);padding:0;min-height:36px;font-size:1rem}
 .ed-search input:focus,.ed-position input:focus{outline:none}

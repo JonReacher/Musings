@@ -12,9 +12,9 @@ function chunk(name,bytes){
   return out
 }
 
-export function paintImage(finish){
+export function paintImage(finish,high=false){
   if(finish!=='woodland'&&finish!=='desert')throw Error('Unknown camouflage finish.')
-  const map=coatingMap(),w=512,h=256
+  const map=coatingMap(high),w=512,h=256
   const rows=Buffer.alloc(h*(w*3+1)),header=Buffer.alloc(13)
   header.writeUInt32BE(w)
   header.writeUInt32BE(h,4)
@@ -37,7 +37,8 @@ export function paintPlugin(writer){
     const finish=material.userData.coating
     if(!finish)return
     if(!json.images){
-      const bufferView=await writer.processBufferViewImage(new Blob([paintImage(finish)],{type:'image/png'}))
+      const image=paintImage(finish,material.userData.highAssets)
+      const bufferView=await writer.processBufferViewImage(new Blob([image],{type:'image/png'}))
       json.images=[{name:finish,mimeType:'image/png',bufferView}]
       json.samplers=[{wrapS:33071,wrapT:33071}]
       json.textures=[{sampler:0,source:0}]

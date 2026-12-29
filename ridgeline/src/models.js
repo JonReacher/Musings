@@ -2,6 +2,7 @@ import * as T from 'three'
 import {PI,TAU,lerp,clamp} from './world.js'
 import {tint} from './mesh.js'
 import {Hardware,itemModel} from './weapon-models.js'
+import {finishHardware} from './high/gear.js'
 import {braceTarget,setBipod} from './weapons/bipod.js'
 import {flipSight} from './weapons/sights.js'
 import {muzzleFlash} from './flash.js'
@@ -325,6 +326,7 @@ function combatKnife(mat,side){
   const knife=itemModel('knife',mat),b=new Hardware()
   grip(b,side,true)
   const hand=b.mesh(mat)
+  if(mat.userData?.highAssets)finishHardware(hand)
   fit(hand,knife.userData.grips.GripRight)
   knife.add(hand)
   return knife
@@ -337,6 +339,7 @@ export function weapon(mat,side=0,id='carbine'){
   const group=new T.Group(),rifle=new T.Group(),gear=new T.Group(),support=new Hardware(),right=new Hardware()
   glove(support,side);grip(right,side)
   const hand=support.mesh(mat),trigger=right.mesh(mat)
+  if(mat.userData?.highAssets){finishHardware(hand);finishHardware(trigger)}
   const round=glass(),rearLens=round.clone(),panel=glass(true),red=emitter()
   rearLens.scale.setScalar(26/35)
   const flare=muzzleFlash()

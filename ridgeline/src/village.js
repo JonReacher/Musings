@@ -6,6 +6,10 @@ import {BARK,PLASTER,STONE,TILE,PLANK,STEEL,GLASS,LAMP,ROCK,FLAT,CARDON} from '.
 import {blades,cardon} from './desert.js'
 import {tint} from './mesh.js'
 import {masonry} from './wall-ground.js'
+import {courtyard,checkpointTrim,roadSign,terminal} from './high/cover.js'
+import {palmTrunk,pinnae,frond,cardonBloom,waxedLeaf,nopalSpines,blossom} from './high/nature.js'
+import {tentcloth,facadeTrim,houseTrim,missionTrim,fieldTent} from './high/village.js'
+import {market,relay,chimney,fountainTrim,cutPaper,campFlag} from './high/landmarks.js'
 
 const cream=0xffe1ac,iron=0x342f30,cedar=0x754331,clay=0xd2643b
 // Limewash, lower protective coat and painted joinery.
@@ -66,6 +70,7 @@ function facade(b,o,face,color,base,trim){
     b.use(tent?FLAT:PLASTER)
     if(hi-lo>1.6&&d>.42)b.solid(x,(hi+lo)/2,mid,d,hi-lo,t,color)
     else b.box(x,(hi+lo)/2,mid,d,hi-lo,t,color)
+    if(b.high&&tent)tentcloth(b,x,(hi+lo)/2,z,d,hi-lo,color)
   }
   let from=-w
   for(const hole of openings.sort((a,b)=>a.x-b.x)){
@@ -137,6 +142,7 @@ function facade(b,o,face,color,base,trim){
       for(const s of [-1,1])b.use(GLASS).box(x+s*w*.4,y,mid,w*.19,hi-lo,.079,0x1f7a9c)
     }else if(r%2===0||lo>1.72)grille(b,x,y,z+.1,w,hi-lo,Math.ceil(w/.3))
   }
+  if(b.high)facadeTrim(b,o,face,top,base,trim)
 }
 function shell(b,o,color,base,trim){
   const original=b.location.clone(),rot=new Matrix4()
@@ -239,6 +245,7 @@ function building(b,o){
     for(const dy of [-.355,.355])b.box(0,y+dy,front+.316,board,.042,.034,0xffb75a)
     paint(b,sign,0,y,front+.33,.46,cream)
   }
+  if(b.high)houseTrim(b,o,flat,sign,trim)
 }
 function cross(b,x,y,z,scale){
   b.use(STEEL)
@@ -295,6 +302,7 @@ function church(b,o){
   b.tube(0,7.7,-2.44,2.84,.32,blue,1,16)
   b.use(TILE).oval(0,8.065,-2.44,2.71,2.345,2.71,0xf27c34,true)
   cross(b,0,10.74,-2.44,1.16)
+  if(b.high)missionTrim(b)
 }
 function fountain(b,skirt){
   for(const [r,y,h,color] of [[2,.1-skirt/2,.48+skirt,0xae9271],[1.91,.42,.41,0xc39b71],[1.98,.65,.17,0xf0d3a0],
@@ -302,6 +310,7 @@ function fountain(b,skirt){
     b.use(ROCK).tube(0,y,0,r,h,color,1,16)
   b.use(GLASS).tube(0,.74,0,1.77,.025,0x378f95,1,16)
   b.oval(0,2.13,0,.115,.19,.115,0x64d7d6)
+  if(b.high)return fountainTrim(b)
   for(let i=0;i<8;i++){
     const a=TAU*i/8,x=Math.cos(a),z=Math.sin(a)
     b.rod(x*.81,1.44,z*.81,x*1.12,.73,z*1.12,.024,0x9ed6be,1,4)
@@ -352,10 +361,11 @@ function stall(b,o,r,skirt){
     const col=[0xf99e2f,0x9da638,0xec4d32,0x69a856][i]
     for(let j=-1;j<=1;j++)for(const s of [-1,1]){
       const dx=s*.166+r()*.04-.02
-      b.use(FLAT).oval(x+dx,1.16+r()*.036,j*.296,.162,.143,.156,tint(col,.95+r()*.18))
+      b.use(FLAT).oval(x+dx,1.16+r()*.036,j*.296,.162,.143,.156,tint(col,.95+r()*.18),b.high)
     }
-    b.oval(x,1.323,0,.155,.144,.149,col)
+    b.oval(x,1.323,0,.155,.144,.149,col,b.high)
   }
+  if(b.high)market(b,kind,stripe)
 }
 function tent(b,o){
   const [roof,cloth]=o.z< -90?[0x928157,0x655c42]:o.z<0?[0x969683,0x60685f]:
@@ -378,6 +388,7 @@ function tent(b,o){
     b.use(FLAT).box(0,2.379,s*2.018,1.16,.293,.052,0x7c2720)
     for(const x of [-.235,0,.235])b.box(x,2.379,s*2.053,.103,.214,.036,0xe1bd6b,0,0,-.392)
   }
+  if(b.high)fieldTent(b,roof)
 }
 function radio(b,skirt){
   b.use(STONE).solid(0,.35-skirt/2,0,3.6,1.13+skirt,3.6,0xab9682)
@@ -402,12 +413,14 @@ function radio(b,skirt){
   }
   b.rod(0,18.6,0,0,21,0,.073,iron)
   b.use(LAMP).oval(0,21,0,.18,.27,.18,0xfe5537)
+  if(b.high)relay(b)
 }
 
 function checkpoint(b){
   b.use(PLASTER).solid(0,.26,0,4,.79,.72,0xc4b396)
   b.box(0,.83,0,4,.5,.41,0xeec045)
-  for(const z of [-.21,.21])for(let i=-3;i<=3;i++)
+  if(b.high)checkpointTrim(b)
+  else for(const z of [-.21,.21])for(let i=-3;i<=3;i++)
     b.use(FLAT).box(i*.52,.835,z,.265,.438,.043,iron,0,0,-.59)
 }
 function sign(b,text){
@@ -420,7 +433,8 @@ function sign(b,text){
     b.box(0,2.41,.075,width,.9,.1,cream)
     b.box(0,2.41,.124,width-.12,.79,.063,0x11645b)
   }
-  paint(b,text,0,2.41,.17,Math.min(.44,width/(text.length*.96)),0xfffada)
+  if(!stop||!b.high)paint(b,text,0,2.41,.17,Math.min(.44,width/(text.length*.96)),0xfffada)
+  if(b.high)roadSign(b,width,stop)
 }
 function desk(b,code){
   // A high-contrast amber flight case, binders and site-specific contents.
@@ -444,11 +458,20 @@ function desk(b,code){
     b.use(STEEL).box(-.79,1.187,-.04,.229,.54,.271,iron)
     b.tube(-.85,1.62,-.074,.017,.389,iron)
   }else b.box(-.782,1.035,-.267,.3,.181,.46,code==='A'?0x973725:0x326578,0,-.13)
+  if(b.high)terminal(b,code)
 }
 function cactus(b,r){
   const green=[0x568556,0x859349,0x548863,0x728745][Math.floor(r()*4)]
   const h=3.8+r()*1.67
-  const stem=(ribs,path,yaw=0)=>b.use(PLASTER,1,CARDON).put(cardon(ribs,path),0,0,0,1,1,1,green,0,yaw)
+  if(b.high)cardonBloom(b,h)
+  const far=b.high&&b.distant?.()
+  const stem=(ribs,path,yaw=0)=>{
+    b.use(PLASTER,1,CARDON).put(cardon(ribs,path),0,0,0,1,1,1,green,0,yaw)
+    if(far){
+      const rings=ribs===12?[0,2,4,7]:[0,2,4,5,8]
+      far.use(PLASTER,1,CARDON).put(cardon(3,rings.map(i=>path[i])),0,0,0,1,1,1,green,0,yaw)
+    }
+  }
   stem(12,[[0,-.45,0,.29,.55],[0,.33,0,.28,.74],[0,1.4,0,.255,.95],
     [0,h-.55,0,.213,1.08],[0,h,0,.19,1.16],[0,h+.12,0,.154,1.21],
     [0,h+.184,0,.091,1.26],[0,h+.21,0,0,1.33]])
@@ -473,6 +496,12 @@ function palm(b,r){
   b.use(BARK).tube(0,3.38,0,.32,7.36,0xaf8565,.61,8)
   b.tube(0,6.63,0,.39,1.15,0x875133,1.32,8)
   b.use(FLAT).oval(0,7.18,0,.64,.81,.64,0x69702a)
+  if(b.high)palmTrunk(b)
+  const far=b.high&&b.distant?.()
+  if(far){
+    far.use(BARK).tube(0,3.38,0,.32,7.36,0xaf8565,.61,6)
+    far.use(FLAT).oval(0,7.05,0,.61,.91,.61,0x6b5f2b)
+  }
   // Crown built as curved, ribbed leaves, including hanging dry fronds.
   for(let i=0;i<19;i++){
     const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a),h=i<6?-.81:i<12?.87:2.15
@@ -480,6 +509,11 @@ function palm(b,r){
     const path=(t,q=0)=>{
       const w=.55*Math.sin(PI*t)*q,l=length*t
       return [dx*l-w*dz,7.09+h*t+1.34*Math.sin(PI*t)-.71*t*t-Math.abs(w)*.7,dz*l+w*dx]
+    }
+    if(b.high){
+      pinnae(b,path,i,green)
+      if(far)frond(far,path,green)
+      continue
     }
     for(let k=0;k<5;k++)for(const s of [-1,1]){
       const u=k*.2,v=u+.2,p=path(u),end=path(v),left=path(u,s),right=path(v-.014,s)
@@ -509,6 +543,7 @@ export function villageProp(b,o,r,fit,skirt=0){
       b.use(STONE).solid(0,1.29-skirt/2,0,2.74,3.51+skirt,2.74,0x9e5842)
       b.use(STONE,.6).tube(0,7.66,0,1.23,10,0xc66b46,.49,14)
       for(const h of [3.05,7.7,12.52,12.91])b.tube(0,h,0,1.515-.063*h,.25,0xb24b2f,1,14)
+      if(b.high)chimney(b)
       break
     case 'adobe':
       for(const {left,right,y,drop} of masonry(fit,true).runs){
@@ -516,6 +551,7 @@ export function villageProp(b,o,r,fit,skirt=0){
         b.use(PLASTER).solid(x,y+.886-drop/2,0,w,3.18+drop,.616,0xedb070)
         b.box(x,y+.245-drop/2,0,w,.56+drop,.71,0xbe5840)
         b.use(TILE).box(x,y+2.54,0,w+.05,.18,.78,0xd66238)
+        if(b.high)courtyard(b,x,y,w)
       }
       break
     default:return false
@@ -527,9 +563,19 @@ export function villageProp(b,o,r,fit,skirt=0){
 // not intercept bullets. All hard cover above is built by villageProp.
 function agave(b,r){
   b.use(FLAT)
+  const far=b.high&&b.distant?.()
   for(let i=0;i<13;i++){
     const h=.31+i*.061+r()*.19,c=tint(i<7?0x609986:0x82b8ab,.76+r()*.37)
-    b.put(blades[i<4?0:i<8?1:2],0,-.07,0,.136-i*.003,h,.94-i*.05,c,0,i*2.4)
+    const blade=blades[i<4?0:i<8?1:2]
+    b.put(b.high?waxedLeaf(blade):blade,0,-.07,0,.136-i*.003,h,.94-i*.05,c,0,i*2.4)
+    if(far){
+      // Two-sided tapered spears retain the individual crop rows even
+      // when a folded leaf is only a pixel or two across.
+      const x=Math.sin(i*2.4),z=Math.cos(i*2.4),u=x*(.94-i*.05),v=z*(.94-i*.05)
+      const left=[.18*z,-.061,-.18*x],right=[-.18*z,-.061,.18*x]
+      far.tri(...left,u,h-.07,v,...right,c)
+      far.tri(...right,u,h-.07,v,...left,tint(c,.87))
+    }
   }
 }
 const papers=[0xf85751,0xffbd2c,0x08a6a5,0xf2518c,0x82bd3e,0xffebbe,0x417ed7]
@@ -541,6 +587,7 @@ function garland(b,x0,z0,y0,x1,z1,y1){
     b.at(x,y,z,angle).use(FLAT)
     b.box(0,0,0,1.22,.026,.026,0x3f3430,0,0,Math.atan2(y1-y0-3.52*Math.cos(PI*t),Math.hypot(dx,dz)))
     const col=papers[i%papers.length]
+    if(b.high){cutPaper(b,swing,col);continue}
     b.box(0,-.265,-.25*swing,.71,.54,.018,col,swing)
     for(const a of [-.224,0,.224])b.box(a,-.54,-.53*swing,.17,.13,.024,col,swing,0,.73)
     b.box(0,-.27,-.27*swing,.156,.156,.029,0xffe7a5,swing,0,.78)
@@ -551,6 +598,7 @@ function nopal(b,r){
   b.use(FLAT)
   const color=r()>.5?0x658049:0x59705a
   b.oval(0,.184,0,.28,.49,.131,color)
+  if(b.high)nopalSpines(b)
   for(const s of [-1,1]){
     const y=.526+r()*.28,x=s*(.289+r()*.109)
     b.oval(x,y,0,.222,.394,.109,tint(color,1.13),false,0,s*.357,-s*.64)
@@ -573,6 +621,7 @@ function flowers(b,o,r){
     for(let j=0;j<3;j++){
       const u=a+(r()-.51)*.49,v=y+(r()-.39)*.514
       f.oval(u,v,c+.178,.121,.099,.148,tint(col,.79+r()*.44))
+      if(b.high)blossom(b,u,v,c+.178)
     }
   }
 }
@@ -581,6 +630,7 @@ function pennant(b){
   // and radio relay, even from the opposite rim of the valley.
   b.use(STEEL).tube(0,1.915,0,.048,4.03,iron,1,6)
   b.use(FLAT).box(.857,3.31,0,1.732,1.071,.057,0x852927)
+  if(b.high)campFlag(b)
   for(const y of [2.84,3.798])b.box(.852,y,0,1.72,.066,.075,0x312527)
   for(const s of [-1,1]){
     const z=s*.042
@@ -622,10 +672,10 @@ export function dressVillage(sim,tile){
   // wider alleys between rows clear for harvest.
   const {field}=sim.world.terrain
   for(const row of field.rows)for(const {x,z} of row)
-    agave(tile(x,z).at(x,height(x,z),z,r()*TAU,.96+.18*r()),r)
+    agave(tile(x,z,'agave').at(x,height(x,z),z,r()*TAU,.96+.18*r()),r)
   function plant(x,z,size){
     if(field.edge(x,z)<1.5||sim.world.blocked(x,z,.37)||sim.world.roomAt(x,z,.74)||sim.world.roadDistance(x,z)<2.48)return
-    agave(tile(x,z).at(x,height(x,z),z,r()*PI,size),r)
+    agave(tile(x,z,'agave').at(x,height(x,z),z,r()*PI,size),r)
   }
   for(const o of sim.map.items){
     if(o.k!=='cactus'&&o.k!=='rock')continue

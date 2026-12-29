@@ -57,6 +57,7 @@ with sync_playwright() as p:
     assert report['status'] == 'complete', (report, errors)
     rows = report['stages']
     assert [r['id'] for r in rows] == stages
+    assert tab.evaluate("testGame.gpu.last.assetQuality === 'high'")
     assert all(r['status'] == 'complete' and r['frames'] > 0 and r['warmupFrames'] >= 3 for r in rows)
     assert all(r['medianDrawCalls'] == 1 and r['medianTriangles'] == 12 for r in rows[:3])
     calls = [r['medianDrawCalls'] for r in rows]

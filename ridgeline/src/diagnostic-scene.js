@@ -33,7 +33,7 @@ async function artwork(uniforms,sheets,textures,check){
 
 // The caller owns the renderer and its context. No View, input, UI, adaptive
 // scaling, simulation ticks or renderer failover participate in this workload.
-export async function createDiagnosticScene(renderer,map,signal){
+export async function createDiagnosticScene(renderer,map,signal,assetQuality){
   let disposed=false
   function check(){
     if(signal?.aborted)throw signal.reason||new DOMException('Stopped','AbortError')
@@ -44,7 +44,7 @@ export async function createDiagnosticScene(renderer,map,signal){
   const {yaw,pitch}=placeCamera(sim,'valley',[])
   const origin=p.x,scene=new T.Scene(),hands=new T.Scene()
   const camera=new T.PerspectiveCamera(67,1,.055,420),handcam=new T.PerspectiveCamera(53,1,.025,3)
-  const env=environment(scene,sim),{cover}=env
+  const env=environment(scene,sim,assetQuality),{cover}=env
   const vegetation=[cover.pines.material,cover.scrub.material,cover.grass.children[0]?.material].filter(Boolean)
   const village={...env,cover:{orders:[],grass:{visible:false}}}
   const frustum=new T.Frustum(),matrix=new T.Matrix4()
