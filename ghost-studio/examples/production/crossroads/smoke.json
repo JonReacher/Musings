@@ -1,0 +1,240 @@
+{
+  "ok": true,
+  "mission": "Orchard Crossroads",
+  "studio": "edit-undo-export",
+  "coop": true,
+  "runs": [
+    {
+      "time": "day",
+      "operation": {
+        "name": "Names in the Ash",
+        "seed": 42,
+        "stages": 3
+      },
+      "guards": 7,
+      "friendlies": 10,
+      "lights": 0,
+      "renderer": "SIMD",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "spawnTriangles": {
+        "terrain": 111104,
+        "scenery": 367736
+      },
+      "deployMs": 6521.9,
+      "readyMs": 10091.5,
+      "frames": 8,
+      "meanMs": 278.23,
+      "p95Ms": 497,
+      "meanTriangles": 573720,
+      "meanCalls": 410,
+      "wasmMiB": 111,
+      "override": false,
+      "views": [
+        {
+          "name": "map",
+          "file": "day-map.png"
+        },
+        {
+          "name": "aerial",
+          "pose": [
+            -26.3,
+            40.48,
+            17.5,
+            -1,
+            0,
+            -17
+          ],
+          "file": "day-aerial.png"
+        },
+        {
+          "name": "spawn",
+          "file": "day-spawn.png"
+        },
+        {
+          "name": "objective-1",
+          "pose": [
+            -0.31,
+            1.75,
+            43,
+            0,
+            1.25,
+            32
+          ],
+          "file": "day-objective-1.png"
+        },
+        {
+          "name": "objective-2",
+          "pose": [
+            -83.39,
+            1.75,
+            -4.21,
+            -90,
+            1.25,
+            -13
+          ],
+          "file": "day-objective-2.png"
+        },
+        {
+          "name": "objective-3",
+          "pose": [
+            81.99,
+            1.75,
+            -60.21,
+            87,
+            1.25,
+            -70
+          ],
+          "file": "day-objective-3.png"
+        },
+        {
+          "name": "objective-4",
+          "pose": [
+            -0.11,
+            1.75,
+            -85,
+            0,
+            1.25,
+            -96
+          ],
+          "file": "day-objective-4.png"
+        },
+        {
+          "name": "street",
+          "pose": [
+            87,
+            1.75,
+            -70,
+            80.5,
+            1.25,
+            -70
+          ],
+          "file": "day-street.png"
+        }
+      ],
+      "interaction": {
+        "kind": "search",
+        "positioned": true,
+        "state": "triggered"
+      }
+    },
+    {
+      "time": "night",
+      "operation": {
+        "name": "Names in the Ash",
+        "seed": 42,
+        "stages": 3
+      },
+      "guards": 7,
+      "friendlies": 10,
+      "lights": 84,
+      "renderer": "SIMD",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "spawnTriangles": {
+        "terrain": 111104,
+        "scenery": 369092
+      },
+      "deployMs": 4523.5,
+      "readyMs": 6531.5,
+      "frames": 8,
+      "meanMs": 265.55,
+      "p95Ms": 349.2,
+      "meanTriangles": 574932,
+      "meanCalls": 410,
+      "wasmMiB": 139.94,
+      "override": true,
+      "views": [
+        {
+          "name": "map",
+          "file": "night-map.png"
+        },
+        {
+          "name": "aerial",
+          "pose": [
+            -26.3,
+            40.48,
+            17.5,
+            -1,
+            0,
+            -17
+          ],
+          "file": "night-aerial.png"
+        },
+        {
+          "name": "spawn",
+          "file": "night-spawn.png"
+        },
+        {
+          "name": "objective-1",
+          "pose": [
+            -0.31,
+            1.75,
+            43,
+            0,
+            1.25,
+            32
+          ],
+          "file": "night-objective-1.png"
+        },
+        {
+          "name": "objective-2",
+          "pose": [
+            -83.39,
+            1.75,
+            -4.21,
+            -90,
+            1.25,
+            -13
+          ],
+          "file": "night-objective-2.png"
+        },
+        {
+          "name": "objective-3",
+          "pose": [
+            81.99,
+            1.75,
+            -60.21,
+            87,
+            1.25,
+            -70
+          ],
+          "file": "night-objective-3.png"
+        },
+        {
+          "name": "objective-4",
+          "pose": [
+            -0.11,
+            1.75,
+            -85,
+            0,
+            1.25,
+            -96
+          ],
+          "file": "night-objective-4.png"
+        },
+        {
+          "name": "street",
+          "pose": [
+            87,
+            1.75,
+            -70,
+            80.5,
+            1.25,
+            -70
+          ],
+          "file": "night-street.png"
+        }
+      ],
+      "interaction": {
+        "kind": "search",
+        "positioned": true,
+        "state": "triggered"
+      }
+    }
+  ]
+}

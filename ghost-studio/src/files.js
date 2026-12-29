@@ -27,7 +27,7 @@ function decimal(text){
   return digits.slice(0,end)+'e'+(digits.length-fraction.length+Number(power))
 }
 
-function parse(text,maxDepth=64){
+export function parse(text,maxDepth=64){
   let raw
   try{raw=JSON.parse(text)}catch{throw Error('Choose a valid JSON mission file.')}
   // JSON.parse accepts duplicate keys, overflowing numbers and rounded IDs.

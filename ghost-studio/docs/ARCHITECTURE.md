@@ -2,6 +2,14 @@
 
 Ghost Studio is a standalone authoring page for Ghost Commander. It shares the game’s editor, mission validation, terrain sampler and playtest. The release has no additional runtime dependencies or server.
 
+## Level CLI
+
+[Level CLI](../level.mjs) is a Node entry point. [Recipe resolution](../headless/recipe.mjs) turns spatial references into metres, validates inputs and expands Commander's templates. [Production](../headless/produce.mjs) coordinates independent group seeds, ordered grading passes, immutable editor drafts and conflict checks. Reversible `gs` item ownership and `studioRecipe` metadata go through the existing extra-field mechanism. No prototype, script or evaluated expression belongs in the recipe.
+
+The shared [site planner](../src/site-recipes.js) uses Studio planting, real footprints, placement and door reservations. [Terrain](../src/terrain.js) accepts a flat brush profile for graded roads and retains the original constant-height behavior without one. [Validation](../headless/validate.mjs) and [controlled walks](../headless/walk.mjs) use the actual engine. [Playwright](../headless/browser.py) injects camera controls in the QA fixture only.
+
+The Commander build validates JSON in `ridgeline/missions/` and embeds runtime fields as a separate roster. [Selection](../../ridgeline/src/roster.js) shares the mapping between the briefing and online host. Studio builds have an empty roster. Existing local saves remain independent of the built-in array.
+
 ## Build and launch
 
 - Run `node build.mjs --studio` in `ridgeline/` to rebuild only `ghost-studio/index.html`. The normal `npm run build` writes both release pages. HTML is generated output. Commit it with the source changes.

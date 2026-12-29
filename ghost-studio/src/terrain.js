@@ -97,7 +97,7 @@ function soften(ground,x,z,radius){
   return sum/total
 }
 
-export function sculptBrush(map,code,radius,start,step=1){
+export function sculptBrush(map,code,radius,start,step=1,profile){
   if(!hasLandform(map)&&'.hrv'.includes(code))return terrainBrush(map,code,radius,start)
   const manual='fs+-'.includes(code)
   if(hasLandform(map)&&!manual&&!map.landform.edits)return terrainBrush(map,code,radius,start)
@@ -126,7 +126,7 @@ export function sculptBrush(map,code,radius,start,step=1){
       if(amount===0)continue
       const x=2*(i%width)-bound,z=2*Math.floor(i/width)-bound
       const before=ground(x,z)
-      const goal=code==='f'?level:code==='s'?soften(ground,x,z,radius):before+(code==='+'?step:-step)
+      const goal=code==='f'?(profile?.(x,z)??level):code==='s'?soften(ground,x,z,radius):before+(code==='+'?step:-step)
       // A flat core makes room for a site. Feather the shoulder into the
       // surrounding terrain, even if the stroke crossed several ridgelines.
       const t=Math.min(1,amount/(code==='f'?.38:code==='s'?.52:1))
@@ -136,4 +136,33 @@ export function sculptBrush(map,code,radius,start,step=1){
     }
     setGrades(draft.landform,edits)
   }}
+}
+
+// Constrain only outlying vertices, using the same sparse centimetre edits
+// as hand grading. Foundations and removable earthworks still apply last.
+export function limitTerrain(map,draft,min,max){
+  const ground=map.terrain,bound=ground.bound
+  const edits=manualHeights(draft.landform)
+  for(let z=-bound,i=0;z<=bound;z+=2)for(let x=-bound;x<=bound;x+=2,i++){
+    const y=(ground.undisturbed??ground).height(x,z)
+    if(y<min||y>max)edits.set(i,Math.round(clamp(y,min,max)*100))
+  }
+  setGrades(draft.landform,edits)
+}
+
+// The flat brush can also follow a longitudinal profile. Use the closest
+// centreline segment across the entire sweep to avoid seams at bends.
+export function roadProfile(map,line,heights){
+  const surface=map.terrain
+  const levels=heights??line.map(p=>(surface.undisturbed??surface).height(p.x,p.z))
+  return (x,z)=>{
+    let best=Infinity,level
+    for(let i=1;i<line.length;i++){
+      const a=line[i-1],b=line[i],dx=b.x-a.x,dz=b.z-a.z
+      const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1)
+      const d=(x-a.x-t*dx)**2+(z-a.z-t*dz)**2
+      if(d<best){best=d;level=levels[i-1]+t*(levels[i]-levels[i-1])}
+    }
+    return level
+  }
 }

@@ -1,0 +1,65 @@
+[
+  {
+    "ok": true,
+    "mission": "Orchard Crossroads",
+    "transport": "ordered-memory",
+    "profiles": 2,
+    "chunks": 27,
+    "transferUnits": 147424,
+    "operation": {
+      "index": 1,
+      "seed": 42,
+      "name": "Names in the Ash",
+      "stage": 0,
+      "stages": 3
+    },
+    "night": false,
+    "actors": 17,
+    "objectives": 5,
+    "ready": true,
+    "streaming": true,
+    "inputAcknowledged": true
+  },
+  {
+    "ok": true,
+    "mission": "Kestrel Gap",
+    "transport": "ordered-memory",
+    "profiles": 2,
+    "chunks": 15,
+    "transferUnits": 77283,
+    "operation": {
+      "index": 1,
+      "seed": 914,
+      "name": "Dead Air",
+      "stage": 0,
+      "stages": 3
+    },
+    "night": false,
+    "actors": 16,
+    "objectives": 3,
+    "ready": true,
+    "streaming": true,
+    "inputAcknowledged": true
+  },
+  {
+    "ok": true,
+    "mission": "Freight Lock",
+    "transport": "ordered-memory",
+    "profiles": 2,
+    "chunks": 7,
+    "transferUnits": 35581,
+    "operation": {
+      "index": 1,
+      "seed": 4330,
+      "name": "Last Shift",
+      "stage": 0,
+      "stages": 3
+    },
+    "night": true,
+    "actors": 19,
+    "objectives": 5,
+    "ready": true,
+    "streaming": true,
+    "inputAcknowledged": true
+  }
+]
