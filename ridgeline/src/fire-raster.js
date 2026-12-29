@@ -1,5 +1,5 @@
 import {sampleLight,cacheBytes} from './moonlight.js'
-import {fireAtlas,HALO} from './fire-art.js'
+import {fireAtlas,fireRanges,HALO} from './fire-art.js'
 
 const rgba=(r,g,b)=>0xff000000|Math.min(255,r+.5)|Math.min(255,g+.5)<<8|Math.min(255,b+.5)<<16
 
@@ -13,14 +13,16 @@ function blend(a,b,t){
 
 // Reconstruct opaque receivers from the worker-composited inverse depth.
 // Only the gains vary over time. The light field and visibility stay cached.
+export function fireArgs(field,f,pulses,gain){
+  return [field.w,field.h,field.x0,field.z0,field.cell,f,field.floorOrigin,field.floorUnit,field.step,...pulses,gain]
+}
 export function fireLight(renderer,camera,{field,pulses,night}){
   const f=renderer.cy*camera.projectionMatrix.elements[5],m=camera.matrixWorld.elements
   const gain=night?1:.31
   if(renderer.fast){
     const base=cacheBytes(renderer,field.data)
     renderer.matrices.set(m)
-    renderer.fast.fireLight(base,field.w,field.h,field.x0,field.z0,field.cell,f,
-      field.floorOrigin,field.floorUnit,field.step,...pulses,gain)
+    renderer.fast.fireLight(base,...fireArgs(field,f,pulses,gain))
     return
   }
   const {w,h,rgb,depth,cx,cy}=renderer
@@ -51,7 +53,7 @@ export function fireParticles(renderer,{particles:p,count}){
   const atlas=fireAtlas()
   const aperture=renderer.vision?renderer.sensor.aperture:null
   if(renderer.fast){
-    const base=cacheBytes(renderer,atlas)
+    const base=cacheBytes(renderer,atlas),ranges=cacheBytes(renderer,fireRanges())
     const offset=renderer.arena
     // The sensor mask is resolution-dependent. Use frame scratch so that
     // adaptive resolution changes cannot strand masks in the mesh cache.
@@ -59,7 +61,7 @@ export function fireParticles(renderer,{particles:p,count}){
     renderer.reserve(end+(aperture?.length??0))
     new Float32Array(renderer.fast.memory.buffer,offset,count*12).set(p.subarray(0,count*12))
     if(aperture)new Uint8Array(renderer.fast.memory.buffer,end,aperture.length).set(aperture)
-    renderer.fast.fireParticles(base,offset,count,aperture?end:0)
+    renderer.fast.fireParticles(base,offset,count,aperture?end:0,ranges)
     return
   }
   const {w,h,rgb,depth}=renderer

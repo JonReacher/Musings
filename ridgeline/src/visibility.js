@@ -12,6 +12,31 @@ export function staticBounds(mesh,padding=0){
   return mesh
 }
 
+// The worker draws rows above the split. The main thread also draws all
+// near-clipped triangles, so keep both halves for any box touching that
+// plane. Positions are already in world space, including grass padding.
+export class SplitRows {
+  set(m,offset){
+    // y_screen < split iff view_y + (split - cy) / focal * depth > 0.
+    this.dx=-m[2];this.dy=-m[6];this.dz=-m[10];this.depth=-m[14]
+    this.x=m[1]+offset*this.dx
+    this.y=m[5]+offset*this.dy
+    this.z=m[9]+offset*this.dz
+    this.bias=m[13]+offset*this.depth
+    return this
+  }
+  // +1 only above, -1 only below, 0 spans both or has no fixed bounds.
+  side(box){
+    if(!box)return 0
+    const {min,max}=box,{x,y,z,dx,dy,dz}=this
+    if(this.depth+dx*(dx>0?min.x:max.x)+dy*(dy>0?min.y:max.y)+dz*(dz>0?min.z:max.z)<.13)return 0
+    // Leave extra room for f32 projection on the edges of a 2 km map.
+    if(this.bias+x*(x>0?min.x:max.x)+y*(y>0?min.y:max.y)+z*(z>0?min.z:max.z)>.02)return 1
+    if(this.bias+x*(x>0?max.x:min.x)+y*(y>0?max.y:min.y)+z*(z>0?max.z:min.z)<-.02)return -1
+    return 0
+  }
+}
+
 const nearFirst=(a,b)=>a.distance-b.distance
 // The software rasterizer otherwise walks the entire terrain grid, even
 // when facing a wall. Copy visible runs of cells in the original scanline
@@ -60,6 +85,35 @@ export class TerrainIndex {
     this.version++
   }
 }
+// Group immutable bounds separately from the renderer's stable draw
+// order. On wide fields one rejected 108 m area can skip dozens of
+// meshes or foliage cells. Clear its flags just once when it disappears.
+const areas=new WeakMap()
+const meshBox=o=>o.geometry.boundingBox
+const cellBox=o=>o.box
+function visitAreas(items,view,bounds,visit){
+  if(items.length<256){visit(items,true);return}
+  let index=areas.get(items)
+  if(!index||index.length!==items.length){
+    const blocks=new Map()
+    for(const item of items){
+      const box=bounds(item),{min,max}=box
+      const id=Math.floor((min.x+max.x)/216)+Math.floor((min.z+max.z)/216)*128
+      let block=blocks.get(id)
+      if(!block){block={box:new Box3(),list:[]};blocks.set(id,block)}
+      block.box.union(box)
+      block.list.push(item)
+    }
+    index={length:items.length,blocks:[...blocks.values()]}
+    areas.set(items,index)
+  }
+  for(const block of index.blocks){
+    const visible=view.intersectsBox(block.box)
+    if(visible||!block.hidden)visit(block.list,visible)
+    block.hidden=!visible
+  }
+}
+
 // A nearby pine is a pair of crossing cards. Draw the broader face first
 // so the edge-on needles blend against it instead of trapping bright sky
 // in front of branches. Cache the order while the player looks around.
@@ -124,10 +178,12 @@ export class CardOrder {
     const cells=this.cells
     const paired=backToFront&&this.indicesPerCard>0
     let dirty=this.backToFront!==backToFront||this.eye.distanceToSquared(eye)>(paired?1:16)
-    for(const c of cells){
-      const visible=frustum.intersectsBox(c.box)
-      if(visible!==c.visible){dirty=true;c.visible=visible}
-    }
+    visitAreas(cells,frustum,cellBox,(group,inside)=>{
+      for(const c of group){
+        const visible=inside&&frustum.intersectsBox(c.box)
+        if(visible!==c.visible){dirty=true;c.visible=visible}
+      }
+    })
     if(dirty){
       this.backToFront=backToFront
       this.eye.copy(eye)
@@ -141,11 +197,19 @@ export class CardOrder {
         // coarser cell order suffices, including the outer belt of trees.
         const order=paired&&c.visible&&c.distance>-(48*48)
           ?pineOrder(c,this.g.attributes.position,eye,this.indicesPerCard):c.indices
-        this.g.index.array.set(order,n)
+        if(c.offset!==n||c.order!==order||order!==c.indices){
+          this.g.index.array.set(order,n)
+          c.offset=n;c.order=order
+        }
         n+=c.indices.length
         if(c.visible)this.count=n
       }
-      this.g.index.needsUpdate=true
+      // The sun pass explicitly requests the entire permutation. A
+      // camera turn only needs to upload the visible prefix to WebGL.
+      const index=this.g.index
+      index.clearUpdateRanges()
+      if(backToFront&&this.count&&this.count<index.count)index.addUpdateRange(0,this.count)
+      index.needsUpdate=true
     }
     this.g.setDrawRange(0,this.count)
   }
@@ -162,7 +226,11 @@ export class Occluders {
     this.count=0
     // Never rely on a surface that could be clipped by either renderer.
     const near=Math.max(camera.near,.09)*diagonal+.04
+    const eye=this.eye
     for(const box of this.boxes){
+      // Either face() test requires both horizontal offsets within 12 m.
+      const {min,max}=box
+      if(eye.x<min.x-12||eye.x>max.x+12||eye.z<min.z-12||eye.z>max.z+12)continue
       if(!frustum.intersectsBox(box))continue
       this.face(box,'x','z',near)
       this.face(box,'z','x',near)
@@ -193,6 +261,11 @@ export class Occluders {
   }
 }
 
+function terrainLayer(tile,frustum){
+  if(frustum.intersectsBox(tile.geometry.boundingBox))tile.layers.enable(0)
+  else tile.layers.disable(0)
+}
+
 export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity,blend=false){
   const eye=camera.position,cover=env.cover
   const p=camera.projectionMatrix.elements,m=camera.matrixWorldInverse.elements
@@ -202,16 +275,25 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
   const focal=viewportHeight*.5*p[5]*diagonal
   const solids=env.scenery,view=env.blockers
   view.update(camera,frustum,diagonal)
-  for(const mesh of solids){
-    const box=mesh.geometry.boundingBox
-    mesh.visible=view.intersectsBox(box)
-    if(mesh.visible&&mesh.userData.trim){
-      const {min,max}=box
-      const nearest=-(m[2]*(m[2]>0?max.x:min.x)+m[6]*(m[6]>0?max.y:min.y)+m[10]*(m[10]>0?max.z:min.z)+m[14])
-      mesh.visible=nearest<=mesh.userData.trim*focal/1.5
-    }
-    mesh.distance=mesh.visible?mesh.userData.center.distanceToSquared(eye):Infinity
+  // Flat, 128 m terrain tiles often pass Three's sphere test far outside
+  // the image. Exclude the mesh on layer 0, not its children. The first
+  // tile is also their parent. Sun bakes use separate meshes with all tiles.
+  if(blend&&env.terrain?.children.length){
+    terrainLayer(env.terrain,frustum)
+    for(const tile of env.terrain.children)terrainLayer(tile,frustum)
   }
+  visitAreas(solids,view,meshBox,(group,inside)=>{
+    for(const mesh of group){
+      const box=mesh.geometry.boundingBox
+      mesh.visible=inside&&view.intersectsBox(box)
+      if(mesh.visible&&mesh.userData.trim){
+        const {min,max}=box
+        const nearest=-(m[2]*(m[2]>0?max.x:min.x)+m[6]*(m[6]>0?max.y:min.y)+m[10]*(m[10]>0?max.z:min.z)+m[14])
+        mesh.visible=nearest<=mesh.userData.trim*focal/1.5
+      }
+      mesh.distance=mesh.visible?mesh.userData.center.distanceToSquared(eye):Infinity
+    }
+  })
   solids.sort(nearFirst)
   // Blend WebGL edges against more distant trees. Software cutouts are
   // opaque and benefit from rejecting the nearest hidden pixels first.

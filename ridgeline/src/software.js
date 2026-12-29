@@ -391,7 +391,10 @@ export class Software {
       if(!this.sky)this.skybox(view.camera)
       if(env.terrain.children.length){
         // Avoid uploading and transforming the entire field on every turn.
-        this.terrainTiles=[env.terrain,...env.terrain.children].filter(tile=>env.blockers.intersectsBox(tile.geometry.boundingBox))
+        const list=this.terrainTiles??=[]
+        list.length=0
+        if(env.blockers.intersectsBox(env.terrain.geometry.boundingBox))list.push(env.terrain)
+        for(const tile of env.terrain.children)if(env.blockers.intersectsBox(tile.geometry.boundingBox))list.push(tile)
       }else{
         const terrain=this.terrainIndex??=new TerrainIndex(env.terrain.geometry)
         terrain.update(env.blockers)
@@ -401,7 +404,14 @@ export class Software {
       if(early)this.opaqueWeapon(view)
       if(task){this.split=rows;this.fast.rows(rows,this.h)}
       this.backgroundMeshes(env,(obj,mode,index)=>{
-        const upload=task&&!this.cache.has(obj.geometry)
+        const cached=task&&this.cache.get(obj.geometry)
+        if(cached?.workerOnly){
+          // Count each actual submission once, including worker draws.
+          const length=Math.min(index.count,obj.geometry.drawRange.count)
+          if(length){this.info.render.calls++;this.info.render.triangles+=length/3}
+          return
+        }
+        const upload=task&&!cached
         if(upload){this.split=0;this.fast.rows(0,this.h)}
         this.raster(obj,inv,mode,0,obj.matrixWorld,index)
         if(upload){this.split=rows;this.fast.rows(rows,this.h)}
@@ -422,11 +432,11 @@ export class Software {
           }
           this.mergeBackdrop(packet,rows)
           this.parallelFrame=true
-          this.foreground(view,early,key)
+          return this.foreground(view,early,key,worker)
         })
       }
     }
-    this.foreground(view,early,key)
+    return this.foreground(view,early,key,worker)
   }
   reserve(need){
     const {memory}=this.fast
@@ -471,7 +481,7 @@ export class Software {
       for(const part of solids.children)if(part.visible&&this.frustum.intersectsObject(part))this.raster(part,inv,FLAT,1)
     }
   }
-  foreground(view,early,key){
+  foreground(view,early,key,worker){
     // A cache hit has already restored the clean backdrop. Claim the
     // rifle's depth before drawing the squad, leaving the lens for last.
     if(this.reusedScene&&view.gun.visible){
@@ -519,14 +529,41 @@ export class Software {
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
     }
-    this.finishScene(view)
+    return this.finishScene(view,worker)
   }
-  finishScene(view){
+  lightRows({camera,env:{fire}},first,last){
+    if(first||last!==this.h)this.fast.rows(first,last)
+    try{
+      if(this.night)moonlight(this,camera,this.night)
+      if(fire?.field)fireLight(this,camera,fire)
+    }finally{
+      if(first||last!==this.h)this.fast.rows(0,this.h)
+    }
+  }
+  finishScene(view,worker){
+    const {env,frame,sim}=view,{air,fire}=env
+    fire?.prepare(view.camera,this.w,this.h,view.clock,air,this.vision,sim?.wind)
+    if(this.vision!==THERMAL&&(this.night||fire?.field)){
+      // Light the complete foreground at the same resolution on both
+      // cores. Wait to filter across the join until all rows are ready.
+      const rows=this.h>>1
+      const job=rows&&worker?.light(this,view.camera,this.night,fire,rows)
+      this.lightRows(view,job?rows:0,this.h)
+      if(job){
+        const buffer=this.output
+        return job.then(packet=>{
+          if(view.frame!==frame||view.sim!==sim||view.env!==env||this.output!==buffer)return
+          if(packet)this.rgb.set(packet.subarray(0,rows*this.w))
+          else this.lightRows(view,0,rows)
+          this.presentScene(view)
+        })
+      }
+    }
+    this.presentScene(view)
+  }
+  presentScene(view){
     const {air,fire}=view.env
-    fire?.prepare(view.camera,this.w,this.h,view.clock,air,this.vision,view.sim?.wind)
     if(this.vision!==THERMAL){
-      if(this.night)moonlight(this,view.camera,this.night)
-      if(fire?.field)fireLight(this,view.camera,fire)
       if(air)applyAir(this,air)
       if(this.night)lampGlare(this,view.camera,this.night,air)
     }
@@ -704,9 +741,11 @@ export class Software {
       data.end=end;data.indices=indices
       data.grain=grain?grainStart:0;data.lighting=data.stops?lighting:0
     }
-    if(data.indexVersion!==index.version){
-      new Uint32Array(mem.buffer,indices,index.count).set(index.count===index.array.length?index.array:index.array.subarray(0,index.count))
-      data.indexVersion=index.version
+    // Reordered foliage keeps the hidden cards for a later shadow bake.
+    // Only the visible prefix is needed by either rasterizer this frame.
+    if(data.indexVersion!==index.version||data.indexCount<l){
+      new Uint32Array(mem.buffer,indices,l).set(l===index.array.length?index.array:index.array.subarray(0,l))
+      data.indexVersion=index.version;data.indexCount=l
     }
     if(data.revision!==attrs.position.version){
       new Float32Array(mem.buffer,start,n*3).set(attrs.position.array)

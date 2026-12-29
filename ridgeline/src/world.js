@@ -563,23 +563,32 @@ function connectedAreas(mask,width){
   }
   return labels
 }
-// An immutable byte per grid cell stores the eight legal movement directions
-// in dirs order. Diagonals still require both adjacent cardinal steps.
-function directions(mask,width){
-  const cells=mask.length,links=new Uint8Array(cells)
-  for(let v=0;v<cells;v++){
-    if(mask[v])continue
-    const x=v%width
-    const east=x<width-1&&!mask[v+1],west=x>0&&!mask[v-1]
-    const south=v<cells-width&&!mask[v+width],north=v>=width&&!mask[v-width]
-    let open=(east?1:0)|(west?2:0)|(south?4:0)|(north?8:0)
-    if(south&&east&&!mask[v+width+1])open|=16
-    if(south&&west&&!mask[v+width-1])open|=32
-    if(north&&east&&!mask[v-width+1])open|=64
-    if(north&&west&&!mask[v-width-1])open|=128
-    links[v]=open
+// Only expand a cell's eight links when a search visits it. Diagonals
+// require both adjacent cardinal steps, in the original tie-break order.
+function directions(mask,width,v){
+  const x=v%width
+  const east=x<width-1&&!mask[v+1],west=x>0&&!mask[v-1]
+  const south=v<mask.length-width&&!mask[v+width],north=v>=width&&!mask[v-width]
+  let open=(east?1:0)|(west?2:0)|(south?4:0)|(north?8:0)
+  if(south&&east&&!mask[v+width+1])open|=16
+  if(south&&west&&!mask[v+width-1])open|=32
+  if(north&&east&&!mask[v-width+1])open|=64
+  if(north&&west&&!mask[v-width-1])open|=128
+  return open
+}
+// Allocate 10 KiB at a time for the parts of the field actually searched.
+// A short diversion on a 2 km map used to require 68 MB of search arrays.
+const pageBits=10,pageSize=1<<pageBits,pageMask=pageSize-1
+function searchPage(pages,i){
+  const index=i>>>pageBits
+  if(pages[index])return pages[index]
+  const data=new ArrayBuffer(pageSize*10)
+  return pages[index]={
+    cost:new Float32Array(data,0,pageSize),
+    mark:new Int32Array(data,4*pageSize,pageSize),
+    back:new Uint8Array(data,8*pageSize,pageSize),
+    links:new Uint8Array(data,9*pageSize,pageSize)
   }
-  return links
 }
 class Navigation {
   constructor(world){
@@ -665,11 +674,15 @@ class Navigation {
     // Allocate the search workspace only for missions that need full paths.
     // Reuse parallel arrays for the frontier to avoid allocating a pair on
     // every relaxation. Keep full-precision scores and the existing tie order.
-    const {width,dirs}=this,cells=this.mask.length
-    this.search??={links:directions(this.mask,width),cost:new Float32Array(cells),prev:new Int32Array(cells),
-      seen:new Int32Array(cells),done:new Int32Array(cells),nodes:[],scores:[]}
-    const {cost,seen,prev,done,nodes,scores,links}=this.search,run=++this.run
-    cost[start]=0;seen[start]=run;prev[start]=-1
+    const {width,dirs,mask}=this
+    this.search??={pages:[],nodes:[],scores:[]}
+    const {pages,nodes,scores}=this.search
+    if(this.run===0x7fffffff){
+      for(const page of pages)page?.mark.fill(0)
+      this.run=0
+    }
+    const run=++this.run,first=searchPage(pages,start)
+    first.cost[start&pageMask]=0;first.mark[start&pageMask]=run
     const ex=end%width,ez=Math.floor(end/width)
     nodes[0]=start;scores[0]=0
     let count=1
@@ -690,7 +703,11 @@ class Navigation {
       if(v===end){
         const route=[goal]
         if(exit)route.push(...exit.points)
-        for(let u=end;u!==-1;u=prev[u])route.push(this.xyOf(u))
+        for(let u=end;;){
+          route.push(this.xyOf(u))
+          if(u===start)break
+          u-=dirs[pages[u>>>pageBits].back[u&pageMask]]
+        }
         if(entry)route.push(...entry.points.reverse())
         const path=[]
         let from=a
@@ -708,17 +725,21 @@ class Navigation {
         }
         return path
       }
-      if(done[v]===run)continue
-      done[v]=run
+      // Positive marks are on the frontier, negative marks are closed.
+      const page=pages[v>>>pageBits],i=v&pageMask
+      if(page.mark[i]===-run)continue
+      page.mark[i]=-run
+      const links=page.links[i]||(page.links[i]=directions(mask,width,v))
       for(let k=0;k<8;k++){
-        if(!(links[v]&(1<<k)))continue
-        const u=v+dirs[k]
-        if(done[u]===run)continue
-        const g=cost[v]+(k<4?1:1.41421)
-        if(seen[u]===run&&cost[u]<=g)continue
+        if(!(links&(1<<k)))continue
+        const u=v+dirs[k],next=searchPage(pages,u),slot=u&pageMask
+        const mark=next.mark[slot]
+        if(mark===-run)continue
+        const g=page.cost[i]+(k<4?1:1.41421)
+        if(mark===run&&next.cost[slot]<=g)continue
         const dx=Math.abs(ex-u%width),dz=Math.abs(ez-Math.floor(u/width))
         const f=g+Math.max(dx,dz)+Math.min(dx,dz)*.41421
-        prev[u]=v;cost[u]=g;seen[u]=run
+        next.back[slot]=k;next.cost[slot]=g;next.mark[slot]=run
         let j=count++
         while(j>0){
           const parent=(j-1)>>1
@@ -732,6 +753,13 @@ class Navigation {
   }
 }
 export function checkMission(map){
+  return deploymentWorld(map).map
+}
+
+// Checking markers already builds the walk grid, obstacle cells, room
+// links and connected areas. Deploy that exact validated world once.
+// An editor check still returns only the portable map and retains no grid.
+export function deploymentWorld(map){
   const m=map instanceof Scenario?map:cleanMap(map)
   if(isMission(m))planInteriors(m)
   const w=new World(m)
@@ -777,5 +805,5 @@ export function checkMission(map){
         (desk?'. Move the case or clear a path.':'.'),desk??start)
     }
   }
-  return m
+  return w
 }

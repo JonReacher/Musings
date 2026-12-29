@@ -114,6 +114,7 @@ test('the sun atlas includes hidden casters and survives camera motion and resol
     render(blockers){
       assert.notEqual(bound,saved)
       assert.deepEqual(pines.geometry.drawRange,{start:0,count:Infinity})
+      assert.deepEqual(pines.geometry.index.updateRanges,[])
       draws.push(blockers.children.map(mesh=>mesh.geometry))
     }
   }
@@ -131,8 +132,11 @@ test('the sun atlas includes hidden casters and survives camera motion and resol
   assert.equal(draws.length,1)
   leaves.image={width:512,height:1024}
   pines.geometry.setDrawRange(0,3)
+  pines.geometry.index.addUpdateRange(0,3)
+  const before=pines.geometry.index.version
   bakeSun(renderer,scene,env,'medium')
   assert.equal(pines.geometry.drawRange.count,3)
+  assert.ok(pines.geometry.index.version>before)
   assert.deepEqual(draws[1],[building.geometry,terrain.geometry,pines.geometry])
   assert.equal(released,1)
   assert.equal(uniforms.sunDepth.value,env.atlas.depthTexture)
@@ -151,6 +155,7 @@ test('the sun atlas includes hidden casters and survives camera motion and resol
   assert.throws(()=>bakeSun(renderer,scene,env,'low'),/render failed/)
   assert.equal(env.atlas,last)
   assert.equal(pines.geometry.drawRange.count,3)
+  assert.ok(pines.geometry.index.version>before)
   assert.equal(bound,saved)
   env.atlas.dispose()
   saved.dispose()

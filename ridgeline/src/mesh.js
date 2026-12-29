@@ -40,9 +40,12 @@ export class Batch {
     this.location.makeRotationY(yaw).scale(c.set(s,s,s)).setPosition(x,y,z)
     return this
   }
+  compose(x,y,z,sx,sy,sz,rx,ry,rz,quat){
+    return this.matrix.multiplyMatrices(this.location,t.compose(a.set(x,y,z),quat||q.setFromEuler(e.set(rx,ry,rz)),b.set(sx,sy,sz)))
+  }
   put(g,x,y,z,sx,sy,sz,col,rx=0,ry=0,rz=0,quat=null){
     const start=this.positions.length/3
-    const m=this.matrix.multiplyMatrices(this.location,t.compose(a.set(x,y,z),quat||q.setFromEuler(e.set(rx,ry,rz)),b.set(sx,sy,sz)))
+    const m=this.compose(x,y,z,sx,sy,sz,rx,ry,rz,quat)
     const nm=this.normals&&this.normal.getNormalMatrix(m)
     const p=g.attributes.position,n=g.attributes.normal,idx=g.index
     const r=(col>>16&255)/255,v=(col>>8&255)/255,w=(col&255)/255
