@@ -166,7 +166,7 @@ export function uniforms(material,laptop){
   const high=!!material.userData.highAssets,channels=high&&source.channels
   const gear=Object.fromEntries(['empty','sling','binoculars'].map(key=>[key,accessory(source.props[key],channels)]))
   const allied=knives(source,false,channels),patrol=knives(source,true,channels)
-  const select=fieldRigs(source)
+  const select=fieldRigs(source,high)
   material.uniforms.fieldAtlas={value:fieldAtlas(source.atlas,high)}
   material.uniforms.skinChannel={value:source.channels.indexOf('skin')/255}
   material.uniforms.eyeChannel={value:source.channels.indexOf('eye')/255}
@@ -188,7 +188,7 @@ export function uniforms(material,laptop){
     const sling=scout?null:attach(gear.sling)
     if(knife)knife.matrixAutoUpdate=empty.matrixAutoUpdate=false
     const actor={id,side,material,root,muzzle,knife,empty,blade,binoculars,sling,scout,makeLevel,
-      select,rig:scout?source.scout:null,levels:[]}
+      select,rig:scout?select():null,levels:[]}
     resetActor(actor,id)
     equip(actor,u)
     actor.palette=new Float32Array(actor.rig.size)
@@ -198,7 +198,7 @@ export function uniforms(material,laptop){
 // Automatic recovery can happen mid-stride. Exchange only the near mesh,
 // preserving pose history, attachments, team, skeleton and animation time.
 export function useLaptopModels(people){
-  const source=uniform(true),select=fieldRigs(source)
+  const source=uniform(true),select=fieldRigs(source,!!people[0]?.material.userData.highAssets)
   for(const actor of people){
     actor.select=select
     for(const set of actor.scout?[actor]:[actor.primary,actor.pistol]){

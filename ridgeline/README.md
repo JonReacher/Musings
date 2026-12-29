@@ -223,7 +223,22 @@ Try **Open → Pine Hollow** in Studio for a forest rescue. Choose an asset and 
 
 Both editors fit objects to the ground automatically. Closed buildings use stone foundations, walkable buildings level the terrain around their entrances, and vehicles settle on their wheels. Moving or deleting a building restores the underlying paint. Select an object to check for a **Steep site** warning and inspect the result in Playtest.
 
+## Asset quality
+
+Choose **Settings → Display → Asset quality** in Commander or **Asset quality** under **Populate** in [Ghost Studio](../ghost-studio/index.html). Both standalone pages include both sets. Pages served from the same origin read the same local preference when they open. Browsers can give downloaded HTML files separate storage, so select the level in each file if needed.
+
+| Setting | What you see |
+| --- | --- |
+| **High** (default) | Detailed versions of all 27 scenery types, including lit glazing, roof trim, vehicle fittings, foliage and market stalls. Room furnishings, ground, uniforms, field equipment and the Armory also get finer materials and finishes. |
+| **Basic** | The original artwork and models. Choose this for lower memory use and faster play on a busy map. |
+
+Studio refreshes its library and 3D view immediately. In a mission, a change applies on the next deployment. The choice stays local. Players can use different levels in co-op and share the same maps, collision, cover, routes, doors and objectives.
+
+To compare a scene, open **Settings → Camera views** and toggle **Assets**. The camera and render preset stay fixed. This comparison leaves the saved preference alone. You can also open [Basic](index.html?assets=basic) or [High](index.html?assets=high) for one visit.
+
 ## Graphics
+
+**Render quality** controls shading and resolution independently of the assets. For a laptop, start with High assets and leave adaptive resolution on. Try Basic on the same camera if turns feel slow.
 
 On a first visit the game starts with **High · Fast**, **Software**, **Adaptive resolution** and **Show performance** enabled. It skips WebGL entirely. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution.
 
@@ -272,6 +287,8 @@ For local WebRTC checks, run `npm run build:qa`, then install the optional nativ
 Run `npm run export:equipment` to write 53 assembled models and 147 detached parts to `reports/Ghost-Commander-Equipment.zip`. To [export a custom build](assets/equipment/README.md#export-a-configured-build), start with `npm run export:equipment -- --list`. The equipment guide explains the GLB import format, pivots and moving parts. Run `npm run export:catalog` to render the two illustrated sheets into `reports/`.
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
+
+For separate High models and visual sheets, use `npm run export:equipment -- --high` and `npm run export:catalog -- --high`. The [equipment guide](assets/equipment/README.md) lists the output paths and configured builds.
 
 ## Field characters
 

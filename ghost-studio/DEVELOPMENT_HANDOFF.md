@@ -6,6 +6,14 @@ Download the Studio HTML and open it in a desktop browser. It includes the edito
 
 If your browser blocks local HTML, run `python3 -m http.server 8000 --bind 127.0.0.1` from the folder containing both apps. Open [Studio](http://127.0.0.1:8000/ghost-studio/) and [Commander](http://127.0.0.1:8000/ridgeline/) on that computer. For an offline download, extract the entire ZIP first.
 
+## Compare Basic and High
+
+Choose **Asset quality** below **Populate**. **High** is the default and includes detailed buildings, interiors, vehicles, plants, props and surface finishes. **Basic** keeps the original assets and uses less memory on dense maps.
+
+Switch levels with **3D** open to compare the same view. All 27 library thumbnails update, and the next playtest uses that level. Camera position, selection, undo history and mission data stay intact. The 2D plan uses the same symbols and footprints for both levels.
+
+Commander uses **Settings → Display → Asset quality**. Both pages read the preference on startup when served from the same origin. With downloaded files, browser storage can be separate. For a temporary comparison, use [Basic](index.html?assets=basic) or [High](index.html?assets=high).
+
 ## Try Pine Hollow
 
 Choose **Open → Pine Hollow** for an editable rescue on a 192 m hillside. Press **3** to orbit with the right mouse button and **2** to return to the map. Choose **Playtest → Deploy squad**. Walk north along the main trail, press **E** beside the prisoner inside the canvas tent and continue through the opposite door to the green extraction zone. Wait for the prisoner to join you. **Esc → Back to editor** returns to the draft.

@@ -44,7 +44,7 @@ function acquire(item,small,part,open,braced,high){
 function project(parts,angle,tilt){
   const sa=Math.sin(angle),ca=Math.cos(angle),st=Math.sin(tilt),ct=Math.cos(tilt)
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity
-  for(const {p,n,c,s,x,y,z,lit,shine} of parts){
+  for(const {p,n,c,s,x,y,z,lit,shine,high} of parts){
     for(let i=0,j=0,k=0;i<x.length;i++,j+=3,k+=2){
       const back=sa*p[j+2]-ca*p[j]
       x[i]=sa*p[j]+ca*p[j+2]
@@ -70,6 +70,20 @@ function project(parts,angle,tilt){
       lit[j]=c[j]*gain*265+spec+cold*.84+warm*9
       lit[j+1]=c[j+1]*gain*263+spec*1.02+cold*.96+warm*5
       lit[j+2]=c[j+2]*gain*262+spec*1.06+cold*1.14+key*3.5
+      if(high){
+        // Two narrow strip lights running along the inspection table.
+        // A blue top reflection and a warm return from the bench move
+        // across curved parts and leave the flat sides legible.
+        const spread=.076+.29*rough
+        const y1=(2*d*b-.63)/spread,y2=(2*d*b+.46)/spread
+        const sheen=(.14+.86*metal)*(1.12-rough)*Math.max(0,d)
+        const top=sheen*79/(1+y1*y1),base=sheen*38/(1+y2*y2)
+        const occlusion=.93+.109*b+.057*key
+        lit[j]=lit[j]*occlusion+top*.74+base
+        lit[j+1]=lit[j+1]*occlusion+top*.93+base*.71
+        lit[j+2]=lit[j+2]*occlusion+top*1.17+base*.44
+        if(shine)shine[i]+=top+.72*base
+      }
     }
   }
   return {width:right-left,height:top-bottom,x:(left+right)*.5,y:(top+bottom)*.5}

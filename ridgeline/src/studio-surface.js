@@ -36,7 +36,7 @@ function workshop(){
 
 // Opposed samples cancel the slope of broad panels. The near and wide
 // taps catch shadow below rail clamps, recessed pins and lens bezels.
-export function develop(rgba,depth,w,scale,cx,cy,angle,tilt){
+export function develop(rgba,depth,w,scale,cx,cy,angle,tilt,high=false){
   const {dust,brush}=workshop()
   const sa=Math.sin(angle),ca=Math.cos(angle),st=Math.sin(tilt),ct=Math.cos(tilt)
   const taps=[1,w],reach=[1,0],sun=[]
@@ -98,6 +98,19 @@ export function develop(rgba,depth,w,scale,cx,cy,angle,tilt){
     }else if(material===1){
       factor+=grain*.1
       lift+=grain*4
+    }
+    if(high&&material){
+      // Exposed edges lose their coating first. Vary the polishing
+      // along a single edge in model space and keep deep recesses matte.
+      const patina=dust[(a>>5&1023)+((b>>5&1023)<<10)]/36
+      const raised=Math.min(1,ridge)*Math.max(0,1-occlusion*.21)
+      factor-=Math.min(.116,occlusion*.023)+Math.min(.065,shade*.014)
+      if(material===2){
+        lift+=raised*(35+28*patina+grain*33)+brush[k]*(.58+.74*sharp)
+        factor+=patina*.06
+      }else if(material===1){
+        lift+=raised*(16+grain*18)+brush[k]*.18
+      }
     }
     for(let c=j;c<j+3;c++)rgba[c]=rgba[c]*Math.max(.31,factor)+lift
     rgba[j+3]=255

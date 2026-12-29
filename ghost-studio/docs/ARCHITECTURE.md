@@ -31,6 +31,14 @@ Ghost Studio is a standalone authoring page for Ghost Commander. It shares the g
 
 The renderer updates on camera or document changes. Moving the pointer normally repaints only the guides. Orbit and pan use a lower pixel budget during the drag. Switching back to Map suspends one scene. Replacing the map or starting a playtest releases the cached scene. On return from playtest the editor restores the perspective pose.
 
+## Shared asset quality
+
+[`asset-quality.js`](../../ridgeline/src/asset-quality.js) normalizes the `ridgeline.options.assetQuality` value to `high` or `basic`. Invalid or missing values use High. The URL parameter `?assets=basic` or `?assets=high` overrides the value for a visit. Each player and editor owns its display settings.
+
+The library, inspector, perspective and playtest pass the level into the common scenery builders. [`thumbnails.js`](../src/thumbnails.js) keeps separate preview and picking geometry for each level. The 3D environment key includes asset quality even when the draft, terrain and current population preview are unchanged. Changing quality rebuilds the view and queues thumbnails through the existing preview loop. It leaves `MapEdits`, export, brush seeds, grouping, validation, collision and co-op packets untouched.
+
+For a new prop, keep the Basic shape and all calls to `solid()` and the mission RNG in the shared builder. Gate decorative work on `batch.high`. Use `fine()` for medium-distance trim and `detail()` for nearby fittings. Keep localized decoration deterministic. See [the High modules](../../ridgeline/src/high/) and [the placement invariants](../../ridgeline/tests/asset-quality.test.js).
+
 ## Population and individual asset brushes
 
 1. `sitePlan(map)` caches only the latest immutable document's derived terrain, room plans and 10 m spatial cells. Build from a clean copy so room ordinals, variant doors and blended foundations match play. Index real footprints, reserved space and door approaches. During a stroke or preview, a second grid tracks additions. The next document gets a fresh plan.

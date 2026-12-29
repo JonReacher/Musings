@@ -12,6 +12,7 @@ import {itemModel,attachmentModel} from '../src/weapon-models.js'
 import {coatingMap} from '../src/weapons/coating.js'
 import {ARMORY,configure} from '../src/arsenal.js'
 import {TOOLS} from '../src/kits.js'
+import {NightLights} from '../src/night.js'
 
 test('asset quality defaults to High independently of display presets and malformed options',()=>{
   assert.equal(assetQuality('basic'),'basic')
@@ -80,6 +81,25 @@ test('every High asset adds detail on slopes without changing plans, occluders, 
     if(high.b.panels)painted++
   }
   assert(painted>=60)
+})
+
+test('High night fittings leave every light, orientation and budget unchanged',()=>{
+  function fixtures(high){
+    const b=new Sample(),lamps=new NightLights([{k:'cabin',x:0,z:0}])
+    b.high=high
+    b.at(0,0,0)
+    lamps.porch(b,2.7,3)
+    lamps.street(b,{x:1,z:2},.1)
+    b.at(3,2,4,1.33,.86)
+    lamps.sign(b)
+    lamps.checkpoint(b)
+    validate(b,'night')
+    return {lights:lamps.lights,triangles:b.indices.length/3}
+  }
+  const basic=fixtures(false),high=fixtures(true)
+  assert.deepEqual(high.lights.map(l=>l.kind),['porch','road','sign','flood'])
+  assert.deepEqual(high.lights,basic.lights)
+  assert(high.triangles>basic.triangles&&high.triangles-basic.triangles<1200)
 })
 
 test('wear on the road preserves rock exposure, the desert road mask and repeatable bakes',()=>{

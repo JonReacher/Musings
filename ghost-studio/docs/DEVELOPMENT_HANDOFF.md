@@ -10,6 +10,7 @@ Use both checked-in HTML pages from the same revision. They include their assets
 - **Assets → Pine → Paint** works with a click or drag. Set radius and spacing. **X** toggles Erase for the same type and **[ ]** adjust radius. Red crosses identify matching centres. **Esc** cancels a stroke, **Ctrl+Z** undoes it. The left **Erase one** tool is independent. **Warn at** counts environmental props only, defaults to 640 and accepts zero to disable. The preference stays in this browser.
 - **Populate** offers five mixes, including low ground cover. Click or drag a circle on Map or use Whole map. Adjust the scatter seed, density or count, minimum spacing, maximum slope and grade protection. Review in either view. Requests above 5,000 require **Generate preview**. Cancel leaves the draft intact. Apply creates one undo step. Select an unchanged member to remove a batch later.
 - **Save** adds a named mission to `ridgeline.maps`. Reload Commander on the same origin and choose **Solo mission → Mission → Deploy squad**. Both editors share `ridgeline.editorDraft` there. For separate sites, profiles or local files, **Export** in Studio and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Back up valuable work before a large edit.
+- **Asset quality** below **Populate** switches between original Basic artwork and High. To compare in Commander, open **Settings → Camera views** and toggle **Assets**. Saved mission files are identical across quality levels.
 
 ## Implementation decisions
 
@@ -18,7 +19,7 @@ See the [architecture](ARCHITECTURE.md) and [Commander reference](GHOST_COMMANDE
 - `ghost-studio/src/editor.js` extends Commander’s editor. `editing.js` groups existing props by role. `sites.js` and `site-guides.js` derive footprints, terrain triangles, blended foundations and door approaches in room order. `extendSpan` aligns walls, fences and roadblocks. Hand placement retains exact transforms and advisory warnings.
 - `asset-brush.js` and `asset-controls.js` use the same stroke in Map and 3D. Fixed-distance dabs put the chosen type on clear ground. Erasing sweeps matching centres at every scale and rotation. It can remove hand-placed and generated items. All survivors retain their author fields.
 - `population-panel.js` controls the preview. `population.js: populationSteps` samples in interruptible slices. A separate random stream, immutable site index and per-pass additions keep proposals repeatable. `mapStatus` checks routes before Apply. New props append in order and remain editable. The optional `studioScatter` tag identifies unchanged members for batch cleanup. Never repopulate a saved map on load.
-- `ridgeline/src/world.js` and `editor-state.js` accept any scenery count. The game editor in `editor.js` uses the same file warning and unrestricted placement and forwards brush input. `network.js` checks guest support above the old count. Renderer, grounding, mission rules, assets, AI and physics are unchanged. No new dependencies.
+- `ridgeline/src/world.js` and `editor-state.js` accept any scenery count. The game editor in `editor.js` uses the same file warning and unrestricted placement and forwards brush input. `network.js` checks guest support above the old count. Both asset sets use the same grounding, mission rules, AI and physics. No new dependencies.
 - Retain `MapEdits.change`, `editableMap`, `editorFields` and `exportMission`. Scenery edits preserve both mission versions. The original alpine field and 81 × 81 paint stay version 1. Version 2 uses `ridgeline/src/landform.js` recipes, 2 m feature runs and absolute grades. `ghost-studio/src/terrain.js` protects upgrades and resizes. A version 1 author key called `landform` blocks upgrade. Only trusted code creates a Scenario.
 
 ## Build and verify
@@ -44,6 +45,8 @@ node tests/network-live.mjs --direct
 ```
 
 ## Verification record
+
+- `python3 ghost-studio/test-assets.py` exercises the two built pages together. It compares all 27 thumbnails, swaps a live perspective both ways, checks history and draft isolation, and verifies that temporary Commander comparisons preserve saved preferences. The [asset quality notes](ARCHITECTURE.md#shared-asset-quality) describe where to add future variants.
 
 - Started from `474c4f4`. The Milestone 2 baseline passed 520 Commander and 33 Studio model tests. Integrated upstream radio and character updates through `51838cc` on this branch and rebuilt both pages. Node 24.22.3 passed 551 Commander and 55 Studio tests on the combined revision.
 - The release merge with `3c1915d` retained Commander’s Day/Night deployment controls, fixture lighting, night vision and thermal optics. Both standalone pages were rebuilt together. All 568 Commander and 55 Studio model tests passed, as did a direct WebRTC deployment of Rimrock Pass at night.
