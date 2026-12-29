@@ -32,6 +32,10 @@ import {SquadSetup} from './setup.js'
 class GhostCommander {
   constructor(){
     this.settings={...defaults,...read('options',{})}
+    for(const key of ['shake','combatEffects']){
+      const value=this.settings[key]
+      this.settings[key]=Number.isFinite(value)?Math.max(0,Math.min(1,value)):defaults[key]
+    }
     this.settings.assetQuality=assetQuality(this.settings.assetQuality)
     if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality=defaults.quality
     // Trial links leave saved display preferences alone, even if the
@@ -177,7 +181,7 @@ class GhostCommander {
       case 'map':this.mapUI.show();break
       case 'pause':layer.innerHTML=pause(this);break
       case 'debrief':layer.innerHTML=debrief(this);break
-      case 'game':this.input.keys.clear();this.view?.budget.resetClock();this.bench.resetInterval();this.input.lock();break
+      case 'game':this.input.keys.clear();this.view?.feedback.reset();this.view?.budget.resetClock();this.bench.resetInterval();this.input.lock();break
     }
   }
   visit(screen){if(screen!==this.screen)this.history.push(this.screen);this.show(screen)}
@@ -301,6 +305,7 @@ class GhostCommander {
     this.radial.close();this.tapFire=false
     this.weapons.reset()
     this.input.heading(p)
+    this.view.feedback.reset()
     this.view.kick=0;this.view.walk=0;this.view.aim=0;this.view.crouch=p.crouch?1:0
     this.hud.hit=0
     return true

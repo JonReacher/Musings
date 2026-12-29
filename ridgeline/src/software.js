@@ -11,6 +11,7 @@ import {TerrainIndex} from './visibility.js'
 import {Background} from './background.js'
 import {fieldSurface,streetTone} from './field-surface.js'
 import {plume} from './flash.js'
+import {drawTracers} from './tracers.js'
 import {projectShadow} from './actor-shadows.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,LIT_GLASS,GLASS as PANE} from './scenery.js'
@@ -19,6 +20,7 @@ import {scopeRadius} from './kits.js'
 import {moonlight,lampGlare} from './moonlight.js'
 import {fireLight,fireParticles} from './fire-raster.js'
 import {applyAir} from './atmosphere.js'
+import {combatLight} from './combat-raster.js'
 import {Sensor,NIGHT,THERMAL,nightGain} from './vision.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
@@ -500,6 +502,12 @@ export class Software {
         else this.raster(mesh,inv,FLAT,1)
       })
     }
+    for(const {mesh} of view.inferno.marks.layers){
+      for(let i=0;i<mesh.count;i++){
+        mesh.getMatrixAt(i,this.matrix)
+        this.raster(mesh,inv,FLAT,1,this.matrix)
+      }
+    }
     const {solids}=view.effects
     if(solids.visible){
       solids.updateMatrixWorld()
@@ -543,14 +551,14 @@ export class Software {
     if(view.beacon.visible&&beacon.visible&&this.frustum.intersectsObject(beacon))this.raster(beacon,inv,FLAT,0)
     const {cloud}=view.effects
     if(cloud.visible)this.billboards(cloud.geometry,inv)
-    const lines=view.tracer.drawRange.count
-    if(lines)this.tracers(view,lines)
+    const {traces}=view.effects
+    if(traces.visible)drawTracers(this,traces.geometry)
     // Add gas only after the parallel scenery depth has been combined.
     for(const mesh of this.flashes)this.flash(mesh,inv)
     if(view.gun.visible){
       // Use the separate hand depth range even on the first still frame.
       // Thermal, local lighting and fog need the remaining world depths.
-      if(!early&&(this.night||view.env.fire||view.env.air?.density||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
+      if(!early&&(this.night||view.env.fire||view.env.combatLights?.active||view.env.air?.density||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
     }
@@ -589,6 +597,7 @@ export class Software {
   presentScene(view){
     const {air,fire}=view.env
     if(this.vision!==THERMAL){
+      if(view.env.combatLights?.active)combatLight(this,view.camera,view.env.combatLights)
       if(air)applyAir(this,air)
       if(this.night)lampGlare(this,view.camera,this.night,air)
     }
@@ -720,19 +729,6 @@ export class Software {
         const a=1-T.MathUtils.smoothstep(r,.37,.57)
         const halo=.45*(1-T.MathUtils.smoothstep(r,.17,1))
         rgb[i]=mix(rgb[i],pack(255,22+71*a,7+20*a),Math.min(1,a+halo)*256)
-      }
-    }
-  }
-  tracers(view,count){
-    for(let j=0;j<count*3;j+=6){
-      const d=view.lineData
-      const a=view.project(d[j],d[j+1],d[j+2]),b=view.project(d[j+3],d[j+4],d[j+5])
-      if(!a||!b)continue
-      const x=a.x*this.w/view.w,y=a.y*this.h/view.h,dx=(b.x-a.x)*this.w/view.w,dy=(b.y-a.y)*this.h/view.h
-      const steps=Math.min(500,Math.ceil(Math.hypot(dx,dy)))
-      for(let t=0;t<steps;t++){
-        const i=~~(x+dx*t/steps),k=~~(y+dy*t/steps)
-        if(i>=0&&i<this.w&&k>=0&&k<this.h&&this.depth[i+k*this.w]<64)this.rgb[i+k*this.w]=0xff98dcfe
       }
     }
   }

@@ -1267,6 +1267,8 @@ export class Online {
     if(!['shot','impact','pass','damage','reload','swap','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed'].includes(e.type))return
     if(e.type==='rescue'&&!sim.prisoner)return
     if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
+    if((e.type==='impact'||e.type==='blast')&&e.normal!=null&&(!Array.isArray(e.normal)||
+      e.normal.length!==3||!e.normal.every(n=>Number.isFinite(n)&&Math.abs(n)<=1.001)))return
     if(e.type==='tool'||e.type==='blast'){
       const owner=sim.units[e.id]
       if(!owner||owner.side>=2)return

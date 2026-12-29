@@ -45,6 +45,10 @@ The quick-order prompt shows the recipient, action and range before you press. W
 
 You can switch between controller and keyboard during a mission. If the active pad disconnects, solo play pauses. In co-op the field menu opens and the mission continues. Reconnect and press **Menu** to resume. If controller access is unavailable, open the game directly in a browser that supports the Gamepad API.
 
+## Combat feedback
+
+Adjust **Visual intensity** and **Camera shake** separately in **Settings → Display → Combat feedback**. Try [Motor Pool](index.html?practice=kit) as an Engineer, press **X**, then fire at the truck. See [Project Inferno](PROJECT_INFERNO.md) for effects, limitations, performance checks and Studio integration.
+
 ## Sound and controller vibration
 
 Use **Settings → Sound → Weapon volume** to balance gunfire, impacts and handling against radio calls and the forest. **Master volume** controls the whole mix. If the browser starts silent with a gamepad, click the game or press a key once to enable audio.

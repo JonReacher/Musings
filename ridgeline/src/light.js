@@ -237,8 +237,12 @@ export function makeMaterial(uniforms,variant='static'){
       varying vec3 wp;
       varying vec3 normalW;
       void main(){
-        wp=(modelMatrix*vec4(position,1.)).xyz;
-        normalW=normalize(mat3(modelMatrix)*normal);
+        mat4 transform=modelMatrix;
+        #ifdef USE_INSTANCING
+        transform=modelMatrix*instanceMatrix;
+        #endif
+        wp=(transform*vec4(position,1.)).xyz;
+        normalW=normalize(mat3(transform)*normal);
         tint=color;
         ${moving||gun?'heat=bodyHeat;':''}
         ${moving?`

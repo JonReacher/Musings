@@ -2,6 +2,7 @@ import * as T from 'three'
 import {optics,rayVertex,lensFragment} from './optics.js'
 import {nightFragment,nightUniforms,glarePoints} from './night-gl.js'
 import {fireFragment,fireUniforms,fireSprites} from './fire-gl.js'
+import {combatFragment,combatUniforms,setCombatUniforms} from './combat-gl.js'
 import {skyRadius} from './atmosphere.js'
 import {NORMAL,NIGHT,THERMAL,sensorSeed} from './vision.js'
 
@@ -100,11 +101,11 @@ const edgeResolve=`
           base=mix(base,filtered,clamp((span-threshold)/threshold,0.,1.));
         }`
 
-export function createResolve(enhanced=false,night=null,air=null,fire=null,variableAir=false){
+export function createResolve(enhanced=false,night=null,air=null,fire=null,variableAir=false,combat=false){
   // Only Enhanced samples between pixels when tracing an edge.
   const filter=enhanced?T.LinearFilter:T.NearestFilter
   const fog=variableAir||air?.density
-  const lens=enhanced||night||fog||fire?optics():null
+  const lens=enhanced||night||fog||fire||combat?optics():null
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false,
     depthTexture:lens?.uniforms.sceneZ.value??null,minFilter:filter,magFilter:filter})
   const step=new T.Vector2()
@@ -114,7 +115,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
   const material=new T.ShaderMaterial({
     depthTest:false,depthWrite:false,defines:night?{AFTER_DARK:1}:{},
     uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,...(night?nightUniforms(night):{}),
-      ...(fire?.field?fireUniforms(fire):{}),
+      ...(fire?.field?fireUniforms(fire):{}),...(lens?combatUniforms():{}),
       airDensity:{value:air?.density??0},airGain:{value:air?.gain??1},
       airColor:{value:air?new T.Vector3(...air.color).multiplyScalar(1/255):variableAir?new T.Vector3():null},
       vision:{value:NORMAL},seed:{value:0},gain:{value:1}},
@@ -134,7 +135,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
       vec4 rgbaAt(vec2 d){return textureLod(frame,st+pixel*d,0.);}
       vec3 sampleAt(vec2 d){return rgbaAt(d).rgb;}
       ${sensor}
-      ${lens?lensFragment:''}
+      ${lens?lensFragment+combatFragment:''}
       ${night||fire?.field?'uniform mat4 cameraWorld;':''}
       ${night?nightFragment:''}
       ${fire?.field?fireFragment:''}
@@ -162,8 +163,10 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
         float weight=min(.61,.26+(.36*residual+.20*corner)/max(span,threshold));
         weight*=clamp((span-threshold)/threshold,0.,1.);
         base=mix(base,(a+b+c+d)*.25,weight);`}
+        ${lens?'base=ripple(base);':''}
         ${night?'base=moonlight(raw,base);':`if(vision!=${NIGHT})${enhanced?'base=develop(base,surface);':'base=base*1.04-vec3(.014,.013,.012);'}`}
         ${fire?.field?'base=fireLight(base);':''}
+        ${lens?'base=combatLight(base);':''}
         float transmission=1.;
         ${fog?`
         // Reconstruct camera metres from the same split depth as moonlight.
@@ -205,6 +208,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
         if(air)u.airColor.value.set(...air.color).multiplyScalar(1/255)
       }
       if(night)material.uniforms.torch.value=night.torch
+      if(lens)setCombatUniforms(material.uniforms,env.combatLights,night)
       lens?.prepare(h,cam,hand,env)
       renderer.setRenderTarget(target)
     },

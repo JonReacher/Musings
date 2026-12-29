@@ -58,7 +58,7 @@ export function poseActors(view,p,frustum,dt,alpha=1,zoomed=false){
     bounds.center.set(x,y+.83+u.lift,z)
     obj.root.visible=u!==p&&range2<=(zoomed?sight:Math.max(112,sight-33))**2&&frustum.intersectsSphere(bounds)
     if(obj.root.visible){
-      animate(obj,u,dt,clock,operatorLevel(range2,obj.level,ranges),x,z,view.settings?.motion!==false)
+      animate(obj,u,dt,clock,operatorLevel(range2,obj.level,ranges),x,z,view.settings?.motion!==false,view.settings?.combatEffects)
     }
     // A shadow can still cross the screen after its owner has left it.
     // The bounds include its full length and the slope rotations.

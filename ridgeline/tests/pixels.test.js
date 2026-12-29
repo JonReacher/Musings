@@ -7,6 +7,8 @@ import {createFire} from '../src/fire.js'
 import {fireAtlas,fireRanges} from '../src/fire-art.js'
 import {STREAK} from '../src/embers.js'
 import {fireLight,fireParticles} from '../src/fire-raster.js'
+import {CombatLights} from '../src/combat-light.js'
+import {combatLight} from '../src/combat-raster.js'
 import {moonlight} from '../src/moonlight.js'
 import {applyAir,cameraAir} from '../src/atmosphere.js'
 import {Sensor,NIGHT,THERMAL} from '../src/vision.js'
@@ -36,6 +38,34 @@ async function compile(simd){
 }
 const scalar=await compile(false),vector=await compile(true)
 const kernels=[scalar,vector]
+test('Combat lighting preserves sky and depth across scalar, SIMD and JS paths',()=>{
+  const w=97,h=53,n=w*h
+  const cam=new PerspectiveCamera(65,w/h,.09,420)
+  cam.position.set(1,1.5,5)
+  cam.rotation.y=.3
+  cam.updateMatrixWorld()
+  const lights=new CombatLights()
+  lights.event({type:'shot',start:cam.position,yaw:.3},0)
+  lights.flash({x:-2,y:4,z:-7},0,4,.2,.8)
+  lights.update(.01,cam)
+  const depth=Float32Array.from({length:n},(_,i)=>i<2*w?0:[.3,.07,.1,64,.55][i%5])
+  const reference={w,h,cx:w/2,cy:h/2,rgb:new Uint32Array(n).fill(blank),depth:depth.slice()}
+  combatLight(reference,cam,lights)
+  assert.equal(reference.rgb[0],blank)
+  assert.notEqual(reference.rgb[n-1],blank)
+  for(const {module} of kernels){
+    const fast=new WebAssembly.Instance(module).exports
+    const start=fast.init(w,h),mem=fast.memory.buffer
+    const r={...reference,fast,rgb:new Uint32Array(mem,start,n),depth:new Float32Array(mem,start+4*n,n)}
+    r.depth.set(depth);r.rgb.fill(blank)
+    combatLight(r,cam,lights)
+    assert.deepEqual(r.depth,depth)
+    for(let i=0;i<n;i++)for(const shift of [0,8,16]){
+      assert(Math.abs((r.rgb[i]>>>shift&255)-(reference.rgb[i]>>>shift&255))<=1)
+    }
+  }
+})
+
 for(const high of [false,true])test((high?'High':'Basic')+' fire light, smoke, flames and sensor masks agree in JS and both Wasm kernels',()=>{
   const w=81,h=47,n=w*h
   const camera=new PerspectiveCamera(65,w/h,.09,420)

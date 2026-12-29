@@ -780,6 +780,7 @@ export class HUD {
     if(canvas.width!==Math.round(W*pr)||canvas.height!==Math.round(H*pr)){canvas.width=Math.round(W*pr);canvas.height=Math.round(H*pr)}
     c.setTransform(scale*pr,0,0,scale*pr,0,0);c.clearRect(0,0,w,h)
     this.advance(dt)
+    view.feedback.draw(c,w,h,view.feedbackTime,settings,view.vision)
     // Vignettes keep fine white marks readable against the sky.
     const fade=c.createLinearGradient(0,0,0,115)
     fade.addColorStop(0,'#050c0c8e');fade.addColorStop(1,'#050c0c00');rect(c,0,0,w,115,fade)

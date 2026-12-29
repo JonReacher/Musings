@@ -5,7 +5,7 @@ import {Hardware,itemModel} from './weapon-models.js'
 import {finishHardware} from './high/gear.js'
 import {braceTarget,setBipod} from './weapons/bipod.js'
 import {flipSight} from './weapons/sights.js'
-import {muzzleFlash} from './flash.js'
+import {muzzleFlash,shapeFlash} from './flash.js'
 import {Ejections} from './ejections.js'
 import {KITS,TOOLS,weaponFor} from './kits.js'
 import {ARMORY,braced} from './arsenal.js'
@@ -458,7 +458,7 @@ function exchange(group,id,dt,animate){
   state.down=down
   return state.key===key
 }
-export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=false,motion=false,lowPower=false){
+export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=false,motion=false,lowPower=false,visuals=1){
   const spec=weaponFor(p),id=tool?KITS[p.kit].tool:spec
   const {previous,owner}=group.userData
   const dt=clamp(time-previous,0,.2)
@@ -618,8 +618,11 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=fal
       rearLens.quaternion.copy(cover.quaternion)
     }
   }
-  flare.visible=!!main.userData.muzzle&&recoil>.55&&!knife.visible
-  if(flare.visible)flare.scale.setScalar(spec.flash*(.8+recoil*.27))
+  flare.visible=!!main.userData.muzzle&&recoil>.55&&!knife.visible&&visuals>0
+  if(flare.visible){
+    flare.quaternion.identity()
+    shapeFlash(flare,spec,spec.flash*visuals*(.8+recoil*.27),time*97)
+  }
   // A collimated dot follows the camera axis, while the tube and lens are
   // free to move. Let the dot appear only when the eye is inside the bore.
   red.visible=false

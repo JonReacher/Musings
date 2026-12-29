@@ -15,12 +15,14 @@ import {cameraAir} from './atmosphere.js'
 import {weapon,positionWeapon} from './models.js'
 import {resetActor,useLaptopModels,soldierModels} from './infantry.js'
 import {disposeTree} from './mesh.js'
-import {clamp,lerp,PI} from './world.js'
+import {lerp,PI} from './world.js'
 import {eye} from './sim.js'
 import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
 import {sightFov} from './optic.js'
+import {Inferno} from './inferno.js'
 import {FieldEffects} from './field-effects.js'
+import {CombatFeedback} from './combat-feedback.js'
 import {NORMAL,NIGHT,THERMAL,nightGain} from './vision.js'
 
 const screenVec=new T.Vector3()
@@ -58,6 +60,7 @@ export class View {
     this.quality='medium';this.scale=0
     this.sparks=[];this.kick=0;this.aim=0;this.step=0;this.walk=0;this.crouch=0;this.clock=0
     this.shade=createShade()
+    this.feedback=new CombatFeedback()
   }
   load(sim,side,settings){
     // Cache exactly one scene for restarts and editor playtests. The editor
@@ -78,11 +81,13 @@ export class View {
     sim.world.prepareSurfaces()
     this.sim=sim;this.side=side;this.settings=settings
     this.vision=NORMAL
+    this.feedback.reset()
     this.recoil=0;this.power=weaponFor(sim.players[side]).power;this.drawn=sim.players[side].drawn
     this.scoped=false;this.observer=-1;this.opticKey=null
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
     if(reuse){
       this.effects.reset()
+      this.inferno.reset()
       this.resetActors()
       this.env.uniforms.handShade.value=1
       Object.assign(this.gun.userData,{sprint:0,previous:0,followX:0,followY:0})
@@ -99,8 +104,6 @@ export class View {
     this.updateWeather()
     this.remember()
     this.beacon.visible=false
-    this.particles.length=0
-    this.tracer.setDrawRange(0,0)
     this.drawMs=0;this.fpstime=0;this._frames=0;this.fps=0
     if(!this.renderer.software){
       this.checkedPrograms=-1
@@ -144,14 +147,8 @@ export class View {
     this.beacon.position.set(sim.extract.x,0,sim.extract.z)
     this.beacon.add(ring)
     this.scene.add(this.beacon)
-    this.particles=[]
-    this.tracer=new T.BufferGeometry()
-    this.lineData=new Float32Array(6*32)
-    this.tracer.setAttribute('position',new T.BufferAttribute(this.lineData,3).setUsage(T.DynamicDrawUsage))
-    this.paths=new T.LineSegments(this.tracer,new T.LineBasicMaterial({color:0xffdd99,transparent:true,opacity:.59,depthWrite:false}))
-    this.paths.frustumCulled=false
-    this.scene.add(this.paths)
     this.effects=new FieldEffects(env.mobile)
+    this.inferno=new Inferno(this)
     this.scene.add(this.effects.solids,this.effects.cloud)
   }
   releaseRenderer(){
@@ -206,6 +203,7 @@ export class View {
   clear(){
     if(!this.env)return
     if(!this.renderer.software)graphicsRecovery.end()
+    this.inferno?.dispose();this.inferno=null
     disposeTree(this.scene);disposeTree(this.hands)
     this.env.atlas?.dispose()
     this.env.night?.texture.dispose()
@@ -215,7 +213,7 @@ export class View {
     this.env.shadows.dispose();this.env.detail.dispose();this.env.cover.grassTex.dispose();this.env.cover.scrubTex.dispose()
     this.shadows.dispose();this.contacts.dispose();this.contacts=null
     this.env=null;this.sceneKey=null;this.sim=null;this.people=null;this.gun=null;this.shadows=null
-    this.beacon=null;this.tracer=null;this.paths=null;this.particles=null;this.effects=null
+    this.beacon=null;this.effects=null
     this.renderer.renderLists.dispose()
   }
   resize(force=false){
@@ -248,21 +246,15 @@ export class View {
   }
   event(e){
     if(!this.sim)return
+    this.feedback.event(e,this.sim.players[this.side],this.side,this.sim.world,this.clock)
     const local=e.id===this.sim.players[this.side].id
     if(e.type==='shot'&&local){
       const p=this.sim.players[this.side],gun=weaponFor(p)
       this.kick=gun.kick*braced(gun,p)
+      this.feedback.recoil(this.clock,this.kick*(p.crouch?.8:1))
       if(this.settings.motion)this.gun.userData.cases.fire(gun,p.id,this.clock)
     }
-    if(e.type==='blast')this.effects.blast(e,this.clock)
-    if(e.type!=='impact')return
-    const {start,end}=e
-    if(local){
-      if(!e.solid)return
-      // A brief impact fleck at the actual point of contact.
-      this.particles.push({a:[end.x-.045,end.y,end.z],b:[end.x+.045,end.y+.15,end.z],ttl:.093})
-    }else this.particles.push({a:[start.x,start.y,start.z],b:[end.x,end.y,end.z],ttl:.093})
-    if(this.particles.length>32)this.particles.shift()
+    this.inferno.event(e)
   }
   project(x,y,z){
     const v=screenVec.set(x,y,z).project(this.camera)
@@ -284,6 +276,8 @@ export class View {
     this.frame++
     const sim=this.sim,p=sim.players[this.side],cam=this.camera
     if(sim.operation)this.updateWeather()
+    // Sample at event time first so even a slow frame sees the initial flash.
+    this.feedbackTime=this.clock
     this.clock+=dt
     this.fpstime+=elapsed;this._frames++
     if(this.fpstime>.62){
@@ -337,6 +331,8 @@ export class View {
     const low=!!(spec.sight.low&&input.lowPower)
     let fov=sightFov(this,spec,p,dt,low,ready,tool,motion)
     if(zoom)fov=360/PI*Math.atan(Math.tan((this.settings.fov||67)*PI/360)/zoom)
+    const locked=zoom||input.fire||input.aim||p.flash>0
+    fov*=1+this.feedback.camera(cam,this.settings,this.feedbackTime,locked)
     if(Math.abs(cam.fov-fov)>.026){cam.fov=fov;cam.updateProjectionMatrix()}
     cam.updateMatrixWorld()
     if(!this.renderer.software){
@@ -344,26 +340,15 @@ export class View {
       catch{this.recoverWebGL()}
     }
     const grassRange=this.renderer.software?28:this.quality==='high'||this.quality==='enhanced'?46:this.quality==='low'?19:32
+    this.inferno.update()
     prepareLight(this.env,cam,p,this.clock,dt)
     const m=this.matrix
     actorFrustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
     cullEnvironment(this.env,cam,actorFrustum,grassRange,this.canvas.height,!this.renderer.software)
     poseActors(this,p,actorFrustum,dt,alpha,zoom||this.scoped)
     this.beacon.visible=sim.saved
-    let j=0
-    for(const part of this.particles){
-      part.ttl-=dt
-      const u=clamp(1-part.ttl/.093,0,1)
-      for(let k=0;k<3;k++){
-        this.lineData[j*6+k]=lerp(part.a[k],part.b[k],Math.max(.06,u-.38))
-        this.lineData[j*6+3+k]=lerp(part.a[k],part.b[k],Math.min(1,u+.18))
-      }
-      j++
-    }
-    if(j){this.tracer.attributes.position.needsUpdate=true;this.particles=this.particles.filter(a=>a.ttl>0)}
-    this.tracer.setDrawRange(0,2*j)
-    this.effects.update(sim,this.clock)
-    positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion,low)
+    this.effects.update(sim,this.feedbackTime,cam,this.settings.combatEffects??1,this.canvas.height)
+    positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion,low,this.settings.combatEffects)
     this.gun.visible=alive&&!zoom&&!treating&&!this.scoped
     const rig=this.gun.userData
     rig.cases.update(cam,rig,spec,p.id,this.clock,motion&&this.gun.visible&&!p.melee&&!tool)
@@ -391,15 +376,19 @@ export class View {
       uniforms.thermal.value=thermal
       configureMaterials(this.env,this.quality,thermal)
     }
-    // Low normally draws directly to the canvas. Only allocate a full
-    // screen target for sensors, night or custom atmospheric settings.
-    if(this.quality==='low'){
-      if(this.vision||this.env.night||this.env.air||this.env.fire)this.resolve??=createResolve(false,this.env.night,this.env.air,this.env.fire,this.variableAir)
-      else if(this.resolve){this.resolve.dispose();this.resolve=null}
+    // Reuse one depth attachment from the first flash. Low skips the
+    // pass when idle without reallocating the target for every round.
+    const {night,air,fire,combatLights}=this.env
+    const flash=!thermal&&combatLights?.active
+    const resolve=this.quality!=='low'||this.vision||night||air||fire||flash
+    if(flash&&this.resolve&&!this.resolve.target.depthTexture){
+      this.resolve.dispose();this.resolve=null
     }
+    if(resolve)this.resolve??=createResolve(this.quality==='enhanced',night,air,fire,this.variableAir,flash)
+    const pass=resolve?this.resolve:null
     this.renderer.info.reset()
     drawActorShadows(this)
-    this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height,cam,alive?this.handcam:null,this.env)
+    pass?.start(this.renderer,this.canvas.width,this.canvas.height,cam,alive?this.handcam:null,this.env)
     this.renderer.clear()
     if(alive){
       // Split depth ranges so the opaque rifle rejects hidden world
@@ -419,7 +408,7 @@ export class View {
         gl.depthRange(0,1)
       }
     }else this.renderer.render(this.scene,cam)
-    this.resolve?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(uniforms,this.env.night):1,this.sim.wind)
+    pass?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(uniforms,this.env.night):1,this.sim.wind)
     // ANGLE can fail when it first compiles a vertex-input variant at
     // draw time, even after a successful link. Only check new programs.
     const count=this.renderer.info.programs.length
