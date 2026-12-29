@@ -294,7 +294,7 @@ Run `npm run export:equipment` to write 53 assembled models and 147 detached par
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 
-Run `npm run export:library -- --high` for the [editable High library](tools/library/README.md) or omit `-- --high` for Basic. Each ZIP contains all 64 scenery models, seven animated characters, 53 equipment models, 147 detached parts and six illustrated sheets. The [equipment guide](assets/equipment/README.md) covers individual builds and attachments.
+Run `npm run export:library -- --high` for the [editable High library](tools/library/README.md) or omit `-- --high` for Basic. Each ZIP contains all 64 scenery models, seven animated characters, 53 equipment models, 147 detached parts and six illustrated sheets. The [equipment guide](assets/equipment/README.md) covers individual builds and attachments. Both apps run without downloading these optional libraries.
 
 ## Field characters
 
