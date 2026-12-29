@@ -99,7 +99,7 @@ test('case validation locates the desk for spacing, blocked approaches, boundari
   map.items[6].x=6.71
   assert(mapStatus(map).ok)
   map.items[6].z=79
-  invalid(6,/Case C.*blocked/)
+  invalid(6,/Case C.*blocked.*map edge/)
   map.items[6].r=2
   assert(mapStatus(map).ok)
   map.items[6]=item('desk',12,0)
@@ -111,6 +111,18 @@ test('case validation locates the desk for spacing, blocked approaches, boundari
   map.items.pop()
   for(let x=-78;x<=78;x+=6)map.items.push(item('wall',x,15))
   invalid(4,/No route.*Case A/)
+})
+
+test('a tilted case can obstruct its own approach even on an otherwise empty hill',()=>{
+  const map=setup()
+  map.landform={size:192,base:'highlands',seed:1797,relief:84}
+  map.items[6]=item('desk',21,16,3,1.5)
+  const result=mapStatus(map)
+  assert.match(result.message,/Case C.*tilt.*level the site/)
+  assert.equal(result.point,map.items[6])
+  map.items[6].x=27
+  map.items[6].r=1
+  assert.ok(mapStatus(map).ok)
 })
 
 test('an active desk never selects a trusted building variant even at a room centre',()=>{

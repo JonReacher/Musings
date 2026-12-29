@@ -20,6 +20,8 @@ If your browser blocks local HTML, run `python3 -m http.server 8000 --bind 127.0
 4. **Apply** before placing objects. Select a marker or a patrol endpoint on the right to find and move it. Alpha starts solo. Bravo joins in co-op. Keep both approaches clear. If a route fails, use **Locate**, move the pin or obstruction and check it again. An incomplete draft can be repaired before saving, exporting or testing.
 5. For intel, search the asset library for **Intel case**. Place three. The first three in the file become A, B and C. Rotating a case moves its gold search point. Leave 1.5 m clear in front, room for two soldiers and more than 6.7 m between search points. Extra cases are scenery. Deleting an active case can promote a later one. The prisoner marker stays in the file for switching back to rescue.
 
+If a case tilts into its own approach on a hill, try rotating it. If that fails, move to flatter ground or use **Flat** to level a pad for the case and its search team. Near the boundary, turn the search point inward.
+
 **Open** also offers editable versions of the Four Pines and Motor Pool practice maps. The full Siesta Village operation and Sierra Seca range run in Commander.
 
 ## Try Pine Hollow

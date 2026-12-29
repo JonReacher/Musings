@@ -746,8 +746,16 @@ export function checkMission(map){
           invalid('Move or rotate '+target.name+'. Its search point must be more than 6.7 m from '+other.name+'.',desk)
       }
       const approach=point(target,bearing(target,desk),1)
-      if(w.blocked(target.x,target.z,.4)||!w.clear(target,approach,.35))
+      if(Math.max(Math.abs(target.x),Math.abs(target.z))>w.bound-.4)
+        invalid(target.name+' search point is blocked by the map edge. Rotate the case inward or move it away from the boundary.',desk)
+      if(w.blocked(target.x,target.z,.4)||!w.clear(target,approach,.35)){
+        // On steep ground the tilted lid can project into its own search
+        // lane. Clearing nearby props would not fix this placement.
+        const shape=makeShape(desk,w.height,placement(desk,w.meshGround))
+        if(hitBox(target,approach.x-target.x||1e-8,approach.z-target.z||1e-8,shape,.35)<=1)
+          invalid(target.name+' search point is blocked by the tilt of the case. Rotate it, move to flatter ground or level the site.',desk)
         invalid(target.name+' search point is blocked. Move or rotate the case to leave 1.5 m clear in front.',desk)
+      }
     }else if(w.blocked(target.x,target.z,.4))throw Error('Intel location is blocked.')
     for(const k of ['alpha','bravo','extract']){
       const start=at(m,k)
