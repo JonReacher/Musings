@@ -44,7 +44,7 @@ export function sampleLight(field,x,y,z){
   const i=u|0,j=v|0,k=i+w*j
   const floor=texels[k]>>>24
   if(!floor)return 0
-  const level=Math.max(0,(y-field.floorOrigin-floor*field.floorUnit)/1.5)
+  const level=Math.max(0,(y-field.floorOrigin-floor*field.floorUnit)/(field.step??1.5))
   if(level>=5)return 0
   const n=level|0,at=k+n*w*h
   const s=256*(u-i)|0,t=256*(v-j)|0
@@ -60,21 +60,25 @@ export function flashlight(light,x,y,d){
   return Math.min(255,(light&255)+beam)|Math.min(255,(light>>8&255)+beam*.98)<<8|
     Math.min(255,(light>>16&255)+beam*.88)<<16
 }
+// Immutable scene data moves into the mesh arena once per size class.
+// Growing the arena rebinds the framebuffer and camera views as well.
+export function cacheBytes(renderer,data){
+  if(!renderer.cache.has(data)){
+    const offset=renderer.arena
+    renderer.arena+=data.byteLength
+    renderer.reserve(renderer.arena)
+    new Uint8Array(renderer.fast.memory.buffer,offset,data.length).set(data)
+    renderer.cache.set(data,offset)
+  }
+  return renderer.cache.get(data)
+}
 export function moonlight(renderer,camera,field){
   const {w,h,rgb,depth,cx,cy}=renderer
   const f=cy*camera.projectionMatrix.elements[5],m=camera.matrixWorld.elements
   if(renderer.fast){
-    // Reserve the immutable field once alongside this scene's cached meshes.
-    // A framebuffer capacity change replaces the entire geometry cache.
-    if(!renderer.cache.has(field)){
-      const offset=renderer.arena
-      renderer.arena+=field.data.byteLength
-      renderer.reserve(renderer.arena)
-      new Uint8Array(renderer.fast.memory.buffer,offset,field.data.length).set(field.data)
-      renderer.cache.set(field,offset)
-    }
+    const base=cacheBytes(renderer,field.data)
     renderer.matrices.set(m)
-    renderer.fast.moonlight(renderer.cache.get(field),field.w,field.h,field.x0,field.z0,field.cell,f,field.torch,
+    renderer.fast.moonlight(base,field.w,field.h,field.x0,field.z0,field.cell,f,field.torch,
       field.floorOrigin,field.floorUnit)
     return
   }

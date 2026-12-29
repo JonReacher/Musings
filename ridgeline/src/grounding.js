@@ -55,7 +55,12 @@ export function footprintRange(o,ground){
 }
 
 export const hasSkirt=k=>['cabin','barn','chapel','shed','kiosk','fountain','mast','kiln'].includes(k)
-const supports={crate:[1.05,.685],desk:[.99,.525],barrier:[2,.36]}
+const supports={
+  crate:[1.05,.685],desk:[.99,.525],barrier:[2,.36],wreck:[.99,2.12],
+  cargo:[1.22,3.03],sandbags:[2.04,.41],logPile:[1.88,.87],hay:[1.86,.88],
+  gabion:[1.81,.57],boat:[1.02,2.6]
+}
+export const fitsSlope=k=>k==='truck'||k==='armor'||Object.hasOwn(supports,k)
 
 // Fit the base, keeping the long axis on its chosen compass heading. Uneven
 // triangles can leave a rigid base balancing on one point. Seat the downhill

@@ -75,6 +75,7 @@ export class Perspective{
     disposeTree(this.scene)
     this.env.shadows.dispose()
     this.env.night?.texture.dispose()
+    this.env.fire?.dispose()
     this.env.mobile.dispose();this.env.gun.dispose()
     this.renderer.renderLists.dispose()
     this.decoding=false
@@ -102,7 +103,7 @@ export class Perspective{
     const preview=this.editor.population?.result?.map
     const map=preview??this.editor.missionPanel?.preview??this.editor.map,lastTerrain=preview??this.editor.lastTerrain
     const options=map.version>=3?map.environment:environmentDefaults,night=options.time==='night'
-    const lighting=JSON.stringify([night,night&&options.fixtures,options.sky,options.backdrop,map.collectIntel])
+    const lighting=JSON.stringify([night,night&&options.fixtures,options.sky,options.backdrop,map.theater,map.collectIntel])
     const atmosphere=JSON.stringify([options.visibility,options.exposure])
     const extract=at(map,'extract')
     // Removing a marker shifts array indices even when scenery is unchanged.
@@ -202,7 +203,7 @@ export class Perspective{
       this.frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       cullEnvironment(this.env,camera,this.frustum,28,rh)
       renderer.clear()
-      renderer.renderScene({env:this.env,camera,beacon:hidden,gun:hidden})
+      renderer.renderScene({env:this.env,camera,clock:1.75,beacon:hidden,gun:hidden})
       this.element.querySelector('[data-do="ed-north"] svg').style.transform='rotate('+this.pose.yaw+'rad)'
       this.editor.viewTools()
       // Textures are embedded, but an immediate switch at launch can beat

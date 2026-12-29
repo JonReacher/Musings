@@ -1,5 +1,7 @@
 import {editableMap,place} from '../../ridgeline/src/editor-state.js'
 import {fieldTypes,mapBound,pos,round,singles,size,types} from '../../ridgeline/src/world.js'
+import {europeanForm,europeanTypes} from '../../ridgeline/src/europe-types.js'
+import {isTheaterProp,streetTypes,regionalTypes} from '../../ridgeline/src/theater.js'
 import {isFoundation} from '../../ridgeline/src/foundations.js'
 
 // A duplicate is an independent object. Keep even the author-only properties
@@ -33,19 +35,34 @@ export const assetGroups=[
   ['Solid buildings',['cabin','barn','chapel','shed']],
   ['Walls & paths',['wall','adobe','fence','barrier','sign','road']],
   ['Vehicles & cargo',['truck','armor','crate','desk']],
-  ['Landmarks',['kiosk','fountain','mast','kiln']]
+  ['Landmarks',['kiosk','fountain','mast','kiln']],
+  ['European town',Object.keys(europeanTypes)],
+  ['Streets & cover',Object.keys(streetTypes)],
+  ['Regional scenery',Object.keys(regionalTypes)]
 ]
 const aliases={
   fir:'tree evergreen forest conifer',palm:'tree tropical desert',cactus:'desert',
   bush:'shrub brush low ground cover concealment',rock:'stone cover',
   casa:'house home',cabin:'house home',posada:'hotel inn',bodega:'store warehouse',iglesia:'church',
   chapel:'church',tent:'camp',wall:'barrier',adobe:'barrier',fence:'barrier',barrier:'barricade',
-  road:'path',mast:'antenna',kiosk:'market',kiln:'smokestack',crate:'box supplies',desk:'briefcase'
+  oak:'tree forest woods farm countryside',poplar:'tree village farm countryside',
+  hedge:'vegetation farm cover concealment country',hay:'farm cover countryside',logPile:'wood forest cover alpine',
+  scree:'alpine rocks mountain snow',banana:'tropical forest tree vegetation concealment',
+  reeds:'coast river marsh vegetation brush concealment',gabion:'fortifications desert barricade military',
+  tank:'industry depot oil industrial',cargo:'industry depot freight shipping coast industrial',
+  boat:'fishing coast harbor vehicle',bollard:'coast harbor pier',
+  rubble:'debris bricks ruin',sandbags:'barricade wall defense',wreck:'abandoned vehicle car',
+  hedgehog:'barricade obstacle',wire:'damaged cable infrastructure',lampPost:'street light night',
+  crater:'lower hole terrain trench',redoubt:'elevation raise terrain mound fortification',blaze:'fire burning light smoke embers night',
+  road:'path street paved cobbles',mast:'antenna',kiosk:'market',kiln:'smokestack',crate:'box supplies',desk:'briefcase'
 }
 export function toolKeywords(kind,label,category){
-  const prop=fieldTypes[kind]
+  const prop=fieldTypes[kind],form=europeanForm(kind)
   return normalize([kind,label,prop?.[0],category,aliases[kind],
-    prop&&!Object.hasOwn(types,kind)?'Siesta Village':'',
+    prop&&!Object.hasOwn(types,kind)&&!isTheaterProp(kind)?'Siesta Village':'',
+    form?[['intact','damaged bombed','destroyed ruins bombed'][form.damage],
+      ['warehouse','factory'].includes(form.family)?'industrial depot warehouse':'village house'].join(' '):'',
+    streetTypes[kind]?'European town':'',
     isFoundation(kind)?'enterable doors interior':'',
     category==='Walls & paths'?'infrastructure structures':'',
     category==='Solid buildings'?'structures':'',

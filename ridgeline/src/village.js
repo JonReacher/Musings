@@ -25,7 +25,7 @@ const glyphs={
   I:'0424 1410 0020',L:'040020',M:'0004122420',N:'00042024',O:'0004242000',
   P:'0004242202',R:'0004242202 1220',S:'240402222000',T:'0424 1410',U:'0401102124',Z:'04240020'
 }
-function paint(b,word,x,y,z,h,col){
+export function paint(b,word,x,y,z,h,col){
   const unit=h*.25
   b.use(FLAT)
   for(let i=0;i<word.length;i++){

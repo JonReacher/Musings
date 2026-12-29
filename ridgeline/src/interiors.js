@@ -5,6 +5,7 @@ import {PI} from './world.js'
 import {PLASTER,STONE,PLANK,STEEL,GLASS,LAMP,ROCK,FLAT} from './scenery.js'
 import {tint} from './mesh.js'
 import {furnish} from './furnish.js'
+import {europeanFinishes,europeanPiece} from './europe-interiors.js'
 
 const sides=[-1,1],timber=0x78402b,oak=0xa86737,brass=0xe0ae46,plaster=0xffedc8,iron=0x352e2a
 const paper=0xffe2a9,steel=0x575b54,tan=0xc0a270,black=0x221f21,light=0xffdb80
@@ -289,14 +290,15 @@ function place(b,p){
     default:furnish(b,p)
   }
 }
-export function interior(b,o){
+export function interior(b,o,high=true){
   const origin=b.location.clone().multiply(new Matrix4().makeTranslation(0,.033,0))
   b.location.copy(origin)
-  finishes(b,o)
+  if(o.plan.family)europeanFinishes(b,o.plan,high)
+  else finishes(b,o)
   const part=new Matrix4()
   for(const p of o.plan.parts){
     part.makeRotationY(-p.r*PI/2).setPosition(p.x,0,p.z)
     b.location.copy(origin).multiply(part)
-    place(b,p)
+    if(!o.plan.family||!europeanPiece(b,p,high))place(b,p)
   }
 }

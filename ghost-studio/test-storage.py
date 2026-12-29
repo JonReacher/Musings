@@ -17,6 +17,7 @@ def exercise(browser):
     errors = []
     tab.on('pageerror', lambda e: errors.append(str(e)))
     tab.set_default_timeout(10000)
+    tab.set_default_navigation_timeout(45000)  # Fulfil the full, self-contained HTML through Playwright.
     tab.goto(URL)
     find = tab.locator
 

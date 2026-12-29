@@ -1,5 +1,6 @@
 import {dist,dist2,edgeDist,item,mapBound,rng,roadDist,round,TAU} from '../../ridgeline/src/world.js'
 import {editableMap,editorFields,mapStatus,place} from '../../ridgeline/src/editor-state.js'
+import {streetSurface} from '../../ridgeline/src/theater.js'
 import {isFoundation} from '../../ridgeline/src/foundations.js'
 import {sharingNotice} from './files.js'
 import {footprint,outside,overlaps,reserve,siteGrid,sitePlan,slopeDegrees} from './sites.js'
@@ -11,11 +12,24 @@ export const biomes={
   scrub:{name:'Rocky scrub',mix:{bush:32,rock:26,low:42}},
   dry:{name:'Desert wash',mix:{cactus:48,rock:28,low:24}},
   palms:{name:'Palm grove',mix:{palm:48,bush:15,rock:7,low:30}},
-  low:{name:'Low ground cover',mix:{low:100}}
+  low:{name:'Low ground cover',mix:{low:100}},
+  europe:{name:'European street debris',mix:{rubble:33,wreck:9,wire:14,sandbags:18,hedgehog:10,crate:7,low:9}},
+  block:{name:'Walk-in town block',mix:{terrace:25,terraceHit:15,terraceRuin:9,shop:20,shopHit:11,shopRuin:10,warehouseHit:10}},
+  country:{name:'European farmland',mix:{oak:15,poplar:22,hedge:20,hay:8,barn:4,logPile:5,bush:9,low:17}},
+  forest:{name:'Temperate woodland',mix:{fir:39,oak:15,poplar:6,logPile:5,rock:6,bush:14,low:15}},
+  alpine:{name:'Alpine scree',mix:{scree:19,rock:21,fir:36,logPile:4,bush:7,low:13}},
+  snow:{name:'Winter hamlet',mix:{fir:42,cabin:4,terrace:4,logPile:6,oak:6,rock:14,scree:10,low:14}},
+  desert:{name:'Desert outpost',mix:{cactus:30,rock:30,gabion:10,tent:5,crate:6,barrier:4,low:15}},
+  industry:{name:'Industrial yard',mix:{tank:9,cargo:27,crate:19,truck:4,warehouse:3,factory:2,barrier:8,rubble:8,low:20}},
+  tropical:{name:'Tropical understory',mix:{palm:29,banana:24,reeds:14,rock:6,bush:12,low:15}},
+  coast:{name:'Harbor shore',mix:{reeds:26,boat:6,bollard:7,cargo:7,palm:11,rock:20,scree:7,low:16}}
 }
 const scales={fir:[.72,1.2],cactus:[.64,1.15],palm:[.75,1.15],bush:[.8,1.12],rock:[.55,1.08],low:[.5,.67]}
+for(const biome of Object.values(biomes))for(const key of Object.keys(biome.mix))
+  scales[key]??=isFoundation(key)?[.94,1.05]:[.83,1.12]
 export function populationSettings(map){
-  return {biome:'pine',seed:map.seed,whole:false,x:0,z:0,radius:32,density:18,spacing:4,slope:28,
+  const region=map.theater?.region
+  return {biome:region&&Object.hasOwn(biomes,region)?region:'pine',seed:map.seed,whole:false,x:0,z:0,radius:32,density:18,spacing:4,slope:28,
     cover:true,keepGrades:true,count:null}
 }
 function validate(s,bound){
@@ -101,7 +115,7 @@ export function plantingSites(map,{spacing,keepGrades,slope}){
     if(grid.some(p,a,b,q=>occupied(q.space)||q.doors.some(occupied))||pending.some(p,a,b,occupied))return false
     if(mask&&mask(p))return false
     if(patrols.some(q=>edgeDist(q,q.to,o.x,o.z)<r+2))return false
-    if(roadDist(map.roads,o.x,o.z)<r+2.2)return false
+    if(roadDist(map.roads,o.x,o.z)<r+(streetSurface(map)?4.2:2.2))return false
     if(slope!=null&&slopeDegrees(box,ground)>slope)return false
     pending.add(p,p)
     return true
@@ -188,7 +202,7 @@ export function* populationSteps(map,settings){
   const next=editableMap(draft)
   const status=mapStatus(next)
   if(!status.ok)result.error=status.message+' Change the preview or cancel to repair the mission.'
-  else result.warning=sharingNotice(next)
+  else result.warning=[next.version>map.version?'Apply upgrades to version 4 for new scenery.':'',sharingNotice(next)].filter(Boolean).join(' ')||undefined
   result.map=next
   return result
 }

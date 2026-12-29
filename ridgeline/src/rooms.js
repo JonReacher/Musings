@@ -1,7 +1,9 @@
-// Siesta's floor plans. A positive quarter turn faces west, as on the map.
+// A positive quarter turn faces west, as on the map.
 // Positions, widths and depths stay in building-local metres until placement.
 import {fieldTypes,isMission,Scenario} from './world.js'
 import {isFoundation} from './foundations.js'
+import {europeanForm} from './europe-types.js'
+import {europeanPlan} from './europe-plan.js'
 
 const dimensions={
   bed:[1.6,2.1,1],nightstand:[.54,.54,1],wardrobe:[1.45,.61,2.2],kitchen:[2.7,.72,2.35],
@@ -28,6 +30,18 @@ function planRoom(o,site,variant){
   function put(kind,x,z,r=0,[width,depth,height]=dimensions[kind]){
     plan.parts.push({kind,x,z,r,w:width,d:depth,h:height,variant:kind==='stock'&&site==='A'?1:variant})
     solid(kind,x,z,width,depth,height,r)
+  }
+  const form=europeanForm(o.k)
+  if(form){
+    function door(r,x,z,width){
+      const normal=(r+o.r)%4
+      plan.doors.push({...worldPoint(o,X[r]*x-Z[r]*z,Z[r]*x+X[r]*z),dx:-Z[normal],dz:X[normal],w:width*o.s})
+    }
+    function wall(r,x,z,width,depth,height){
+      solid('wall',X[r]*x-Z[r]*z,Z[r]*x+X[r]*z,width,depth,height,r)
+    }
+    europeanPlan(plan,form,o.s,wall,door,put)
+    return plan
   }
   const entry=tent?2.06:nave?2.6:shop||store?2.44:2.08
   const loading=site==='B'||!site&&variant%2?3:1
@@ -150,16 +164,23 @@ function planRoom(o,site,variant){
   }
   return plan
 }
+export function previewRoom(o){
+  return planRoom({x:0,z:0,r:0,s:1,...o},undefined,1)
+}
 export function planInteriors(map){
   const rooms=map.items.filter(o=>isFoundation(o.k))
   if(!rooms.length)return
   // Derived geometry must stay out of mission files and co-op packets.
   const enumerable=!isMission(map)
   Object.defineProperty(map,'rooms',{value:rooms,enumerable})
-  for(const [i,o] of rooms.entries()){
+  // A new kit placed ahead of a Siesta structure in the file mustn't
+  // change its doors or shift cover into an existing patrol route.
+  let village=0,europe=0
+  for(const o of rooms){
     // Only Siesta's built-in sites change the room layout. Moving an
     // editable desk through a room must not move doors or furniture.
     const site=map instanceof Scenario?map.intel?.find(a=>a.x===o.x&&Math.abs(a.z-o.z)<1.1)?.code:undefined
+    const i=europeanForm(o.k)?europe++:village++
     Object.defineProperty(o,'plan',{value:planRoom(o,site,(i*3+1)%8),enumerable})
   }
   // Count northward on either side of Calle Real. A co-op callout like

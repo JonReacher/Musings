@@ -8,7 +8,6 @@ export const nightFragment=`
   uniform vec4 fieldGrid;
   uniform vec2 floorHeight;
   uniform bool torch;
-  uniform mat4 cameraWorld;
 
   vec3 nightSky(float l,vec3 ray){
     vec3 p=normalize(ray);

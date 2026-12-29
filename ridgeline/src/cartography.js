@@ -4,6 +4,8 @@ import {squadRoutes} from './orders.js'
 import {guardMarker} from './sync.js'
 import {SEARCH_SECONDS} from './intel.js'
 import {TOOLS,VEHICLES} from './kits.js'
+import {europeanForm} from './europe-types.js'
+import {streetSurface} from './theater.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
 export const CHART_SIZE=960
 const N=CHART_SIZE
@@ -114,6 +116,19 @@ function mapCanvas(){
 function drySymbol(c,o,x,z,w,d,h,S){
   const k=o.k
   if(k==='sign')return
+  if(k==='blaze'){
+    const r=Math.max(3.5,.77*o.s*S)
+    ring(c,x,z,r,'#412921',1.1,'#fa703a')
+    ring(c,x,z+.25*r,.49*r,'',0,'#ffe083')
+    return
+  }
+  if(k==='crater'||k==='tank'||k==='oak'||k==='poplar'||k==='banana'){
+    const tree=k==='oak'||k==='poplar'||k==='banana'
+    const r=tree?(k==='oak'?4.23:2)*o.s*S:w*S*.5
+    ring(c,x,z,r,tree?'#1c3524':'#493e32',.85,tree?'#426247':k==='crater'?'#86654b':'#94938a')
+    ring(c,x,z,r*.64,'',0,tree?'#618753':k==='crater'?'#483a32':'#6c736e')
+    return
+  }
   if(k==='bush'||k==='cactus'||k==='palm'){
     const r=(k==='palm'?2.2:k==='bush'?1.52:.68)*o.s*S
     ring(c,x+1.2,z+2,r,'#232c20',.7,'#12241f88')
@@ -153,18 +168,27 @@ function drySymbol(c,o,x,z,w,d,h,S){
   const shadow=Math.min(h,8)
   c.fillStyle='#151b18ab';c.fillRect(-w*S/2+shadow*.45,-d*S/2+shadow*.84,w*S,d*S)
   c.rotate(o.r*PI/2)
-  const roof=['casa','bodega','iglesia','posada'].includes(k)
-  const color=roof?'#be704f':k==='tent'?'#88936a':k==='armor'?'#656949':k==='truck'?'#bdbeaa':'#ccaa77'
+  const form=europeanForm(k)
+  const roof=form||['casa','bodega','iglesia','posada'].includes(k)
+  const color=roof?'#be704f':k==='tent'?'#88936a':k==='armor'?'#656949':k==='truck'?'#bdbeaa':
+    k==='reeds'||k==='hedge'?'#476637':k==='redoubt'?'#b0936e':k==='rubble'||k==='scree'?'#797971':'#ccaa77'
   const light=roof?'#f0ac76':k==='tent'?'#ced6a1':'#edd9ac'
   c.fillStyle=color;c.fillRect(-a/2,-b/2,a,b)
   if(roof||k==='tent'){
     const long=a>b
     c.fillStyle=light;c.fillRect(-a/2,-b/2,long?a:a/2,long?b/2:b)
     c.fillStyle='#7e553c';c.fillRect(long?-a/2:-.5,long?-.5:-b/2,long?a:1,long?1:b)
-    if(k==='iglesia'){
+    if(form?.damage){
+      const t=form.damage===1?.41:.79
+      c.fillStyle='#4f463f'
+      c.fillRect(a*(.5-t),b*(.5-t),a*t,b*t)
+      c.fillStyle='#9f8062'
+      for(let i=0;i<5;i++)c.fillRect(a*(.4-t*(i%3)/3),b*(.4-t*(i%2)/2),a*.08,b*.08)
+    }
+    if(k==='iglesia'||form?.family==='church'){
       c.fillStyle='#fff6d6';c.fillRect(-2,-11,4,22);c.fillRect(-8,-5,16,4)
     }
-  }else if(k==='truck'||k==='armor'){
+  }else if(k==='truck'||k==='armor'||k==='wreck'){
     c.fillStyle='#2c302b';c.fillRect(-a*.46,-b*.27,a*.92,b*.17)
     c.fillStyle='#737767';c.fillRect(-a*.36,0,a*.72,b*.45)
     if(k==='armor')ring(c,0,0,a*.29,'#22302b',.85,'#bbc095')
@@ -192,7 +216,11 @@ function landscape({map,X,S,terrain},canvas=mapCanvas(),viewport){
     S=viewport.S;X=viewport.X
   }else c.drawImage(contours(terrain,S),0,0)
   c.lineJoin='round';c.lineCap='round'
-  if(terrain.arid){
+  if(streetSurface(map)){
+    for(const r of map.roads)route(c,X,r,'#bfb39f',8*S)
+    for(const r of map.roads)route(c,X,r,'#626362',5.6*S)
+    if(map.theater.roads==='paved')for(const r of map.roads)route(c,X,r,'#efddb7a3',.18*S,[2*S,3*S])
+  }else if(terrain.arid){
     for(const row of terrain.field.rows)route(c,X,row,'#76ada2',1.2*S)
     for(const r of map.roads)route(c,X,r,'#201e177d',4.1*S)
     for(const r of map.roads)route(c,X,r,'#aa926c',3*S)

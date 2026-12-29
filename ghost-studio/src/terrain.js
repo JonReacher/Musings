@@ -113,8 +113,10 @@ export function sculptBrush(map,code,radius,start,step=1){
     const edits=manualHeights(draft.landform)
     // Buildings reapply their foundations after grading. Never imprint a
     // temporary foundation into the hillside when smoothing around a house.
-    const ground=(terrain.base??terrain).height
-    const level=Math.round(terrain.height(start.x,start.z)*100)/100
+    // A crater is reversible even if the author applies another grade
+    // below it. Sample the surface before the craters and raised steps.
+    const ground=(terrain.undisturbed??terrain.base??terrain).height
+    const level=Math.round((terrain.undisturbed??terrain).height(start.x,start.z)*100)/100
     for(const [i,amount] of touched){
       if(!manual){edits.delete(i);continue}
       if(amount===0)continue

@@ -38,11 +38,14 @@ let grainRate:f32=167.18368
 let wideField:bool=false
 let arid:bool=false
 let generated:bool=false
-export function terrainSpan(m:f32,desert:bool,sculpted:bool):void{
+// 0 = original, 1 = regional trails, 2 = cobbled, damaged or paved street.
+let fieldMode:i32=0
+export function terrainSpan(m:f32,desert:bool,sculpted:bool,surface:i32):void{
   grainRate=32768./m
   arid=desert
   generated=sculpted
-  wideField=!desert&&m>260.
+  fieldMode=surface
+  wideField=fieldMode==2||!desert&&m>260.
 }
 let DEPTH:i32=0
 let width:i32=0
@@ -63,6 +66,12 @@ let focal:f32=400
 export function materials(v:bool):void{
   if(v==ready&&!terrainDirty)return
   ready=v;terrainDirty=false
+  if(fieldMode){
+    // The host already baked the RGB field and packed ground, pavement
+    // and carriageway grain in three channels. Keep all three in the mips.
+    mipChain(GRASS,TURF_MIPS,512,0,true)
+    return
+  }
   // Pack grass and both soil photographs into one lookup. Preserve the
   // source green channel when a photograph finishes loading out of order.
   for(let i=0;i<512*512*4;i+=4){
@@ -352,7 +361,7 @@ function mipChain(full:i32,tail:i32,side:i32,lighting:u32,cloth:bool=false):void
 // Convert once at texture upload instead of decoding every sampled pixel.
 export function prepare(id:i32,ao:bool):void{
   resetTiles()
-  if(id==2){
+  if(id==2&&!fieldMode){
     // Low-frequency colour variation across the valley. Tabulate the
     // waves once using the workspace also used by skybox and resolve.
     for(let t=0;t<3072;t++)store<i32>(SCRATCH+t*4,i32(12.*Mathf.sin(f32(t)*.101)+7.*Mathf.sin(f32(t)*.26)))
@@ -600,9 +609,12 @@ function coverSample(k:u32,x:i32,z:i32):u32{
   const p=COVER+((mz*1024+mx)<<2)
   const a=load<u32>(p),b=load<u32>(p+4),c=load<u32>(p+4096),d=load<u32>(p+4100)
   const u=u32((x-16)&31),v=u32((z-16)&31)
-  const top=(a>>24)*(32-u)+(b>>24)*u,bottom=(c>>24)*(32-u)+(d>>24)*u
+  let top=(a>>24)*(32-u)+(b>>24)*u,bottom=(c>>24)*(32-u)+(d>>24)*u
+  // Keep cliff and excavation codes out of street interpolation.
+  const edge=fieldMode==2&&(a>>24>=254||b>>24>=254||c>>24>=254||d>>24>=254)
   const profile=(top*(32-v)+bottom*v+512)>>10
   const color=mix(mix(a,b,u*8),mix(c,d,u*8),v*8)
+  if(edge)return (color&0xffffff)|(k&0xff000000)
   // The rock projection flag belongs to the nearest texel. Keep its
   // colour smooth without letting interpolation erase steep cliff faces.
   if(wideField)return (color&0xffffff)|((k>>24==255?255:min<u32>(254,profile))<<24)
@@ -610,6 +622,15 @@ function coverSample(k:u32,x:i32,z:i32):u32{
   const offset=abs(i32(profile)-187)
   const rut=max(0,min(44,52-offset*2)),lip=max(0,9-abs(offset-21))
   return (dim(color,256-rut+lip)&0xffffff)|(min<u32>(255,profile*2)<<24)
+}
+// Distance profile shared with streetTone() in field-surface.js.
+@inline function pavingTone(profile:u32,tile:u32):i32{
+  if(profile>=254||profile<80)return tile&255
+  if(profile>=134)return tile>>16&255
+  if(profile>=128)return 54
+  if(profile>=122)return 149
+  if(profile>=119)return 68
+  return tile>>8&255
 }
 // World height is eyeY + rayY / inverse depth. Retain the ground's two
 // interpolants for the light mask and recover height only on cliff pixels.
@@ -632,14 +653,30 @@ let eyeY:f32=0,upX:f32=0,upY:f32=0,upOrigin:f32=0
   // The light mask covers the entire field. Keep the grain itself at
   // alpine scale even when that mask spans two kilometres.
   if(wideField){
-    const close=f32x4.mul(float4(167.18368),d)
+    const close=f32x4.mul(float4(fieldMode==2?80.:167.18368),d)
     x=round4(f32x4.mul(u,close));t=round4(f32x4.mul(v,close))
   }
-  const sx=i32x4.shr_u(mirror4(x),level),sz=i32x4.shr_u(mirror4(t),level)
+  const sx=i32x4.shr_u(fieldMode==2?v128.and(x,int4(511)):mirror4(x),level)
+  const sz=i32x4.shr_u(fieldMode==2?v128.and(t,int4(511)):mirror4(t),level)
   const tile=sample4(texel4(page,sx,sz,9-level))
   const grass=v128.and(tile,int4(255)),trail=v128.and(i32x4.shr_u(tile,16),int4(255))
-  const blend=i32x4.mul(i32x4.sub(trail,grass),i32x4.shr_u(mask,24))
-  let col=dim4(mask,i32x4.add(i32x4.shl(grass,1),i32x4.shr_s(blend,7)))
+  const profile=i32x4.shr_u(mask,24)
+  let col:v128
+  if(fieldMode==2){
+    let tone=grass
+    const road=v128.and(i32x4.ge_s(profile,int4(80)),i32x4.lt_s(profile,int4(254)))
+    if(v128.any_true(road)){
+      const walk=v128.and(i32x4.shr_u(tile,8),int4(255))
+      const curb=v128.bitselect(int4(149),int4(68),i32x4.ge_s(profile,int4(122)))
+      const street=v128.bitselect(trail,int4(54),i32x4.ge_s(profile,int4(134)))
+      const edge=v128.bitselect(curb,walk,i32x4.ge_s(profile,int4(119)))
+      tone=v128.bitselect(v128.bitselect(street,edge,i32x4.ge_s(profile,int4(128))),grass,road)
+    }
+    col=dim4(mask,i32x4.shl(tone,1))
+  }else{
+    const blend=i32x4.mul(i32x4.sub(trail,grass),profile)
+    col=dim4(mask,i32x4.add(i32x4.shl(grass,1),i32x4.shr_s(blend,7)))
+  }
   if(generated&&ready){
     const rock=i32x4.eq(i32x4.shr_u(mask,24),int4(255))
     if(v128.any_true(rock)){
@@ -1002,13 +1039,14 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
         let k=load<u32>(COVER+(((mz<<10)+mx)<<2))
         if(wideField||arid)k=coverSample(k,x,t)
         if(wideField){
-          const close:f32=167.18368*d
+          const close:f32=(fieldMode==2?80.:167.18368)*d
           x=rounded(u*close);t=rounded(v*close)
         }
-        const sx=((x^(-((x>>9)&1)))&511)>>level,sz=((t^(-((t>>9)&1)))&511)>>level
+        const sx=((fieldMode==2?x:x^(-((x>>9)&1)))&511)>>level
+        const sz=((fieldMode==2?t:t^(-((t>>9)&1)))&511)>>level
         const tile=load<u32>(page+(((sz<<(9-level))+sx)<<2))
         const grass=i32(tile&255),trail=i32(tile>>16&255)
-        let c=dim(k,grass*2+(((trail-grass)*i32(k>>24))>>7))
+        let c=dim(k,fieldMode==2?pavingTone(k>>24,tile)*2:grass*2+(((trail-grass)*i32(k>>24))>>7))
         if(generated&&ready&&k>>24==255){
           const bed=(rayY(i,y)+eyeY*z+(.074*u-.045*v))*(155./512.)
           const side=512>>min(3,level)
@@ -1579,5 +1617,200 @@ export function atmosphere(density:f32,gain:f32,sky:f32,r:f32,g:f32,b:f32):void{
     const q=depth==0?sky:depth,qq=q*q,k=qq/(qq+density),source=gain*(k*k),mist=gain-source
     store<u32>(RGB+i,exposed(f32(c&255)*source+r*mist,
       f32((c>>8)&255)*source+g*mist,f32((c>>16)&255)*source+b*mist))
+  }
+}
+
+// Shared fire transfer field. Scale vertical coordinates to lampField's
+// 1.5-metre slices. Larger intervals carry the warmth up a damaged facade.
+@inline function firePower(l:u32,a:f32,b:f32,c:f32):f32{
+  return min<f32>(1.55,(f32(l&255)*a+f32((l>>8)&255)*b+f32((l>>16)&255)*c)/255.)
+}
+@inline function fireChannel4(c:v128):v128{
+  return f32x4.convert_i32x4_s(v128.and(c,int4(255)))
+}
+@inline function fireRgb4(r:v128,g:v128,b:v128):v128{
+  const red=i32x4.min_u(int4(255),round4(r))
+  const green=i32x4.min_u(int4(255),round4(g))
+  const blue=i32x4.min_u(int4(255),round4(b))
+  return v128.or(v128.or(int4(0xff000000),red),v128.or(i32x4.shl(green,8),i32x4.shl(blue,16)))
+}
+@inline function fireScreen4(c:v128,light:v128):v128{
+  return f32x4.add(c,f32x4.mul(light,f32x4.sub(float4(1.),f32x4.mul(c,float4(1./255.)))))
+}
+@inline function fireLight4(color:v128,power:f32,gain:f32):v128{
+  const r=fireChannel4(color),g=fireChannel4(i32x4.shr_u(color,8)),b=fireChannel4(i32x4.shr_u(color,16))
+  const sum=f32x4.add(b,f32x4.add(f32x4.mul(r,float4(3.)),f32x4.mul(g,float4(4.))))
+  const level=f32x4.add(float4(47.),f32x4.min(float4(138.),f32x4.mul(sum,float4(.6))))
+  const warmth=f32x4.mul(level,float4(power*gain/(1.+.26*power*power)))
+  return fireRgb4(fireScreen4(r,warmth),fireScreen4(g,f32x4.mul(warmth,float4(.32+.1*power))),
+    fireScreen4(b,f32x4.mul(warmth,float4(.074))))
+}
+export function fireLight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,
+    floorOrigin:f32,floorUnit:f32,step:f32,a:f32,b:f32,c:f32,gain:f32):void{
+  const ax:f32=(.5-f32(width)*.5)/f,sx=matrix(0)/f,sy=matrix(1)/f,sz=matrix(2)/f
+  const scale:f32=1./cell,ox=(matrix(12)-x0)*scale,oy=matrix(13)-floorOrigin,oz=(matrix(14)-z0)*scale
+  const vertical:f32=1.5/step
+  const coherent:f32=3./(f*cell)
+  for(let row=0;row<height;row++){
+    const ay:f32=(f32(height)*.5-f32(row)-.5)/f
+    const rx=matrix(0)*ax+matrix(4)*ay-matrix(8)
+    const ry=matrix(1)*ax+matrix(5)*ay-matrix(9)
+    const rz=matrix(2)*ax+matrix(6)*ay-matrix(10)
+    for(let col=0,i=row*width*4;col<width;col++,i+=4){
+      // Share an irradiance lookup only where the whole four-pixel
+      // footprint fits within one field cell and depth stays continuous.
+      // Keep texture response and reflectance separate for all four pixels.
+      if(ASC_FEATURE_SIMD&&col+4<=width){
+        const z4=v128.load(DEPTH+i)
+        if(!v128.any_true(z4)){col+=3;i+=12;continue}
+        const q=f32x4.extract_lane(z4,1)
+        if(q>coherent){
+          const hand=q>=64.,different=f32x4.abs(f32x4.sub(z4,float4(q)))
+          const same=hand?f32x4.ge(z4,float4(64.)):f32x4.le(different,float4(q*(.002+.052*q)))
+          if(i32x4.all_true(same)){
+            const d:f32=hand?.48:1./q,center:f32=f32(col)+1.5
+            const x=rx+sx*center,y=ry+sy*center,z=rz+sz*center
+            const l=lampField(base,w,h,ox+x*d*scale,oz+z*d*scale,(oy+y*d)*vertical,floorUnit*vertical)
+            if(l&0xffffff)store<v128>(RGB+i,fireLight4(v128.load(RGB+i),firePower(l,a,b,c),hand?gain*.56:gain))
+            col+=3;i+=12
+            continue
+          }
+        }
+      }
+      const q=load<f32>(DEPTH+i)
+      if(q==0)continue
+      const d:f32=q>=64.?.48:1./q
+      const x=rx+sx*f32(col),y=ry+sy*f32(col),z=rz+sz*f32(col)
+      const l=lampField(base,w,h,ox+x*d*scale,oz+z*d*scale,(oy+y*d)*vertical,floorUnit*vertical)
+      if(!(l&0xffffff))continue
+      const power=firePower(l,a,b,c)
+      const color=load<u32>(RGB+i),r=f32(color&255),g=f32((color>>8)&255),blue=f32((color>>16)&255)
+      const level:f32=(3.*r+4.*g+blue)*.125
+      const warmth=power*gain*(47.+min<f32>(138.,level*4.8))/(1.+.26*power*power)*(q>=64.?.56:1.)
+      store<u32>(RGB+i,exposed(r+warmth*(1.-r/255.),g+warmth*(.32+.1*power)*(1.-g/255.),blue+warmth*.074*(1.-blue/255.)))
+    }
+  }
+}
+
+@inline function fireBlend(a:u32,b:u32,t:u32):u32{
+  const rb=a&0xff00ff,ga=(a>>8)&0xff00ff
+  return (((rb*256+((b&0xff00ff)-rb)*t+0x800080)>>8)&0xff00ff)|
+    ((ga*256+(((b>>8)&0xff00ff)-ga)*t+0x800080)&0xff00ff00)
+}
+// Broad halos can cover an entire frame at close range. Evaluate the
+// radial falloff from fire-art.js directly, four pixels at a time.
+function fireGlow(x:f32,y:f32,rx:f32,ry:f32,q:f32,softness:f32,mask:i32,
+    x0:i32,x1:i32,y0:i32,y1:i32,red:f32,green:f32,blue:f32):void{
+  const scale:f32=1./rx
+  for(let j=y0;j<y1;j++){
+    const dy:f32=(f32(j)+.5-y)/ry,dy2=dy*dy
+    let col=x0,i=j*width+x0
+    if(ASC_FEATURE_SIMD)for(;col+4<=x1;col+=4,i+=4){
+      const z=v128.load(DEPTH+i*4),visible=f32x4.le(z,float4(q))
+      if(!v128.any_true(visible))continue
+      const dx=f32x4.mul(span4(f32(col)+.5-x,1.),float4(scale))
+      const r=f32x4.add(f32x4.mul(dx,dx),float4(dy2))
+      const e=f32x4.max(float4(0.),f32x4.sub(float4(1.),r))
+      if(!v128.any_true(e))continue
+      const fall=f32x4.div(f32x4.mul(e,e),f32x4.add(float4(1.),f32x4.mul(float4(7.),r)))
+      const soft=f32x4.min(float4(1.),f32x4.mul(f32x4.sub(float4(q),z),float4(softness)))
+      const edge=v128.and(visible,softness==0.?float4(1.):soft)
+      const lens=mask?f32x4.convert_i32x4_s(i32x4.extend_low_i16x8_u(i16x8.extend_low_i8x16_u(v128.load32_zero(mask+i)))):float4(255.)
+      const level=f32x4.mul(f32x4.mul(fall,edge),lens)
+      const c=v128.load(RGB+i*4)
+      const a=f32x4.add(fireChannel4(c),f32x4.mul(level,float4(red)))
+      const b=f32x4.add(fireChannel4(i32x4.shr_u(c,8)),f32x4.mul(level,float4(green)))
+      const d=f32x4.add(fireChannel4(i32x4.shr_u(c,16)),f32x4.mul(level,float4(blue)))
+      store<v128>(RGB+i*4,v128.bitselect(fireRgb4(a,b,d),c,f32x4.gt(level,float4(0.))))
+    }
+    for(;col<x1;col++,i++){
+      const z=load<f32>(DEPTH+i*4)
+      if(z>q)continue
+      const dx:f32=(f32(col)+.5-x)*scale,r=dx*dx+dy2
+      if(r>=1.)continue
+      const edge:f32=softness==0.?1.:min<f32>(1.,(q-z)*softness)
+      const level:f32=(1.-r)*(1.-r)/(1.+7.*r)*edge*(mask?f32(load<u8>(mask+i)):255.)
+      const c=load<u32>(RGB+i*4)
+      store<u32>(RGB+i*4,exposed(f32(c&255)+level*red,f32((c>>8)&255)+level*green,f32((c>>16)&255)+level*blue))
+    }
+  }
+}
+@inline function fireBlend4(a:v128,b:v128,t:v128):v128{
+  const mask=int4(0xff00ff),bias=int4(0x800080)
+  const rb=v128.and(a,mask),ga=v128.and(i32x4.shr_u(a,8),mask)
+  const r=i32x4.mul(i32x4.sub(v128.and(b,mask),rb),t)
+  const g=i32x4.mul(i32x4.sub(v128.and(i32x4.shr_u(b,8),mask),ga),t)
+  const red=i32x4.add(i32x4.shl(rb,8),i32x4.add(r,bias))
+  const green=i32x4.add(i32x4.shl(ga,8),i32x4.add(g,bias))
+  return v128.or(v128.and(i32x4.shr_u(red,8),mask),v128.and(green,int4(0xff00ff00)))
+}
+@inline function fireOver4(c:v128,through:v128,texel:v128,gain:f32,factor:v128):v128{
+  return f32x4.add(f32x4.mul(fireChannel4(c),through),f32x4.mul(f32x4.mul(texel,float4(gain)),factor))
+}
+
+export function fireParticles(atlas:i32,instances:i32,count:i32,mask:i32):void{
+  for(let p=instances;p<instances+count*48;p+=48){
+    const x=load<f32>(p),y=load<f32>(p+4),rx=load<f32>(p+8),ry=load<f32>(p+12)
+    const q=load<f32>(p+16),id=rounded(load<f32>(p+20))
+    const x0=sampleFloor(Mathf.ceil(x-rx-.5)),x1=min(width,sampleFloor(Mathf.ceil(x+rx-.5)))
+    const y0=sampleFloor(Mathf.ceil(y-ry-.5)),y1=min(height,sampleFloor(Mathf.ceil(y+ry-.5)))
+    const src=atlas+((id&7)<<9)+((id>>3)<<19),du:f32=63.5/rx,dv:f32=63.5/ry
+    const opacity=load<f32>(p+24),cover:f32=(1.-load<f32>(p+28))*opacity/255.
+    const red=load<f32>(p+32)*opacity,green=load<f32>(p+36)*opacity,blue=load<f32>(p+40)*opacity
+    const softness=load<f32>(p+44)
+    if(id==56){
+      fireGlow(x,y,rx,ry,q,softness,mask,x0,x1,y0,y1,red,green,blue)
+      continue
+    }
+    for(let j=y0;j<y1;j++){
+      const v:f32=63.5+(f32(j)+.5-y)*dv,iv=min(126,sampleFloor(v))
+      const row=src+(iv<<12),t=rounded((v-f32(iv))*256.)
+      let col=x0,k=j*width+x0
+      if(ASC_FEATURE_SIMD)for(;col+4<=x1;col+=4,k+=4){
+        const i=k<<2
+        const z=v128.load(DEPTH+i),visible=f32x4.le(z,float4(q))
+        if(!v128.any_true(visible))continue
+        const coord=f32x4.sub(span4(f32(col)+.5,1.),float4(x))
+        const u=f32x4.add(float4(63.5),f32x4.mul(coord,float4(du)))
+        const iu=bounded4(i32x4.trunc_sat_f32x4_s(u),126)
+        const at=i32x4.add(int4(row),i32x4.shl(iu,2))
+        const s=round4(f32x4.mul(f32x4.sub(u,f32x4.convert_i32x4_s(iu)),float4(256.)))
+        const left=sample4(at),right=sample4(i32x4.add(at,int4(4)))
+        const lowLeft=sample4(i32x4.add(at,int4(4096))),lowRight=sample4(i32x4.add(at,int4(4100)))
+        if(!v128.any_true(v128.or(v128.or(left,right),v128.or(lowLeft,lowRight))))continue
+        const texel=fireBlend4(fireBlend4(left,right,s),fireBlend4(lowLeft,lowRight,s),int4(t))
+        const alpha=f32x4.convert_i32x4_s(i32x4.shr_u(texel,24))
+        const soft=f32x4.min(float4(1.),f32x4.mul(f32x4.sub(float4(q),z),float4(softness)))
+        const edge=v128.and(visible,softness==0.?float4(1.):soft)
+        const through=f32x4.sub(float4(1.),f32x4.mul(f32x4.mul(alpha,float4(cover)),edge))
+        let factor=edge
+        if(mask){
+          const mask4=i32x4.extend_low_i16x8_u(i16x8.extend_low_i8x16_u(v128.load32_zero(mask+k)))
+          factor=f32x4.div(f32x4.mul(edge,f32x4.convert_i32x4_s(mask4)),float4(255.))
+        }
+        const color=v128.load(RGB+i)
+        const r=fireChannel4(texel),g=mask?r:fireChannel4(i32x4.shr_u(texel,8)),b=mask?r:fireChannel4(i32x4.shr_u(texel,16))
+        const out=fireRgb4(fireOver4(color,through,r,red,factor),
+          fireOver4(i32x4.shr_u(color,8),through,g,green,factor),
+          fireOver4(i32x4.shr_u(color,16),through,b,blue,factor))
+        store<v128>(RGB+i,v128.bitselect(out,color,v128.and(visible,i32x4.ne(texel,int4(0)))))
+      }
+      for(;col<x1;col++,k++){
+        const i=k<<2
+        if(load<f32>(DEPTH+i)>q)continue
+        const u:f32=63.5+(f32(col)+.5-x)*du
+        const iu=min(126,sampleFloor(u)),at=row+(iu<<2),s=rounded((u-f32(iu))*256.)
+        const top=fireBlend(load<u32>(at),load<u32>(at+4),s)
+        const bottom=fireBlend(load<u32>(at+4096),load<u32>(at+4100),s)
+        const texel=fireBlend(top,bottom,t),alpha=texel>>24
+        if(!alpha)continue
+        const edge:f32=softness==0.?1.:min<f32>(1.,(q-load<f32>(DEPTH+i))*softness)
+        const c=load<u32>(RGB+i),through:f32=1.-f32(alpha)*cover*edge,r=f32(texel&255)
+        const factor:f32=mask?edge*f32(load<u8>(mask+k))/255.:edge
+        const g=mask?r:f32((texel>>8)&255),b=mask?r:f32((texel>>16)&255)
+        store<u32>(RGB+i,exposed(f32(c&255)*through+r*red*factor,
+          f32((c>>8)&255)*through+g*green*factor,f32((c>>16)&255)*through+b*blue*factor))
+      }
+    }
   }
 }

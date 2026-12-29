@@ -3,6 +3,9 @@ import {TAU,alpine,edgeDist,heightRows,size} from './world.js'
 import {makeTexture} from './mesh.js'
 import {lighting} from './light.js'
 import {direction} from './sun.js'
+import {bakeStreets,disturbedSoil,pavingTile} from './paving.js'
+import {reshapesGround} from './earthworks.js'
+import {groundTones,sandy,surfaceFor} from './regions.js'
 
 // The software renderer samples a single light map. Bake the grazing
 // sunrise into it so the two sides of a ridge no longer light identically.
@@ -79,10 +82,10 @@ export function exposedRock(terrain){
 // Shared light and trail mask. Baked once per generated, edited or loaded map.
 // R = road coverage and rutting. G = low-end sun proxy. B = local contact AO.
 // Alpha falls from 255 to 128 on cliffs, retaining RGB during canvas upload.
-export function groundMask(map,poles=[]){
+export function groundMask(map,poles=[],terrain=map.terrain??alpine){
   let samples
   const out=makeTexture(1024,1024,(ctx,w)=>{
-    const terrain=map.terrain??alpine,span=terrain.span,scale=w/span
+    const span=terrain.span,scale=w/span
     const make=(white=false)=>{
       const page=document.createElement('canvas');page.width=page.height=w
       const g=page.getContext('2d',{willReadFrequently:true})
@@ -90,8 +93,8 @@ export function groundMask(map,poles=[]){
       g.scale(scale,scale);g.translate(span/2,span/2);g.lineCap='round';g.lineJoin='round'
       return g
     }
-    const road=make(),shade=make(true),ao=make(true)
-    if(!terrain.arid)for(const line of map.roads){
+    const road=make(),shade=make(true),ao=make(true),paved=surfaceFor(map)&&map.theater.roads!=='trail'
+    if(!terrain.arid&&!paved)for(const line of map.roads){
       road.beginPath()
       for(const p of line)road.lineTo(p.x,p.z)
       for(const [width,v] of [[6.75,.08],[5.35,.18],[4.78,.32],[4.18,.61],[3.76,.79],[3.33,.94],[2.35,.84],[1.81,.69],[1.03,.54],[.42,.48]]){
@@ -109,11 +112,12 @@ export function groundMask(map,poles=[]){
     }
     for(const o of map.items){
       const {x,z,k,s}=o,{w:a,d:b,h}=size(o)
-      if(!h)continue
+      if(!h||reshapesGround(k))continue
       ao.save();ao.translate(x,z);shade.save();shade.translate(x,z)
-      const ell=k==='fir'||k==='bush'||k==='rock'
+      const crown=k==='oak'||k==='poplar'
+      const ell=crown||k==='fir'||k==='bush'||k==='rock'||k==='banana'||k==='blaze'
       if(ell){
-        const r=(k==='fir'?2.43:k==='bush'?1.42:2.28)*s
+        const r=(k==='fir'?2.43:k==='bush'?1.42:k==='oak'?3.71:k==='poplar'?1.71:k==='blaze'?.92:2.28)*s
         const grad=ao.createRadialGradient(0,0,0,0,0,1.45*r)
         grad.addColorStop(0,'rgba(0,0,0,.83)');grad.addColorStop(.51,'rgba(0,0,0,.47)');grad.addColorStop(1,'rgba(0,0,0,0)')
         ao.fillStyle=grad;ao.fillRect(-r*1.5,-r*1.5,r*3,r*3)
@@ -131,7 +135,12 @@ export function groundMask(map,poles=[]){
             shade.lineTo(r*(.97-j/15),y+.7*s);shade.lineTo(r*(.53-j/32),y-.87*s)
           }
           shade.closePath();shade.fill()
-        }else{
+        }else if(crown){
+          shade.fillStyle='rgba(0,0,0,.66)'
+          shade.fillRect(-.21*s,0,.42*s,h*3)
+          shade.beginPath()
+          shade.ellipse(0,h*2.82,r,h*1.52,0,0,TAU);shade.fill()
+        }else if(k!=='blaze'){
           shade.fillStyle='rgba(0,0,0,.65)';shade.beginPath()
           shade.ellipse(0,r*2,r,r*2.85,0,0,TAU);shade.fill()
         }
@@ -167,6 +176,7 @@ export function groundMask(map,poles=[]){
     }
     const combined=read(road,1.0),pixels=combined.data
     if(terrain.arid)bakeRoads(pixels,w,span,map.roads)
+    if(paved)bakeStreets(pixels,w,span,map.roads)
     const sun=read(shade,1.45).data,contact=read(ao,1.3).data
     const slope=slopeLight(terrain),side=Math.sqrt(slope.length),step=(side-1)/w
     const rock=terrain.generated&&exposedRock(terrain)
@@ -182,6 +192,7 @@ export function groundMask(map,poles=[]){
     ctx.putImageData(combined,0,0)
   })
   out.userData.samples=samples
+  out.userData.soil=disturbedSoil(map,terrain.span)
   return out
 }
 
@@ -240,7 +251,34 @@ function terrainMesh(terrain,mat){
   return new T.Mesh(geo,mat)
 }
 
-export function makeTerrain(uniforms,grass,terrain=alpine){
+function bindSurface(mat,settings){
+  const {region,roads,detail}=settings
+  mat.userData.surface=settings
+  const tones=groundTones[region].map(c=>new T.Vector3(c>>16,c>>8&255,c&255).multiplyScalar(1/255))
+  mat.defines.REGIONAL=1
+  mat.uniforms.fieldLo={value:tones[0]};mat.uniforms.fieldHi={value:tones[1]}
+  mat.uniforms.dirtTint={value:tones[2].multiplyScalar(2.32)}
+  mat.uniforms.fieldGrain={value:new T.Vector2(sandy(region)?.483:.419,region==='snow'?.48:1.41)}
+  const soil=mat.uniforms.shadowTex.value.userData.soil
+  if(soil){
+    const mask=new T.DataTexture(soil,1024,1024,T.RedFormat)
+    mask.minFilter=mask.magFilter=T.LinearFilter;mask.needsUpdate=true
+    mat.defines.DISTURBED=1
+    mat.uniforms.soilMask={value:mask}
+    mat.addEventListener('dispose',()=>mask.dispose())
+  }
+  if(roads==='trail')return
+  const tex=new T.DataTexture(pavingTile(roads),512,512)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
+  tex.anisotropy=detail==='high'?4:1;tex.needsUpdate=true
+  mat.defines.STREETS=1
+  if(detail==='high')mat.defines.STONE_RELIEF=1
+  mat.uniforms.paving={value:tex}
+  mat.addEventListener('dispose',()=>tex.dispose())
+}
+
+export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
   const mat=new T.ShaderMaterial({
     defines:terrain.generated?{GENERATED_TERRAIN:1}:{},
     uniforms:{...uniforms,ground:{value:grass}},
@@ -251,6 +289,52 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
       }`,
     fragmentShader:lighting+`
       uniform sampler2D ground;
+      #ifdef REGIONAL
+      uniform vec3 fieldLo,fieldHi,dirtTint;
+      uniform vec2 fieldGrain;
+      vec3 meadowColor(vec3 photo,float dry){
+        return mix(fieldLo,fieldHi,dry)*(1.+(photo.g-fieldGrain.x)*fieldGrain.y);
+      }
+      #endif
+      #ifdef DISTURBED
+      uniform sampler2D soilMask;
+      vec3 cutEarth(vec2 uv,vec3 color){
+        float amount=texture2D(soilMask,uv/groundSpan+.5).r;
+        vec2 dx=dFdx(uv)*.44,dy=dFdy(uv)*.44;
+        if(amount<.01)return color;
+        vec3 mud=textureGrad(uPhoto,vec3(uv*.44,8.),dx,dy).rgb;
+        float charred=smoothstep(.45,.95,amount);
+        vec3 soil=mix(mud*vec3(1.61,1.34,1.19)+vec3(.061,.04,.021),mud*.52,charred);
+        return mix(color,soil,smoothstep(.02,.37,amount));
+      }
+      #endif
+      #ifdef STREETS
+      uniform sampler2D paving;
+      void pave(vec2 uv,inout vec3 color,inout vec2 grit,inout float tread){
+        // Resolve the curb after filtering distance, never a prepainted
+        // colour. This keeps the walk visible even on a 2 km map.
+        float q=texture2D(shadowTex,uv/groundSpan+.5).r*255.;
+        float span=clamp(fwidth(q)*.55,1.,5.);
+        vec2 p=uv/6.4,dx=dFdx(p),dy=dFdy(p);
+        float cover=smoothstep(80.-span,80.+span,q);
+        if(cover<=0.)return;
+        vec4 tile=textureGrad(paving,p,dx,dy);
+        float walk=1.-smoothstep(119.-span,119.+span,q);
+        float curb=smoothstep(122.-span,122.+span,q)*(1.-smoothstep(128.-span,128.+span,q));
+        float street=smoothstep(134.-span,134.+span,q);
+        float tone=mix(.265,tile.g,walk)+.48*curb;
+        tone=mix(tone,tile.r,street);
+        vec3 rock=mix(vec3(.97,.99,1.),vec3(1.24,.94,.69),tile.a);
+        vec3 stone=textureGrad(uPhoto,vec3(uv*.48,1.),dx*3.072,dy*3.072).rgb;
+        color=mix(color,rock*tone*(.76+.4*stone),cover);
+        tread=max(tread,cover);
+        #ifdef STONE_RELIEF
+        float a=textureGrad(paving,p+vec2(.00195,0.),dx,dy).b;
+        float b=textureGrad(paving,p+vec2(0.,.00195),dx,dy).b;
+        grit=mix(grit,.98*(vec2(tile.b)-vec2(a,b)),cover*street);
+        #endif
+      }
+      #endif
       // Project the existing boulder texture up the face. A top-down
       // meadow lookup would stretch a single texel up a near-vertical wall.
       vec3 cliff(vec3 color,float alpha){
@@ -297,6 +381,9 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         vec4 mask=textureGrad(shadowTex,path,dx/groundSpan,dy/groundSpan);
         float track=rut(mask.r,patchNoise.y+scatter.z);
         float road=aridTerrain?smoothstep(.21,.54,mask.r):mask.r;
+        #ifdef STREETS
+        road=0.;
+        #endif
         float wear=road+.18*patchNoise.x+.21*scatter.z;
         float tread=smoothstep(.37,.87,wear);
         float roots=1.-smoothstep(.22,.96,mask.b);
@@ -311,7 +398,11 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         vec3 straw=texture2D(ground,turn*uv*.122-bend.yx).rgb;
         float dry=smoothstep(-.25,.27,big.r+.38*patchNoise.g-.34*roots);
         vec3 color=mix(field,straw,.19+.57*dry);
+        #ifdef REGIONAL
+        color=meadowColor(color,dry)*(.998+.23*big.g+.11*patchNoise.b);
+        #else
         color*=(aridTerrain?mix(vec3(.75,.77,.71),vec3(1.04,1.01,.93),dry):mix(vec3(.63,.85,.72),vec3(1.04,1.02,.75),dry))*(.98+.51*big.g+.22*patchNoise.b);
+        #endif
         vec2 grit=scatter.xy*.48+patchNoise.zx*.12;
         float cavity=1.+scatter.b*.10;
         if(gravel>0.){
@@ -330,6 +421,9 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         if(tread>0.){
           vec3 st=vec3(uv*.41-bend.yx,7.);
           vec3 dirt=textureGrad(uPhoto,st,dx*.41,dy*.41).rgb;
+          #ifdef REGIONAL
+          dirt=dirtTint*dirt.g;
+          #endif
           vec3 bump=textureGrad(relief,st,dx*.41,dy*.41).rgb;
           dirt*=vec3(.97,.99,1.07)*(.92+.20*big.r+.15*patchNoise.b);
           color=mix(color,dirt,tread*.81);
@@ -341,6 +435,12 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
           bank=aridTerrain?(mask.r-toward)*clamp((mask.r-.735)*24.,-1.,1.)*1.9*(1.-smoothstep(.04,.14,abs(mask.r-.735)))
                               :(toward-mask.r)*.52*verge*sat(5.*tread);
         }
+        #ifdef STREETS
+        pave(uv,color,grit,tread);
+        #endif
+        #ifdef DISTURBED
+        color=cutEarth(uv,color);
+        #endif
         vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*detail);
         float nl=max(0.,dot(n,lightDir)+bank);
         float vis=nl>0.?sunlight(wp,geom):0.;
@@ -356,6 +456,9 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         vec4 mask=texture2D(shadowTex,trail/groundSpan+.5);
         float track=rut(mask.r,big.x+scatter.z);
         float road=aridTerrain?smoothstep(.21,.54,mask.r):mask.r;
+        #ifdef STREETS
+        road=0.;
+        #endif
         float earth=smoothstep(.18,.91,road+scatter.z*.53);
         float thin=smoothstep(.06,.49,road+scatter.x*.18)*(1.-earth);
         float litter=clamp((1.-mask.b)*1.45+thin*.67+max(0.,big.b-.11)*1.15,0.,1.);
@@ -366,7 +469,11 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
           vec3 other=texture2D(ground,stretch*.105).rgb;
           color=mix(color,other,meadow*.68);
         #endif
+        #ifdef REGIONAL
+        color=meadowColor(color,meadow)*(.996+big.g*.24);
+        #else
         color*=(aridTerrain?mix(vec3(.73,.77,.73),vec3(1.04,1.04,.98),meadow):mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow))*(.97+big.g*.48);
+        #endif
         // Only fetch peat and dirt where visible. Take gradients before
         // branching so distant verges keep their mip at path boundaries.
         vec2 peatUV=stretch*.31,px=dFdx(peatUV),py=dFdy(peatUV);
@@ -378,6 +485,9 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         vec3 st=vec3(trailUV,7.);
         if(earth>0.){
           vec3 dirt=textureGrad(uPhoto,st,dx,dy).rgb;
+          #ifdef REGIONAL
+          dirt=dirtTint*dirt.g;
+          #endif
           dirt=mix(vec3(dot(dirt,vec3(.24,.6,.16))),dirt,.86);
           dirt*=vec3(1.12,1.035,.956)*(.81+.27*mask.r+.26*big.r);
           color=mix(color,dirt,earth);
@@ -392,6 +502,12 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         #endif
         float near=1.-smoothstep(7.,29.,d);
         vec2 grit=mix(scatter.xy*.71,bump.rg*2.-1.,earth);
+        #ifdef STREETS
+        pave(uv,color,grit,earth);
+        #endif
+        #ifdef DISTURBED
+        color=cutEarth(uv,color);
+        #endif
         vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.31:.72));
         float nl=max(dot(n,lightDir),0.);
         float vis=nl>0.?sunlight(wp,geom):0.;
@@ -415,5 +531,6 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         #endif
       }`})
   mat.name='Meadow, verge and trail'
+  if(settings)bindSurface(mat,settings)
   return terrainMesh(terrain,mat)
 }

@@ -1,6 +1,9 @@
 import {Editor as MissionEditor} from '../../ridgeline/src/editor.js'
 import {editableMap,editorJSON,gridName,MapEdits,move,objectAt,uniqueName} from '../../ridgeline/src/editor-state.js'
 import {actors,fieldTypes,pos,singles} from '../../ridgeline/src/world.js'
+import {europeanForm} from '../../ridgeline/src/europe-types.js'
+import {isTheaterProp} from '../../ridgeline/src/theater.js'
+import {packButton} from './pack-controls.js'
 import {isFoundation} from '../../ridgeline/src/foundations.js'
 import {depotMap,practiceMap} from '../../ridgeline/src/practice.js'
 import demo from '../examples/switchback.json'
@@ -8,6 +11,15 @@ import hillside from '../examples/hillside-check.json'
 import rimrock from '../examples/rimrock-pass.json'
 import hollow from '../examples/pine-hollow.json'
 import lantern from '../examples/lantern-pass.json'
+import fallow from '../examples/fallow-mill.json'
+import timber from '../examples/timber-line.json'
+import divide from '../examples/high-divide.json'
+import tram from '../examples/last-tram.json'
+import salt from '../examples/salt-yard.json'
+import foundry from '../examples/foundry-row.json'
+import hollowGrove from '../examples/green-hollow.json'
+import quay from '../examples/north-quay.json'
+import belfry from '../examples/belfry-crossing.json'
 import relay from '../examples/relay-station.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
 import {protectedLibrary,readMission,sharingNotice} from './files.js'
@@ -410,6 +422,7 @@ export class Editor extends MissionEditor{
     single.title='Remove one prop, enemy or trail. For a specific type, pick an asset and choose Erase in its inspector.'
     panel.insertAdjacentHTML('beforeend',`
       ${terrainButton()}
+      ${packButton()}
       ${populateButton()}
       ${missionButton()}
       <div class="ed-search">${magnifier}
@@ -428,7 +441,7 @@ export class Editor extends MissionEditor{
     const brushes=panel.querySelector('[data-kind=hill]').parentNode
     for(const k of ['basin','cliff','canyon','flat','smooth','raise','lower','unpaint'])
       brushes.append(brushes.querySelector('[data-kind='+k+']'))
-    // Reuse the original buttons and action handlers, grouping the two
+    // Reuse the original buttons and action handlers, grouping the
     // scenery kits by purpose. Keep source kit and kind searchable.
     for(const [title,kinds] of assetGroups){
       const group=document.createElement('section')
@@ -449,6 +462,7 @@ export class Editor extends MissionEditor{
         if(group.dataset.group==='Paint')b.dataset.keywords+=' '+normalize(b.title)
         if(group.dataset.group==='Paint')b.dataset.tip=b.title
         if(fieldTypes[k]?.[3]){
+          if(isTheaterProp(k))b.dataset.pack='4'
           const [name,w,d]=fieldTypes[k]
           b.title=`${name} · ${w} × ${d} m${isFoundation(k)?' · Walk-in':''}\n${b.title}`
           previews.push(b)
@@ -525,6 +539,20 @@ export class Editor extends MissionEditor{
       title.querySelector('svg').replaceWith(thumbnail(this.kind,o?.r??this.rotation))
       $('#ed-grounding').insertAdjacentHTML('afterend','<div id="ed-site" hidden></div>')
       if(isFoundation(this.kind))panel.querySelector('p').textContent='Arrows show door approaches. Check red obstructions and amber slopes.'
+      if(!o&&isTheaterProp(this.kind)&&this.map.version<4)panel.querySelector('p').insertAdjacentHTML('beforeend',
+        ' <span class="orange">Placement upgrades to version 4. Undo restores your draft.</span>')
+      const form=europeanForm(o?.k)
+      if(form){
+        panel.querySelector('.ed-controls').insertAdjacentHTML('afterbegin',
+          '<label class="ed-seed ed-damage">Condition<select id="ed-damage"><option value="">Intact</option><option value="Hit">Damaged</option><option value="Ruin">Ruined</option></select></label>')
+        const condition=$('#ed-damage')
+        condition.selectedIndex=form.damage
+        condition.onchange=()=>{
+          const next=form.family+condition.value
+          this.change(m=>{m.items[sel.index].k=next},true)
+          focusCanvas()
+        }
+      }
       if(!o&&this.kind==='bush')panel.querySelector('.ed-controls').insertAdjacentHTML('beforeend',
         btn('Low ground cover · 55%','ed-low-cover','brush','slim wide'))
       if(!o)brushControls(this,panel)
@@ -627,6 +655,7 @@ export class Editor extends MissionEditor{
         <p><b>Asset brush</b> works in both views. Pick an asset and choose Paint or Erase in its inspector. Use <kbd>X</kbd> to swap modes and <kbd>[ ]</kbd> to change radius. Green dots preview additions and red crosses mark matching centres. Erase affects all scales of that type. Release to commit or press Esc to discard the stroke.</p>
         <p><b>Warn at</b> below the view sets a personal asset count warning. Use 0 to turn it off. It never stops placement. Large maps take longer to draw.</p>
         <p><b>Terrain</b> sets the field size, base, seed and relief. In Paint, draw a Cliff or Canyon, then use Smooth to soften the ground or Flat to level a site at the starting height. Teal shows manual grades. Unpaint restores the base.</p>
+        <p><b>Packs</b> sets a region, asset detail, roads and fire. Preview the same town by day and night. Pick a townhouse, shop, church, brick factory or warehouse on the map to switch damage. Place a Fire site near an exposed room. Use Mission for fog and lights.</p>
         <p><b>Populate</b> previews a biome in a circle or across the whole field. Click the map to move the circle or drag out its radius. Check the result in 3D before Apply. Undo the batch or select an unchanged plant and choose Remove batch. Edited plants stay.</p>
         <p><b>Walk-in buildings</b> show five-metre door approaches. Red marks overlaps or blocked entrances. Amber marks slopes over 25°. Select a fence, wall or roadblock and use Extend to add a matching span.</p>
         <p><b>Mission</b> sets objectives and initial fire orders. Collect intel uses the first three Intel cases. Press E with an ally for a three-second search at each, then reach extraction. Switching back to rescue keeps the cases. Use <b>3D</b> to preview lighting, sky and fog. Frame a marker, then choose Apply to return to editing. Use <kbd>V</kbd> to find guards and the two ends of each patrol.</p>
@@ -655,15 +684,46 @@ export class Editor extends MissionEditor{
       [practiceMap(original),'Practice · A short approach through the pines'],
       [depotMap(original),'Practice · A depot with two vehicles'],
       [lantern,'Mission demo · Night rescue and automatic lighting'],
-      [relay,'Mission demo · Three intel cases and extraction']
+      [relay,'Mission demo · Three intel cases and extraction'],
+      [belfry,'European town · Switch to night to ignite the ruins'],
+      [fallow,'Countryside · A farm and hedged orchard'],
+      [timber,'Temperate forest · 512 m patrol with 20 enemies'],
+      [divide,'Alpine pass · Rescue in a mountain camp'],
+      [tram,'Winter village · Rescue across the snow'],
+      [salt,'Desert post · Find three cases in the compound'],
+      [foundry,'Industrial district · Machine halls and a freight yard'],
+      [hollowGrove,'Tropical settlement · A camp in the palms'],
+      [quay,'Coastal harbor · Reach the boats on the north shore']
     ]
     const rows=this.templates.map(([m,description],i)=>`<div class="ed-save-row">
       <button class="ed-load" data-do="ed-template" data-template="${i}">
         ${ico('copy')}<span class="grow"><b>${esc(m.name)}</b>
         <span class="muted">${description}</span></span>
-      </button></div>`).join('')
-    $('.ed-saves').insertAdjacentHTML('beforeend',rows)
-    $('.ed-saves').insertAdjacentHTML('afterend','<small class="muted">Scroll for practice maps and mission demos. Play the Siesta operation and Sierra Seca range in Commander.</small>')
+      </button></div>`)
+    const list=$('.ed-saves')
+    list.insertAdjacentHTML('beforeend',`<section><div class="cap">Environment packs</div>${rows.slice(8).join('')}</section>
+      <section><div class="cap">Practice &amp; editing examples</div>${rows.slice(0,8).join('')}</section>
+      <p id="ed-no-maps" class="muted" hidden>No matching missions.</p>`)
+    list.insertAdjacentHTML('beforebegin','<input type="search" id="ed-find-map" aria-label="Find a mission" placeholder="Search saved missions and examples" autocomplete="off">')
+    const search=$('#ed-find-map')
+    search.oninput=()=>{
+      const words=normalize(search.value).split(/\s+/)
+      let any=false
+      for(const row of list.querySelectorAll('.ed-save-row')){
+        const title=normalize(row.textContent)
+        row.hidden=!words.every(w=>title.includes(w))
+        if(!row.hidden)any=true
+      }
+      for(const group of list.querySelectorAll('section'))group.hidden=!group.querySelector('.ed-save-row:not([hidden])')
+      $('#ed-no-maps').hidden=any
+      list.scrollTop=0
+    }
+    search.onkeydown=e=>{
+      if(e.key==='Enter'){
+        e.preventDefault()
+        list.querySelector('.ed-save-row:not([hidden]) button:enabled.ed-load')?.click()
+      }
+    }
   }
   action(id,b){
     if(this.previewPanel){
@@ -679,9 +739,9 @@ export class Editor extends MissionEditor{
         this.hadPad=null;this.brushPreview=null
         this.inspect();this.draw();focusCanvas()
         break
-      case 'ed-mission':
+      case 'ed-packs':case 'ed-mission':
         if(this.draft||this.drag){toast('Finish the current edit before configuring the mission.');break}
-        new MissionPanel(this)
+        new MissionPanel(this,id==='ed-packs')
         break
       case 'ed-populate':
         if(this.draft||this.drag){toast('Finish the current edit before populating the map.');break}
