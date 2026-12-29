@@ -1,6 +1,7 @@
 // After npm run build:qa, run node tests/inferno-browser.mjs.
 // Supply "release" for index.html, or a game URL to check the deployed bundle.
-// Add --coop to exercise direct WebRTC between two browser profiles instead.
+// Add --coop to exercise two profiles through the game's relay client.
+// Use DIRECT_RTC=1 with --coop for native WebRTC on a machine allowing UDP.
 // When required by a managed proxy use node --use-env-proxy --use-system-ca.
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -8,6 +9,7 @@ import {createHash} from 'node:crypto'
 import {chromium} from 'playwright'
 
 const coop=process.argv.includes('--coop')
+const direct=coop&&process.env.DIRECT_RTC==='1'
 const target=process.argv.slice(2).find(arg=>arg!=='--coop'),qa=!target,remote=target&&target!=='release'
 const local=await readFile(new URL(qa?'fixture.html':'../index.html',import.meta.url))
 const url=remote?target:'https://inferno.test/'+(qa?'?mission=inferno':'')
@@ -25,14 +27,26 @@ if(remote){
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',
   args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
 const errors=[]
+// Replace only the remote mailbox service. The in-game relay handles queues,
+// acknowledgements, map transfer, both players' input and state updates.
+const boxes={host:'',guest:''}
+async function mailbox(route){
+  const {op,box}=route.request().postDataJSON()
+  const json={active:true,tag:'local'}
+  if(op==='host'||op==='guest'){
+    boxes[op]=box
+    json.box=boxes[op==='host'?'guest':'host']
+  }
+  await route.fulfill({json})
+}
 async function open(){
   const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',e=>{if(e.type()==='error')errors.push(e.text())})
   await page.route(url,route=>route.fulfill({body,contentType:'text/html'}))
-  await page.addInitScript(coop=>{
+  await page.addInitScript(direct=>{
     // Use native peer connections with local ICE candidates only.
-    if(coop)window.RTCPeerConnection=class extends RTCPeerConnection{
+    if(direct)window.RTCPeerConnection=class extends RTCPeerConnection{
       constructor(config){super({...config,iceServers:[]})}
     }
     localStorage['ridgeline.options']=JSON.stringify({quality:'low',assetQuality:'basic',backend:'cpu',mute:true})
@@ -42,7 +56,7 @@ async function open(){
       if(this.canvas.id==='hud')labels.add(String(value))
       return draw.call(this,value,...args)
     }
-  },coop)
+  },direct)
   await page.goto(url,{timeout:90000})
   if(!qa)assert.equal(await page.evaluate(()=>typeof testGame),'undefined')
   return page
@@ -118,13 +132,25 @@ async function online(){
   const host=await open(),guest=await open()
   for(const page of [host,guest]){
     if(new URL(url).searchParams.get('mission')==='inferno')await page.keyboard.press('Escape')
+    if(!direct){
+      await page.route('**/relay',mailbox)
+      await page.evaluate(()=>document.head.insertAdjacentHTML('beforeend','<meta name="ridgeline-relay">'))
+    }
     await click(page,'online')
-    await click(page,'net-manual')
-    await click(page,page===host?'net-direct-host':'net-direct-join')
+    if(direct){
+      await click(page,'net-manual')
+      await click(page,page===host?'net-direct-host':'net-direct-join')
+    }
   }
-  for(const [from,to] of [[host,guest],[guest,host]]){
-    await to.fill('#net-in',await from.inputValue('#net-out'))
-    await click(to,'net-exchange')
+  if(direct){
+    for(const [from,to] of [[host,guest],[guest,host]]){
+      await to.fill('#net-in',await from.inputValue('#net-out'))
+      await click(to,'net-exchange')
+    }
+  }else{
+    await click(host,'net-relay')
+    await guest.fill('#net-join-code',await host.innerText('#net-code'))
+    await click(guest,'net-join')
   }
   assert.equal(await host.innerText('.net-request b'),await guest.innerText('.net-check b'))
   await click(host,'net-accept')
@@ -136,7 +162,7 @@ async function online(){
   await guest.keyboard.press('h')
   await guest.waitForFunction(()=>labels.has('HOLD'))
   if(qa)await host.waitForFunction(()=>testGame.sim.teams[1].every(order=>order.mode==='hold'))
-  console.log('Manual WebRTC, partner approval, live combat on both peers and Bravo orders passed.')
+  console.log(direct?'Native WebRTC':'Local relay','partner approval, live combat on both peers and Bravo orders passed.')
 }
 try{
   if(coop)await online()
