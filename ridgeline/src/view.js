@@ -65,7 +65,7 @@ export class View {
     const {seed,items,roads,terrainPaint,landform}=sim.map
     // The software renderer appends each new mesh to its geometry cache.
     // Rebuild the scene when the lobby has supplied a different weapon set.
-    const key=JSON.stringify([side,sim.night,sim.map.environment,sim.map.collectIntel,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
+    const key=JSON.stringify([side,sim.night,sim.map.environment,sim.map.theater,sim.map.collectIntel,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
       [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
@@ -197,6 +197,7 @@ export class View {
     disposeTree(this.scene);disposeTree(this.hands)
     this.env.atlas?.dispose()
     this.env.night?.texture.dispose()
+    this.env.fire?.dispose()
     this.env.casters?.dispose()
     this.resolve?.dispose();this.resolve=null
     this.env.shadows.dispose();this.env.detail.dispose();this.env.cover.grassTex.dispose();this.env.cover.scrubTex.dispose()
@@ -224,7 +225,7 @@ export class View {
       if(this.resolve&&(k==='low'||this.resolve.enhanced!==enhanced)){
         this.resolve.dispose();this.resolve=null
       }
-      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night,this.env?.air)
+      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night,this.env?.air,this.env?.fire)
       this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
     }catch(error){
       if(this.renderer.software)throw error
@@ -379,7 +380,7 @@ export class View {
     // Low normally draws directly to the canvas. Only allocate a full
     // screen target for sensors, night or custom atmospheric settings.
     if(this.quality==='low'){
-      if(this.vision||this.env.night||this.env.air)this.resolve??=createResolve(false,this.env.night,this.env.air)
+      if(this.vision||this.env.night||this.env.air||this.env.fire)this.resolve??=createResolve(false,this.env.night,this.env.air,this.env.fire)
       else if(this.resolve){this.resolve.dispose();this.resolve=null}
     }
     this.renderer.info.reset()
@@ -404,7 +405,7 @@ export class View {
         gl.depthRange(0,1)
       }
     }else this.renderer.render(this.scene,cam)
-    this.resolve?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(uniforms,this.env.night):1)
+    this.resolve?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(uniforms,this.env.night):1,this.sim.wind)
     // ANGLE can fail when it first compiles a vertex-input variant at
     // draw time, even after a successful link. Only check new programs.
     const count=this.renderer.info.programs.length

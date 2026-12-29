@@ -3,6 +3,8 @@ import {clamp,dist,fieldTypes,round,TAU} from '../../ridgeline/src/world.js'
 import {biomes,populationArea,populationSettings,populationSteps} from './population.js'
 
 const colors={fir:'#63f0cc',rock:'#ffbb79',bush:'#a7dc6b',cactus:'#e6da82',palm:'#77cfff',low:'#d1f993'}
+const palette=['#b9dca7','#e0b794','#9acbf4','#ffc978','#9dd9c9','#f1f2de']
+for(const k of Object.keys(fieldTypes))colors[k]??=palette[(k.charCodeAt(0)+k.length)%palette.length]
 const kind=o=>o.k==='bush'&&o.s<.7?'low':o.k
 const label=k=>k==='low'?'Low thicket':fieldTypes[k][0]
 const field=k=>$('#ed-pop-'+k)
@@ -12,7 +14,7 @@ const trees=`<svg width="25" height="24" viewBox="0 0 26 24" aria-hidden="true" 
   <path d="M8 3 2 13h3l-4 6h14l-4-6h3ZM8 19v4M16 17h9l-4-6h3L18 1l-4 7M18 17v5"/>
 </svg>`
 export function populateButton(){
-  return `<button class="ed-terrain ed-populate" data-do="ed-populate" title="Preview a seeded mix of existing vegetation and ground cover">
+  return `<button class="ed-terrain ed-populate" data-do="ed-populate" title="Preview a seeded mix of buildings, cover or vegetation">
     ${trees}<b>Populate</b><span>Biome scatter</span>${ico('sliders',17)}</button>`
 }
 
@@ -38,7 +40,7 @@ function settingsPanel(s){
       <label class="row"><input id="ed-pop-cover" type="checkbox" ${s.cover?'checked':''}>Include low ground cover</label>
       <label class="row"><input id="ed-pop-grades" type="checkbox" ${s.keepGrades?'checked':''}>Avoid manual grades</label>
     </div>
-    <p class="muted">Low thickets conceal crouching troops. Trails, doorways, patrols and mission markers stay clear.</p>
+    <p class="muted">Choose any mix. Change the regional look in Packs. Roads, doors, patrols and markers stay clear.</p>
   </div>`
 }
 
@@ -66,7 +68,7 @@ function previewPanel(s,bound){
       <div id="ed-pop-run" hidden>${btn('Generate preview','ed-pop-run','eye','slim wide')}</div>
     </div>
     <div class="ed-pop-actions">
-      <small class="muted">Apply in one undo step. Select a plant later to remove its batch.</small>
+      <small class="muted">Apply in one undo step. Select an item later to remove its batch.</small>
       <div class="ed-io">${btn('Cancel','ed-pop-cancel','','slim')+btn('Apply','ed-pop-apply','check','primary slim')}</div>
     </div>
   </div>`
@@ -147,7 +149,7 @@ export class PopulationPanel{
   preview(explicit=false){
     // A 2 km map can request hundreds of thousands of plants. Don't
     // rebuild that scene on every slider tick or partially typed number.
-    const manual=!explicit&&this.target>5000
+    const manual=!explicit&&this.target>(this.settings.biome==='block'?100:5000)
     field('run').hidden=!manual
     if(manual)return this.showResult({items:[],error:'Target '+this.target+'. Large previews take longer and may exceed browser memory.'})
     // Give the author a chance to cancel or revise a large scatter. Both

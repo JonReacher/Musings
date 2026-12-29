@@ -2,6 +2,7 @@ import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,mapBound,
 import {encodePaint,paintString} from './landform.js'
 import {cleanEnvironment,environmentDefaults} from './environment.js'
 
+import {cleanTheater,isTheaterProp,theaterDefaults} from './theater.js'
 export {environmentDefaults}
 
 // Keep authoring data on the corresponding object through moves, splices and
@@ -17,6 +18,7 @@ export function editableMap(raw){
   keep(raw,map)
   if(map.landform)keep(raw.landform,map.landform)
   if(map.environment)keep(raw.environment,map.environment)
+  if(map.theater)keep(raw.theater,map.theater)
   map.items.forEach((o,i)=>{
     keep(raw.items[i],o)
     if(o.to)keep(raw.items[i].to,o.to)
@@ -30,7 +32,7 @@ export const editorJSON=(map,indent)=>JSON.stringify(map,editorFields,indent)
 // Check every conflict before mutating a working copy. Rescue options can
 // stay on v1/v2. Appearance changes and the three-case mission require v3,
 // leaving the existing terrain representation and sampled heights intact.
-export function configureMission(draft,{teamRescue,initialRoe,environment,collectIntel}){
+export function configureMission(draft,{teamRescue,initialRoe,environment,collectIntel},upgrade=false){
   const fields=editorFields('',draft)
   const conflict=key=>{
     throw Error('This mission has custom “'+key+'” data. Rename that field in a copy before changing this setting.')
@@ -43,10 +45,10 @@ export function configureMission(draft,{teamRescue,initialRoe,environment,collec
   if(release&&Object.hasOwn(fields,'teamRescue')&&typeof fields.teamRescue!=='boolean')conflict('teamRescue')
   if(order&&Object.hasOwn(fields,'initialRoe')&&!['free','return'].includes(fields.initialRoe))conflict('initialRoe')
   const clean=environment===undefined?null:cleanEnvironment(environment)
-  if(draft.version===3){
+  if(draft.version>=3){
     if(clean)Object.assign(draft.environment,clean)
     if(collectIntel!==undefined&&collectIntel!==!!draft.collectIntel)draft.collectIntel=collectIntel
-  }else if(collectIntel||clean&&Object.keys(clean).some(key=>clean[key]!==environmentDefaults[key])){
+  }else if(upgrade||collectIntel||clean&&Object.keys(clean).some(key=>clean[key]!==environmentDefaults[key])){
     if(Object.hasOwn(fields,'environment'))conflict('environment')
     if(Object.hasOwn(fields,'collectIntel'))conflict('collectIntel')
     if(draft.version===1&&Object.hasOwn(fields,'landform'))conflict('landform')
@@ -62,6 +64,17 @@ export function configureMission(draft,{teamRescue,initialRoe,environment,collec
     if(initialRoe==='return')draft.initialRoe='return'
     else delete draft.initialRoe
   }
+}
+
+// Author fields on a version 1–3 file cannot turn into active settings
+// simply because an asset is stamped. Check before changing the version.
+export function configureTheater(draft,theater=theaterDefaults,environment){
+  const clean=cleanTheater(theater)
+  if(draft.version<4&&Object.hasOwn(editorFields('',draft),'theater'))
+    throw Error('Custom “theater” data is already in use. Rename it in a copy before adding a pack or object.')
+  configureMission(draft,{environment},true)
+  if(draft.version>=4)Object.assign(draft.theater,clean)
+  else{draft.version=4;draft.theater=clean}
 }
 
 // Preserve the previous reader's 512 KiB interoperability threshold.
@@ -214,6 +227,7 @@ export function place(map,kind,p,rotation=0,scale=1,to){
   if(singles.includes(kind)){Object.assign(at(map,kind),pos(p.x,p.z));return}
   if(actors.includes(kind)&&map.items.filter(o=>actors.includes(o.k)).length>=MAX_GUARDS)throw Error('Up to 20 guards per mission. Remove a guard first.')
   if(!Object.hasOwn(fieldTypes,kind)||kind==='road')throw Error('Choose an object to place.')
+  if(map.version<4&&isTheaterProp(kind))configureTheater(map)
   const o=item(kind,p.x,p.z,rotation,scale)
   if(kind==='patrol'){
     if(!to||dist(p,to)<1)throw Error('Place the patrol endpoint at least 1 m from its start.')

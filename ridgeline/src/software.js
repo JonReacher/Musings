@@ -9,12 +9,14 @@ import {emulated} from './performance.js'
 import {graphicsRecovery} from './recovery.js'
 import {TerrainIndex} from './visibility.js'
 import {Background} from './background.js'
+import {fieldSurface,streetTone} from './field-surface.js'
 import {plume} from './flash.js'
 import {projectShadow} from './actor-shadows.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,LIT_GLASS,GLASS as PANE} from './scenery.js'
 import {scopeRadius} from './kits.js'
 import {moonlight,lampGlare} from './moonlight.js'
+import {fireLight,fireParticles} from './fire-raster.js'
 import {applyAir} from './atmosphere.js'
 import {Sensor,NIGHT,THERMAL,nightGain} from './vision.js'
 
@@ -87,12 +89,14 @@ function roadProfile(mask,x,z){
 }
 // Each mask texel spans nearly two metres at maximum size. Blend the
 // trails, shadows and rock exposure without blurring the surface texture.
-function largeFieldMask(mask,x,z){
+function largeFieldMask(mask,x,z,street=false){
   const u=clamp(x-.5,0,1023),v=clamp(z-.5,0,1023)
   const i=Math.min(1022,u|0),j=Math.min(1022,v|0),k=i+j*1024
   const a=mask[k],b=mask[k+1],c=mask[k+1024],d=mask[k+1025]
   const s=u-i,t=v-j
   const color=mix(mix(a,b,s*256),mix(c,d,s*256),t*256)
+  if(street&&(a>>>24>=254||b>>>24>=254||c>>>24>=254||d>>>24>=254))
+    return (color&0xffffff)|(mask[Math.round(v)*1024+Math.round(u)]&0xff000000)
   const top=(a>>>24)*(1-s)+(b>>>24)*s,bottom=(c>>>24)*(1-s)+(d>>>24)*s
   return (color&0xffffff)|(Math.round(top*(1-t)+bottom*t)<<24)
 }
@@ -149,6 +153,7 @@ export class Software {
       this.sensor=null
       // Keep the immutable panorama and photo library over mission restarts.
       this.lastImage[2]=null
+      if(this.regional){this.lastImage[3]=null;this.regional=null}
       this.night=null
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
     }}
@@ -214,20 +219,21 @@ export class Software {
       depth.fill(64,(row+1)*w-edge,(row+1)*w)
     }
   }
-  finish(clock,gain,depth){
+  finish(clock,gain,depth,fire){
     this.fast?.resolve(this.vision===THERMAL)
     if(this.vision){
       this.sensor??=new Sensor(this.w,this.h)
       if(this.simd)this.reserve(this.arena+this.sensor.tables.length)
       this.sensor.apply(this.rgb,this.vision,clock,gain,depth,this.simd&&this.fast,this.arena)
     }
+    if(fire)fireParticles(this,fire)
     if(this.fast&&this.copyBytes)this.output.data.set(this.copyBytes)
     this.ctx.putImageData(this.output,0,0)
   }
   copyTextures(){
     if(!this.fast)return
     let offset=65536
-    const maps=[this.sky,this.tree,this.mask,this.turf,this.tuft,this.surface,this.scrub]
+    const maps=[this.sky,this.tree,this.regional?.color??this.mask,this.regional?.page??this.turf,this.tuft,this.surface,this.scrub]
     const lengths=[2048**2,1024**2,1024**2,512**2,256**2,9*512**2,512**2]
     for(let i=0;i<maps.length;i++){
       const data=maps[i],n=lengths[i]
@@ -326,7 +332,6 @@ export class Software {
     this.arid=env.uniforms.aridTerrain.value
     this.generated=!!env.terrain.material.defines.GENERATED_TERRAIN
     this.maskScale=1024/this.span
-    this.fast?.terrainSpan(this.span,this.arid,this.generated)
     this.ambient=!!env.surface
     this.lantern=env.uniforms.lantern.value
     const raw=env.surface?.userData.ready?env.surface.image.data:null
@@ -335,6 +340,10 @@ export class Software {
       this.lastCam=''
     }
     if(!raw)this.surface=null
+    const settings=env.terrain.material.userData?.surface
+    this.regional=settings?fieldSurface(settings,this.mask,this.turf,this.surface,this.regional,env.shadows.userData.soil):null
+    this.fieldMode=this.regional?.street?2:this.regional?1:0
+    this.fast?.terrainSpan(this.span,this.arid,this.generated,this.fieldMode)
     this.bindCloth(env.uniforms.fieldAtlas?.value)
     this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true,this.fast?0:205)
     this.tuft=pixels(env.cover.grassTex,256,true,this.fast?0:162)
@@ -506,20 +515,22 @@ export class Software {
     if(view.gun.visible){
       // Use the separate hand depth range even on the first still frame.
       // Thermal, local lighting and fog need the remaining world depths.
-      if(!early&&(this.night||view.env.air?.density||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
+      if(!early&&(this.night||view.env.fire||view.env.air?.density||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
     }
     this.finishScene(view)
   }
   finishScene(view){
+    const {air,fire}=view.env
+    fire?.prepare(view.camera,this.w,this.h,view.clock,air,this.vision,view.sim?.wind)
     if(this.vision!==THERMAL){
-      const {air}=view.env
       if(this.night)moonlight(this,view.camera,this.night)
+      if(fire?.field)fireLight(this,view.camera,fire)
       if(air)applyAir(this,air)
       if(this.night)lampGlare(this,view.camera,this.night,air)
     }
-    this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth)
+    this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth,fire)
   }
   billboards(geometry,inv){
     const {w,h,f,cx,cy,rgb,depth}=this,m=inv.elements
@@ -918,9 +929,27 @@ export class Software {
         }
       }else if(mode===TERRAIN){
         const wide=this.generated&&this.span>260
+        const region=this.regional
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue
           const d=1/z,x=u*d,t=v*d
+          if(region){
+            const k=largeFieldMask(region.color,512+x*this.maskScale,512+t*this.maskScale,region.street)
+            const code=k>>>24,scale=region.street?80:167.18368
+            const a=Math.round(x*scale)&1023,b=Math.round(t*scale)&1023
+            const sx=region.street?a&511:a>511?1023-a:a,sz=region.street?b&511:b>511?1023-b:b
+            const grain=region.page[(sz<<9)+sx],base=grain&255
+            const g=region.street?streetTone(code,grain):base+((grain>>16&255)-base)*code/256
+            let c=light(k,2*g)
+            if(code===255&&this.surface){
+              const m=this.mv.elements
+              const up=((i-y*w+.5-this.cx)*m[4]+(this.cy-yCtr)*m[5])/this.f-m[6]
+              const bed=(this.eyeY+d*up+.074*x-.045*t)*155
+              c=mix(c,this.surface[262144+((bed&511)<<9)+((x*146)&511)],123)
+            }
+            buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z
+            continue
+          }
           const sx=(x*86.016)&1023,sz=(t*86.016)&1023
           const index=((sz>511?1023-sz:sz)<<9)+(sx>511?1023-sx:sx)
           const texel=turf[index]

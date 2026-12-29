@@ -25,13 +25,14 @@
 - Default time of day, automatic night fixtures, exposure, visibility in metres and independent sky and horizon. Preview, apply, reset and undo. Version 3 preserves both previous terrain formats and the co-op host override.
 - Play [Lantern Pass](../examples/lantern-pass.json) for a night rescue and [Relay Station](../examples/relay-station.json) for team searches and extraction.
 
-## Milestone 5 — Expanded biomes and environmental library · Next
+## Milestone 5 — Expanded biomes and environmental library · Complete
 
-Build the reusable European town kit first. Verify the same streets in daylight and burning at night, then add rural, forest, alpine, snow, desert, industrial, tropical and coastal environments. See the [session prompt](NEXT_SESSION_PROMPT.md).
+- [Belfry Crossing](../examples/belfry-crossing.json) uses a single daylight layout with a burning night state. All five building families support three damage states. The library has 64 scenery types, including the original 27.
+- Packs, 15 population recipes, reversible craters and firing steps, road surfaces, regional ambience, fire and distant scenery work with the existing editor. [Nine editable examples](../DEVELOPMENT_HANDOFF.md) cover town, rural, forest, alpine, winter, desert, industrial, tropical and coastal play.
 
-## Milestone 6 — High-density performance
+## Milestone 6 — High-density performance · Next
 
-Benchmark forest, town, burning night and active battles before changing code. Optimize measured costs while keeping the same visible detail and gameplay. Give authors practical performance guidance.
+Benchmark forest, town, burning night and active battles before changing code. Optimize measured costs while keeping the same visible detail and gameplay. Give authors practical performance guidance. See the [session prompt](NEXT_SESSION_PROMPT.md).
 
 ## Milestone 7 — Dynamic missions
 

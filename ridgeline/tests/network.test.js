@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot,transferLimit} from '../src/network.js'
 import {editableMap,environmentDefaults} from '../src/editor-state.js'
+import {theaterDefaults} from '../src/theater.js'
 import {Mission,neutral,up} from '../src/sim.js'
 import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS,LEGACY_ITEMS} from '../src/world.js'
 import {MAX_STOPS} from '../src/orders.js'
@@ -196,17 +197,22 @@ test('v3 co-op transmits authored settings, separates the host time override and
 
 test('environment and terrain capabilities are independent and must agree with the payload',t=>{
   const v3={...emptyMap(),version:3,environment:environmentDefaults}
+  const v4={...v3,version:4,theater:theaterDefaults}
   const generated={...v3,landform:{size:160,base:'flat',seed:9,relief:100}}
   const host=create(t,'host','Birch',v3),guest=join(t,host)
   const request=guest.partner.packets.find(p=>p.t==='ask')
   assert.equal(request.environment,1)
+  assert.equal(request.theater,1)
   host.accept()
   const manifest=host.partner.packets.find(p=>p.t==='manifest')
   for(const [map,capability,allowed] of [
     [emptyMap(),{environment:undefined},true],
     [{...generated,version:2},{environment:undefined},true],
     [v3,{environment:undefined},false],[v3,{environment:true},false],
-    [v3,{landform:undefined},true],[generated,{landform:undefined},false]
+    [v3,{landform:undefined},true],[generated,{landform:undefined},false],
+    [v3,{theater:undefined},true],[v4,{theater:undefined},false],[v4,{theater:true},false],
+    [v4,{theater:1},true],[v4,{environment:undefined},false],
+    [{...v4,landform:generated.landform},{landform:undefined},false]
   ]){
     const h=create(t,'host','Birch',checkMission(map)),channel=new EventEmitter(),packets=[]
     Object.assign(channel,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
@@ -216,12 +222,13 @@ test('environment and terrain capabilities are independent and must agree with t
     if(allowed)assert.equal(packets[0].t,'manifest')
     else assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
   }
-  for(const [environment,payload] of [[true,emptyMap()],[false,v3],[true,generated],
+  for(const [environment,payload,theater=false] of [[true,emptyMap()],[false,v3],[true,generated],
+    [true,v4],[true,v3,true],[true,{...v4,theater:{...theaterDefaults,roads:'lava'}},true],
     [true,{...v3,environment:{...environmentDefaults,visibility:-1}}]]){
     const g=create(t,'guest','Ash')
     g.manifest({...manifest,parts:31})
     assert(!g.transit)
-    g.manifest({...manifest,environment})
+    g.manifest({...manifest,environment,theater})
     g.receiveMap({id:manifest.id,i:0,data:JSON.stringify(payload)})
     assert.match(g.lastError,/invalid mission/)
     assert.equal(g.map,null)

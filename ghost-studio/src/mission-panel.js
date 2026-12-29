@@ -2,6 +2,7 @@ import {$,$$,btn,esc,ico,timeField,toast} from '../../ridgeline/src/ui.js'
 import {configureMission,editableMap,environmentDefaults,gridName,mapStatus} from '../../ridgeline/src/editor-state.js'
 import {actors,fieldTypes,MAX_GUARDS,singles} from '../../ridgeline/src/world.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
+import {initializePack,packPreview,packSettings,packSummary,refreshPackChart} from './pack-controls.js'
 import {SEARCH_SECONDS} from '../../ridgeline/src/intel.js'
 
 const field=k=>$('#ed-mission-'+k)
@@ -13,6 +14,7 @@ export function missionButton(){
     ${ico('flag',24)}<b>Mission</b><span></span>${ico('sliders',17)}</button>`
 }
 export function missionSummary(map){
+  packSummary(map)
   const summary=$('.ed-mission span')
   if(summary)summary.textContent=(map.collectIntel?'Intel':map.teamRescue?'Team':'Solo')+' · '+(map.environment?.time==='night'?'Night':'Day')
 }
@@ -135,14 +137,15 @@ function briefing(map,bound,status){
 // renderer reads only the validated working copy. Map and marker navigation
 // still use the original document, whose positions cannot change here.
 export class MissionPanel{
-  constructor(editor){
+  constructor(editor,pack=false){
+    this.pack=pack
     const map=this.original=editor.map
     this.editor=editor
     editor.choose('select',editor.sel)
     editor.cursor=null
     this.locked=$$('#screen .bar button:enabled,[data-do=ed-undo]:enabled,[data-do=ed-redo]:enabled')
     for(const b of this.locked)b.disabled=true
-    $('.ed-palette').insertAdjacentHTML('beforeend',settings())
+    $('.ed-palette').insertAdjacentHTML('beforeend',pack?packSettings():settings())
     $('.ed-inspector').insertAdjacentHTML('beforeend',`
       <div class="ed-mission-review">
         <div class="ed-mission-summary"></div>
@@ -154,9 +157,12 @@ export class MissionPanel{
     $('.ed-body').classList.add('ed-configuring')
     const panel=$('.ed-mission-settings')
     panel.parentNode.scrollTop=$('.ed-inspector').scrollTop=0
-    field('release').value=map.collectIntel?'intel':map.teamRescue?'team':'solo'
-    field('roe').value=map.initialRoe??'free'
-    this.setEnvironment(map.environment??environmentDefaults)
+    if(pack)initializePack(this)
+    else{
+      field('release').value=map.collectIntel?'intel':map.teamRescue?'team':'solo'
+      field('roe').value=map.initialRoe??'free'
+      this.setEnvironment(map.environment??environmentDefaults)
+    }
     panel.oninput=()=>this.read()
     panel.onkeydown=e=>{
       if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();editor.canvas.focus({preventScroll:true})}
@@ -175,6 +181,22 @@ export class MissionPanel{
     field('fixtures').checked=environment.fixtures
   }
   read(){
+    if(this.pack){
+      const status=field('status'),apply=control('apply')
+      try{
+        packPreview(this,markerList)
+        const upgrade=this.original.version<4
+        status.className=upgrade?'orange':'muted'
+        status.textContent=upgrade?'Apply upgrades to version 4. Use the matching Commander. Undo restores the draft.':
+          'Version 4 · Apply in one undo step.'
+        apply.disabled=false
+      }catch(e){
+        apply.disabled=true
+        status.className='red'
+        status.textContent='Preview paused. '+e.message
+      }
+      return
+    }
     const ed=this.editor,visibility=field('visibility').valueAsNumber
     const mode=field('release').value,initialRoe=field('roe').value,collectIntel=mode==='intel'
     const environment={time:field('time').value,fixtures:field('fixtures').checked,visibility,
@@ -208,7 +230,7 @@ export class MissionPanel{
       const upgrade=next.version!==this.original.version
       status.className=upgrade?'orange':'muted'
       status.textContent=upgrade?'Apply upgrades to version 3. Use the matching Commander. Undo restores the draft.':
-        next.version===3?'Version 3 · Use the matching Commander.':'Version '+next.version+' · Apply in one undo step.'
+        next.version>=3?'Version '+next.version+' · Use the matching Commander.':'Version '+next.version+' · Apply in one undo step.'
       ed.view?.update()
     }catch(e){
       apply.disabled=true
@@ -240,14 +262,16 @@ export class MissionPanel{
       case 'ed-mission-apply':
         if(control('apply').disabled||!this.preview||ed.map!==this.original||ed.drag)return
         this.close()
-        if(ed.change(()=>this.preview,true))toast('Mission settings applied. Undo restores the previous settings.')
+        if(ed.change(()=>this.preview,true)){if(this.pack)ed.lastPopulation=null;toast((this.pack?'Pack':'Mission')+' settings applied. Undo restores the previous settings.')}
         break
     }
   }
   close(){
     const ed=this.editor
     ed.missionPanel=null
+    const refresh=this.pack&&ed.chart.map.theater?.roads!==ed.map.theater?.roads
     ed.chart.map=ed.map
+    if(refresh)refreshPackChart(ed)
     ed.breakpoint=ed.status.point
     for(const b of this.locked)b.disabled=false
     $('.ed-mission-settings').remove();$('.ed-mission-review').remove()

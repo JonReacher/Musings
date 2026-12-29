@@ -135,6 +135,9 @@ async function direct(){
   await canyon()
   await lantern()
   await relayStation()
+  await belfry(false)
+  await belfry(true)
+  await timberLine()
 }
 async function connectDirect(map,night){
   const h=client('Birch',map),g=client('Ash')
@@ -175,6 +178,51 @@ async function walkTogether(h,g,crouch=false){
     assert.fail('The two commanders could not reach '+JSON.stringify(aims))
   }
   return {walk,tick}
+}
+async function timberLine(){
+  const example=new URL('../../ghost-studio/examples/timber-line.json',import.meta.url)
+  const map=editableMap(JSON.parse(await readFile(example,'utf8')))
+  const [h,g]=await connectDirect(map)
+  const a=h.app.sim,b=g.app.sim
+  assert.equal(a.map.theater.region,'forest')
+  assert.equal(b.world.bound,256)
+  assert(b.map.items.length>=3000)
+  assert.equal(b.guards.length,20)
+  assert.deepEqual(b.map,a.map)
+  assert.deepEqual(b.guards.map(o=>[o.x,o.z,o.hp]),a.guards.map(o=>[o.x,o.z,o.hp]))
+  console.log('Timber Line transferred',b.map.items.length,'items and the full roster without dropping scenery.')
+}
+async function belfry(night){
+  const example=new URL('../../ghost-studio/examples/belfry-crossing.json',import.meta.url)
+  const raw=JSON.parse(await readFile(example,'utf8'))
+  raw.theater.notes='private'.repeat(25000)
+  const map=editableMap(raw)
+  const [h,g]=await connectDirect(map,night?true:undefined)
+  const a=h.app.sim,b=g.app.sim
+  assert.equal(a.night,night)
+  assert.equal(b.night,night)
+  assert.equal(a.map.environment.time,'day')
+  assert.deepEqual(a.map.theater,b.map.theater)
+  assert.equal(b.map.theater.notes,undefined)
+  assert.deepEqual(JSON.parse(editorJSON(map)),raw)
+  assert.deepEqual(a.map.items,b.map.items)
+  assert.equal(b.world.roomAt(0,-10).k,'church')
+  const {walk,tick}=await walkTogether(h,g)
+  await walk(pos(-.42,49),pos(.42,49))
+  await walk(pos(-.42,-9.5),pos(.42,-9.5))
+  h.sendState()
+  await until(()=>b.nextInteraction(1)?.action==='vip')
+  g.command('interact',[])
+  await until(()=>a.release)
+  for(let i=0;i<61;i++)await tick()
+  h.sendState()
+  await until(()=>b.saved)
+  assert.equal(b.escort,1)
+  await walk(pos(-.42,-57),pos(.42,-57))
+  for(let i=0;i<180&&a.status==='live';i++)await tick()
+  await until(()=>b.status==='won')
+  assert.equal(a.status,'won')
+  console.log('Belfry Crossing',night?'night override':'day default','through the church with both leaders and the prisoner passed.')
 }
 async function lantern(){
   const example=new URL('../../ghost-studio/examples/lantern-pass.json',import.meta.url)

@@ -1,6 +1,7 @@
 import {gridHeight,heightRows,size} from './world.js'
+import {europeanForm} from './europe-types.js'
 
-export const isFoundation=k=>['tent','iglesia','casa','bodega','posada'].includes(k)
+export const isFoundation=k=>!!europeanForm(k)||['tent','iglesia','casa','bodega','posada'].includes(k)
 
 // Leave one metre of flat ground outside every door, plus one complete
 // two-metre cell so even a threshold between vertices lies on the pad.
@@ -39,9 +40,11 @@ export function foundationLevel(base,items,building){
 }
 
 function terraces(base,pads,preview=false){
-  // Include the largest rotated building, its apron and a cell beyond it
-  // even when the building's centre is on the playable boundary.
-  const half=(base.bound+24)/2,side=2*half+1
+  // Retain the original sampling extent unless a larger building needs
+  // extra vertices for its apron and one cell past it at the map edge.
+  let half=(base.bound+24)/2
+  for(const {a,b} of pads)half=Math.max(half,Math.floor((base.bound+Math.max(a,b)+apron+2)/2))
+  const side=2*half+1
   const owner=preview?Object.create(null):new Array(side*side)
   function visit(p,extra,fn){
     const left=Math.ceil((p.x-p.a-extra)/2),right=Math.floor((p.x+p.a+extra)/2)

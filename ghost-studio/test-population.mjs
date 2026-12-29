@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {MapEdits,editableMap,editorJSON,move,place} from '../ridgeline/src/editor-state.js'
 import {checkMission,defaultMap,dist,edgeDist,emptyMap,fieldTypes,item,pos,roadDist,World} from '../ridgeline/src/world.js'
 import {wallSmoothingLevels} from '../ridgeline/src/landform.js'
+import {isTheaterProp} from '../ridgeline/src/theater.js'
 import {isFoundation} from '../ridgeline/src/foundations.js'
 import {Online} from '../ridgeline/src/network.js'
 import {Mission} from '../ridgeline/src/sim.js'
@@ -35,6 +36,7 @@ test('all biome seeds reproduce full previews on old, painted and generated maps
   for(const m of [emptyMap(),painted,terrain('rolling'),defaultMap()]){
     const map=editableMap(m),before=editorJSON(map)
     for(const [biome,{mix}] of Object.entries(biomes)){
+      if(Object.keys(mix).some(isTheaterProp))continue // The v4 mixes have dedicated upgrade checks.
       const settings={biome,seed:4294967295,whole:true,count:110}
       const a=preview(map,settings),b=preview(readMission(before),settings)
       assertValid(a)

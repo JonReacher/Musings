@@ -10,6 +10,7 @@ import {VEHICLES} from './kits.js'
 class Surfaces extends Batch {
   constructor(){
     super()
+    this.collision=true
     // Capture positions only. Furnished interiors have hundreds of thousands
     // of vertices, and a ray query never consumes mesh colours or normals.
     this.normals=this.colors=null

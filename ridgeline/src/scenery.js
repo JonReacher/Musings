@@ -1,7 +1,12 @@
 // Rendering and collision use the same seeded geometry, including the
 // rotations of irregular rocks. Foliage and decorative grass stay permeable.
 import * as T from 'three'
-import {height,isMission,PI,TAU,types} from './world.js'
+import {fieldTypes,height,isMission,PI,TAU,types,rng} from './world.js'
+import {isTheaterProp,passable} from './theater.js'
+import {europeBuilding} from './europe.js'
+import {streetProp} from './street-props.js'
+import {regionalProp} from './regional-props.js'
+import {finish} from './finish.js'
 import {interior} from './interiors.js'
 import {villageProp} from './village.js'
 import {sandstone} from './desert.js'
@@ -18,6 +23,11 @@ export const LIT_GLASS=-3.25
 export const CARGO=-6,FLAP=-7,TAILGATE=-8,LASHING=-9
 export const CARDON=-10
 
+// A private stream per prop. Inserting a fire or changing detail must
+// not rotate old trees, alter rocks or change the next room.
+function variation(seed,x,z){
+  return rng(seed^Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))
+}
 export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
   const terrain=map.terrain,ground=isMission(map)?meshGround(terrain):null
   for(const o of map.items){
@@ -27,6 +37,23 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
     const profile=ground&&localGround(o,y,ground)
     const batch=tile(x,z,k).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
     if(fit?.matrix)batch.location.copy(fit.matrix)
+    if(isTheaterProp(k)){
+      if(batch.collision&&passable(k))continue
+      const rand=variation(map.seed,x,z)
+      const region=map.theater?.region??'europe',high=map.theater?.detail!=='basic'
+      if(europeBuilding(batch,o,high,region)){
+        if(o.plan)interior(tile(x,z,'interior').at(x,y,z,-o.r*PI*.5,s),o,high)
+      }else if(!streetProp(batch,k,rand,high,profile)){
+        regionalProp(batch,o,rand,high,region,profile)
+      }
+      continue
+    }
+    if(map.version===4&&map.theater?.detail==='high'&&!batch.collision&&fieldTypes[k]?.[3]){
+      // Work on the trim batch before the village kit applies any of
+      // its room-local transforms. Inspector batches can be their own trim.
+      finish(batch.fine(),o,variation(map.seed,x,z),map.theater.region,fit,profile)
+      batch.use(FLAT)
+    }
     if(villageProp(batch,o,random,profile,fit?.skirt)){
       if(o.plan)interior(tile(x,z,'interior').at(x,y,z,-o.r*PI*.5,s),o)
       continue

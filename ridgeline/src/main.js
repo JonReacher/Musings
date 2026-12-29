@@ -128,7 +128,7 @@ class GhostCommander {
   }
   operation(intel){
     $('#app').dataset.operation=intel?'siesta':''
-    this.sound.ambience(!!intel,this.sim&&intel?this.sound.shelter:0)
+    this.sound.scene(this.sim,intel)
   }
   show(screen){
     if(screen!=='game'&&screen!=='map')this.sound.resetRadio()

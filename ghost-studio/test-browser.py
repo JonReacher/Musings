@@ -119,7 +119,7 @@ def exercise(browser):
     assert preview != overlay and preview != original
     floor = elevation()
     assert floor < -1
-    props = tab.locator('.ed-library [data-group=Assets] [data-kind]:not([data-kind=road])')
+    props = tab.locator('.ed-library [data-group=Assets] [data-kind]:not([data-kind=road]):not([data-pack])')
     assert props.count() == 27
     for i, tool in enumerate(props.all()):
         tool.click()

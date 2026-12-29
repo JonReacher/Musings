@@ -1,7 +1,8 @@
 import {alpine,cleanMap,fieldTypes,item,makeShape,mapBound,round,size} from '../../ridgeline/src/world.js'
 import {canopyRadius} from '../../ridgeline/src/cartography.js'
 import {place} from '../../ridgeline/src/editor-state.js'
-import {meshGround,placement} from '../../ridgeline/src/grounding.js'
+import {fitsSlope,meshGround,placement} from '../../ridgeline/src/grounding.js'
+import {passable} from '../../ridgeline/src/theater.js'
 import {foundationLevel,isFoundation} from '../../ridgeline/src/foundations.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
@@ -11,7 +12,7 @@ import {EXFIL} from '../../ridgeline/src/sim.js'
 export function footprint(o,ground){
   const {w,d}=size(o)
   let a=w/2,b=d/2
-  if(ground&&['truck','armor','crate','barrier','desk'].includes(o.k)){
+  if(ground&&fitsSlope(o.k)){
     const s=makeShape(o,ground,placement(o,ground))
     a=Math.max(a,o.x-s.left,s.right-o.x)
     b=Math.max(b,o.z-s.top,s.bottom-o.z)
@@ -29,13 +30,15 @@ function radius(o,box){
     case 'fir':return canopyRadius('fir')*o.s
     case 'bush':return Math.max(1.55*o.s,.45+1.22*o.s)
     case 'palm':return 2.15*o.s
+    case 'poplar':return 2.25*o.s
+    case 'oak':return 5.1*o.s
     case 'cactus':return 1.1*o.s
     default:return Math.hypot(box.a,box.b)
   }
 }
 const reserves={alpha:7,bravo:7,extract:5.5,prisoner:3,guard:2,patrol:2}
 export function reserve(o,box){
-  const r=reserves[o.k]??(['rock','fir','palm','cactus','bush'].includes(o.k)?radius(o,box):0)
+  const r=reserves[o.k]??(['rock','fir','palm','cactus','bush','poplar','oak'].includes(o.k)?radius(o,box):0)
   const margin=isFoundation(o.k)?3:0
   return {...box,a:Math.max(box.a+margin,r),b:Math.max(box.b+margin,r)}
 }
@@ -140,10 +143,10 @@ export function inspectSite(map,o,index){
   const near=new Set()
   grid.some(box,box.a+5,box.b+5,q=>{if(q.index!==index)near.add(q)})
   const other=[...near].sort((a,b)=>a.index-b.index)
-  const conflicts=other.filter(q=>overlaps(box,q.box))
+  const conflicts=other.filter(q=>o.k!=='blaze'&&q.o.k!=='blaze'&&overlaps(box,q.box))
   const doors=[]
   for(const q of other)for(const lane of q.doors){
-    if(overlaps(box,lane,5))doors.push({...lane,blocked:overlaps(box,lane),owner:q.o.k})
+    if(overlaps(box,lane,5))doors.push({...lane,blocked:!passable(o.k)&&overlaps(box,lane),owner:q.o.k})
   }
   if(isFoundation(o.k)){
     // A moving pad hasn't been graded yet. Check the undisturbed approach
@@ -159,7 +162,7 @@ export function inspectSite(map,o,index){
         conflicts.splice(i,1)
     }
     for(const lane of source.doors){
-      const blocked=outside(lane,bound)||other.some(q=>fieldTypes[q.o.k][3]&&overlaps(lane,q.box))
+      const blocked=outside(lane,bound)||other.some(q=>fieldTypes[q.o.k][3]&&!passable(q.o.k)&&overlaps(lane,q.box))
       let slope=slopeDegrees(lane,source.ground)
       if(source.level!=null){
         const end=source.ground(lane.x+lane.dx*2.5,lane.z+lane.dz*2.5)
@@ -171,7 +174,7 @@ export function inspectSite(map,o,index){
   return {box,edge,conflicts,doors}
 }
 
-export const extendable=k=>['wall','adobe','fence','barrier'].includes(k)
+export const extendable=k=>['wall','adobe','fence','barrier','sandbags','gabion','hedge'].includes(k)
 export function extendSpan(map,index,sign){
   const o=map.items[index]
   if(!o||!extendable(o.k)||Math.abs(sign)!==1)throw Error('Select a wall, fence or roadblock first.')
