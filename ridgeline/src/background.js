@@ -62,6 +62,7 @@ export class Background {
     try{this.worker=new Worker(this.url)}catch(e){this.releaseURL();throw e}
     this.share=.5;this.reset()
     this.worker.onmessage=({data})=>{
+      if(this.closed)return
       if(data===null){
         this.releaseURL()
         this.ready=true
@@ -69,6 +70,14 @@ export class Background {
       else{
         this.packet=data.packet
         this.bytes=data.bytes
+        // A late reply can supply reusable storage. Its pixels belong
+        // to an older view and must never resolve another frame.
+        if(!this.ready){
+          clearTimeout(this.timer)
+          this.reset()
+          this.ready=true
+          return
+        }
         if(this.draw)this.balance(data.work)
         this.complete(data.packet)
       }
@@ -105,7 +114,18 @@ export class Background {
     this.resolve?.(packet)
     this.resolve=null
   }
+  timeout(){
+    // A large initial upload or a busy tab can miss the deadline once.
+    // Draw locally right away. Accept no more work until the old reply
+    // arrives, and retire a silent or repeatedly slow worker.
+    if(this.retried)return this.close()
+    this.retried=true
+    this.ready=false
+    this.complete(null)
+    this.timer=setTimeout(()=>this.close(),1000)
+  }
   close(){
+    this.closed=true
     this.worker.terminate()
     this.releaseURL()
     this.ready=false
@@ -114,7 +134,7 @@ export class Background {
     this.complete(null)
   }
   submit(r,view,rows){
-    if(this.resolve)return
+    if(!this.ready||this.resolve)return
     const updates=[],commands=[],transfer=[]
     // Only scenery is copied. Use the space reserved for character maps
     // on the main thread, then pack overflow after this worker's buffers.
@@ -188,7 +208,7 @@ export class Background {
     this.draw=0
     return new Promise(resolve=>{
       this.resolve=resolve
-      this.timer=setTimeout(()=>this.close(),250)
+      this.timer=setTimeout(()=>this.timeout(),250)
     })
   }
 }

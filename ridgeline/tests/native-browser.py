@@ -131,6 +131,24 @@ with sync_playwright() as p:
           }
         }
       }
+      // Hold one real reply through the deadline. Keep drawing locally,
+      // then release it after the camera moves. The old image must never
+      // appear and the following turn should use the worker again.
+      const worker=r.background.worker,deliver=worker.onmessage
+      let late
+      worker.onmessage=e=>{late=e}
+      await drawMoving(.01)
+      if(!late||r.parallelFrame||r.background.ready)throw Error('Expected a delayed reply')
+      if(drawMoving(.19))throw Error('Submitted work before the delayed reply')
+      const rgb=r.rgb.slice(),z=r.depth.slice()
+      worker.onmessage=deliver
+      deliver(late)
+      if(!r.background.ready||r.parallelFrame)throw Error('Missed recovery')
+      for(let i=0;i<rgb.length;i++){
+        if(rgb[i]!==r.rgb[i]||z[i]!==r.depth[i])throw Error('Stale frame displayed')
+      }
+      await drawMoving(.31)
+      if(!r.parallelFrame)throw Error('Parallel rendering did not resume')
       // Drop a reply in flight. The game must finish the same frame on
       // the main thread and keep rendering when the player turns again.
       r.background.worker.onmessage=()=>{}
@@ -143,7 +161,7 @@ with sync_playwright() as p:
     }""")
     assert checks[0]>=24 and checks[1:]==[True,True,True,True,0],checks
     assert not errors,errors
-    print('Parallel color and depth agree across camera, zoom and size changes. Worker timeout recovered.',checks)
+    print('Parallel color and depth agree. One delayed reply recovers, a second timeout stays local.',checks)
     # Restart can reuse the same viewport, renderer, environment and frame
     # counter. Only the mission changes while a worker reply is in flight.
     tab.evaluate("""()=>{
