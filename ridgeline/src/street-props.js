@@ -28,10 +28,12 @@ function barricade(b,rnd,high){
     }
   }
 }
-function rubble(b,rnd,high){
-  const mat=b.use(ROCK)
+export function rubbleCore(mat){
   mat.oval(-.28,.15,.05,1.96,.91,1.27,0x756b60,false,.07,-.08,-.1)
   mat.oval(.99,.11,-.22,1.19,.79,.96,0x80786e,false,-.14,.23,.19)
+}
+function rubble(b,rnd,high){
+  rubbleCore(b.use(ROCK))
   b.use(STONE)
   for(let i=0;i<(high?53:17);i++){
     const a=rnd()*tau,r=Math.sqrt(rnd()),x=Math.cos(a)*r*1.9,z=Math.sin(a)*r*1.13

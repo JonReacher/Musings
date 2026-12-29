@@ -70,7 +70,7 @@ test('model samples include walk-in collisions, foliage and lighting, and never 
   assert.ok(lit.all.triangles>1000&&lit.all.boxes>lit.all.solid)
   assert.equal(lit.all.solid,4)
   assert.equal(lit.all.fires,2)
-  assert.equal(lit.sprites,44)
+  assert.equal(lit.sprites,110)
   assert.ok(lit.all.lamps>1&&lit.skyline)
   assert.ok(!map.rooms&&!map.items.some(o=>o.plan))
   const worldMap=readMission(JSON.stringify(map))
@@ -82,12 +82,12 @@ test('model samples include walk-in collisions, foliage and lighting, and never 
   assert.ok(dark.active&&dark.skyline)
   assert.equal(dark.all.lamps,0)
   assert.equal(dark.all.leaves,6)
-  assert.equal(dark.sprites,20)
+  assert.equal(dark.sprites,44)
   assert.ok(dark.all.triangles<lit.all.triangles)
   map.environment.time='day'
   assert.equal(performanceReview(map).sprites,0)
   map.theater.fire='always'
-  assert.equal(performanceReview(map).sprites,20)
+  assert.equal(performanceReview(map).sprites,44)
   map.theater.fire='off'
   assert.equal(performanceReview(map).skyline,false)
 })

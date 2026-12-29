@@ -1,6 +1,6 @@
 # Ghost Studio
 
-[Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Iron Junction](examples/iron-junction.json) · [Belfry Crossing](examples/belfry-crossing.json) · [Lantern Pass](examples/lantern-pass.json) · [Relay Station](examples/relay-station.json) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
+[Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Iron Junction](examples/iron-junction.json) · [Belfry Crossing](examples/belfry-crossing.json) · [Cinder Lane](examples/cinder-lane.json) · [Lantern Pass](examples/lantern-pass.json) · [Relay Station](examples/relay-station.json) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
 
 Download the Studio HTML and open it in a desktop browser. It includes the editor, game and assets. Use the matching Commander build for operations, scenery packs, environment settings, intel missions, generated terrain, missions with more than 640 objects or files over 512 KiB.
 
@@ -37,12 +37,25 @@ Choose **Open**, type **Belfry** and press **Enter**. Select **Playtest → Depl
 
 Return to the editor, choose **Playtest** again and set **Time of day → Night** in the briefing. The same streets now have burning ruins, glowing interiors, moving embers and a lit skyline. This override leaves the authored daylight default intact. To make night the default, change the time in **Mission** or **Packs** and press **Apply**.
 
+### Watch the embers in Studio
+
+1. Choose **Open → Cinder Lane**. Press **3** for the perspective view.
+2. Choose **Find fire → Play fire**. Watch hot fragments lift above the market windows. Use **H** to hide the markers.
+3. Select **Pause fire**. Orbit with the right mouse button or zoom with the wheel to inspect a trail against the smoke. The same moment stays frozen.
+4. Select the numbered fire button to move to the next blaze. On this map the sixth view faces the burning car and the eighth goes inside the factory. Press **0** to reset the camera. Switching to **Map** stops playback.
+
+**Find fire** cycles through local fires, starting with buildings that have burning windows. It leaves the selected item and map unchanged. Use **Play fire** with any active fire or a burning skyline, including in **Packs → Preview in 3D** before you apply a change. Hover over the playback control to check the wind. Change **Wind speed** and **Blowing toward** in the game settings to compare directions. Calm air still lets sparks ride the updraft. These are player settings. Your exported map keeps the fire locations and conditions. The host supplies the wind in co-op.
+
+In **Playtest**, look slightly up and to the right from the starting point. Go east along the street past the smoking car. Stop just inside the freight shed by the prisoner, wait for a teammate and press **E**. After the release, continue east through the shed to the extraction circle. Try **Day** in the next briefing. Cinder Lane uses **Always** so the car still burns.
+
 ## Build with the environment packs
 
 1. Choose **Packs**. A region suggests ground colours, vegetation, distant scenery, roads, fog and ambient sounds. Set **Basic** or **High** detail. Try **Preview in 3D** and frame a marker to get closer. **Cancel** discards the preview. **Apply** changes the look without adding objects or replacing your terrain. Use **Mission** to adjust fog, sky, automatic lights or exposure.
 2. Draw a **Trail** to lay out the streets. The selected road surface applies to every trail. For a block with sidewalks, allow 4 m on each side of the centre line plus space for awnings and door approaches.
 3. Under **Assets**, search **European** to find walk-in townhouses, shops, churches, brick factories, warehouses and street props. Place a building and press **V** to select it. **Condition** switches between intact, damaged and ruined at the same position. Arrows show the doorways. Test the floor plan and cover in play. Only ground floors are walkable.
 4. Place **Fire site** in a roof opening, behind rubble or alongside a wall. Scale it to adjust the flames. Set it to burn at night, always or never in **Packs**. **Distant fires** uses the same switch. **Automatic night lights** operates separately. Ambient sound includes the regional background and fire. Sparks and smoke affect the view. They do not hurt units or block AI sight.
+   - In the European region, put a site at scale **0.9** or larger just inside a **damaged** shop or townhouse. Fires reach up to two windows on the nearest surviving wall. Set the fire policy to **Night** for a quiet daylight version.
+   - Put a small fire site over the hood of an abandoned car. It follows the slope of the vehicle. Use a separate site for each vehicle or room.
 5. Use **Shell crater** to lower ground, **Raised firing step** to gain elevation and **Sandbag wall** for cover. Move or delete the step or crater to expose the original ground. Building pads take priority. Crouch in hedges, banana groves or reeds to conceal the squad.
 6. Open **Populate**. Pick a recipe independently of the region. For a second layout, start a 224 m flat map, draw two intersecting streets and choose **Walk-in town block → Whole map → Target count 10**. Try different seeds. Apply a second pass of **European street debris** in one neighbourhood. Use **3** to inspect sites and hand-place fires. **Ctrl+Z** reverts one batch.
 
@@ -53,6 +66,7 @@ Every row is a complete mission. Search by name or region in **Open**. The links
 | Map | What to try |
 | --- | --- |
 | [Belfry Crossing](examples/belfry-crossing.json) | Cross a damaged European town. Try a side entrance with a partner. |
+| [Cinder Lane](examples/cinder-lane.json) | Frame the burning market at night, then escort the prisoner through the freight shed. |
 | [Fallow Mill](examples/fallow-mill.json) | Pass through the orchard and approach a farmyard along a hedge. |
 | [Timber Line](examples/timber-line.json) | Cross a 512 m forest with 20 sentries and patrols. Allow extra time to load. |
 | [High Divide](examples/high-divide.json) | Use the rocks to cover a mountain camp rescue. |

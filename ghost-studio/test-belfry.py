@@ -1,4 +1,4 @@
-"""Keyboard rescue on a single imported town. QA data is read only."""
+"""Keyboard rescue on two imported towns. QA data is read only."""
 import json
 import os
 from pathlib import Path
@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def exercise(browser):
+def exercise(browser, name, east=False):
     tab = browser.new_page(viewport={'width': 1120, 'height': 675}, reduced_motion='reduce')
     errors = []
     tab.set_default_timeout(90000)
@@ -23,50 +23,56 @@ def exercise(browser):
         find(f'[data-do="{action}"]').first.click()
         assert not errors, errors
 
-    def walk(z):
+    def walk(point):
         tab.keyboard.down('w')
-        tab.wait_for_function('z=>testGame.sim.players[0].z<z || testGame.sim.status!=="live"', arg=z)
+        check = 'p=>testGame.sim.players[0].' + ('x>p' if east else 'z<p')
+        tab.wait_for_function(check+' || testGame.sim.status!=="live"', arg=point)
         tab.keyboard.up('w')
 
-    example = ROOT/'ghost-studio/examples/belfry-crossing.json'
+    example = ROOT/f'ghost-studio/examples/{name}.json'
     mission = json.loads(example.read_text())
     click('editor')
     find('#ed-file').set_input_files(example)
-    tab.wait_for_function("document.querySelector('#ed-name').value==='Belfry Crossing'")
+    tab.wait_for_function("n=>document.querySelector('#ed-name').value===n", arg=mission['name'])
     assert tab.evaluate('JSON.parse(localStorage["ridgeline.editorDraft"])') == mission
     click('ed-save')
     click('back')
+    default = mission['environment']['time']
     for time in ['day', 'night']:
+        burning = time == 'night' or east
         click('solo')
         assert find('#maps option:checked').inner_text() == mission['name']
-        assert find('#time-of-day').input_value() == 'day'
+        assert find('#time-of-day').input_value() == default
         find('#time-of-day').select_option(time)
         click('deploy')
         tab.wait_for_function('testGame.sim?.time>.2')
         assert tab.evaluate('testGame.sim.night') == (time == 'night')
-        assert tab.evaluate('!!testGame.view.env.fire') == (time == 'night')
-        assert tab.evaluate('testGame.sim.map.environment.time') == 'day'
+        assert tab.evaluate('!!testGame.view.env.fire') == burning
+        if east:
+            assert tab.evaluate('testGame.view.env.fire.burning.size') >= 4
+        assert tab.evaluate('testGame.sim.map.environment.time') == default
         tab.wait_for_function('!!testGame.sound.fieldAudio?.wind')
-        assert tab.evaluate('!!testGame.sound.fieldAudio.fire') == (time == 'night')
+        assert tab.evaluate('!!testGame.sound.fieldAudio.fire') == burning
         assert tab.evaluate('testGame.sound.fieldAudio.sites.length') == (
-            sum(1 for o in mission['items'] if o['k'] == 'blaze') if time == 'night' else 0)
-        walk(-9)
+            sum(1 for o in mission['items'] if o['k'] == 'blaze') if burning else 0)
+        walk(24.75 if east else -9)
         tab.wait_for_function("testGame.sim.nextInteraction(0)?.action==='vip'")
         assert tab.evaluate('testGame.sound.shelter') == 2
         tab.keyboard.press('e')
         tab.wait_for_function('testGame.sim.saved')
-        walk(-55)
+        walk(47 if east else -55)
         tab.wait_for_selector('[data-screen=debrief]')
         assert find('h1').text_content() == 'Extracted'
         assert not errors, errors
         click('leave')
         assert tab.evaluate('!testGame.sound.fieldAudio')
-        print('Belfry Crossing', time, 'walk, audio, rescue and extraction passed.', flush=True)
+        print(mission['name'], time, 'walk, audio, rescue and extraction passed.', flush=True)
     tab.close()
 
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM', '/usr/bin/chromium'))
-        exercise(browser)
+        exercise(browser, 'belfry-crossing')
+        exercise(browser, 'cinder-lane', east=True)
         browser.close()

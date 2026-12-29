@@ -17,6 +17,16 @@ export function europeanPlan(plan,{family,damage},scale,wall,door,put){
     const gap=side?(hall||church||shop&&!right||damage&&right?2.5:0):entry
     const top=Math.max(hall&&!side?4.08:church?3.32:2.56,1.94/scale)
     const face={r,width,z,gap,depth,top,spans:[],windows:[]}
+    // Keep the upstairs sashes and any fire at a sill on the same
+    // coordinates. The destroyed corner and full ruins have no glass.
+    if(home&&!ruin&&(!damage||r!==3)){
+      face.sashes=[]
+      for(const n of side?[-1,1]:[-1,0,1]){
+        if(damage&&(front&&n===1||r===2&&n===-1))continue
+        const x=n*width*(side?.242:.301),lit=r<2&&(n===-1||n===0&&variant%2===1)
+        face.sashes.push({x,lit,lo:upper+.42,hi:h-.64})
+      }
+    }
     plan.faces.push(face)
     const section=(a,b,height)=>{
       wall(r,(a+b)/2,z-depth/2,b-a,depth,height)

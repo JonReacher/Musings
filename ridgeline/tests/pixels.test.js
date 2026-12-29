@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import asc from 'assemblyscript/asc'
 import {Matrix4,PerspectiveCamera} from 'three'
 import {createFire} from '../src/fire.js'
+import {STREAK} from '../src/embers.js'
 import {fireLight,fireParticles} from '../src/fire-raster.js'
 import {moonlight} from '../src/moonlight.js'
 import {applyAir,cameraAir} from '../src/atmosphere.js'
@@ -59,6 +60,8 @@ test('fire light, smoke, flames and sensor masks agree in JS and both Wasm kerne
   })
   for(const vision of [0,NIGHT,THERMAL]){
     fire.prepare(camera,w,h,1.75,null,vision)
+    const trails=fire.particles.subarray(0,fire.count*12).some((v,i)=>i%12===5&&v===STREAK)
+    assert.equal(trails,vision!==THERMAL)
     const expected={...base,vision,rgb:input.slice(),depth:depth.slice()}
     for(const r of [expected,...paths]){
       r.vision=vision;r.rgb.set(input);r.depth.set(depth)
@@ -73,7 +76,69 @@ test('fire light, smoke, flames and sensor masks agree in JS and both Wasm kerne
     }
     assert.deepEqual(paths[0].rgb,paths[1].rgb)
   }
+  // Include a subpixel streak, clipped viewport edges, every orientation
+  // and horizontal and vertical zero components in the two Wasm paths.
+  const vectors=[[0,0],[15,0],[0,-13],[-17,11],[10,-9],[-14,-9],[12,16]]
+  const p=Float32Array.from(vectors.flatMap(([dx,dy],i)=>[
+    2.43+12.79*i,20+i*3,.98*dx,dy,.22,STREAK,.68,2.35,1.7,1.1,.72,19]))
+  for(const vision of [0,NIGHT]){
+    const expected={...base,vision,rgb:input.slice(),depth:depth.slice()}
+    for(const r of [expected,...paths]){
+      r.vision=vision;r.rgb.set(input);r.depth.set(depth)
+      fireParticles(r,{particles:p,count:vectors.length})
+      assert.notDeepEqual(r.rgb,input)
+      assert.deepEqual(r.depth,depth)
+      for(let i=0;i<n;i++)for(const shift of [0,8,16]){
+        const actual=r.rgb[i]>>>shift&255,want=expected.rgb[i]>>>shift&255
+        assert(Math.abs(actual-want)<=1,'Streak mismatch at '+i+' '+shift)
+      }
+    }
+    assert.deepEqual(paths[0].rgb,paths[1].rgb)
+  }
   fire.dispose()
+})
+
+test('large clipped smoke rows and opaque glow retain every channel behind irregular cover',()=>{
+  for(const [w,h] of [[319,153],[6511,5]]){
+    // Cross the row-cache size limit and exercise partial SIMD groups.
+    const n=w*h,paths=kernels.map(({module})=>{
+      const fast=new WebAssembly.Instance(module).exports
+      const start=fast.init(w,h)
+      fast.memory.grow(96)
+      const mem=fast.memory.buffer
+      return {w,h,fast,cache:new WeakMap(),arena:start+n*8,
+        reserve:end=>assert(end<=mem.byteLength),
+        rgb:new Uint32Array(mem,start,n),depth:new Float32Array(mem,start+n*4,n)}
+    })
+    const sensor={aperture:Uint8Array.from({length:n},(_,i)=>i*147)}
+    const input=Uint32Array.from({length:n},(_,i)=>0xff000000|Math.imul(i,0x13ab85))
+    const depth=Float32Array.from({length:n},(_,i)=>
+      (i%w+(i/w|0))%19<9?0:[64,.17,.078,.125,.086][(i%w/11|0)%5])
+    const parts=[
+      w/2,91,w,383,0,52,.74,0,.6,.36,.19,0,
+      w-20.25,43,154,209,.13,53,.72,0,.51,.29,.18,13,
+      58.25,-13.5,157,201,.182,51,.65,0,.47,.31,.13,17,
+      w/2,35,w*.51,112,.139,56,.611,1,.52,1,.054,11,
+      15,13,117,105,0,56,.0015,1,.044,.058,1,0,
+      167,92,-17.5,7.25,.119,STREAK,.83,3.74,1.6,.9,.27,13]
+    const fire={particles:Float32Array.from(parts),count:parts.length/12}
+    for(const vision of [0,NIGHT]){
+      for(const r of paths){
+        Object.assign(r,{vision,sensor,night:null})
+        r.depth.set(depth)
+        r.rgb.set(input)
+        fireParticles(r,fire)
+        const all=r.rgb.slice()
+        r.night={}
+        r.rgb.set(input)
+        fireParticles(r,fire)
+        assert.ok(all.every((c,i)=>c===r.rgb[i]),'A cropped halo changed a visible channel')
+        assert.deepEqual(r.depth,depth)
+        assert.ok(all.some((c,i)=>c!==input[i]))
+      }
+      assert.ok(paths[0].rgb.every((c,i)=>c===paths[1].rgb[i]),'Row interpolation changed a channel')
+    }
+  }
 })
 
 test('fog and exposure match the JS renderer in both Wasm kernels, including sky, hands and odd widths',()=>{

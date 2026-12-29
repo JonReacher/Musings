@@ -1526,6 +1526,22 @@ export function castShadow(n:i32,count:i32,strength:i32,contact:f32,u:f32,v:f32,
   const b=lampBlend(lampChannels(p+row),lampChannels(p+row+4),s)
   return lampBlend(a,b,t)
 }
+// Two rows of RGB at once. Each 16-bit lane holds at most
+// 255 * 256. Truncate between axes to match the scalar light field.
+@inline function mixLight16(a:v128,b:v128,t:i32):v128{
+  return i16x8.shr_u(i16x8.add(i16x8.shl(a,8),i16x8.mul(i16x8.sub(b,a),i16x8.splat(i16(t)))),8)
+}
+@inline function lampRows(p:i32,row:i32,s:i32):v128{
+  const pair=v128.load64_lane(p+row,v128.load64_zero(p),1)
+  const top=i16x8.extend_low_i8x16_u(pair),bottom=i16x8.extend_high_i8x16_u(pair)
+  return mixLight16(i64x2.shuffle(top,bottom,0,2),i64x2.shuffle(top,bottom,1,3),s)
+}
+@inline function lampCube(q:i32,row:i32,size:i32,s:i32,t:i32,z:i32):u32{
+  const a=lampRows(q,row,s),b=size?lampRows(q+size,row,s):i16x8.splat(0)
+  const v=mixLight16(i64x2.shuffle(a,b,0,2),i64x2.shuffle(a,b,1,3),t)
+  const r=mixLight16(v,i64x2.shuffle(v,v,1,0),z)
+  return i32x4.extract_lane(i8x16.narrow_i16x8_u(r,r),0)&0xffffff
+}
 @inline function lampField(base:i32,w:i32,h:i32,u:f32,v:f32,y:f32,floorUnit:f32):u32{
   const i=rounded(Mathf.floor(u)),j=rounded(Mathf.floor(v))
   if(u32(i)>=u32(w-1)||u32(j)>=u32(h-1))return 0
@@ -1536,9 +1552,10 @@ export function castShadow(n:i32,count:i32,strength:i32,contact:f32,u:f32,v:f32,
   if(level>=5.)return 0
   const layer=rounded(Mathf.floor(level)),size=w*h*4,q=p+layer*size
   const s=rounded(255.*(u-f32(i))),t=rounded(255.*(v-f32(j)))
+  const weight=rounded(255.*(level-f32(layer)))
+  if(ASC_FEATURE_SIMD&&weight)return lampCube(q,w*4,layer==4?0:size,s,t,weight)
   const a=lightPlane(q,w*4,s,t)
   // A quantized zero weight makes the next four texels irrelevant.
-  const weight=rounded(255.*(level-f32(layer)))
   if(!weight)return lampRGB(a)
   const b:u64=layer==4?0:lightPlane(q+size,w*4,s,t)
   return lampRGB(lampBlend(a,b,weight))
@@ -1823,14 +1840,24 @@ export function fireLight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,
 // Broad halos can cover an entire frame at close range. Evaluate the
 // radial falloff from fire-art.js directly, four pixels at a time.
 function fireGlow(x:f32,y:f32,rx:f32,ry:f32,q:f32,softness:f32,mask:i32,
-    x0:i32,x1:i32,y0:i32,y1:i32,red:f32,green:f32,blue:f32):void{
+    x0:i32,x1:i32,y0:i32,y1:i32,red:f32,green:f32,blue:f32,opaque:bool):void{
   const scale:f32=1./rx
+  // Halos add light to an opaque integer image. Bound the disk where
+  // even the strongest channel could change a rounded byte. Solve
+  // d² / (8 - 7d) = threshold with d = 1 - r² and pad for rounding.
+  let limit:f32=1.
+  if(opaque){
+    const maxLight:f32=255.*max(red,max(green,blue))
+    if(maxLight<.48)return
+    const v:f32=.48/maxLight,k:f32=7.*v
+    limit=1.-.5*(Mathf.sqrt(k*k+32.*v)-k)
+  }
   for(let j=y0;j<y1;j++){
     const dy:f32=(f32(j)+.5-y)/ry,dy2=dy*dy
     // Skip the corners without changing the SIMD alignment or moving
     // the scalar tail. Pad both ends for rounding at the silhouette.
-    if(dy2>=1.)continue
-    const radius:f32=rx*Mathf.sqrt(1.-dy2)
+    if(dy2>=limit)continue
+    const radius:f32=rx*Mathf.sqrt(limit-dy2)
     const start=x0+max(0,(rounded(x-radius)-2-x0)&~3)
     const end=min(x1,x0+((rounded(x+radius)+5-x0)&~3))
     let col=start,i=j*width+start
@@ -1878,14 +1905,50 @@ function fireGlow(x:f32,y:f32,rx:f32,ry:f32,q:f32,softness:f32,mask:i32,
   const r=i32x4.mul(i32x4.sub(v128.and(b,mask),rb),t)
   return v128.and(i32x4.shr_u(i32x4.add(i32x4.shl(rb,8),i32x4.add(r,int4(0x800080))),8),mask)
 }
+@inline function smoke4(a:v128,b:v128,t:i32):v128{
+  const value=fireMono4(a,b,int4(t))
+  return v128.or(v128.and(value,int4(255)),i32x4.shl(v128.and(value,int4(0xff0000)),8))
+}
 @inline function fireOver4(c:v128,through:v128,texel:v128,gain:f32,factor:v128):v128{
   return f32x4.add(f32x4.mul(unpackChannel4(c),through),f32x4.mul(f32x4.mul(texel,float4(gain)),factor))
 }
 
-export function fireParticles(atlas:i32,instances:i32,count:i32,mask:i32,ranges:i32):void{
+// A streak uses the same instance buffer as the flame quads. Resolve
+// its narrow footprint analytically so diagonal lines stay smooth in
+// both kernels. All channels are additive, including through the optics.
+function fireStreak(p:i32,x:f32,y:f32,dx:f32,dy:f32,q:f32,mask:i32):void{
+  const radius=load<f32>(p+28)
+  const rx:f32=abs(dx)*.5+radius,ry:f32=abs(dy)*.5+radius
+  const x0=sampleFloor(Mathf.ceil(x-rx-.5)),x1=min(width,sampleFloor(Mathf.ceil(x+rx-.5)))
+  const y0=sampleFloor(Mathf.ceil(y-ry-.5)),y1=min(height,sampleFloor(Mathf.ceil(y+ry-.5)))
+  const rate:f32=1./(dx*dx+dy*dy+.000001),inv:f32=1./(radius*radius)
+  const power=load<f32>(p+24),r=load<f32>(p+32)*power,g=load<f32>(p+36)*power
+  const b=load<f32>(p+40)*power,soft=load<f32>(p+44)
+  for(let j=y0;j<y1;j++){
+    const v:f32=f32(j)+.5-y
+    for(let col=x0,k=j*width+x0;col<x1;col++,k++){
+      const z=load<f32>(DEPTH+k*4)
+      if(z>=q)continue
+      const u:f32=f32(col)+.5-x
+      const a=min<f32>(.5,max<f32>(-.5,(u*dx+v*dy)*rate))
+      const ex=u-a*dx,ey=v-a*dy,d=(ex*ex+ey*ey)*inv
+      if(d>=1.)continue
+      const edge=min<f32>(1.,(q-z)*soft)
+      const level:f32=(1.-d)*(1.-d)*(.63+.74*a)/(1.+21.*d)*edge*(mask?f32(load<u8>(mask+k)):255.)
+      const c=load<u32>(RGB+k*4)
+      store<u32>(RGB+k*4,exposed(f32(c&255)+level*r,f32((c>>8)&255)+level*g,f32((c>>16)&255)+level*b))
+    }
+  }
+}
+
+export function fireParticles(atlas:i32,instances:i32,count:i32,mask:i32,ranges:i32,opaque:bool):void{
   for(let p=instances;p<instances+count*48;p+=48){
     const x=load<f32>(p),y=load<f32>(p+4),rx=load<f32>(p+8),ry=load<f32>(p+12)
     const q=load<f32>(p+16),id=rounded(load<f32>(p+20))
+    if(id==62){
+      fireStreak(p,x,y,rx,ry,q,mask)
+      continue
+    }
     const x0=sampleFloor(Mathf.ceil(x-rx-.5)),x1=min(width,sampleFloor(Mathf.ceil(x+rx-.5)))
     const y0=sampleFloor(Mathf.ceil(y-ry-.5)),y1=min(height,sampleFloor(Mathf.ceil(y+ry-.5)))
     const src=atlas+((id&7)<<9)+((id>>3)<<19),du:f32=63.5/rx,dv:f32=63.5/ry
@@ -1896,9 +1959,18 @@ export function fireParticles(atlas:i32,instances:i32,count:i32,mask:i32,ranges:
     // Interpolate one colour and opacity, then apply the individual tint.
     const grey=id>=48&&id<=57
     if(id==56){
-      fireGlow(x,y,rx,ry,q,softness,mask,x0,x1,y0,y1,red,green,blue)
+      fireGlow(x,y,rx,ry,q,softness,mask,x0,x1,y0,y1,red,green,blue,opaque)
       continue
     }
+    // Reuse the horizontal interpolation where several screen rows
+    // share a source row. Cache only four-pixel groups that passed the
+    // depth test. All spans start at a multiple of four relative to x0.
+    // Per four pixels, use one row index and two RGBA-sized vectors.
+    // The sky projection and resolve scratch space is now free.
+    const span=(x1-x0+3)&~3
+    const cache=ASC_FEATURE_SIMD&&grey&&ry>106.&&span>28&&span<=(SKY-SCRATCH)/9
+    const stride=span<<2,pairs=SCRATCH+span
+    if(cache)memory.fill(SCRATCH,255,span)
     for(let j=y0;j<y1;j++){
       const v:f32=63.5+(f32(j)+.5-y)*dv,iv=min(126,sampleFloor(v))
       const row=src+(iv<<12),t=rounded((v-f32(iv))*256.)
@@ -1920,28 +1992,37 @@ export function fireParticles(atlas:i32,instances:i32,count:i32,mask:i32,ranges:
         const i=k<<2
         const z=v128.load(DEPTH+i),visible=f32x4.le(z,float4(q))
         if(!v128.any_true(visible))continue
-        const coord=f32x4.sub(span4(f32(col)+.5,1.),float4(x))
-        const u=f32x4.add(float4(63.5),f32x4.mul(coord,float4(du)))
-        const iu=bounded4(i32x4.trunc_sat_f32x4_s(u),126)
-        const at=i32x4.add(int4(row),i32x4.shl(iu,2))
-        const s=round4(f32x4.mul(f32x4.sub(u,f32x4.convert_i32x4_s(iu)),float4(256.)))
-        // Fetch each horizontal pair with one load and deinterleave.
-        const a0=i32x4.extract_lane(at,0),a1=i32x4.extract_lane(at,1)
-        const a2=i32x4.extract_lane(at,2),a3=i32x4.extract_lane(at,3)
-        const topA=v128.load64_lane(a1,v128.load64_zero(a0),1)
-        const topB=v128.load64_lane(a3,v128.load64_zero(a2),1)
-        const bottomA=v128.load64_lane(a1+4096,v128.load64_zero(a0+4096),1)
-        const bottomB=v128.load64_lane(a3+4096,v128.load64_zero(a2+4096),1)
-        const left=i32x4.shuffle(topA,topB,0,2,4,6),right=i32x4.shuffle(topA,topB,1,3,5,7)
-        const lowLeft=i32x4.shuffle(bottomA,bottomB,0,2,4,6),lowRight=i32x4.shuffle(bottomA,bottomB,1,3,5,7)
-        if(!v128.any_true(v128.or(v128.or(left,right),v128.or(lowLeft,lowRight))))continue
         let texel:v128
-        if(grey){
-          const a=fireMono4(i32x4.shr_u(left,8),i32x4.shr_u(right,8),s)
-          const b=fireMono4(i32x4.shr_u(lowLeft,8),i32x4.shr_u(lowRight,8),s)
-          const value=fireMono4(a,b,int4(t))
-          texel=v128.or(v128.and(value,int4(255)),i32x4.shl(v128.and(value,int4(0xff0000)),8))
-        }else texel=fireBlend4(fireBlend4(left,right,s),fireBlend4(lowLeft,lowRight,s),int4(t))
+        const column=col-x0,slot=pairs+column*4
+        if(cache&&load<i32>(SCRATCH+column)==iv){
+          texel=smoke4(v128.load(slot),v128.load(slot+stride),t)
+        }else{
+          const coord=f32x4.sub(span4(f32(col)+.5,1.),float4(x))
+          const u=f32x4.add(float4(63.5),f32x4.mul(coord,float4(du)))
+          const iu=bounded4(i32x4.trunc_sat_f32x4_s(u),126)
+          const at=i32x4.add(int4(row),i32x4.shl(iu,2))
+          const s=round4(f32x4.mul(f32x4.sub(u,f32x4.convert_i32x4_s(iu)),float4(256.)))
+          // Fetch each horizontal pair with one load and deinterleave.
+          const a0=i32x4.extract_lane(at,0),a1=i32x4.extract_lane(at,1)
+          const a2=i32x4.extract_lane(at,2),a3=i32x4.extract_lane(at,3)
+          const topA=v128.load64_lane(a1,v128.load64_zero(a0),1)
+          const topB=v128.load64_lane(a3,v128.load64_zero(a2),1)
+          const bottomA=v128.load64_lane(a1+4096,v128.load64_zero(a0+4096),1)
+          const bottomB=v128.load64_lane(a3+4096,v128.load64_zero(a2+4096),1)
+          const left=i32x4.shuffle(topA,topB,0,2,4,6),right=i32x4.shuffle(topA,topB,1,3,5,7)
+          const lowLeft=i32x4.shuffle(bottomA,bottomB,0,2,4,6),lowRight=i32x4.shuffle(bottomA,bottomB,1,3,5,7)
+          if(!cache&&!v128.any_true(v128.or(v128.or(left,right),v128.or(lowLeft,lowRight))))continue
+          if(grey){
+            const a=fireMono4(i32x4.shr_u(left,8),i32x4.shr_u(right,8),s)
+            const b=fireMono4(i32x4.shr_u(lowLeft,8),i32x4.shr_u(lowRight,8),s)
+            if(cache){
+              store<i32>(SCRATCH+column,iv)
+              v128.store(slot,a)
+              v128.store(slot+stride,b)
+            }
+            texel=smoke4(a,b,t)
+          }else texel=fireBlend4(fireBlend4(left,right,s),fireBlend4(lowLeft,lowRight,s),int4(t))
+        }
         const alpha=f32x4.convert_i32x4_s(i32x4.shr_u(texel,24))
         const soft=f32x4.pmin(float4(1.),f32x4.mul(f32x4.sub(float4(q),z),float4(softness)))
         const edge=v128.and(visible,softness==0.?float4(1.):soft)

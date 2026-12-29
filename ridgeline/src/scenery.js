@@ -5,6 +5,7 @@ import {fieldTypes,height,isMission,PI,TAU,types,rng} from './world.js'
 import {isTheaterProp,passable} from './theater.js'
 import {europeBuilding} from './europe.js'
 import {streetProp} from './street-props.js'
+import {spalls} from './street-wear.js'
 import {regionalProp} from './regional-props.js'
 import {finish} from './finish.js'
 import {interior} from './interiors.js'
@@ -41,10 +42,12 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
       if(batch.collision&&passable(k))continue
       const rand=variation(map.seed,x,z)
       const region=map.theater?.region??'europe',high=map.theater?.detail!=='basic'
-      if(europeBuilding(batch,o,high,region)){
+      if(europeBuilding(batch,o,high,region,rand)){
         if(o.plan)interior(tile(x,z,'interior').at(x,y,z,-o.r*PI*.5,s),o,high)
       }else if(!streetProp(batch,k,rand,high,profile)){
         regionalProp(batch,o,rand,high,region,profile)
+      }else if(k==='rubble'&&region==='europe'&&high&&!batch.collision){
+        spalls(batch.fine(),rand,profile)
       }
       continue
     }

@@ -7,6 +7,7 @@ import {PLASTER,STONE,PLANK,STEEL,GLASS,LIT_GLASS,FLAT} from './scenery.js'
 import {tint} from './mesh.js'
 import {paint} from './village.js'
 import {roofline} from './europe-roofs.js'
+import {facade,timbers} from './street-wear.js'
 
 const sides=[-1,1],char=0x403837,iron=0x292e32,cream=0xe7d8b7,stone=0xc5b29b
 // Limewash, painted joinery, hung tiles. Keep the regional materials on
@@ -173,7 +174,7 @@ function panel(b,plan,f,colors,high){
     if(!r&&(!home||!shop))b.night?.porch(b,top+.47,z)
   }
   for(const win of windows)casement(b,plan,f,win,trim,high)
-  if(home&&damage!==2&&(!damage||r!==3))upperWindows(b,plan,f,trim,high)
+  if(f.sashes)upperWindows(b,plan,f,trim,high)
   if(high&&damage&&(r===0||r===2))plasterScar(b,-f.width/2+.21,.79,z+.018,.81,1.9,false)
 }
 
@@ -219,17 +220,18 @@ function casement(b,plan,f,win,trim,high){
 }
 
 function upperWindows(b,plan,f,trim,high){
-  const {r,z,width}=f,{upper,h,damage,variant}=plan
-  const lo=upper+.42,hi=h-.64,y=(lo+hi)/2,t=hi-lo
-  for(const n of r%2?[-1,1]:[-1,0,1]){
-    if(damage&&(r===0&&n===1||r===2&&n===-1))continue
-    const x=n*width*(r%2?.242:.301),lit=r<2&&(n===-1||n===0&&variant%2===1)
+  const {r,z,sashes}=f,{damage}=plan
+  const {lo,hi}=sashes[0],y=(lo+hi)/2,t=hi-lo
+  for(const pane of sashes){
+    const {x,lit}=pane
+    const burning=b.night?.burning?.has(pane)
     b.use(STONE).box(x,y,z+.049,1.51,t+.28,.129,cream)
     b.use(PLANK).box(x,y,z+.126,1.295,t+.106,.073,trim)
-    b.use(lit&&b.night?LIT_GLASS:GLASS).box(x,y,z+.169,1.127,t,.052,lit&&b.night?0xffc874:0x394956)
+    const glass=burning?0x632412:lit&&b.night?0xffc874:0x394956
+    b.use(burning||lit&&b.night?LIT_GLASS:GLASS).box(x,y,z+.169,1.127,t,.052,glass)
     if(lit)b.night?.add(b,'window',x,y,z+.21,0,1)
-    b.use(PLANK).box(x,y,z+.203,.06,t,.053,cream)
-    b.box(x,lo+t*.66,z+.204,1.15,.06,.059,cream)
+    b.use(PLANK).box(x,y,z+.203,.06,t,.053,burning?char:cream)
+    b.box(x,lo+t*.66,z+.204,1.15,.06,.059,burning?char:cream)
     if(high){
       b.use(STONE).box(x,lo-.12,z+.146,1.76,.145,.337,stone)
       if(!r)b.box(x,hi+.212,z+.131,1.8,.131,.266,cream)
@@ -264,16 +266,19 @@ function shopfront(b,plan,trim,high){
   }
 }
 
-export function europeBuilding(b,o,high=true,region='europe'){
+export function europeBuilding(b,o,high=true,region='europe',random){
   if(!europeanForm(o.k))return false
   const plan=o.plan?.family?o.plan:previewRoom(o)
   const colors=palette(plan,region),origin=b.location.clone(),turn=new Matrix4()
+  const worn=high&&region==='europe'&&!b.collision&&random
   for(const face of plan.faces){
     b.location.copy(origin).multiply(turn.makeRotationY(-Math.PI*.5*face.r))
     panel(b,plan,face,colors,high)
+    if(worn)facade(b.fine(),plan,face,colors,random)
   }
   b.location.copy(origin)
   if(plan.family==='shop'&&plan.damage!==2)shopfront(b,plan,colors.trim,high)
   roofline(b,plan,colors,high)
+  if(worn)timbers(b.fine(),plan,random)
   return true
 }

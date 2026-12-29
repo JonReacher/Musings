@@ -214,3 +214,89 @@ From `ridgeline/`, run `node tests/profile-battlefields.mjs --backend worker --s
 | Night, two squads, seed 0 | 16 | 9.77 | 5.46 | 102.41 | 0.67 | 137.61 | 8.01 |
 
 These are single runs of different workloads. The second includes a simulated partner, 173 fixtures and 19 fires. It averaged 392 projected particles and 336,444 submitted triangles. Rendering took 98.96 ms on average. A busy burning junction can still run slowly on a CPU. The timing test excludes network transport. The native WebRTC check covers actual control and state exchange separately.
+
+## European town and ember update
+
+This is a separate art and performance comparison after Milestone 7. The buildings, paving and vehicles have new detail. Window fires and wind-driven sparks change the night sky. Keep the original Milestone 5 to 6 test as the comparison with unchanged art.
+
+### Cost of the artwork
+
+The first pass (`daac68e`) increased the mean number of projected particles from 305 to 428 in Belfry Crossing and from 392 to 503 on Paper Trail at night. On a single logical CPU with the worker off, the night routes went from 20.22 to 18.76 FPS and 16.94 to 16.04 FPS respectively against `b5dcb6d`. Both day routes stayed within 1%. This identified smoke, halos and lighting as candidates for further measurement.
+
+The opening view at 1920 × 960 in Belfry Crossing had 478 projected sparks. Replaying the original particle list with one spark omitted at a time changed the finished RGB image in 225 cases, including 142 tapered trails and 83 short flecks. Removing all sparks together changed 15,234 pixels. The two types can overlap. Some sparks lie behind walls or over already bright flames. A projection count alone cannot tell an author how many sparks reach the screen.
+
+### Renderer check with the same artwork
+
+The follow-up (`727d616`) in `ridgeline/src/pixels.ts` and `fire-raster.js` reuses two horizontal smoke samples as screen rows advance, skips glow too weak to change a rounded channel on an opaque image, and mixes two light-field rows in parallel. The scalar path preserves the same rounding. `ridgeline/tests/pixels.test.js` exercises widths of 319 and 6,511 pixels, including a span too wide for the temporary storage. The heat, particle budgets, visibility, scene geometry and source textures used in this test stay the same.
+
+A separate SIMD replay fed each pass the same original 960 × 540 inputs in Node 24. The test restored the image before each call, alternated builds, warmed up twice, measured nine calls and took the median for each camera. The numbers below average those medians across 13 Belfry Crossing, four Cinder Lane and four Iron Junction views, including one with green night vision. Both sides used the earlier street layout in Cinder Lane. All 63 output buffers agreed byte for byte.
+
+| Pass | First pass, ms | Revised, ms |
+| --- | ---: | ---: |
+| Fire light | 9.018 | 8.221 |
+| Moonlight | 9.410 | 9.241 |
+| Particles | 12.105 | 10.177 |
+
+These are isolated pass times. In a new paired run through four complete routes, both builds agreed at all 100 frame and state checks over 2,400 frames. Belfry at night went from 17.59 to 18.18 FPS and Paper Trail at night from 15.65 to 15.90 FPS. Mean CPU costs on those routes fell by 1.97 and 0.97 ms per frame. Comparing the two runs to each other would confound host load with the changes. The paired runs do not load Cinder Lane.
+
+### Release comparison with the scenery worker
+
+The next comparison runs Milestone 7 (`b5dcb6d`) against the town update (`727d616`). Both use the Milestone 7 routes and inputs on the same pair of logical CPUs. The software renderer uses High · Fast at 960 × 540, 40 warm-up frames and 300 timed frames per build and route. Each build goes first on alternate 12-frame blocks. The second trial starts with the opposite build. The table reports the midpoint of the two trials for each metric.
+
+| Route | FPS | 1% low | p95 ms | CPU ms | Step ms | Projected particles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Timber Line | 23.09 → 20.74 | 7.39 → 6.30 | 73.68 → 80.22 | 63.82 → 66.48 | 0.240 → 0.352 | 0 → 0 |
+| Belfry by day | 24.83 → 26.01 | 8.33 → 9.83 | 63.50 → 55.42 | 59.30 → 57.97 | 0.367 → 0.383 | 0 → 0 |
+| Belfry at night | 14.25 → 14.06 | 5.66 → 6.45 | 106.24 → 104.11 | 95.57 → 99.58 | 0.395 → 0.419 | 305 → 428 |
+| Crossfire | 23.88 → 23.32 | 7.15 → 6.68 | 65.49 → 70.67 | 61.33 → 62.42 | 1.121 → 1.290 | 0 → 0 |
+| Paper Trail · day | 23.41 → 23.40 | 8.57 → 8.92 | 64.67 → 62.50 | 64.52 → 67.17 | 0.473 → 0.512 | 0 → 0 |
+| Paper Trail · night | 11.85 → 11.65 | 5.15 → 5.07 | 118.09 → 126.69 | 119.33 → 123.58 | 0.682 → 0.619 | 392 → 503 |
+
+The 12 trial pairs took 7,200 timed frames. All 300 checks matched actor, mission and camera state. Both unchanged scenes matched at all 100 image checks. The four urban routes changed at every image check, as expected from their new materials, lighting and particles. Both sides used the worker for 299 of 300 frames in every trial.
+
+The same routes through the burning town and junction carried 40% and 28% more particles respectively. Their worker frame rates fell by 1.3% and 1.7%. The 95th percentile improved in Belfry Crossing and worsened at Iron Junction. CPU time includes the browser, renderer and worker, so it can exceed elapsed time per frame. The simulation step is measured on the game thread. Small changes in timings on this host do not establish that a device will be faster or slower.
+
+### One logical CPU
+
+A second run pinned both browsers to one logical CPU in turn and disabled the scenery worker. With the same inputs, trial order, quality and resolution, all 300 state checks and all 100 non-urban image comparisons matched again.
+
+| Route | FPS | 1% low | p95 ms | CPU ms | Step ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Timber Line | 32.02 → 32.14 | 11.41 → 10.53 | 48.59 → 46.61 | 30.52 → 30.63 | 0.248 → 0.252 |
+| Belfry by day | 36.01 → 35.88 | 13.90 → 11.96 | 42.87 → 39.51 | 27.27 → 27.47 | 0.264 → 0.268 |
+| Belfry at night | 18.82 → 18.11 | 8.45 → 7.60 | 77.73 → 79.95 | 52.47 → 54.52 | 0.269 → 0.316 |
+| Crossfire | 31.41 → 30.83 | 9.67 → 9.32 | 47.94 → 53.99 | 31.40 → 31.52 | 0.760 → 0.793 |
+| Paper Trail · day | 26.65 → 26.09 | 8.29 → 7.62 | 62.79 → 58.52 | 36.68 → 38.32 | 0.412 → 0.413 |
+| Paper Trail · night | 16.02 → 15.22 | 5.91 → 5.49 | 88.48 → 94.52 | 61.98 → 65.42 | 0.554 → 0.526 |
+
+The two nights used 2.05 and 3.44 ms more CPU time per frame. Both daylight town routes stayed within 2.1% of the original average frame rate. All six 1% low rates fell. Each of those measurements uses the three longest frames in the trial.
+
+Timber Line was 10.2% slower in the worker comparison and 0.4% faster in this run. CPU time rose by 4.2% and 0.4% respectively. On this host the worker test used two virtual CPUs that lost 49–55% and 5–14% of their time to the hypervisor. The single-CPU test lost 9–23%. The `balance` method in `ridgeline/src/background.js` moves the boundary between the worker and the main thread every ten samples. This can affect how many scenery batches cross that boundary, so submission counts can differ even when the frame and simulation are identical.
+
+A repeat on Timber Line compared Milestone 7 to itself four times and Milestone 7 to the update four times, with both workers active. The controls ranged from −11.5% to +11.8% in FPS, with a median of −1.2%. The four update comparisons ranged from +0.2% to +13.2%, with a median gain of 1.4%. All 200 frame and state samples matched over 4,800 timed frames. The worker slowdown in the first table did not reproduce consistently. Retest on the target machine before changing the forest renderer.
+
+### Combined effect since Milestone 5
+
+These are two direct trials on the four original routes from `ce92591` to `727d616`. They include the gameplay, performance and art changes together. The inputs, field layouts and output dimensions match. Use the [Milestone 6 results](#results) to isolate the optimizations with unchanged art.
+
+| Route | FPS | 1% low | p95 ms | CPU ms | Step ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Timber Line | 19.03 → 23.02 | 6.93 → 7.82 | 74.79 → 65.79 | 79.30 → 65.23 | 0.578 → 0.333 |
+| Belfry by day | 20.95 → 21.25 | 4.38 → 7.20 | 71.05 → 69.34 | 71.93 → 69.12 | 1.498 → 0.409 |
+| Belfry at night | 10.16 → 13.79 | 3.45 → 5.53 | 145.79 → 100.50 | 123.02 → 101.43 | 1.207 → 0.432 |
+| Crossfire | 17.48 → 23.02 | 3.58 → 6.59 | 81.69 → 65.65 | 82.40 → 64.25 | 2.490 → 1.257 |
+
+The burning route still uses 124 lights and 16 local fires. It averaged 428 projected particles on the updated build, up from 305. Average FPS improved by 35.7% and the 95th-percentile frame took 45.3 ms less. The forest and battle gained 21.0% and 31.7%. The 1.4% daylight change is small compared with the variability of these runs.
+
+Across 4,800 timed frames the builds agreed on all 200 sampled states. All 100 forest and battle image checks matched. The 100 town images changed. An additional nighttime trial ran the updated build locally without the worker, while the earlier build used its worker for 299 frames. Its states matched, but the different backends rule out a worker comparison. The table uses a fresh pair with both workers active.
+
+### Paper Trail after the town update
+
+The two standard Iron Junction profiles reached stage two and 80 m visibility by frame 240. Run them with the command under [Two deployments on Iron Junction](#two-deployments-on-iron-junction). One earlier attempt stopped at the worker participation check. The repeat completed with the worker on 299 of 300 frames per route.
+
+| Deployment | FPS | 1% low FPS | p95 ms | Simulation ms | First draw s | Mean triangles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Day, solo, seed 42 | 20.91 | 8.28 | 72.47 | 0.47 | 6.22 | 400,915 |
+| Night, two squads, seed 0 | 12.78 | 5.90 | 98.29 | 0.77 | 4.33 | 376,436 |
+
+The night run used 173 lights and 19 fires. These are single runs with different starts, views and unit counts. The timing excludes network transport. For a before-and-after comparison, use the paired routes above.
