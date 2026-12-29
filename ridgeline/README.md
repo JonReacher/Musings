@@ -225,6 +225,8 @@ In Studio, try **Open → Lantern Pass** for a night rescue or **Open → Relay 
 
 Try **Open → Pine Hollow** in Studio for a forest rescue. Choose an asset and use **Paint** or **Erase** in the right panel to brush just that type. **Populate** previews a seeded mix. Both editors now accept scenery beyond the old 640-object limit. **Warn at** in Studio sets a personal reminder. Larger local files prompt before opening. For co-op, use matching releases and check the transfer warning in Studio.
 
+In Studio, click **Performance** beside the asset count to find crowded areas, inspect exact overlaps and check the 3D view's draw and particle counts. The [battlefield tests](../ghost-studio/docs/PERFORMANCE.md) cover forest, town, burning night and active two-squad combat. These optimizations apply automatically at the selected graphics settings.
+
 Both editors fit objects to the ground automatically. Closed buildings use stone foundations, walkable buildings level the terrain around their entrances, and vehicles settle on their wheels. Moving or deleting a building restores the underlying paint. Select an object to check for a **Steep site** warning and inspect the result in Playtest.
 
 ## Graphics

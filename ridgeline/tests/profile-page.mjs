@@ -127,7 +127,7 @@ function state(){
   return {frame,time:sim.time,status:sim.status,stats:{...sim.stats},camera:[p.x,p.y,p.z,...view.camera.rotation.toArray()],
     actors:sim.units.map(u=>[u.x,u.z,u.yaw,u.hp,u.alert,u.mode,u.ammo,u.dead]),rounds:sim.rounds.length}
 }
-function capture(){
+function capture(picture){
   const {width,height}=view.canvas
   let bytes
   if(gl){
@@ -142,7 +142,22 @@ function capture(){
   const pixels=new Uint32Array(bytes.buffer,bytes.byteOffset,bytes.length/4)
   let a=0x811c9dc5,b=0
   for(const c of pixels){a=Math.imul(a^c,16777619);b=Math.imul(b,31)+c|0}
-  return {...state(),rgba:[a>>>0,b>>>0]}
+  const sample={...state(),rgba:[a>>>0,b>>>0]}
+  if(picture){
+    // Optional evidence from the same buffer as the checksums. WebGL
+    // returns the bottom row first. Keep release UI outside the capture.
+    const canvas=document.createElement('canvas')
+    canvas.width=width;canvas.height=height
+    const ctx=canvas.getContext('2d')
+    const image=ctx.createImageData(width,height)
+    for(let y=0;y<height;y++){
+      const start=4*width*(gl?height-1-y:y)
+      image.data.set(bytes.subarray(start,start+4*width),y*4*width)
+    }
+    ctx.putImageData(image,0,0)
+    sample.image=canvas.toDataURL('image/png').split(',')[1]
+  }
+  return sample
 }
 function finish(){
   if(gl&&gl.getError()!==gl.NO_ERROR)throw Error('WebGL error')

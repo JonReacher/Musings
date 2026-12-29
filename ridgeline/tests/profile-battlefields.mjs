@@ -18,7 +18,7 @@ const flag={type:'boolean',default:false}
 const {values:opt}=parseArgs({options:{
   backend:text('worker'),scenes:text(cases.join(',')),file:text(path('fixture.html')),
   width:text('960'),height:text('540'),frames:text('300'),warmup:text('40'),repeat:text('1'),
-  out:text('reports/fields'),compare:text(''),diagnose:flag,swiftshader:flag
+  out:text('reports/fields'),compare:text(''),pictures:text(''),diagnose:flag,swiftshader:flag
 }})
 const backends=opt.backend.split(','),scenes=opt.scenes.split(',')
 const numbers=['width','height','frames','warmup','repeat']
@@ -29,6 +29,11 @@ for(const k of numbers){
 if(opt.frames<12||opt.width*opt.height>1920*1080)throw Error('Use 12 or more frames at up to 1080p')
 if(!backends.every(k=>['worker','cpu','js','gpu'].includes(k)))throw Error('Use worker, cpu, js or gpu')
 if(!scenes.every(k=>cases.includes(k)))throw Error('Use '+cases.join(', '))
+const pictures=new Set(opt.pictures?opt.pictures.split(',').map(Number):[])
+for(const k of pictures){
+  if(!Number.isInteger(k)||k<1||k>opt.frames||k%12&&k!==opt.frames)
+    throw Error('Pictures must name one-based multiples of 12 or the last frame')
+}
 const digest=src=>createHash('sha256').update(src).digest('hex')
 const file=resolve(opt.file)
 const fixture=readFileSync(file)
@@ -143,10 +148,15 @@ async function measure(browser,scene,backend,name){
   const captures=[]
   for(let i=0;i<frames;i+=12){
     const n=Math.min(frames-i,12)
-    captures.push(await page.evaluate(async({i,n})=>{
+    const capture=await page.evaluate(async({i,n,picture})=>{
       await routeTest.run(i,n,true)
-      return routeTest.capture()
-    },{i,n}))
+      return routeTest.capture(picture)
+    },{i,n,picture:pictures.has(i+n)})
+    if(capture.image){
+      writeFileSync(join(root,name+'-frame-'+(i+n)+'.png'),Buffer.from(capture.image,'base64'))
+      delete capture.image
+    }
+    captures.push(capture)
   }
   const after=await resources(cdp,browserCdp)
   const profile=stop?await stop():null

@@ -30,10 +30,11 @@
 - [Belfry Crossing](../examples/belfry-crossing.json) uses a single daylight layout with a burning night state. All five building families support three damage states. The library has 64 scenery types, including the original 27.
 - Packs, 15 population recipes, reversible craters and firing steps, road surfaces, regional ambience, fire and distant scenery work with the existing editor. [Nine editable examples](../DEVELOPMENT_HANDOFF.md) cover town, rural, forest, alpine, winter, desert, industrial, tropical and coastal play.
 
-## Milestone 6 — High-density performance · Next
+## Milestone 6 — High-density performance · Complete
 
-Benchmark forest, town, burning night and active battles before changing code. Optimize measured costs while keeping the same visible detail and gameplay. Give authors practical performance guidance. See the [session prompt](NEXT_SESSION_PROMPT.md).
+- [Four fixed routes](PERFORMANCE.md) cover dense forest, town, burning night and large two-squad combat. Measured work informed changes to scenery construction, lighting, terrain sampling, visibility, sight and navigation.
+- **Performance** in Studio compares local cost, locates duplicates and reads frame counters. Ordinary export preserves the map and all detail. The matching Commander uses the optimized paths automatically.
 
-## Milestone 7 — Dynamic missions
+## Milestone 7 — Dynamic missions · Next
 
-Support multiple scenarios per map, constrained seeds, objective progression, paced reinforcements and cooperative play. Verify three distinct missions on one map and replay varied encounters.
+Support multiple scenarios per map, constrained seeds, objective progression, paced reinforcements and cooperative play. Verify three distinct missions on one map and replay varied encounters. See the [session prompt](NEXT_SESSION_PROMPT.md).
