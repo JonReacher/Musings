@@ -1,17 +1,24 @@
 import {Editor as MissionEditor} from '../../ridgeline/src/editor.js'
 import {editableMap,editorJSON,gridName,MapEdits,move,objectAt,uniqueName} from '../../ridgeline/src/editor-state.js'
 import {actors,fieldTypes,pos,singles} from '../../ridgeline/src/world.js'
-import {transferLimit} from '../../ridgeline/src/network.js'
+import {isFoundation} from '../../ridgeline/src/foundations.js'
 import {depotMap,practiceMap} from '../../ridgeline/src/practice.js'
 import demo from '../examples/switchback.json'
 import hillside from '../examples/hillside-check.json'
 import rimrock from '../examples/rimrock-pass.json'
+import hollow from '../examples/pine-hollow.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
-import {fileLimit,protectedLibrary,readMission} from './files.js'
+import {protectedLibrary,readMission,sharingNotice} from './files.js'
 import {Perspective} from './perspective.js'
 import {thumbnail} from './thumbnails.js'
 import {ASSET_QUALITY} from '../../ridgeline/src/asset-quality.js'
-import {duplicate,normalize,toolKeywords} from './editing.js'
+import {assetGroups,duplicate,normalize,toolKeywords} from './editing.js'
+import {assetStroke} from './asset-brush.js'
+import {brushControls,brushGuides,warningControl,updateCount} from './asset-controls.js'
+import {extendable,extendSpan} from './sites.js'
+import {siteGuides,siteInfo} from './site-guides.js'
+import {populationBatch,removePopulation} from './population.js'
+import {PopulationPanel,populateButton} from './population-panel.js'
 import {sculptBrush} from './terrain.js'
 import {applyTerrain,terrainButton,terrainDialog,terrainInspector} from './terrain-panel.js'
 
@@ -41,13 +48,8 @@ export class Editor extends MissionEditor{
   }
   refresh(rebuild){
     super.refresh(rebuild)
-    if(this.map.version!==2)return
-    // Files include the author's metadata. The co-op manifest only
-    // carries the validated runtime data, measured in UTF-16 code units.
-    const bytes=new Blob([editorJSON(this.map)]).size
-    if(bytes<=transferLimit(this.map))return
-    const warning=bytes>fileLimit?'Over 512 KiB. Reduce manual edits or file data to export.':
-      JSON.stringify(this.map).length>transferLimit(this.map)?'Too large for co-op. Reduce terrain edits to share online.':''
+    updateCount(this)
+    const warning=sharingNotice(this.map)
     if(warning)$('#ed-check').insertAdjacentHTML('beforeend','<small class="orange" role="status">'+warning+'</small>')
   }
   snapshot(){
@@ -91,19 +93,15 @@ export class Editor extends MissionEditor{
     this.updating=mode==='ask'?revision:null
     super.save(mode)
   }
-  async import(input){
-    const file=input.files?.[0]
-    if(!file)return
-    input.value=''
+  async readFile(file,input,confirmedLarge=false){
     const before=this.map
     try{
-      if(file.size>fileLimit)throw Error('Ghost Commander imports missions up to 512 KiB.')
       const data=await file.arrayBuffer()
       if(!input.isConnected||this.map!==before)return
       let text,normalized=false
       try{text=new TextDecoder('utf-8',{fatal:true}).decode(data)}
       catch{throw Error('Save this mission as UTF-8 JSON before importing it.')}
-      const map=readMission(text,{onNormalize:()=>{normalized=true}})
+      const map=readMission(text,{confirmedLarge,onNormalize:()=>{normalized=true}})
       if(normalized){
         this.pendingImport=map
         this.dialog('Open a compatible copy?',`
@@ -118,6 +116,12 @@ export class Editor extends MissionEditor{
     toast(!this.status.ok?this.status.message:custom?'Imported. Extra fields stay in the file. Only supported mission features run in play.':'Imported. Save to add this map to your missions.',4500)
   }
   reset(){
+    this.population?.close()
+    this.lastPopulation=null
+    this.brushMode='place'
+    this.brushRadius??=8
+    this.brushSpacing??=4
+    this.brushPreview=null
     super.reset()
     this.savedPose=null
     this.strokeFocus=null
@@ -126,6 +130,7 @@ export class Editor extends MissionEditor{
   }
   show(){
     super.show()
+    warningControl(this)
     this.libraryTools()
     button('new').insertAdjacentHTML('beforebegin',iconBtn('key','ed-help','Controls and play guide (?)'))
     $('.ed-map-tools .row').insertAdjacentHTML('afterend',`
@@ -162,7 +167,8 @@ export class Editor extends MissionEditor{
         this.canvas=view.canvas
         this.bindView(view)
         const point=this.selectedPoint()
-        if(point&&!this.restore3D)view.framePoint(point)
+        if(this.population)this.population.frame()
+        else if(point&&!this.restore3D)view.framePoint(point)
         else if(this.chart.wide&&!this.restore3D&&this.strokeFocus){
           view.pose.x=view.within(this.strokeFocus.x)
           view.pose.z=view.within(this.strokeFocus.z)
@@ -171,6 +177,7 @@ export class Editor extends MissionEditor{
         view.update()
       }catch(e){this.fallback(e);return}
     }else this.releaseView()
+    this.population?.updateArea()
     button('fit').title=on?'Reset 3D view (0)':'Fit map (0)'
     button('map').setAttribute('aria-pressed',String(!on))
     button('3d').setAttribute('aria-pressed',String(on))
@@ -211,6 +218,7 @@ export class Editor extends MissionEditor{
         canvas.classList.add('ed-panning')
       }
       if(e.button===2||e.button===1){camera(e.button===2&&!e.shiftKey);return}
+      if(this.population){camera(false);return}
       const p=view.pointer(e,this.tool==='select'||this.tool==='erase')
       if(this.tool==='select'&&!p?.picked){
         camera(false)
@@ -221,9 +229,12 @@ export class Editor extends MissionEditor{
     canvas.onpointermove=e=>{
       if(!e.isPrimary)return
       if(this.drag?.type==='camera'){view.navigate(this.drag,e);return}
-      const p=view.pointer(e,!this.drag&&(this.tool==='select'||this.tool==='erase'))
+      const p=view.pointer(e,!this.population&&!this.drag&&(this.tool==='select'||this.tool==='erase'))
       if(p)this.follow(p)
-      else this.cursor=null
+      else{
+        this.cursor=null
+        if(this.drag?.type==='asset')this.drag.interrupted=true
+      }
       canvas.dataset.hover=p?.picked&&this.tool==='select'?'move':''
       view.request()
     }
@@ -233,7 +244,7 @@ export class Editor extends MissionEditor{
       if(this.drag?.type==='camera'){
         const {moved}=this.drag
         this.drag=null;canvas.classList.remove('ed-panning')
-        if(!moved)this.choose('select')
+        if(!moved&&!this.population)this.choose('select')
         view.update()
         return
       }
@@ -254,15 +265,78 @@ export class Editor extends MissionEditor{
   }
   abortDrag(){
     if(this.drag?.type==='camera')this.view.update()
+    if(this.drag?.type==='area')this.population.updateArea()
+    if(this.drag?.type==='asset')this.cursor=null
     super.abortDrag()
+  }
+  back(){
+    if(this.population&&!this.drag){this.population.close();return}
+    super.back()
+  }
+  choose(k,sel=null){
+    if(this.assetBrush)this.hadPad=null
+    this.brushMode='place'
+    this.brushPreview=null
+    super.choose(k,sel)
+  }
+  get assetBrush(){return this.brushMode!=='place'&&!!fieldTypes[this.tool]?.[3]}
+  brushAt(p){
+    const {map,tool:kind,brushMode:mode,brushRadius:radius,brushSpacing:spacing,rotation,scale,snap}=this
+    const key=[kind,mode,radius,spacing,rotation,scale,snap,p.x,p.z].join('/')
+    if(this.brushPreview?.key!==key||this.brushPreview.map!==map){
+      this.brushPreview={map,key,stroke:assetStroke(map,{kind,mode,radius,spacing,rotation,scale,snap},p)}
+    }
+    return this.brushPreview.stroke
+  }
+  begin(p){
+    if(this.population)return this.population.begin(p)
+    if(this.assetBrush){
+      this.cursor=p
+      this.drag=this.brushAt(this.snapPoint(p))
+      this.brushPreview=null
+      this.draw()
+      return
+    }
+    super.begin(p)
+  }
+  follow(p){
+    if(this.drag?.type==='area'){this.cursor=p;this.population.follow(p);return}
+    if(this.drag?.type==='asset'){
+      this.cursor=p
+      this.drag.stroke(this.snapPoint(p),this.drag.interrupted)
+      this.drag.interrupted=false
+      return
+    }
+    super.follow(p)
+  }
+  groundInfo(o){
+    super.groundInfo(o)
+    this.site=siteInfo($('#ed-site'),this.map,o,this.sel?.index)
   }
   draw(pointerOnly=false){
     if(this.view){this.view.request();return}
+    // The inherited chart skips a cursor-only repaint in Select. Its
+    // transform already includes the large-map viewport when it does draw.
+    const skip=pointerOnly&&!this.hadCursor&&!this.viewDirty&&this.tool==='select'&&!this.drag?.moved&&!this.app.pad
+    if(this.assetBrush||this.population&&this.drag?.type==='area')pointerOnly=false
     super.draw(pointerOnly)
+    if(skip&&pointerOnly)return
+    if(this.assetBrush)brushGuides(this)
+    else if(this.population)this.population.draw()
+    else siteGuides(this)
   }
   at(p){return this.view?p.picked:super.at(p)}
   startBrush(code,r,p){return sculptBrush(this.map,code,r,p,this.gradeStep)}
   finish(){
+    if(this.drag?.type==='area')return this.population.finish()
+    if(this.drag?.type==='asset'){
+      const stroke=this.drag
+      this.drag=null
+      if(stroke.points.length&&this.change(m=>stroke.apply(m,this.status.ok))){
+        if(!this.view)this.strokeFocus=this.cursor
+      }else this.draw()
+      return
+    }
     // On large maps the last grade can be a kilometre from the camera.
     // Move the focus only after committing a stroke. Keep orbit and zoom.
     const focus=this.drag?.cells&&this.cursor&&this.snapPoint(this.cursor)
@@ -290,20 +364,41 @@ export class Editor extends MissionEditor{
     else this.view.reveal(p)
   }
   hints(){
+    if(this.assetBrush&&!this.app.pad){
+      const action=this.brushMode==='erase'?'Paint':'Erase'
+      $('#ed-hints').innerHTML=[['V','Select'],['X',action+' this type'],['[ ]','Radius'],['Wheel','Zoom'],['Esc','Cancel stroke'],['Ctrl + Z','Undo']]
+        .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
+      this.hadPad=false
+      return
+    }
+    if(this.population){
+      const pan=this.view?'Orbit':'Pan'
+      $('#ed-hints').innerHTML=[['2','Map'],['3','3D'],['F','Frame area'],['Wheel','Zoom'],['Right drag',pan],['Esc','Cancel']]
+        .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
+      return
+    }
     if(!this.view||this.app.pad){super.hints();return}
     if(this.hadPad===false)return
     this.hadPad=false
     $('#ed-hints').innerHTML=[['V','Select'],['Right drag','Orbit'],['WASD','Pan'],['Wheel','Zoom'],['F','Frame'],['R','Rotate'],['[ ]','Resize']]
       .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
   }
-  pad(...args){
+  pad(axes,b,press,off,dt){
+    if(this.population){
+      if(this.app.pad&&press(1))this.population.close()
+      return true
+    }
     if(this.app.pad&&this.view)this.switchView(false)
-    return super.pad(...args)
+    return super.pad(axes,b,press,off,dt)
   }
   libraryTools(){
-    const panel=$('.ed-palette'),sections=$$('.ed-palette section')
+    const panel=$('.ed-palette')
+    const single=panel.querySelector('[data-kind=erase]')
+    single.querySelector('span').textContent='Erase one'
+    single.title='Remove one prop, enemy or trail. For a specific type, pick an asset and choose Erase in its inspector.'
     panel.insertAdjacentHTML('beforeend',`
       ${terrainButton()}
+      ${populateButton()}
       <label class="ed-quality">Asset quality
         <select id="ed-quality" data-opt="assetQuality" title="Models and materials in the library, 3D view and playtest">
           ${Object.entries(ASSET_QUALITY).map(([v,label])=>`<option value="${v}" ${this.app.settings.assetQuality===v?'selected':''}>${label}</option>`).join('')}
@@ -319,13 +414,21 @@ export class Editor extends MissionEditor{
       <div class="ed-library"></div>
       <p id="ed-empty" role="status" hidden>No matches. Try a name or category.</p>`)
     const list=$('.ed-library'),search=$('#ed-search')
+    $('[data-filter=Paint]').title='Paint terrain. To paint scenery, choose an asset first.'
     terrainInspector(this)
     const brushes=panel.querySelector('[data-kind=hill]').parentNode
     for(const k of ['basin','cliff','canyon','flat','smooth','raise','lower','unpaint'])
       brushes.append(brushes.querySelector('[data-kind='+k+']'))
-    const vehicles=panel.querySelector('[data-kind=truck]').closest('section')
-    vehicles.querySelector('.ed-tools').append(panel.querySelector('[data-kind=crate]'))
-    vehicles.querySelector('.cap').textContent='Vehicles & cargo'
+    // Reuse the original buttons and action handlers, grouping the two
+    // scenery kits by purpose. Keep source kit and kind searchable.
+    for(const [title,kinds] of assetGroups){
+      const group=document.createElement('section')
+      group.innerHTML=`<div class="cap">${title}</div><div class="ed-tools"></div>`
+      for(const k of kinds)group.lastElementChild.append(panel.querySelector('[data-kind='+k+']'))
+      list.append(group)
+    }
+    for(const group of $$('.ed-palette>section'))if(!group.querySelector('button'))group.remove()
+    const sections=$$('.ed-palette section')
     const previews=[]
     for(const group of sections){
       const title=group.querySelector('.cap').firstChild.textContent
@@ -336,7 +439,11 @@ export class Editor extends MissionEditor{
         b.dataset.keywords=toolKeywords(k,b.textContent,title)
         if(group.dataset.group==='Paint')b.dataset.keywords+=' '+normalize(b.title)
         if(group.dataset.group==='Paint')b.dataset.tip=b.title
-        if(fieldTypes[k]?.[3])previews.push(b)
+        if(fieldTypes[k]?.[3]){
+          const [name,w,d]=fieldTypes[k]
+          b.title=`${name} · ${w} × ${d} m${isFoundation(k)?' · Walk-in':''}\n${b.title}`
+          previews.push(b)
+        }
       }
     }
     // The first search result, Tab order and visible order should agree.
@@ -387,11 +494,17 @@ export class Editor extends MissionEditor{
     $('.ed-library').scrollTop=0
   }
   inspect(){
+    if(this.population){
+      this.canvas.dataset.mode='populate'
+      this.hints()
+      return
+    }
     // Keep both position fields mounted during a change so Tab, clicking
     // another property and drag selection all complete normally.
     if(this.typing){
       button('undo').disabled=!this.state.past.length
       this.readPosition()
+      this.batchButton()
       return
     }
     super.inspect()
@@ -419,6 +532,11 @@ export class Editor extends MissionEditor{
       const title=panel.querySelector('h2')
       title.classList.add('ed-asset-name')
       title.querySelector('svg').replaceWith(thumbnail(this.kind,o?.r??this.rotation,this.app.settings.assetQuality))
+      $('#ed-grounding').insertAdjacentHTML('afterend','<div id="ed-site" hidden></div>')
+      if(isFoundation(this.kind))panel.querySelector('p').textContent='Arrows show door approaches. Check red obstructions and amber slopes.'
+      if(!o&&this.kind==='bush')panel.querySelector('.ed-controls').insertAdjacentHTML('beforeend',
+        btn('Low ground cover · 55%','ed-low-cover','brush','slim wide'))
+      if(!o)brushControls(this,panel)
     }
     if(o){
       const bound=this.chart.bound+(sel.line!=null?16:-1)
@@ -442,7 +560,19 @@ export class Editor extends MissionEditor{
       copy.title='Use this type, size and rotation for more placements'
       copy.querySelector('span').textContent='Stamp'
       copy.parentNode.insertAdjacentHTML('beforebegin',btn('Duplicate','ed-duplicate','copy','slim wide','title="Duplicate selection (Ctrl + D)"'))
+      if(extendable(o.k)){
+        const [a,b]=o.r%2?['North','South']:['West','East']
+        panel.querySelector('.ed-controls').insertAdjacentHTML('beforeend',`<div class="ed-extend"><span>Extend</span>
+          ${btn(a,'ed-span-minus','','slim')+btn(b,'ed-span-plus','','slim')}</div>`)
+      }
+      this.batchButton()
     }
+  }
+  batchButton(){
+    button('pop-remove')?.remove()
+    const batch=populationBatch(this.map,this.sel?.index)
+    if(batch)$('#ed-props .ed-controls').insertAdjacentHTML('beforeend',
+      btn('Remove batch · '+batch.indices.length,'ed-pop-remove','bin','slim wide danger'))
   }
   numberField(field,read,update){
     field.onchange=()=>{
@@ -486,17 +616,21 @@ export class Editor extends MissionEditor{
       <div class="ed-help">
         <p>Choose a tool and click the ground to place it. Use <kbd>V</kbd> to select, drag to move, or type an exact X and Z. Press <kbd>Esc</kbd> to cancel. Each drag is one undo step.</p>
         <dl>
-          <dt>Map · 2</dt><dd>Scroll to zoom. Right-drag to pan. Painting tools switch here.</dd>
+          <dt>Map · 2</dt><dd>Scroll to zoom. Right-drag to pan. Terrain brushes switch here.</dd>
           <dt>3D · 3</dt><dd>Right-drag to orbit. Middle-drag or use WASD to pan. Click the small map to jump. H toggles guides.</dd>
           <dt>F · 0</dt><dd>Frame selection · reset view</dd>
           <dt>R · [ ]</dt><dd>Rotate · resize</dd>
-          <dt>/ · X</dt><dd>Search tools · erase</dd>
+          <dt>/ · X</dt><dd>Search tools · erase one object</dd>
           <dt>Ctrl + D</dt><dd>Duplicate selection</dd>
           <dt>Ctrl + Z</dt><dd>Undo · add Shift to redo</dd>
           <dt>Ctrl + S</dt><dd>Save to this browser</dd>
         </dl>
+        <p><b>Asset brush</b> works in both views. Pick an asset and choose Paint or Erase in its inspector. Use <kbd>X</kbd> to swap modes and <kbd>[ ]</kbd> to change radius. Green dots preview additions and red crosses mark matching centres. Erase affects all scales of that type. Release to commit or press Esc to discard the stroke.</p>
+        <p><b>Warn at</b> below the view sets a personal asset count warning. Use 0 to turn it off. It never stops placement. Large maps take longer to draw.</p>
         <p><b>Terrain</b> sets the field size, base, seed and relief. In Paint, draw a Cliff or Canyon, then use Smooth to soften the ground or Flat to level a site at the starting height. Teal shows manual grades. Unpaint restores the base.</p>
-        <p><b>Try a mission</b> with Open → Rimrock Pass for the 2 km canyon or Switchback for the alpine rescue. Choose Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
+        <p><b>Populate</b> previews a biome in a circle or across the whole field. Click the map to move the circle or drag out its radius. Check the result in 3D before Apply. Undo the batch or select an unchanged plant and choose Remove batch. Edited plants stay.</p>
+        <p><b>Walk-in buildings</b> show five-metre door approaches. Red marks overlaps or blocked entrances. Amber marks slopes over 25°. Select a fence, wall or roadblock and use Extend to add a matching span.</p>
+        <p><b>Try a mission</b> with Open → Pine Hollow for the forest rescue, Rimrock Pass for the 2 km canyon or Switchback for the alpine rescue. Choose Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
         <p><b>Play in Ghost Commander</b> with Save, then reload Commander on the same site and choose Solo mission. For a different device, Export here, then use Mission editor → Import → Save in Commander.</p>
       </div>`)
   }
@@ -513,8 +647,8 @@ export class Editor extends MissionEditor{
       }
     }
     const original=this.app.original
-    this.templates=[rimrock,demo,hillside,practiceMap(original),depotMap(original)]
-    const descriptions=['Terrain demo · 2 km canyon, camp and hill town','Studio demo · Rescue below the radio tower','Grounding demo · Foundations and wheels on a slope','Practice · A short approach through the pines','Practice · A depot with two vehicles']
+    this.templates=[hollow,rimrock,demo,hillside,practiceMap(original),depotMap(original)]
+    const descriptions=['Population demo · Forest trail and tent rescue','Terrain demo · 2 km canyon, camp and hill town','Studio demo · Rescue below the radio tower','Grounding demo · Foundations and wheels on a slope','Practice · A short approach through the pines','Practice · A depot with two vehicles']
     const rows=this.templates.map((m,i)=>`<div class="ed-save-row">
       <button class="ed-load" data-do="ed-template" data-template="${i}">
         ${ico('copy')}<span class="grow"><b>${esc(m.name)}</b>
@@ -523,8 +657,44 @@ export class Editor extends MissionEditor{
     $('.ed-saves').insertAdjacentHTML('beforeend',rows)
   }
   action(id,b){
+    if(this.population){
+      if(id.startsWith('ed-pop-'))return this.population.action(id)
+      if(!['ed-map','ed-3d','ed-guides','ed-north','ed-in','ed-out','ed-fit','ed-snap'].includes(id))return
+    }
     switch(id){
       case 'ed-help':this.help();break
+      case 'ed-asset-place':case 'ed-asset-paint':case 'ed-asset-erase':
+        if(this.drag||!fieldTypes[this.tool]?.[3])break
+        this.brushMode=id.slice('ed-asset-'.length)
+        this.hadPad=null;this.brushPreview=null
+        this.inspect();this.draw();focusCanvas()
+        break
+      case 'ed-populate':
+        if(this.draft||this.drag){toast('Finish the current edit before populating the map.');break}
+        new PopulationPanel(this)
+        break
+      case 'ed-pop-remove':{
+        const batch=populationBatch(this.map,this.sel?.index)
+        if(!batch)return
+        this.dialog('Remove '+batch.name+' batch?',`
+          <p>Remove ${batch.indices.length} unchanged objects from this batch? Other batches, moved or resized plants and hand-placed scenery stay in place.</p>
+          <div class="row wrap">${btn('Cancel','ed-close')+btn('Remove batch','ed-pop-confirm','bin','danger')}</div>`)
+        break
+      }
+      case 'ed-pop-confirm':
+        this.close()
+        this.change(m=>removePopulation(m,this.sel.index))
+        break
+      case 'ed-low-cover':
+        this.scale=.55;this.inspect();this.draw();focusCanvas()
+        break
+      case 'ed-span-minus':case 'ed-span-plus':
+        if(this.change(m=>extendSpan(m,this.sel.index,id==='ed-span-minus'?-1:1))){
+          this.choose('select',{index:this.map.items.length-1})
+          if(this.view)this.view.reveal(this.selectedPoint())
+          else if(this.zoom>1)this.locate(this.selectedPoint())
+        }
+        break
       case 'ed-terrain':terrainDialog(this);break
       case 'ed-generate':applyTerrain(this);break
       case 'ed-reroll':{
@@ -598,8 +768,29 @@ export class Editor extends MissionEditor{
   key(e){
     if(this.modal)return super.key(e)
     const ctrl=e.ctrlKey||e.metaKey
+    if(this.population){
+      if(!ctrl&&e.code==='KeyF'){e.preventDefault();this.population.frame();return true}
+      const viewKeys=['Digit2','Digit3','Equal','Minus','Digit0','NumpadAdd','NumpadSubtract','KeyW','KeyA','KeyS','KeyD','KeyH']
+      if(ctrl||!viewKeys.includes(e.code)){
+        if(ctrl&&['KeyZ','KeyY','KeyS','KeyD'].includes(e.code))e.preventDefault()
+        return true
+      }
+    }
     if(!ctrl){
       const view=this.view
+      if(this.assetBrush&&['KeyX','BracketLeft','BracketRight'].includes(e.code)){
+        e.preventDefault()
+        if(this.drag)return true
+        if(e.code==='KeyX'){
+          if(!e.repeat)this.action(this.brushMode==='erase'?'ed-asset-paint':'ed-asset-erase')
+        }else{
+          const radius=$('#ed-asset-radius')
+          if(e.code==='BracketRight')radius.stepUp()
+          else radius.stepDown()
+          radius.dispatchEvent(new Event('input'))
+        }
+        return true
+      }
       if(e.code==='Digit2'||e.code==='Digit3'){
         e.preventDefault()
         if(!e.repeat&&!this.drag)this.switchView(e.code==='Digit3')

@@ -43,7 +43,7 @@ function backgroundThread(){
     kernel.tint(haze)
     kernel.rows(0,rows)
     for(let i=0;i<commands.length;i+=6){
-      kernel.batch(commands[i],0,commands[i+1],commands[i+2],commands[i+3],arena,.09,sky[1],commands[i+4],commands[i+5])
+      kernel.batch(commands[i],0,commands[i+1],commands[i+2],commands[i+3],arena,.09,sky[1],commands[i+4],commands[i+5],0)
     }
     kernel.backdrop(...sky)
     const n=rows*w
@@ -106,7 +106,6 @@ export class Background {
   submit(r,view,rows){
     if(this.resolve)return
     const updates=[],commands=[],transfer=[]
-    const mem=r.fast.memory.buffer
     // Only scenery is copied. Use the space reserved for character maps
     // on the main thread, then pack overflow after this worker's buffers.
     // Rebase the cached offsets when the adaptive framebuffer grows.
@@ -122,16 +121,27 @@ export class Background {
     const matrix=view.camera.matrixWorldInverse.elements,k=(r.h*.5-rows)/r.f
     const x=matrix[1]+k*matrix[2],y=matrix[5]+k*matrix[6]
     const z=matrix[9]+k*matrix[10],planeW=matrix[13]+k*matrix[14]
-    // New meshes are drawn in full on their first local upload.
     r.backgroundMeshes(view.env,(obj,mode,index)=>{
-      const g=obj.geometry,d=r.cache.get(g),length=Math.min(index.count,g.drawRange.count)
+      const g=obj.geometry,length=Math.min(index.count,g.drawRange.count)
       obj.userData.workerOnly=false
       if(!length)return
+      let d=r.cache.get(g)
+      // A freshly exposed strip of trim can be coplanar with its wall.
+      // Stage new High batches before dispatch so both halves resolve
+      // equal depths in the same order, even on the first frame.
+      if(!d?.start&&r.paint){
+        r.raster(obj,null,mode,0,obj.matrixWorld,index)
+        d=r.cache.get(g)
+      }
       if(!d?.start)return
       if(r.paint&&g.boundingBox&&(mode===0||mode===1)){
         const side=sliceSide(g.boundingBox,x,y,z,planeW)
         if(side<0)return
-        obj.userData.workerOnly=side>0
+        // The worker emits whole triangles. Faces crossing the near
+        // plane still need the main thread's polygon clipper, even
+        // when the resulting pixels are entirely above the split.
+        obj.userData.workerOnly=side>0&&sliceSide(g.boundingBox,
+          -matrix[2],-matrix[6],-matrix[10],-matrix[14]-r.near)>0
       }
       let slot=this.loaded.get(d)
       if(!slot){
@@ -141,7 +151,7 @@ export class Background {
         else this.arena+=size
         slot={start,version:d.indexVersion}
         this.loaded.set(d,slot)
-        const bytes=new Uint8Array(mem,d.start,size).slice()
+        const bytes=new Uint8Array(r.fast.memory.buffer,d.start,size).slice()
         updates.push(start,bytes)
         transfer.push(bytes.buffer)
       }

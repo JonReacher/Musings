@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
-import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot} from '../src/network.js'
+import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot,transferLimit} from '../src/network.js'
 import {Mission,neutral,up} from '../src/sim.js'
-import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS,MAX_ITEMS} from '../src/world.js'
+import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS,LEGACY_ITEMS} from '../src/world.js'
 import {MAX_STOPS} from '../src/orders.js'
 import {KITS,weaponFor,seat} from '../src/kits.js'
 import {ARMORY} from '../src/arsenal.js'
@@ -14,8 +14,8 @@ import {toolPreview} from '../src/equipment.js'
 const dt=1/30
 const app=()=>({
   screen:'online',input:{heading(){}},history:[],settings:{},choice:0,
-  start(map,side,coop,difficulty,squads){
-    this.side=side;this.sim=new Mission(checkMission(map),{coop,difficulty,squads});this.screen='game'
+  start(map,side,coop,difficulty,squads,night){
+    this.side=side;this.sim=new Mission(checkMission(map),{coop,difficulty,squads,night});this.screen='game'
   },
   show(name){this.screen=name},
   leave(){this.net.destroy();this.screen='menu';this.sim=null}
@@ -58,8 +58,9 @@ function join(t,host,name='Ash',squad){
   for(const flush of queue)flush()
   return guest
 }
-function deploy(t,map,alpha,bravo){
+function deploy(t,map,alpha,bravo,night=false){
   const host=create(t,'host','Birch',map,alpha),guest=join(t,host,'Ash',bravo)
+  host.night=night
   host.accept()
   guest.setReady()
   host.start()
@@ -89,7 +90,7 @@ test('co-op transfers a full-size painted and manually graded mission with room 
     terrainPaint:[[cells-2,1,'c']]}
   Object.assign(at(raw,'bravo'),pos(102,90))
   raw.items.push(item('casa',94,-72))
-  while(raw.items.length<MAX_ITEMS){
+  while(raw.items.length<LEGACY_ITEMS){
     const i=raw.items.length
     raw.items.push(item('bush',-110.25+i%30,-110.25+Math.floor(i/30),0,1.23))
   }
@@ -111,15 +112,16 @@ test('co-op transfers a full-size painted and manually graded mission with room 
   }
 })
 
-test('both co-op commanders can deploy and mark the outer kilometre of a 2 km field',t=>{
+test('both co-op commanders can deploy at night and mark the outer kilometre of a 2 km field',t=>{
   const raw={...emptyMap(),version:2,landform:{size:2000,base:'flat',seed:123,relief:100,wallSmoothing:'off'},
     terrainPaint:[[1001**2-1,1,'c']]}
   Object.assign(at(raw,'bravo'),pos(998.25,-994.5))
-  const [host,guest]=deploy(t,checkMission(raw))
+  const [host,guest]=deploy(t,checkMission(raw),undefined,undefined,true)
   guest.command('order',[0,'rally',pos(953,-971)])
   host.sendState()
   for(const net of [host,guest]){
     const {world,players,pings}=net.app.sim
+    assert.equal(net.app.sim.night,true)
     assert.equal(world.bound,1000)
     assert.equal(players[1].x,998.25)
     assert.equal(players[1].z,-994.5)
@@ -159,6 +161,25 @@ test('co-op reserves the larger manifest for terrain missions and rejects incomp
   join(t,hugeHost)
   hugeHost.accept()
   assert.match(hugeHost.lastError,/too large for co-op/)
+})
+
+test('scenery beyond 640 requires a capable guest and travels in normal mission chunks',t=>{
+  const map=emptyMap()
+  while(map.items.length<LEGACY_ITEMS+250)map.items.push(item('bush',-65+map.items.length%110,71))
+  const [host,guest]=deploy(t,checkMission(map))
+  assert.deepEqual(guest.app.sim.map.items,host.app.sim.map.items)
+  const request=guest.partner.packets.find(p=>p.t==='ask')
+  assert.equal(request.population,1)
+  for(const count of [LEGACY_ITEMS,LEGACY_ITEMS+1]){
+    const h=create(t,'host','Birch',{...map,items:map.items.slice(0,count)})
+    const previous=new EventEmitter(),packets=[]
+    Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
+    h.bind(previous)
+    previous.emit('data',JSON.stringify({...request,population:undefined}))
+    h.accept()
+    if(count===LEGACY_ITEMS)assert.equal(packets[0].t,'manifest')
+    else assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  }
 })
 
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
@@ -1098,13 +1119,28 @@ test('Bravo can stage a recon route with its own fire rule and rejoin during the
   assert.equal(fresh.app.sim.teams[1][0].roe,'hold')
 })
 
-test('two all-miner squads, maximum map, reports, IDs and 72 high-precision stops fit one state packet',t=>{
+test('two all-miner squads, 640 objects, reports, IDs and 72 high-precision stops fit one state packet',t=>{
   const map=emptyMap()
   for(let j=0;j<MAX_GUARDS;j++)map.items.push(item('guard',j*4-38,0))
-  for(let row=-11;row<=11;row++)for(const side of [-1,1])for(let j=0;j<14&&map.items.length<MAX_ITEMS;j++)
+  for(let row=-11;row<=11;row++)for(const side of [-1,1])for(let j=0;j<14&&map.items.length<LEGACY_ITEMS;j++)
     map.items.push(item('truck',side*(41+j*2.8),row*6.5))
+  assert.equal(map.items.length,LEGACY_ITEMS)
+  verifyStatePacket(t,map)
+})
+
+test('vehicle integrity fits one live state packet near the version 2 mission transfer budget',t=>{
+  const map={...emptyMap(),version:2,landform:{size:1000,base:'flat',seed:44,relief:100}}
+  for(let j=0;j<MAX_GUARDS;j++)map.items.push(item('guard',j*4-38,0))
+  // Every truck costs a digit on each live update. Pack the last chunk
+  // with vehicles away from the rescue and run the same full squad case.
+  for(let j=0;j<3921;j++)map.items.push(item('truck',56+Math.floor(j/100)*3,7*(j%100)-350))
+  const size=JSON.stringify(map).length
+  assert(size<=transferLimit(map)&&size>transferLimit(map)-100)
+  verifyStatePacket(t,checkMission(map))
+})
+
+function verifyStatePacket(t,map){
   const [h,g]=deploy(t,map,five('miner'),five('miner')),sim=h.app.sim,remote=g.app.sim
-  assert.equal(map.items.length,MAX_ITEMS)
   sim.vehicles.forEach((v,i)=>v.integrity=i%2)
   for(const u of sim.friendlies){
     for(let j=0;j<u.charges;j++)sim.mines.push({owner:u.id,x:-40+u.id,z:-60+j,arm:1.5})
@@ -1136,7 +1172,7 @@ test('two all-miner squads, maximum map, reports, IDs and 72 high-precision stop
     assert.equal(o.reconUntil,sim.time+6)
     for(const points of [o.staged.points,o.points,o.draft])assert.deepEqual(points,route())
   }
-})
+}
 
 test('replicas discard malformed IDs, cross-pair assignments and expired observations',()=>{
   const s=new Mission(sightLines(),{coop:true}),copy=new Mission(sightLines(),{coop:true})

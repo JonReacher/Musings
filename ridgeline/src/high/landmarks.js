@@ -6,6 +6,53 @@ import {art,panel} from './paint.js'
 
 const sides=[-1,1],cedar=0x69422f,iron=0x353635,brass=0xd29c51,cream=0xffe4ad
 
+// Lamp hardware sits around the existing emitters. Keep the small
+// fittings in the nearest scenery band, including all wire guards.
+export function porchCage(b,y,z){
+  const f=b.fine().use(STEEL),n=b.detail().use(STEEL)
+  f.tube(0,y+.036,z,.201,.026,0x8b6940,.96,10)
+  f.tube(0,y-.111,z,.091,.046,0x4a3d2b,.87,8)
+  n.tube(0,y+.173,z,.062,.084,0x936532,.75,8)
+  for(let i=0;i<6;i++){
+    const a=i*TAU/6,x=Math.cos(a),s=Math.sin(a)
+    n.rod(.117*x,y+.038,z+.117*s,.08*x,y-.106,z+.08*s,.009,iron,1,4,true)
+  }
+  n.rod(0,y+.045,z-.42,0,y+.186,z-.16,.016,0x60492e,1,5,true)
+}
+
+export function streetShade(b,x,y,z){
+  const f=b.fine().use(STEEL),n=b.detail().use(STEEL)
+  f.tube(x,y+.064,z,.343,.036,0x30433b,.98,12)
+  f.tube(x,y+.089,z,.338,.025,0xb3a478,.97,12)
+  f.tube(x,y+.243,z,.111,.092,0x363c39,.83,8)
+  for(const dy of [-.473,-.188])n.tube(x+1.74,y+dy,z,.145,.045,0x947b50,1,8)
+  for(const s of sides)n.rod(x,y-.055,z+s*.175,x,y+.054,z+s*.27,.014,iron,1,4,true)
+}
+
+export function solarFrame(b){
+  const f=b.fine().use(STEEL),n=b.detail().use(STEEL),rim=0x948d75
+  // Frame and cell separators lie on the tilted upper face.
+  for(const s of sides){
+    f.box(s*.406,3.25,-.07,.029,.07,.473,rim,-.32)
+    f.box(0,3.25+s*.071,-.07+s*.215,.813,.07,.023,rim,-.32)
+    n.box(s*.681,3.018,.49,.057,.161,.229,iron)
+  }
+  for(let i=-2;i<=2;i++)n.box(i*.131,3.276,-.079,.008,.006,.429,0x7c98a0,-.32)
+  n.box(0,3.277,-.079,.786,.006,.009,0x8099a2,-.32)
+}
+
+export function floodGuard(b){
+  const f=b.fine().use(STEEL),n=b.detail().use(STEEL)
+  for(const s of sides){
+    f.box(1.55+s*.315,3.204,0,.049,.287,.064,0x6b6752)
+    f.box(1.55+s*.276,3.235,.094,.036,.317,.047,iron,.69)
+    n.tube(1.55+s*.344,3.319,0,.048,.029,brass,1,6,0,0,PI/2)
+    n.box(1.55,3.23+s*.113,.102+s*.093,.532,.018,.023,0x847352,.69)
+  }
+  f.box(1.55,3.077,0,.666,.046,.072,0x625d50)
+  for(let j=-2;j<=2;j++)n.box(1.55+j*.095,3.231,.109,.012,.283,.011,iron,.69)
+}
+
 // Perforated paper. Let the sky and church show through the cutouts
 // using a single reusable outline, with no blended, sorted layers.
 let paper

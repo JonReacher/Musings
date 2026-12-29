@@ -53,7 +53,7 @@ if(mode==='--broker'){
 const clients=[]
 function client(name,map=defaultMap()){
   const game={screen:'online',settings:{callsign:name},library:[map],choice:0,input:{heading(){}},
-    start(map,side,coop,difficulty,squads){this.sim=new Mission(checkMission(map),{coop,difficulty,squads});this.screen='game';this.side=side},
+    start(map,side,coop,difficulty,squads,night){this.sim=new Mission(checkMission(map),{coop,difficulty,squads,night});this.screen='game';this.side=side},
     show(screen){this.screen=screen},
     leave(){this.net.destroy();this.screen='menu';this.sim=null}}
   game.net=new Online(game)
@@ -133,8 +133,9 @@ async function direct(){
   await village()
   await canyon()
 }
-async function connectDirect(map){
+async function connectDirect(map,night=false){
   const h=client('Birch',map),g=client('Ash')
+  h.night=night
   for(const [n,role] of [[h,'host'],[g,'guest']]){
     Object.assign(n,{role,stage:'exchange',direct:true,localName:n.app.settings.callsign,ticket:'0218',
       map:role==='host'?n.app.library[0]:null})
@@ -148,8 +149,9 @@ async function connectDirect(map){
 async function canyon(){
   const example=new URL('../../ghost-studio/examples/rimrock-pass.json',import.meta.url)
   const map=JSON.parse(await readFile(example,'utf8'))
-  const [host,guest]=await connectDirect(map)
+  const [host,guest]=await connectDirect(map,true)
   const a=host.app.sim,b=guest.app.sim
+  assert(a.night&&b.night)
   assert.equal(b.world.bound,1000)
   assert.deepEqual(b.map.landform,map.landform)
   assert.deepEqual(b.map.terrainPaint,map.terrainPaint)
@@ -160,7 +162,7 @@ async function canyon(){
   await until(()=>a.pings[1]?.x===930)
   host.sendState()
   await until(()=>b.pings[1]?.z===860)
-  console.log('Rimrock Pass transferred over direct WebRTC with identical terrain and a distant Bravo marker.')
+  console.log('Rimrock Pass transferred over direct WebRTC at night with identical terrain and a distant Bravo marker.')
 }
 async function village(){
   const [h,g]=await connectDirect(siestaMap())

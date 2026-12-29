@@ -193,6 +193,7 @@ function building(b,o){
     paint(f,String(o.plan.address),1.49,2.51,z+.089,.182,0x1a387a)
     f.use(STEEL).box(-1.49,2.8,z+.166,.047,.047,.338,iron)
     f.tube(-1.49,2.71,z+.271,.137,.152,iron,.39,6)
+    b.night?.add(b,'lantern',-1.49,2.54,z+.271)
     f.use(LAMP).tube(-1.49,2.54,z+.271,.093,.211,0xffc864,1,6)
     f.use(STEEL).tube(-1.49,2.392,z+.271,.057,.097,iron,1.98,6)
   }
@@ -417,6 +418,7 @@ function radio(b,skirt){
 }
 
 function checkpoint(b){
+  b.night?.checkpoint(b)
   b.use(PLASTER).solid(0,.26,0,4,.79,.72,0xc4b396)
   b.box(0,.83,0,4,.5,.41,0xeec045)
   if(b.high)checkpointTrim(b)
@@ -432,6 +434,7 @@ function sign(b,text){
   }else{
     b.box(0,2.41,.075,width,.9,.1,cream)
     b.box(0,2.41,.124,width-.12,.79,.063,0x11645b)
+    if(text==='SIESTA')b.night?.sign(b)
   }
   if(!stop||!b.high)paint(b,text,0,2.41,.17,Math.min(.44,width/(text.length*.96)),0xfffada)
   if(b.high)roadSign(b,width,stop)

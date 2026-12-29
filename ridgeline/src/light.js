@@ -41,6 +41,7 @@ export const atmosphere=`
   }
 `
 export const lighting=atmosphere+`
+  uniform bool thermal;
   uniform highp sampler2DShadow sunDepth;
   uniform highp sampler2DShadow castDepth;
   uniform mat4 castMatrix;
@@ -224,6 +225,8 @@ export function makeMaterial(uniforms,variant='static'){
       `:''}
       ${moving||gun?`
         attribute vec3 grain;
+        attribute float bodyHeat;
+        flat out float heat;
         varying vec4 clothMap;
         flat out float fabric;
       `:''}
@@ -237,6 +240,7 @@ export function makeMaterial(uniforms,variant='static'){
         wp=(modelMatrix*vec4(position,1.)).xyz;
         normalW=normalize(mat3(modelMatrix)*normal);
         tint=color;
+        ${moving||gun?'heat=bodyHeat;':''}
         ${moving?`
           cloth=bindPoint;
           clothMap=vec4(grain.xy,kit.z,mod(floor(kit.w*255.+.5),32.)/31.);
@@ -258,6 +262,7 @@ export function makeMaterial(uniforms,variant='static'){
       varying vec3 tint;
       ${moving?'varying vec3 cloth;':''}
       ${moving||gun?`
+        flat in float heat;
         varying vec4 clothMap;
         flat in float fabric;
         uniform highp sampler2DArray fieldAtlas;
@@ -422,7 +427,7 @@ export function makeMaterial(uniforms,variant='static'){
           lit+=albedo*(.12+.29*sat(n.y));
           #endif
           lit*=.87+.13*smoothstep(-.16,.026,wp.y);
-          gl_FragColor=vec4(finish(lit),1.);
+          gl_FragColor=vec4(finish(lit),thermal?1.-heat:1.);
         `:`
           vec4 local=texture2D(shadowTex,wp.xz/groundSpan+.5);
           float ao=.63+.37*local.b;
@@ -443,7 +448,16 @@ export function makeMaterial(uniforms,variant='static'){
               vec2 cell=floor(tile/size)*size;
               float pad=.5*exp2(ceil(lod))/1024.;
               c*=textureLod(paintTex,clamp(tile,cell+pad,cell+size-pad),lod).rgb;
-              if(idx==8.)glow=c*c*1.32;
+              if(idx==8.){
+                #ifdef AFTER_DARK
+                  // Light passes through painted glass, but a thermal
+                  // optic sees the cooler pane and its leadwork.
+                  gl_FragColor=thermal?vec4(c*vec3(.74,.73,.71),1.):vec4(c*vec3(1.11,1.09,1.06),.25);
+                  return;
+                #else
+                  glow=c*c*1.32;
+                #endif
+              }
               rough=.66;
             }else
             #endif
@@ -555,6 +569,18 @@ export function makeMaterial(uniforms,variant='static'){
                   glow+=vec3(.68,.62,.46)*core;
                 }
                 #endif
+                #ifdef AFTER_DARK
+                if(thermal&&idx==-3.25){
+                  // A long-wave sensor sees the surface of the window.
+                  gl_FragColor=vec4(tint*vec3(.74,.73,.71),1.);
+                  return;
+                }
+                if(!thermal){
+                  // Mark lit glass for the resolve. Thermal uses alpha for heat.
+                  gl_FragColor=vec4(tint*vec3(1.11,1.09,1.06)*(.87+.15*energy),.25);
+                  return;
+                }
+                #endif
                 glow+=vec3(1.95,1.14,.48)*tint*energy;
               }else{
                 // A dark recess and soft skylight through the upper pane.
@@ -631,12 +657,15 @@ export function makeMaterial(uniforms,variant='static'){
             float soft=max(dot(normalize(toLamp),n),0.)+.12;
             radiance+=c*c*vec3(1.24,.47,.139)*soft*(1.-fall*.16)/(.25+fall);
           }
-          gl_FragColor=vec4(aerial(finish(radiance),d,v),1.);
+          // Store inverse heat alongside the visible surface. Ordinary
+          // transparent coverage then attenuates it at leaves and glass.
+          gl_FragColor=vec4(aerial(finish(radiance),d,v),${moving?'thermal?1.-heat*(1.-clamp((d-2.)*.87,0.,158.)/512.):1.':'1.'});
         `}
       }`
   })
   if(moving||gun){
     mat.defaultAttributeValues.grain=[0,0,-1]
+    mat.defaultAttributeValues.bodyHeat=[0]
   }
   if(moving)mat.defaultAttributeValues.kit=[0,0,.55,8/255]
   mat.name='First light · '+variant

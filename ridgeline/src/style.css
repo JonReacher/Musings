@@ -44,7 +44,11 @@ b,strong{font-weight:600}
 #art{background:#14241f url(../assets/dawn.webp) 59% center/cover no-repeat}
 #backdrop{background:linear-gradient(105deg,#07100ff5,#0d1818e6 51%,#121914d1),linear-gradient(0deg,#080f0f99,transparent)}
 #app[data-operation=siesta] #art{background:#492916 url(../assets/siesta-vista.webp) center/cover no-repeat}
+#app[data-operation=siesta][data-assets=high] #art{background-image:url(../assets/siesta-vista-high.webp)}
 #app[data-operation=siesta] #backdrop{background:linear-gradient(102deg,#0b1614f5,#171913dc 42%,#39211966 84%),linear-gradient(0deg,#080f0ec2,transparent 45%,#1c160c50)}
+#app[data-screen=brief]:has(#time-of-day option[value=night]:checked) #art{filter:grayscale(.82) brightness(.57)}
+#app[data-screen=brief][data-operation=siesta][data-assets=high]:has(#time-of-day option[value=night]:checked) #art{background-image:url(../assets/siesta-vista-night-high.webp);filter:none}
+#app[data-screen=brief]:has(#time-of-day option[value=night]:checked) #backdrop{background:linear-gradient(104deg,#061114fa,#0a1824d6 49%,#0d1e32a1)}
 #world,#hud,#wheel{display:none}
 #world{background:#101613;touch-action:none}
 #hud{pointer-events:none}
@@ -201,6 +205,16 @@ b,strong{font-weight:600}
 .brief-hint>span{display:inline-flex;gap:.5rem;align-items:center;margin-left:.52rem}
 .formRow{display:flex;gap:1rem;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:.53rem;font:400 .82rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .field input,.field select{font:600 1.056rem var(--body);color:var(--ink);text-transform:none;letter-spacing:0;min-height:44px;width:100%}
+.mission-options{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.8rem}
+.mission-options .field,.mission-options .field.grow{min-width:0}
+.mission-options:has(#range-slot){grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+@media(min-width:781px) and (max-width:1050px){
+  .mission-options{gap:.55rem}
+  .mission-options .field{font-size:.75rem}
+  .mission-options .field select{font-size:.98rem;padding-left:.65rem;padding-right:1.85rem;background-position:calc(100% - .6rem) center}
+}
+.mission-options:not(:has(.grow)){grid-template-columns:1fr 1fr}
+@media(max-width:510px){.mission-options,.mission-options:has(#range-slot){grid-template-columns:minmax(0,1fr) auto}.mission-options .grow{grid-column:1/-1}}
 .field.grow{min-width:162px}.field>select{max-width:100%;text-overflow:ellipsis}
 .brief-map{width:min(48vw,72vh);min-width:345px;display:flex;flex-direction:column;gap:18px}
 .chart-wrap{width:100%;aspect-ratio:1;position:relative;border:1px solid #99a4976e;background:#2a3a34;box-shadow:0 12px 44px #070e0c41}

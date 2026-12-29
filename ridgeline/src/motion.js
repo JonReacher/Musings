@@ -14,6 +14,7 @@ const ease=(a,b,x)=>smooth(unit((x-a)/(b-a)))
 const phase=t=>t-Math.floor(t)
 const approach=(x,target,step)=>x+clamp(target-x,-step,step)
 const {sin,cos}=Math
+const halfStance=.173
 
 const contact=()=>({point:new Vector3(),from:new Vector3()})
 export function resetMotion(a,id){
@@ -60,7 +61,7 @@ function changeStep(a,low,starting){
     f.takeoff=f.pitch;f.angle=f.turn
     f.begin=i?feet.first.end+.012:0
     const goal=f===right?.162+(low?.635:0):-.173
-    f.distance=Math.hypot(f.point.x+(f===right?-.163:.163),f.point.z-goal)
+    f.distance=Math.hypot(f.point.x+(f===right?-halfStance:halfStance),f.point.z-goal)
     f.end=f.begin+.15+Math.min(.13,.135*f.distance)
   }
   feet.offset=low?.18*Math.abs(a.dx):.155/a.stride
@@ -356,7 +357,7 @@ function foot(a,body,j,side,low,move,run,roll,advance){
   // In a full sideways shuffle the boots are staggered front-to-back.
   // Allow the trailing foot closer in to avoid an exaggerated split.
   const sideStep=low*ease(.89,.995,lateral)
-  const offset=lerp(.163,.111+.43*duty*a.stride*lateral+.011*low+.024*advance-.116*sideStep,move)
+  const offset=lerp(halfStance,.111+.43*duty*a.stride*lateral+.011*low+.024*advance-.116*sideStep,move)
   const stance=rear?.162+set*.635:-.173
   const travel=.048+.112*lateral*side+low*(.145+.071*side)+advance*(.073-.029*side)+.04*run
   let x=side*Math.max(.08-.124*sideStep,offset+side*across*a.dx),z=lerp(stance,travel,move)+along*a.dz
@@ -403,7 +404,10 @@ function foot(a,body,j,side,low,move,run,roll,advance){
     pitch=lerp(pitch,rear?-1.03:-.29,tuck)
   }
   v.set(x,raise,z).applyAxisAngle(up,yaw)
-  let toeYaw=yaw-side*.13-.24*a.dx*move
+  // A planted lead foot points forward. The rear boot opens out under
+  // the weight-bearing knee. Raising the weapon must keep both plants.
+  const open=(1-move)*(1-low)
+  let toeYaw=yaw-side*lerp(.13,rear?.53:.085,open)-.24*a.dx*move
   if(feet.changing){
     const {from}=boot,first=boot===feet.first
     const step=Math.max(feet.travel,feet.time*.86)
@@ -469,10 +473,10 @@ function legs(a,body,low,move,run,work,roll,cycle){
   if(a.climb)position[0].z+=a.setback
   // In the resting carry the weight settles on the rear leg, with a
   // small opposing bank of the shoulders. Both feet stay planted.
-  if(a.relaxed)position[0].addScaledVector(v.set(.046,-.009,.018),a.relaxed)
+  if(a.relaxed)position[0].addScaledVector(v.set(.031,.008,-.012),a.relaxed)
   if(roll)position[0].lerp(v.set(.012,.257,.04).applyQuaternion(slope),roll)
   const twist=-.17*(1-move)-.04*a.relaxed-.11*low-.13*move*cos(TAU*a.step)-.23*move*a.dx+.19*a.lunge
-  angles(rotation[0],-.05-.33*low,twist,.032*sway-.042*a.relaxed)
+  angles(rotation[0],-.05-.33*low,twist,.032*sway-.018*a.relaxed)
   if(roll)rotation[0].slerp(angles(q,0,-.12,1.47,'ZXY').premultiply(slope),roll)
   // Lower the pelvis for a long plant. On steep grades, shorten the
   // downhill step in the terrain plane instead of buckling the hips.
@@ -497,7 +501,8 @@ function legs(a,body,low,move,run,work,roll,cycle){
       v.setLength(Math.sqrt(Math.max(0,reach*reach-rise*rise)))
       ankle.copy(hip).addScaledVector(floorNormal,rise).add(v)
     }
-    const spread=lerp(.145,j===18?-.028:.079,low)+(.12*Math.abs(a.dx)+.08*advance)*move+.19*work
+    const standing=.145+(j===18?.115*(1-move):0)
+    const spread=lerp(standing,j===18?-.028:.079,low)+(.12*Math.abs(a.dx)+.08*advance)*move+.19*work
     pole.set(s*spread+a.dx*.22*move,.025,-1)
     if(roll)pole.lerp(v.set(.05,.24,-1).applyQuaternion(slope),roll)
     limb(body,j,pole)
@@ -516,10 +521,10 @@ function torso(a,body,u,low,move,run,aim,work,roll,cycle){
   const breath=sin(cycle),step=TAU*a.step,sway=move*sin(step)
   const stress=u.hit>0&&(u.hp>0)?sin(Math.PI*u.hit/.55)*Math.exp((u.hit-.55)*7):0
   const hit=diff(u.hurtAngle||0,u.yaw)
-  const pitch=-.124+.043*a.relaxed-.267*a.jump-low*.633-run*.267-move*(.04-.109*low)-aim*.092+.25*a.pitch+
+  const pitch=-.124+.09*a.relaxed-.267*a.jump-low*.633-run*.267-move*(.04-.109*low)-aim*.092+.25*a.pitch+
     .014*breath+.015*move*cos(step*2)+.15*stress*cos(hit)-work*.15-a.landing*.2-a.lunge*.234*(1-low)
-  const yaw=-.265+.094*a.relaxed-.141*a.jump-.07*low+.115*sway+.59*a.lunge
-  const tilt=.03*sway+.073*a.relaxed-.068*move*a.dx+.15*stress*sin(hit)+.046*aim
+  const yaw=-.265+.146*a.relaxed-.141*a.jump-.07*low+.115*sway+.59*a.lunge
+  const tilt=.03*sway+.028*a.relaxed-.068*move*a.dx+.15*stress*sin(hit)+.046*aim
   const dead=smooth(a.dead),pulse=(1-dead)*breath
   for(let j=1;j<=3;j++){
     join(body,j,j-1)
@@ -529,10 +534,10 @@ function torso(a,body,u,low,move,run,aim,work,roll,cycle){
   join(body,4,3)
   // Tuck the chin and bank the neck toward the stock in a cheek weld.
   position[4].add(v.set(0,-.025*low-.008*aim,0).applyQuaternion(rotation[3]))
-  angles(rotation[4],-.124-.433*low-.14*aim+.49*a.pitch,-.08,-.44*aim)
+  angles(rotation[4],-.124+.08*a.relaxed-.433*low-.14*aim+.49*a.pitch,-.08,-.44*aim)
   join(body,5,4)
   const glance=(1-aim)*(.147*sin(cycle*.5)+.031*sin(cycle*1.5))
-  angles(rotation[5],-.045+.016*breath-.079*low+a.pitch-work*.42,glance,.03*sway)
+  angles(rotation[5],-.045+.102*a.relaxed+.016*breath-.079*low+a.pitch-work*.42,glance+.134*a.relaxed,.03*sway)
   if(aim){
     const sight=a.rig.weapon?.pistol?freeHead:a.rig.fit?lowComb:cheek
     rotation[5].slerp(angles(q,a.pitch,0,0).multiply(sight),aim)
@@ -545,7 +550,7 @@ function torso(a,body,u,low,move,run,aim,work,roll,cycle){
   for(let j=6;j<=10;j+=4){
     join(body,j,3)
     rotation[j].copy(rotation[3])
-    if(a.relaxed)rotation[j].multiply(angles(q,0,0,(j===10?-.188:.088)*a.relaxed))
+    if(a.relaxed)rotation[j].multiply(angles(q,0,0,(j===10?-.076:.043)*a.relaxed))
     if(j===10)rotation[j].multiply(angles(q,0,0,.21*aim*(1-roll)))
     join(body,j+1,j)
   }
@@ -575,11 +580,11 @@ function rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire){
   const sling=sin(Math.PI*a.melee)*smooth(a.draw)
   // The whole body clears the obstacle. Brace the rifle in both hands
   // and tuck the muzzle above the lead knee during flight.
-  const elevation=-.525-.079*a.relaxed+.28*a.jump+.425*ready+.07*run+.019*breath+.036*move*cos(step*2)
-  const yaw=.575+.512*a.relaxed+.155*a.jump-.47*ready+.078*sway+.17*run
+  const elevation=-.525-.044*a.relaxed+.28*a.jump+.425*ready+.07*run+.019*breath+.036*move*cos(step*2)
+  const yaw=.575+.445*a.relaxed+.155*a.jump-.47*ready+.078*sway+.17*run
   const cant=-.038-.06*a.relaxed+.04*sway
   angles(gunQ,lerp(elevation,-.68,sling),lerp(yaw,1.1,sling),lerp(cant,-.07,sling))
-  carbine.set(-.076+.024*a.relaxed,.002-.022*a.relaxed-.078*sling+.03*run,-.123-.123*a.relaxed-.084*sling)
+  carbine.set(-.076+.1*a.relaxed,.002-.087*a.relaxed-.078*sling+.03*run,-.123-.139*a.relaxed-.084*sling)
     .applyQuaternion(rotation[3]).add(position[11])
   // Carry the rifle above the knee, within the support arm’s reach.
   if(sling){carbine.y+=.094*sling;carbine.z-=.042*sling}
@@ -789,7 +794,9 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
   }
   for(let j=7;j<=11;j+=4){
     const side=j===7?-1:1
-    const bend=pole.set(side*(.465+(side>0?.58:.211)*a.relaxed),-1,.26-(side>0?.93:.32)*a.relaxed)
+    // Roll the trigger elbow out just enough to keep the wrist straight.
+    // The support elbow settles lower and closer to the ribs.
+    const bend=pole.set(side*lerp(.465,side>0?.19:.36,a.relaxed),-1,lerp(.26,side>0?-.95:-.19,a.relaxed))
     if(side<0&&work)bend.lerp(v.set(-.95,.08,-.34),work)
     if(u.side===3)bend.set(side*.46,-.23,.78)
     if(roll)bend.lerp(v.set(-.92,.019,.31).applyQuaternion(slope),roll)

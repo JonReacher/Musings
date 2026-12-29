@@ -32,6 +32,7 @@ The ten fictional squad voices and headset effects were created for Ghost Comman
 
 Siesta Village
 The Sonoran sky and soil were created for Ghost Commander with OpenAI image generation. The briefing background is an in-game view from the southern ridge. The buildings, furnishings and desert plants are original procedural meshes.
+The High daylight and night briefing panoramas are in-game captures from the same camera above Siesta Village. The High material sheet, foliage, furniture, architecture, vehicle fittings and fabric and metal finishes were drawn or modeled procedurally for Ghost Commander and Ghost Studio.
 Sound generated the desert morning ambience. The recording was filtered, levelled and crossfaded into a 32-second stereo loop for the village.
 
 Weapon audio

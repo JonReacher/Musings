@@ -112,6 +112,43 @@ def check(browser):
     assert js("!g.sim.intel&&g.sim.prisoner&&g.sim.world.bound===80")
     page.goto("https://ridgeline.test/?mission=siesta")
     assert page.input_value("#maps") == "siesta"
+    # The High briefing uses actual captures of this map at both times.
+    day = js("getComputedStyle(document.querySelector('#art')).backgroundImage")
+    page.select_option("#time-of-day", "night")
+    assert js("getComputedStyle(document.querySelector('#art')).backgroundImage") != day
+    page.select_option("#time-of-day", "day")
+    page.set_viewport_size({"width": 960, "height": 540})
+    js("""window.g=testGame
+      Object.assign(g.settings,{backend:'cpu',quality:'native',adaptive:false,motion:false,mute:true,fov:67})
+      g.input.unlocked=true;g.start(g.siesta)
+      window.v=g.view;window.r=v.renderer;window.lead=g.sim.players[0]""")
+    page.wait_for_function("""v.env.surface.userData.ready&&v.env.relief.userData.ready&&
+      v.env.cover.pines.material.uniforms.map.value.image?.width&&v.env.terrain.material.uniforms.ground.value.image?.width&&
+      v.env.sky.material.uniforms.skyMap.value.image?.width&&v.env.uniforms.fieldAtlas.value.userData.ready""", polling=60)
+    js("v.render(0,lead,0,0,1,true)")
+    page.wait_for_function("r.background?.ready", polling=30)
+    # Enter a new tile, look across the distant horizon, zoom and pan
+    # back. Compare the first frame of each turn, including new uploads.
+    frames, skipped = js("""async()=>{
+      let frames=0,skipped=0
+      const turn=()=>{r.previousKey='turn';r.lastCam='';r.moving=true}
+      for(const [x,z,height,yaw,pitch] of [[0,150,3,0,-.15],[-4,34,13,.09,-.29],[4,8,2,.2,.19]]){
+        for(const offset of [-.024,.03,-.42,.23,.14,1.3,-2.7]){
+          Object.assign(lead,{x,z,lift:height-1.62,yaw:yaw+offset,pitch:pitch-(offset===.23?.32:0),zoom:offset===.14?4:0})
+          v.remember();turn()
+          await v.render(0,lead,0,0,1,true)
+          if(!r.parallelFrame)continue
+          frames++
+          skipped+=v.env.scenery.filter(m=>m.visible&&m.userData.workerOnly).length
+          const color=r.rgb.slice(),depth=r.depth.slice()
+          turn();r.clear(v.vision);r.renderScene(v,false)
+          for(let i=0;i<color.length;i++)if(color[i]!==r.rgb[i]||depth[i]!==r.depth[i])
+            throw Error('Split-frame mismatch at '+[x,z,offset,i])
+        }
+      }
+      return [frames,skipped]
+    }""")
+    assert frames >= 15 and skipped > 0, (frames, skipped)
     assert not errors, errors
     page.close()
     print("Siesta briefing, sniper switch, zoom, recon, three copies, extraction and replay passed.")

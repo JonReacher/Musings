@@ -20,6 +20,7 @@ import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
 import {sightFov} from './optic.js'
 import {FieldEffects} from './field-effects.js'
+import {NORMAL,NIGHT,THERMAL,nightGain} from './vision.js'
 
 const screenVec=new T.Vector3()
 // Frame sizes refer to a 16:9 canvas. The HUD is always a separate full-DPI canvas.
@@ -64,7 +65,7 @@ export class View {
     const {seed,items,roads,terrainPaint,landform}=sim.map
     // The software renderer appends each new mesh to its geometry cache.
     // Rebuild the scene when the lobby has supplied a different weapon set.
-    const key=JSON.stringify([assetQuality(settings.assetQuality),side,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
+    const key=JSON.stringify([assetQuality(settings.assetQuality),side,sim.night,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
       [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
@@ -75,6 +76,7 @@ export class View {
       sim.world.prepareSurfaces()
     }
     this.sim=sim;this.side=side;this.settings=settings
+    this.vision=NORMAL
     this.recoil=0;this.power=weaponFor(sim.players[side]).power;this.drawn=sim.players[side].drawn
     this.scoped=false;this.observer=-1;this.opticKey=null
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
@@ -194,6 +196,7 @@ export class View {
     if(!this.renderer.software)graphicsRecovery.end()
     disposeTree(this.scene);disposeTree(this.hands)
     this.env.atlas?.dispose()
+    this.env.night?.texture.dispose()
     this.env.casters?.dispose()
     this.resolve?.dispose();this.resolve=null
     this.env.shadows.dispose();this.env.detail.dispose();this.env.cover.grassTex.dispose();this.env.cover.scrubTex.dispose()
@@ -215,13 +218,13 @@ export class View {
       this.renderer.background=undefined
     }
     this.quality=k;this.scale=scale;this.w=w;this.h=h
-    if(!this.renderer.software&&this.env)configureMaterials(this.env,k)
+    if(!this.renderer.software&&this.env)configureMaterials(this.env,k,this.vision===THERMAL)
     try{
       const enhanced=k==='enhanced'
       if(this.resolve&&(k==='low'||this.resolve.enhanced!==enhanced)){
         this.resolve.dispose();this.resolve=null
       }
-      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced)
+      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night)
       this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
     }catch(error){
       if(this.renderer.software)throw error
@@ -286,6 +289,7 @@ export class View {
     const treating=sim.friendlies.some(u=>u.reviver===p.id)
     const spec=weaponFor(p),tool=input.tool&&!!p.kit
     const ready=alive&&!zoom&&!treating&&!p.melee&&!p.vault&&p.reload<=0
+    if(this.env.night)this.env.night.torch=!!(ready&&!tool&&!p.sprinting&&spec.light)
     // A swap event may reach Bravo one frame before its snapshot. Lower
     // the sight when the authoritative weapon changes on this screen.
     if(this.drawn!==p.drawn){this.aim=this.kick=0;this.drawn=p.drawn}
@@ -360,14 +364,24 @@ export class View {
       }
     }
     if(this.renderer.software){
-      this.renderer.clear()
+      this.renderer.clear(this.vision)
       const job=this.renderer.renderScene(this,parallel&&this.quality==='native'&&navigator.hardwareConcurrency>=4)
       if(job)return job.then(()=>{if(this.sim===sim)this.drawMs=performance.now()-started})
     }
     this.drawMs=performance.now()-started
   }
   drawWebGL(alive){
-    const cam=this.camera
+    const cam=this.camera,uniforms=this.env.uniforms,thermal=this.vision===THERMAL
+    if(uniforms.thermal.value!==thermal){
+      uniforms.thermal.value=thermal
+      configureMaterials(this.env,this.quality,thermal)
+    }
+    // Low normally draws directly to the canvas. Only allocate a full
+    // screen target for sensors or a night deployment.
+    if(this.quality==='low'){
+      if(this.vision||this.env.night)this.resolve??=createResolve(false,this.env.night)
+      else if(this.resolve){this.resolve.dispose();this.resolve=null}
+    }
     this.renderer.info.reset()
     drawActorShadows(this)
     this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height,cam,alive?this.handcam:null,this.env)
@@ -390,7 +404,7 @@ export class View {
         gl.depthRange(0,1)
       }
     }else this.renderer.render(this.scene,cam)
-    this.resolve?.draw(this.renderer)
+    this.resolve?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(uniforms,this.env.night):1)
     // ANGLE can fail when it first compiles a vertex-input variant at
     // draw time, even after a successful link. Only check new programs.
     const count=this.renderer.info.programs.length

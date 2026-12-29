@@ -9,8 +9,8 @@ from mesh import Z, rot
 
 def sheath(m, full):
     # Lay the scabbard along the outer cargo pocket on the right thigh.
-    c = np.array([.265,.733,.01])
-    basis = rot(-.045,0,.088)
+    c = np.array([.252,.741,.006])
+    basis = rot(.076,0,.101)
     def at(x,y,z):
         return c+basis@[x,y,z]
     m.loft(c,[(-.097,.012,.015),(-.079,.019,.029),(.062,.021,.034),(.082,.02,.034)],

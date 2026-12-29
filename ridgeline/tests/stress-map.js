@@ -1,6 +1,6 @@
-import {dist2,emptyMap,item,MAX_GUARDS,MAX_ITEMS,pos,rng} from '../src/world.js'
+import {dist2,emptyMap,item,MAX_GUARDS,LEGACY_ITEMS,pos,rng} from '../src/world.js'
 
-// A valid editor mission at all three budgets. Crossing patrols force long
+// Retain the original 640-object benchmark. Crossing patrols force long
 // routes through cover, and trails span the whole map without random retries.
 export function stressMap(){
   const map=emptyMap(),markers=map.items.slice(),random=rng(190)
@@ -9,7 +9,7 @@ export function stressMap(){
     const z=-65+6*i
     map.items.push({...item('patrol',-75,z),to:pos(75,-z)})
   }
-  for(let x=-69;x<=69;x+=5.5)for(let z=-70;z<=70&&map.items.length<MAX_ITEMS;z+=5.5){
+  for(let x=-69;x<=69;x+=5.5)for(let z=-70;z<=70&&map.items.length<LEGACY_ITEMS;z+=5.5){
     if(markers.some(o=>dist2(o,{x,z})<16))continue
     map.items.push(item(props[Math.floor(random()*props.length)],x,z))
   }
@@ -19,7 +19,7 @@ export function stressMap(){
   return map
 }
 
-// Same budgets with a broad avenue and many buildings. Leave the patrol
+// Same counts with a broad avenue and many buildings. Leave the patrol
 // endpoints and the extraction route open. This stresses opaque mesh cost
 // separately from the scattered cover and long sightlines in stressMap.
 export function villageMap(){
@@ -36,7 +36,7 @@ export function villageMap(){
       map.items.push(item(prop,x+dx,z+dz,0,.8))
     }
   }
-  while(map.items.length<MAX_ITEMS){
+  while(map.items.length<LEGACY_ITEMS){
     map.items.push(item('bush',14*(random()>.5?1:-1),random()*138-69))
   }
   return map

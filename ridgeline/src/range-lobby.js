@@ -35,7 +35,6 @@ export class RangeLobby{
       <p role="status"></p>
       <button data-range="resume">${key('Esc','B')} Return to bench</button>
     </div>`
-    landscapeReady.then(()=>firingLine(range.el('.firing-line'),range.scene.high))
     this.name=range.el('.range-name')
     this.name.value=range.settings.callsign||''
     this.input=range.el('.range-code')
@@ -69,7 +68,7 @@ export class RangeLobby{
       this.refresh()
     }else if(id==='host'||id==='join'){
       room.open(benchProfile(this.name.value,sim.gun,faceOf(sim.card),this.mounted),
-        sim.wind,id==='join'?this.input.value:null)
+        sim.wind,id==='join'?this.input.value:null,sim.night)
     }else return false
     return true
   }
@@ -82,6 +81,15 @@ export class RangeLobby{
   refresh(){
     const {range:r,sim,room,panel}=this
     const shared=room.ready&&!room.host
+    const night=sim.desert&&(shared?room.night:r.app.night)
+    if(sim.night!==night){
+      sim.night=night
+      sim.revision++
+    }
+    if(this.previewNight!==sim.night){
+      this.previewNight=sim.night
+      landscapeReady.then(()=>firingLine(r.el('.firing-line'),sim.night,r.scene.high))
+    }
     if(room.ready&&sim.bench!==room.seat)sim.moveBench(room.seat)
     if(shared&&(sim.wind.mph!==room.wind.mph||sim.wind.heading!==room.wind.heading)){
       sim.wind=room.wind

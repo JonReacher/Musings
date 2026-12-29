@@ -12,9 +12,11 @@ import {Background} from './background.js'
 import {plume} from './flash.js'
 import {projectShadow} from './actor-shadows.js'
 import {cableRadius} from './cables.js'
-import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
+import {ROCK,LAMP,LIT_GLASS,GLASS as PANE} from './scenery.js'
 import {PAINT,ILLUMINATED} from './high/paint.js'
 import {scopeRadius} from './kits.js'
+import {moonlight,lampGlare} from './moonlight.js'
+import {Sensor,NIGHT,THERMAL,nightGain} from './vision.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
 const screen=(q,n)=>Math.min(n,Math.max(0,Math.ceil(q-.5)))
@@ -65,6 +67,11 @@ function mix(a,b,t){
   t=t|0
   const rb=a&0xff00ff,g=a&0xff00
   return 0xff000000|((((rb<<8)+((b&0xff00ff)-rb)*t)>>>8)&0xff00ff)|((((g<<8)+((b&0xff00)-g)*t)>>>8)&0xff00)
+}
+// Let a partially covered pixel transmit the same fraction of the
+// underlying heat as visible light. This matters at soft smoke edges.
+function overlay(a,b,t){
+  return mix(a,b,t)^(((255-(a>>>24))*(1-t/256))<<24)
 }
 function light(col,k){
   k=k|0
@@ -139,8 +146,10 @@ export class Software {
     this.renderLists={dispose:()=>{
       this.background?.close();this.background=undefined
       this.cache=new WeakMap();this.lastCam='';this.terrainIndex=this.terrainTiles=null
+      this.sensor=null
       // Keep the immutable panorama and photo library over mission restarts.
       this.lastImage[2]=null
+      this.night=null
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
       this.paint=this.paintCache=null
       this.fast?.preparePaint(0)
@@ -150,6 +159,7 @@ export class Software {
   }
   setSize(w,h){
     this.w=w;this.h=h;this.cx=w*.5;this.cy=h*.5
+    this.sensor=null
     const canvas=this.domElement;canvas.width=w;canvas.height=h
     if(this.fast&&w<6900){
       this.rgbStart=this.fast.init(w,h)
@@ -187,7 +197,9 @@ export class Software {
     catch{this.output=this.ctx.createImageData(this.w,this.h)}
     this.copyBytes=this.output.data.buffer===mem?null:bytes
   }
-  clear(){
+  clear(vision){
+    // Latch the camera mode across both halves of an asynchronous frame.
+    this.vision=vision
     this.info.render.calls=0;this.info.render.triangles=0
   }
   clearDepth(){this.depth.fill(0)}
@@ -204,8 +216,13 @@ export class Software {
       depth.fill(64,(row+1)*w-edge,(row+1)*w)
     }
   }
-  finish(){
-    this.fast?.resolve()
+  finish(clock,gain,depth){
+    this.fast?.resolve(this.vision===THERMAL)
+    if(this.vision){
+      this.sensor??=new Sensor(this.w,this.h)
+      if(this.simd)this.reserve(this.arena+this.sensor.tables.length)
+      this.sensor.apply(this.rgb,this.vision,clock,gain,depth,this.simd&&this.fast,this.arena)
+    }
     if(this.fast&&this.copyBytes)this.output.data.set(this.copyBytes)
     this.ctx.putImageData(this.output,0,0)
   }
@@ -321,6 +338,7 @@ export class Software {
   }
   renderScene(view,parallel=false){
     const env=view.env
+    this.night=env.night
     this.parallelFrame=false
     this.sky=pixels(env.sky.material.uniforms.skyMap.value,2048)
     this.turf=pixels(env.terrain.material.uniforms.ground.value,512)||this.missing
@@ -393,7 +411,6 @@ export class Software {
       }
       const task=rows&&worker.submit(this,view,rows)
       const start=task&&performance.now()
-      let upperUploads=false
       if(early)this.opaqueWeapon(view)
       if(task){this.split=rows;this.fast.rows(rows,this.h)}
       this.backgroundMeshes(env,(obj,mode,index)=>{
@@ -405,13 +422,10 @@ export class Software {
           return
         }
         const upload=task&&!this.cache.has(obj.geometry)
-        if(upload){this.split=0;this.fast.rows(0,this.h);upperUploads=true}
+        if(upload){this.split=0;this.fast.rows(0,this.h)}
         this.raster(obj,inv,mode,0,obj.matrixWorld,index)
         if(upload){this.split=rows;this.fast.rows(rows,this.h)}
       })
-      // A newly visible patch is local on its first frame, including
-      // pixels above the split. Finish its horizon blend before merging.
-      if(upperUploads&&this.arid&&this.paint)this.fast.rows(0,this.h)
       if(this.sky)this.skybox(view.camera)
       if(task){
         this.split=0;this.fast.rows(0,this.h)
@@ -423,7 +437,7 @@ export class Software {
         return task.then(packet=>{
           if(view.frame!==frame||view.sim!==sim||view.env!==env||this.output!==buffer)return
           if(!packet){
-            this.clear();this.lastCam=''
+            this.clear(this.vision);this.lastCam=''
             return this.renderScene(view,false)
           }
           this.mergeBackdrop(packet,rows)
@@ -434,6 +448,13 @@ export class Software {
     }
     this.foreground(view,early,key)
   }
+  reserve(need){
+    const {memory}=this.fast
+    if(need>memory.buffer.byteLength){
+      memory.grow(Math.ceil((need-memory.buffer.byteLength)/65536)+16)
+      this.refreshBuffers()
+    }
+  }
   mergeBackdrop(packet,rows){
     // The worker returns colours followed by depths. Only the part from
     // the first locally drawn pixel needs a scratch copy and a depth test.
@@ -443,12 +464,8 @@ export class Software {
       this.depth.set(new Float32Array(packet.buffer,packet.byteOffset+count*4,first))
       if(first===count)return
     }
-    const memory=this.fast.memory,need=this.arena+8*count
-    if(need>memory.buffer.byteLength){
-      memory.grow(Math.ceil((need-memory.buffer.byteLength)/65536)+16)
-      this.refreshBuffers()
-    }
-    const temp=new Uint32Array(memory.buffer,this.arena,2*count)
+    this.reserve(this.arena+8*count)
+    const temp=new Uint32Array(this.fast.memory.buffer,this.arena,2*count)
     if(first){
       temp.set(packet.subarray(first,count),first)
       temp.set(packet.subarray(count+first,2*count),count+first)
@@ -516,10 +533,17 @@ export class Software {
     // Add gas only after the parallel scenery depth has been combined.
     for(const mesh of this.flashes)this.flash(mesh,inv)
     if(view.gun.visible){
+      // Use the separate hand depth range even on the first still frame.
+      // Thermal and local lighting both need the remaining world depths.
+      if(!early&&(this.night||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
     }
-    this.finish()
+    if(this.night&&this.vision!==THERMAL){
+      moonlight(this,view.camera,this.night)
+      lampGlare(this,view.camera,this.night)
+    }
+    this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth)
   }
   billboards(geometry,inv){
     const {w,h,f,cx,cy,rgb,depth}=this,m=inv.elements
@@ -540,7 +564,7 @@ export class Software {
         for(let col=x0,at=row*w+x0;col<x1;col++,at++){
           if(depth[at]>=q)continue
           const weight=edge-((col+.5-u)*scale)**2
-          if(weight>0)rgb[at]=mix(rgb[at],color,weight*weight*opacity)
+          if(weight>0)rgb[at]=overlay(rgb[at],color,weight*weight*opacity)
         }
       }
     }
@@ -573,7 +597,7 @@ export class Software {
           const addr=steep?k*w+i:i*w+k
           if(z<=depth[addr])continue
           const coverage=Math.min(i+1,right)-Math.max(i,left)
-          rgb[addr]=mix(rgb[addr],color,coverage*256)
+          rgb[addr]=overlay(rgb[addr],color,coverage*256)
           if(coverage===1)depth[addr]=z
         }
       }
@@ -673,7 +697,9 @@ export class Software {
     // Field lighting and first-person surface parameters are exclusive.
     // Keep the buffer layout stable when changing quality mid-mission.
     const alloy=kind===2&&attrs.surface?.array
-    const end=lighting+(data.stops?.byteLength||alloy?.byteLength||0)
+    const heat=attrs.bodyHeat?.array
+    const heatStart=lighting+(data.stops?.byteLength||alloy?.byteLength||0)
+    const end=heatStart+(heat?(n+3)&~3:0)
     const scratch=Math.max(this.arena,end),need=scratch+n*24+l/3*4
     if(need>mem.buffer.byteLength){
       mem.grow(Math.ceil((need-mem.buffer.byteLength)/65536)+32)
@@ -685,6 +711,7 @@ export class Software {
       if(grain)new Float32Array(mem.buffer,grainStart,grain.length).set(grain)
       if(data.stops)new Uint32Array(mem.buffer,lighting,data.stops.length).set(data.stops)
       if(alloy)new Float32Array(mem.buffer,lighting,alloy.length).set(alloy)
+      if(heat)new Uint8Array(mem.buffer,heatStart,n).set(heat)
       if(kind)new Float32Array(mem.buffer,colors,n*3).set(attrs.color.array)
       this.arena=end;data.start=start
       data.end=end;data.indices=indices
@@ -699,6 +726,7 @@ export class Software {
       if(kind)new Float32Array(mem.buffer,colors+n*12,n*3).set(attrs.normal.array)
       data.revision=attrs.position.version
     }
+    if(!m)return null // Staging a new background batch for the worker.
     this.matrices.set(m)
     if(kind){
       this.matrices.set(model.elements,16)
@@ -708,20 +736,25 @@ export class Software {
       this.matrices[19]=sun.x;this.matrices[23]=sun.y;this.matrices[27]=sun.z
       this.matrices[31]=kind===1?this.sunlight(model.elements[12],model.elements[14]):this.handShade
     }
-    const count=this.fast.batch(mode,kind,start,n,l,scratch,this.near,this.f,grain?grainStart:0,data.stops||alloy&&this.handDetail?lighting:0)
+    const count=this.fast.batch(mode,kind,start,n,l,scratch,this.near,this.f,grain?grainStart:0,
+      data.stops||alloy&&this.handDetail?lighting:0,heat&&this.vision===THERMAL?heatStart:0)
     return count?new Int32Array(mem.buffer,scratch+n*24,count):null
   }
   raster(mesh,inv,mode,kind,model=mesh.matrixWorld,index=mesh.geometry.index){
     const g=mesh.geometry,attributes=g.attributes,p=attributes.position.array,idx=index?.array,colors=attributes.color?.array,normals=attributes.normal?.array
     const n=p.length/3,l=Math.min(index?.count??n,g.drawRange.count)
     if(!l)return
-    const m=this.mv.multiplyMatrices(inv,model).elements
+    // A null view matrix stages geometry without drawing or counting it.
+    const m=inv&&this.mv.multiplyMatrices(inv,model).elements
     const ct=mode===TERRAIN,texture=mode!==FLAT
     const uv=attributes.uv?.array,grain=(kind||this.surface)&&attributes.grain?.array
     const outfit=kind&&grain
+    const heat=this.vision===THERMAL&&attributes.bodyHeat?.array
     const w=this.w,h=this.h,cx=this.cx,cy=this.cy,f=this.f,near=this.near
-    this.info.render.calls++
-    this.info.render.triangles+=l/3
+    if(inv){
+      this.info.render.calls++
+      this.info.render.triangles+=l/3
+    }
     const batched=this.fast&&((mode>=FLAT&&mode<=TUFT)||mode===SCRUB)&&idx&&(mode!==FLAT||colors)
     let data=this.cache.get(g)
     if(!data){
@@ -733,7 +766,19 @@ export class Software {
           const sun=this.ambient?.54+.46*this.sunlight(p[i],p[i+2]):1
           let c=shade(colors,normals,i,model.elements,0,sun)
           const layer=attributes.grain?.array[i+2]
-          if(layer===ILLUMINATED)c=mix(c,0xffffffff,214)
+          if(layer===ILLUMINATED){
+            // Same window marker as the original lit panes. Sample the
+            // artwork first, then restore transmission outside thermal.
+            if(this.night){data.rgb[j/3]=0xfda4a7aa;continue}
+            c=mix(c,0xffffffff,214)
+          }
+          if((layer===LAMP||layer===LIT_GLASS)&&this.night){
+            // The same static cache feeds thermal, which sees the cooler
+            // pane. Restore its visible transmission only in moonlight().
+            const pane=layer===LIT_GLASS,k=pane?2/3:1
+            data.rgb[j/3]=pack(colors[i]*283*k,colors[i+1]*278*k,colors[i+2]*271*k)^(pane?0x02000000:0x01000000)
+            continue
+          }
           if(layer===LAMP)c=mix(c,0xff82cbff,175)
           if(layer===PANE)c=mix(c,0xff62544a,74)
           // Bake the chapel lantern into the cached colour of nearby trim.
@@ -776,7 +821,7 @@ export class Software {
       this.cache.set(g,data)
     }
     const clippedFaces=batched?this.batch(data,mode,kind,attributes,index,l,m,model):null
-    if(batched&&!clippedFaces)return
+    if(!inv||batched&&!clippedFaces)return
     const {x,y,z,u,v,flag}=data
     if(!batched)for(let i=0,a=0;i<n;i++,a+=3){
       const px=p[a],py=p[a+1],pz=p[a+2]
@@ -817,7 +862,7 @@ export class Software {
         const which=outfit?OUTFIT+1+grain[3*idx[j]+2]:grain&&grain[3*idx[j]+2]>=0?6+grain[3*idx[j]+2]:mode
         for(let i=2;i<clipped.length;i++){
           if((face||ct)&&clippedBack(clipped[0],clipped[i-1],clipped[i]))continue
-          this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
+          this.tri(which,heat?color^(heat[idx[j]]<<24):color,...clipped[0],...clipped[i-1],...clipped[i])
         }
       }
       if(this.split)this.fast.rows(this.split,this.h)
@@ -837,10 +882,12 @@ export class Software {
       }
       const smooth=outfit&&!this.fast
       let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination,sun,smooth?128:255):constant
-      if(kind!==2&&mode===FLAT&&!smooth){
+      if(kind!==2&&mode===FLAT&&!smooth&&(color>>>24)===255){
         const depth=3/(z[a]+z[b]+z[c]||1)
-        color=mix(color,this.haze,Math.min(158,Math.max(0,~~((depth-2)*.87))))
-      }
+        const fog=Math.min(158,Math.max(0,~~((depth-2)*.87)))
+        color=mix(color,this.haze,fog)
+        if(heat)color^=heat[a]*(1-fog/512)<<24
+      }else if(heat)color^=heat[a]<<24
       const which=outfit?OUTFIT+1+grain[3*a+2]:grain&&grain[3*a+2]>=0&&(grain[3*a+2]>=PAINT||z[a]+z[b]+z[c]>(this.paint?.057:.1))?6+grain[3*a+2]:mode
       if(flags&16){
         const clipped=clip([point(a),point(b),point(c)],near,cx,cy,f)
@@ -956,14 +1003,16 @@ export class Software {
           const green=ag*a+(cb>>8&255)*b+(cc>>8&255)*c
           const blue=ab*a+(cb>>16&255)*b+(cc>>16&255)*c
           const pixel=pack((t&255)*red/128,(t>>8&255)*green/128,(t>>16&255)*blue/128)
-          buf[i]=haze?mix(pixel,shade,haze):pixel
+          const heat=(255-(color>>>24))*(1-haze/512)
+          buf[i]=(haze?mix(pixel,shade,haze):pixel)^(heat<<24)
           depth[i]=z
         }
       }else if((mode===6+PAINT||mode===6+ILLUMINATED)&&this.paint){
+        const marker=color>>>24===253?0x02000000:0
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue
           const k=1024/z,t=this.paint[(v*k&1023)*1024+(u*k&1023)]
-          buf[i]=pack((t&255)*(color&255)/229,(t>>8&255)*(color>>8&255)/229,(t>>16&255)*(color>>16&255)/229)
+          buf[i]=pack((t&255)*(color&255)/229,(t>>8&255)*(color>>8&255)/229,(t>>16&255)*(color>>16&255)/229)^marker
           depth[i]=z
         }
       }else if(mode>=6){
@@ -982,7 +1031,8 @@ export class Software {
           const x=2*u/z-1,y=2*v/z-1
           const rim=Math.max(0,x*x+y*y-.38)
           const band=Math.max(0,1-Math.abs(y-.26*x-.48)*2.7)
-          buf[i]=mix(buf[i],mix(0xff281b0c,0xffa89556,255*v/z),11+Math.min(68,rim*62+band*27))
+          const glass=mix(buf[i],mix(0xff281b0c,0xffa89556,255*v/z),11+Math.min(68,rim*62+band*27))
+          buf[i]=(glass&0xffffff)|(buf[i]&0xff000000)
         }
       }else if(mode===SHADOW){
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){

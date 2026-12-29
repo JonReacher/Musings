@@ -9,14 +9,17 @@ export function define(material,name,on){
   material.needsUpdate=true
 }
 
-export function configureMaterials(env,quality){
+export function configureMaterials(env,quality,thermal=false){
   const enhanced=quality==='enhanced'
   for(const mat of [env.terrain.material,env.material,env.mobile,env.gun]){
     define(mat,'HIGH_ASSETS',env.assetQuality==='high')
     define(mat,'NATIVE_FAST',quality==='native')
     define(mat,'ENHANCED',enhanced)
   }
+  define(env.material,'AFTER_DARK',!!env.night)
   const {pines,scrub,grass}=env.cover
+  // Thermal uses alpha for heat. Let leaves cover it like visible light.
+  const markCoverage=enhanced&&!thermal
   // All meadow tiles share a single program.
   for(const mat of [pines.material,scrub.material,grass.children[0]?.material]){
     if(!mat)continue
@@ -24,7 +27,7 @@ export function configureMaterials(env,quality){
     // Preserve RGB coverage blending, but mark cutouts with zero alpha in
     // the existing colour buffer. Their depth is the whole supporting card,
     // which would otherwise create solid dark outlines around thin blades.
-    mat.blending=enhanced?CustomBlending:NormalBlending
-    mat.blendSrcAlpha=mat.blendDstAlpha=enhanced?ZeroFactor:null
+    mat.blending=markCoverage?CustomBlending:NormalBlending
+    mat.blendSrcAlpha=mat.blendDstAlpha=markCoverage?ZeroFactor:null
   }
 }

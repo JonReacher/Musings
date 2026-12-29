@@ -29,6 +29,7 @@ function lantern(b,x,top,z,drop){
   const y=top-drop
   b.use(STEEL).box(x,y+drop/2,z,.035,drop,.035,iron)
   b.tube(x,y+.18,z,.237,.12,0x8b6540,.37,8)
+  b.night?.add(b,'pendant',x,y,z)
   b.use(LAMP).tube(x,y,z,.128,.343,light,.87,8)
   b.use(STEEL).tube(x,y-.16,z,.156,.05,iron,.9,8)
 }
@@ -74,6 +75,7 @@ function finishes(b,o){
   if(bodega){
     for(const x of [-3.42,0,3.42]){
       b.use(STEEL).box(x,h-.49,0,.464,.134,1.68,steel)
+      b.night?.add(b,'strip',x,h-.564,0)
       for(const s of sides)b.use(LAMP).box(x+s*.114,h-.564,0,.13,.05,1.54,0xf9e9b6)
     }
     return
@@ -90,6 +92,7 @@ function finishes(b,o){
     b.use(STEEL).tube(0,h-.41,0,.057,.53,iron)
     for(let i=0;i<2;i++)b.use(PLANK).box(0,h-.61,0,.207,.049,2.24,timber,0,i*PI/2+v)
     b.use(STEEL).tube(0,h-.603,0,.246,.173,0x8d562a,.79,10)
+    b.night?.add(b,'pendant',0,h-.746,0)
     b.use(LAMP).oval(0,h-.746,0,.135,.149,.135,light)
   }
 }
@@ -207,6 +210,7 @@ function pew(b){
   for(const s of sides)b.box(s*.945,.324,0,.141,.673,.621,timber)
 }
 function candles(b,n,y,z,dx){
+  b.night?.add(b,'candle',0,y+.27,z)
   for(let i=0;i<n;i++){
     const x=(i-(n-1)/2)*dx,h=.176+((i*7)%4)*.052
     b.use(FLAT).tube(x,y+h/2,z,.047,h,i%2?plaster:coral,1,6)

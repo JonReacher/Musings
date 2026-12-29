@@ -12,11 +12,11 @@ Source paths refer to [`ridgeline/src/`](../../ridgeline/src/). The standalone b
 
 ## Portable JSON contract
 
-[`world.js`](../../ridgeline/src/world.js) defines `emptyMap()`, `defaultMap()`, `cleanMap()` and `checkMission()`. Commander accepts files up to 512 KiB.
+[`world.js`](../../ridgeline/src/world.js) defines `emptyMap()`, `defaultMap()`, `cleanMap()` and `checkMission()`. Both editors export complete maps. `editor-state.js: fileWarning` is 512 KiB in UTF-8. Larger local files prompt before reading and use compact JSON on export. Co-op has a separate allowance below.
 
 | Field | Version 1 behavior |
 | --- | --- |
-| `version`, `items`, `roads` | Numeric `1` and two arrays are required. Maximum 640 items including markers and 20 enemies total. |
+| `version`, `items`, `roads` | Numeric `1` and two arrays are required. Scenery count is unrestricted. Guards and patrols together have 20 simulation slots. |
 | `name`, `seed` | Name is trimmed to 32 characters, defaulting to `New operation`. Seed is coerced to unsigned 32 bits. Missing seed becomes 0. New maps use 443. |
 | Item `{k,x,z,r,s}` | Known kind, coordinates in metres within ±79, integer quarter turns 0–3, uniform scale 0.5–2. Coordinates and scale round to hundredths. X increases east, Z south. Y comes from terrain. |
 | Markers | Exactly one each of `alpha`, `bravo`, `prisoner`, `extract`. Optional `guard` and `patrol`. Each patrol requires `to: {x,z}` within ±79. |
@@ -42,7 +42,7 @@ Version 2 requires the same rescue records, with numeric `version` set to `2` an
 
 Both layers use the same zero-based vertex index. Each row contains `bound + 1` vertices at 2 m spacing. Start in the northwest and increase X before Z. A vertex has index `(z + bound) / 2 * (bound + 1) + (x + bound) / 2`. The 2 km field has 1,002,001 vertices. Bounds, types, lengths and overlaps are validated before expanding runs. Height grids, camera state and generated rooms stay out of JSON.
 
-Version 1 missions remain in their original format when editing ordinary objects or using Hill, Ridge, Valley and Unpaint. Generate or a new brush opts into version 2. If an old author field already uses `landform`, Studio asks for it to be renamed in a separate copy before upgrading. It never interprets the old field as a recipe. Use the corresponding Commander build to open version 2 files.
+Version 1 missions remain in their original format when using assets, Populate, Hill, Ridge, Valley and Unpaint. Generating a base or using a version 2 terrain brush opts into version 2. If an old author field already uses `landform`, Studio asks for it to be renamed in a separate copy before upgrading. It never interprets the old field as a recipe. Use the corresponding Commander build to open version 2 files.
 
 ## Terrain, collision and routes
 
@@ -66,8 +66,16 @@ Version 1 missions remain in their original format when editing ordinary objects
 
 - [`ridgeline/build.mjs`](../../ridgeline/build.mjs) embeds code, media and notices. [Asset credits](../../ridgeline/assets/CREDITS.txt) identify the sources. `landscape.js: preload()` loads `alps.webp`, `fir.webp`, `grass.webp` and arid variants. `surfaces.js: materials()` unpacks `surfaces.webp` and `relief.webp` into texture arrays. `groundMask()` bakes trail coverage, shading and contact occlusion at 1024².
 - `landscape.js: environment()` batches procedural geometry through `mesh.js: Batch` and `surfaces.js: Village` in 27 m tiles with separate trim and room meshes. `foliage()` uses crossed cards and 20 m meadow batches, widening the batches to 80 m for large generated fields. Terrain tiles have 128 m sides, with smaller edge tiles. Steep faces use the existing rock photo in both WebGL and software. `visibility.js` handles occlusion, card ordering, distance culling and software terrain indexing. `field-actors.js: createShadows()` uses instancing for soldiers’ shadows.
-- `sun.js: bakeSun()` caches a fixed sunrise shadow map. `light.js` shades lit windows, the first chapel lantern and distance haze. The sky is a camera-centered panorama with terrain and pines beyond play. `software.js` provides CPU rendering, including its own sky and haze. Briefing times are labels. Rescue files have no day cycle, precipitation or water simulation. Fountain water is static geometry.
+- Day is the default. The Commander briefing and co-op host can choose Night for deployment. `main.js` passes that choice to `Mission` and `network.js` carries it to guests. Rescue JSON does not store the choice. Studio’s 3D editing view uses daylight.
+- `sun.js: bakeSun()` caches directional shadows. `light.js` handles distance haze and the sky is a camera-centered panorama with terrain and pines beyond play. At night, `landscape.js` builds `NightLights` for fixtures. See `night-gl.js` for WebGL, `moonlight.js` and `software.js` for CPU rendering, and `vision.js` for player-controlled night vision and thermal optics. Rescue files have no day cycle, precipitation or water simulation. Fountain water is static geometry.
 - `sound.js: Sound.ambience()` crossfades forest and Siesta loops with shelter filtering in Siesta. Host wind settings feed `scope.js: windFor()` and projectile flight separately from map JSON.
+
+### Environmental population in Studio
+
+- [`population.js`](../src/population.js) uses a separate `rng` for five presets. It appends ordinary `fir`, `bush`, `rock`, `palm` and `cactus` records. A low thicket is a `bush` at scale 0.50–0.67, with a manual shortcut for 0.55. It still supplies concealment. Ambient grass remains part of `foliage()`. Append order preserves earlier seeded variants. As with hand edits, removing an earlier prop can change the visual variation of later props.
+- `sitePlan` in [`sites.js`](../src/sites.js) derives the actual door variants in file order. Clearance includes crowns, tilted cargo and vehicle extents, a 3 m foundation margin and a 5 m outward lane with 0.4 m on either side of a doorway. A proposed walkable building in a brush reserves 5 m on every side. Hand placement guides show approaches steeper than 25°. `slopeDegrees` tests the two triangles of each intersected cell independently.
+- `plantingSites` checks minimum centre distance and a 0.4 m gap between reserved rectangles. Half-widths around starts, prisoner, extraction and enemies are 7, 3, 5.5 and 2 m respectively. Patrol and trail segments keep a further 2 and 2.2 m from the candidate radius. The final map must pass `mapStatus` to apply a scatter. Paint preserves valid routes. A type-specific erase uses `edgeDist` against centres along the stroke, independent of rotation or scale.
+- The editor stores `studioScatter: {v:1, batch, biome, placed:[k,x,z,r,s]}` only on new scatter items, via `editorFields`. The first unused positive batch number distinguishes passes. `populationBatch` requires a recognized biome, exact tag shape and original transform with no other author fields. A moved, turned, resized or annotated member stays during batch cleanup. Restoring the exact original record makes it eligible again. The editor shows a count before removal. The tag carries no privileges and is absent from gameplay and co-op JSON. The seed and panel settings are unnecessary to reproduce the saved placement.
 
 ## Mission boundaries
 
@@ -75,7 +83,9 @@ Version 1 missions remain in their original format when editing ordinary objects
 
 `siesta.js: siestaMap()` builds a trusted 672 m square `Scenario` with graded foundations in `prepareTerrain()` and three objectives in `intel.js`. Only trusted code can provide a Scenario. Neither rescue format grants those privileges.
 
-`network.js` sends numeric `landform: 2` in the guest handshake. Hosts require the matching terrain revision for version 2 maps because earlier builds would reconstruct different walls. `Online.receiveMap()` rebuilds Siesta by versioned key and validates ordinary maps. Version 1 and Siesta retain 12 chunks of 5,500 UTF-16 code units each. Version 2 permits up to 30 chunks (165,000 units) when the partner supports terrain. The receiver requires a matching manifest and mission version. This limit applies to compact gameplay JSON, excluding the editor’s extra fields. Studio warns when the working map exceeds the co-op allowance or the separate 512 KiB UTF-8 file limit.
+`network.js` sends `landform: 2` and `population: 1` in the guest handshake. Hosts require the matching terrain revision for version 2 maps and scenery capability above `LEGACY_ITEMS` (640 total items, including markers). This avoids sending an older reader a map it would reject. `Online.receiveMap()` rebuilds Siesta by versioned key and validates ordinary maps.
+
+Version 1 and Siesta retain 12 chunks of 5,500 UTF-16 code units each. Version 2 permits 30 chunks (165,000 units). The receiver requires a matching manifest and mission version. `ghost-studio/src/files.js: sharingNotice` checks compact gameplay JSON, excluding all extra author fields. This co-op allowance is independent of the personal asset warning, local file confirmation and browser storage quota.
 
 ## Optional resources for later milestones
 

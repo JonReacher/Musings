@@ -1,7 +1,19 @@
-import {editableMap,editorJSON,fileLimit} from '../../ridgeline/src/editor-state.js'
-import {fieldTypes} from '../../ridgeline/src/world.js'
+import {editableMap,editorJSON,fileWarning} from '../../ridgeline/src/editor-state.js'
+import {fieldTypes,LEGACY_ITEMS} from '../../ridgeline/src/world.js'
+import {transferLimit} from '../../ridgeline/src/network.js'
 
-export {exportMission,fileLimit} from '../../ridgeline/src/editor-state.js'
+export {exportMission} from '../../ridgeline/src/editor-state.js'
+
+// Disk size includes the author's fields. Only the validated runtime data
+// travels in a co-op manifest, measured in UTF-16 code units.
+export function sharingNotice(map){
+  const bytes=new Blob([editorJSON(map)]).size
+  const large=bytes>fileWarning,older=map.items.length>LEGACY_ITEMS
+  const online=bytes>transferLimit(map)&&JSON.stringify(map).length>transferLimit(map)
+  return [large?'Over 512 KiB. Confirm when opening the file.':'',
+    online?'Too large for co-op. Reduce objects or terrain edits to share online.':
+    older?'Use the updated Commander for this many objects.':''].filter(Boolean).join(' ')
+}
 
 // Compare the significant digits and decimal point, allowing 1.20, 12e-1
 // and 1.2 to round-trip as the same value. Number() already keeps the sign.
@@ -40,9 +52,9 @@ function parse(text,maxDepth=64){
   return raw
 }
 
-export function readMission(text,{draft=false,onNormalize}={}){
+export function readMission(text,{draft=false,confirmedLarge=false,onNormalize}={}){
   if(typeof text!=='string')throw Error('Choose a valid JSON mission file.')
-  if(!draft&&new Blob([text]).size>fileLimit)throw Error('Ghost Commander imports missions up to 512 KiB.')
+  if(!draft&&!confirmedLarge&&new Blob([text]).size>fileWarning)throw Error('Confirm before opening a mission over 512 KiB.')
   const raw=parse(text.replace(/^\uFEFF/,''))
   if(raw?.version!==1&&!(raw?.version===2&&raw.landform))
     throw Error('Choose a Ghost Commander version 1 mission or a version 2 mission with terrain settings.')

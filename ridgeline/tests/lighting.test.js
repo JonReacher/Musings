@@ -217,6 +217,15 @@ test('Enhanced programs replace High and Fast, including shared grass, only when
       assert.equal(m.blendDstAlpha,masked?T.ZeroFactor:null)
       assert.equal(m.version,revisions[i])
     }
+    configureMaterials(env,key,true)
+    for(const m of all.slice(4)){
+      assert.equal(m.blending,T.NormalBlending)
+      assert.equal(m.blendSrcAlpha,null)
+      assert.equal(m.blendDstAlpha,null)
+    }
+    configureMaterials(env,key,false)
+    assert.equal(env.cover.pines.material.blending,key==='enhanced'?T.CustomBlending:T.NormalBlending)
+    assert.deepEqual(all.map(m=>m.version),revisions)
   }
   env.cover.grass.children.length=0
   configureMaterials(env,'enhanced')

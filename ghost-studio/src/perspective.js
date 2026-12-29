@@ -94,7 +94,8 @@ export class Perspective{
     this.element.remove()
   }
   rebuild(){
-    const {map,lastTerrain}=this.editor
+    const preview=this.editor.population?.result?.map
+    const map=preview??this.editor.map,lastTerrain=preview??this.editor.lastTerrain
     const {assetQuality}=this.editor.app.settings
     const extract=at(map,'extract')
     // Removing a marker shifts array indices even when scenery is unchanged.
@@ -198,9 +199,9 @@ export class Perspective{
       }
       this.element.dataset.ready='true'
     }
-    if(this.markers&&this.overviewMap!==this.editor.map){
+    if(this.markers&&this.overviewMap!==this.indexed){
       overview(this,this.overview.querySelector('canvas').getContext('2d'))
-      this.overviewMap=this.editor.map
+      this.overviewMap=this.indexed
     }
     ctx.clearRect(0,0,w,h)
     guides(this,this.editor)

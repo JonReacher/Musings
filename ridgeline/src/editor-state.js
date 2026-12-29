@@ -1,4 +1,4 @@
-import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,mapBound,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,fieldTypes} from './world.js'
+import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,mapBound,MAX_GUARDS,pos,round,singles,size,fieldTypes} from './world.js'
 import {encodePaint,paintString} from './landform.js'
 
 // Keep authoring data on the corresponding object through moves, splices and
@@ -23,16 +23,14 @@ export function editableMap(raw){
 export const editorFields=(_,v)=>extra.has(v)?{...extra.get(v),...v}:v
 export const editorJSON=(map,indent)=>JSON.stringify(map,editorFields,indent)
 
-// Both editors must be able to reimport their own downloads. Long runs
-// of height samples can exceed the file limit with indentation alone.
-export const fileLimit=512*1024
-const fits=text=>new Blob([text]).size<=fileLimit
+// Preserve the previous reader's 512 KiB interoperability threshold.
+// Large local missions use compact JSON, with every author field intact.
+export const fileWarning=512*1024
 export function exportMission(map){
-  const pretty=editorJSON(map,2)
-  if(fits(pretty))return pretty
   const compact=editorJSON(map)
-  if(fits(compact))return compact
-  throw Error('Mission exceeds 512 KiB even without formatting. Reduce its size before exporting to Ghost Commander.')
+  if(compact.length>=fileWarning)return compact
+  const pretty=editorJSON(map,2)
+  return new Blob([pretty]).size<=fileWarning?pretty:compact
 }
 
 // A complete brush stroke or drag is a single, reversible edit. The live map
@@ -170,7 +168,6 @@ export function hit(map,p,tolerance=1.85,skipRequired=false){
 
 export function place(map,kind,p,rotation=0,scale=1,to){
   if(singles.includes(kind)){Object.assign(at(map,kind),pos(p.x,p.z));return}
-  if(map.items.length>=MAX_ITEMS)throw Error('Object limit reached. Remove something first.')
   if(actors.includes(kind)&&map.items.filter(o=>actors.includes(o.k)).length>=MAX_GUARDS)throw Error('Up to 20 guards per mission. Remove a guard first.')
   if(!Object.hasOwn(fieldTypes,kind)||kind==='road')throw Error('Choose an object to place.')
   const o=item(kind,p.x,p.z,rotation,scale)

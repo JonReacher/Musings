@@ -1,6 +1,12 @@
 export const $=s=>document.querySelector(s)
 export const $$=s=>[...document.querySelectorAll(s)]
 export const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+export function timeField(night,id='time-of-day'){
+  return `<label class="field">Time of day<select id="${id}">
+    <option value="day" ${night?'':'selected'}>Day</option>
+    <option value="night" ${night?'selected':''}>Night</option>
+  </select></label>`
+}
 export function read(key,fallback){
   try{return JSON.parse(localStorage.getItem('ridgeline.'+key))??fallback}catch{return fallback}
 }
@@ -69,6 +75,7 @@ const paths={
   mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0ZM12 6v4',
   rotate:'M20 12a8 8 0 1 1-2.4-5.7L21 10M21 4v6h-6',
   expand:'M5 9l7 7 7-7',brush:'M11 12 21 2q3 1-1 5l-7 8M11 12q-5-2-6 3t-3 5q11 2 11-5Z',
+  moon:'M20.5 14.4A9 9 0 0 1 9.6 3.5 9 9 0 1 0 20.5 14.4Z',
   sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'
 }
 export const ico=(k,n=22)=>`<svg class="icon" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[k]||paths.cross}"/></svg>`

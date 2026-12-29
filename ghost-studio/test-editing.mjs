@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MapEdits,cursorAt,editorJSON,gridName,place,terrainBrush} from '../ridgeline/src/editor-state.js'
-import {emptyMap,item,MAX_GUARDS,MAX_ITEMS,pos} from '../ridgeline/src/world.js'
+import {emptyMap,item,MAX_GUARDS,LEGACY_ITEMS,pos} from '../ridgeline/src/world.js'
 import {mapSizes,paintString} from '../ridgeline/src/landform.js'
 import {duplicate,toolKeywords} from './src/editing.js'
 
@@ -32,14 +32,14 @@ test('duplicating a patrol translates both endpoints and preserves endpoint data
   assert.deepEqual(saved.items[5],{...guard,x:76,to:{...guard.to,x:77}})
 })
 
-test('duplicates obey the same required markers, guard and object limits as placement',()=>{
+test('duplicates keep guard and marker rules and can pass the old scenery count',()=>{
   const mission=emptyMap()
   for(let i=0;i<4;i++)assert.throws(()=>duplicate(mission,i),/required/i)
   for(let i=0;i<MAX_GUARDS;i++)place(mission,'guard',pos(i,10))
   assert.throws(()=>duplicate(mission,4),/20 guards/)
-  while(mission.items.length<MAX_ITEMS)place(mission,'bush',pos(0,0))
-  assert.throws(()=>duplicate(mission,MAX_ITEMS-1),/Object limit/)
-  assert.equal(mission.items.length,MAX_ITEMS)
+  while(mission.items.length<LEGACY_ITEMS)place(mission,'bush',pos(0,0))
+  duplicate(mission,LEGACY_ITEMS-1)
+  assert.equal(mission.items.length,LEGACY_ITEMS+1)
 })
 
 test('search includes authoring identifiers, accents, group names and runtime labels',()=>{

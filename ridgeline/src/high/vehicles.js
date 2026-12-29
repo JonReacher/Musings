@@ -148,17 +148,22 @@ export function scorchedTruck(b){
   const ash=0x34302b,black=0x161615,oxide=0x503528
   b.box(0,1.754,-2.574,2.3,.5,.052,black)
   b.box(0,1.759,-2.612,.084,.519,.036,ash)
+  b.mark(83)
   b.box(0,1.532,-2.714,2.275,.101,.459,ash,.048)
   b.box(0,1.225,-2.945,1.03,.54,.047,black)
+  for(let j=-4;j<=4;j++)b.box(j*.108,1.206,-2.978,.047,.434,.031,j%2?ash:oxide,0,0,j*.021)
+  b.mark(191)
   b.box(0,1.03,2.907,2.3,.701,.042,ash)
   b.box(0,2.002,2.859,1.911,1.217,.039,0x312a25)
-  for(let j=-4;j<=4;j++)b.box(j*.108,1.206,-2.978,.047,.434,.031,j%2?ash:oxide,0,0,j*.021)
+  b.mark(23)
   for(const s of sides){
     b.box(s*1.18,1.68,-1.65,.034,.625,1.401,0x17191b)
     b.box(s*1.245,1.078,-1.203,.041,.491,.589,ash)
+    b.mark(83)
     b.tube(s*.771,1.228,-3.039,.151,.035,black,1,12,PI/2)
     b.box(s*1.021,1.263,-2.955,.143,.113,.037,oxide)
     b.oval(s*.671,1.59,-2.73,.395,.07,.314,0x292421)
+    b.mark(172)
     // Scorched folds and the uneven edge of a burnt canvas hem.
     const side=s*1.176
     for(let i=0;i<12;i++){
@@ -170,11 +175,13 @@ export function scorchedTruck(b){
     b.box(s*1.179,2.445,1,.037,.052,3.533,0x423833)
     b.box(s*.842,1.038,2.942,.058,.576,.047,oxide)
     b.box(0,1.038+s*.19,2.937,2.245,.051,.033,0x26221f)
+    b.mark(23)
     for(let j=0;j<4;j++){
       // Glints from a few shards still attached to the top seal.
       const x=s*(.147+j*.255),low=j%2?1.874:1.925
       b.tri(x-.076,1.97,-2.604,x+.024,1.97,-2.604,x,low,-2.604,0x4a5050)
     }
+    b.mark(62)
   }
 }
 
@@ -183,10 +190,13 @@ export function scorchedCarrier(b,disabled){
   for(const s of sides){
     b.box(s*.594,1.902,-2.358,.758,.064,.278,0x151618,-.36)
     b.box(s*1.339,1.331,-3.204,.104,.115,.082,0x342626)
+    b.mark(disabled?166:82)
     if(!disabled)continue
     b.box(s*1.151,1.163,3.17,.45,.105,.041,0x372e28)
     b.tube(s*1.05,2.047,.97,.176,1.47,0x352b25,.97,8,PI/2)
     b.oval(s*.831,2.071,.32,.324,.165,.494,0x2d2825)
+    b.mark(55)
   }
   if(disabled)b.tube(0,2.462,-.461,.411,.077,0x252323,1,14)
+  b.mark(47)
 }

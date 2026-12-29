@@ -148,7 +148,9 @@ export function roadDist(roads,x,z) {
 }
 export const at=(map,key)=>map.items.find(o=>o.k===key)
 export const clone=v=>JSON.parse(JSON.stringify(v))
-export const MAX_ITEMS=640, MAX_GUARDS=20
+// Older co-op guests reject larger item arrays. Current editors and
+// missions have no scenery count ceiling. Guards occupy simulation slots.
+export const LEGACY_ITEMS=640, MAX_GUARDS=20
 export function emptyMap(){
   return {version:1,name:'New operation',seed:443,items:[item('alpha',-9,56),item('bravo',12,56),item('prisoner',2,-14),item('extract',-27,45)], roads:[]}
 }
@@ -224,7 +226,7 @@ export function defaultMap(){
   return m
 }
 export function cleanMap(raw){
-  if(!isMission(raw)||!Array.isArray(raw.items)||raw.items.length>MAX_ITEMS||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
+  if(!isMission(raw)||!Array.isArray(raw.items)||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
   const m={version:raw.version,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
   if(m.version===2)m.landform=cleanLandform(raw.landform)
   const bound=mapBound(m)

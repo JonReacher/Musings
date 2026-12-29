@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BOUND,GRID,MAX_GUARDS,MAX_ITEMS,World,at,checkMission,defaultMap,dist2,emptyMap,height,heightRows,item,pos,rng,roadDist} from '../src/world.js'
+import {BOUND,GRID,MAX_GUARDS,LEGACY_ITEMS,World,at,checkMission,defaultMap,dist2,emptyMap,height,heightRows,item,pos,rng,roadDist} from '../src/world.js'
 import {Mission} from '../src/sim.js'
 import {mapStatus} from '../src/editor-state.js'
 import {stressMap} from './stress-map.js'
@@ -62,9 +62,9 @@ test('route tie order remains deterministic through repeated searches and waypoi
   assert.deepEqual(nav.path(a,b),expected)
 })
 
-test('the editor limit fixture validates and plays with all patrols and both squads',()=>{
+test('the editor stress fixture validates and plays with all patrols and both squads',()=>{
   const m=checkMission(stressMap())
-  assert.equal(m.items.length,MAX_ITEMS)
+  assert.equal(m.items.length,LEGACY_ITEMS)
   assert.equal(m.roads.flat().length,240)
   const sim=new Mission(m,{coop:true})
   assert.equal(sim.guards.length,MAX_GUARDS)

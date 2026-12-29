@@ -59,6 +59,7 @@ The indoor panel shows muzzle velocity, sight zero, flight time and the expected
 | Change distance off the sights | ← / → | D-pad left / right |
 | Switch paper and steel outdoors | F | A |
 | Center the sight | H | Click RS |
+| Cycle night vision, thermal and normal sight | O or Vision | Release LT and LB and tap D-pad down |
 | Dial zero while aiming | ↑ / ↓ | LT + D-pad up / down |
 | Dial windage while aiming | ← / → | LT + D-pad left / right |
 | Adjust wind speed / direction | [ ] / , . | Release LT and hold LB + D-pad up / down or left / right |

@@ -3,12 +3,13 @@ import {isMission,rng,TAU,PI} from './world.js'
 import {staticBounds,CardOrder,Occluders} from './visibility.js'
 import {tint,makeTexture} from './mesh.js'
 import {Village,materials} from './surfaces.js'
-import {populate,ROCK,PLANK,STEEL} from './scenery.js'
+import {populate,ROCK,PLANK,STEEL,LAMP} from './scenery.js'
 import {groundMask,makeTerrain} from './ground.js'
 import {sunUniforms} from './sun.js'
 import {cables} from './cables.js'
 import {tufts,scrubMap,tuftData} from './undergrowth.js'
 import {atmosphere as fog,makeMaterial} from './light.js'
+import {NightLights} from './night.js'
 import {dressVillage} from './village.js'
 import {paintedAtlas} from './high/atlas.js'
 import {firCrown} from './high/botany.js'
@@ -42,16 +43,18 @@ export function preload(map,assetQuality){
 const TRIM=.1
 const distanceCuts={rock:.176,palm:.113,cactus:.124,agave:.124}
 class Scenery extends Village {
-  constructor(blockers,high,range){
+  constructor(blockers,high,range,night){
     super(high)
     this.blockers=blockers
     this.trim=new Village(high)
     this.range=range
+    this.night=this.trim.night=night
   }
   // A separate range for small High fittings. Allocate only for decorated
   // tiles, and inherit the full transform, including vehicle suspension.
   detail(){
     const close=this.close??=new Village(true)
+    close.night=this.night
     close.location.copy(this.location)
     return close.use(this.layer,this.repeat)
   }
@@ -84,22 +87,24 @@ export function environment(scene,sim,assetQuality='basic'){
   const library=preload(sim.map,assetQuality)
   const high=assetQuality==='high'
   const random=rng(sim.map.seed),{arid,bound,span,height}=sim.world.terrain
-  const panorama=arid?library.desertSky:library.sky
+  const panorama=arid?library.desertSky:library.sky,thermal={value:false}
   // Put the panorama on the sphere before interpolation. Its UVs already
   // encode azimuth and elevation, including the wrap at the back. Below
   // -22.5 degrees the terrain fills the view even at the map boundary.
   const sky=new T.Mesh(new T.SphereGeometry(290,64,20,0,TAU,0,PI*.625),new T.ShaderMaterial({
-    depthWrite:false,side:T.BackSide,uniforms:{skyMap:{value:panorama}},
+    depthWrite:false,side:T.BackSide,uniforms:{skyMap:{value:panorama},thermal},
     vertexShader:`varying vec2 st;void main(){
       st=vec2(uv.x*2.+.02,(.5-(1.-uv.y)*.625)*3.361504+.114);
       gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
     }`,
-    fragmentShader:`varying vec2 st;uniform sampler2D skyMap;
+    fragmentShader:`varying vec2 st;uniform sampler2D skyMap;uniform bool thermal;
       void main(){
         float v=st.y;
         vec3 col=texture2D(skyMap,vec2(st.x,clamp(v,.002,.999))).rgb;
         col=mix(col,vec3(.52,.61,.65),smoothstep(.86,1.48,v)*.52);
         col=mix(col,vec3(.725,.722,.66),(1.-smoothstep(-.06,.325,v))*.65);
+        // A clear sky is cold even when the visible panorama is bright.
+        if(thermal)col=vec3(max(0.,.34-.5*dot(col,vec3(.375,.5,.125))));
         gl_FragColor=vec4(col,1.);
       }`}))
   sky.renderOrder=6
@@ -113,7 +118,7 @@ export function environment(scene,sim,assetQuality='basic'){
   // across drafts just like the artwork, even when GPU resources are freed.
   const detail=files.grain??=grain()
   const {surface,relief}=materials(high)
-  const uniform={...sunUniforms(),groundSpan:{value:span},aridTerrain:{value:!!arid},
+  const uniform={...sunUniforms(),thermal,groundSpan:{value:span},aridTerrain:{value:!!arid},
     shadowTex:{value:shadows},grainTex:{value:detail},
     uPhoto:{value:surface},relief:{value:relief},panorama:{value:panorama},lantern:{value:new T.Vector3(0,-500,0)}}
   if(high)uniform.paintTex={value:paintedAtlas()}
@@ -121,6 +126,7 @@ export function environment(scene,sim,assetQuality='basic'){
   mobile.userData.highAssets=gun.userData.highAssets=high
   const terrain=makeTerrain(uniform,arid?library.desertSoil:library.grass,sim.world.terrain)
   scene.add(terrain)
+  const night=sim.night?new NightLights(sim.map.items):null
   const trees=[],bushes=[],tiles=new Map(),scenery=[],lights=[],blockers=new Occluders()
   function tile(x,z,kind){
     // Cull a room's contents independently of the streets and roof above.
@@ -132,7 +138,7 @@ export function environment(scene,sim,assetQuality='basic'){
     const cell=Math.floor(x/step)+Math.floor(z/step)*256
     const id=room?'room '+x+','+z:range?range+'/'+cell:cell
     if(!tiles.has(id)){
-      const batch=new Scenery(blockers,high,range)
+      const batch=new Scenery(blockers,high,range,night)
       batch.room=room
       batch.key=id
       batch.remaining=0
@@ -168,6 +174,7 @@ export function environment(scene,sim,assetQuality='basic'){
   }
   const wires=cables(addDetails(sim,random,tile,poles),uniform.lightDir)
   if(wires)scene.add(wires)
+  night?.bake(sim.world)
   if(lights.length)uniform.lantern.value.copy(lights[0])
   function pack(main){
     let box
@@ -193,7 +200,7 @@ export function environment(scene,sim,assetQuality='basic'){
   }
   for(const batch of tiles.values())pack(batch)
   const cover=foliage(scene,trees,bushes,sim,uniform,random,high)
-  return {assetQuality,sky,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  return {assetQuality,sky,night,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
@@ -465,7 +472,8 @@ function addDetails(sim,r,tile,poles){
   const spans=[],{height,bound}=sim.world
   for(const line of poles){
     let last=null
-    for(const {x,z} of line){
+    for(let i=0;i<line.length;i++){
+      const {x,z}=line[i]
       const y=height(x,z),b=tile(x,z).at(0,0,0)
       b.use(PLANK).tube(x,y+2.9,z,.102,5.91,0x54483d,.84,6)
       b.box(x,y+5.6,z,1.39,.1,.11,0x635444)
@@ -485,6 +493,7 @@ function addDetails(sim,r,tile,poles){
         f.tube(x,y+1.609,z,.119,.326,0xbd873b,1,7)
         for(const h of [1.529,1.687])f.tube(x,y+h,z,.126,.052,0x352f2a,1,7)
       }
+      b.night?.street(b,line[i],y,last,line[i+1])
       last={x,y,z}
     }
   }
@@ -493,6 +502,10 @@ function addDetails(sim,r,tile,poles){
     const x=p.x+dx,z=p.z+dz,y=height(x,z)
     const b=tile(x,z).at(0,0,0).use(STEEL)
     b.tube(x,y+.44,z,.035,1.04,0x58513b)
+    if(b.night){
+      b.use(LAMP)
+      b.night.add(b,'marker',x,y+.84,z)
+    }
     b.box(x,y+.84,z,.113,.24,.12,0x68efad)
     b.box(x,y+.79,z,.135,.063,.14,0xe9f8b6)
     if(b.high){

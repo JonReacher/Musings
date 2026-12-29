@@ -10,6 +10,7 @@ import {tailor} from './high/gear.js'
 import {muzzleFlash} from './flash.js'
 import {weaponFor} from './kits.js'
 import {fieldRigs,fieldBlade} from './field-weapons.js'
+import {heatOf} from './vision.js'
 
 let shared
 function unpack(bytes,laptop){
@@ -82,6 +83,7 @@ function wardrobe(rig,i){
     index:new T.BufferAttribute(source.indices,1),
     bindPoint:new T.BufferAttribute(source.position,3),
     kit:new T.BufferAttribute(source.dyes,4,true),
+    heat:new T.BufferAttribute(heatOf(source,rig.channels),1,true),
     teams:{},
     outfit(team,role,high){
       const key=(role??team)+(high?'/high':'')
@@ -131,6 +133,7 @@ function makeLevel(level){
   geometry.setIndex(piece.index)
   geometry.setAttribute('bindPoint',piece.bindPoint)
   geometry.setAttribute('kit',piece.kit)
+  geometry.setAttribute('bodyHeat',piece.heat)
   const u=this.sim?.units[id]
   const role=this.sim?.intel&&side===2?(u?.lookout?'lookout':u?.patrol?'patrol':'guard'):null
   const {color,grain}=piece.outfit(side,role,this.material.userData.highAssets)

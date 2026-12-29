@@ -7,6 +7,8 @@ import {placement} from '../../ridgeline/src/grounding.js'
 import {gridName,objectAt} from '../../ridgeline/src/editor-state.js'
 import {actors,dist,fieldTypes,item,pos,singles,size,TAU} from '../../ridgeline/src/world.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
+import {siteGuides} from './site-guides.js'
+import {brushGuides} from './asset-controls.js'
 
 const colors={alpha:ALPHA,bravo:BRAVO,prisoner:GOLD,extract:ALPHA,guard:FOE,patrol:FOE}
 const names={alpha:'ALPHA',bravo:'BRAVO',prisoner:'PRISONER',extract:'EXTRACT'}
@@ -16,7 +18,7 @@ const loop=[[-1,-1],[1,-1],[1,1],[-1,1]]
 export function guides(view,ed){
   const c=view.ctx,{map,sel,tool}=ed,chosen=objectAt(map,sel),{bound}=view
   const drag=ed.drag?.type==='move'&&ed.drag.moved?ed.drag:null
-  const placing=tool!=='select'&&tool!=='erase'
+  const placing=tool!=='select'&&tool!=='erase'&&!ed.assetBrush
   const p=drag?drag.to:ed.cursor&&placing?ed.snapPoint(ed.cursor):ed.cursor
   const preview=drag&&chosen?.k&&!sel.end?{...chosen,...p}:p&&placing?item(tool,p.x,p.z,ed.rotation,ed.scale):null
   ed.groundInfo(preview||chosen)
@@ -178,7 +180,15 @@ export function guides(view,ed){
   }
   if(drag&&chosen?.to)path([sel.end?chosen:chosen.to,p],GOLD,2,[4,4])
   if(preview)footprint(preview,drag?'#ffffff':GOLD,[5,4])
-  if(ed.drag?.points)for(const point of ed.drag.points)dot(view.project(point),ALPHA)
+  if(ed.assetBrush)brushGuides(ed,view)
+  else siteGuides(ed,view)
+  const area=ed.population?.settings
+  if(area&&!area.whole&&view.markers&&Math.max(Math.abs(area.x),Math.abs(area.z),area.radius)<=bound&&area.radius>0){
+    const n=Math.min(1024,Math.max(64,Math.ceil(area.radius*2)))
+    line(Array.from({length:n+1},(_,i)=>view.project(pos(
+      area.x+Math.cos(i*TAU/n)*area.radius,area.z+Math.sin(i*TAU/n)*area.radius))),ALPHA,1.6,[7,5])
+  }
+  if(ed.drag?.type==='brush'&&ed.drag.points)for(const point of ed.drag.points)dot(view.project(point),ALPHA)
   if(ed.breakpoint)dot(view.project(ed.breakpoint),FOE,14,'#ef563639')
   c.restore()
 }
@@ -191,6 +201,10 @@ export function overview(view,c){
   const scale=c.canvas.width/(2*bound),symbol=editor.chart.wide?bound/80:1
   c.scale(scale,scale);c.translate(bound,bound)
   c.drawImage(editor.chart.base,-bound,-bound,bound*2,bound*2)
+  if(editor.population){
+    c.fillStyle=ALPHA
+    for(const o of editor.population.result.items)c.fillRect(o.x-symbol,o.z-symbol,2*symbol,2*symbol)
+  }
   c.beginPath()
   const y=view.height(pose.x,pose.z)-camera.position.y
   for(const [x,v] of loop){

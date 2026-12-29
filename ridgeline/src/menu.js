@@ -1,6 +1,6 @@
 import {mesa,landscapeReady} from './mesa.js'
 import {loadout} from './kits.js'
-import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast} from './ui.js'
+import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast,timeField} from './ui.js'
 import {siestaName} from './siesta.js'
 import {intelCount} from './intel.js'
 import {LEVELS} from './sim.js'
@@ -77,6 +77,15 @@ function intelGoals(){
   return `<div class="row">${ico('target')}<div><strong>Copy the three files in any order</strong><p>Press ${key('E','A')} at a case with a teammate, or send a pair there with a final Recon order. Cover them for 3 seconds.</p></div></div>
     <div class="row">${ico('flag')}<div><strong>Extract north</strong><p>Break through two checkpoints and reach the green zone.</p></div></div>`
 }
+function briefTime({map,night}){
+  const time=night?'22:30':map.range?'16:30':map.intel?'06:40':'05:40'
+  return `${ico(night?'moon':'sun',18)} ${time} &nbsp; / &nbsp; ${map.range||map.intel?'Sonora, Mexico':'Karska Pass'}`
+}
+function briefHint({night,map,settings}){
+  if(night)return `${key('O',map.range?'↓':'Hold ↓')} Night vision / thermal / normal`
+  if(map.range)return ''
+  return `${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(settings).quickKey)} Quick order</span>`
+}
 export function briefing(app){
   const map=app.map
   const depot=app.practice?.name===depotName,range=map.range
@@ -84,7 +93,7 @@ export function briefing(app){
   return `${head('Mission briefing',app.playtest?'Editor test':range?'Range practice':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
     <div class="brief-layout enters">
       <div class="brief-panel">
-        <div class="eyebrow row">${ico('sun',18)} ${range?'16:30 &nbsp; / &nbsp; Sonora, Mexico':map.intel?'06:40 &nbsp; / &nbsp; Sonora, Mexico':'05:40 &nbsp; / &nbsp; Karska Pass'}</div>
+        <div id="brief-time" class="eyebrow row">${briefTime(app)}</div>
         <h2 class="hero">${esc(map.name)}</h2>
         <p class="brief-desc${app.practice?' practice':''}">${range?
           'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel?
@@ -100,7 +109,7 @@ export function briefing(app){
           <div class="row">${ico('flag')}<div><strong>Reach extraction together</strong><p>Stay in the green zone with the prisoner.</p></div></div>`}
         </div>
         ${setupButton(app.squad)}
-        <div class="formRow">
+        <div class="formRow mission-options">
           ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}
             <option value="siesta" ${!app.practice&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>
             <option value="practice" ${app.practice&&!depot&&!range?'selected':''}>${practiceName} · Practice</option>
@@ -109,9 +118,10 @@ export function briefing(app){
           </select></label>`:''}
           ${range?`<label class="field">Weapon<select id="range-slot">${app.squad.map((v,i)=>`<option value="${i}" ${i===slot?'selected':''}>${i+1} · ${esc(loadout(v).primary.name)}</option>`).join('')}</select></label>`:
             `<label class="field">Difficulty<select id="difficulty">${levels(app.settings.difficulty)}</select></label>` }
+          ${timeField(app.night)}
         </div>
         ${btn(range?'Enter range':app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
-        ${range?'':`<div class="hint brief-hint">${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(app.settings).quickKey)} Quick order</span></div>`}
+        <div class="hint brief-hint" ${range&&!app.night?'hidden':''}>${briefHint(app)}</div>
       </div>
       <div class="brief-map">
         ${range?`<div class="chart-wrap"><canvas id="range-preview" width="900" height="900" aria-label="Mountains above the desert range"></canvas></div>
@@ -121,10 +131,21 @@ export function briefing(app){
     </div>`
 }
 export function drawBrief(app){
-  if(app.map.range){
+  $('#time-of-day').onchange=e=>{
+    app.night=e.target.value==='night'
+    $('#brief-time').innerHTML=briefTime(app)
+    const tip=$('.brief-hint')
+    tip.innerHTML=briefHint(app)
+    tip.hidden=app.map.range&&!app.night
+    if(app.map.range)preview()
+  }
+  const preview=()=>{
     const c=$('#range-preview').getContext('2d')
-    c.translate(450,450)
-    landscapeReady.then(()=>mesa(c,900,900,700,-.4,.05,app.settings.assetQuality==='high'))
+    c.setTransform(1,0,0,1,450,450)
+    landscapeReady.then(()=>mesa(c,900,900,700,-.4,.05,app.night,app.settings.assetQuality==='high'))
+  }
+  if(app.map.range){
+    preview()
     $('#range-slot').onchange=e=>app.rangeSlot=+e.target.value
   }else new Chart($('#tactical'),app.map).draw()
   $('#maps')?.addEventListener('change',e=>{
@@ -142,6 +163,7 @@ function bindings(settings){
   ['','Vault low wall or fence','Space','A near wall'],
   ['Combat','Fire','Left click / Enter','RT'],['','Aim down sight','Right click','LT'],['','Reload','R','Tap X'],['','Interact','E','A'],
   ['','Swap primary and sidearm','Y','LT + Y'],['','Change scope power','N / Scroll while aiming','LT + View'],
+  ['','Night vision / thermal / normal','O','Hold ↓ without LT'],
   ['','ADS · Zero / windage','↑ ↓ / ← →','D-pad ↑ ↓ / ← →'],
   ['','Revive for 5 seconds','Hold E','Hold A'],['','Knife takedown','V','Press RS at prompt'],
   ['Equipment','Ready role equipment','X','Hold X'],['','Use or launch','Left click / Enter','RT'],['','Stow equipment','X / Esc','X / B'],
@@ -158,7 +180,7 @@ function bindings(settings){
   ['Squad','Switch soldier','Z without aim / 4–7','Tap Y without LT'],['','Quick order','—',quickKey],['','Command wheel','Q','LB'],
   ['','Pair 1 / Pair 2','2 / 3',settings.cyclePairs?'Cycle ← / →':'D-pad ← / →'],['','All four','1',settings.cyclePairs?'Cycle to All':'Same side again'],
   ['','ID or remove a guard','Right click + Z','Hold LT + press LS'],['','Clear IDs off target','Backspace','Hold LT + hold LS'],['','Release sync shots','Fire','RT'],
-  ['','Mark guard or location','F / Middle click',markKey],['','Toggle hold and follow','H','D-pad ↓'],['','Cycle fire rule','T','Tap ↑ without LT'],['','Tactical map','Tab / M','View'],['','Execute staged orders','G','Hold Y without LT'],
+  ['','Mark guard or location','F / Middle click',markKey],['','Toggle hold and follow','H','Tap ↓ without LT'],['','Cycle fire rule','T','Tap ↑ without LT'],['','Tactical map','Tab / M','View'],['','Execute staged orders','G','Hold Y without LT'],
   ['Wheel','Choose order','Mouse','LS or D-pad ↑ ↓'],['','Confirm',settings.toggle?'Click / Enter':'Release Q / Click',settings.toggle?'A / LB':'Release LB / A'],
   ['','Pair 1 / All / Pair 2','Scroll','D-pad ← →'],['','Stage highlighted order','Stand by first','RB'],['','Change page','R','Y'],['','Back or cancel','Right click','B'],['','Edit wheel','V','X'],
   ['Map','Move cursor','Mouse','RS · LT for fine'],['','Zoom in or out','Z','RT'],['','Select squad','1 / 2 / 3','D-pad ← →'],
@@ -181,6 +203,7 @@ export function settings(app,controls=false){
       <span class="hint pad-key">${key('RS')} Scroll</span></div>
     ${controls?`<div class="keyGrid enters">
       <section class="pane stack"><h2>Leading the squad</h2>
+      <p><b>Vision.</b> Use ${key('O','Hold ↓ without LT')} to cycle through green night vision, white-hot thermal and normal sight. Thermal shows heat from friends and enemies alike. Use binoculars to identify and tag a guard.</p>
       ${app.map?.intel?`<p><b>Siesta Village.</b> Use ${key('Z','RT')} on the map to zoom in on doorways. With the default squad, ${key('6','Tap Y to cycle')} switches to Sato with the Mk 13 Mod 7.</p>
       <p><b>Copy intel.</b> Enter the room with a teammate, press ${key('E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover a pair.</b> On the map, select <b>Recon point</b> in Movement. Place the last stop on a gold case and send the pair with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}
