@@ -1,24 +1,28 @@
-# Ghost Studio handoff — Milestone 1
+# Ghost Studio handoff — Milestone 2
 
-[Launch Studio](https://jonragland.com/ghost-studio/) · [Commander](https://jonragland.com/ridgeline/) · [Quick start](../DEVELOPMENT_HANDOFF.md) · [Demo JSON](../examples/switchback.json)
+[Studio](../index.html) · [Matching Commander](../../ridgeline/index.html) · [Quick start](../DEVELOPMENT_HANDOFF.md) · [Rimrock Pass](../examples/rimrock-pass.json)
 
-## Delivered
+## Start here
 
-Studio is a self-contained desktop editor with two editable views and a full Commander playtest. The standalone build keeps the existing overhead tools and adds 3D editing, 27 searchable prop previews, a clickable overview, precise transforms, duplication, mission jumps, templates and guarded file operations. The build bundles Studio’s editor separately. Both releases now share automatic grounding, including leveled entrance pads, solid foundation skirts and vehicle wheel contact. Choose **Open → Hillside Check** to try it.
+Use the two standalone pages from the same revision. Open `ghost-studio/index.html` in a desktop browser. If local files are blocked, serve the repository on localhost with `python3 -m http.server 8000 --bind 127.0.0.1` and visit `/ghost-studio/` and `/ridgeline/` on that server. No build is required to use the checked-in pages.
 
-The functional checkpoints include their generated pages. `1d62191` adds map tools and Switchback, `67e4446` adds perspective, `8ab2f4a` adds file safeguards, `d8f001a` adds the visual catalog, `11dd3b9` protects concurrent saves, and `e61f899` improves 3D picking and navigation.
+- Choose **Open → Rimrock Pass**. Press **3**, click **N** and press **H** to inspect the pass. The 2 km square has 315 items, six guards including two patrols, seven trails and ten enterable structures. The rescue is concentrated in the central gorge. The graded camp, eastern hill town and outlying posts are editable.
+- Try **New → Terrain → Highlands → Generate**. Choose **Paint → Cliff** or **Canyon**. Soften a section with **Smooth**, then start a **Flat** stroke at the intended floor height. Press **3** to inspect the blend. Use **Ctrl+Z** and **Ctrl+Shift+Z** to undo and redo individual strokes or a generation.
+- Choose **Playtest → Deploy squad**, then **Esc → Back to editor**. **Save** adds a playable mission to `ridgeline.maps`. Reload the matching Commander on the same origin and choose **Solo mission → Mission → Deploy squad**. The two editors share one `ridgeline.editorDraft`. Use named versions and portable backups.
+- For a different site or browser, **Export** in Studio. In Commander use **Mission editor → Import → Save → Back → Solo mission**. Switchback and Hillside Check remain version 1 templates.
 
-Start with [Architecture](ARCHITECTURE.md) for the Studio modules and [Commander reference](GHOST_COMMANDER_REFERENCE.md) for the level schema, renderer, environment, collision and navigation. The root of each source path is the Musings repository.
+## Implementation decisions
 
-## Use and transfer
+The [architecture](ARCHITECTURE.md) covers Studio and the [Commander reference](GHOST_COMMANDER_REFERENCE.md) covers the file schema, world, renderer, assets and gameplay. Paths below are relative to the Musings repository.
 
-- Open `ghost-studio/index.html`, choose **New** or **Open → Switchback** and press **3** for perspective. Open **?** for controls. Use **Playtest → Deploy squad**, then **Esc → Back to editor**. Switchback has 415 items, six guards including three patrols, four trails and three furnished interiors. The approach from the west avoids the central patrols.
-- **Save** adds a playable mission to `ridgeline.maps`. Reload Commander on the same origin and choose **Solo mission → Mission → Deploy squad**. The shared `ridgeline.editorDraft` is a single working copy. Save named versions and export backups.
-- **Export** a valid level, then in a different browser open **Mission editor → Import → Save → Back → Solo mission** in Commander. A protected draft or list can be downloaded without overwriting it. A working backup may still have validation errors or exceed the import limit.
+- `ghost-studio/src/terrain-panel.js` and `terrain.js` own the generator preview, settings, upgrade, resize checks and manual grades. `configureTerrain` keeps world coordinates fixed. A smaller field must contain footprints, the extraction circle, patrols, trails and authored vertices. Discarding paint and manual heights requires a separate explicit choice.
+- The 160 m default, alpine sampler and original paint remain version 1. Generating a base or using a new brush opts into version 2. `ridgeline/src/landform.js` validates a deterministic recipe and compact paint and height runs. New bases use world coordinates and a separate seed. The 2 m grid has 1,002,001 vertices on the largest field. Only authored inputs travel with the level.
+- `ridgeline/src/editor-state.js` supplies `MapEdits`, `editableMap`, `editorFields` and `exportMission`. Preserve unknown data on each surviving record, including the landform. Existing version 1 author data called `landform` must be renamed in a separate copy before upgrade. Only trusted code can supply a Scenario.
+- `world.js`, `foundations.js`, `ground.js` and `collision.js` in that directory share the ground triangles. Building pads follow manual edits and disappear when a building moves. Per-world spatial cells, span-based route validation, terrain tiling, camera bounds, map zoom and tactical orders scale to the playable field. Commander needs the matching runtime for version 2. The new authoring tools are Studio-only.
 
 ## Build and verify
 
-For development use Node 24, npm, Python 3, Python Playwright and Chromium. The browser tests use `/usr/bin/chromium` or the `CHROMIUM` environment variable. From the repository root run the following.
+Use Node 24, npm, Python 3, Python Playwright and Chromium. The browser tests use `/usr/bin/chromium` or the `CHROMIUM` environment variable. From the repository root run the following.
 
 ```sh
 cd ridgeline
@@ -32,22 +36,28 @@ python3 tests/browser.py
 python3 tests/editor-browser.py
 python3 tests/editor-performance.py --frames 20
 python3 tests/siesta-browser.py
+python3 tests/network-browser.py
 ```
 
-Use `node build.mjs --studio` alone during Studio iteration. For a release the normal build already includes it. The QA build supplies `ridgeline/tests/fixture.html`. Keep the fixture and local reports out of commits.
+Use `node build.mjs --studio` for Studio-only iteration. Commit both generated pages when changing shared code. Keep the QA fixture and local reports out of commits. For the optional native WebRTC test, run the following in `ridgeline/`. This uses local peers and an isolated test install.
+
+```sh
+npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0
+node tests/network-live.mjs --direct
+```
 
 ## Verification record
 
-- Node 24.22.3 passed 495 Commander tests and 15 Studio tests. The demo replay uses real `Mission.step` inputs. Both starts reached extraction on Regular with zero shots or alarms. The release Commander build matched the original byte for byte.
-- Chromium 156 passed `test-studio.py` and `test-perspective.py`. Coverage includes all preview images, keyboard search, inspector edits, toolbar sizing, software-only 3D, camera movement, steeple selection, terrain picking, blocked spawns, trails, patrols, undo/redo and return from playtest.
-- `test-storage.py` covered unsafe JSON, byte order marks, the exact 512 KiB limit, browser data from future versions, two-tab conflicts and a network-blocked page without persistent storage. `test-browser.py` placed all props on painted ground, saved, reopened, rendered in 3D, playtested and deployed exported JSON in the release game with empty storage.
-- `test-workflow.py` edited an existing First Light copy and created a new rescue. It changed the spawn, placed, moved, rotated, scaled and deleted objects, saved, closed the page, reopened the named mission, added a tree and exported. Custom fields on the mission, props, patrol endpoint and trail point survived. Commander’s QA build loaded the export under a fresh origin. Keyboard input walked downhill into a blocking wall, went around it, freed the prisoner and reached **Extracted**. Read-only probes checked the ground mesh, terrain sweep and stone impact.
-- Commander’s release smoke test, original mission editor test and 640-item editor stress test passed. The Siesta browser test passed briefing, recon, all three intel objectives, extraction and replay.
-- In a 1440 × 900 headless software run on First Light (513 items), opening 3D took 1.72 s. Median input-to-next-frame samples were 46 ms orbit, 42 ms pan and 81 ms zoom over 24 samples each. Median hover handler time was 1.2 ms. Four prop edits took a median 703 ms each including scenery regeneration. Times depend on the host.
+- Node 24.22.3 passed 520 Commander tests and 29 Studio tests. Coverage includes version 1 height fixtures, malformed recipes, all eight sizes, seeded regeneration, both triangle halves, edits at the edge, failed reductions and preservation of nested author data. A squad completed a 1,980 m crossing on generated hills, rescuing and escorting the prisoner. Both starts completed Switchback and Rimrock Pass on Regular with zero shots and alarms.
+- Chromium 156 exercised all six Studio browser suites. `test-terrain.py` generated terrain, mixed and erased features, graded a site, blocked an invalid shrink, saved, reopened and edited a mission. It deployed the shared save in the release game. Fresh Commander QA profiles imported exports, checked mesh heights, sight, ground and wall impacts, and reached **Extracted** by keyboard on 224 m and 2,000 m maps. The second operation started at X 930, Z 860.
+- Separate checks covered all 27 prop previews, 3D placement, templates, protected saves, author fields, First Light, the original Commander editor, a 640-item stress map, Siesta objectives and co-op controls. Commander re-exported a 45,000-sample grade twice within 512 KiB. With external requests disabled, the two release pages opened, transferred and deployed Rimrock Pass on independent local test origins.
+- Direct native WebRTC transferred Rimrock Pass, reproduced sampled heights at both peers and synchronized a distant Bravo order. The two-tab UI test used an ordered queue. Managed Chromium offered no local WebRTC route and blocked direct `file://` navigation. Public matchmaking, separate home networks, physical controllers and physical GPU performance were outside these checks.
+- A headless Chromium run opened a 513-item, 2 km canyon in 3D in 2.14 s. Median orbit input to next frame was 33 ms across 12 samples. A 2 km Highlands stress test with 640 items and 16 strokes opened in 3.11 s with a 54 ms median orbit over 24 samples. Median time from brush release to the next frame ranged from 229 to 309 ms across Cliff, Canyon, Smooth and Flat. Timings vary by host.
+- A separate SwiftShader check rendered native, high and enhanced WebGL views of a 2 km canyon, including a far-edge view, without GL errors.
 
 ## Limits and next steps
 
-- Custom maps use the alpine 160 × 160 m rescue field, 640 total items, 20 enemies and 512 KiB files. The seed changes scenery variation. Siesta Village is a trusted scenario with different objectives. Preserve `teamRescue` and `initialRoe` on import. The original First Light template uses the game editor’s standard single-rescuer copy. Commander’s team rescue brief contains First Light-specific directions.
-- New paint tools and terrain generation are deferred. Existing slopes remain walkable. Check steep sites in 3D for tall foundations, steep approaches or excessive suspension travel. Brush tools switch to Map. The controller also uses Map. Perspective targets desktop mouse and keyboard. Thin props and foliage have forgiving pick handles. Selected silhouettes can differ slightly from procedural variants. Use Playtest for final collision checks.
-- Local file storage varies by browser. This environment blocked direct `file://` navigation. The tests served the exact release bytes through local Playwright routes and loaded the self-contained page without an origin. Online peer-to-peer sessions and physical controller hardware were outside the release checks.
-- For Milestone 2, first resolve how new dimensions and deterministic height inputs will be versioned, how to handle a shrink that excludes existing records, and which dimensions fit the spatial index, memory budget and co-op transport. Check `world.js: cleanMap` and `gridHeight`, `ground.js: makeTerrain`, `collision.js: groundHit`, `editor-state.js: terrainBrush` and both view cache keys. See the [roadmap](DEVELOPMENT_ROADMAP.md) and [ready-to-use prompt](NEXT_SESSION_PROMPT.md).
+- Fields are square. See the [quick start](../DEVELOPMENT_HANDOFF.md) for all eight sizes. A heightfield supports steep faces, ledges and gorges. It cannot represent overhangs. Sight and gunfire hit the terrain. Movement retains Commander’s walkable slopes. Check steep building entrances, vehicle suspension and foundations in 3D and Playtest.
+- Rescue limits remain 640 items, 20 enemies, 46 trails and 240 trail points. The fixed 1024² mask makes trail and shadow edges softer on large fields. Use map zoom or marker jumps for precise placement. Terrain brushes work in Map. Perspective targets a desktop mouse and keyboard.
+- File import allows 512 KiB of UTF-8. Co-op allows 66,000 UTF-16 code units of runtime JSON for version 1 and 165,000 for version 2. Broad manual grades can exceed these limits. Studio warns about oversized version 2 levels. Prefer generated bases and feature paint for large areas. A working backup may require reduction before import. Browser storage quotas vary.
+- Continue with [Milestone 3](NEXT_SESSION_PROMPT.md) and the [roadmap](DEVELOPMENT_ROADMAP.md). First test how a small, seeded vegetation preview fits the existing item and transfer budgets. Reuse `MapEdits.change`, `World.meshGround`, `planInteriors`, `checkMission` and scenery placement. Keep authored pads, doors, trails and rescue paths clear.

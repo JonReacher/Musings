@@ -6,15 +6,15 @@
 - Added a 3D editing view, searchable previews for all 27 environmental props, exact transforms, duplication and marker jumps. Retained the existing overhead paint tools and trails.
 - Verified portable JSON, preservation of extra author fields, gameplay and collision. [Switchback](../examples/switchback.json) is the reference demo. See the [handoff](DEVELOPMENT_HANDOFF.md) for evidence.
 
-## Milestone 2 — Assisted terrain generation · Next
+## Milestone 2 — Assisted terrain generation · Complete
 
-- Configurable map dimensions, color-based geographical features, deterministic procedural generation and basic manual terrain editing.
-- Flat terrain, rolling and steep hills, cliffs or escarpments, valleys and depressions. Preserve parity between rendering, movement and projectile collision.
-- The inherited version 1 Hill, Ridge and Valley mask already exists. It adds fixed offsets to a fixed alpine field. Start with the [terrain session brief](NEXT_SESSION_PROMPT.md).
+- Eight square dimensions from 128 m through 2 km. The default remains 160 m. Resizing checks existing content and preserves world positions.
+- Alpine, flat, rolling, highland and canyon bases with deterministic controls. Added cliff, canyon and basin features, site flattening, smoothing, raising, lowering and reversible erasure.
+- Version 2 terrain travels with the rescue mission. Both views and Commander use the same generated surface. Existing version 1 heights and files are preserved. [Rimrock Pass](../examples/rimrock-pass.json) demonstrates the 2 km workflow.
 
-## Milestone 3 — Environmental population · Planned
+## Milestone 3 — Environmental population · Next
 
-Improve the existing asset library and placement of buildings and infrastructure. Add basic biome presets, procedural vegetation scattering, ground cover, density, spacing and slope restrictions.
+Improve the existing asset library and placement of buildings and infrastructure. Add basic biome presets, procedural vegetation scattering, ground cover, density, spacing and slope restrictions. Start with the [session brief](NEXT_SESSION_PROMPT.md).
 
 ## Milestone 4 — Environment and mission configuration · Planned
 

@@ -198,9 +198,11 @@ While aiming, click **LS** on a numbered guard to remove that assignment for the
 
 ## Make a mission
 
-Open **Mission Editor**. Edit the alpine village or start a new map, place the start markers, prisoner and extraction, then add cover, patrols and trails. Playtest and return to the editor through the field menu. Save locally to make a mission available in the solo and host selectors. Export JSON to back up or share it. Custom maps use a fixed 160 m square landscape, a rescue objective and buildings with exterior cover. Siesta Village is a built-in scenario with its own terrain and interiors.
+Open **Mission Editor**. Edit the alpine village or start a new map, place the start markers, prisoner and extraction, then add cover, patrols and trails. Playtest and return to the editor through the field menu. Save locally to make a mission available in the solo and host selectors. Export JSON to back up or share it. A new rescue defaults to a 160 m square. Siesta Village is a built-in scenario with its own terrain and objectives.
 
-[Ghost Studio](../ghost-studio/) also lets you paint hills, ridges and valleys and place walkable village buildings. Both editors fit objects to the ground automatically. Closed buildings use stone foundations, walkable buildings level the terrain around their entrances, and vehicles settle on their wheels. Moving or deleting a building restores the underlying paint. Select an object to check for a **Steep site** warning and inspect the result in Playtest.
+In [Ghost Studio](../ghost-studio/), choose **Terrain** to generate maps up to **2,000 × 2,000 m**. Paint hills, ridges, cliffs and canyons, smooth a slope or level a site for a town. Try **Open → Rimrock Pass**. Use the matching Commander release to play generated missions. Both co-op partners need terrain support for these version 2 maps. The [Studio guide](../ghost-studio/DEVELOPMENT_HANDOFF.md) explains sizes, brushes, transfer limits and import.
+
+Both editors fit objects to the ground automatically. Closed buildings use stone foundations, walkable buildings level the terrain around their entrances, and vehicles settle on their wheels. Moving or deleting a building restores the underlying paint. Select an object to check for a **Steep site** warning and inspect the result in Playtest.
 
 ## Graphics
 
