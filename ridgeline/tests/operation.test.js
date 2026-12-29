@@ -136,6 +136,30 @@ test('both circles, every co-op post and each simultaneous objective are validat
   bad(o=>{o.cap=1;o.posts=[post(-7,-9),post(2,9,{coop:true})]},/exceed/)
 })
 
+test('narrow lanes cannot strand rolled leaders, patrols or the next timed stage',()=>{
+  // The clear strip between these walls is 1.3 m wide, centred between
+  // two grid rows. In the middle it has no cell within the search radius.
+  const walls=[]
+  for(let x=3;x<28;x+=6)for(const z of [-.94,.94])walls.push(item('wall',x,z))
+  const file=scenario([stage(task('secure',2,-14))],{alpha:point(-2,0,22),bravo:point(-25,20),limit:300},walls)
+  const rolled=deploy(file,6,true)
+  assert(rolled.world.clear(point(-2,0),point(12,-.14),.41))
+  assert.equal(rolled.world.nav.closest(point(12,-.14)),-1)
+  for(const leader of rolled.players)assert(rolled.world.nav.path(leader,current(rolled)[0]).length)
+  const guard=scenario([stage(task('secure',2,-14))],{alpha:point(-20,0),bravo:point(-24,0),
+    posts:[post(-2,0,{at:point(-2,0,22),to:point(-4,24)})]},walls)
+  const sentry=deploy(guard,173,true),{at,to}=sentry.operation.posts[0]
+  assert(sentry.world.nav.path(at,to).length)
+
+  const corner=scenario([stage(task('hold',12,0)),stage(task('secure',-14,-14))],
+    {alpha:point(-2,0),bravo:point(-6,0),limit:60},walls)
+  const run=deploy(corner)
+  const [one,two]=run.operation.stages.map(s=>s.goals[0])
+  assert(!run.world.nav.reachable(one,two))
+  assert(run.world.nav.reachable(one,run.players[0])&&run.world.nav.reachable(run.players[0],two))
+  assert(run.operation.limit>=60)
+})
+
 test('seeds vary each approved category, sample only usable ground and never change the personal squad',()=>{
   const area=(x,z,r)=>({...point(x,z,r),other:point(-x,-z,r)})
   const file=scenario([stage(task('search',0,0,2,{at:area(32,5,20)}),task('hold',-3,12,1,{at:point(-3,12,26)})),stage(task('extract'))],

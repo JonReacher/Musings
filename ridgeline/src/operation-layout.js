@@ -118,8 +118,8 @@ function sample(w,zone,random,allowed){
   if(center.radius){
     for(let i=0;i<20;i++){
       const p=pos(round(center.x+(2*random()-1)*center.radius),round(center.z+(2*random()-1)*center.radius))
-      if(dist2(center,p)>center.radius**2||!open(w,p)||!allowed(p))continue
-      if(w.clear(center,p,.41))return p
+      if(dist2(center,p)>center.radius**2||!open(w,p)||!w.clear(center,p,.41))continue
+      if(allowed(p))return p
     }
   }
   return pos(center.x,center.z)
@@ -135,9 +135,16 @@ function safeDuration(w,op,starts){
     for(const stage of op.stages)for(const g of stage.goals){
       cost+=g.seconds+8
       if(g.kind==='survive')continue
-      const path=w.nav.path(p,g)
-      if(!path.length&&dist2(p,g)>1)
-        throw Object.assign(Error(op.name+' · No route to '+g.name+'.'),{index:op.index,point:g})
+      let path=w.nav.path(p,g)
+      if(!path.length&&dist2(p,g)>1){
+        // Two narrow lanes can each have a clear approach from the
+        // start, yet no grid link across their corner. Budget the full
+        // walk back through that known junction instead of a shortcut.
+        const back=w.nav.path(p,start),out=w.nav.path(start,g)
+        if(!back.length||!out.length)
+          throw Object.assign(Error(op.name+' · No route to '+g.name+'.'),{index:op.index,point:g})
+        path=back.concat(out)
+      }
       for(const q of path){cost+=dist(p,q)/2.5;p=q}
       p=g
     }
@@ -153,8 +160,18 @@ export function resolveOperation(w,selection,coop){
   const pick=(channel,values)=>values[Math.floor(stream(seed,channel)()*values.length)]
   const vehicles=map.items.filter(motor),required=new Set()
   const foeCenters=plan.posts.filter(p=>!p.stage).flatMap(p=>centers(p.at))
-  const alpha=sample(w,plan.alpha,stream(seed,10),p=>apart(p,foeCenters,16)&&apart(p,centers(plan.bravo),3))
-  const bravo=sample(w,plan.bravo,stream(seed,11),p=>apart(p,foeCenters,16)&&apart(p,[alpha],3))
+  // A direct line to a spawn region's center doesn't guarantee a link
+  // out of a long, sub-grid alley. Preserve every route checked above,
+  // even when the other pin ultimately falls back to its exact center.
+  const anchors=[plan.exit]
+  if(plan.support>1)anchors.push(plan.rally)
+  for(const p of plan.posts){anchors.push(p.at);if(p.to)anchors.push(p.to)}
+  for(const s of plan.stages)for(const g of s.goals)if(g.kind!=='extract')anchors.push(g.at)
+  const sites=anchors.flatMap(centers)
+  const startFits=(p,others)=>apart(p,foeCenters,16)&&apart(p,others,3)&&
+    others.every(q=>w.nav.reachable(p,q))&&sites.every(q=>w.nav.reachable(p,q))
+  const alpha=sample(w,plan.alpha,stream(seed,10),p=>startFits(p,centers(plan.bravo)))
+  const bravo=sample(w,plan.bravo,stream(seed,11),p=>startFits(p,[alpha]))
   const starts=[alpha,bravo]
   const reachable=p=>starts.every(s=>w.nav.reachable(s,p))
   const avoidExit=plan.stages.flatMap(stage=>{
@@ -170,9 +187,9 @@ export function resolveOperation(w,selection,coop){
     const reserved=post.stage?[]:plan.posts.slice(i+1).filter(p=>!p.stage).flatMap(p=>centers(p.at))
     const at=sample(w,post.at,stream(seed,100+i),p=>reachable(p)&&
       (post.stage||apart(p,starts,16)&&apart(p,reserved,1.4)&&apart(p,occupied,1.4))&&
-      (!post.to||apart(p,centers(post.to),1)))
+      (!post.to||centers(post.to).every(q=>dist2(p,q)>=1&&w.nav.reachable(p,q))))
     if(!post.stage)occupied.push(at)
-    const to=post.to&&sample(w,post.to,stream(seed,130+i),p=>apart(p,[at],1)&&w.nav.reachable(at,p))
+    const to=post.to&&sample(w,post.to,stream(seed,130+i),p=>apart(p,[at],1)&&reachable(p)&&w.nav.reachable(at,p))
     const delay=post.stage?post.delay+Math.floor(stream(seed,160+i)()*(plan.jitter+1)):0
     posts.push({at,to,r:post.r,stage:post.stage,trigger:post.trigger,delay,slot:i})
   }

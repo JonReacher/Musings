@@ -6,7 +6,7 @@ export const environmentDefaults=Object.freeze({
 
 export function cleanEnvironment(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))
-    throw Error('Version 3 needs environment settings.')
+    throw Error('Mission versions 3 and later need environment settings.')
   const {time,fixtures,visibility,sky,backdrop,exposure}=raw
   if(time!=='day'&&time!=='night')throw Error('Choose day or night for the mission.')
   if(typeof fixtures!=='boolean')throw Error('Set automatic lights to true or false.')

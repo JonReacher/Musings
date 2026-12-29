@@ -45,7 +45,7 @@ export const roadNames={trail:'Dirt trails',cobbles:'Cobbles & walks',broken:'Da
 export const fireNames={off:'Extinguished',night:'At night',always:'Day and night'}
 
 export function cleanTheater(value){
-  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Version 4 needs a theater object.')
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Mission versions 4 and later need a theater object.')
   const {region,detail,roads,fire,skyline,ambience}=value
   if(typeof region!=='string'||!Object.hasOwn(regionNames,region))throw Error('Choose an environment pack.')
   if(detail!=='basic'&&detail!=='high')throw Error('Choose Basic or High asset detail.')

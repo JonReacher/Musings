@@ -35,6 +35,7 @@
 - [Four fixed routes](PERFORMANCE.md) cover dense forest, town, burning night and large two-squad combat. Measured work informed changes to scenery construction, lighting, terrain sampling, visibility, sight and navigation.
 - **Performance** in Studio compares local cost, locates duplicates and reads frame counters. Ordinary export preserves the map and all detail. The matching Commander uses the optimized paths automatically.
 
-## Milestone 7 — Dynamic missions · Next
+## Milestone 7 — Dynamic missions · Complete
 
-Support multiple scenarios per map, constrained seeds, objective progression, paced reinforcements and cooperative play. Verify three distinct missions on one map and replay varied encounters. See the [session prompt](NEXT_SESSION_PROMPT.md).
+- [Iron Junction](../examples/iron-junction.json) shares one street plan across five operations and a classic rescue. Six templates, constrained spawn regions, reproducible seeds, conditional stages, paced arrivals and shared objectives are available on other playable maps.
+- [Authoring and play](../DEVELOPMENT_HANDOFF.md) cover editing, both previews, loadouts, the solo retry point, host selection and returning to Classic. See the [handoff](DEVELOPMENT_HANDOFF.md) and [maintenance prompt](NEXT_SESSION_PROMPT.md) for verification and follow-up.

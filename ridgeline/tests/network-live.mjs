@@ -4,6 +4,7 @@
  *
  *   npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0 ws@8 https-proxy-agent@9
  *   node tests/network-live.mjs --direct
+ *   node tests/network-live.mjs --direct --play   (also walk all five Iron Junction operations)
  *   node tests/network-live.mjs --broker
  *
  * --direct exchanges the in-game offer and answer with local ICE only.
@@ -289,6 +290,68 @@ async function splitOperation(){
   }
   console.log('Split operation passed selection, simultaneous tasks, reinforcements, handoff, manual rejoin, joint extraction and same-seed replay.')
 }
+// Optional full walks on the two native peers. Choose directions with
+// the actual squad pathfinder. Never relocate units, clear hostiles,
+// skip tasks or write progression state to make a run succeed.
+async function playIronJunction(h,g){
+  const sim=h.app.sim,replica=g.app.sim,op=sim.operation,dt=1/30
+  const paths=[[],[]],targets=[null,null],angles=sim.players.map(p=>p.yaw)
+  const goals=()=>op.stages[op.stage].goals
+  for(let tick=0;sim.status==='live'&&tick<30*210;tick++){
+    const inputs=[]
+    for(let side=0;side<2;side++){
+      const p=sim.players[side],input={...neutral(),yaw:angles[side]}
+      inputs.push(input)
+      if(!p.hp){
+        if(sim.squads[side].some(u=>u.hp)){
+          if(side)g.command('switch',[])
+          else sim.switchSoldier(0)
+        }
+        continue
+      }
+      // One leader per site in Twin Signals. At Last Freight defend the
+      // starting position instead of taking the shorter market exit.
+      const separate=op.index===4&&op.stage===0&&goals()[side].active
+      const goal=separate?goals()[side]:op.index===5?goals()[0]:sim.objective(side)
+      if(!goal.active||goal.kind==='survive')continue
+      if((goal.kind==='search'||goal.kind==='disable')&&sim.inReach(p,goal)){
+        if(sim.nextInteraction(side)?.action==='operation'){
+          if(side)g.command('interact',[])
+          else sim.interact(0)
+        }
+        continue
+      }
+      if(dist(p,goal)<1.3&&sim.world.clear(p,goal,.15))continue
+      if(goal!==targets[side]||!paths[side].length||tick%46===0){
+        paths[side]=sim.world.nav.path(p,goal)
+        targets[side]=goal
+      }
+      const steps=paths[side]
+      while(steps.length>1&&dist(p,steps[0])<.25)steps.shift()
+      input.z=1
+      angles[side]=input.yaw=bearing(p,steps[0]??goal)
+    }
+    const phase=op.stage
+    if(replica.players[1].id!==sim.players[1].id){
+      h.sendState()
+      await until(()=>replica.players[1].id===sim.players[1].id,2)
+    }
+    g.step(dt,inputs[1])
+    await until(()=>h.queue.length||replica.players[1].id!==sim.players[1].id,2)
+    h.step(dt,inputs[0])
+    if(phase!==op.stage){
+      h.sendState()
+      await until(()=>replica.operation.stage===op.stage,2)
+      assert.equal(replica.operation.visibility,op.visibility)
+    }
+    sim.events.length=replica.events.length=0
+  }
+  await until(()=>replica.status===sim.status)
+  assert.equal(replica.operation.reason,op.reason)
+  assert.equal(sim.status,'won',op.name+' / '+op.reason+' / '+sim.time)
+  console.log(op.name,'completed on both native peers in',sim.time.toFixed(2),'game seconds.')
+}
+
 async function ironJunction(){
   const example=new URL('../../ghost-studio/examples/iron-junction.json',import.meta.url)
   const raw=JSON.parse(await readFile(example,'utf8')),map=editableMap(raw)
@@ -330,6 +393,7 @@ async function ironJunction(){
     h.restart()
     await until(()=>h.streaming&&g.streaming&&g.app.sim!==first)
     check()
+    if(process.argv.includes('--play'))await playIronJunction(h,g)
     console.log('Iron Junction /',issued.name,'passed native lobby, deployment, live updates and same-seed replay.')
     h.destroy();g.destroy()
   }
