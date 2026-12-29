@@ -2,29 +2,28 @@
 // the exported geometry. Measurements and hit targets use CSS pixels.
 import {Vector3} from 'three'
 import {ALPHA,BRAVO,FOE,GOLD} from '../../ridgeline/src/cartography.js'
-import {foundationTerrain,isFoundation} from '../../ridgeline/src/foundations.js'
+import {foundationLevel,isFoundation} from '../../ridgeline/src/foundations.js'
 import {placement} from '../../ridgeline/src/grounding.js'
-import {cursorAt,gridName,objectAt} from '../../ridgeline/src/editor-state.js'
-import {actors,BOUND,dist,fieldTypes,item,pos,singles,size,TAU} from '../../ridgeline/src/world.js'
+import {gridName,objectAt} from '../../ridgeline/src/editor-state.js'
+import {actors,dist,fieldTypes,item,pos,singles,size,TAU} from '../../ridgeline/src/world.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
 
 const colors={alpha:ALPHA,bravo:BRAVO,prisoner:GOLD,extract:ALPHA,guard:FOE,patrol:FOE}
 const names={alpha:'ALPHA',bravo:'BRAVO',prisoner:'PRISONER',extract:'EXTRACT'}
 const ink='#101b1a'
 const loop=[[-1,-1],[1,-1],[1,1],[-1,1]]
-const rim=loop.map(([x,z])=>pos(x*BOUND,z*BOUND))
 
 export function guides(view,ed){
-  const c=view.ctx,{map,sel,tool}=ed,chosen=objectAt(map,sel)
+  const c=view.ctx,{map,sel,tool}=ed,chosen=objectAt(map,sel),{bound}=view
   const drag=ed.drag?.type==='move'&&ed.drag.moved?ed.drag:null
   const placing=tool!=='select'&&tool!=='erase'
-  const p=drag?drag.to:ed.cursor&&placing?cursorAt(ed.cursor,ed.snap):ed.cursor
+  const p=drag?drag.to:ed.cursor&&placing?ed.snapPoint(ed.cursor):ed.cursor
   const preview=drag&&chosen?.k&&!sel.end?{...chosen,...p}:p&&placing?item(tool,p.x,p.z,ed.rotation,ed.scale):null
   ed.groundInfo(preview||chosen)
   const hovered=!ed.drag&&ed.cursor?.picked
   view.pins=[]
   const readout=document.getElementById('ed-pos')
-  const report=p?`${gridName(p)}   ${+p.x.toFixed(1)} / ${+p.z.toFixed(1)} m   ↑ ${+view.height(p.x,p.z).toFixed(1)} m`:'160 × 160 m'
+  const report=p?`${gridName(p,bound)}   ${+p.x.toFixed(1)} / ${+p.z.toFixed(1)} m   ↑ ${+view.height(p.x,p.z).toFixed(2)} m`:`${2*bound} × ${2*bound} m`
   if(readout.textContent!==report)readout.textContent=report
   c.save()
   c.lineJoin='round';c.lineCap='round'
@@ -125,7 +124,7 @@ export function guides(view,ed){
     if(o===preview&&isFoundation(o.k)){
       const terrain=view.surface.terrain
       const items=drag?map.items.map(q=>q===chosen?o:q):[...map.items,o]
-      y=foundationTerrain(terrain.base??terrain,items).height(o.x,o.z)
+      y=foundationLevel(terrain.base??terrain,items,o)
     }
     const span=o.k==='wall'||o.k==='adobe'||o.k==='fence'
     function corners(top){
@@ -152,6 +151,7 @@ export function guides(view,ed){
     dot(view.project(o,y),color,3)
   }
 
+  const rim=loop.map(([x,z])=>pos(x*bound,z*bound))
   path([...rim,rim[0]],'#ffcf80a8',1.4,[8,7])
   if(sel?.line!=null){
     const road=map.roads[sel.line]
@@ -186,11 +186,11 @@ export function guides(view,ed){
 // North-up overview reuses the Chart's landscape. The outline estimates the
 // visible area by intersecting the camera corners with the focus plane.
 export function overview(view,c){
-  const {camera,editor,pose,ray}=view
+  const {camera,editor,pose,ray,bound}=view
   c.save()
-  const scale=c.canvas.width/(2*BOUND)
-  c.scale(scale,scale);c.translate(BOUND,BOUND)
-  c.drawImage(editor.chart.base,-BOUND,-BOUND,BOUND*2,BOUND*2)
+  const scale=c.canvas.width/(2*bound),symbol=editor.chart.wide?bound/80:1
+  c.scale(scale,scale);c.translate(bound,bound)
+  c.drawImage(editor.chart.base,-bound,-bound,bound*2,bound*2)
   c.beginPath()
   const y=view.height(pose.x,pose.z)-camera.position.y
   for(const [x,v] of loop){
@@ -200,14 +200,14 @@ export function overview(view,c){
   }
   c.closePath()
   c.fillStyle='#ffcc7040';c.fill()
-  c.strokeStyle='#ffce86';c.lineWidth=1.65;c.stroke()
+  c.strokeStyle='#ffce86';c.lineWidth=1.65*symbol;c.stroke()
   function point(x,z,color,r){
-    c.beginPath();c.arc(x,z,r,0,TAU)
+    c.beginPath();c.arc(x,z,r*symbol,0,TAU)
     c.fillStyle=color;c.fill()
-    c.lineWidth=1.8;c.strokeStyle=ink;c.stroke()
+    c.lineWidth=1.8*symbol;c.strokeStyle=ink;c.stroke()
   }
   for(const o of editor.map.items)if(singles.includes(o.k))point(o.x,o.z,colors[o.k],3.5)
-  c.translate(pose.x,pose.z);c.rotate(-pose.yaw)
+  c.translate(pose.x,pose.z);c.rotate(-pose.yaw);c.scale(symbol,symbol)
   c.beginPath();c.moveTo(0,-11);c.lineTo(7,6);c.lineTo(0,3);c.lineTo(-7,6);c.closePath()
   c.lineJoin='round';c.lineWidth=4;c.stroke()
   c.fillStyle='#fff6df';c.fill()

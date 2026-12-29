@@ -7,6 +7,8 @@ import {TOOLS,VEHICLES} from './kits.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
 export const CHART_SIZE=960
 const N=CHART_SIZE
+// Crown sizes in metres, shared by painted foliage and its placement preview.
+export const canopyRadius=k=>k==='fir'?7/3:1.5
 const route=(c,X,points,style,width,dash=[])=>{
   c.beginPath()
   for(const p of points)c.lineTo(X(p.x),X(p.z))
@@ -35,17 +37,41 @@ function arrow(c,x,y,yaw,color,scale){
 // Each authored terrain owns its contour sheet. The menu, editor and
 // live operations can have charts of different scales open at once.
 const sheets=new WeakMap()
-function contours(terrain,S){
-  if(sheets.has(terrain))return sheets.get(terrain)
-  const {bound,height,arid}=terrain
+function contours(terrain,S,viewport){
+  if(!viewport&&sheets.has(terrain))return sheets.get(terrain)
+  const {bound,height,arid,generated}=terrain
   const canvas=mapCanvas()
-  sheets.set(terrain,canvas)
+  if(!viewport)sheets.set(terrain,canvas)
   const ctx=canvas.getContext('2d'),image=ctx.createImageData(N,N),arr=image.data
-  const rand=rng(617),elevation=heightRows(N,1/S,-bound,height),offset=heightRows(N,1/S,-bound-.8,height)
+  const x0=viewport?N*viewport.vx/S-bound:-bound,z0=viewport?N*viewport.vz/S-bound:-bound
+  const rand=rng(617),elevation=heightRows(N,1/S,x0,height)
+  // Take a longer baseline at overview scale. Sampling every bump on a
+  // kilometre-wide field obscures the ridgelines and the main drainage.
+  const stride=generated&&S<1?3:generated&&S<2?2:1
+  const previous=generated?new Float64Array(N*stride):null
+  const offset=generated?null:heightRows(N,1/S,-bound-.8,height)
   for(let y=0;y<N;y++){
-    const z=y/S-bound,heights=elevation(z),slopes=offset(z-.83)
+    const z=y/S+z0,heights=elevation(z),slopes=offset?.(z-.83)
     for(let x=0;x<N;x++){
-      const i=(y*N+x)*4,h=heights[x],slope=h-slopes[x]
+      const i=(y*N+x)*4,h=heights[x]
+      if(generated){
+        // Hillshade from both axes keeps every cliff orientation legible.
+        // The normalized slope bounds the contrast even on near-vertical faces.
+        const k=x+y%stride*N
+        const dx=x>=stride?(h-heights[x-stride])*S/stride:0,dz=y>=stride?(h-previous[k])*S/stride:0
+        previous[k]=h
+        const grade=Math.sqrt(dx*dx+dz*dz),rock=clamp(grade-.6,0,1)
+        const sun=(dx+dz)/Math.sqrt(1+grade*grade)
+        // Skip contour strokes across flat pads. Keep only index lines on
+        // steep faces where metre lines would run together at map scale.
+        const step=stride>1||grade>2?5:1,level=Math.round(h/step)*step
+        const line=grade>.005&&Math.abs(h-level)<Math.min(.25*step,.7*grade/S)?(stride>1?13:level%5?17:31):0
+        const value=61+rand()*7+clamp(h*1.2,-23,44)+sun*24+line
+        arr[i]=value*(.81+.31*rock);arr[i+1]=value*(1.08-.08*rock)
+        arr[i+2]=value*(.92-.1*rock);arr[i+3]=255
+        continue
+      }
+      const slope=h-slopes[x]
       if(arid){
         // Two-metre contours, a heavier index every ten metres and
         // north-west lighting to keep the reverse slopes readable.
@@ -141,19 +167,30 @@ function drySymbol(c,o,x,z,w,d,h,S){
   c.strokeRect(-a/2,-b/2,a,b)
   c.restore()
 }
-function landscape({map,X,S,terrain},canvas=mapCanvas()){
+function landscape({map,X,S,terrain},canvas=mapCanvas(),viewport){
   // Resolve narrow walls and passages in the 3× planning view.
   const resolution=terrain.arid?2:1
   if(canvas.width!==N*resolution)canvas.width=canvas.height=N*resolution
   const c=canvas.getContext('2d');c.setTransform(resolution,0,0,resolution,0,0)
-  c.drawImage(contours(terrain,S),0,0)
+  const zoom=viewport?.zoom??1
+  if(viewport){
+    // During pan and wheel bursts reuse the overview relief. At rest
+    // resample just the visible square, even on the largest field.
+    const dx=-N*viewport.vx,dz=-N*viewport.vz
+    if(viewport.fast)c.drawImage(contours(terrain,S),dx,dz,N*zoom,N*zoom)
+    else c.drawImage(contours(terrain,viewport.S,viewport),0,0)
+    c.translate(dx,dz)
+    S=viewport.S;X=viewport.X
+  }else c.drawImage(contours(terrain,S),0,0)
   c.lineJoin='round';c.lineCap='round'
   if(terrain.arid){
     for(const row of terrain.field.rows)route(c,X,row,'#76ada2',1.2*S)
     for(const r of map.roads)route(c,X,r,'#201e177d',4.1*S)
     for(const r of map.roads)route(c,X,r,'#aa926c',3*S)
     for(const r of map.roads)route(c,X,r,'#e7d4a7a8',1.4*S)
-  }else for(const r of map.roads){route(c,X,r,'#97886b70',23);route(c,X,r,'#ccb79162',16);route(c,X,r,'#d5c59f81',1.55,[6,6])}
+  }else for(const r of map.roads){
+    route(c,X,r,'#97886b70',23*S/6);route(c,X,r,'#ccb79162',16*S/6);route(c,X,r,'#d5c59f81',1.55,[6,6])
+  }
   for(const o of map.items){
     const x=X(o.x),z=X(o.z),{w,d,h}=size(o)
     if(o.k==='sign'&&!terrain.arid){
@@ -161,7 +198,7 @@ function landscape({map,X,S,terrain},canvas=mapCanvas()){
     }else if(terrain.arid||!Object.hasOwn(types,o.k)){
       if(h)drySymbol(c,o,x,z,w,d,h,S)
     }else if(o.k==='fir'||o.k==='bush'){
-      const r=(o.k==='fir'?14:9)*o.s
+      const r=canopyRadius(o.k)*S*o.s
       ring(c,x-3,z+5,r,'#253b30',1,'#12251dd6')
       ring(c,x,z,r*.76,'#5c766040',1,'#38533d')
       ring(c,x,z,r*.47,'#445e4399',1,'#506548')
@@ -196,7 +233,8 @@ function landscape({map,X,S,terrain},canvas=mapCanvas()){
   c.strokeStyle=terrain.arid?'#f1ebd13c':'#dfe7d623';c.lineWidth=1
   for(let i=1;i<32;i++){
     c.globalAlpha=i%4?.33:1
-    c.beginPath();c.moveTo(i*30,0);c.lineTo(i*30,N);c.moveTo(0,i*30);c.lineTo(N,i*30);c.stroke()
+    const a=i*30*zoom,end=N*zoom
+    c.beginPath();c.moveTo(a,0);c.lineTo(a,end);c.moveTo(0,a);c.lineTo(end,a);c.stroke()
   }
   c.globalAlpha=1
   return canvas
@@ -302,11 +340,33 @@ function scaleAndGrid(c,S,zoom,arid){
   }
   c.fillStyle='#dbe7d4';c.beginPath();c.moveTo(913,32);c.lineTo(903,65);c.lineTo(913,57);c.lineTo(923,65);c.fill()
   label(c,913,82,'N','#f4f5df','center','600 21px Condensed',false)
-  const metres=arid?(zoom>1?60/zoom:50):20/zoom,length=metres*S*zoom
+  const metres=arid?(zoom>1?60/zoom:50):S<4?[5,10,20,50,100,200].find(m=>m*S*zoom>=75):20/zoom
+  const length=metres*S*zoom
   c.fillStyle='#03140a99';c.fillRect(23,904,length+24,40)
   c.fillStyle='#d0d7c8';c.fillRect(34,928,length,3);c.fillRect(34,920,3,9);c.fillRect(31+length,920,3,9)
   label(c,34+length/2,917,metres+' M','#e1e4d8','center',font,false)
   c.restore()
+}
+// A whole camp can fit under a single label on the 2 km overview.
+// Offset the four callouts, preserving the true positions of the pins.
+function rescueLabels(c,X,markers){
+  const occupied=markers.map(([p])=>[X(p.x),X(p.z)])
+  occupied.push([920,42],[920,76],[102,920])
+  const labels=[]
+  for(const [p,text,color] of markers){
+    if(!text)continue
+    const x=X(p.x),z=X(p.z)
+    for(const direction of [-1,1,0]){
+      const a=clamp(x+direction*108,82,N-82)
+      const b=[0,-35,35,-70,70,-105,105,-140,140].map(d=>z+d).find(y=>
+        y>20&&y<N-20&&occupied.every(([u,v])=>Math.abs(a-u)>95||Math.abs(y-v)>30))
+      if(b==null)continue
+      c.beginPath();c.moveTo(x,z);c.lineTo(a,b);c.strokeStyle=color;c.lineWidth=1.4;c.stroke()
+      occupied.push([a,b]);labels.push([a,b,text,color])
+      break
+    }
+  }
+  for(const args of labels)label(c,...args)
 }
 function objective(c,X,p,name,color,hide=false,limit=N){
   const x=X(p.x),z=X(p.z)
@@ -364,10 +424,27 @@ export class Chart {
     this.S=S;this.bound=bound;this.X=v=>(bound+v)*S
     this.base=landscape(this,this.base)
     this.legs=new Map()
+    this.viewport=null;this.closeup=null
+    this.editMap=null
+  }
+  // Zooming very large maps by CSS alone enlarges each texel and label
+  // to the size of a building. Instead retain a single 960 px viewport.
+  get wide(){return this.terrain.generated&&this.bound>112}
+  windowAt(zoom,vx,vz,fast){
+    const S=this.S*zoom
+    return {S,X:v=>(v+this.bound)*S,zoom,vx,vz,fast}
+  }
+  editViewport(zoom,vx,vz,fast){
+    this.viewport=zoom>1?this.windowAt(zoom,vx,vz,fast):null
     this.editMap=null
   }
   fromEvent(e,r=this.canvas.getBoundingClientRect(),focus=null,zoom=1){
     const b=this.bound
+    if(this.viewport){
+      const {vx,vz}=this.viewport
+      zoom=this.viewport.zoom
+      focus=pos((vx+.5)*2*b/zoom-b,(vz+.5)*2*b/zoom-b)
+    }
     const coord=(f,center=0)=>clamp(center+(f*(2*b)-b)/zoom,1-b,b-1)
     return pos(coord((e.clientX-r.left)/r.width,focus?.x),coord((e.clientY-r.top)/r.height,focus?.z))
   }
@@ -389,15 +466,32 @@ export class Chart {
     }
     return path
   }
+  // The tactical map redraws live markers at 15 Hz. Cache the static
+  // close-up until the player pans or changes scale again.
+  closeLandscape(c,zoom){
+    const {e,f}=c.getTransform(),vx=-e/N,vz=-f/N,now=performance.now()
+    let view=this.closeup
+    if(!view||view.vx!==vx||view.vz!==vz||view.zoom!==zoom){
+      view=this.closeup=this.windowAt(zoom,vx,vz,true)
+      view.at=now
+      this.detail=landscape(this,this.detail,view)
+    }else if(view.fast&&now-view.at>130){
+      view.fast=false
+      landscape(this,this.detail,view)
+    }
+    c.save();c.resetTransform();c.drawImage(this.detail,0,0);c.restore()
+  }
   plot(c,sim,edit,side,group,zoom=1){
     const m=this.map,arid=this.terrain.arid
-    c.drawImage(this.base,0,0,N,N);c.lineCap='round'
+    if(sim&&this.wide&&zoom>1)this.closeLandscape(c,zoom)
+    else if(!this.viewport)c.drawImage(this.base,0,0,N,N)
+    c.lineCap='round'
     if(zoom>1&&m.rooms)floorPlans(c,this,zoom)
     scaleAndGrid(c,this.S,zoom,arid)
     if(arid&&zoom===1)villagePlaces(c,this.X,m.camps,this.terrain.field)
     // Keep individual soldiers, reference marks and contacts legible
     // without covering whole courtyards under a magnified icon.
-    const factor=arid?zoom:1,limit=N*factor,S=this.S*factor
+    const factor=arid||this.wide?zoom:1,limit=N*factor,S=this.S*factor
     const X=factor===1?this.X:v=>this.X(v)*factor
     c.save();c.scale(1/factor,1/factor)
     const extract=at(m,'extract'),vip=sim?sim.prisoner:at(m,'prisoner')
@@ -419,22 +513,31 @@ export class Chart {
     }
     ring(c,X(extract.x),X(extract.z),EXFIL*S,ALPHA,2.5,'#9dffcd1f')
     const verified=kind=>sim?.reports.some(r=>r.kind===kind)?' · SEEN':''
-    if(m.intel){
+    const overview=this.wide&&zoom===1
+    const prisoner=sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout')
+    if(overview){
+      const a=at(m,'alpha'),b=at(m,'bravo')
+      rescueLabels(c,X,[[vip,prisoner,GOLD],[extract,'EXTRACT'+verified('extract'),ALPHA],
+        [sim?.players[0]??a,!sim&&'ALPHA',ALPHA],[sim?.players[1]??b,!sim&&'BRAVO',BRAVO]])
+      objective(c,X,vip,prisoner,GOLD,true)
+    }else if(m.intel){
       const x=X(extract.x),z=X(extract.z)
       ring(c,x,z,EXFIL*S+5,ALPHA,1.5)
       label(c,x-33-EXFIL*S,z,'EXTRACT',ALPHA,'right','600 28px Condensed')
       for(const site of sim?.intel??m.intel)caseMarker(c,X,site,zoom)
     }else{
-      if(!edit)label(c,clamp(X(extract.x),74,887),X(extract.z)>900?X(extract.z)-48:X(extract.z)+47,'EXTRACT'+verified('extract'),ALPHA,'center','600 20px Condensed')
-      else label(c,X(extract.x),X(extract.z),'LZ',ALPHA)
-      objective(c,X,vip,sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout'),GOLD,edit)
+      if(!edit)label(c,clamp(X(extract.x),74,limit-73),X(extract.z)>limit-60?X(extract.z)-48:X(extract.z)+47,'EXTRACT'+verified('extract'),ALPHA,'center','600 20px Condensed')
+      else label(c,X(extract.x),X(extract.z)+(S<2?-22:0),'LZ',ALPHA)
+      objective(c,X,vip,prisoner,GOLD,edit,limit)
     }
     if(!sim){
       for(const [i,name] of ['alpha','bravo'].entries()){
         const p=at(m,name),col=i===0?ALPHA:BRAVO
         arrow(c,X(p.x),X(p.z),p.heading??0,col,arid?1.88:1.37)
+        if(overview)continue
         if(arid)label(c,X(p.x)+(i?30:-30),X(p.z),name.toUpperCase(),col,i?'left':'right','600 28px Condensed')
-        else label(c,clamp(X(p.x),60,900),X(p.z)>900?X(p.z)-28:X(p.z)+29,name.toUpperCase(),col)
+        else if(S<2)label(c,clamp(X(p.x)+(i?65:-65),60,limit-60),X(p.z),name.toUpperCase(),col)
+        else label(c,clamp(X(p.x),60,limit-60),X(p.z)>limit-60?X(p.z)-28:X(p.z)+29,name.toUpperCase(),col)
       }
       if(edit)for(const o of m.items){
         if(!actors.includes(o.k))continue
@@ -499,18 +602,26 @@ export class Chart {
     c.restore()
   }
   draw({sim=null,edit=false,side=0,group=0,selected=null,cursor=null,draft=null,ghost=null,zoom=1}={}){
-    const {ctx:c,X,S}=this
+    const {ctx:c,viewport}=this,{X,S}=viewport??this
+    if(edit)c.resetTransform()
     // MapEdits replaces the map on commit, undo and redo. Cache the fixed
     // markers, routes and labels only when a preview starts, so keyboard
     // nudges and other single paints don't need a second full canvas copy.
-    if(edit&&!sim&&(cursor||this.editMap===this.map)){
+    if(edit&&!sim&&(viewport||cursor||this.editMap===this.map)){
       this.editLayer??=mapCanvas()
       if(this.editMap!==this.map){
-        this.plot(this.editLayer.getContext('2d'),null,true)
+        const layer=this.editLayer.getContext('2d')
+        if(viewport){
+          landscape(this,this.editLayer,viewport)
+          layer.scale(viewport.zoom,viewport.zoom)
+        }
+        this.plot(layer,null,true,0,0,viewport?.zoom??1)
+        layer.resetTransform()
         this.editMap=this.map
       }
       c.drawImage(this.editLayer,0,0);c.lineCap='round'
     }else this.plot(c,sim,edit,side,group,zoom)
+    if(viewport)c.translate(-viewport.vx*N,-viewport.vz*N)
     if(selected){
       const {w,d}=size(selected)
       const x=X(selected.x),z=X(selected.z),a=Math.max(w*S+10,28),b=Math.max(d*S+10,28)
@@ -521,7 +632,7 @@ export class Chart {
       if(draft)route(c,X,[draft,cursor],GOLD,3,[8,6])
       if(ghost){const {w,d}=size(ghost);c.fillStyle='#ffcf884d';c.fillRect(x-w*S/2,z-d*S/2,w*S,d*S)}
       c.save();c.translate(x,z)
-      if(this.terrain.arid)c.scale(1/zoom,1/zoom)
+      if(this.terrain.arid||this.wide)c.scale(1/zoom,1/zoom)
       if(cursor.code){
         // Snapped to a case. Keep the site letter or route number clear.
         c.strokeStyle='#ffdb94';c.lineWidth=4

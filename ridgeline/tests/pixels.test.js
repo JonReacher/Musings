@@ -276,7 +276,7 @@ test('Siesta wheel ruts stay distinct across coarse light-map cells and SIMD tai
     const mask=new Uint32Array(mem,cover,1024**2),tile=new Uint32Array(mem,grass,512**2)
     const oldMask=mask.slice(),oldTile=tile.slice()
     try{
-      wasm.terrainSpan(708)
+      wasm.terrainSpan(708,true)
       // A straight track with uniform midday lighting and no texture grain.
       for(let z=510;z<=513;z++)for(let x=508;x<=515;x++){
         const d=Math.abs(x-511.5)*708/1024
@@ -293,8 +293,91 @@ test('Siesta wheel ruts stay distinct across coarse light-map cells and SIMD tai
         assert(luminance(track)+16<luminance(track<7?1:13))
       }
     }finally{
-      wasm.terrainSpan(196)
+      wasm.terrainSpan(196,false)
       mask.set(oldMask);tile.set(oldTile)
+    }
+  }
+  compare()
+})
+
+test('large maps filter coarse ground shadows across a two-metre cell, including SIMD tails',()=>{
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const mask=new Uint32Array(mem,cover,1024**2),tile=new Uint32Array(mem,grass,512**2)
+    const oldMask=mask.slice(),oldTile=tile.slice()
+    try{
+      wasm.terrainSpan(2036,false,true)
+      tile.fill(0x800080)
+      for(let z=511;z<=512;z++){
+        mask[z*1024+511]=0x202020
+        mask[z*1024+512]=0xc0c0c0
+      }
+      rgb.fill(blank);depth.fill(0)
+      const left=-7.5/8
+      wasm.triangle(1,0,0,0,1,left,0,32,0,1,left+4,0,0,32,1,left,0)
+      const ramp=Array.from(rgb.slice(0,width),c=>c&255)
+      for(let i=1;i<width;i++)assert(ramp[i]>ramp[i-1]&&ramp[i]-ramp[i-1]<15,ramp)
+    }finally{
+      mask.set(oldMask);tile.set(oldTile)
+      wasm.terrainSpan(196,false,false)
+    }
+  }
+  compare()
+})
+
+test('wide alpine maps retain meadow colours and shade exposed rock separately',()=>{
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const mask=new Uint32Array(mem,cover,1024**2),original=mask.slice()
+    const middle=512*1024+512
+    try{
+      const sample=(span,arid,alpha=255)=>{
+        wasm.terrainSpan(span,arid,!arid)
+        mask[middle]=(alpha<<24)|0x00ffc000
+        wasm.prepare(2,true)
+        return mask[middle]
+      }
+      const meadow=sample(196,false)
+      assert.equal(sample(260,false),meadow)
+      assert.equal(sample(2036,false),meadow)
+      assert.notEqual(sample(260,false,128),meadow)
+      assert.notEqual(sample(708,true),meadow)
+      const draw=span=>{
+        wasm.terrainSpan(span,false,true)
+        mask.fill(meadow)
+        rgb.fill(blank);depth.fill(0)
+        wasm.triangle(1,0,0,0,1,957,-984,32,0,1,960,-984,0,32,1,957,-981)
+        return rgb.slice()
+      }
+      assert.deepEqual(draw(196),draw(2036))
+    }finally{
+      mask.set(original)
+      wasm.terrainSpan(196,false)
+    }
+  }
+  compare()
+})
+
+test('vertical rock projection varies with height even at constant x/z and editor distance',()=>{
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    const mask=new Uint32Array(mem,cover+(512*1024+512)*4,1)
+    const mip=new Uint16Array(mem,surface+1048576+688128,64**2)
+    const original=mask[0],saved=mip.slice()
+    try{
+      const matrix=new Float32Array(mem,4096,16)
+      matrix.fill(0)
+      matrix[0]=matrix[5]=matrix[10]=matrix[15]=1
+      wasm.terrainSpan(2036,false,true)
+      wasm.batch(1,0,end,0,0,end,.09,128,0,0)
+      mask[0]=0xff808080
+      for(let row=0;row<64;row++)mip.fill(row*2,row*64,row*64+64)
+      rgb.fill(blank);depth.fill(0)
+      const q=1/64
+      wasm.triangle(1,0,0,0,q,0,0,32,0,q,0,0,0,32,q,0,0)
+      assert.equal(new Set(rgb).size,height)
+      for(let y=0;y<height;y++)assert(rgb.subarray(y*width,(y+1)*width).every(c=>c===rgb[y*width]))
+    }finally{
+      mask[0]=original;mip.set(saved)
+      wasm.terrainSpan(196,false,false)
+      wasm.batch(1,0,end,0,0,end,.09,400,0,0)
     }
   }
   compare()

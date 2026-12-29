@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Raycaster,Vector3} from 'three'
-import {foundationTerrain} from '../src/foundations.js'
+import {foundationLevel,foundationTerrain} from '../src/foundations.js'
 import {alpine,checkMission,emptyMap,heightRows,item,pos,size,World} from '../src/world.js'
 import {MapEdits,editorJSON,move,place,remove,terrainBrush} from '../src/editor-state.js'
 import {makeTerrain} from '../src/ground.js'
@@ -53,6 +53,19 @@ test('touching floors share a terrace and neighbouring grades blend independentl
     for(let i=0;i<samples.length;i++)
       assert.ok(Math.abs(samples[i]-terrain.height(-80+i*.31,z))<1e-10)
   }
+})
+
+test('a live building preview far from the origin matches the shared terrace without replacing its cache',()=>{
+  const base={bound:1000,height:(x,z)=>x*.02+z*.01}
+  const homes=[item('casa',960,-952),item('tent',974,-950),item('bodega',949,-952)]
+  const field=foundationTerrain(base,homes)
+  const held=item('iglesia',968.35,-954.75,1,.73)
+  const all=[...homes,held]
+  const preview=foundationLevel(base,all,held)
+  assert.equal(field,foundationTerrain(base,homes))
+  const after=foundationTerrain(base,all)
+  assert.equal(preview,after.height(held.x,held.z))
+  for(const o of homes)assert.equal(preview,after.height(o.x,o.z))
 })
 
 test('painting, rotating, moving, undoing and deleting rederive floors from the original paint',()=>{

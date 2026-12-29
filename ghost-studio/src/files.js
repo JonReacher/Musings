@@ -1,8 +1,8 @@
 import {editableMap,editorJSON} from '../../ridgeline/src/editor-state.js'
 import {fieldTypes} from '../../ridgeline/src/world.js'
 
-const limit=512*1024
-const fits=text=>new Blob([text]).size<=limit
+export const fileLimit=512*1024
+const fits=text=>new Blob([text]).size<=fileLimit
 
 // Compare the significant digits and decimal point, allowing 1.20, 12e-1
 // and 1.2 to round-trip as the same value. Number() already keeps the sign.
@@ -45,7 +45,8 @@ export function readMission(text,{draft=false,onNormalize}={}){
   if(typeof text!=='string')throw Error('Choose a valid JSON mission file.')
   if(!draft&&!fits(text))throw Error('Ghost Commander imports missions up to 512 KiB.')
   const raw=parse(text.replace(/^\uFEFF/,''))
-  if(raw?.version!==1)throw Error('Only Ghost Commander version 1 mission files are supported.')
+  if(raw?.version!==1&&!(raw?.version===2&&raw.landform))
+    throw Error('Choose a Ghost Commander version 1 mission or a version 2 mission with terrain settings.')
   if(!Array.isArray(raw.items)||!Array.isArray(raw.roads))throw Error('A mission needs items and roads arrays.')
   if(Object.hasOwn(raw,'name')&&typeof raw.name!=='string')throw Error('Mission name must be text.')
   if(Object.hasOwn(raw,'seed')&&(!Number.isInteger(raw.seed)||raw.seed<0||raw.seed>4294967295))

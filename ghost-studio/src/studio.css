@@ -205,3 +205,45 @@
 }
 .ed-overview:hover{border-color:var(--warm)}
 @media(max-width:700px){.ed-overview{width:66px;left:8px;bottom:8px}}
+
+/* The size and base remain visible while placing objects in either view. */
+.ed-terrain{
+  display:flex;align-items:center;gap:8px;flex:none;margin:0 var(--ed-pad);padding:6px 9px;
+  min-height:40px;border:1px solid #92cbb651;color:var(--sea);background:#20342f;text-align:left
+}
+.ed-terrain:hover{background:#2c483f;border-color:var(--sea)}
+.ed-terrain b{font:600 1.05rem var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--ink)}
+.ed-terrain span{margin-left:auto;font:500 .95rem var(--cond);color:#c5ded6;line-height:1.1}
+.ed-library [data-kind=unpaint]{grid-column:1/-1}
+.ed-library [data-kind=flat],.ed-library [data-kind=smooth]{margin-top:7px}
+#ed-radius{width:100%;margin:3px 0 8px;cursor:pointer}
+.ed-step{display:flex;align-items:center;justify-content:space-between}
+.ed-step select{padding:.34rem 2.2rem .34rem .6rem}
+.ed-dialog:has(.ed-generator){width:740px;gap:16px}
+.ed-generator{display:grid;grid-template-columns:minmax(190px,2fr) minmax(230px,3fr);gap:20px}
+.ed-recipe{display:grid;gap:12px;align-content:start}
+.ed-recipe .row{align-items:flex-end}
+.ed-recipe .row label{flex:1;min-width:0}
+.ed-recipe .iconBtn{border:1px solid var(--line2);height:40px;width:42px}
+.ed-recipe .field :is(input,select){min-height:40px;padding-top:6px;padding-bottom:6px}
+.ed-recipe .field input[type=range]{min-height:22px;margin:0;padding:0;cursor:pointer}
+#ed-strength{color:var(--warm);font:500 .9rem var(--mono)}
+.ed-sample-box{
+  display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0;
+  padding:14px;border:1px solid var(--line);background:#0b1615
+}
+#ed-sample{width:100%;display:block}
+.ed-sample-box .cap,.ed-sample-box .mono{font-size:.77rem;color:var(--muted)}
+#ed-heights{color:var(--sea)}
+.ed-clear{cursor:pointer;align-items:center}
+#ed-terrain-error{color:var(--red)}
+@media(max-width:1120px){
+  .ed-terrain{gap:5px;padding:5px}
+  .ed-terrain span{font-size:.88rem}
+  .ed-terrain svg:first-child{width:21px}
+}
+@media(max-width:660px){
+  .ed-generator{grid-template-columns:1fr;gap:12px}
+  .ed-sample-box{padding:8px}
+  #ed-sample{max-height:136px;object-fit:contain}
+}

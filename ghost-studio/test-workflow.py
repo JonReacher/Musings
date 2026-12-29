@@ -96,7 +96,7 @@ def exercise(browser):
     previous = tab.locator('#notice').text_content()
     tab.locator('#ed-file').set_input_files({
         'name': 'future.json', 'mimeType': 'application/json',
-        'buffer': json.dumps(dict(expected, version=2)).encode()
+        'buffer': json.dumps(dict(expected, version=3)).encode()
     })
     tab.wait_for_function("""previous => {
         const warning = document.querySelector('#notice.show')?.textContent

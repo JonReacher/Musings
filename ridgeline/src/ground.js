@@ -10,7 +10,8 @@ import {direction} from './sun.js'
 const slopes=new WeakMap()
 export function slopeLight(terrain=alpine){
   if(slopes.has(terrain))return slopes.get(terrain)
-  const n=128,step=terrain.span/n,origin=-terrain.span/2-step
+  const n=terrain.generated?Math.max(128,terrain.bound):128
+  const step=terrain.span/n,origin=-terrain.span/2-step
   const row=heightRows(n+3,step,origin,terrain.height)
   const grid=Array.from({length:n+3},(_,i)=>row(origin+i*step).slice())
   const light=new Float32Array((n+1)**2)
@@ -46,8 +47,38 @@ export function bakeRoads(pixels,w,span,roads){
   }
 }
 
+// Use the actual slopes of both mesh triangles. Smoothed vertex normals
+// alone miss narrow breaks at the rim of a canyon. The 2 m grid starts on
+// an even world coordinate, including the 18 m margin around the field.
+export function exposedRock(terrain){
+  const n=terrain.span/2,rock=new Float32Array(n*n*2),h=terrain.height
+  for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=i*2-n,z=j*2-n,b=h(x+2,z),c=h(x,z+2)
+    for(const y of [h(x,z),h(x+2,z+2)]){
+      const grade2=((y-b)**2+(y-c)**2)/4
+      rock[k++]=Math.min(1,Math.max(0,(grade2-1)/2))
+    }
+  }
+  return (x,z,width=0)=>{
+    // A 2 km light-map texel is almost as wide as a mesh cell. Its centre
+    // can miss a steep triangle, leaving green stripes up the cliff on CPU.
+    // Include each triangle intersected by this square in lattice space.
+    const u=(x+n)/2,v=(z+n)/2,r=width/4
+    const left=Math.max(0,Math.floor(u-r)),top=Math.max(0,Math.floor(v-r))
+    const right=Math.min(n-1,Math.floor(u+r)),bottom=Math.min(n-1,Math.floor(v+r))
+    let value=0
+    for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+      const k=2*(i+j*n),s=u-i+v-j
+      if(s-2*r<=1)value=Math.max(value,rock[k])
+      if(s+2*r>1)value=Math.max(value,rock[k+1])
+    }
+    return value
+  }
+}
+
 // Shared light and trail mask. Baked once per generated, edited or loaded map.
 // R = road coverage and rutting. G = low-end sun proxy. B = local contact AO.
+// Alpha falls from 255 to 128 on cliffs, retaining RGB during canvas upload.
 export function groundMask(map,poles=[]){
   let samples
   const out=makeTexture(1024,1024,(ctx,w)=>{
@@ -128,19 +159,24 @@ export function groundMask(map,poles=[]){
       shade.moveTo(x,z);shade.lineTo(x-direction.x*reach,z-direction.z*reach)
     }
     shade.stroke()
+    // Keep shadow and road softening at world scale on extended fields.
+    const blur=terrain.generated?alpine.span/span:1
     const read=(g,k)=>{
-      ctx.filter='blur('+k+'px)';ctx.drawImage(g.canvas,0,0)
+      ctx.filter='blur('+k*blur+'px)';ctx.drawImage(g.canvas,0,0)
       return ctx.getImageData(0,0,w,w)
     }
     const combined=read(road,1.0),pixels=combined.data
     if(terrain.arid)bakeRoads(pixels,w,span,map.roads)
     const sun=read(shade,1.45).data,contact=read(ao,1.3).data
-    const slope=slopeLight(terrain)
+    const slope=slopeLight(terrain),side=Math.sqrt(slope.length),step=(side-1)/w
+    const rock=terrain.generated&&exposedRock(terrain)
     for(let y=0,i=0;y<w;y++)for(let x=0;x<w;x++,i+=4){
-      const k=(y>>3)*129+(x>>3),u=((x&7)+.5)/8,v=((y&7)+.5)/8
-      const near=slope[k]*(1-u)+slope[k+1]*u,far=slope[k+129]*(1-u)+slope[k+130]*u
+      const a=(x+.5)*step,b=(y+.5)*step,k=Math.floor(b)*side+Math.floor(a)
+      const u=a-Math.floor(a),v=b-Math.floor(b)
+      const near=slope[k]*(1-u)+slope[k+1]*u,far=slope[k+side]*(1-u)+slope[k+side+1]*u
       pixels[i+1]=Math.max(39,sun[i]*.84*(near+(far-near)*v)+contact[i]*.16)
-      pixels[i+2]=contact[i];pixels[i+3]=255
+      pixels[i+2]=contact[i]
+      pixels[i+3]=rock?255-127*rock((x+.5)/scale-span/2,(y+.5)/scale-span/2,1/scale):255
     }
     samples=pixels
     ctx.putImageData(combined,0,0)
@@ -149,20 +185,64 @@ export function groundMask(map,poles=[]){
   return out
 }
 
-export function makeTerrain(uniforms,grass,terrain=alpine){
+// Large fields are culled as 128 m patches. They share one shader and use
+// world coordinates throughout. Compute shared edge normals from neighbouring
+// heights across the tile boundary, not from only one tile's triangles.
+function terrainTiles(terrain,mat,n,stretch){
+  const step=64,heights=new Float32Array((n+1)**2)
+  const coord=Float32Array.from({length:n+1},(_,i)=>stretch(2*i-n))
+  for(let z=0,k=0;z<=n;z++)for(let x=0;x<=n;x++)
+    heights[k++]=terrain.height(coord[x],coord[z])
+  let root
+  for(let z=0;z<n;z+=step)for(let x=0;x<n;x+=step){
+    const w=Math.min(step,n-x),h=Math.min(step,n-z)
+    const p=new Float32Array(3*(w+1)*(h+1)),normal=new Float32Array(p.length)
+    const indices=new Uint16Array(6*w*h)
+    for(let j=0,k=0,t=0;j<=h;j++)for(let i=0;i<=w;i++,k+=3){
+      const u=x+i,v=z+j,id=u+v*(n+1)
+      p[k]=coord[u];p[k+1]=heights[id];p[k+2]=coord[v]
+      const l=u?1:0,r=u<n?1:0,a=v?1:0,b=v<n?1:0
+      const dx=(heights[id-l]-heights[id+r])/(coord[u+r]-coord[u-l])
+      const dz=(heights[id-a*(n+1)]-heights[id+b*(n+1)])/(coord[v+b]-coord[v-a])
+      const ny=1/Math.sqrt(1+dx*dx+dz*dz)
+      normal[k]=dx*ny;normal[k+1]=ny;normal[k+2]=dz*ny
+      if(i===w||j===h)continue
+      const nw=i+j*(w+1),sw=nw+w+1
+      indices[t++]=nw;indices[t++]=sw;indices[t++]=nw+1
+      indices[t++]=sw;indices[t++]=sw+1;indices[t++]=nw+1
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.BufferAttribute(p,3))
+    g.setAttribute('normal',new T.BufferAttribute(normal,3))
+    g.setIndex(new T.BufferAttribute(indices,1))
+    g.computeBoundingBox()
+    const tile=new T.Mesh(g,mat)
+    if(root)root.add(tile)
+    else root=tile
+  }
+  return root
+}
+
+function terrainMesh(terrain,mat){
   // Even a 2× church centred at the map limit must stay on the same 2 m
   // lattice as placement and collision. Stretch only the distant backdrop.
-  const edge=terrain.bound+(terrain.arid?2:terrain.graded?24:12),n=edge+26
+  const edge=terrain.bound+(terrain.arid?2:terrain.graded||terrain.generated?24:12),n=edge+26
+  const stretch=t=>Math.abs(t)>edge?Math.sign(t)*(edge+(Math.abs(t)-edge)*4.6):t
+  if(terrain.generated&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch)
   const geo=new T.PlaneGeometry(2*n,2*n,n,n)
   geo.rotateX(-Math.PI/2)
   const verts=geo.attributes.position
-  const stretch=t=>Math.abs(t)>edge?Math.sign(t)*(edge+(Math.abs(t)-edge)*4.6):t
   for(let i=0;i<verts.count;i++){
     const x=stretch(verts.getX(i)),z=stretch(verts.getZ(i))
     verts.setXYZ(i,x,terrain.height(x,z),z)
   }
   geo.computeVertexNormals()
+  return new T.Mesh(geo,mat)
+}
+
+export function makeTerrain(uniforms,grass,terrain=alpine){
   const mat=new T.ShaderMaterial({
+    defines:terrain.generated?{GENERATED_TERRAIN:1}:{},
     uniforms:{...uniforms,ground:{value:grass}},
     vertexShader:`varying vec3 wp;varying vec3 normalW;
       void main(){
@@ -171,6 +251,24 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
       }`,
     fragmentShader:lighting+`
       uniform sampler2D ground;
+      // Project the existing boulder texture up the face. A top-down
+      // meadow lookup would stretch a single texel up a near-vertical wall.
+      vec3 cliff(vec3 color,float alpha){
+        #ifdef GENERATED_TERRAIN
+        vec3 p=wp*.36,dx=dFdx(p),dy=dFdy(p);
+        vec3 face=abs(normalize(cross(dx,dy)));
+        float exposure=max(1.-smoothstep(.49,.71,face.y),sat((1.-alpha)*1.85));
+        if(exposure>.001){
+          vec3 a=textureGrad(uPhoto,vec3(p.xy,1.),dx.xy,dy.xy).rgb;
+          vec3 b=textureGrad(uPhoto,vec3(p.zy,1.),dx.zy,dy.zy).rgb;
+          vec3 rock=mix(a,b,smoothstep(.2,.8,face.x))*vec3(.93,.89,.84);
+          float bed=wp.y+.074*wp.x-.045*wp.z+.58*rock.g;
+          rock*=1.+.07*sin(2.8*bed)+.045*sin(6.1*bed);
+          color=mix(color,rock,exposure);
+        }
+        #endif
+        return color;
+      }
       // Two shallow, compacted channels 1.7 m apart, with loose earth
       // on the lips. Fade the small relief as it falls below a pixel.
       float rut(float profile,float grain){
@@ -196,9 +294,9 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         float detail=1.-smoothstep(.001,.024,footprint);
         vec3 patchNoise=texture2D(grainTex,uv*.0031).rgb-.5;
         vec2 path=(uv+.19*patchNoise.xy+.08*scatter.xy)/groundSpan+.5;
-        vec3 mask=textureGrad(shadowTex,path,dx/groundSpan,dy/groundSpan).rgb;
+        vec4 mask=textureGrad(shadowTex,path,dx/groundSpan,dy/groundSpan);
         float track=rut(mask.r,patchNoise.y+scatter.z);
-        float road=groundSpan>200.?smoothstep(.21,.54,mask.r):mask.r;
+        float road=aridTerrain?smoothstep(.21,.54,mask.r):mask.r;
         float wear=road+.18*patchNoise.x+.21*scatter.z;
         float tread=smoothstep(.37,.87,wear);
         float roots=1.-smoothstep(.22,.96,mask.b);
@@ -213,7 +311,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         vec3 straw=texture2D(ground,turn*uv*.122-bend.yx).rgb;
         float dry=smoothstep(-.25,.27,big.r+.38*patchNoise.g-.34*roots);
         vec3 color=mix(field,straw,.19+.57*dry);
-        color*=(groundSpan>200.?mix(vec3(.75,.77,.71),vec3(1.04,1.01,.93),dry):mix(vec3(.63,.85,.72),vec3(1.04,1.02,.75),dry))*(.98+.51*big.g+.22*patchNoise.b);
+        color*=(aridTerrain?mix(vec3(.75,.77,.71),vec3(1.04,1.01,.93),dry):mix(vec3(.63,.85,.72),vec3(1.04,1.02,.75),dry))*(.98+.51*big.g+.22*patchNoise.b);
         vec2 grit=scatter.xy*.48+patchNoise.zx*.12;
         float cavity=1.+scatter.b*.10;
         if(gravel>0.){
@@ -238,9 +336,9 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
           grit=mix(grit,bump.xy*2.-1.,tread);
           cavity=mix(cavity,.25+.98*bump.b,tread);
           // A short difference along the sun lights the opposing banks.
-          float reach=groundSpan>200.?.19/groundSpan:.001;
+          float reach=(aridTerrain?.19:.196)/groundSpan;
           float toward=textureGrad(shadowTex,path+lightDir.xz*reach,dx/groundSpan,dy/groundSpan).r;
-          bank=groundSpan>200.?(mask.r-toward)*clamp((mask.r-.735)*24.,-1.,1.)*1.9*(1.-smoothstep(.04,.14,abs(mask.r-.735)))
+          bank=aridTerrain?(mask.r-toward)*clamp((mask.r-.735)*24.,-1.,1.)*1.9*(1.-smoothstep(.04,.14,abs(mask.r-.735)))
                               :(toward-mask.r)*.52*verge*sat(5.*tread);
         }
         vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*detail);
@@ -248,16 +346,16 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         float vis=nl>0.?sunlight(wp,geom):0.;
         if(vis>0.&&d<30.)vis*=castLight(wp,geom);
         float ao=(.26+.74*mask.b)*cavity;
-        if(groundSpan>200.)color*=mix(vec3(1.),vec3(1.55,1.37,1.12)*(1.-track),road);
+        if(aridTerrain)color*=mix(vec3(1.),vec3(1.55,1.37,1.12)*(1.-track),road);
         color*=1.-.37*smoothstep(73.,132.,d);
-        vec3 albedo=linearize(color);
+        vec3 albedo=linearize(cliff(color,mask.a));
         float sheen=.004+fifth(max(0.,dot(-v,lightDir)))*mix(.021,.055,tread);
         vec3 light=(albedo+.004)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
         #else
-        vec2 trail=uv+(groundSpan>200.?scatter.xy*.07+big.xy*.25:scatter.xy*.35+big.xy*.58);
-        vec3 mask=texture2D(shadowTex,trail/groundSpan+.5).rgb;
+        vec2 trail=uv+(aridTerrain?scatter.xy*.07+big.xy*.25:scatter.xy*.35+big.xy*.58);
+        vec4 mask=texture2D(shadowTex,trail/groundSpan+.5);
         float track=rut(mask.r,big.x+scatter.z);
-        float road=groundSpan>200.?smoothstep(.21,.54,mask.r):mask.r;
+        float road=aridTerrain?smoothstep(.21,.54,mask.r):mask.r;
         float earth=smoothstep(.18,.91,road+scatter.z*.53);
         float thin=smoothstep(.06,.49,road+scatter.x*.18)*(1.-earth);
         float litter=clamp((1.-mask.b)*1.45+thin*.67+max(0.,big.b-.11)*1.15,0.,1.);
@@ -268,7 +366,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
           vec3 other=texture2D(ground,stretch*.105).rgb;
           color=mix(color,other,meadow*.68);
         #endif
-        color*=(groundSpan>200.?mix(vec3(.73,.77,.73),vec3(1.04,1.04,.98),meadow):mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow))*(.97+big.g*.48);
+        color*=(aridTerrain?mix(vec3(.73,.77,.73),vec3(1.04,1.04,.98),meadow):mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow))*(.97+big.g*.48);
         // Only fetch peat and dirt where visible. Take gradients before
         // branching so distant verges keep their mip at path boundaries.
         vec2 peatUV=stretch*.31,px=dFdx(peatUV),py=dFdy(peatUV);
@@ -299,11 +397,11 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         float vis=nl>0.?sunlight(wp,geom):0.;
         if(vis>0.&&d<30.)vis*=castLight(wp,geom);
         float ao=(.36+.64*mask.b)*(.89+.11*bump.b);
-        if(groundSpan>200.)color*=mix(vec3(1.),vec3(1.55,1.37,1.12)*(1.-track),road);
+        if(aridTerrain)color*=mix(vec3(1.),vec3(1.55,1.37,1.12)*(1.-track),road);
         color*=1.-.37*smoothstep(73.,132.,d);
         // Broad grazing sheen for matte verges and worn paths. Avoid the
         // narrow metal highlight and microfacet work on every ground pixel.
-        vec3 albedo=linearize(color);
+        vec3 albedo=linearize(cliff(color,mask.a));
         float sheen=.007+fifth(max(0.,dot(-v,lightDir)))*mix(.018,.042,earth);
         vec3 light=(albedo+.006)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
         #endif
@@ -317,5 +415,5 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         #endif
       }`})
   mat.name='Meadow, verge and trail'
-  return new T.Mesh(geo,mat)
+  return terrainMesh(terrain,mat)
 }

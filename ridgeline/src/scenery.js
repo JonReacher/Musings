@@ -1,7 +1,7 @@
 // Rendering and collision use the same seeded geometry, including the
 // rotations of irregular rocks. Foliage and decorative grass stay permeable.
 import * as T from 'three'
-import {height,PI,TAU,types} from './world.js'
+import {height,isMission,PI,TAU,types} from './world.js'
 import {interior} from './interiors.js'
 import {villageProp} from './village.js'
 import {sandstone} from './desert.js'
@@ -17,7 +17,7 @@ export const CARGO=-6,FLAP=-7,TAILGATE=-8,LASHING=-9
 export const CARDON=-10
 
 export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
-  const terrain=map.terrain,ground=map.version===1?meshGround(terrain):null
+  const terrain=map.terrain,ground=isMission(map)?meshGround(terrain):null
   for(const o of map.items){
     const {k,x,z,s}=o
     const fit=ground?placement(o,ground):null

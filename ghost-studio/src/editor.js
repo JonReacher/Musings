@@ -1,14 +1,18 @@
 import {Editor as MissionEditor} from '../../ridgeline/src/editor.js'
 import {editableMap,editorJSON,gridName,MapEdits,move,objectAt,uniqueName} from '../../ridgeline/src/editor-state.js'
 import {actors,fieldTypes,pos,singles} from '../../ridgeline/src/world.js'
+import {transferLimit} from '../../ridgeline/src/network.js'
 import {depotMap,practiceMap} from '../../ridgeline/src/practice.js'
 import demo from '../examples/switchback.json'
 import hillside from '../examples/hillside-check.json'
+import rimrock from '../examples/rimrock-pass.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
-import {exportMission,protectedLibrary,readMission} from './files.js'
+import {exportMission,fileLimit,protectedLibrary,readMission} from './files.js'
 import {Perspective} from './perspective.js'
 import {thumbnail} from './thumbnails.js'
 import {duplicate,normalize,toolKeywords} from './editing.js'
+import {sculptBrush} from './terrain.js'
+import {applyTerrain,terrainButton,terrainDialog,terrainInspector} from './terrain-panel.js'
 
 function stored(key){
   try{return localStorage.getItem('ridgeline.'+key)}catch{return null}
@@ -33,6 +37,17 @@ export class Editor extends MissionEditor{
       this.draftWarning='Stored draft protected. '+e.message
       this.state=new MapEdits({...app.original,teamRescue:false,name:uniqueName(app.original.name,app.library)})
     }
+  }
+  refresh(rebuild){
+    super.refresh(rebuild)
+    if(this.map.version!==2)return
+    // Files include the author's metadata. The co-op manifest only
+    // carries the validated runtime data, measured in UTF-16 code units.
+    const bytes=new Blob([editorJSON(this.map)]).size
+    if(bytes<=transferLimit(this.map))return
+    const warning=bytes>fileLimit?'Over 512 KiB. Reduce manual edits or file data to export.':
+      JSON.stringify(this.map).length>transferLimit(this.map)?'Too large for co-op. Reduce terrain edits to share online.':''
+    if(warning)$('#ed-check').insertAdjacentHTML('beforeend','<small class="orange" role="status">'+warning+'</small>')
   }
   snapshot(){
     if(!this.draftWarning&&stored('editorDraft')!==this.lastDraft){
@@ -81,7 +96,7 @@ export class Editor extends MissionEditor{
     input.value=''
     const before=this.map
     try{
-      if(file.size>512*1024)throw Error('Ghost Commander imports missions up to 512 KiB.')
+      if(file.size>fileLimit)throw Error('Ghost Commander imports missions up to 512 KiB.')
       const data=await file.arrayBuffer()
       if(!input.isConnected||this.map!==before)return
       let text,normalized=false
@@ -114,6 +129,7 @@ export class Editor extends MissionEditor{
   reset(){
     super.reset()
     this.savedPose=null
+    this.strokeFocus=null
     this.view?.reset()
     this.cache?.dispose();this.cache=null
   }
@@ -156,6 +172,11 @@ export class Editor extends MissionEditor{
         this.bindView(view)
         const point=this.selectedPoint()
         if(point&&!this.restore3D)view.framePoint(point)
+        else if(this.chart.wide&&!this.restore3D&&this.strokeFocus){
+          view.pose.x=view.within(this.strokeFocus.x)
+          view.pose.z=view.within(this.strokeFocus.z)
+        }
+        this.strokeFocus=null
         view.update()
       }catch(e){this.fallback(e);return}
     }else this.releaseView()
@@ -249,6 +270,15 @@ export class Editor extends MissionEditor{
     super.draw(pointerOnly)
   }
   at(p){return this.view?p.picked:super.at(p)}
+  startBrush(code,r,p){return sculptBrush(this.map,code,r,p,this.gradeStep)}
+  finish(){
+    // On large maps the last grade can be a kilometre from the camera.
+    // Move the focus only after committing a stroke. Keep orbit and zoom.
+    const focus=this.drag?.cells&&this.cursor&&this.snapPoint(this.cursor)
+    const before=this.map
+    super.finish()
+    if(focus&&before!==this.map)this.strokeFocus=focus
+  }
   setView(){
     if(this.view)this.viewTools()
     else super.setView()
@@ -282,6 +312,7 @@ export class Editor extends MissionEditor{
   libraryTools(){
     const panel=$('.ed-palette'),sections=$$('.ed-palette section')
     panel.insertAdjacentHTML('beforeend',`
+      ${terrainButton()}
       <div class="ed-search">${magnifier}
         <input id="ed-search" type="search" aria-label="Search tools and assets" placeholder="Search assets" autocomplete="off">
         <kbd>/</kbd>
@@ -292,6 +323,10 @@ export class Editor extends MissionEditor{
       <div class="ed-library"></div>
       <p id="ed-empty" role="status" hidden>No matches. Try a name or category.</p>`)
     const list=$('.ed-library'),search=$('#ed-search')
+    terrainInspector(this)
+    const brushes=panel.querySelector('[data-kind=hill]').parentNode
+    for(const k of ['basin','cliff','canyon','flat','smooth','raise','lower','unpaint'])
+      brushes.append(brushes.querySelector('[data-kind='+k+']'))
     const vehicles=panel.querySelector('[data-kind=truck]').closest('section')
     vehicles.querySelector('.ed-tools').append(panel.querySelector('[data-kind=crate]'))
     vehicles.querySelector('.cap').textContent='Vehicles & cargo'
@@ -303,6 +338,7 @@ export class Editor extends MissionEditor{
       for(const b of group.querySelectorAll('.ed-tool')){
         const k=b.dataset.kind
         b.dataset.keywords=toolKeywords(k,b.textContent,title)
+        if(group.dataset.group==='Paint')b.dataset.keywords+=' '+normalize(b.title)
         if(group.dataset.group==='Paint')b.dataset.tip=b.title
         if(fieldTypes[k]?.[3])previews.push(b)
       }
@@ -351,6 +387,7 @@ export class Editor extends MissionEditor{
       return
     }
     super.inspect()
+    terrainInspector(this)
     const panel=$('#ed-props'),sel=this.sel,o=objectAt(this.map,sel)
     if(!sel&&this.tool==='select'){
       panel.insertAdjacentHTML('beforeend',`
@@ -360,10 +397,10 @@ export class Editor extends MissionEditor{
             const p=this.map.items.find(o=>o.k===k)
             const glyph=$('[data-kind="'+k+'"] svg').outerHTML
             return `<button data-do="ed-jump" data-marker="${k}" title="Select and locate ${fieldTypes[k][0]}">
-              ${glyph}<span>${fieldTypes[k][0]}</span><span class="mono">${gridName(p)}</span>${ico('target',16)}</button>`
+              ${glyph}<span>${fieldTypes[k][0]}</span><span class="mono">${gridName(p,this.chart.bound)}</span>${ico('target',16)}</button>`
           }).join('')}
         </div>
-        <label class="ed-seed" title="Controls the variation of scenery and foliage. The alpine ground stays the same.">
+        <label class="ed-seed" title="Controls scenery and foliage variation. Change the ground seed in Terrain.">
           Scenery seed <input id="ed-seed" type="number" min="0" max="4294967295" step="1" required value="${this.map.seed}">
         </label>`)
       this.numberField($('#ed-seed'),()=>this.map.seed,(m,n)=>{m.seed=n})
@@ -376,7 +413,7 @@ export class Editor extends MissionEditor{
       title.querySelector('svg').replaceWith(thumbnail(this.kind,o?.r??this.rotation))
     }
     if(o){
-      const bound=sel.line!=null?96:79
+      const bound=this.chart.bound+(sel.line!=null?16:-1)
       panel.querySelector('.mono').outerHTML=`<div class="ed-transform">
         <div class="ed-position">
           ${['x','z'].map(axis=>`<label>${axis.toUpperCase()}<input id="ed-${axis}" aria-label="${axis.toUpperCase()} position in metres" type="number" required step="0.01" min="-${bound}" max="${bound}"></label>`).join('')}
@@ -428,7 +465,7 @@ export class Editor extends MissionEditor{
     const p=this.selectedPoint()
     if(!p)return
     $('#ed-x').value=p.x;$('#ed-z').value=p.z
-    $('#ed-ground').textContent=(this.sel.end?'End · ':'')+gridName(p)+' · Ground '+this.chart.terrain.height(p.x,p.z).toFixed(2)+' m'
+    $('#ed-ground').textContent=(this.sel.end?'End · ':'')+gridName(p,this.chart.bound)+' · Ground '+this.chart.terrain.height(p.x,p.z).toFixed(2)+' m'
   }
   focusSelection(){
     const p=this.selectedPoint()
@@ -450,6 +487,7 @@ export class Editor extends MissionEditor{
           <dt>Ctrl + Z</dt><dd>Undo · add Shift to redo</dd>
           <dt>Ctrl + S</dt><dd>Save to this browser</dd>
         </dl>
+        <p><b>Terrain</b> sets the field size, base, seed and relief. In Paint, draw a Cliff or Canyon, then use Smooth to soften the ground or Flat to level a site at the starting height. Teal shows manual grades. Unpaint restores the base.</p>
         <p><b>Try a mission</b> with Open → Switchback → Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
         <p><b>Play in Ghost Commander</b> with Save, then reload Commander on the same site and choose Solo mission. For a different device, Export here, then use Mission editor → Import → Save in Commander.</p>
       </div>`)
@@ -467,8 +505,8 @@ export class Editor extends MissionEditor{
       }
     }
     const original=this.app.original
-    this.templates=[demo,hillside,practiceMap(original),depotMap(original)]
-    const descriptions=['Studio demo · Rescue below the radio tower','Grounding demo · Foundations and wheels on a slope','Practice · A short approach through the pines','Practice · A depot with two vehicles']
+    this.templates=[rimrock,demo,hillside,practiceMap(original),depotMap(original)]
+    const descriptions=['Terrain demo · 2 km canyon, camp and hill town','Studio demo · Rescue below the radio tower','Grounding demo · Foundations and wheels on a slope','Practice · A short approach through the pines','Practice · A depot with two vehicles']
     const rows=this.templates.map((m,i)=>`<div class="ed-save-row">
       <button class="ed-load" data-do="ed-template" data-template="${i}">
         ${ico('copy')}<span class="grow"><b>${esc(m.name)}</b>
@@ -479,6 +517,14 @@ export class Editor extends MissionEditor{
   action(id,b){
     switch(id){
       case 'ed-help':this.help();break
+      case 'ed-terrain':terrainDialog(this);break
+      case 'ed-generate':applyTerrain(this);break
+      case 'ed-reroll':{
+        const seed=$('#ed-terrain-seed')
+        seed.value=Math.floor(Math.random()*4294967296)
+        seed.dispatchEvent(new Event('input',{bubbles:true}))
+        break
+      }
       case 'ed-filter':$('#ed-search').value='';this.filterTools(b.dataset.filter);break
       case 'ed-open-copy':this.close();this.loadImport(this.pendingImport);this.pendingImport=null;break
       case 'ed-export':this.export();break
@@ -502,7 +548,11 @@ export class Editor extends MissionEditor{
         break
       case 'ed-tool':{
         const k=b.dataset.kind
-        if(!['select','erase'].includes(k)&&!Object.hasOwn(fieldTypes,k))this.switchView(false)
+        if(this.view&&!['select','erase'].includes(k)&&!Object.hasOwn(fieldTypes,k)){
+          const focus=this.view.pose
+          this.switchView(false)
+          if(this.chart.wide)this.locate(focus,this.zoom)
+        }
         if(singles.includes(k)||actors.includes(k))this.view?.toggleMarkers(true)
         super.action(id,b);break
       }

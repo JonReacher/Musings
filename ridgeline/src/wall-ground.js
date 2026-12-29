@@ -1,3 +1,4 @@
+import {isMission} from './world.js'
 import {localGround} from './grounding.js'
 
 // Step the masonry by whole courses. On shallow sites the original level
@@ -29,7 +30,7 @@ export function postLevel(fit,x){
 // The vault path and the planted boot can cross different stones or posts.
 // 'along' is measured on the long world axis from the object's centre.
 export function crossingHeight(world,o,along,post=false){
-  if(world.map?.version!==1)return o.y
+  if(!isMission(world.map))return o.y
   const fit=localGround(o,o.y,world.meshGround)
   const x=(o.r>=2?-along:along)/o.s
   if(o.k==='wall')return o.y+course(fit,Math.max(-3,Math.min(3,Math.round(x/pitch)))*pitch)*o.s

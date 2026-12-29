@@ -8,7 +8,8 @@ import {bakeSun,sunUniforms} from '../src/sun.js'
 import {createResolve} from '../src/resolve.js'
 import {configureMaterials} from '../src/quality.js'
 import {cables} from '../src/cables.js'
-import {slopeLight} from '../src/ground.js'
+import {exposedRock,makeTerrain,slopeLight} from '../src/ground.js'
+import {generatedTerrain,mapSizes} from '../src/landform.js'
 
 test('hillside light is stable across missions with a floor in deep shade',()=>{
   const light=slopeLight()
@@ -17,6 +18,34 @@ test('hillside light is stable across missions with a floor in deep shade',()=>{
   assert(light.every(t=>t>=.49&&t<=1))
   assert(light.some(t=>t<.55))
   assert(light.some(t=>t===1))
+})
+
+test('exposed rock follows the mesh diagonal at the outer edge of every supported field',()=>{
+  for(const size of mapSizes){
+    const b=size/2,cells=(b+1)**2
+    const terrain=generatedTerrain({size,base:'flat',seed:443,relief:100},[[cells-1,1,'c']])
+    const rock=exposedRock(terrain)
+    assert.equal(rock(b-1.5,b-1.5),0)
+    assert.equal(rock(b-.5,b-.5),1)
+    assert.equal(rock(b-1.5,b-1.5,2),1,'a wide texel crossing a cliff must include the steep triangle')
+    const mesh=makeTerrain({},null,terrain)
+    const ray=new T.Raycaster(new T.Vector3(0,100,0),new T.Vector3(0,-1,0))
+    for(const [x,z] of [[b,b],[b-.5,b-.5],[b-1.5,b-1.5],[b+24,b+24]]){
+      ray.ray.origin.set(x,100,z)
+      const [hit]=ray.intersectObject(mesh)
+      assert(Math.abs(hit.point.y-terrain.height(x,z))<.0001)
+    }
+    if(size>=512){
+      const left=mesh.geometry,right=mesh.children[0].geometry
+      assert(left.index.array instanceof Uint16Array)
+      for(const attr of ['position','normal']){
+        const a=new T.Vector3().fromBufferAttribute(left.attributes[attr],64)
+        const b=new T.Vector3().fromBufferAttribute(right.attributes[attr],0)
+        assert.deepEqual(a,b)
+      }
+    }
+    mesh.traverse(tile=>tile.geometry.dispose());mesh.material.dispose()
+  }
 })
 
 test('uniform lighting only uses the spare kit channel and keeps team colours intact',async()=>{

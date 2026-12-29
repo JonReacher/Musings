@@ -78,12 +78,34 @@ def exercise(browser):
     assert find('#ed-title').text_content() == 'Mission too large'
     assert json.loads(download('backup-map')) == dict(raw,name='Big changes')
     click('close')
+
+    # Manual grades count towards co-op transfer. An author's notes only
+    # count towards the file size. Keep both through save, undo and export.
+    graded = dict(json.loads(original), name='Graded', version=2, landform={
+        'base':'flat', 'size':512, 'seed':99, 'relief':123,
+        'edits':[[0]+[1200]*40000], 'info':{'note':'ø'*85000}
+    })
+    upload(json.dumps(graded, separators=(',', ':'), ensure_ascii=False))
+    tab.wait_for_function("document.querySelector('#ed-name').value==='Graded'")
+    assert 'co-op' in find('#ed-check').text_content()
+    assert json.loads(download('export')) == graded
+    click('terrain')
+    assert find('#ed-relief').input_value()=='123'
+    find('#ed-clear').check()
+    click('generate')
+    cleared = json.loads(read())
+    assert 'edits' not in cleared['landform'] and cleared['landform']['info']==graded['landform']['info']
+    assert 'co-op' not in find('#ed-check').text_content()
+    click('undo')
+    assert json.loads(read()) == graded
+    assert 'co-op' in find('#ed-check').text_content()
+
     click('new')
     click('save')
     library = json.loads(read('maps'))
 
     # Never discard a future-version save, even when deleting another map.
-    unsupported = '{"version":2,"author":"future"}'
+    unsupported = '{"version":3,"author":"future"}'
     protected = json.dumps(library+[json.loads(unsupported)])
     store('maps', protected)
     click('save')

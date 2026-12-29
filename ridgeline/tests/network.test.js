@@ -82,6 +82,77 @@ function sightLines(){
   return m
 }
 
+test('co-op transfers a full-size painted and manually graded mission with room plans rebuilt locally',t=>{
+  const cells=113**2
+  const edits=Array.from({length:Math.ceil(cells/2)},(_,i)=>[i*2,-1234])
+  const raw={...emptyMap(),version:2,landform:{size:224,base:'canyon',seed:443,relief:100,edits},
+    terrainPaint:[[cells-2,1,'c']]}
+  Object.assign(at(raw,'bravo'),pos(102,90))
+  raw.items.push(item('casa',94,-72))
+  while(raw.items.length<MAX_ITEMS){
+    const i=raw.items.length
+    raw.items.push(item('bush',-110.25+i%30,-110.25+Math.floor(i/30),0,1.23))
+  }
+  raw.roads.push(Array.from({length:240},(_,i)=>pos(127.25-i,-110.25)))
+  const map=checkMission(raw),[host,guest]=deploy(t,map)
+  const chunks=host.partner.packets.filter(p=>p.t==='chunk')
+  assert(chunks.length>12&&chunks.length<=30)
+  assert(chunks.every(p=>p.data.length<=5500))
+  assert.deepEqual(JSON.parse(chunks.map(p=>p.data).join('')),raw)
+  assert.deepEqual(guest.map,host.map)
+  assert.notEqual(guest.map.rooms[0].plan,host.map.rooms[0].plan)
+  assert.deepEqual(guest.map.rooms[0].plan,host.map.rooms[0].plan)
+  for(const net of [host,guest]){
+    const {world,players}=net.app.sim
+    assert.equal(world.bound,112)
+    assert.equal(players[1].x,102)
+    assert.equal(world.height(-112,-112),Math.fround(-12.34))
+    assert.equal(world.height(110,112),map.terrain.height(110,112))
+  }
+})
+
+test('both co-op commanders can deploy and mark the outer kilometre of a 2 km field',t=>{
+  const raw={...emptyMap(),version:2,landform:{size:2000,base:'flat',seed:123,relief:100},
+    terrainPaint:[[1001**2-1,1,'c']]}
+  Object.assign(at(raw,'bravo'),pos(998.25,-994.5))
+  const [host,guest]=deploy(t,checkMission(raw))
+  guest.command('order',[0,'rally',pos(953,-971)])
+  host.sendState()
+  for(const net of [host,guest]){
+    const {world,players,pings}=net.app.sim
+    assert.equal(world.bound,1000)
+    assert.equal(players[1].x,998.25)
+    assert.equal(players[1].z,-994.5)
+    assert.equal(pings[1].x,953)
+    assert.equal(pings[1].z,-971)
+    assert(world.height(1000,1000)>10)
+  }
+})
+
+test('co-op reserves the larger manifest for terrain missions and rejects incompatible transfers',t=>{
+  const host=create(t,'host','Birch'),guest=join(t,host)
+  host.accept()
+  const manifest={...host.partner.packets.find(p=>p.t==='manifest'),id:host.revision+1}
+  guest.manifest({...manifest,parts:13})
+  assert(!guest.transit)
+  guest.manifest({...manifest,landform:true,parts:31})
+  assert(!guest.transit)
+  guest.manifest({...manifest,landform:true})
+  assert(guest.transit)
+  guest.receiveMap({id:manifest.id,i:0,data:JSON.stringify(emptyMap())})
+  assert.match(guest.lastError,/invalid mission/)
+  const oldHost=create(t,'host','Birch',{...emptyMap(),version:2})
+  const oldGuest=join(t,oldHost)
+  delete oldHost.pending.landform
+  oldHost.accept()
+  assert.match(oldGuest.lastError,/same version/)
+  assert(!oldGuest.map)
+  const hugeHost=create(t,'host','Birch',{...emptyMap(),version:2,padding:' '.repeat(165000)})
+  join(t,hugeHost)
+  hugeHost.accept()
+  assert.match(hugeHost.lastError,/too large for co-op/)
+})
+
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
   for(const v of [3,4,5,6,7,8,9]){

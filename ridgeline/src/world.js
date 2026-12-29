@@ -4,6 +4,7 @@ import {planInteriors} from './rooms.js'
 import {foundationTerrain,isFoundation} from './foundations.js'
 import {meshGround,placement} from './grounding.js'
 import {crossingHeight} from './wall-ground.js'
+import {cleanLandform,cleanPaint,generatedTerrain,paintOffsets} from './landform.js'
 
 // Ground coordinates are metres. North is -Z, headings increase clockwise.
 export const BOUND = 80, GRID = 160, PI = Math.PI, TAU = 2*PI
@@ -87,7 +88,9 @@ export const fieldTypes={...types,
   cactus:['Cardón',.53,.53,5],palm:['Palm',.58,.58,9],adobe:['Adobe wall',7,.63,2.55],sign:['Signpost',.22,.22,2.95]
 }
 // Only trusted, authored scenarios can supply their own terrain code and objectives.
-// Untrusted maps always take the bounded version 1 validation path.
+// Untrusted maps always take the bounded mission validation path.
+export const isMission=map=>map?.version===1||map?.version===2
+export const mapBound=m=>m.version===2?m.landform.size/2:BOUND
 export class Scenario {
   constructor(name,seed,terrain){
     this.name=name;this.seed=seed;this.terrain=terrain
@@ -110,24 +113,12 @@ export function gridHeight(elevations,half,x,z){
 // over 12 m, including beyond the playable edge. A solid patch reaches its
 // target offset, while narrow strokes form rounded crests and channels.
 export const PAINT_SIDE=BOUND+1
-const relief={h:4,r:7,v:-5}
 let lastPaint,lastTerrain
 function paintedTerrain(paint){
   // Share the contour sheet across prop edits without pinning one per undo.
   if(paint===lastPaint)return lastTerrain
   const radius=6,half=BOUND/2+radius,side=2*half+1
-  const elevations=new Float32Array(side*side)
-  const kernel=[]
-  let sum=0
-  for(let z=-radius;z<=radius;z++)for(let x=-radius;x<=radius;x++){
-    const weight=smooth(1-(x*x+z*z)/(radius*radius))
-    if(weight){kernel.push([x+z*side,weight]);sum+=weight}
-  }
-  for(let i=0;i<paint.length;i++)if(paint[i]!=='.'){
-    const k=radius+i%PAINT_SIDE+(radius+Math.floor(i/PAINT_SIDE))*side
-    const lift=relief[paint[i]]/sum
-    for(const [offset,weight] of kernel)elevations[k+offset]+=lift*weight
-  }
+  const elevations=paintOffsets(paint,PAINT_SIDE,radius)
   for(let z=-half;z<=half;z++)for(let x=-half;x<=half;x++)
     elevations[x+half+(z+half)*side]+=height(2*x,2*z)
   lastPaint=paint
@@ -233,14 +224,19 @@ export function defaultMap(){
   return m
 }
 export function cleanMap(raw){
-  if(!raw||raw.version!==1||!Array.isArray(raw.items)||raw.items.length>MAX_ITEMS||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
+  if(!isMission(raw)||!Array.isArray(raw.items)||raw.items.length>MAX_ITEMS||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
+  const m={version:raw.version,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
+  if(m.version===2)m.landform=cleanLandform(raw.landform)
+  const bound=mapBound(m)
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
-  const xy=(o,max=79)=>pos(number(o?.x,max),number(o?.z,max))
-  const m={version:1,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
+  const xy=(o,max=bound-1)=>pos(number(o?.x,max),number(o?.z,max))
   if(Object.hasOwn(raw,'terrainPaint')){
     const paint=raw.terrainPaint
-    if(typeof paint!=='string'||paint.length!==PAINT_SIDE**2||/[^.hrv]/.test(paint))throw Error('Invalid terrain paint.')
-    m.terrainPaint=paint
+    if(m.landform)m.terrainPaint=cleanPaint(paint,(bound+1)**2)
+    else{
+      if(typeof paint!=='string'||paint.length!==PAINT_SIDE**2||/[^.hrv]/.test(paint))throw Error('Invalid terrain paint.')
+      m.terrainPaint=paint
+    }
   }
   if(raw.initialRoe==='return')m.initialRoe='return'
   if(raw.teamRescue===true)m.teamRescue=true
@@ -250,18 +246,18 @@ export function cleanMap(raw){
     if(o.k==='patrol')v.to=xy(o.to)
     m.items.push(v)
   }
-  // Only the original paint and items travel in files and co-op packets.
+  // Only validated terrain inputs and items travel in files and co-op packets.
   // Derive on demand so undo history doesn't retain old contour canvases.
-  if(m.terrainPaint||m.items.some(o=>isFoundation(o.k))){
+  if(m.landform||m.terrainPaint||m.items.some(o=>isFoundation(o.k))){
     Object.defineProperty(m,'terrain',{get:()=>foundationTerrain(
-      m.terrainPaint?paintedTerrain(m.terrainPaint):alpine,m.items)})
+      m.landform?generatedTerrain(m.landform,m.terrainPaint):m.terrainPaint?paintedTerrain(m.terrainPaint):alpine,m.items)})
   }
   for(const k of singles)if(m.items.filter(o=>o.k===k).length!==1)throw Error('Place exactly one '+types[k][0].toLowerCase()+'.')
   if(m.items.filter(o=>actors.includes(o.k)).length>MAX_GUARDS)throw Error('Limit each map to 20 guards.')
   let segments=0
   for(const path of raw.roads){
     if(!Array.isArray(path)||path.length<2||(segments+=path.length)>240)throw Error('Too many trail segments.')
-    m.roads.push(path.map(o=>xy(o,96)))
+    m.roads.push(path.map(o=>xy(o,bound+16)))
   }
   return m
 }
@@ -296,27 +292,33 @@ function hitBox(a,dx,dz,b,pad) {
   if(t>1||v<0||t>r||l>v)return 2
   return Math.max(l,t,0)
 }
-const CELL=8, C=88 // 672 m plus a two-cell margin on each side
-const cell=x=>clamp(Math.floor(x/CELL)+C/2,0,C-1)
-function addToCells(index,entry,x0,x1,z0,z1,intersects){
+const CELL=8
+// Index the whole field and allow space for trails and buildings at its
+// edge. Keep this per world so a large mission can coexist with a preview.
+function spatialGrid(bound){
+  const width=Math.max(88,2*Math.ceil((bound+24)/CELL))
+  const cell=x=>clamp(Math.floor(x/CELL)+width/2,0,width-1)
+  return {width,cell,index:(x,z)=>cell(x)+cell(z)*width}
+}
+function addToCells({width,cell},index,entry,x0,x1,z0,z1,intersects){
   const endX=cell(x1),endZ=cell(z1)
   for(let z=cell(z0);z<=endZ;z++)for(let x=cell(x0);x<=endX;x++){
-    if(intersects&&!intersects(entry,x,z))continue
-    (index[x+z*C]??=[]).push(entry)
+    if(intersects&&!intersects(entry,x,z,width))continue
+    (index[x+z*width]??=[]).push(entry)
   }
 }
 const roadMargin=5
 // A long diagonal's bounding box may span the map. The half-diagonal of a
 // cell bounds how much closer any point in it can be than its centre.
-function nearSegment({a,b},x,z){
-  const cx=(x-C/2+.5)*CELL,cz=(z-C/2+.5)*CELL
+function nearSegment({a,b},x,z,width){
+  const cx=(x-width/2+.5)*CELL,cz=(z-width/2+.5)*CELL
   return edgeDist(a,b,cx,cz)<=roadMargin+CELL*Math.SQRT1_2
 }
-function indexRoads(roads){
-  const index=new Array(C*C)
+function indexRoads(grid,roads){
+  const index=new Array(grid.width**2)
   for(const line of roads)for(let i=1;i<line.length;i++){
     const a=line[i-1],b=line[i]
-    addToCells(index,{a,b},Math.min(a.x,b.x)-roadMargin,Math.max(a.x,b.x)+roadMargin,
+    addToCells(grid,index,{a,b},Math.min(a.x,b.x)-roadMargin,Math.max(a.x,b.x)+roadMargin,
       Math.min(a.z,b.z)-roadMargin,Math.max(a.z,b.z)+roadMargin,nearSegment)
   }
   return index
@@ -334,40 +336,41 @@ export class World {
     // doors are the same navigable space for the player and for A*.
     this.solids=[]
     for(const o of map.items)if(isSolid(o.k)){
-      if(!o.plan)this.solids.push(makeShape(o,this.height,map.version===1?placement(o,this.meshGround):null))
+      if(!o.plan)this.solids.push(makeShape(o,this.height,isMission(map)?placement(o,this.meshGround):null))
       else for(const part of o.plan.solids){
         const {x,z,w,d,h}=part
         this.solids.push({k:o.k,x,z,w,d,h,y:this.height(x,z),left:x-w/2,right:x+w/2,top:z-d/2,bottom:z+d/2,_test:0})
       }
     }
+    const grid=this.grid=spatialGrid(this.bound)
     if(map.rooms){
-      this.rooms=new Array(C*C)
+      this.rooms=new Array(grid.width**2)
       for(const o of map.rooms){
         const {w,d}=size(o)
-        addToCells(this.rooms,o,o.x-w/2-1,o.x+w/2+1,o.z-d/2-1,o.z+d/2+1)
+        addToCells(grid,this.rooms,o,o.x-w/2-1,o.x+w/2+1,o.z-d/2-1,o.z+d/2+1)
       }
     }
     this.trees=this.solids.filter(o=>o.k==='fir')
     this.bushes=map.items.filter(o=>o.k==='bush')
-    this.cells=new Array(C*C)
-    for(const s of this.solids)addToCells(this.cells,s,s.left-1,s.right+1,s.top-1,s.bottom+1)
-    this.brushCells=new Array(C*C)
+    this.cells=new Array(grid.width**2)
+    for(const s of this.solids)addToCells(grid,this.cells,s,s.left-1,s.right+1,s.top-1,s.bottom+1)
+    this.brushCells=new Array(grid.width**2)
     for(const b of this.bushes){
       const r=1.55*b.s
-      addToCells(this.brushCells,b,b.x-r,b.x+r,b.z-r,b.z+r)
+      addToCells(grid,this.brushCells,b,b.x-r,b.x+r,b.z-r,b.z+r)
     }
     this.seq=1
     this.nav=new Navigation(this)
   }
   blocked(x,z,pad=.36) {
     if(Math.max(Math.abs(x),Math.abs(z))>this.bound-pad)return true
-    const q=this.cells[cell(x)+cell(z)*C]
+    const q=this.cells[this.grid.index(x,z)]
     if(!q)return false
     for(let i=0;i<q.length;i++){const s=q[i];if(x>s.left-pad&&x<s.right+pad&&z>s.top-pad&&z<s.bottom+pad)return true}
     return false
   }
   roomAt(x,z,pad=0){
-    const rooms=this.rooms?.[cell(x)+cell(z)*C]
+    const rooms=this.rooms?.[this.grid.index(x,z)]
     if(rooms)for(const o of rooms){
       const {w,d}=size(o)
       if(Math.abs(x-o.x)<w/2+pad&&Math.abs(z-o.z)<d/2+pad)return o
@@ -375,24 +378,24 @@ export class World {
     return null
   }
   brush(a){
-    const q=this.brushCells[cell(a.x)+cell(a.z)*C]
+    const q=this.brushCells[this.grid.index(a.x,a.z)]
     if(q)for(const b of q)if(dist2(a,b)<(1.55*b.s)**2)return true
     return false
   }
   // Grass only needs the nearest trail up to 4.6 m. Defer the index until
   // a scene is built so validating an edited mission never pays for it.
   roadDistance(x,z){
-    this.roadCells??=indexRoads(this.map.roads)
-    const q=this.roadCells[cell(x)+cell(z)*C]
+    this.roadCells??=indexRoads(this.grid,this.map.roads)
+    const q=this.roadCells[this.grid.index(x,z)]
     let distance=roadMargin
     if(q)for(const segment of q)distance=Math.min(distance,edgeDist(segment.a,segment.b,x,z))
     return distance
   }
   prepareSurfaces(){
     if(this.surfaces)return
-    const cells=new Array(C*C)
-    makeSurfaces(this.map,(obj,...bounds)=>addToCells(cells,obj,...bounds))
-    this.surfaces={cells,cell,width:C,size:CELL,seq:0}
+    const grid=this.grid,cells=new Array(grid.width**2)
+    makeSurfaces(this.map,(obj,...bounds)=>addToCells(grid,cells,obj,...bounds))
+    this.surfaces={cells,cell:grid.cell,width:grid.width,size:CELL,seq:0}
   }
   // Shots need the nearest hit. Visibility and path tests may return on any hit.
   trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false,surface=null) {
@@ -406,7 +409,7 @@ export class World {
     let last=-1,nearest=2
     for(let j=0;j<=n;j++){
       const u=j/n
-      const i=cell(a.x+dx*u)+cell(a.z+dz*u)*C
+      const i=this.grid.index(a.x+dx*u,a.z+dz*u)
       if(last===i)continue
       last=i
       const q=this.cells[i]
@@ -431,7 +434,7 @@ export class World {
     const x=Math.sin(yaw),z=-Math.cos(yaw)
     // Solids are indexed with a one-metre margin. Sample just ahead so
     // the whole approach range is covered even on a cell boundary.
-    const nearby=this.cells[cell(a.x+x*.4)+cell(a.z+z*.4)*C]
+    const nearby=this.cells[this.grid.index(a.x+x*.4,a.z+z*.4)]
     if(!nearby)return null
     for(const s of nearby){
       if((s.k!=='wall'&&s.k!=='fence')||s.h>1.62)continue
@@ -493,23 +496,33 @@ function navigationMask(solids,width){
 // flood fill therefore gives exactly the same reachability as A*, without
 // constructing paths for every guard and objective on every editor change.
 function connectedAreas(mask,width){
-  // A large scenario can exceed 65,535 grid cells.
+  // Flood whole runs of open ground. A 2 km map still uses one-metre
+  // cells but no longer needs a queue of four million individual points.
   const cells=mask.length,Index=cells>65535?Uint32Array:Uint16Array
-  const labels=new Index(cells),queue=new Index(cells)
-  let id=0,n=0
-  function visit(u){
-    if(mask[u]||labels[u])return
-    labels[u]=id;queue[n++]=u
+  const labels=new Index(cells),stack=[]
+  let id=0
+  function span(i){
+    const row=i-i%width
+    let left=i,right=i+1
+    while(left>row&&!mask[left-1])left--
+    while(right<row+width&&!mask[right])right++
+    labels.fill(id,left,right)
+    stack.push(left,right)
+    return right
+  }
+  function visit(left,right){
+    for(let i=left;i<right;){
+      if(mask[i]||labels[i])i++
+      else i=span(i)
+    }
   }
   for(let start=0;start<cells;start++){
     if(mask[start]||labels[start])continue
-    n=0;id++;visit(start)
-    for(let at=0;at<n;at++){
-      const v=queue[at],x=v%width
-      if(x>0)visit(v-1)
-      if(x<width-1)visit(v+1)
-      if(v>=width)visit(v-width)
-      if(v<cells-width)visit(v+width)
+    id++;span(start)
+    while(stack.length){
+      const right=stack.pop(),left=stack.pop()
+      if(left>=width)visit(left-width,right-width)
+      if(right<=cells-width)visit(left+width,right+width)
     }
   }
   return labels
@@ -684,7 +697,7 @@ class Navigation {
 }
 export function checkMission(map){
   const m=map instanceof Scenario?map:cleanMap(map)
-  if(m.version===1)planInteriors(m)
+  if(isMission(m))planInteriors(m)
   const w=new World(m)
   // Preserve the editor's marker reference so Locate needn't validate twice.
   function invalid(message,o,end=false){

@@ -1,6 +1,7 @@
 import {$,$$,btn,download,esc,head,ico,iconBtn,key,read,toast,write} from './ui.js'
-import {actors,clamp,dist,emptyMap,fieldTypes,item,MAX_GUARDS,MAX_ITEMS,PAINT_SIDE,pos,round,singles,size,types} from './world.js'
-import {Chart,FOE,GOLD} from './cartography.js'
+import {actors,clamp,dist,emptyMap,fieldTypes,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,types} from './world.js'
+import {canopyRadius,Chart,FOE,GOLD} from './cartography.js'
+import {EXFIL} from './sim.js'
 import {isFoundation} from './foundations.js'
 import {meshGround,placement,footprintRange,hasSkirt} from './grounding.js'
 import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from './editor-state.js'
@@ -76,17 +77,23 @@ for(const k of village){
   symbols[k]=symbols[villageIcon[k]]
   tips[k]=k==='desk'?'Decorative intel case. The mission remains a rescue.':'Siesta Village · '+fieldTypes[k][0]
 }
+// Extra paint actions are registered by the standalone editor only.
+export function registerBrush(k,code,color,tip){
+  if(!features[k])studioCategories[0][1].push(k)
+  features[k]=code;colors[code]=color;tips[k]=tip
+}
 const toolName=k=>features[k]||k==='select'||k==='erase'||k==='armor'?k[0].toUpperCase()+k.slice(1):fieldTypes[k][0]
 function glyph(k,px=20){
   const shape=features[k]?`<circle cx="12" cy="12" r="10" fill="${colors[features[k]]}" stroke="#172320"/>`:`<path d="${symbols[k]}"/>`
   return `<svg aria-hidden="true" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="ed-svg ed-${k}">${shape}</svg>`
 }
 const toolButton=k=>`<button class="ed-tool" data-do="ed-tool" data-kind="${k}" aria-pressed="false" title="${esc(tips[k])}">${glyph(k)}<span>${toolName(k)}</span></button>`
+export const maxRadius=bound=>bound>112?96:32
+const maxScale=(k,bound)=>features[k]?maxRadius(bound)/8:2
 const scalable=k=>!!features[k]||!!fieldTypes[k]?.[3]
 const rotatable=k=>k==='guard'||scalable(k)&&!brush(k)
 const brush=k=>!!features[k]||k==='fir'||k==='bush'
 const direction=['North','East','South','West']
-const pixel=n=>(n+80)*6
 const format=n=>Number(n.toFixed(1))
 // Inspect the original ground when previewing a grade, including while
 // dragging away from an existing pad. A steep site is advice, not a veto.
@@ -117,6 +124,31 @@ function groundInfo(el,k,o,terrain){
   el.classList.toggle('steep',steep)
 }
 const statusIcon=(valid)=>ico(valid?'check':'alert',19)
+// One texel per terrain sample. Decode the saved paint once, at most
+// 1001² pixels, and redraw only the new stroke intervals during a drag.
+function paintLayer(map,side){
+  const page=document.createElement('canvas')
+  page.width=page.height=side
+  const c=page.getContext('2d')
+  function fill(start,count,color){
+    c.fillStyle=color
+    while(count){
+      const width=Math.min(count,side-start%side)
+      c.fillRect(start%side,Math.floor(start/side),width,1)
+      count-=width;start+=width
+    }
+  }
+  if(map.version===2){
+    for(const [start,count,code] of map.terrainPaint??[])fill(start,count,colors[code])
+    for(const run of map.landform.edits??[])fill(run[0],run.length-1,'#64e6cf')
+  }else if(map.terrainPaint){
+    for(let i=0;i<map.terrainPaint.length;i++){
+      const code=map.terrainPaint[i]
+      if(code!=='.')fill(i,1,colors[code])
+    }
+  }
+  return page
+}
 function palette(studio){
   return `<aside class="ed-palette" aria-label="Map tools">
     <div class="ed-tools">${toolButton('select')}${toolButton('erase')}</div>
@@ -163,7 +195,7 @@ export class Editor{
         ${palette(app.studio)}
         <section class="ed-workspace">
           ${mapTools()}
-          <div class="chart-wrap"><div class="ed-window"><canvas id="ed-map" tabindex="-1" aria-label="Mission map, 160 m square"></canvas></div></div>
+          <div class="chart-wrap"><div class="ed-window"><canvas id="ed-map" tabindex="-1" aria-label="Mission map"></canvas></div></div>
           <div class="ed-readout mono"><span id="ed-pos"></span><span id="ed-count"></span></div>
         </section>
         <aside class="ed-inspector">
@@ -204,7 +236,7 @@ export class Editor{
       const r=this.wheelRect??=this.frame.getBoundingClientRect()
       const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height
       this.zoomAt(this.zoom*(e.deltaY>0?.8:1.25),u,v)
-      this.cursor=cursorAt(pos((this.vx+u)*160/this.zoom-80,(this.vz+v)*160/this.zoom-80),this.snap)
+      this.cursor=this.snapPoint(this.mapPoint(u,v))
       this.requestDraw()
     }
     const name=fieldName('name')
@@ -244,11 +276,20 @@ export class Editor{
   refresh(rebuild=true){
     // Moving a guard or a marker only touches the overlay. Keep the expensive
     // forest layer, and skip pathfinding when only a name or trail changed.
-    const terrain=JSON.stringify([this.map.terrainPaint,this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
+    const terrain=JSON.stringify([this.map.landform,this.map.terrainPaint,this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
     // Repainting can tilt a vehicle far enough to change a walking route.
-    const objects=JSON.stringify([this.map.terrainPaint,this.map.items])
+    const objects=JSON.stringify([this.map.landform,this.map.terrainPaint,this.map.items])
     this.chart.map=this.map
-    if(rebuild&&terrain!==this.lastTerrain)this.chart.rebuild()
+    if(rebuild&&terrain!==this.lastTerrain){
+      const previousBound=this.chart.bound
+      this.chart.rebuild()
+      if(this.chart.bound!==previousBound){
+        this.cursor=null;this.zoom=1;this.vx=this.vz=0;this.displayedZoom=null
+        this.scale=Math.min(this.scale,maxScale(this.tool,this.chart.bound))
+        this.setView()
+      }else if(this.chart.wide&&this.zoom>1)this.chart.editViewport(this.zoom,this.vx,this.vz,false)
+    }
+    this.chart.canvas.setAttribute('aria-label',`Mission map, ${2*this.chart.bound} m square`)
     if(!this.status||objects!==this.lastObjects)this.status=mapStatus(this.map)
     this.lastTerrain=terrain;this.lastObjects=objects
     this.breakpoint=this.status.point||null
@@ -260,7 +301,7 @@ export class Editor{
     const check=fieldName('check')
     check.className=ok?'valid':'invalid'
     check.innerHTML=`<div class="row">${statusIcon(ok)}<h3>${ok?'Routes clear':'Route blocked'}</h3></div>
-      <p>${esc(message)}</p>${point?btn('Locate · '+gridName(point),'ed-locate','pin','slim wide'):''}`
+      <p>${esc(message)}</p>${point?btn('Locate · '+gridName(point,this.chart.bound),'ed-locate','pin','slim wide'):''}`
     this.snapshot()
     this.inspect()
     this.draw()
@@ -298,14 +339,14 @@ export class Editor{
       prompt='Drag or use the arrow keys.'
     }
     const point=this.sel?.end?o.to:o
-    const coord=point?`${this.sel?.end?'End · ':''}${gridName(point)} · ${format(point.x)} / ${format(point.z)} m`:''
+    const coord=point?`${this.sel?.end?'End · ':''}${gridName(point,this.chart.bound)} · ${format(point.x)} / ${format(point.z)} m`:''
     const details=scalable(k)&&!features[k]?size({k,r:rot,s:scale}):null
     const dimensions=features[k]?`${radius(scale)} m radius`:details?`${format(details.w)} × ${format(details.d)} m`:''
     let props=''
     if(rotatable(k))props+=`<div class="ed-prop-row">${btn('Rotate','ed-rotate','rotate','slim')}<span class="mono">${k==='guard'?direction[rot]:(rot*90)+'°'}</span></div>`
     if(scalable(k))props+=`<div class="ed-prop-row">
       <div class="row">${iconBtn('minus','ed-smaller','Smaller ([)',scale<=.5?'disabled':'')}
-        <span class="mono">${Math.round(scale*100)}%</span>${iconBtn('plus','ed-larger','Larger (])',scale>=2?'disabled':'')}</div>
+        <span class="mono">${Math.round(scale*100)}%</span>${iconBtn('plus','ed-larger','Larger (])',scale>=maxScale(k,this.chart.bound)?'disabled':'')}</div>
       <span class="ed-size">${dimensions}</span></div>`
     if(features[k])props+=btn('Preview terrain','ed-end','map','slim wide')
     if(k==='road'&&this.draft)props+=btn(this.trail!=null?'Finish trail':'Cancel','ed-end','check','slim wide')
@@ -337,31 +378,55 @@ export class Editor{
     this.hints()
   }
   choose(k,sel=null){
+    if(!features[k]||!features[this.tool])this.scale=1
     this.tool=k;this.sel=sel;this.draft=null;this.trail=null;this.drag=null
     this.fromStart=false;this.canvas.classList.remove('ed-panning')
     delete this.canvas.dataset.hover
-    this.rotation=0;this.scale=1
+    this.rotation=0
     this.inspect();this.draw()
   }
+  get maxZoom(){return this.chart.wide?3*this.chart.bound/80:3}
   setView(){
     this.vx=clamp(this.vx,0,this.zoom-1);this.vz=clamp(this.vz,0,this.zoom-1)
-    this.canvas.style.transform=`translate(${-this.vx*100}%,${-this.vz*100}%) scale(${this.zoom})`
+    if(this.chart.wide){
+      this.canvas.style.transform='none'
+      this.viewDirty=true
+      this.chart.editViewport(this.zoom,this.vx,this.vz,true)
+      this.requestDraw()
+      clearTimeout(this.sharpen)
+      const chart=this.chart,view=chart.viewport
+      if(view)this.sharpen=setTimeout(()=>{
+        if(view!==chart.viewport||this.canvas!==chart.canvas||!this.canvas.isConnected)return
+        view.fast=false;chart.editMap=null;this.viewDirty=true;this.requestDraw()
+      },130)
+    }else this.canvas.style.transform=`translate(${-this.vx*100}%,${-this.vz*100}%) scale(${this.zoom})`
     if(this.displayedZoom===this.zoom)return
     this.displayedZoom=this.zoom
     button('fit').textContent=Math.round(this.zoom*100)+'%'
-    button('in').disabled=this.zoom>=3
+    button('in').disabled=this.zoom>=this.maxZoom
     button('out').disabled=this.zoom<=1
   }
   zoomAt(z,u=.5,v=.5){
     const before=this.zoom
-    this.zoom=clamp(z,1,3)
+    this.zoom=clamp(z,1,this.maxZoom)
     this.vx=(this.vx+u)*this.zoom/before-u
     this.vz=(this.vz+v)*this.zoom/before-v
     this.setView()
   }
-  locate(p,zoom=this.zoom){
+  snapPoint(p){return cursorAt(p,this.snap,this.chart.bound)}
+  mapPoint(u,v){
+    const b=this.chart.bound,span=2*b/this.zoom
+    return pos((u+this.vx)*span-b,(v+this.vz)*span-b)
+  }
+  screenPoint(p){
+    const b=this.chart.bound,s=this.zoom/(2*b)
+    return {u:(p.x+b)*s-this.vx,v:(p.z+b)*s-this.vz}
+  }
+  locate(p,zoom){
+    const b=this.chart.bound
+    zoom=zoom==null?this.zoom:Math.max(zoom,b/80)
     this.zoom=zoom
-    this.vx=(p.x+80)/160*zoom-.5;this.vz=(p.z+80)/160*zoom-.5
+    this.vx=(p.x+b)/(2*b)*zoom-.5;this.vz=(p.z+b)/(2*b)*zoom-.5
     this.setView()
   }
 
@@ -387,18 +452,20 @@ export class Editor{
   draw(pointerOnly=false){
     if(this.pendingPaint!=null){cancelAnimationFrame(this.pendingPaint);this.pendingPaint=null}
     this.wheelRect=null
-    const c=this.chart.ctx,sel=this.sel,o=objectAt(this.map,sel)
+    const {ctx:c,bound,viewport}=this.chart,{X:pixel,S}=viewport??this.chart
+    const sel=this.sel,o=objectAt(this.map,sel)
     const raw=this.cursor,k=this.tool
-    const p=raw&&k!=='select'&&k!=='erase'?cursorAt(raw,this.snap):raw
+    const p=raw&&k!=='select'&&k!=='erase'?this.snapPoint(raw):raw
     const dragging=this.drag?.type==='move'&&this.drag.moved
     const preview=p&&!features[k]&&k!=='select'&&k!=='erase'?item(k,p.x,p.z,this.rotation,this.scale):null
     const ghost=preview||dragging&&o?.k&&!sel.end&&o
     const cursor=dragging?this.drag.to:p&&(preview||features[k]||this.app.pad)?p:null
     this.groundInfo(dragging?{...o,...cursor}:preview||o)
     const q=dragging?cursor:p,readout=fieldName('pos')
-    const text=q?`${gridName(q)}   ${format(q.x)} / ${format(q.z)} m   ↑ ${format(this.chart.terrain.height(q.x,q.z))} m`:'160 × 160 m'
+    const text=q?`${gridName(q,bound)}   ${format(q.x)} / ${format(q.z)} m   ↑ ${round(this.chart.terrain.height(q.x,q.z))} m`:`${2*bound} × ${2*bound} m`
     if(readout.textContent!==text)readout.textContent=text
-    if(pointerOnly&&!cursor&&!this.hadCursor)return
+    if(pointerOnly&&!cursor&&!this.hadCursor&&!this.viewDirty)return
+    this.viewDirty=false
     this.hadCursor=!!cursor
     this.chart.draw({edit:true,selected:o?.k?o:null,cursor,ghost,draft:this.draft})
     const circle=(q,r,color,fill=null)=>{
@@ -433,26 +500,45 @@ export class Editor{
         const x=pixel(cursor.x),y=pixel(cursor.z)
         c.fillStyle='#ff8a646b';c.beginPath();c.moveTo(x,y);c.arc(x,y,46,a-.82,a+.82);c.closePath();c.fill()
       }else if(ghost.k==='fir'||ghost.k==='bush'||ghost.k==='extract'){
-        circle(cursor,ghost.k==='extract'?29:(ghost.k==='fir'?14:9)*ghost.s,GOLD,'#74aa7955')
+        circle(cursor,ghost.k==='extract'?EXFIL*S:canopyRadius(ghost.k)*ghost.s*S,GOLD,'#74aa7955')
       }else if(ghost.k==='sign'){
         circle(cursor,4*ghost.s,GOLD)
       }else if(d>=.3&&w>=.3){
-        c.strokeStyle=GOLD;c.lineWidth=2;c.strokeRect(pixel(cursor.x)-w*3,pixel(cursor.z)-d*3,w*6,d*6)
+        c.strokeStyle=GOLD;c.lineWidth=2;c.strokeRect(pixel(cursor.x)-w*S/2,pixel(cursor.z)-d*S/2,w*S,d*S)
       }
     }
     if(features[k]){
-      const paint=this.drag?.cells??this.map.terrainPaint
-      const step=2*this.chart.S
-      if(paint)for(let i=0;i<paint.length;i++)if(paint[i]!=='.'){
-        c.fillStyle=colors[paint[i]]+'88'
-        c.fillRect((i%PAINT_SIDE-.5)*step,(Math.floor(i/PAINT_SIDE)-.5)*step,step,step)
+      if(this.paintMap!==this.map){
+        this.paintMap=this.map
+        this.paintPage=paintLayer(this.map,bound+1)
       }
-      if(cursor)circle(cursor,radius(this.scale)*this.chart.S,colors[features[k]])
-    }else if(this.drag?.type==='brush')for(const q of this.drag.points)circle(q,(k==='fir'?14:9)*this.scale,'#a2c297','#345b48cb')
+      let page=this.paintPage
+      const d=this.drag
+      if(d?.pending){
+        if(!d.page){
+          d.page=page.cloneNode()
+          d.page.getContext('2d').drawImage(page,0,0)
+        }
+        page=d.page
+        const layer=page.getContext('2d'),code=features[k]
+        layer.fillStyle=colors[code]
+        for(let i=0;i<d.pending.length;i+=3){
+          const x=d.pending[i],y=d.pending[i+1],w=d.pending[i+2]
+          if(code==='.')layer.clearRect(x,y,w,1)
+          else layer.fillRect(x,y,w,1)
+        }
+        d.pending.length=0
+      }
+      c.save();c.globalAlpha=.53;c.imageSmoothingEnabled=false
+      c.drawImage(page,-S,-S,2*S*page.width,2*S*page.height)
+      c.restore()
+      if(cursor)circle(cursor,radius(this.scale)*S,colors[features[k]])
+    }else if(this.drag?.type==='brush')for(const q of this.drag.points)circle(q,canopyRadius(k)*this.scale*S,'#a2c297','#345b48cb')
     if(this.breakpoint)circle(this.breakpoint,24,FOE,'#c648303b')
   }
   at(p){
-    const tolerance=clamp(8*160/this.canvas.getBoundingClientRect().width,.85,2.9)
+    const zoom=this.chart.viewport?.zoom??1
+    const tolerance=clamp(16*this.chart.bound/(zoom*this.canvas.getBoundingClientRect().width),.85,this.chart.wide?10:2.9)
     if(this.sel?.line!=null){
       const line=this.map.roads[this.sel.line]
       const index=line.findIndex(q=>dist(q,p)<tolerance)
@@ -477,9 +563,10 @@ export class Editor{
     }
     this.begin(this.chart.fromEvent(e))
   }
+  startBrush(code,r,p){return terrainBrush(this.map,code,r,p)}
   begin(p){
     this.cursor=p
-    const next=cursorAt(p,this.snap)
+    const next=this.snapPoint(p)
     const k=this.tool
     if(k==='select'){
       const sel=this.at(p)
@@ -490,7 +577,7 @@ export class Editor{
     }else if(k==='erase'){
       const sel=this.at(p)
       if(sel)this.change(m=>remove(m,sel))
-    }else if(features[k])this.drag=terrainBrush(this.map,features[k],radius(this.scale),next)
+    }else if(features[k])this.drag=this.startBrush(features[k],radius(this.scale),next)
     else if(brush(k))this.drag={type:'brush',points:[next]}
     else if(k==='patrol'||k==='road'){
       const start=this.draft
@@ -529,11 +616,11 @@ export class Editor{
     const d=this.drag
     if(d?.type==='move'){
       if(dist(d.from,p)>.38/this.zoom)d.moved=true
-      if(d.moved)d.to=cursorAt(pos(d.origin.x+p.x-d.from.x,d.origin.z+p.z-d.from.z),this.snap)
+      if(d.moved)d.to=this.snapPoint(pos(d.origin.x+p.x-d.from.x,d.origin.z+p.z-d.from.z))
     }
     if(d?.type==='brush'){
-      if(d.cells){d.stroke(cursorAt(p,this.snap));return}
-      const q=cursorAt(p,this.snap),spacing=(this.tool==='fir'?3.5:2.4)*this.scale
+      if(d.cells){d.stroke(this.snapPoint(p));return}
+      const q=this.snapPoint(p),spacing=(this.tool==='fir'?3.5:2.4)*this.scale
       if(d.points.length+this.map.items.length<MAX_ITEMS&&d.points.every(o=>dist(o,q)>=spacing))d.points.push(q)
     }
   }
@@ -564,7 +651,7 @@ export class Editor{
   adjust(prop,delta){
     const rot=prop==='r',k=this.kind
     if(rot?!rotatable(k):!scalable(k))return
-    const update=n=>rot?(n+delta+4)%4:clamp(round(n+delta),.5,2)
+    const update=n=>rot?(n+delta+4)%4:clamp(features[k]?n+Math.sign(delta)/8:round(n+delta),.5,maxScale(k,this.chart.bound))
     if(this.sel)this.change(m=>{const o=objectAt(m,this.sel);o[prop]=update(o[prop])},true)
     else{
       if(rot)this.rotation=update(this.rotation)
@@ -784,9 +871,9 @@ export class Editor{
         if(this.drag)return true
         const [dx,dz]=({ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]})[e.code]
         const o=this.sel.end?selected.to:selected,step=e.shiftKey?5:this.snap?1:.1
-        const p=cursorAt(pos(o.x+dx*step,o.z+dz*step),false)
+        const p=cursorAt(pos(o.x+dx*step,o.z+dz*step),false,this.chart.bound)
         if(this.change(m=>move(m,this.sel,p),true)&&this.zoom>1){
-          const u=(p.x+80)*this.zoom/160-this.vx,v=(p.z+80)*this.zoom/160-this.vz
+          const {u,v}=this.screenPoint(p)
           if(u<.04||u>.96||v<.04||v>.96)this.locate(p)
         }
         return true
@@ -854,18 +941,19 @@ export class Editor{
       return true
     }
     const dx=axes[2],dz=axes[3]
-    if(!this.cursor){this.cursor=pos((this.vx+.5)*160/this.zoom-80,(this.vz+.5)*160/this.zoom-80);this.draw()}
+    if(!this.cursor){this.cursor=this.mapPoint(.5,.5);this.draw()}
     if(dx||dz){
-      const speed=67*dt/this.zoom
-      const p=pos(clamp(this.cursor.x+dx*speed,-79,79),clamp(this.cursor.z+dz*speed,-79,79))
-      const u=(p.x+80)*this.zoom/160-this.vx,v=(p.z+80)*this.zoom/160-this.vz
+      const speed=67*dt*Math.max(1,this.chart.bound/80)/this.zoom
+      const limit=this.chart.bound-1
+      const p=pos(clamp(this.cursor.x+dx*speed,-limit,limit),clamp(this.cursor.z+dz*speed,-limit,limit))
+      const {u,v}=this.screenPoint(p)
       if(u<.07||u>.93||v<.07||v>.93){
         this.vx+=u-clamp(u,.07,.93);this.vz+=v-clamp(v,.07,.93);this.setView()
       }
       this.follow(p);this.draw()
     }
     if(press(6)){
-      this.insertPoint=cursorAt(this.cursor,this.snap)
+      this.insertPoint=this.snapPoint(this.cursor)
       this.choose('select',this.at(this.cursor));return true
     }
     if(press(7)){this.begin(this.cursor);return true}

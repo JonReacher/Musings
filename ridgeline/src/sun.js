@@ -42,6 +42,7 @@ export function bakeSun(renderer,scene,env,quality){
     const pine=node===env.cover.pines
     if(pine?!ready:node.material!==env.material&&node!==env.terrain)continue
     blockers.add(new T.Mesh(node.geometry,pine?tree:solid))
+    if(node===env.terrain)for(const tile of node.children)blockers.add(new T.Mesh(tile.geometry,solid))
   }
   // Culling keeps only visible cards in the draw range. A new bake also
   // needs the hidden trees, which are still present at the end of the index.

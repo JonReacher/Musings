@@ -5,11 +5,12 @@ import * as T from 'three'
 export const atmosphere=`
   uniform vec3 lightDir;
   uniform float groundSpan;
+  uniform bool aridTerrain;
   float sat(float x){return clamp(x,0.,1.);}
   // rgb is the light scattered into a ray and w is transmittance. For
   // foliage this can be interpolated across the card, before its alpha test.
   vec4 haze(float y,float d,float forward){
-    if(groundSpan>200.){
+    if(aridTerrain){
       float hazeAmount=1.-exp(-max(0.,d-4.)*.0037);
       float glow=pow(forward,16.);
       return vec4(mix(vec3(.73,.69,.64),vec3(.99,.76,.54),glow)*hazeAmount+vec3(.12,.069,.033)*glow*smoothstep(1.,60.,d),1.-hazeAmount);
@@ -455,7 +456,7 @@ export function makeMaterial(uniforms,variant='static'){
               c=clamp(c*mix(vec3(1.),clamp(dye/mean,.17,2.05),amt),.014,.974);
               vec3 pbr=texture(relief,st).rgb;
               float strength=(1.-smoothstep(9.,46.,d))*(detailLevel<.5?.53:.91);
-              if(idx==1.&&groundSpan>200.){
+              if(idx==1.&&aridTerrain){
                 // Bedding continues across adjacent faces. The broad
                 // mineral wash and iron seams stay at world scale even
                 // where the rock has been stretched to form a cliff.

@@ -126,7 +126,7 @@ export class Software {
     this.cache=new WeakMap()
     this.renderLists={dispose:()=>{
       this.background?.close();this.background=undefined
-      this.cache=new WeakMap();this.lastCam='';this.terrainIndex=null
+      this.cache=new WeakMap();this.lastCam='';this.terrainIndex=this.terrainTiles=null
       // Keep the immutable panorama and photo library over mission restarts.
       this.lastImage[2]=null
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
@@ -269,7 +269,9 @@ export class Software {
       if(!obj.visible)break
       draw(obj,FLAT,obj.geometry.index)
     }
-    draw(env.terrain,TERRAIN,this.terrainIndex)
+    if(this.terrainTiles){
+      for(const tile of this.terrainTiles)draw(tile,TERRAIN,tile.geometry.index)
+    }else draw(env.terrain,TERRAIN,this.terrainIndex)
     if(this.tree)draw(env.cover.pines,FIR,env.cover.pines.geometry.index)
     if(this.scrub&&env.cover.scrub)draw(env.cover.scrub,SCRUB,env.cover.scrub.geometry.index)
     if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)draw(card,TUFT,card.geometry.index)
@@ -291,8 +293,10 @@ export class Software {
     this.turf=pixels(env.terrain.material.uniforms.ground.value,512)||this.missing
     this.mask=pixels(env.shadows,1024)||this.missing
     this.span=env.uniforms.groundSpan.value
+    this.arid=env.uniforms.aridTerrain.value
+    this.generated=!!env.terrain.material.defines.GENERATED_TERRAIN
     this.maskScale=1024/this.span
-    this.fast?.terrainSpan(this.span)
+    this.fast?.terrainSpan(this.span,this.arid,this.generated)
     this.ambient=!!env.surface
     this.lantern=env.uniforms.lantern.value
     const raw=env.surface?.userData.ready?env.surface.image.data:null
@@ -306,6 +310,7 @@ export class Software {
     this.tuft=pixels(env.cover.grassTex,256,true,this.fast?0:162)
     this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true,this.fast?0:192)
     const inv=view.camera.matrixWorldInverse
+    this.eyeY=view.camera.position.y
     this.f=this.cy*view.camera.projectionMatrix.elements[5]
     this.near=.09
     this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(view.camera.projectionMatrix,inv))
@@ -314,7 +319,7 @@ export class Software {
     if(view.beacon.visible)view.beacon.updateMatrixWorld()
     this.copyTextures()
     const sun=Math.max(0,Math.cos(-view.camera.rotation.y-.403))**4
-    this.haze=this.span>200?pack(181+sun*44,171+sun*13,163-sun*34):pack(119+sun*88,145+sun*22,182-sun*40)
+    this.haze=this.arid?pack(181+sun*44,171+sun*13,163-sun*34):pack(119+sun*88,145+sun*22,182-sun*40)
     this.handSun=env.uniforms.handSun.value
     this.handShade=env.uniforms.handShade.value
     this.sun=sun;this.fast?.tint(this.haze)
@@ -345,8 +350,13 @@ export class Software {
       this.depth.fill(0)
       if(view.scoped)this.scopeMask()
       if(!this.sky)this.skybox(view.camera)
-      const terrain=this.terrainIndex??=new TerrainIndex(env.terrain.geometry)
-      terrain.update(env.blockers)
+      if(env.terrain.children.length){
+        // Avoid uploading and transforming the entire field on every turn.
+        this.terrainTiles=[env.terrain,...env.terrain.children].filter(tile=>env.blockers.intersectsBox(tile.geometry.boundingBox))
+      }else{
+        const terrain=this.terrainIndex??=new TerrainIndex(env.terrain.geometry)
+        terrain.update(env.blockers)
+      }
       const task=rows&&worker.submit(this,view,rows)
       const start=task&&performance.now()
       if(early)this.opaqueWeapon(view)
@@ -856,17 +866,25 @@ export class Software {
           const texel=turf[index]
           const k=mask[(clamp((512+t*this.maskScale)|0,0,1023)<<10)+clamp((512+x*this.maskScale)|0,0,1023)]
           let brightness=110+(k>>8&255)*.45,road=k&255
-          if(this.span>200&&road){
+          if(this.arid&&road){
             const profile=roadProfile(mask,512+x*this.maskScale,512+t*this.maskScale)
             const offset=Math.abs(profile-187)
             brightness*=1-clamp((26-offset)*.008,0,.17)
             road=clamp((profile-52)*3,0,255)
           }
           let c=texel
-          if(d>16)c=mix(c,this.span>200?0xff6897ba:0xff475b59,clamp((d-16)*5,0,212))
+          if(d>16)c=mix(c,this.arid?0xff6897ba:0xff475b59,clamp((d-16)*5,0,212))
           if(road>10){
             const path=this.surface?mix(this.surface[8*262144+index],this.surface[7*262144+index],clamp((road-40)*1.6,0,256)):0xff526a81
             c=mix(c,path,road*.8)
+          }
+          const cliff=255-(k>>>24)
+          if(cliff){
+            const m=this.mv.elements
+            const up=((i-y*w+.5-this.cx)*m[4]+(this.cy-yCtr)*m[5])/this.f-m[6]
+            const bed=this.eyeY+d*up+.074*x-.045*t
+            const rock=(((bed*155)&511)<<9)+(((x+.63*t)*126)&511)
+            c=mix(c,this.surface?.[262144+rock]??0xff808790,cliff*2)
           }
           c=light(c,brightness*(this.ambient?.65+.35*(k>>16&255)/255:1))
           buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z

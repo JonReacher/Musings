@@ -24,7 +24,11 @@ export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
 const selectedMap=app=>app.choice==='siesta'?app.siesta:app.library[app.choice]
-const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9,MAX_ACTIONS=20
+const MAX_PACKET=15900,CHUNK=5500,MAX_QUEUE=9,MAX_ACTIONS=20
+// Keep the original allowance for legacy missions. Sparse terrain edits
+// can use the extended limit only when both sides support the new format.
+const mapChunks=landform=>landform?30:12
+export const transferLimit=map=>CHUNK*mapChunks(map.version===2)
 // Each interval is rounded separately by the host's 30 Hz simulation.
 // A burst has one trigger, several rounds, then a longer recovery.
 const stepsFor=seconds=>Math.ceil(seconds*30-1e-8)
@@ -691,7 +695,7 @@ export class Online {
         this.partner=channel
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
-        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket})
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:true})
       }
     }
     channel.on('data',raw=>{
@@ -746,6 +750,7 @@ export class Online {
       if(this.partner||this.pending||this.connected){this.decline(channel,'full');return}
       if(p.v!==VERSION||typeof p.ticket!=='string'||!/^\d{4}$/.test(p.ticket)){this.decline(channel,'version');return}
       clearTimeout(this.timeout)
+      channel.landform=p.landform===true
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)
@@ -894,15 +899,23 @@ export class Online {
     // The built-in terrain is code. Send a versioned key, never map
     // objects with special validation privileges or a serialized function.
     const village=this.map instanceof Scenario&&this.map.name===siestaName
+    const landform=this.map.version===2
+    if(landform&&!this.partner.landform){
+      notice('Your partner needs the terrain update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     const text=JSON.stringify(village?SIESTA:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
-    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,parts,who:this.localName,
+    if(parts>mapChunks(landform)){this.fail('This mission is too large for co-op transfer.');return}
+    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,parts,landform,who:this.localName,
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
     for(let i=0;i<parts;i++)send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
   }
   manifest(p){
-    if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=this.revision||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>Math.ceil(MAP_LIMIT/CHUNK))return
+    const landform=p.landform===true
+    if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=this.revision||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
-    this.transit={id:p.id,parts:p.parts,index:0,who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:'',
+    this.transit={id:p.id,parts:p.parts,landform,index:0,who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:'',
       alpha:p.alpha,locked:p.locked}
     this.ready=false
     this.arm(22000,'The mission transfer stopped. Ask the host to re-open the room.')
@@ -915,6 +928,7 @@ export class Online {
     this.transit=null
     try{
       const raw=JSON.parse(t.text)
+      if((raw?.version===2)!==t.landform)throw Error('Mission format mismatch.')
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
     }catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
     this.opponent=t.who;this.level=t.level;this.revision=t.id

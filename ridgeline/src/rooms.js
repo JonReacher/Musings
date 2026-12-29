@@ -1,6 +1,6 @@
 // Siesta's floor plans. A positive quarter turn faces west, as on the map.
 // Positions, widths and depths stay in building-local metres until placement.
-import {fieldTypes} from './world.js'
+import {fieldTypes,isMission} from './world.js'
 import {isFoundation} from './foundations.js'
 
 const dimensions={
@@ -153,8 +153,8 @@ function planRoom(o,site,variant){
 export function planInteriors(map){
   const rooms=map.items.filter(o=>isFoundation(o.k))
   if(!rooms.length)return
-  // Derived geometry must stay out of version 1 files and co-op packets.
-  const enumerable=map.version!==1
+  // Derived geometry must stay out of mission files and co-op packets.
+  const enumerable=!isMission(map)
   Object.defineProperty(map,'rooms',{value:rooms,enumerable})
   for(const [i,o] of rooms.entries()){
     const site=map.intel?.find(a=>a.x===o.x&&Math.abs(a.z-o.z)<1.1)?.code

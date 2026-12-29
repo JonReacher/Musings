@@ -269,7 +269,7 @@ export class MapUI{
       e.preventDefault()
       this.pointerInside=true;this.pointOnMap(e)
       if(e.button===2||e.button===1){
-        if(sim.intel&&this.zoom>1){
+        if((sim.intel||this.chart.wide)&&this.zoom>1){
           this.pan={id:e.pointerId,x:e.clientX,y:e.clientY,focus:this.focus}
           canvas.setPointerCapture(e.pointerId)
         }else app.order('mark',this.cursor)
@@ -339,9 +339,14 @@ export class MapUI{
   pointOnMap(e){
     this.aim(this.chart.fromEvent(e,undefined,this.focus,this.zoom))
   }
+  get nextZoom(){
+    const {terrain,wide,bound}=this.chart
+    const levels=wide&&bound>500?[4,12,24]:wide&&bound>336?[3,6,12]:wide||terrain.arid?[3,6]:[2]
+    return levels.find(z=>z>this.zoom)??1
+  }
   zoomLabel(){
-    const button=$('.tm-zoom'),large=this.chart.terrain.arid
-    const action=large?(this.zoom===1?'Zoom 3×':this.zoom===3?'Zoom 6×':'Overview'):this.zoom===1?'Zoom in':'Zoom out'
+    const button=$('.tm-zoom'),large=this.chart.terrain.arid||this.chart.wide
+    const action=large?(this.nextZoom===1?'Overview':'Zoom '+this.nextZoom+'×'):this.zoom===1?'Zoom in':'Zoom out'
     button.innerHTML=key(this.app.pad?'RT':'Z')+' '+action
     button.setAttribute('aria-pressed',String(this.zoom>1))
     $('.tm-hints').innerHTML=hints(this.app.pad?
@@ -352,10 +357,10 @@ export class MapUI{
     this.pan=null
     // A hidden mouse cursor must still point to the same case if the
     // player zooms with Z and clicks without moving the mouse first.
-    const anchor=this.chart.terrain.arid&&this.pointerInside&&!this.app.pad
+    const anchor=(this.chart.terrain.arid||this.chart.wide)&&this.pointerInside&&!this.app.pad
     const offset=axis=>anchor?(this.cursor[axis]-this.focus[axis])*this.zoom:0
     const dx=offset('x'),dz=offset('z')
-    this.zoom=this.chart.terrain.arid?(this.zoom===1?3:this.zoom===3?6:1):this.zoom===1?2:1
+    this.zoom=this.nextZoom
     const max=this.chart.bound*(1-1/this.zoom),edge=this.chart.bound-1
     this.focus=pos(clamp(this.cursor.x-dx/this.zoom,-max,max),clamp(this.cursor.z-dz/this.zoom,-max,max))
     if(anchor)this.aim(pos(clamp(this.focus.x+dx/this.zoom,-edge,edge),clamp(this.focus.z+dz/this.zoom,-edge,edge)))
@@ -523,7 +528,7 @@ export class MapUI{
     const {keys}=this.app.input,shift=!pad&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
     const tool=shift?'route':this.tool
     const site=snapSite(sim,this.cursor,tool),cursor=site??this.cursor
-    const {ctx:c,X:px}=this.chart,scale=sim.intel?1/this.zoom:1
+    const {ctx:c,X:px}=this.chart,scale=sim.intel||this.chart.wide?1/this.zoom:1
     this.chart.draw({sim,side,group,cursor,zoom:this.zoom})
     const selected=this.pickPair(shift)
     const blocked=[]
@@ -586,7 +591,7 @@ export class MapUI{
       color=GOLD
     }
     text=text.toUpperCase()
-    const size=sim.intel?25*scale:this.zoom>1?16:22,span=CHART_SIZE/this.zoom
+    const size=sim.intel||this.chart.wide?25*scale:this.zoom>1?16:22,span=CHART_SIZE/this.zoom
     c.font='600 '+size+'px Condensed';c.textAlign='center';c.textBaseline='middle'
     const w=Math.min(span-8,c.measureText(text).width+size),x=clamp(px(cursor.x),left+w/2+4,left+span-w/2-4)
     const y=labelHeight(px,cursor,sim,x,w,top,top+span,scale,room)

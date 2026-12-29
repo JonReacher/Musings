@@ -1,19 +1,18 @@
 import {Box3,Frustum,Matrix4,PerspectiveCamera,Raycaster,Scene,Vector3} from 'three'
-import {at,BOUND,clamp,cleanMap,fieldTypes,pos,size,World} from '../../ridgeline/src/world.js'
+import {at,clamp,cleanMap,fieldTypes,pos,size,World} from '../../ridgeline/src/world.js'
 import {environment} from '../../ridgeline/src/landscape.js'
 import {footprintRange,placement} from '../../ridgeline/src/grounding.js'
 import {disposeTree} from '../../ridgeline/src/mesh.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
 import {Software} from '../../ridgeline/src/software.js'
 import {cullEnvironment} from '../../ridgeline/src/visibility.js'
-import {hit} from '../../ridgeline/src/editor-state.js'
+import {hit,objectAt} from '../../ridgeline/src/editor-state.js'
 import {guides,overview} from './guides.js'
 import {pickMesh} from './thumbnails.js'
 
 const deg=Math.PI/180
 const initial={x:0,z:-6,yaw:24*deg,tilt:32*deg,distance:74}
 const hidden={visible:false}
-const within=n=>clamp(n,1-BOUND,BOUND-1)
 
 // Use the game's portable renderer on demand. A static scene has no actor,
 // weapon or HUD pass, just the cables over the depth-tested environment.
@@ -54,8 +53,8 @@ export class Perspective{
     this.overview.onclick=e=>{
       if(editor.drag)return
       const r=this.overview.querySelector('canvas').getBoundingClientRect()
-      this.pose.x=e.detail?within(((e.clientX-r.x)/r.width*2-1)*BOUND):0
-      this.pose.z=e.detail?within(((e.clientY-r.y)/r.height*2-1)*BOUND):0
+      this.pose.x=e.detail?this.within(((e.clientX-r.x)/r.width*2-1)*this.bound):0
+      this.pose.z=e.detail?this.within(((e.clientY-r.y)/r.height*2-1)*this.bound):0
       this.editor.cursor=null
       this.canvas.focus({preventScroll:true})
       this.update()
@@ -66,6 +65,8 @@ export class Perspective{
     this.observer=new ResizeObserver(()=>this.update())
     this.observer.observe(this.frame)
   }
+  get bound(){return this.editor.chart.bound}
+  within(n){return clamp(n,1-this.bound,this.bound-1)}
   clear(){
     if(!this.env)return
     disposeTree(this.scene)
@@ -110,6 +111,8 @@ export class Perspective{
     planInteriors(m)
     const world=new World(m)
     this.height=world.height
+    // A suspended view can be resumed on a resized map, or after undo.
+    this.pose.x=this.within(this.pose.x);this.pose.z=this.within(this.pose.z)
     // Commander’s ground sweep intersects the same two-metre triangles as
     // the terrain mesh. Leave out all solids to place beneath roofs and to
     // avoid raycasting every terrain triangle on every pointer sample.
@@ -202,7 +205,10 @@ export class Perspective{
   }
   project(p,y=this.height(p.x,p.z)){
     const v=new Vector3(p.x,y,p.z).project(this.camera)
-    if(v.z< -1||v.z>1)return null
+    // Near the lens, a distant boundary can project to millions of pixels
+    // sideways. Avoid rasterizing its off-screen dashes. Leave a screen of
+    // margin so labels and sampled lines still cross the viewport edges.
+    if(v.z< -1||v.z>1||Math.abs(v.x)>3||Math.abs(v.y)>3)return null
     return {x:(v.x+1)*this.width/2,y:(1-v.y)*this.heightPx/2}
   }
   ground(u,v){
@@ -221,9 +227,10 @@ export class Perspective{
     const picked=pick?this.pick(u,v,ground):null
     const p=ground?.point
     // Never stamp an object along the border when clicking distant scenery.
-    if(!picked&&(!p||Math.max(Math.abs(p.x),Math.abs(p.z))>BOUND))return null
-    const base=p??this.editor.map.items[picked.index]
-    return {...pos(within(base.x),within(base.z)),picked}
+    if(!picked&&(!p||Math.max(Math.abs(p.x),Math.abs(p.z))>this.bound))return null
+    const base=p??objectAt(this.editor.map,picked)
+    if(!base)return null
+    return {...pos(this.within(base.x),this.within(base.z)),picked}
   }
   pick(u,v,ground){
     const erase=this.editor.tool==='erase'
@@ -252,8 +259,8 @@ export class Perspective{
   }
   pan(dx,dz){
     const p=this.pose,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
-    p.x=within(p.x+c*dx+s*dz)
-    p.z=within(p.z-s*dx+c*dz)
+    p.x=this.within(p.x+c*dx+s*dz)
+    p.z=this.within(p.z-s*dx+c*dz)
   }
   navigate(d,e){
     const dx=e.clientX-d.x,dy=e.clientY-d.y
@@ -275,11 +282,11 @@ export class Perspective{
     const u=e?e.clientX-r.x:0,v=e?e.clientY-r.y:0
     const anchor=e&&this.ground(u,v)?.point
     p.distance=clamp(p.distance/factor,6,260)
-    if(anchor&&Math.max(Math.abs(anchor.x),Math.abs(anchor.z))<BOUND){
+    if(anchor&&Math.max(Math.abs(anchor.x),Math.abs(anchor.z))<this.bound){
       this.align()
       const after=this.ground(u,v)?.point
       if(after){
-        p.x=within(p.x+anchor.x-after.x);p.z=within(p.z+anchor.z-after.z)
+        p.x=this.within(p.x+anchor.x-after.x);p.z=this.within(p.z+anchor.z-after.z)
       }
     }
     this.update()
@@ -291,11 +298,11 @@ export class Perspective{
     const pt=this.project(p)
     if(pt&&pt.x>=16&&pt.x<=this.width-16&&pt.y>=16&&pt.y<=this.heightPx-16)return
     if(frame)return this.framePoint(p)
-    this.pose.x=within(p.x);this.pose.z=within(p.z);this.update()
+    this.pose.x=this.within(p.x);this.pose.z=this.within(p.z);this.update()
   }
   framePoint(p){
     const {w,d,h}=p.k?size(p):{w:0,d:0,h:0}
-    Object.assign(this.pose,{x:within(p.x),z:within(p.z),distance:clamp(Math.max(w,d,h)*2.35+8,18,76)})
+    Object.assign(this.pose,{x:this.within(p.x),z:this.within(p.z),distance:clamp(Math.max(w,d,h)*2.35+8,18,76)})
     this.update()
   }
   toggleMarkers(value=!this.markers){

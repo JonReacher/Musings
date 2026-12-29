@@ -1,4 +1,5 @@
-import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,MAX_GUARDS,MAX_ITEMS,PAINT_SIDE,pos,round,singles,size,fieldTypes} from './world.js'
+import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,mapBound,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,fieldTypes} from './world.js'
+import {encodePaint,paintString} from './landform.js'
 
 // Keep authoring data on the corresponding object through moves, splices and
 // undo. Only editor files and browser storage see it, never the live mission.
@@ -11,6 +12,7 @@ export function editableMap(raw){
     if(Object.keys(fields).length)extra.set(dest,fields)
   }
   keep(raw,map)
+  if(map.version===2)keep(raw.landform,map.landform)
   map.items.forEach((o,i)=>{
     keep(raw.items[i],o)
     if(o.to)keep(raw.items[i].to,o.to)
@@ -54,34 +56,49 @@ export class MapEdits{
   }
 }
 
-export function gridName(p){
-  const tile=n=>clamp(Math.floor((n+80)/20),0,7)
+// Chart always has eight labelled sectors along each axis.
+export function gridName(p,bound=BOUND){
+  const tile=n=>clamp(Math.floor((n+bound)*4/bound),0,7)
   return String.fromCharCode(65+tile(p.x))+(tile(p.z)+1)
 }
-export function cursorAt(p,snap=true){
-  const n=v=>clamp(snap?Math.round(v):round(v),-79,79)
+export function cursorAt(p,snap=true,bound=BOUND){
+  const n=v=>clamp(snap?Math.round(v):round(v),1-bound,bound-1)
   return pos(n(p.x),n(p.z))
 }
 // Paint the whole segment between pointer samples, even on a fast drag.
 // The fixed-size working copy also previews erasure without touching history.
-export function terrainBrush(map,code,radius,start){
-  const cells=(map.terrainPaint??'.'.repeat(PAINT_SIDE**2)).split('')
+export function terrainBrush(map,code,radius,start,touch){
+  const bound=mapBound(map),side=bound+1
+  // Each code is one ASCII byte. A two-kilometre field needs just 1 MB
+  // of scratch space instead of a million string references per stroke.
+  const cells=new TextEncoder().encode(paintString(map)??'.'.repeat(side**2)),pending=[]
+  const mark=code.charCodeAt(0)
   let from=start
-  const first=n=>Math.max(0,Math.ceil((n+BOUND-radius)/2))
-  const last=n=>Math.min(PAINT_SIDE-1,Math.floor((n+BOUND+radius)/2))
+  const first=n=>Math.max(0,Math.ceil((n+bound-radius)/2))
+  const last=n=>Math.min(side-1,Math.floor((n+bound+radius)/2))
   function stroke(to){
     const x0=first(Math.min(from.x,to.x)),x1=last(Math.max(from.x,to.x))
     const z0=first(Math.min(from.z,to.z)),z1=last(Math.max(from.z,to.z))
-    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
-      if(edgeDist(from,to,2*i-BOUND,2*j-BOUND)<=radius)cells[i+j*PAINT_SIDE]=code
+    // The swept disk intersects each row in one interval. Only update
+    // those texels for the live preview, even on a kilometre-wide field.
+    for(let j=z0;j<=z1;j++){
+      let left=-1,right
+      for(let i=x0;i<=x1;i++){
+        const distance=edgeDist(from,to,2*i-bound,2*j-bound)
+        if(distance>radius)continue
+        const index=i+j*side
+        cells[index]=mark
+        touch?.(index,distance)
+        if(left<0)left=i
+        right=i
+      }
+      if(left>=0)pending.push(left,j,right-left+1)
     }
     from=to
   }
   stroke(start)
-  return {type:'brush',cells,stroke,apply(draft){
-    const paint=cells.join('')
-    if(/[^.]/.test(paint))draft.terrainPaint=paint
-    else delete draft.terrainPaint
+  return {type:'brush',cells,pending,stroke,apply(draft){
+    encodePaint(draft,new TextDecoder().decode(cells))
   }}
 }
 export function uniqueName(name,maps){
@@ -119,7 +136,7 @@ export function hit(map,p,tolerance=1.85,skipRequired=false){
     const o=map.items[i],d=dist(o,p)
     if(skipRequired&&singles.includes(o.k))continue
     if(singles.includes(o.k)||actors.includes(o.k)){
-      if(d<(o.k==='extract'?4.8:tolerance))consider(d-20,{index:i})
+      if(d<(o.k==='extract'?Math.max(tolerance,4.8):tolerance))consider(d-20,{index:i})
       if(o.to&&dist(o.to,p)<tolerance)consider(dist(o.to,p)-17,{index:i,end:true})
     }else{
       const {w,d:length}=size(o)

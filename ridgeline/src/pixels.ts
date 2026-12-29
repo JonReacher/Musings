@@ -35,10 +35,14 @@ export function prepareField():void{
 }
 // Keep 32 grain texels across each of the 1024 light-map cells.
 let grainRate:f32=167.18368
+let wideField:bool=false
 let arid:bool=false
-export function terrainSpan(m:f32):void{
+let generated:bool=false
+export function terrainSpan(m:f32,desert:bool,sculpted:bool):void{
   grainRate=32768./m
-  arid=m>200.
+  arid=desert
+  generated=sculpted
+  wideField=!desert&&m>260.
 }
 let DEPTH:i32=0
 let width:i32=0
@@ -288,9 +292,13 @@ export function prepare(id:i32,ao:bool):void{
       const grass=mix(arid?0xff534752:0xff393226,verge,sun)
       const earth=arid?mix(0xff64738f,0xff7eabd0,sun):mix(0xff555353,0xff698ba8,sun)
       const ridge=min(112,max(0,max(abs(x-512),abs(y-512))-(arid?468:393)))
-      const color=dim(mix(grass,earth,road),159+ambient*95/255+(wave>>1)-ridge)
+      const stone=mix(0xff4d4745,0xff8098a4,sun)
+      const cliff=min<u32>(255,(255-(k>>24))*2)
+      const color=dim(mix(mix(grass,earth,road),stone,cliff),159+ambient*95/255+(wave>>1)-ridge)
       // Retain Siesta's centreline distance for sub-texel wheel tracks.
-      store<u32>(i,(color&0xffffff)|((arid?k&255:road)<<24))
+      // Reserve 255 to project the boulder photo on generated cliff faces.
+      const grain=generated?(cliff>=160?255:min<u32>(254,max(road,cliff))):arid?k&255:road
+      store<u32>(i,(color&0xffffff)|(grain<<24))
     }
   }
   if(id==1)mipChain(PINE,FIR_MIPS,1024,198)
@@ -381,13 +389,13 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
 @inline function mipOffset(side:i32):i32{
   return side==512?0:side==256?524288:side==128?655360:688128
 }
-@inline function surface(mode:i32,color:u32,z:f32,u:f32,v:f32,fixed:i32=0):u32{
+@inline function surface(mode:i32,color:u32,z:f32,u:f32,v:f32,fixed:i32=0,cliff:bool=false):u32{
   const side=fixed?fixed:mipSize(densityScale(mode)*z)
   const page=SURFACE+((mode-6)<<20)+mipOffset(side)
   const s=f32(side)/z
   const x=rounded(u*s)&(side-1),t=rounded(v*s)&(side-1)
   const light=u32(load<u16>(page+((t*side+x)<<1)))
-  const k=z<.034?max(0,rounded((z-.024)*25600.)):256
+  const k=!cliff&&z<.034?max(0,rounded((z-.024)*25600.)):256
   const add=((light>>8)*k)>>8
   return light>>8?mix(color,0xffcadce6,add):dim(color,256-((light*k)>>8))
 }
@@ -505,11 +513,14 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   // Sign-extend bit 9 to flip every other 512-texel repeat.
   return v128.and(v128.xor(a,i32x4.shr_s(i32x4.shl(a,22),31)),int4(511))
 }
-// Filter the baked colour and the road profile in the same 1/32-cell
-// coordinates. Only road pixels need the four taps. A value of 187 is
-// 0.85 m from the centre, matching the WebGL ruts in ground.js.
-function roadSample(k:u32,x:i32,z:i32):u32{
-  if(!(k>>24))return k
+// Filter the baked colour and the road profile in 1/32-cell coordinates.
+// On large fields a single light texel covers up to two metres, so filter
+// the meadow and shadows too. Siesta only needs this pass on the roads.
+function coverSample(k:u32,x:i32,z:i32):u32{
+  if(!wideField&&!(k>>24))return k
+  if(wideField){
+    x=max(-16368,min(16351,x));z=max(-16368,min(16351,z))
+  }
   const mx=max(0,min(1022,512+((x-16)>>5))),mz=max(0,min(1022,512+((z-16)>>5)))
   const p=COVER+((mz*1024+mx)<<2)
   const a=load<u32>(p),b=load<u32>(p+4),c=load<u32>(p+4096),d=load<u32>(p+4100)
@@ -517,31 +528,58 @@ function roadSample(k:u32,x:i32,z:i32):u32{
   const top=(a>>24)*(32-u)+(b>>24)*u,bottom=(c>>24)*(32-u)+(d>>24)*u
   const profile=(top*(32-v)+bottom*v+512)>>10
   const color=mix(mix(a,b,u*8),mix(c,d,u*8),v*8)
+  // The rock projection flag belongs to the nearest texel. Keep its
+  // colour smooth without letting interpolation erase steep cliff faces.
+  if(wideField)return (color&0xffffff)|((k>>24==255?255:min<u32>(254,profile))<<24)
+  // A value of 187 is 0.85 m from the centre, matching the WebGL ruts.
   const offset=abs(i32(profile)-187)
   const rut=max(0,min(44,52-offset*2)),lip=max(0,9-abs(offset-21))
   return (dim(color,256-rut+lip)&0xffffff)|(min<u32>(255,profile*2)<<24)
 }
-@inline function field4(q:v128,u:v128,v:v128,page:i32,level:i32):v128{
+// World height is eyeY + rayY / inverse depth. Retain the ground's two
+// interpolants for the light mask and recover height only on cliff pixels.
+let eyeY:f32=0,upX:f32=0,upY:f32=0,upOrigin:f32=0
+@inline function rayY(i:i32,y:i32):f32{
+  return upOrigin+f32(y)*upY+f32((i>>2)-y*width)*upX
+}
+@inline function field4(q:v128,u:v128,v:v128,page:i32,level:i32,i:i32,y:i32):v128{
   const d=f32x4.div(float4(1),q), scale=f32x4.mul(float4(grainRate),d)
-  const x=round4(f32x4.mul(u,scale)),t=round4(f32x4.mul(v,scale))
+  let x=round4(f32x4.mul(u,scale)),t=round4(f32x4.mul(v,scale))
   const mx=bounded4(i32x4.add(int4(512),i32x4.shr_s(x,5)),1023)
   const mz=bounded4(i32x4.add(int4(512),i32x4.shr_s(t,5)),1023)
   let mask=sample4(texel4(COVER,mx,mz,10))
-  if(arid&&v128.any_true(i32x4.shr_u(mask,24))){
-    mask=i32x4.replace_lane(mask,0,roadSample(i32x4.extract_lane(mask,0),i32x4.extract_lane(x,0),i32x4.extract_lane(t,0)))
-    mask=i32x4.replace_lane(mask,1,roadSample(i32x4.extract_lane(mask,1),i32x4.extract_lane(x,1),i32x4.extract_lane(t,1)))
-    mask=i32x4.replace_lane(mask,2,roadSample(i32x4.extract_lane(mask,2),i32x4.extract_lane(x,2),i32x4.extract_lane(t,2)))
-    mask=i32x4.replace_lane(mask,3,roadSample(i32x4.extract_lane(mask,3),i32x4.extract_lane(x,3),i32x4.extract_lane(t,3)))
+  if(wideField||arid&&v128.any_true(i32x4.shr_u(mask,24))){
+    mask=i32x4.replace_lane(mask,0,coverSample(i32x4.extract_lane(mask,0),i32x4.extract_lane(x,0),i32x4.extract_lane(t,0)))
+    mask=i32x4.replace_lane(mask,1,coverSample(i32x4.extract_lane(mask,1),i32x4.extract_lane(x,1),i32x4.extract_lane(t,1)))
+    mask=i32x4.replace_lane(mask,2,coverSample(i32x4.extract_lane(mask,2),i32x4.extract_lane(x,2),i32x4.extract_lane(t,2)))
+    mask=i32x4.replace_lane(mask,3,coverSample(i32x4.extract_lane(mask,3),i32x4.extract_lane(x,3),i32x4.extract_lane(t,3)))
+  }
+  // The light mask covers the entire field. Keep the grain itself at
+  // alpine scale even when that mask spans two kilometres.
+  if(wideField){
+    const close=f32x4.mul(float4(167.18368),d)
+    x=round4(f32x4.mul(u,close));t=round4(f32x4.mul(v,close))
   }
   const sx=i32x4.shr_u(mirror4(x),level),sz=i32x4.shr_u(mirror4(t),level)
   const tile=sample4(texel4(page,sx,sz,9-level))
   const grass=v128.and(tile,int4(255)),trail=v128.and(i32x4.shr_u(tile,16),int4(255))
   const blend=i32x4.mul(i32x4.sub(trail,grass),i32x4.shr_u(mask,24))
-  const col=dim4(mask,i32x4.add(i32x4.shl(grass,1),i32x4.shr_s(blend,7)))
+  let col=dim4(mask,i32x4.add(i32x4.shl(grass,1),i32x4.shr_s(blend,7)))
+  if(generated&&ready){
+    const rock=i32x4.eq(i32x4.shr_u(mask,24),int4(255))
+    if(v128.any_true(rock)){
+      const h=f32x4.add(span4(rayY(i,y),upX),f32x4.mul(float4(eyeY),q))
+      const bed=f32x4.add(h,f32x4.sub(f32x4.mul(u,float4(.074)),f32x4.mul(v,float4(.045))))
+      const a=f32x4.mul(f32x4.add(u,f32x4.mul(v,float4(.63))),float4(126./512.))
+      const b=f32x4.mul(bed,float4(155./512.))
+      const side=512>>min(3,level)
+      col=v128.bitselect(surface4(q,a,b,7,mask,side,mipOffset(side),true),col,rock)
+    }
+  }
   const fog=bounded4(round4(f32x4.mul(f32x4.sub(d,float4(4)),float4(.97))),176)
   return mix4(col,int4(haze),fog)
 }
-@inline function surface4(q:v128,u:v128,v:v128,mode:i32,color:u32,fixed:i32,pageBase:i32):v128{
+@inline function surface4(q:v128,u:v128,v:v128,mode:i32,color:v128,fixed:i32,pageBase:i32,cliff:bool=false):v128{
   let side:v128,offset:v128
   if(fixed){
     side=int4(fixed)
@@ -561,14 +599,14 @@ function roadSample(k:u32,x:i32,z:i32):u32{
   const light=sample4(addr)
   let sub=v128.and(light,int4(255))
   let add=v128.and(i32x4.shr_u(light,8),int4(255))
-  if(v128.any_true(f32x4.lt(q,float4(.034)))){
+  if(!cliff&&v128.any_true(f32x4.lt(q,float4(.034)))){
     const k=bounded4(round4(f32x4.mul(f32x4.sub(q,float4(.024)),float4(25600))),256)
     sub=i32x4.shr_u(i32x4.mul(sub,k),8)
     add=i32x4.shr_u(i32x4.mul(add,k),8)
   }
   const mul=i32x4.sub(int4(256),sub)
-  return rgb4(i32x4.add(mul4(int4(color),mul,0xff00ff),i32x4.mul(int4(0xca00e6),add)),
-              i32x4.add(mul4(int4(color),mul,0xff00),i32x4.mul(int4(0xdc00),add)))
+  return rgb4(i32x4.add(mul4(color,mul,0xff00ff),i32x4.mul(int4(0xca00e6),add)),
+              i32x4.add(mul4(color,mul,0xff00),i32x4.mul(int4(0xdc00),add)))
 }
 @inline function leaves4(q:v128,u:v128,v:v128,tex:i32,side:i32):v128{
   const mul=f32x4.div(float4(f32(side)),q)
@@ -841,14 +879,14 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
         // again after alpha testing so transparent leaves never write depth.
         if(!v128.any_true(pass))continue
         let out:v128
-        if(ground)out=field4(zz,uu,vv,page,level)
+        if(ground)out=field4(zz,uu,vv,page,level,i,y)
         else if(card){
           out=leaves4(zz,uu,vv,tex,texSide)
           pass=v128.and(pass,i32x4.ne(out,int4(0)))
           if(!v128.any_true(pass))continue
           if(fog)out=mix4(out,int4(air),int4(fog))
         }else{
-          out=surface4(zz,uu,vv,mode,color,fixed,pageBase)
+          out=surface4(zz,uu,vv,mode,int4(color),fixed,pageBase)
           if(curved){
             const l=light+offset*ly+(f32(i>>2)-f32(y*width)+.5-ax)*lx
             const d=round4(f32x4.div(span4(l,lx),zz))
@@ -877,14 +915,22 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
         const d:f32=1./z,scale:f32=grainRate*d
-        const x=rounded(u*scale),t=rounded(v*scale)
+        let x=rounded(u*scale),t=rounded(v*scale)
         const mx=max(0,min(512+(x>>5),1023)),mz=max(0,min(512+(t>>5),1023))
         let k=load<u32>(COVER+(((mz<<10)+mx)<<2))
-        if(arid)k=roadSample(k,x,t)
+        if(wideField||arid)k=coverSample(k,x,t)
+        if(wideField){
+          const close:f32=167.18368*d
+          x=rounded(u*close);t=rounded(v*close)
+        }
         const sx=((x^(-((x>>9)&1)))&511)>>level,sz=((t^(-((t>>9)&1)))&511)>>level
         const tile=load<u32>(page+(((sz<<(9-level))+sx)<<2))
         const grass=i32(tile&255),trail=i32(tile>>16&255)
-        const c=dim(k,grass*2+(((trail-grass)*i32(k>>24))>>7))
+        let c=dim(k,grass*2+(((trail-grass)*i32(k>>24))>>7))
+        if(generated&&ready&&k>>24==255){
+          const bed=rayY(i,y)+eyeY*z+(.074*u-.045*v)
+          c=surface(7,k,z,(u+.63*v)*(126./512.),bed*(155./512.),512>>min(3,level),true)
+        }
         store<u32>(RGB+i,mix(c,haze,min<u32>(176,rounded(max<f32>(0,(d-4.)*.97)))))
         store<f32>(DEPTH+i,z)
       }
@@ -1087,6 +1133,11 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
   const m1=matrix(1),m5=matrix(5),m9=matrix(9),m13=matrix(13)
   const m2=matrix(2),m6=matrix(6),m10=matrix(10),m14=matrix(14)
   const midX:f32=f32(width)*.5,midY:f32=f32(height)*.5
+  if(mode==1&&generated){
+    eyeY=-(m4*m12+m5*m13+m6*m14)
+    upX=m4/f;upY=-m5/f
+    upOrigin=(.5-midX)*upX+(.5-midY)*upY-m6
+  }
   let i=0
   if(ASC_FEATURE_SIMD&&mode!=3){
     // All but the distance-faded grass use the same four-vertex transform.

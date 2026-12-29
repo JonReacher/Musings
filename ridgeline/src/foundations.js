@@ -7,16 +7,21 @@ export const isFoundation=k=>['tent','iglesia','casa','bodega','posada'].include
 const margin=3,apron=6
 const cache=new WeakMap()
 
-export function foundationTerrain(base,items){
+function footprints(items){
   const pads=[]
   for(const o of items)if(isFoundation(o.k)){
     const {w,d}=size(o)
     pads.push({x:o.x,z:o.z,a:w/2+margin,b:d/2+margin})
   }
-  if(!pads.length)return base
-  // Unrelated edits can share the editor's cached contours. Order must
-  // not decide which house wins where neighbouring foundations meet.
+  // Order must not decide which house wins where neighbouring pads meet.
   pads.sort((p,q)=>p.x-q.x||p.z-q.z||p.a-q.a||p.b-q.b)
+  return pads
+}
+
+export function foundationTerrain(base,items){
+  const pads=footprints(items)
+  if(!pads.length)return base
+  // Unrelated edits can share the editor's cached contours.
   const key=JSON.stringify(pads),last=cache.get(base)
   if(last?.key===key)return last.terrain
   const terrain=grade(base,pads)
@@ -24,10 +29,20 @@ export function foundationTerrain(base,items){
   return terrain
 }
 
-function grade(base,pads){
+// Hovering a building only needs its pad level. Keep the committed terrain
+// cached and skip the apron pass and full-size grids on every pointer event.
+export function foundationLevel(base,items,building){
+  const pads=footprints(items)
+  const {group}=terraces(base,pads,true)
+  const g=group(pads.find(p=>p.x===building.x&&p.z===building.z))
+  return Math.fround(g.sum/g.n)
+}
+
+function terraces(base,pads,preview=false){
   // Include the largest rotated building, its apron and a cell beyond it
   // even when the building's centre is on the playable boundary.
-  const half=(base.bound+24)/2,side=2*half+1,count=side*side
+  const half=(base.bound+24)/2,side=2*half+1
+  const owner=preview?Object.create(null):new Array(side*side)
   function visit(p,extra,fn){
     const left=Math.ceil((p.x-p.a-extra)/2),right=Math.floor((p.x+p.a+extra)/2)
     const top=Math.ceil((p.z-p.b-extra)/2),bottom=Math.floor((p.z+p.b+extra)/2)
@@ -37,7 +52,6 @@ function grade(base,pads){
 
   // A shared grid vertex cannot belong to two different floor heights.
   // Join touching pads into a terrace, then average the original levels.
-  const owner=new Array(count)
   function group(p){return p.parent?(p.parent=group(p.parent)):p}
   for(const p of pads)visit(p,0,k=>{
     if(!owner[k])owner[k]=p
@@ -51,6 +65,12 @@ function grade(base,pads){
     g.sum=(g.sum??0)+base.height(p.x,p.z)
     g.n=(g.n??0)+1
   }
+  return {side,half,owner,visit,group}
+}
+
+function grade(base,pads){
+  const {side,half,owner,visit,group}=terraces(base,pads)
+  const count=side*side
 
   // Blend the aprons of separate terraces without changing either floor.
   // The nearest pad takes over smoothly as its distance approaches zero.

@@ -47,7 +47,7 @@ def exercise(browser):
         for(let i=3;i<data.length;i+=4)if(data[i])n++
         return n>100 && n<el.width*el.height
     })""")
-    for group, count in [('Markers',6), ('Paint',4), ('Assets',28), ('All',38)]:
+    for group, count in [('Markers',6), ('Paint',11), ('Assets',28), ('All',45)]:
         find(f'[data-filter={group}]').click()
         assert find('.ed-library button:visible').count()==count, group
     for w, h in [(1920, 1080), (1366, 768), (1280, 720), (1024, 600), (390, 844)]:
@@ -101,11 +101,13 @@ def exercise(browser):
     key('/')
     key('Escape')
     assert search.input_value() == ''
-    for name in ['Motor Pool', 'Four Pines', 'Hillside Check', 'Switchback']:
+    for name in ['Motor Pool', 'Four Pines', 'Hillside Check', 'Rimrock Pass', 'Switchback']:
         click('open')
         find('[data-do="ed-template"]', has_text=name).click()
         assert draft()['name'] == name
         assert find('#ed-check.valid').count() == 1
+        if name == 'Rimrock Pass':
+            assert draft() == json.loads((ROOT/'examples/rimrock-pass.json').read_text())
     assert draft() == json.loads((ROOT/'examples/switchback.json').read_text())
     assert not errors, errors
     tab.close()

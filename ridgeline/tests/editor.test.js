@@ -6,6 +6,8 @@ import {at,checkMission,clone,defaultMap,emptyMap,fieldTypes,height,item,MAX_GUA
 import {Mission,movePlayer} from '../src/sim.js'
 import {base} from '../src/combat.js'
 import {makeTerrain} from '../src/ground.js'
+import {Chart} from '../src/cartography.js'
+import {MapUI,previewRoute} from '../src/mapui.js'
 
 test('editing a mission preserves the original, unique markers, undo and redo',()=>{
   const original=defaultMap(),state=new MapEdits(original)
@@ -239,4 +241,25 @@ test('name copies and the grid respect length and map bounds',()=>{
   assert.deepEqual(cursorAt(pos(18.37,-72.88),false),pos(18.37,-72.88))
   assert.equal(gridName(pos(-79,-79)),'A1')
   assert.equal(gridName(pos(79,79)),'H8')
+})
+
+test('a tactical route at the far edge of a 2 km map stays under the pointer through zoom',()=>{
+  const map={...emptyMap(),version:2,landform:{size:2000,seed:1977,relief:100,base:'flat'}}
+  place(map,'alpha',pos(910,845))
+  const sim=new Mission(checkMission(map))
+  const chart=Object.assign(Object.create(Chart.prototype),{bound:sim.world.bound,terrain:sim.world.terrain})
+  const ui=new MapUI({sim,side:0,pad:false,sound:{tick(){}}})
+  Object.assign(ui,{chart,cursorLabel:{},zoom:1,focus:pos(0,0),pointerInside:true,zoomLabel(){}})
+  const aim=()=>chart.fromEvent({clientX:608,clientY:584},{left:0,top:0,width:640,height:640},ui.focus,ui.zoom)
+  const stop=pos(900,825)
+  ui.aim(aim())
+  for(const zoom of [4,12,24,1]){
+    ui.toggleZoom()
+    assert.equal(ui.zoom,zoom)
+    assert.deepEqual(aim(),stop)
+    assert.deepEqual(ui.cursor,stop)
+  }
+  assert.deepEqual(previewRoute(sim,0,0,stop,'route').at(-1),stop)
+  assert.ok(sim.order(0,1,'route',stop))
+  assert.deepEqual(sim.teams[0][0].draft,[stop])
 })

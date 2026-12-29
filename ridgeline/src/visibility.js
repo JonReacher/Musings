@@ -103,7 +103,7 @@ export class CardOrder {
     const buckets=new Map(),p=new Vector3()
     for(let i=0;i<source.length;i+=indicesPerPlant){
       p.fromBufferAttribute(position,source[i])
-      const id=Math.floor(p.x/14)+Math.floor(p.z/14)*64
+      const id=Math.floor(p.x/14)+Math.floor(p.z/14)*256
       if(!buckets.has(id))buckets.set(id,{box:new Box3(),indices:[]})
       const cell=buckets.get(id)
       for(let j=i;j<i+indicesPerPlant;j++){
@@ -217,8 +217,8 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
   // opaque and benefit from rejecting the nearest hidden pixels first.
   for(const cards of cover.orders)cards.update(eye,view,blend)
   if(cover.grass.visible)for(const tile of cover.grass.children){
-    const dx=Math.max(0,Math.abs(tile.userData.x-eye.x)-11)
-    const dz=Math.max(0,Math.abs(tile.userData.z-eye.z)-11)
+    const dx=Math.max(0,Math.abs(tile.userData.x-eye.x)-tile.userData.half)
+    const dz=Math.max(0,Math.abs(tile.userData.z-eye.z)-tile.userData.half)
     tile.visible=dx*dx+dz*dz<range*range&&view.intersectsBox(tile.geometry.boundingBox)
   }
 }

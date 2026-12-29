@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {rng,TAU,PI} from './world.js'
+import {isMission,rng,TAU,PI} from './world.js'
 import {staticBounds,CardOrder,Occluders} from './visibility.js'
 import {tint,makeTexture} from './mesh.js'
 import {Village,materials} from './surfaces.js'
@@ -58,7 +58,7 @@ class Scenery extends Village {
 }
 export function environment(scene,sim){
   preload(sim.map)
-  const random=rng(sim.map.seed),{arid,span,height}=sim.world.terrain
+  const random=rng(sim.map.seed),{arid,bound,span,height}=sim.world.terrain
   const panorama=arid?files.desertSky:files.sky
   // Put the panorama on the sphere before interpolation. Its UVs already
   // encode azimuth and elevation, including the wrap at the back. Below
@@ -88,7 +88,8 @@ export function environment(scene,sim){
   // across drafts just like the artwork, even when GPU resources are freed.
   const detail=files.grain??=grain()
   const {surface,relief}=materials()
-  const uniform={...sunUniforms(),groundSpan:{value:span},shadowTex:{value:shadows},grainTex:{value:detail},
+  const uniform={...sunUniforms(),groundSpan:{value:span},aridTerrain:{value:!!arid},
+    shadowTex:{value:shadows},grainTex:{value:detail},
     uPhoto:{value:surface},relief:{value:relief},panorama:{value:panorama},lantern:{value:new T.Vector3(0,-500,0)}}
   const material=makeMaterial(uniform,'static'),mobile=makeMaterial(uniform,'mobile'),gun=makeMaterial(uniform,'gun')
   const terrain=makeTerrain(uniform,arid?files.desertSoil:files.grass,sim.world.terrain)
@@ -96,15 +97,15 @@ export function environment(scene,sim){
   const trees=[],bushes=[],tiles=new Map(),lights=[],blockers=new Occluders()
   function tile(x,z,kind){
     // Cull a room's contents independently of the streets and roof above.
-    const id=kind==='interior'?'room '+x+','+z:Math.floor(x/27)+Math.floor(z/27)*32
+    const id=kind==='interior'?'room '+x+','+z:Math.floor(x/27)+Math.floor(z/27)*128
     if(!tiles.has(id))tiles.set(id,new Scenery(blockers))
     return tiles.get(id)
   }
   populate(sim.map,random,tile,trees,bushes,lights)
   if(arid)dressVillage(sim,tile)
   else for(let j=0;j<670;j++){
-    const x=random()*264-132,z=random()*264-132
-    if(Math.max(Math.abs(x),Math.abs(z))<81)continue
+    const outer=bound+52,x=random()*2*outer-outer,z=random()*2*outer-outer
+    if(Math.max(Math.abs(x),Math.abs(z))<bound+1)continue
     trees.push({x,z,y:height(x,z)-2.3,s:random()*.59+.66,angle:random()*PI})
   }
   const wires=cables(addDetails(sim,random,tile,poles),uniform.lightDir)
@@ -133,8 +134,11 @@ function grain(){
   },true)
 }
 function foliage(scene,trees,bushes,sim,uniforms,random){
-  const {height,arid,bound,field}=sim.world.terrain,columns=Math.ceil(bound/10)
-  const precision=arid?64:256
+  const {height,arid,bound,field,generated,span}=sim.world.terrain
+  // Keep the existing grass budget on large maps without creating one
+  // draw call per tuft. Root coordinates are packed as signed shorts.
+  const patch=generated&&bound>=256?80:20,columns=Math.ceil(2*bound/patch)
+  const precision=bound>500?32:bound>112?64:256
   const grassTex=files.tufts??=tufts(),scrubTex=files.scrub??=scrubMap()
   function layer(map,grass){
     // Average only covered colour in the mip chain. Unassociated alpha
@@ -144,7 +148,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
     function quad(x,y,z,w,h,r,l,u=1,v=1,bottom=0,u0=0){
       const a=Math.cos(r)*w*.5,b=Math.sin(r)*w*.5
       const k=p.length/3
-      const scrub=map===scrubTex&&sim.map.version===1
+      const scrub=map===scrubTex&&isMission(sim.map)
       const surface=scrub?sim.world.meshGround:height
       const slope=grass||scrub?(surface(x+a,z+b)-surface(x-a,z-b))*.5:0
       p.push(x-a,y-slope,z-b,x+a,y+slope,z+b,x+a,y+h+slope,z+b,x-a,y+h-slope,z-b)
@@ -335,20 +339,25 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
   for(const o of bushes){
     for(let j=0;j<4;j++){
       const x=o.x+Math.sin(2*j)*.45,z=o.z+Math.cos(2*j)*.42
-      const y=sim.map.version===1?sim.world.meshGround(x,z):height(x,z)
+      const y=isMission(sim.map)?sim.world.meshGround(x,z):height(x,z)
       scrub.quad(x,y-.17,z,o.s*2.44,o.s*(1.45+random()*.53),j*PI*.25,.81+random()*.28,1,0,1)
     }
   }
   // Keep grass geometry local to the play area. No individually animated meshes.
   function tuft(x,z,scale){
     if(field?.edge(x,z)<1)return
+    // Don't stretch decorative grass cards up exposed rock faces.
+    if(generated){
+      const i=Math.floor((x/span+.5)*1024)+Math.floor((z/span+.5)*1024)*1024
+      if(uniforms.shadowTex.value.userData.samples[4*i+3]<255)return
+    }
     if(arid&&Math.abs(x)<67&&z>-48&&z<31&&random()<.9)return
     const edge=sim.world.roadDistance(x,z)
     if(edge<1.63+random()*.41||sim.world.blocked(x,z,.05)||sim.world.roomAt(x,z,.35))return
     const f=edge<4.6?.92:Math.abs(x)<30&&Math.abs(z)<22?.53:1.
     const s=(.28+random()*.28)*f*(.99+Math.sin(x*.31-z*.23)*.25)*scale
     const r=random()*PI,y=height(x,z)-.05,uva=random()>.56?0:.5
-    const key=Math.floor((x+bound)/20)+Math.floor((z+bound)/20)*columns
+    const key=Math.floor((x+bound)/patch)+Math.floor((z+bound)/patch)*columns
     if(!meadows.has(key))meadows.set(key,layer(grassTex,true))
     const meadow=meadows.get(key)
     for(let j=0;j<2;j++)meadow.quad(x,y,z,s*1.95,s,r+PI*.5*j,.87+random()*.26,uva+.498,0,1,uva+.002)
@@ -369,7 +378,8 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
   let shared
   for(const [key,tile] of meadows){
     const mesh=staticBounds(tile.add(grass,shared),1)
-    mesh.userData.x=(key%columns)*20-bound+10;mesh.userData.z=Math.floor(key/columns)*20-bound+10
+    mesh.userData.half=patch/2+1
+    mesh.userData.x=(key%columns+.5)*patch-bound;mesh.userData.z=(Math.floor(key/columns)+.5)*patch-bound
     shared=mesh.material
   }
   scene.add(grass)
