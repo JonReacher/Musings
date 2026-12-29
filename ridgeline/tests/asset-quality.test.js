@@ -6,7 +6,7 @@ import {Batch} from '../src/mesh.js'
 import {rng,item,fieldTypes} from '../src/world.js'
 import {planInteriors} from '../src/rooms.js'
 import {populate} from '../src/scenery.js'
-import {PAINT,ILLUMINATED} from '../src/high/paint.js'
+import {art,region,PAINT,ILLUMINATED} from '../src/high/paint.js'
 import {verge} from '../src/high/materials.js'
 import {itemModel,attachmentModel} from '../src/weapon-models.js'
 import {coatingMap} from '../src/weapons/coating.js'
@@ -18,6 +18,22 @@ test('asset quality defaults to High independently of display presets and malfor
   assert.equal(assetQuality('basic'),'basic')
   for(const raw of ['high','native','low','constructor','__proto__',null,undefined,{},['basic']])
     assert.equal(assetQuality(raw),'high')
+})
+
+test('large motifs and small labels partition the same 1024px atlas without gaps or overlaps',()=>{
+  const used=new Set()
+  for(const id of Object.values(art)){
+    const [x,y,size]=region(id)
+    assert.equal(size,x>=512&&y>=768?128:256)
+    assert(!(x%size||y%size))
+    assert(x>=0&&x+size<=1024&&y>=0&&y+size<=1024)
+    for(let j=y;j<y+size;j+=128)for(let i=x;i<x+size;i+=128){
+      const key=i+j*1024
+      assert(!used.has(key))
+      used.add(key)
+    }
+  }
+  assert.equal(used.size,64)
 })
 
 // Use the same builders as the 3D editor, without a browser or photo

@@ -1,17 +1,19 @@
-// Artwork is laid out in 256 px squares, with the last square divided
-// into four 128 px labels. Rectangular panels cost just two triangles.
+// Artwork is laid out in 256 px squares. The last two squares hold
+// eight 128 px labels. Keep this cut in sync with pixels.ts and light.js.
 import {PlaneGeometry,CircleGeometry} from 'three'
 
 export const PAINT=7,ILLUMINATED=8
 export const art={
   window:0,amber:1,clock:2,shutter:3,
   wheel:4,cab:5,canvas:6,gate:7,
-  stencil:8,grille:9,hazard:10,chart:11,
-  tile:12,rose:13,rug:14,plate:15,stop:16,steel:17,scuffed:18
+  stencil:8,grille:9,rug:10,chart:11,
+  tile:12,rose:13,
+  hazard:14,cardon:15,plate:16,stop:17,
+  pinna:18,deck:19,steel:20,scuffed:21
 }
 export function region(id){
-  const index=id-art.plate
-  return index<0?[id%4*256,(id>>2)*256,256]:[768+128*(index&1),768+128*(index>>1),128]
+  const index=id-art.hazard
+  return index<0?[id%4*256,(id>>2)*256,256]:[512+128*(index&3),768+128*(index>>2),128]
 }
 const shapes=new Map()
 function decal(cell,round){

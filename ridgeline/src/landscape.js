@@ -412,7 +412,10 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high){
     }
     return {quad,pine,add}
   }
-  const pines=layer(high?firCrown():files.pine,false),meadows=new Map(),scrub=layer(scrubTex,false)
+  // A treeless map still needs a valid sampler for the empty draw in the
+  // sun bake. Reuse an existing texture and skip building the canopy.
+  const crown=trees.length?(high?firCrown():files.pine):grassTex
+  const pines=layer(crown,false),meadows=new Map(),scrub=layer(scrubTex,false)
   for(const o of trees){
     const h=o.s*(.86+random()*.33)*12.7,w=h*(.38+random()*.115)
     for(let j=0;j<2;j++)pines.pine(o.x,o.y,o.z,w,h,o.angle+j*PI*.5,.9+random()*.25)

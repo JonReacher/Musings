@@ -358,7 +358,9 @@ export class Software {
     if(!raw)this.surface=null
     this.bindPaint(env.uniforms.paintTex?.value)
     this.bindCloth(env.uniforms.fieldAtlas?.value)
-    this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true,this.fast?0:205)
+    const forest=env.cover.pines,hasTrees=forest.geometry.index.count>0
+    this.tree=hasTrees?pixels(forest.material.uniforms.map.value,1024,true,this.fast?0:205):null
+    this.canopyReady=!hasTrees||!!this.tree
     this.tuft=pixels(env.cover.grassTex,256,true,this.fast?0:162)
     this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true,this.fast?0:192)
     const inv=view.camera.matrixWorldInverse
@@ -375,7 +377,7 @@ export class Software {
     this.handSun=env.uniforms.handSun.value
     this.handShade=env.uniforms.handShade.value
     this.sun=sun;this.fast?.tint(this.haze)
-    if(parallel&&this.simd&&this.background===undefined&&this.sky&&this.tree&&this.surface&&this.tuft&&this.scrub&&this.turf!==this.missing){
+    if(parallel&&this.simd&&this.background===undefined&&this.sky&&this.canopyReady&&this.surface&&this.tuft&&this.scrub&&this.turf!==this.missing){
       try{this.background=new Background(this)}catch{this.background=null}
     }
     const worker=parallel&&this.background?.ready?this.background:null
@@ -500,7 +502,7 @@ export class Software {
     }
     if(!early&&!this.reusedScene){
       this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
-      if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
+      if(this.canopyReady&&this.sky&&this.turf!==this.missing)this.lastCam=key
     }
     if(!early||!this.parallelFrame)this.actors(view)
     const inv=view.camera.matrixWorldInverse

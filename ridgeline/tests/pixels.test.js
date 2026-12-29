@@ -893,6 +893,58 @@ test('weapon relief confines light to the hand depth range in both submission or
   compare()
 })
 
+test('vector weapon relief matches every scalar byte across silhouettes, odd strides and sensor masks',()=>{
+  // These dimensions may grow memory beyond the shared fixtures.
+  const isolated=kernels.map(k=>new WebAssembly.Instance(k.module).exports)
+  for(const [w,h,f] of [[69,33,105],[192,85,449],[237,64,1344]])for(const early of [true,false]){
+    const n=w*h,scale=early?256:1
+    const samples=isolated.map(wasm=>{
+      const start=wasm.init(w,h),mem=wasm.memory.buffer
+      const rgb=new Uint32Array(mem,start,n),depth=new Float32Array(mem,start+4*n,n)
+      for(let j=0;j<n;j++){
+        rgb[j]=Math.imul(j+23,0x734bb11f)
+        const x=j%w,y=Math.floor(j/w)
+        depth[j]=x<w/4||j%27===4?0:j%8===5?scale*.25:
+          j%17===13&&early?.063:scale*(1.75+.18*Math.sin(x*.057)+.14*Math.cos(y*.2)+j%8*.000344)
+      }
+      const original=rgb.slice(),z=depth.slice()
+      wasm.handFinish(f,early)
+      assert.deepEqual(depth,z)
+      assert(rgb.some((v,i)=>v!==original[i]))
+      assert(rgb.every((v,i)=>v>>>24===original[i]>>>24))
+      return rgb.slice()
+    })
+    assert.deepEqual(samples[0],samples[1])
+  }
+})
+
+test('four-wide equipment lighting preserves mixed fabric and metal runs and scalar tails',()=>{
+  for(const textured of [false,true]){
+    const result=kernels.map(({wasm,mem,end})=>{
+      // Exercise the lighting pass without rasterizing any indices.
+      const n=157,base=end+n*12,surface=base+n*24,grain=surface+n*8,scratch=grain+n*12
+      const matrix=new Float32Array(mem,4096,32)
+      matrix.fill(0)
+      matrix[0]=matrix[5]=matrix[10]=matrix[15]=1
+      matrix.set([.8,0,-.6,.36, 0,1,0,.48, .6,0,.8,-.8, .15,-.06,-.28,.81],16)
+      const p=new Float32Array(mem,end,3*n),c=new Float32Array(mem,base,6*n)
+      const s=new Float32Array(mem,surface,2*n),t=new Float32Array(mem,grain,3*n)
+      for(let i=0;i<n;i++){
+        const a=i*.04
+        p.set([.12*Math.sin(a),.22-i*.003,-.19-i*.002],i*3)
+        c.set([.02+i*.001,.38,.86-i*.003],i*3)
+        c.set([.6*Math.sin(a),.8,.6*Math.cos(a)],(i+n)*3)
+        s.set([.13+i*.005,.5+.5*Math.sin(i)],i*2)
+        t[3*i+2]=i%17<3?2:-1
+      }
+      wasm.batch(0,2,end,n,0,scratch,.025,42,textured?grain:0,surface,0)
+      return new Uint32Array(mem,scratch+n*16,n).slice()
+    })
+    assert(new Set(result[0]).size>90)
+    assert.deepEqual(result[0],result[1])
+  }
+})
+
 test('close weapon reflections use the material channels without changing projection',()=>{
   for(const {wasm,mem,end,rgb,depth} of kernels){
     const n=3,idx=end+12*n,base=idx+12,surface=base+n*24
@@ -925,17 +977,19 @@ test('High paint stays inside its atlas cell at both label sizes, including the 
     const base=wasm.fieldAddress(),paint=new Uint32Array(mem,base,1024**2)
     const dark=0xff000000,red=0xff0000ee
     paint.fill(0xff00ee00)
-    for(const [first,last] of [[0,256],[768,896]]){
-      for(let y=first;y<last;y++)paint.fill(red,1024*y+first,1024*y+last)
+    const tiles=[[0,0,256],[768,768,128],[512,896,128]]
+    for(const [left,top,size] of tiles){
+      for(let y=top;y<top+size;y++)paint.fill(red,1024*y+left,1024*y+left+size)
     }
     wasm.preparePaint(base)
     try{
-      for(const [origin,limit,mode] of [[0,.25,13],[.75,.875,14]]){
-        for(const reach of [origin+.02,limit+.75]){
+      for(const [left,top,size] of tiles){
+        const u=left/1024,v=top/1024,mode=left===768?14:13
+        for(const reach of [.02,size/1024+.75]){
           rgb.fill(blank);depth.fill(0)
           // Overshoot deliberately. The triangle begins in a red cell
           // and must never sample green, even at the edge of a label.
-          wasm.triangle(mode,0xffffff,0,0,1,origin,origin,32,0,1,reach,origin,0,32,1,origin,reach)
+          wasm.triangle(mode,0xffffff,0,0,1,u,v,32,0,1,u+reach,v,0,32,1,u,v+reach)
           assert(depth.every(z=>z===1))
           assert(rgb.every(v=>(v&255)>150&&!(v&0xff00)&&v!==dark))
         }

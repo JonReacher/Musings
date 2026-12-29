@@ -37,10 +37,11 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
     }
     if(k==='fir'){
       trees.push({x,y,z,s,angle:random()*PI})
-      // The ends are buried in the terrain and the crown.
-      batch.use(BARK).rod(0,-.59,0,0,7.01,0,.323,0x735d4c,.48,8,true)
+      // The High crown includes the upper trunk. Let the 3D trunk taper
+      // into it so an opaque pole cannot stand in front of the needles.
+      batch.use(BARK).rod(0,-.59,0,0,batch.high?3.71:7.01,0,.323,0x735d4c,.48,8,true)
       for(let i=0;i<2;i++){
-        const h=2+random()*3,az=random()*TAU
+        const h=2+random()*(batch.high?1.58:3),az=random()*TAU
         batch.fine().rod(0,h,0,.62*Math.cos(az),h+.13,.62*Math.sin(az),.055,0x513d2d,.3,4,true)
       }
       if(batch.high)trunk(batch,profile)

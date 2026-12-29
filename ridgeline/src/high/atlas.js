@@ -9,7 +9,7 @@ let sheet
 export function paintedAtlas(){
   if(sheet)return sheet
   let samples
-  sheet=makeTexture(1024,1024,(c,w,h)=>{samples=draw(c,w,h)})
+  sheet=makeTexture(1024,1024,(c,w,h)=>{samples=draw(c,w,h)},false,{willReadFrequently:true})
   // Keep the readback out of Three's JSON-based userData copies.
   Object.defineProperty(sheet.userData,'samples',{value:samples})
   sheet.name='Ghost Commander · painted details'
@@ -128,7 +128,6 @@ function draw(c,width,height){
     rect(128+s*79-29,129,58,81,'#0f191ca5');rect(128+s*79-16,105,32,38,'#101a1c80')
   }
   line(48,'#dfefff1b',64,-6,-8,209);line(7,'#dfefff23',103,0,24,234)
-  line(5,'#111c1f',26,226,121,161,161,139);line(8,'#1a2323',116,191,158,59)
   frame(12,11,232,234,17,'#192527');frame(20,18,216,218,3,'#87908a')
   cell(art.canvas,vertical('#f6f1de','#dbd6bf','#c5c4b1','#8b8471'))
   for(let j=0;j<3;j++)for(let i=0;i<256;i++){
@@ -287,6 +286,53 @@ function draw(c,width,height){
         rect(61,95+i*18,117,4,'#91967b')
       }
     }
+  }
+  // Folded UVs repeat four raised ribs around the stem and follow each
+  // elbow. Centre the areoles on the ridges, including both edges.
+  const spec=rng(16531)
+  cell(art.cardon,'#42664b')
+  for(let x=8;x<=248;x+=60){
+    rect(x-30,0,60,256,gradient(x-30,0,x+30,0,'#2d5135','#6a9d6c','#97b878','#518057','#2d5135'))
+    for(let j=0;j<29;j++){
+      const a=x+(spec()-.5)*48,y=spec()*256
+      line(.8+spec()*2,spec()>.5?'#b4c78457':'#12473547',a,y,a+1,y+8+spec()*45)
+    }
+    for(let j=0;j<8;j++){
+      const y=23+j*30+(spec()-.5)*5
+      disc(x,y+1,6,'#24432bcc')
+      disc(x,y,4.4,'#9c6942')
+      for(let k=0;k<6;k++){
+        const a=k*TAU/6+.4
+        line(1.5,'#fdd893',x,y,x+10*Math.cos(a),y+8*Math.sin(a))
+      }
+      disc(x,y-1,3,'#fbe5ab')
+    }
+  }
+  // A pinna is much longer than it is wide. Stripes converge along its
+  // central vein, with progressively drier yellow margins at the tip.
+  cell(art.pinna,vertical('#eef59a','#bed078','#9aba57','#4b723a'))
+  for(let i=0;i<110;i++){
+    const x=spec()*256,d=spec()*60
+    line(1+spec()*7,i%2?'#e1f08a38':'#294f3636',x,d,128+(x-128)*.73,255-d*.33)
+  }
+  line(13,'#40712b66',123,0,120,256)
+  line(6,'#d9df8cbb',129,2,128,256)
+  for(const x of [10,244])line(9,'#c2ae5caa',x,0,x,256)
+
+  // Interlocking rolled armour with edge wear, recessed bolts and a
+  // narrow anti-slip tread. Repeat at panel scale on the cab and hull.
+  cell(art.deck,vertical('#818e74','#75816a','#596650'))
+  for(let i=0;i<530;i++){
+    const x=spec()*256,y=spec()*256
+    rect(x,y,spec()*24+1,spec()*6+1,i%2?'#a4aa7a4b':'#30352336')
+  }
+  frame(10,10,236,236,7,'#364333')
+  frame(15,15,226,226,3,'#d2cda273')
+  for(const i of [26,230])for(const j of [26,126,230])stud(i,j,5)
+  for(let i=0;i<14;i++)for(const x of [47,209]){
+    const y=28+i*15
+    line(4,'#45503e89',x-7,y+5,x+7,y-5)
+    line(2,'#aaa87bb2',x-7,y+7,x+7,y-3)
   }
   c.restore()
   for(let j=0;j<2;j++){

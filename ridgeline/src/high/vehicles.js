@@ -39,6 +39,12 @@ export function logisticsTruck(b,fit){
   panel(f,art.hazard,0,.794,-2.981,.84,.103,PI)
   panel(f,art.gate,0,1.029,2.908,2.288,.682)
   panel(f,art.canvas,0,2.003,2.866,1.869,1.205,0,0x535848)
+  panel(f,art.canvas,0,2.382,-.819,1.956,.464,PI,0x858b73)
+  panel(f,art.deck,0,2.154,-1.65,2.316,1.782,0,0xc4c8ac,-PI/2)
+  panel(f,art.deck,0,1.596,-2.69,2.149,.374,0,0xdedfc5,-PI/2+.033)
+  for(let i=0;i<3;i++){
+    panel(f,art.canvas,0,2.631,-.184+1.186*i,1.956,1.183,0,0x747867,-PI/2)
+  }
   // A raised rolled top hem and the tailgate crossbar.
   f.use(PLANK).rod(-1.118,2.515,2.84,1.118,2.515,2.84,.116,0x5f624b,1,8)
   f.use(STEEL).box(0,.652,2.894,2.38,.107,.135,metal)
@@ -46,6 +52,12 @@ export function logisticsTruck(b,fit){
     const a=s*PI/2
     panel(f,art.cab,s*.555,1.774,-2.582,1.035,.411,PI)
     panel(f,art.cab,s*1.18,1.683,-1.644,1.356,.597,a)
+    // Keep the wipers on the windshield. The side glass and periscopes
+    // use the same reflected skyline.
+    near.use(STEEL).rod(s*.875,1.605,-2.596,s*.481,1.752,-2.603,.013,rubber,.72,4,true)
+    near.rod(s*.602,1.635,-2.611,s*.399,1.892,-2.611,.017,rubber,1,4,true)
+    panel(f,art.scuffed,s*.771,1.222,-2.906,.69,.469,PI,0xede2b4)
+    panel(f,art.scuffed,s*1.193,2.101,-1.65,1.793,.079,a,0xc3c5b9)
     // Distinct door surround, step and fuel tank in the space between axles.
     for(const z of [-2.396,-.881])f.use(STEEL).box(s*1.169,1.515,z,.083,1.133,.106,olive)
     f.box(s*1.173,1.367,-1.664,.094,.11,1.559,olive)
@@ -95,6 +107,10 @@ export function carrierTrim(b,fit){
   wheels(f,near,'armor',fit)
   f.use(STEEL).tube(0,2.437,-.461,.403,.081,metal,1,14)
   f.tube(0,2.482,-.461,.311,.027,olive,1,14)
+  panel(f,art.deck,0,2.504,-.461,.601,.601,0,0xcac5ac,-PI/2,0,14)
+  panel(f,art.deck,0,1.722,-2.554,2.324,1.32,PI,0xfffede,PI/2-.359)
+  panel(f,art.scuffed,0,1.96,-.407,2.377,2.881,0,0xdcdcc4,-PI/2)
+  panel(f,art.deck,0,1.96,1.922,2.365,1.78,0,0xe4e3d3,-PI/2)
   f.box(0,1.605,-2.872,1.348,.053,.373,metal,-.359)
   panel(f,art.grille,0,1.657,-2.871,1.21,.295,PI,0xd2d2ca,PI/2-.359)
   f.use(STEEL).box(0,1.281,-3.233,1.327,.182,.098,0x48503d)
@@ -114,6 +130,11 @@ export function carrierTrim(b,fit){
     f.box(s*1.136,1.467,-3.214,.526,.072,.198,olive)
     near.box(s*1.338,1.331,-3.206,.087,.109,.094,0xd88531)
     // Periscope windows and curved cupola rim.
+    f.box(s*.909,1.739,-2.598,.102,.076,1.209,metal,-.359)
+    f.box(s*1.11,1.26,-3.233,.748,.06,.106,olive)
+    near.box(s*.867,1.539,-3.158,.179,.079,.092,edge)
+    near.box(s*1.36,1.061,-3.168,.089,.111,.093,brass)
+    near.rod(s*.09,2.523,-.352,s*.18,2.523,-.587,.025,metal,1,5)
     for(let i=0;i<3;i++){
       const a=s*(.63+i*.683)
       f.use(GLASS).box(Math.sin(a)*.594,2.315,-.461-Math.cos(a)*.594,.244,.097,.104,0x172c30,0,-a)

@@ -273,6 +273,39 @@ export function intensify(mask:i32,seed:i32,shift:i32,cols:i32):void{
   const delta=(q-z)*k
   return delta/(1+Mathf.abs(delta))
 }
+@inline function relief4(i:i32,z:v128,k:v128,cut:v128):v128{
+  const q=v128.load(DEPTH+i),d=f32x4.mul(f32x4.sub(q,z),k)
+  const step=f32x4.div(d,f32x4.add(float4(1),f32x4.abs(d)))
+  return v128.bitselect(step,float4(-.32),f32x4.gt(q,cut))
+}
+@inline function reliefPair(i:i32,offset:i32,z:v128,k:v128,cut:v128):v128{
+  return f32x4.add(relief4(i+offset,z,k,cut),relief4(i-offset,z,k,cut))
+}
+@inline function positive4(x:v128,y:v128):v128{
+  return f32x4.add(f32x4.pmax(float4(0),x),f32x4.pmax(float4(0),y))
+}
+// A group may straddle the gun silhouette or a thermal boundary. Keep
+// the original colour and the heat byte for every unshaded lane.
+@inline function handFinish4(i:i32,stride:i32,across:i32,down:i32,f:f32,spread:f32,cutoff:f32):void{
+  const z=v128.load(DEPTH+i),cut=float4(cutoff),active=f32x4.gt(z,cut)
+  if(!v128.any_true(active))return
+  const k=f32x4.div(float4(f),z),far=f32x4.mul(k,float4(spread))
+  const a=reliefPair(i,4,z,k,cut),b=reliefPair(i,stride,z,k,cut)
+  const c=reliefPair(i,across,z,far,cut),d=reliefPair(i,down,z,far,cut)
+  const rim=positive4(f32x4.neg(a),f32x4.neg(b))
+  const crease=positive4(a,b),cavity=positive4(c,d)
+  const seed=i32x4.mul(i32x4.add(int4(i),i32x4(0,4,8,12)),int4(0x9e3779b9))
+  const h=i32x4.mul(v128.xor(seed,i32x4.shr_u(seed,16)),int4(0x85ebca6b))
+  const wear=f32x4.mul(f32x4.convert_i32x4_s(i32x4.shr_u(h,24)),float4(.00392157))
+  const shade=f32x4.add(f32x4.mul(crease,float4(50)),f32x4.mul(cavity,float4(40)))
+  const shadow=f32x4.pmin(float4(133),f32x4.add(shade,f32x4.mul(wear,float4(17))))
+  const edge=f32x4.add(float4(18),f32x4.mul(wear,float4(38)))
+  const lift=f32x4.add(f32x4.mul(f32x4.pmin(float4(.96),rim),edge),f32x4.mul(wear,float4(9)))
+  const m=v128.load(RGB+i)
+  const base=mix4(m,int4(0xff0a0906),i32x4.trunc_sat_f32x4_s(shadow))
+  const col=mix4(base,int4(0xffe9e1d9),i32x4.trunc_sat_f32x4_s(lift))
+  v128.store(RGB+i,v128.bitselect(col,m,v128.and(active,int4(0xffffff))))
+}
 export function handFinish(f:f32,early:bool):void{
   const cutoff:f32=early?64:0
   const radius=min<i32>(14,max<i32>(2,rounded(f*.013)))
@@ -286,6 +319,10 @@ export function handFinish(f:f32,early:bool):void{
         const c=f32x4.max(v128.load(DEPTH+i),v128.load(DEPTH+i+16))
         const d=f32x4.max(v128.load(DEPTH+i+32),v128.load(DEPTH+i+48))
         if(!v128.any_true(f32x4.gt(f32x4.max(c,d),float4(cutoff)))){i+=60;continue}
+      }
+      if(ASC_FEATURE_SIMD&&!(i&15)&&i+16<=row+stride-across){
+        handFinish4(i,stride,across,down,f,spread,cutoff)
+        i+=12;continue
       }
       const z=load<f32>(DEPTH+i)
       if(z<=cutoff)continue
@@ -962,7 +999,7 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
     level=ratio<3?0:ratio<12?1:ratio<48?2:ratio<192?3:ratio<768?4:5
     page=levelAddress(paint,paint+4194304,1024,level)
     texSide=1024>>level
-    const labels=u>=.75&&v>=.75
+    const labels=u>=.5&&v>=.75
     paintWidth=texSide>>(labels?3:2)
     const cells:f32=labels?8.:4.
     tex=sampleFloor(u*cells)*paintWidth
@@ -1149,12 +1186,68 @@ export function tuftShade(wx:f32,wz:f32):u32{
 // On High the close weapon gets a view-dependent highlight and a two-tone
 // environment reflection. Evaluate the roughness and metal channels once
 // per vertex. Textiles keep the lower-frequency lighting of the field rig.
+@inline function sat4(x:v128):v128{
+  return f32x4.pmin(float4(1),f32x4.pmax(float4(0),x))
+}
+@inline function dotPairs(x:v128,y:v128,z:v128,a:v128,b:v128,c:v128):v128{
+  return f32x4.add(f32x4.add(f32x4.mul(x,a),f32x4.mul(y,b)),f32x4.mul(z,c))
+}
+@inline function handChannel4(rgb:v128,wrap:v128,beam:v128,spec:v128,sky:v128,w:f32,b:f32,s:f32):v128{
+  const lit=f32x4.add(f32x4.mul(wrap,float4(w)),f32x4.mul(beam,float4(b)))
+  const surface=f32x4.mul(f32x4.mul(rgb,lit),float4(128))
+  const value=f32x4.add(f32x4.add(surface,spec),f32x4.mul(sky,float4(s)))
+  return i32x4.min_u(i32x4.trunc_sat_f32x4_u(value),int4(255))
+}
+@inline function handLights4(p:i32,rgb:i32,normal:i32,surface:i32):v128{
+  const na=v128.load(normal),nb=v128.load(normal,16),nc=v128.load(normal,32)
+  const a=tripleX(na,nb,nc),b=tripleY(na,nb,nc),c=tripleZ(na,nb,nc)
+  const x=dot4(a,b,c,matrix(16),matrix(20),matrix(24),0)
+  const y=dot4(a,b,c,matrix(17),matrix(21),matrix(25),0)
+  const z=dot4(a,b,c,matrix(18),matrix(22),matrix(26),0)
+  const pa=v128.load(p),pb=v128.load(p,16),pc=v128.load(p,32)
+  const u=tripleX(pa,pb,pc),v=tripleY(pa,pb,pc),w=tripleZ(pa,pb,pc)
+  const px=dot4(u,v,w,matrix(16),matrix(20),matrix(24),matrix(28))
+  const py=dot4(u,v,w,matrix(17),matrix(21),matrix(25),matrix(29))
+  const pz=dot4(u,v,w,matrix(18),matrix(22),matrix(26),matrix(30))
+  const norm=f32x4.sqrt(f32x4.add(dotPairs(px,py,pz,px,py,pz),float4(.000001)))
+  const k=f32x4.div(float4(-1),norm)
+  const facing=sat4(f32x4.mul(k,dotPairs(px,py,pz,x,y,z)))
+  const edge=f32x4.sub(float4(1),facing)
+  const fresnel=f32x4.mul(f32x4.mul(edge,edge),edge)
+  const reflect=f32x4.sub(f32x4.mul(f32x4.add(y,y),facing),f32x4.mul(py,k))
+  const sky=sat4(f32x4.add(f32x4.mul(reflect,float4(1.5)),float4(.39)))
+  const l=v128.load(surface),r=v128.load(surface,16)
+  const metal=i32x4.shuffle(l,r,1,3,5,7),rough=i32x4.shuffle(l,r,0,2,4,6)
+  const sun=f32x4.pmax(float4(0),dot4(x,y,z,matrix(19),matrix(23),matrix(27),0))
+  const wrap=f32x4.add(f32x4.add(float4(.64),f32x4.mul(float4(.23),y)),f32x4.mul(float4(.1),sky))
+  const beam=f32x4.mul(f32x4.add(f32x4.mul(float4(.8),sun),float4(.048)),float4(matrix(31)))
+  const smooth=f32x4.mul(f32x4.add(float4(.19),f32x4.mul(float4(.81),metal)),f32x4.sub(float4(1.13),rough))
+  const spec=f32x4.mul(smooth,float4(.57+.43*matrix(31)))
+  const key=f32x4.mul(k,dot4(px,py,pz,matrix(19),matrix(23),matrix(27),0))
+  const hot=f32x4.pmax(float4(0),f32x4.sub(f32x4.mul(f32x4.add(facing,facing),sun),key))
+  const h2=f32x4.mul(hot,hot),h4=f32x4.mul(h2,h2),h8=f32x4.mul(h4,h4)
+  const pin=f32x4.mul(f32x4.mul(h8,h8),float4(61))
+  const shine=f32x4.mul(spec,f32x4.add(f32x4.add(pin,f32x4.mul(fresnel,float4(18))),float4(4)))
+  const blue=f32x4.mul(f32x4.mul(spec,sky),f32x4.add(float4(17),f32x4.mul(fresnel,float4(27))))
+  const d=v128.load(rgb),e=v128.load(rgb,16),f=v128.load(rgb,32)
+  const red=handChannel4(tripleX(d,e,f),wrap,beam,shine,blue,.84,1,.74)
+  const green=handChannel4(tripleY(d,e,f),wrap,beam,shine,blue,.95,.8,.91)
+  const azure=handChannel4(tripleZ(d,e,f),wrap,beam,shine,blue,1.1,.56,1.14)
+  return v128.or(v128.or(int4(0xff000000),red),v128.or(i32x4.shl(green,8),i32x4.shl(azure,16)))
+}
 function handLights(start:i32,base:i32,n:i32,surface:i32,lights:i32,grain:i32):void{
   for(let i=0;i<n;i++){
     const rgb=base+i*12,normal=rgb+n*12
     if(grain&&load<f32>(grain+i*12+8)>=0){
       store<u32>(lights+4*i,surfaceColor(2,rgb,normal,128))
       continue
+    }
+    // Do not cross the edge of a textile group. Mixed groups and the
+    // final one to three vertices use the scalar calculation below.
+    if(ASC_FEATURE_SIMD&&i+4<=n&&(!grain||(
+      load<f32>(grain+i*12+20)<0&&load<f32>(grain+i*12+32)<0&&load<f32>(grain+i*12+44)<0))){
+      v128.store(lights+4*i,handLights4(start+i*12,rgb,normal,surface+i*8))
+      i+=3;continue
     }
     const a=load<f32>(normal),b=load<f32>(normal+4),c=load<f32>(normal+8)
     const x=matrix(16)*a+matrix(20)*b+matrix(24)*c

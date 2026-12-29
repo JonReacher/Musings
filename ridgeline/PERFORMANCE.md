@@ -2,6 +2,19 @@
 
 The built-in v0.7 benchmark runs the same First Light rescue with five M4A1s on every device. Saved role and Armory preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
 
+## Basic and High assets
+
+Choose **Asset quality** separately from **Render quality**. On a laptop, start with High assets, High · Fast rendering and adaptive resolution. Use **Settings → Camera views → Assets** to compare the models from a fixed pose. Run **60 s benchmark** with each set to compare motion. If turns feel slow or adaptive resolution is losing too much detail, try Basic. The same maps and saves work in both modes.
+
+High shares a single 1024 × 1024 sheet for glass, painted trim, plants, signs, fabric and vehicle fittings. The six software mip levels together use about 5.33 MiB. The scenery worker uses spare space in its existing memory. Basic leaves the sheet out of the scene. Fine trim drops out as its projected size falls, with separate distant meshes for rocks and desert plants. Magnification brings detail back. Nearby soldiers carry additional fittings on their existing joints. The two more distant rigs keep the original triangle counts.
+
+For repeatable runs, use the same build, alternate the order and close other busy tabs. The second command fixes the pixel count so that adaptation cannot conceal the difference in work per frame. Repeat each with `--assets high`. The JSON includes the selected assets, render preset, actual resolutions, timing windows, scene buffer estimates and mission result.
+
+```sh
+npm run benchmark -- --backend cpu --quality native --assets basic
+npm run benchmark -- --backend cpu --quality native --assets basic --lock --width 960 --height 540
+```
+
 ## Enhanced at 1080p
 
 Open `?profile=high` and `?profile=enhanced` in turn on the same display and browser. Go fullscreen and run **60 s benchmark** from each menu. Keep the tab visible, alternate the order across runs and check the saved JSON. For a valid fixed 1080p result all measured frames must use WebGL 2 and the minimum and maximum buffer sizes must both be 1920 × 1080. Exclude runs with a renderer switch or a hidden tab. Compare moving or aiming, the slowest ten seconds, and P95 frame intervals as well as the average. At 60 Hz each refresh is about 16.67 ms.

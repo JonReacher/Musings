@@ -127,6 +127,9 @@ def check(browser):
       v.env.sky.material.uniforms.skyMap.value.image?.width&&v.env.uniforms.fieldAtlas.value.userData.ready""", polling=60)
     js("v.render(0,lead,0,0,1,true)")
     page.wait_for_function("r.background?.ready", polling=30)
+    # Desert deployments have no firs. The worker must still start
+    # without generating, copying or downsampling the alpine canopy.
+    assert js("!v.env.cover.pines.geometry.index.count && !r.tree")
     # Enter a new tile, look across the distant horizon, zoom and pan
     # back. Compare the first frame of each turn, including new uploads.
     frames, skipped = js("""async()=>{

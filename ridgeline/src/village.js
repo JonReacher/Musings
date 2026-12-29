@@ -7,7 +7,7 @@ import {blades,cardon} from './desert.js'
 import {tint} from './mesh.js'
 import {masonry} from './wall-ground.js'
 import {courtyard,checkpointTrim,roadSign,terminal} from './high/cover.js'
-import {palmTrunk,pinnae,frond,cardonBloom,waxedLeaf,nopalSpines,blossom} from './high/nature.js'
+import {palmTrunk,pinnae,frond,cardonBloom,waxedStem,waxedLeaf,nopalSpines,blossom} from './high/nature.js'
 import {tentcloth,facadeTrim,houseTrim,missionTrim,fieldTent} from './high/village.js'
 import {market,relay,chimney,fountainTrim,cutPaper,campFlag} from './high/landmarks.js'
 
@@ -469,7 +469,8 @@ function cactus(b,r){
   if(b.high)cardonBloom(b,h)
   const far=b.high&&b.distant?.()
   const stem=(ribs,path,yaw=0)=>{
-    b.use(PLASTER,1,CARDON).put(cardon(ribs,path),0,0,0,1,1,1,green,0,yaw)
+    if(b.high)waxedStem(b,ribs,path,green,yaw)
+    else b.use(PLASTER,1,CARDON).put(cardon(ribs,path),0,0,0,1,1,1,green,0,yaw)
     if(far){
       const rings=ribs===12?[0,2,4,7]:[0,2,4,5,8]
       far.use(PLASTER,1,CARDON).put(cardon(3,rings.map(i=>path[i])),0,0,0,1,1,1,green,0,yaw)

@@ -2,71 +2,84 @@ import {makeTexture} from '../mesh.js'
 import {rng,TAU,PI} from '../world.js'
 
 let fir
-// Build a single naturalistic crown at load. The two tapering, crossed
-// planes, their depth order and the size of the software cache stay fixed.
+// Build the crown once at load. Cache small sprays of needles and use
+// them to dress the boughs from back to front. Their footprint stays
+// within the two crossed, tapered pine cards and the 1024² software map.
+function spray(tone,r){
+  const c=document.createElement('canvas')
+  c.width=112;c.height=184
+  const g=c.getContext('2d',{willReadFrequently:true})
+  const color=v=>'rgb('+tone.map(k=>Math.min(255,Math.round(k*v))).join(',')+')'
+  const line=(a,b,u,v,width,col)=>{
+    g.strokeStyle=col;g.lineWidth=width
+    g.beginPath();g.moveTo(a,b);g.lineTo(u,v);g.stroke()
+  }
+  for(let i=0;i<9;i++){
+    const y=i*18,x=54+9*Math.sin(i*.38)
+    line(x,y,54+9*Math.sin((i+1)*.38),y+18,5-i*.38,i<2?'#4c3924':color(.58))
+  }
+  for(let i=0;i<34;i++){
+    const side=i%2?1:-1,t=i/34,x=54+9*Math.sin(t*3.46),y=5+t*146
+    const dx=side*(42-27*t)*(.47+r()*.7),dy=(51-29*t)*(.62+r()*.64)
+    const light=(side===1?1.28:.96)*(.5+r()*.77)
+    line(x,y,x+dx,y+dy,4,color(light*.73))
+    // Gapped pairs of short needles. Group into a twig of changing
+    // thickness so that the silhouette holds up in the smaller mips.
+    for(let j=0;j<17;j++){
+      const k=j/17,sign=j%2?side:-side
+      const a=x+dx*k,b=y+dy*k-4*Math.sin(k*PI)
+      const size=1-.54*k
+      const u=a+size*(sign*(5+r()*8)+side*6),v=b+size*(9+r()*12)
+      line(a,b,u,v,2.7+size,color(light*(.58+r()*.55+.36*k)))
+    }
+    if(i%3===1)line(x+dx*.83,y+dy*.79,x+dx+side*3,y+dy+5,2.4,color(1.82))
+  }
+  return c
+}
+
 export function firCrown(){
   if(fir)return fir
   const r=rng(27941)
-  const sprays=['#122927','#203c36','#31523f','#486341','#667a45','#859452','#a7ac63'].map((color,i)=>{
-    const sprig=document.createElement('canvas')
-    sprig.width=104;sprig.height=162
-    const c=sprig.getContext('2d')
-    c.strokeStyle=color;c.fillStyle=color
-    c.lineWidth=3.5
-    c.beginPath();c.moveTo(42,4);c.quadraticCurveTo(67,56,44,151);c.stroke()
-    for(let j=0;j<39;j++){
-      const t=j/39,length=(1.12-t*.61)*(.4+r()*.71),sign=j%2?1:-1
-      const y=11+t*130,x=43+11*Math.sin(t*PI)
-      const a=x+sign*(10+32*length),b=Math.min(161,y+17+32*length)
-      c.beginPath();c.moveTo(x,y-7)
-      c.quadraticCurveTo(a,y+8,a,b)
-      c.quadraticCurveTo(a-sign*5,y+12,x,y+9)
-      c.fill()
-      if(j%5===0&&i>2){
-        c.fillStyle='#d4c88366'
-        c.beginPath();c.moveTo(a,b);c.lineTo(a-sign*5,b-15);c.lineTo(a,b-8);c.fill()
-        c.fillStyle=color
-      }
-    }
-    return sprig
-  })
+  const sprays=[[18,34,27],[28,47,36],[39,58,40],[57,77,44],
+    [85,103,49],[112,126,55],[153,157,75],[195,185,105]].map(c=>spray(c,r))
   fir=makeTexture(1024,1792,c=>{
-    c.fillStyle='#493627'
-    c.beginPath();c.moveTo(512,12);c.lineTo(530,1325);c.lineTo(493,1325);c.fill()
-    // Recessed limbs first, then the long lateral boughs and short tips
-    // facing the viewer. Sidelight picks out the upper edge of each spray.
-    for(let level=0;level<23;level++){
-      const y=1347-level*56,t=1-level/23
-      const width=(.758+.242*Math.sin(t*3.51))*(51+367*t**.8)
+    c.fillStyle='#503d2b'
+    c.beginPath();c.moveTo(512,7);c.lineTo(534,1420);c.lineTo(490,1420);c.fill()
+    // The light comes through the right-hand edge of the foliage.
+    // Limbs sag under their own weight, turning up at the outer tips.
+    for(let level=0;level<19;level++){
+      const y=1320-level*69,t=1-level/19
+      const width=(.91+.132*Math.sin(t*3.22))*(26+403*t**.84)
       for(let j=0;j<6;j++){
         const sign=(level+j)%2?1:-1
-        const length=width*(.699+r()*.401)*(j<2?.62:j<4?1:.38+r()*.28)
-        const y0=y+(r()-.5)*89,drop=Math.min(151,18+length*.32)*(j>3?1.35:1)
-        const x0=512+(r()-.5)*14
-        const count=Math.ceil(length/12)
-        const light=(sign<0?1:0)+(j<2?0:j<4?1:2)
-        c.beginPath();c.moveTo(x0,y0);c.strokeStyle='#413524';c.lineWidth=2+4*t
-        c.quadraticCurveTo(x0+sign*length*.66,y0+drop*1.3,x0+sign*length,y0+drop*.73);c.stroke()
+        const length=width*(.69+r()*.39)*(j<2?.63:j<4?1:.31+r()*.36)
+        const y0=y+(r()-.5)*73,drop=(.1+r()*.35)*length-13
+        const x0=512+(r()-.5)*17
+        const count=Math.ceil(length/14)
+        const light=(sign>0?2:0)+(j<2?0:j<4?2:1)
+        c.beginPath();c.moveTo(x0,y0);c.strokeStyle='#423121';c.lineWidth=2+5*t
+        c.quadraticCurveTo(x0+sign*length*.5,y0+drop*1.44,x0+sign*length,y0+drop*.58);c.stroke()
         for(let k=0;k<=count;k++){
-          const p=k/count,x=x0+sign*length*p,v=y0+drop*(2.6*p-1.87*p*p)
-          const size=(.365+r()*.644)*(.3+.64*t**.65)*(1.021-.52*p)
-          const angle=sign*(.08+.46*p+r()*.688)
+          const p=k/count,x=x0+sign*length*p,v=y0+drop*(2.88*p-2.3*p*p)
+          const size=(.38+r()*.74)*(.21+.75*t**.64)*(1.025-.51*p)
+          const angle=sign*(.02+.76*p*p+r()*.34)
           c.save();c.translate(x,v);c.rotate(-angle)
-          c.drawImage(sprays[(r()*2)|0],-35*size,-15*size,73*size,184*size)
-          c.rotate(angle*.52)
-          c.drawImage(sprays[light+Math.floor(r()*2)],-27*size,-29*size,60*size,152*size)
-          c.rotate(-angle*.86)
-          const edge=light+Math.floor(p*1.61+r()*1.48)
-          c.drawImage(sprays[edge],-11*size,-31*size,29*size,76*size)
+          c.drawImage(sprays[r()<.61?0:1],-51*size,-9*size,91*size,192*size)
+          c.rotate((r()-.47)*.68)
+          const tone=light+Math.floor(r()*1.64)
+          c.drawImage(sprays[tone],-32*size,-18*size,67*size,(103+57*r())*size)
+          c.rotate(-sign*(.54+r()*.72))
+          const edge=light+Math.floor(p*1.55+r()*1.89)
+          c.drawImage(sprays[edge],-17*size,-21*size,38*size,(44+32*r())*size)
           c.restore()
         }
       }
     }
-    for(let i=0;i<21;i++){
-      c.save();c.translate(512,i*6+4);c.rotate((i%2?1:-1)*(1.11+i*.03))
-      c.drawImage(sprays[3+i%3],-12,0,23,13+1.8*i);c.restore()
+    for(let i=0;i<30;i++){
+      c.save();c.translate(512,i*4+3);c.rotate((i%2?1:-1)*(1.31+i*.015))
+      c.drawImage(sprays[2+i%5],-11,0,21,12+1.6*i);c.restore()
     }
-  })
+  },false,{willReadFrequently:true})
   fir.name='Subalpine fir'
   fir.flipY=true
   return fir

@@ -444,7 +444,7 @@ export function makeMaterial(uniforms,variant='static'){
               // mip below the point where adjacent motifs could bleed.
               vec2 dx=dFdx(tile),dy=dFdy(tile);
               float lod=clamp(.5*log2(max(1.,1048576.*max(dot(dx,dx),dot(dy,dy)))),0.,5.);
-              float size=min(tile.x,tile.y)>=.75?.125:.25;
+              float size=tile.x>=.5&&tile.y>=.75?.125:.25;
               vec2 cell=floor(tile/size)*size;
               float pad=.5*exp2(ceil(lod))/1024.;
               c*=textureLod(paintTex,clamp(tile,cell+pad,cell+size-pad),lod).rgb;

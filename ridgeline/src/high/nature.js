@@ -2,6 +2,8 @@ import {BufferGeometry,Float32BufferAttribute} from 'three'
 import {FLAT,BARK} from '../scenery.js'
 import {tint} from '../mesh.js'
 import {PI,TAU,clamp} from '../world.js'
+import {cardon} from '../desert.js'
+import {art,region,PAINT} from './paint.js'
 
 // Blue wax over the central fold and yellowed tips on the outer row.
 // There are thousands of leaves. Keep the folded leaf's eight vertices
@@ -44,8 +46,8 @@ export function trunk(b,profile){
     const a=i*2.4+phase,x=Math.sin(a),z=Math.cos(a),len=.773+.22*z
     const ground=profile?.(x*len,z*len)??0
     d.rod(.21*x,.255+.14*x,.21*z,len*x,ground-.094,len*z,.191,0x645139,.33,5,true)
-    const y=1.97+i*.518
-    d.rod(.184*x,y,.184*z,x*.749,y-.092,z*.749,.068,0x4a3326,.38,5)
+    const y=1.86+i*.376
+    d.rod(.146*x,y,.146*z,x*.749,y-.092,z*.749,.068,0x4a3326,.38,5)
   }
 }
 export function shrub(b,profile){
@@ -112,6 +114,37 @@ export function fissures(original,seed,arid,main){
   return g
 }
 
+// Preserve the profile and all original elbow locations. Insert a ring
+// only where a straight section is too long for one run of the artwork.
+// Fold a strip of four ribs at its ends, keeping each spine cluster on
+// the crest. Adjacent faces use the same indices even at the folds.
+export function waxedStem(b,ribs,path,green,yaw){
+  const rings=[path[0]],v=[0]
+  let phase=0,step=1
+  for(let j=1;j<path.length;j++){
+    const a=path[j-1],p=path[j]
+    const d=Math.hypot(a[0]-p[0],a[1]-p[1]),count=Math.ceil(d/1.18)
+    for(let k=1;k<=count;k++){
+      const size=Math.min(1,d/count*1.33)
+      if(phase+step*size>1||phase+step*size<0)step=-step
+      phase=clamp(phase+step*size,0,1)
+      v.push(phase)
+      rings.push(k===count?p:p.map((val,i)=>a[i]+(val-a[i])*k/count))
+    }
+  }
+  const g=cardon(ribs,rings),{uv,shade}=g.attributes
+  const [x,y,w]=region(art.cardon)
+  for(let i=0;i<uv.count;i++){
+    const j=Math.floor(i/(2*ribs+1))
+    const u=1-Math.abs(uv.getX(i)%8-4)*.25
+    uv.setXY(i,(x+4+(w-8)*u)/1024,(y+4+(w-8)*v[j])/1024)
+    shade.setX(i,.39+.63*shade.getX(i))
+  }
+  // Retain the four seeded variants in the new green and ochre skin.
+  const dye=green===0x859349?0xffefaa:green===0x728745?0xe9df97:green===0x548863?0xb5deeb:0xc7e5c6
+  b.use(PAINT).put(g,0,0,0,1,1,1,dye,0,yaw)
+}
+
 export function cardonBloom(b,h){
   const f=b.fine().use(FLAT),d=b.detail().use(FLAT)
   const hue=h>4.77?0xffbb68:0xf46838
@@ -122,11 +155,12 @@ export function cardonBloom(b,h){
     d.oval(x*1.152,y+.089,z*1.152,.054,.051,.056,0xffdfa2)
   }
   // A few broken lines of actual thorns catch light on the silhouette.
-  for(let i=0;i<8;i++){
-    const a=i*PI/3+(i>5?.5:0),x=Math.sin(a),z=Math.cos(a)
-    for(let j=0;j<8;j++){
-      const y=.56+j*.359+.102*Math.cos(a),r=.288-.018*y
-      d.tri(x*r,y-.029,z*r,x*r,y+.037,z*r,x*(r+.064),y+.047,z*(r+.064),0xffda97)
+  for(let i=0;i<12;i++){
+    const a=i*PI/6,x=Math.sin(a),z=Math.cos(a)
+    for(let j=0;j<6;j++){
+      const y=.43+j*.478+.129*Math.cos(a),r=.273-.016*y
+      d.tri(x*r-.013*z,y-.016,z*r+.013*x,x*r+.013*z,y+.016,z*r-.013*x,
+        x*(r+.078),y+.059,z*(r+.078),0xffda97)
     }
   }
 }
@@ -164,24 +198,42 @@ export function frond(b,path,green){
   }
 }
 
-// Each pinna splits from a continuous arched spine. Paired faces let
-// callers see the paler tops and shaded undersides from street level.
+// Each pinna splits from a continuous arched spine. Index the two halves
+// of each blade together so that even with more splits along the edge
+// the crown carries fewer vertices. The underside has its own normal.
 export function pinnae(b,path,index,green){
-  const sections=12
+  const sections=15,[x,y,w]=region(art.pinna)
+  const pos=[],tex=[],indices=[],shade=[]
+  const u=(x+4)/1024,v=(y+4)/1024,s=(w-8)/1024
   for(const side of [-1,1]){
     for(let j=0;j<sections;j++){
-      const t=j/sections,u=(j+1)/sections
+      const t=j/sections,end=(j+1)/sections
       const seed=Math.sin(index*8+j*17+side)
-      const a=path(t),v=path(u),w=side*(1.094+seed*.135)
-      const tip=path(Math.min(.977,t+.099),w),tail=path(Math.min(.996,u+.055),w*.78)
-      tip[1]-=.146+.085*seed
-      const shade=tint(green,(side===1?1.23:1.036)*(1+seed*.122))
-      for(const [p,q,r] of [[a,tip,tail],[a,tail,v]]){
-        b.tri(...p,...q,...r,shade)
-        b.tri(...r,...q,...p,tint(shade,.852))
+      const a=path(t),c=path(end),reach=side*(1.062+seed*.17)
+      const tip=path(Math.min(.977,t+.088),reach),tail=path(Math.min(.997,end+.064),reach*.83)
+      tip[1]-=.173+.096*seed
+      tail[1]-=.057
+      for(const face of [-1,1]){
+        const k=pos.length/3
+        pos.push(...a,...tip,...tail,...c)
+        tex.push(u,v+s,u,v,u+s,v,u+s,v+s)
+        const f=(face===side?1.09:.894)*(1+seed*.141)
+        shade.push(f*.88,f*1.13,f,f*.88)
+        if(face===1)indices.push(k,k+1,k+2,k,k+2,k+3)
+        else indices.push(k,k+2,k+1,k,k+3,k+2)
       }
     }
   }
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(pos,3))
+  g.setAttribute('uv',new Float32BufferAttribute(tex,2))
+  g.setAttribute('shade',new Float32BufferAttribute(shade,1))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  const base=index<6?0xfe9d6a:index<12?0x88bc77:0xabdc79
+  const hue=tint(base,(green&255)/(index<6?45:index<12?43:49))
+  b.use(PAINT).put(g,0,0,0,1,1,1,hue)
+  b.use(FLAT)
   const d=b.detail().use(FLAT)
   for(let j=0;j<6;j++)d.rod(...path(j/6),...path((j+1)/6),.031,tint(green,1.52),.51,3,true)
 }
