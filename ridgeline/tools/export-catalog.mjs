@@ -2,6 +2,7 @@
 // No photography, remote libraries, screenshots from other games or network.
 import {mkdir} from 'node:fs/promises'
 import {build} from 'esbuild'
+import {catalogStyle} from './catalog-style.mjs'
 import {chromium} from 'playwright'
 import {ARMORY,PARTS,configure,platformsFor,partLabel} from '../src/arsenal.js'
 import {KITS,TOOLS} from '../src/kits.js'
@@ -57,32 +58,14 @@ section(1,'Finishes','M4A1 · appearance only',4,Object.entries(PARTS.finish).ma
   item(configure('carbine',{finish:id}).key,name,desc)))
 const titles=['Weapons & equipment','Attachments & finishes']
 const notes=['32 primaries  /  6 sidearms  /  9 field items  /  6 patrol weapons','Choose the platform first to see compatible parts']
-const fonts=(await build({entryPoints:['src/fonts.css'],loader:{'.woff2':'dataurl'},bundle:true,write:false})).outputFiles[0].text
 const code=(await build({stdin:{resolveDir:process.cwd(),contents:`
   import {drawItem} from './src/armory.js'
   import {readBuild} from './src/arsenal.js'
   Object.assign(window,{drawItem,readBuild})
 `},write:false,bundle:true,minify:true})).outputFiles[0].text
-const css=fonts+`
-*{box-sizing:border-box}
-body{background:#0e1919;color:#f3f1e8;font:600 26px Condensed,sans-serif;margin:0}
-main{width:2320px;padding:64px 76px 42px;background:radial-gradient(80% 35% at 15% 0%,#203533,transparent),#101b1b}
-header,h2,footer{display:flex;align-items:center;gap:28px}
-header{border-bottom:1px solid #5c716b;padding-bottom:40px}
-.logo{width:123px;color:#ffab4f}
-h1{font:400 78px/1 Anton;margin:0;text-transform:uppercase;letter-spacing:.012em}
-header>div{margin-left:auto;text-align:right;text-transform:uppercase}
-header strong{font-size:45px;letter-spacing:.04em}
-header p{margin:6px 0 0;font:21px Mono;color:#bccdc8}
-h2{margin:40px 0 14px;font:400 41px Anton;letter-spacing:.02em;text-transform:uppercase}
-h2 i{font:24px Mono;color:#ffad54}
-h2:after{content:"";flex:1;height:1px;background:#455d59;order:1}
-h2 span{order:2;color:#9ec9b9;font:21px Mono}
-section{display:grid;gap:12px}
+const css=catalogStyle+`
 article{position:relative;border:1px solid #4c625e;overflow:hidden;padding:13px 20px 16px;
 background:radial-gradient(ellipse 80% 60% at 50% 34%,#596967 0%,#3d4d4b 47%,transparent 98%),#192827}
-article:before{position:absolute;inset:0;content:"";opacity:.08;
-background:repeating-linear-gradient(to right,#bcd6ce 0 1px,transparent 1px 42px),repeating-linear-gradient(#bcd6ce 0 1px,transparent 1px 42px)}
 canvas{display:block;width:100%;height:196px;margin:6px auto 17px;filter:drop-shadow(0 14px 7px #0612129c)}
 h3{position:relative;font:600 34px/1 Condensed;margin:0 0 10px}
 article p{position:relative;white-space:pre;margin:0;color:#bbe2d4;font:19px/1 Mono;text-transform:uppercase}
@@ -90,8 +73,6 @@ article p{position:relative;white-space:pre;margin:0;color:#bbe2d4;font:19px/1 M
 [data-cols="6"] h3{font-size:29px}
 [data-cols="6"] canvas{height:170px}
 [data-cols="3"] canvas{height:220px}
-footer{justify-content:space-between;color:#9db5ad;margin-top:32px;font:20px Mono;text-transform:uppercase}
-footer b{color:#ffad54}
 `
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',
   args:['--disable-dev-shm-usage']})

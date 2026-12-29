@@ -290,7 +290,7 @@ Run `npm run export:equipment` to write 53 assembled models and 147 detached par
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 
-For separate High models and visual sheets, use `npm run export:equipment -- --high` and `npm run export:catalog -- --high`. The [equipment guide](assets/equipment/README.md) lists the output paths and configured builds.
+Run `npm run export:library -- --high` for the [editable High library](tools/library/README.md) or omit `-- --high` for Basic. Each ZIP contains the 27 scenery models, seven animated characters, 53 equipment models, 147 detached parts and four illustrated sheets. The [equipment guide](assets/equipment/README.md) covers individual builds and attachments.
 
 ## Field characters
 
