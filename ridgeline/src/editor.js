@@ -75,7 +75,7 @@ const tips={
 }
 for(const k of village){
   symbols[k]=symbols[villageIcon[k]]
-  tips[k]=k==='desk'?'Decorative intel case. The mission remains a rescue.':'Siesta Village · '+fieldTypes[k][0]
+  tips[k]=k==='desk'?'In an intel mission the first three cases are objectives. In a rescue they are scenery.':'Siesta Village · '+fieldTypes[k][0]
 }
 // Extra paint actions are registered by the standalone editor only.
 export function registerBrush(k,code,color,tip){
@@ -138,7 +138,7 @@ function paintLayer(map,side){
       count-=width;start+=width
     }
   }
-  if(map.version===2){
+  if(map.landform){
     for(const [start,count,code] of map.terrainPaint??[])fill(start,count,colors[code])
     for(const run of map.landform.edits??[])fill(run[0],run.length-1,'#64e6cf')
   }else if(map.terrainPaint){
@@ -276,9 +276,9 @@ export class Editor{
   refresh(rebuild=true){
     // Moving a guard or a marker only touches the overlay. Keep the expensive
     // forest layer, and skip pathfinding when only a name or trail changed.
-    const terrain=JSON.stringify([this.map.landform,this.map.terrainPaint,this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
+    const terrain=JSON.stringify([this.map.collectIntel,this.map.landform,this.map.terrainPaint,this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
     // Repainting can tilt a vehicle far enough to change a walking route.
-    const objects=JSON.stringify([this.map.landform,this.map.terrainPaint,this.map.items])
+    const objects=JSON.stringify([this.map.collectIntel,this.map.landform,this.map.terrainPaint,this.map.items])
     this.chart.map=this.map
     if(rebuild&&terrain!==this.lastTerrain){
       const previousBound=this.chart.bound
@@ -326,7 +326,10 @@ export class Editor{
     const nav=$('#ed-props .nav')?.dataset.do
     const title=toolName(k)
     const rot=o?.r??this.rotation,scale=o?.s??this.scale
-    const note=selected?(k==='road'?'Drag a point to move it. Select an end to extend the trail or a segment to add a bend.':k==='patrol'?'Drag the triangle or its destination ring to set this patrol’s route.':tips[k]):tips[k]
+    const note=this.map.collectIntel&&k==='prisoner'?'Inactive in intel missions. Stored for rescue play.':
+      this.map.collectIntel&&k==='extract'?'Copy all three files, then keep a leader here for 1.5 seconds.':
+      this.map.collectIntel&&k==='desk'&&selected?(o?.code?'Case '+o.code+' · Leave 1.5 m clear in front. Rotate to move its search point.':'Decorative case. The first three are active.'):
+      selected?(k==='road'?'Drag a point to move it. Select an end to extend the trail or a segment to add a bend.':k==='patrol'?'Drag the triangle or its destination ring to set this patrol’s route.':tips[k]):tips[k]
     const titleTag=selected?'Selected':features[k]?'Paint terrain':singles.includes(k)?'Move marker':k==='select'||k==='erase'?'Tool':'Place object'
     let prompt=''
     if(!selected){
@@ -533,7 +536,7 @@ export class Editor{
       // reveals the exact two-metre marks for cell-by-cell corrections.
       c.save();c.globalAlpha=.53
       c.imageSmoothingEnabled=this.map.landform?.wallSmoothing!=='off'&&
-        (k==='cliff'||k==='canyon'||this.map.version===2&&this.map.terrainPaint?.some(run=>run[2]==='c'||run[2]==='y'))
+        (k==='cliff'||k==='canyon'||this.map.landform&&this.map.terrainPaint?.some(run=>run[2]==='c'||run[2]==='y'))
       c.drawImage(page,-S,-S,2*S*page.width,2*S*page.height)
       c.restore()
       if(cursor)circle(cursor,radius(this.scale)*S,colors[features[k]])

@@ -136,7 +136,7 @@ export function terrainDialog(editor){
     <p class="muted">Objects and trails keep their coordinates. Manual grades keep their heights. Steep faces block sight and shots. Squads can still climb them.</p>
     ${painted?`<label class="row ed-clear"><input type="checkbox" id="ed-clear">Clear paint and manual heights when generating</label>`:''}
     <p id="ed-terrain-error" role="alert" hidden></p>
-    <div class="row between wrap"><small class="muted">Requires a version 2 compatible Commander.</small>
+    <div class="row between wrap"><small class="muted">Requires a version ${Math.max(2,editor.map.version)} compatible Commander.</small>
       <div class="row">${btn('Cancel','ed-close','','slim')+btn('Generate','ed-generate','layers','primary slim')}</div></div>`)
   let pending=false
   const update=()=>{

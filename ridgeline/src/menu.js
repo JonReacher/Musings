@@ -5,7 +5,8 @@ import {siestaName} from './siesta.js'
 import {intelCount} from './intel.js'
 import {LEVELS} from './sim.js'
 import {padBindings} from './gamepad.js'
-import {rng} from './world.js'
+import {at,mapBound,rng} from './world.js'
+import {gridName} from './editor-state.js'
 import {Chart} from './cartography.js'
 import {desertRange,practiceMap,practiceName,depotMap,depotName} from './practice.js'
 import {PRESETS} from './view.js'
@@ -72,13 +73,28 @@ export function hints(pad){
 export const mapOptions=(library,choice)=>library.map((m,j)=>`<option value="${j}" ${j===choice?'selected':''}>${esc(m.name)}${j===0?' · Original':''}</option>`).join('')
 export const levels=setting=>Object.entries(LEVELS).map(([id,n])=>`<option value="${id}" ${id===setting?'selected':''}>${n}</option>`).join('')
 const legend=intel=>`<div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`
-function intelGoals(){
+function intelGoals(map){
+  const exit=map.collectIntel?'Reach extraction':'Extract north'
+  const detail=map.collectIntel?'One leader must stay in the green zone for 1.5 seconds.':'Break through two checkpoints and reach the green zone.'
   return `<div class="row">${ico('target')}<div><strong>Copy the three files in any order</strong><p>Press ${key('E','A')} at a case with a teammate, or send a pair there with a final Recon order. Cover them for 3 seconds.</p></div></div>
-    <div class="row">${ico('flag')}<div><strong>Extract north</strong><p>Break through two checkpoints and reach the green zone.</p></div></div>`
+    <div class="row">${ico('flag')}<div><strong>${exit}</strong><p>${detail}</p></div></div>`
 }
-function briefTime({map,night}){
+function briefTime({map,night,original,practice}){
   const time=night?'22:30':map.range?'16:30':map.intel?'06:40':'05:40'
-  return `${ico(night?'moon':'sun',18)} ${time} &nbsp; / &nbsp; ${map.range||map.intel?'Sonora, Mexico':'Karska Pass'}`
+  const location=map.range||map.intel&&!map.collectIntel?'Sonora, Mexico':map===original||practice?'Karska Pass':
+    map.environment?.visibility?`Fog · ${map.environment.visibility} m`:map.collectIntel?'Intelligence':'Rescue'
+  return `${ico(night?'moon':'sun',18)} ${time} &nbsp; / &nbsp; ${location}`
+}
+function missionBrief(app){
+  const map=app.map
+  if(map===app.original)return 'A scout is held east of the chapel. Follow the trail right through the rocks or slip through the trees. Send one pair to watch the road while the other moves in.'
+  const sector=k=>gridName(at(map,k),mapBound(map))
+  const roe=map.initialRoe==='return'?'Your squad will only return fire.':'Weapons free.'
+  if(map.collectIntel){
+    const sites=map.intel.map(o=>o.code+' in '+gridName(o,mapBound(map)))
+    return `Collect ${sites[0]}, ${sites[1]} and ${sites[2]}. Extract in ${sector('extract')}. ${roe}`
+  }
+  return `Alpha deploys in ${sector('alpha')}. Find the ${map.teamRescue?'scout':'prisoner'} in ${sector('prisoner')} and escort them to ${sector('extract')}. ${roe}`
 }
 function briefHint({night,map,settings}){
   if(night)return `${key('O',map.range?'↓':'Hold ↓')} Night vision / thermal / normal`
@@ -95,17 +111,17 @@ export function briefing(app){
         <div id="brief-time" class="eyebrow row">${briefTime(app)}</div>
         <h2 class="hero">${esc(map.name)}</h2>
         <p class="brief-desc${app.practice?' practice':''}">${range?
-          'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel?
+          'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel&&!map.collectIntel?
           'Break through either camp, then push into Siesta. Watch for patrols in the agave field and the east wash.':depot?
           'Set up an Engineer. Try Anti-vehicle on the truck or Anti-armor on the carrier to its right. Equip with '+key('X','Hold X')+' and fire with '+key('Click','RT')+'.':
           app.practice?
           'Four sentries face away. Hold '+key('Right click','LT')+' to aim and press '+key('Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':
-          map.teamRescue?'A scout is held east of the chapel. Follow the trail right through the rocks or slip through the trees. Send one pair to watch the road while the other moves in.':'Reach the captive and lead them back to the extraction zone. You can complete the rescue without eliminating every guard.'}</p>
+          missionBrief(app)}</p>
         <div class="goals">${range?`
           <div class="row">${ico('target')}<div><strong>Choose a target</strong><p>Use ${key('← →','D-pad ← →')} for distance and ${key('F','A')} for paper or steel. Mount a fitted bipod with ${key('C','LS')}.</p></div></div>
-          <div class="row">${ico('flag')}<div><strong>Dial the scope</strong><p>Hold ${key('RMB','LT')}. Use ↑ ↓ for zero and ← → for windage. Adjust wind with ${key('[ ] and , .','LB + D-pad')} while off the sights.</p></div></div>`:map.intel?intelGoals():`
+          <div class="row">${ico('flag')}<div><strong>Dial the scope</strong><p>Hold ${key('RMB','LT')}. Use ↑ ↓ for zero and ← → for windage. Adjust wind with ${key('[ ] and , .','LB + D-pad')} while off the sights.</p></div></div>`:map.intel?intelGoals(map):`
           <div class="row">${ico('target')}<div><strong>${map.teamRescue?'Free the scout together':'Free the prisoner'}</strong><p>${map.teamRescue?'Bring a teammate close. Press '+key('E','A')+' and stay for 2 seconds.':'Get close and press '+key('E','A')+' to free them.'}</p></div></div>
-          <div class="row">${ico('flag')}<div><strong>Reach extraction together</strong><p>Stay in the green zone with the prisoner.</p></div></div>`}
+          <div class="row">${ico('flag')}<div><strong>Reach extraction together</strong><p>Stay in the green zone with the prisoner for 1.5 seconds.</p></div></div>`}
         </div>
         ${setupButton(app.squad)}
         <div class="formRow mission-options">
@@ -124,7 +140,7 @@ export function briefing(app){
       </div>
       <div class="brief-map">
         ${range?`<div class="chart-wrap"><canvas id="range-preview" width="900" height="900" aria-label="Mountains above the desert range"></canvas></div>
-        <span class="eyebrow">Sierra Seca &nbsp; / &nbsp; 100 – 1,000 yd</span>`:`<div class="chart-wrap"><canvas id="tactical" aria-label="Overview of ${map.intel?'Siesta Village and the three intel sites':'the rescue area'}"></canvas></div>
+        <span class="eyebrow">Sierra Seca &nbsp; / &nbsp; 100 – 1,000 yd</span>`:`<div class="chart-wrap"><canvas id="tactical" aria-label="Overview of ${map.collectIntel?'the three intel cases and extraction':map.intel?'Siesta Village and the three intel sites':'the rescue area'}"></canvas></div>
         ${legend(map.intel)}`}
       </div>
     </div>`
@@ -203,8 +219,8 @@ export function settings(app,controls=false){
     ${controls?`<div class="keyGrid enters">
       <section class="pane stack"><h2>Leading the squad</h2>
       <p><b>Vision.</b> Use ${key('O','Hold ↓ without LT')} to cycle through green night vision, white-hot thermal and normal sight. Thermal shows heat from friends and enemies alike. Use binoculars to identify and tag a guard.</p>
-      ${app.map?.intel?`<p><b>Siesta Village.</b> Use ${key('Z','RT')} on the map to zoom in on doorways. With the default squad, ${key('6','Tap Y to cycle')} switches to Sato with the Mk 13 Mod 7.</p>
-      <p><b>Copy intel.</b> Enter the room with a teammate, press ${key('E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
+      ${app.map?.intel?`<p><b>${app.map.collectIntel?'Intel sites':'Siesta Village'}.</b> Use ${key('Z','RT')} on the map to zoom in on doorways. With the default squad, ${key('6','Tap Y to cycle')} switches to Sato with the Mk 13 Mod 7.</p>
+      <p><b>Copy intel.</b> Approach with a teammate, press ${key('E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover a pair.</b> On the map, select <b>Recon point</b> in Movement. Place the last stop on a gold case and send the pair with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}
       <p><b>Squad setup.</b> Give any role to each of your five soldiers, including yourself. In co-op, both leaders see changes live. Each soldier keeps their kit, health and ammo when you switch.</p>
       <p><b>Armory.</b> Select a soldier and press ${key('W','RT')} to fit their primary and sidearm. In the field, swap with ${key('Y','LT + Y')}. Aim and use ${key('N or Scroll','LT + View')} to switch power on a variable scope. In ADS, use up and down to set zero, left and right for windage (0.1 mil per click). Lower the rifle for squad commands. Hold aim for three seconds to settle your sights. Crouch and stay still to brace a fitted bipod. Pace follow-up shots to let the muzzle settle.</p>
@@ -218,10 +234,10 @@ export function settings(app,controls=false){
       <p>Use <b>Watch sector</b> to cover a crossing. Switch to Recon to mark guards with the spotting scope. <b>Suppress</b> pins enemies. Engineers may fire rockets at marked vehicles or grenades at visible guards if allies are clear. Switch to a soldier carrying mines to place one. Only guards trigger mines. All blasts can hurt your squad.</p>
       <p><b>Assault</b> keeps the pair advancing under fire. Lead moving targets. Check your sight zero and bullet drop in Armory → Test fire.</p>
       <p>Under <b>Coordination</b>, select <b>Stand by</b> before an order. Once both leaders are ready, either can use <b>Execute</b> to start all staged orders together.</p>
-      <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Squads start on <b>Weapons free</b> in missions and <b>Return fire</b> in practice. Use <b>Hold fire</b> for a quiet approach.</p>
+      <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your initial orders are <b>${app.map?.initialRoe==='return'?'Return fire':'Weapons free'}</b>. Use <b>Hold fire</b> for a quiet approach.</p>
       <p>Switch to a standing squadmate with ${key('Z without aim','Tap Y')}. Your previous soldier takes their place in the pair.</p>
       <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. Hold ${key('E','A')} nearby for 5 seconds to revive within 20 seconds. On death you take over a surviving squadmate.</p>
-      <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${key('V','RS')} to use the knife. Use ${key('B','Hold ↑')} for binoculars and ${key('Click','RT')} to tag a guard. ${app.map?.intel?'Mark sentries before moving a pair across the plaza.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
+      <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${key('V','RS')} to use the knife. Use ${key('B','Hold ↑')} for binoculars and ${key('Click','RT')} to tag a guard. ${app.map?.intel?'Mark sentries before moving a pair to a case.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>
       <p class="keyboard-key">Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use the arrow keys and Enter. Press L to retry capture.</p>
       </section>

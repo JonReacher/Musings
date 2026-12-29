@@ -2,6 +2,8 @@ import {advanceSight,recoil} from './handling.js'
 import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
 import {Scenario,checkMission,clamp,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
+import {hasLandform} from './landform.js'
+import {deploymentNight} from './environment.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint,BURST_ROUNDS,BURST_RECOVERY} from './sim.js'
 import {actions,canStage,MAX_STOPS} from './orders.js'
 import {applyCommand,commandTypes} from './commands.js'
@@ -29,10 +31,10 @@ const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
 const selectedMap=app=>app.choice==='siesta'?app.siesta:app.library[app.choice]
 const MAX_PACKET=15900,CHUNK=5500,MAX_QUEUE=9,MAX_ACTIONS=20
-// Keep the original allowance for legacy missions. Sparse terrain edits
-// can use the extended limit only when both sides support the new format.
-const mapChunks=landform=>landform?30:12
-export const transferLimit=map=>CHUNK*mapChunks(map.version===2)
+// Keep the original allowance for v1 and Siesta. Terrain and environment
+// extensions each require explicit peer support and allow 30 chunks.
+const mapChunks=extended=>extended?30:12
+export const transferLimit=map=>CHUNK*mapChunks(map.version===2||map.version===3)
 // Each interval is rounded separately by the host's 30 Hz simulation.
 // A burst has one trigger, several rounds, then a longer recovery.
 const stepsFor=seconds=>Math.ceil(seconds*30-1e-8)
@@ -568,6 +570,11 @@ export class Online {
     this.watch(channel,channel.relay?1900:250,()=>channel.close())
     send(channel,{t:'refuse',reason})
   }
+  selectTime(){
+    const app=this.app
+    this.night=app.night=deploymentNight(this.map,app.deploymentMap,app.night)
+    app.deploymentMap=this.map
+  }
   async open(host,code='',direct=false,viaSite=false){
     this.reset()
     if(!host)this.squads.reverse()
@@ -576,7 +583,8 @@ export class Online {
     this.localName=callSign(this.app.settings.callsign,host?'Alpha':'Bravo')
     this.direct=direct;this.map=host?selectedMap(this.app):null
     this.level=oneOf(this.app.settings.difficulty,LEVELS,'regular')
-    this.night=host&&this.app.night===true
+    if(host)this.selectTime()
+    else this.night=false
     this.stage=direct?'exchange':'connecting'
     this.ticket=pad(crypto.getRandomValues(new Uint32Array(1))[0]%10000)
     this.render()
@@ -700,7 +708,7 @@ export class Online {
         this.partner=channel
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
-        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1})
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,environment:1})
       }
     }
     channel.on('data',raw=>{
@@ -757,6 +765,7 @@ export class Online {
       clearTimeout(this.timeout)
       channel.landform=p.landform===TERRAIN_REVISION
       channel.population=p.population===1
+      channel.environment=p.environment===1
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)
@@ -905,7 +914,12 @@ export class Online {
     // The built-in terrain is code. Send a versioned key, never map
     // objects with special validation privileges or a serialized function.
     const village=this.map instanceof Scenario&&this.map.name===siestaName
-    const landform=this.map.version===2
+    const landform=hasLandform(this.map),environment=this.map.version===3
+    if(environment&&!this.partner.environment){
+      notice('Your partner needs the environment update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     if(landform&&!this.partner.landform){
       notice('Your partner needs the terrain update to play this mission.')
       this.decline(this.partner,'version')
@@ -917,16 +931,16 @@ export class Online {
       return
     }
     const text=JSON.stringify(village?SIESTA:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
-    if(parts>mapChunks(landform)){this.fail('This mission is too large for co-op transfer.');return}
-    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,who:this.localName,
+    if(parts>mapChunks(landform||environment)){this.fail('This mission is too large for co-op transfer.');return}
+    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,who:this.localName,
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
     for(let i=0;i<parts;i++)send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
   }
   manifest(p){
-    const landform=p.landform===true
-    if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=this.revision||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform))return
+    const landform=p.landform===true,environment=p.environment===true
+    if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=this.revision||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
-    this.transit={id:p.id,parts:p.parts,landform,night:p.night===true,index:0,
+    this.transit={id:p.id,parts:p.parts,landform,environment,night:p.night===true,index:0,
       who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:'',
       alpha:p.alpha,locked:p.locked}
     this.ready=false
@@ -940,7 +954,7 @@ export class Online {
     this.transit=null
     try{
       const raw=JSON.parse(t.text)
-      if((raw?.version===2)!==t.landform)throw Error('Mission format mismatch.')
+      if(hasLandform(raw)!==t.landform||(raw?.version===3)!==t.environment)throw Error('Mission format mismatch.')
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
     }catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
     this.opponent=t.who;this.level=t.level;this.night=t.night;this.revision=t.id
@@ -1353,7 +1367,7 @@ export class Online {
     const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
     const intel=this.map.intel
     const tip=intel?
-      `Copy all three cases with a teammate (${key('E','A')}) or send a pair to a final Recon point at a case. Cover them, then extract north.`:
+      `Copy all three cases with a teammate (${key('E','A')}) or send a pair to a final Recon point at a case. Cover them, then ${this.map.collectIntel?'reach the green zone':'extract north'}.`:
       (this.map.teamRescue?'Bring a teammate to the scout. Press '+key('E','A')+' and stay close for 2 seconds.':'Free the prisoner with '+key('E','A')+'.')+' Escort them into the green zone.'
     return `<div class="brief-layout net-lobby">
       <section class="brief-panel">
@@ -1396,7 +1410,7 @@ export class Online {
   render(){
     if(this.app.screen!=='online'||typeof document==='undefined')return
     const app=this.app,screen=$('#screen')
-    app.operation?.(this.stage==='lobby'&&this.map?.intel)
+    app.operation?.(this.stage==='lobby'&&this.map instanceof Scenario&&this.map.intel)
     if(this.stage==='lobby'&&this.editing){app.setup.show(this);return}
     const html=this.stage==='entry'?this.entryView():this.stage==='lobby'?this.lobbyView():this.stage==='exchange'?this.exchangeView():this.waitingView()
     const focus=document.activeElement?.id||'',action=document.activeElement?.dataset.do
@@ -1415,7 +1429,7 @@ export class Online {
       this.depot=map.value==='kit'
       if(this.depot)this.map=depotMap(app.original)
       else{app.choice=map.value==='siesta'?'siesta':Number(map.value);this.map=selectedMap(app)}
-      this.offerMap();this.render()
+      this.selectTime();this.offerMap();this.render()
     }
     $('#net-time')?.addEventListener('change',e=>{
       app.night=this.night=e.target.value==='night'

@@ -16,7 +16,7 @@ const ink='#101b1a'
 const loop=[[-1,-1],[1,-1],[1,1],[-1,1]]
 
 export function guides(view,ed){
-  const c=view.ctx,{map,sel,tool}=ed,chosen=objectAt(map,sel),{bound}=view
+  const c=view.ctx,{sel,tool}=ed,map=ed.missionPanel?.preview??ed.map,chosen=objectAt(map,sel),{bound}=view
   const drag=ed.drag?.type==='move'&&ed.drag.moved?ed.drag:null
   const placing=tool!=='select'&&tool!=='erase'&&!ed.assetBrush
   const p=drag?drag.to:ed.cursor&&placing?ed.snapPoint(ed.cursor):ed.cursor
@@ -68,10 +68,9 @@ export function guides(view,ed){
     const points=Array.from({length:41},(_,i)=>view.project(pos(o.x+r*Math.cos(i*TAU/40),o.z+r*Math.sin(i*TAU/40))))
     line(points,color,1.5,[],color+'20')
   }
-  function flag(o,index){
+  function flag(o,index,label=names[o.k],color=colors[o.k]){
     const a=view.project(o)
     if(!a)return
-    const color=colors[o.k],label=names[o.k]
     const active=sel?.index===index||hovered?.index===index
     if(o.k==='extract')ring(o,EXFIL,color)
     c.font='600 13px Condensed';c.textBaseline='middle';c.textAlign='center'
@@ -167,7 +166,14 @@ export function guides(view,ed){
   }
   if(view.markers){
     for(const [i,o] of map.items.entries())if(actors.includes(o.k))guard(o,i)
-    for(const [i,o] of map.items.entries())if(singles.includes(o.k))flag(o,i)
+    for(const [i,o] of map.items.entries())if(singles.includes(o.k)){
+      if(map.collectIntel&&o.k==='prisoner')flag(o,i,'RESCUE ONLY','#9baba8')
+      else flag(o,i)
+    }
+    if(map.collectIntel)for(const site of map.intel){
+      path([map.items[site.index],site],GOLD,2)
+      flag(site,site.index,site.code+' · '+site.file.toUpperCase(),GOLD)
+    }
   }
   if(hovered&&hovered.index!==sel?.index){
     const o=objectAt(map,hovered)
@@ -220,7 +226,9 @@ export function overview(view,c){
     c.fillStyle=color;c.fill()
     c.lineWidth=1.8*symbol;c.strokeStyle=ink;c.stroke()
   }
-  for(const o of editor.map.items)if(singles.includes(o.k))point(o.x,o.z,colors[o.k],3.5)
+  const map=editor.missionPanel?.preview??editor.map
+  for(const o of map.items)if(singles.includes(o.k)&&!(map.collectIntel&&o.k==='prisoner'))point(o.x,o.z,colors[o.k],3.5)
+  if(map.collectIntel)for(const site of map.intel)point(site.x,site.z,GOLD,3.5)
   c.translate(pose.x,pose.z);c.rotate(-pose.yaw);c.scale(symbol,symbol)
   c.beginPath();c.moveTo(0,-11);c.lineTo(7,6);c.lineTo(0,3);c.lineTo(-7,6);c.closePath()
   c.lineJoin='round';c.lineWidth=4;c.stroke()

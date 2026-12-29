@@ -357,8 +357,8 @@ function scaleAndGrid(c,S,zoom,arid){
   c.restore()
 }
 // A whole camp can fit under a single label on the 2 km overview.
-// Offset the four callouts, preserving the true positions of the pins.
-function rescueLabels(c,X,markers){
+// Offset the callouts, preserving the true positions of the pins.
+function rescueLabels(c,X,markers,limit=N){
   const occupied=markers.map(([p])=>[X(p.x),X(p.z)])
   occupied.push([920,42],[920,76],[102,920])
   const labels=[]
@@ -366,9 +366,9 @@ function rescueLabels(c,X,markers){
     if(!text)continue
     const x=X(p.x),z=X(p.z)
     for(const direction of [-1,1,0]){
-      const a=clamp(x+direction*108,82,N-82)
+      const a=clamp(x+direction*108,82,limit-82)
       const b=[0,-35,35,-70,70,-105,105,-140,140].map(d=>z+d).find(y=>
-        y>20&&y<N-20&&occupied.every(([u,v])=>Math.abs(a-u)>95||Math.abs(y-v)>30))
+        y>20&&y<limit-20&&occupied.every(([u,v])=>Math.abs(a-u)>95||Math.abs(y-v)>30))
       if(b==null)continue
       c.beginPath();c.moveTo(x,z);c.lineTo(a,b);c.strokeStyle=color;c.lineWidth=1.4;c.stroke()
       occupied.push([a,b]);labels.push([a,b,text,color])
@@ -524,7 +524,33 @@ export class Chart {
     const verified=kind=>sim?.reports.some(r=>r.kind===kind)?' · SEEN':''
     const overview=this.wide&&zoom===1
     const prisoner=sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout')
-    if(overview){
+    if(m.collectIntel){
+      // Studio's search points can be anywhere, including a tight cluster
+      // on a large field. Give each its own label and a line to the desk.
+      const cases=sim?.intel??m.intel,marks=[]
+      for(const site of cases){
+        const color=site.done?ALPHA:site.search?.blocked?FOE:GOLD
+        const status=site.done?'COPIED':site.search?.blocked?'EXPOSED':
+          site.search?Math.floor(site.search.elapsed/SEARCH_SECONDS*100)+'%':site.file.toUpperCase()
+        if(edit)route(c,X,[m.items[site.index],site],color,2.4,[])
+        objective(c,X,site,'',color,true)
+        marks.push([site,site.code+' · '+status,color])
+      }
+      marks.push([extract,'EXTRACT',ALPHA])
+      for(const [i,k] of ['alpha','bravo'].entries())
+        marks.push([sim?.players[i]??at(m,k),overview&&!sim&&k.toUpperCase(),i?BRAVO:ALPHA])
+      // Reserve the visible editor pins before laying out the callouts.
+      // Unseen guards must never affect a player's tactical map.
+      if(edit){
+        marks.push([vip])
+        for(const o of m.items)if(actors.includes(o.k)){
+          marks.push([o])
+          if(o.to)marks.push([o.to])
+        }
+        ring(c,X(vip.x),X(vip.z),8,'#9baba8',2)
+      }
+      rescueLabels(c,X,marks,limit)
+    }else if(overview){
       const a=at(m,'alpha'),b=at(m,'bravo')
       rescueLabels(c,X,[[vip,prisoner,GOLD],[extract,'EXTRACT'+verified('extract'),ALPHA],
         [sim?.players[0]??a,!sim&&'ALPHA',ALPHA],[sim?.players[1]??b,!sim&&'BRAVO',BRAVO]])

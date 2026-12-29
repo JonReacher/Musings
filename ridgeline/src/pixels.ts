@@ -1551,3 +1551,33 @@ export function moonlight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,torc
     }
   }
 }
+
+// Match atmosphere.js after the complete frame has been assembled. An
+// inverse depth of zero is the panorama. Values of 64 and above reserve
+// the hand range and yield effectively unit transmission at all settings.
+@inline function airChannel(c:v128,source:v128,mist:v128,color:f32):v128{
+  const value=f32x4.convert_i32x4_s(v128.and(c,int4(255)))
+  const out=f32x4.add(f32x4.mul(value,source),f32x4.mul(float4(color),mist))
+  return i32x4.min_u(int4(255),round4(out))
+}
+export function atmosphere(density:f32,gain:f32,sky:f32,r:f32,g:f32,b:f32):void{
+  let i=0
+  const end=4*width*height
+  if(ASC_FEATURE_SIMD)for(;i+16<=end;i+=16){
+    const depth=v128.load(DEPTH+i)
+    const q=v128.bitselect(float4(sky),depth,f32x4.eq(depth,float4(0.)))
+    const qq=f32x4.mul(q,q),k=f32x4.div(qq,f32x4.add(qq,float4(density)))
+    const source=f32x4.mul(float4(gain),f32x4.mul(k,k)),mist=f32x4.sub(float4(gain),source)
+    const c=v128.load(RGB+i)
+    const red=airChannel(c,source,mist,r)
+    const green=airChannel(i32x4.shr_u(c,8),source,mist,g)
+    const blue=airChannel(i32x4.shr_u(c,16),source,mist,b)
+    store<v128>(RGB+i,v128.or(v128.or(int4(0xff000000),red),v128.or(i32x4.shl(green,8),i32x4.shl(blue,16))))
+  }
+  for(;i<end;i+=4){
+    const c=load<u32>(RGB+i),depth=load<f32>(DEPTH+i)
+    const q=depth==0?sky:depth,qq=q*q,k=qq/(qq+density),source=gain*(k*k),mist=gain-source
+    store<u32>(RGB+i,exposed(f32(c&255)*source+r*mist,
+      f32((c>>8)&255)*source+g*mist,f32((c>>16)&255)*source+b*mist))
+  }
+}

@@ -1,10 +1,26 @@
 # Ghost Studio
 
-[Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
+[Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Lantern Pass](examples/lantern-pass.json) · [Relay Station](examples/relay-station.json) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
 
-Download the Studio HTML and open it in a desktop browser. It includes the editor, game and assets. Use the matching Commander build for generated terrain, missions with more than 640 objects or files over 512 KiB.
+Download the Studio HTML and open it in a desktop browser. It includes the editor, game and assets. Use the matching Commander build for environment settings, intel missions, generated terrain, missions with more than 640 objects or files over 512 KiB.
 
 If your browser blocks local HTML, run `python3 -m http.server 8000 --bind 127.0.0.1` from the folder containing both apps. Open [Studio](http://127.0.0.1:8000/ghost-studio/) and [Commander](http://127.0.0.1:8000/ridgeline/) on that computer. For an offline download, extract the entire ZIP first.
+
+## Play the new missions
+
+**Open → Lantern Pass → Playtest → Deploy squad** starts a night rescue. Follow the lit path north. Wait for one of your soldiers beside the scout, then press **E** and stay near the scout for two seconds. Lead the scout north and stay together in the green circle for 1.5 seconds. **O** cycles through night vision, thermal and normal sight. **Esc → Back to editor** returns to the draft.
+
+**Open → Relay Station** starts in daylight. Follow the central road north with your team. Press **E** by each gold case and cover a teammate for three seconds. A watching guard can interrupt a search. Use **Tab** for the tactical map and **Z** to zoom. You can also send a pair to a case with a final **Recon point**. Collect all three files in any order, then stay in the green circle for 1.5 seconds.
+
+## Set the objective and conditions
+
+1. Choose **Mission**. Select **Rescue · Solo release**, **Rescue · Team release** or **Collect intel**. Solo release allows one soldier to free the prisoner. A team release or search can use an AI teammate in single player. Set the initial fire orders. **Return fire** helps the squad stay quiet.
+2. Choose **Day** or **Night**. With **Automatic night lights** on, supported buildings, roads and checkpoints light up after dark. Turn this off for a blackout. Set **Exposure** from 60 to 140%. **Visibility** accepts 0 for the usual haze or a whole distance from 25 to 500 m. Fog removes 95% of remaining contrast at that distance. These settings leave AI sight and thermal optics alone. Choose a **Sky** and a wooded or open **Horizon** independently of the terrain.
+3. **Preview in 3D**, then select a marker on the right to frame it. Use the wheel to get closer in fog. **Reset** restores environmental defaults. **Cancel** discards the preview. **Apply** changes all settings in one undo step. A player or co-op host can still choose the time at deployment.
+4. **Apply** before placing objects. Select a marker or a patrol endpoint on the right to find and move it. Alpha starts solo. Bravo joins in co-op. Keep both approaches clear. If a route fails, use **Locate**, move the pin or obstruction and check it again. An incomplete draft can be repaired before saving, exporting or testing.
+5. For intel, search the asset library for **Intel case**. Place three. The first three in the file become A, B and C. Rotating a case moves its gold search point. Leave 1.5 m clear in front, room for two soldiers and more than 6.7 m between search points. Extra cases are scenery. Deleting an active case can promote a later one. The prisoner marker stays in the file for switching back to rescue.
+
+**Open** also offers editable versions of the Four Pines and Motor Pool practice maps. The full Siesta Village operation and Sierra Seca range run in Commander.
 
 ## Try Pine Hollow
 
@@ -77,9 +93,9 @@ Start with **Highlands** or an existing rough hillside. Make a few passes with *
 - Use **Markers** to position both starts, the prisoner, extraction, guards and patrols. Finish open trails and patrols and resolve route warnings. A rescue supports 20 enemies and 46 trails with 240 points in total.
 - Use **Stamp** for more copies with the same scale and rotation. Select a wall, fence or roadblock and use **Extend** to add an aligned span. Check red overlaps and blocked doors, amber slopes over 25° and the five-metre approach arrows in either view.
 - **Save** stores the named mission in this browser. Reload Commander on the same site and use **Solo mission → Mission → Deploy squad**. The shared draft can change in another tab. Keep an exported backup.
-- For separate files, devices or sites, **Export** in Studio and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Studio reads versions 1 and 2. Scenery edits preserve the version. Generating terrain or using version 2 terrain brushes upgrades the working copy. Undo restores the original.
+- For separate files, devices or sites, **Export** in Studio and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Studio reads versions 1–3. Scenery edits retain the version. Generating terrain on a version 1 map upgrades it to version 2. A custom environment or intel objective upgrades the working copy to version 3. Undo restores the original. Rename conflicting custom fields in a separate copy before upgrading.
 - Both editors export complete JSON. For files over **512 KiB**, confirm **Open file** before import. If browser storage fills, keep the exported file. In either editor, **Playtest → Deploy squad** plays a valid draft directly, even when it is too large to save in the browser.
-- Co-op has a separate transfer allowance of 66,000 UTF-16 code units for version 1 and 165,000 for version 2, counting compact gameplay data. Studio warns if a mission exceeds it. Use fewer objects or manual terrain edits to share online. Keep both players on matching builds.
+- Co-op has a separate transfer allowance of 66,000 UTF-16 code units for version 1 and 165,000 for versions 2 and 3, counting compact gameplay data. Studio warns if a mission exceeds it. Use fewer objects or manual terrain edits to share online. Keep both players on matching builds.
 
 ## Automatic grounding
 

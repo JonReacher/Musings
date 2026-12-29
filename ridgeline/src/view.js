@@ -65,13 +65,13 @@ export class View {
     const {seed,items,roads,terrainPaint,landform}=sim.map
     // The software renderer appends each new mesh to its geometry cache.
     // Rebuild the scene when the lobby has supplied a different weapon set.
-    const key=JSON.stringify([side,sim.night,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
+    const key=JSON.stringify([side,sim.night,sim.map.environment,sim.map.collectIntel,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
       [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
     // Prepare the village's detailed sight and bullet geometry during deploy,
     // before the player crests the ridge. Replays share only static surfaces.
-    if(sim.intel){
+    if(sim.intel&&!sim.map.collectIntel){
       if(reuse)sim.world.surfaces=this.sim?.world.surfaces
       sim.world.prepareSurfaces()
     }
@@ -224,7 +224,7 @@ export class View {
       if(this.resolve&&(k==='low'||this.resolve.enhanced!==enhanced)){
         this.resolve.dispose();this.resolve=null
       }
-      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night)
+      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night,this.env?.air)
       this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
     }catch(error){
       if(this.renderer.software)throw error
@@ -377,9 +377,9 @@ export class View {
       configureMaterials(this.env,this.quality,thermal)
     }
     // Low normally draws directly to the canvas. Only allocate a full
-    // screen target for sensors or a night deployment.
+    // screen target for sensors, night or custom atmospheric settings.
     if(this.quality==='low'){
-      if(this.vision||this.env.night)this.resolve??=createResolve(false,this.env.night)
+      if(this.vision||this.env.night||this.env.air)this.resolve??=createResolve(false,this.env.night,this.env.air)
       else if(this.resolve){this.resolve.dispose();this.resolve=null}
     }
     this.renderer.info.reset()

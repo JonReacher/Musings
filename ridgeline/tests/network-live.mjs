@@ -17,8 +17,9 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {Online} from '../src/network.js'
 import {KITS,seat} from '../src/kits.js'
 import {configure} from '../src/arsenal.js'
-import {Mission,neutral,movePlayer} from '../src/sim.js'
-import {checkMission,defaultMap,emptyMap,dist,at,item,pos} from '../src/world.js'
+import {EXFIL,Mission,neutral,movePlayer} from '../src/sim.js'
+import {bearing,checkMission,defaultMap,emptyMap,dist,at,item,pos} from '../src/world.js'
+import {editableMap,editorJSON,MapEdits,move} from '../src/editor-state.js'
 import {siestaMap} from '../src/siesta.js'
 
 const mode=process.argv[2]
@@ -60,8 +61,8 @@ function client(name,map=defaultMap()){
   clients.push(game.net)
   return game.net
 }
-async function until(predicate){
-  for(let i=0;i<500&&!predicate();i++)await wait(50)
+async function until(predicate,delay=50){
+  for(let i=0;i<25000/delay&&!predicate();i++)await wait(delay)
   const errors=clients.map(c=>c.lastError).filter(Boolean).join(' ')
   assert(predicate(),errors||'Timed out waiting for peer state')
 }
@@ -132,19 +133,131 @@ async function direct(){
   await directOrders(h,g)
   await village()
   await canyon()
+  await lantern()
+  await relayStation()
 }
-async function connectDirect(map,night=false){
+async function connectDirect(map,night){
   const h=client('Birch',map),g=client('Ash')
-  h.night=night
   for(const [n,role] of [[h,'host'],[g,'guest']]){
     Object.assign(n,{role,stage:'exchange',direct:true,localName:n.app.settings.callsign,ticket:'0218',
       map:role==='host'?n.app.library[0]:null})
     await n.createDirect(role==='host',{iceServers:[]},n.generation)
   }
+  h.selectTime()
+  if(night!==undefined)h.night=night
   await g.acceptExchange(h.invite)
   await h.acceptExchange(g.invite)
   await deploy(h,g)
   return [h,g]
+}
+async function walkTogether(h,g,crouch=false){
+  const a=h.app.sim,dt=1/30
+  // Walk both leaders from their real starts. Feed each Bravo input over
+  // the actual channel before advancing a host tick, even at accelerated speed.
+  a.order(0,0,'hold')
+  g.command('order',[0,'hold'])
+  await until(()=>a.teams[1].every(o=>o.mode==='hold'))
+  async function tick(alpha=neutral(),bravo=neutral()){
+    assert.equal(a.status,'live')
+    g.step(dt,{...bravo,crouch})
+    await until(()=>h.queue.length,2)
+    h.step(dt,{...alpha,crouch})
+  }
+  async function walk(left,right){
+    const aims=[left,right]
+    for(let i=0;i<900;i++){
+      if(a.status==='won')return // A crouched crossing can finish before reaching the exact centre.
+      const inputs=a.players.map((p,side)=>dist(p,aims[side])<.2?neutral():
+        {...neutral(),z:1,yaw:bearing(p,aims[side])})
+      if(inputs.every(v=>!v.z))return
+      await tick(...inputs)
+    }
+    assert.fail('The two commanders could not reach '+JSON.stringify(aims))
+  }
+  return {walk,tick}
+}
+async function lantern(){
+  const example=new URL('../../ghost-studio/examples/lantern-pass.json',import.meta.url)
+  const raw=JSON.parse(await readFile(example,'utf8'))
+  raw.environment.notes='private'.repeat(25000) // Too large for the wire if extras leak.
+  const map=editableMap(raw)
+  const [h,g]=await connectDirect(map)
+  const a=h.app.sim,b=g.app.sim
+  assert(a.night&&b.night&&a.map.teamRescue)
+  assert.deepEqual(a.map.environment,b.map.environment)
+  assert.equal(b.map.environment.notes,undefined)
+  assert.deepEqual(JSON.parse(editorJSON(map)),raw)
+  for(const s of [a,b])assert(s.teams.flat().every(o=>o.roe==='return'))
+  const {walk,tick}=await walkTogether(h,g)
+  await walk(pos(-1,30),pos(1,30))
+  await walk(pos(-1,0),pos(1,0))
+  h.sendState()
+  await until(()=>b.nextInteraction(1)?.action==='vip')
+  g.command('interact',[])
+  await until(()=>a.release)
+  for(let i=0;i<30;i++)await tick()
+  h.sendState()
+  await until(()=>b.release?.elapsed>=.99)
+  for(const s of [a,b]){
+    assert.equal(s.release.side,1)
+    assert.equal(s.release.helper,s.players[0].id)
+    assert(!s.saved)
+  }
+  for(let i=0;i<30;i++)await tick()
+  h.sendState()
+  await until(()=>b.saved)
+  assert.equal(b.escort,1)
+  await walk(pos(-1,-35),pos(1,-35))
+  for(let i=0;i<120&&a.status==='live';i++)await tick()
+  await until(()=>b.status==='won')
+  assert.equal(a.status,'won')
+  assert.equal(a.stats.alarms,0)
+  console.log('Lantern Pass authored night, team release by Bravo and both leaders walking to extraction passed.')
+}
+async function relayStation(){
+  const example=new URL('../../ghost-studio/examples/relay-station.json',import.meta.url)
+  const raw=JSON.parse(await readFile(example,'utf8'))
+  raw.intel=[{code:'custom',done:true}]
+  const first=at(raw,'desk')
+  first.code={author:'private'}
+  const state=new MapEdits(raw)
+  first.x=2.15
+  state.change(m=>move(m,{index:m.intel[0].index},first))
+  assert.deepEqual(JSON.parse(editorJSON(state.map)),raw)
+  const [h,g]=await connectDirect(state.map)
+  const a=h.app.sim,b=g.app.sim
+  assert.deepEqual(b.intel,a.intel)
+  assert.equal(b.intel[0].x,.1)
+  assert.equal(at(b.map,'desk').code,'A')
+  assert(!JSON.stringify(b.map).includes('private'))
+  assert(!a.night&&!b.night&&!a.prisoner&&!b.prisoner)
+  const {walk,tick}=await walkTogether(h,g,true)
+  await walk(pos(-.6,28),pos(.6,28))
+  for(const [i,site] of a.intel.entries()){
+    const other=b.intel[i],side=i%2
+    await walk(pos(-.6,site.z+.6),pos(.6,site.z+.6))
+    h.sendState()
+    await until(()=>b.nextInteraction(side)?.action==='intel')
+    if(side)g.command('interact',[])
+    else a.interact(0)
+    await until(()=>site.search)
+    for(let j=0;j<45;j++)await tick()
+    h.sendState()
+    await until(()=>other.search?.elapsed===1.5)
+    assert.equal(other.search.side,side)
+    assert.equal(other.search.helper,b.players[1-side].id)
+    for(let j=0;j<45;j++)await tick()
+    h.sendState()
+    await until(()=>other.done)
+    assert.equal(b.saved,i===2)
+  }
+  await walk(pos(-.6,-36),pos(.6,-36))
+  for(let i=0;i<60&&a.status==='live';i++)await tick()
+  await until(()=>b.status==='won')
+  assert.equal(a.status,'won')
+  assert(a.players.every(p=>dist(p,a.extract)<EXFIL))
+  assert.equal(a.stats.alarms,0)
+  console.log('Relay Station derived case positions, alternating commander searches and joint extraction passed.')
 }
 async function canyon(){
   const example=new URL('../../ghost-studio/examples/rimrock-pass.json',import.meta.url)

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {optics,rayVertex,lensFragment} from './optics.js'
 import {nightFragment,nightUniforms,glarePoints} from './night-gl.js'
+import {skyRadius} from './atmosphere.js'
 import {NORMAL,NIGHT,THERMAL,sensorSeed} from './vision.js'
 
 // Match the software sensor in the existing full-screen pass. The HUD is
@@ -34,7 +35,7 @@ const sensor=`
     #endif
     return max(0.,dot(p.rgb,vec3(.5,.375,.125))-.58);
   }
-  vec3 intensify(vec3 c){
+  vec3 intensify(vec3 c,float transmission){
     float x=luminanceOf(c)*gain;
     #ifdef AFTER_DARK
     x/=1.+4.15*luminanceOf(c);
@@ -44,7 +45,7 @@ const sensor=`
     float sum=bright(d)+bright(-d)+bright(d.yx)+bright(-d.yx);
     d=vec2(.0045/pixel.y);
     sum+=bright(d)+bright(-d)+bright(vec2(d.x,-d.y))+bright(vec2(-d.x,d.y));
-    float glow=sum*15.9375;
+    float glow=sum*15.9375*transmission;
     float green=aperture()*clamp(level+glow+grain()*(480.-level)/8192.,0.,255.)/255.;
     float top=green*green*green*green;
     return vec3((3.+36.*green+149.*top)/255.,green,(2.+45.*green+109.*top)/255.);
@@ -96,10 +97,10 @@ const edgeResolve=`
           base=mix(base,filtered,clamp((span-threshold)/threshold,0.,1.));
         }`
 
-export function createResolve(enhanced=false,night=null){
+export function createResolve(enhanced=false,night=null,air=null){
   // Only Enhanced samples between pixels when tracing an edge.
   const filter=enhanced?T.LinearFilter:T.NearestFilter
-  const lens=enhanced||night?optics():null
+  const lens=enhanced||night||air?.density?optics():null
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false,
     depthTexture:lens?.uniforms.sceneZ.value??null,minFilter:filter,magFilter:filter})
   const step=new T.Vector2()
@@ -109,6 +110,8 @@ export function createResolve(enhanced=false,night=null){
   const material=new T.ShaderMaterial({
     depthTest:false,depthWrite:false,defines:night?{AFTER_DARK:1}:{},
     uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,...(night?nightUniforms(night):{}),
+      airDensity:{value:air?.density??0},airGain:{value:air?.gain??1},
+      airColor:{value:air?new T.Vector3(...air.color).multiplyScalar(1/255):null},
       vision:{value:NORMAL},seed:{value:0},gain:{value:1}},
     vertexShader:`varying vec2 st;
       ${lens?rayVertex:''}
@@ -119,6 +122,8 @@ export function createResolve(enhanced=false,night=null){
     fragmentShader:`
       uniform sampler2D frame;
       uniform vec2 pixel;
+      uniform float airDensity,airGain;
+      uniform vec3 airColor;
       varying vec2 st;
       float toneOf(vec3 c){return dot(c,vec3(.264,.659,.077));}
       vec4 rgbaAt(vec2 d){return textureLod(frame,st+pixel*d,0.);}
@@ -150,15 +155,24 @@ export function createResolve(enhanced=false,night=null){
         float weight=min(.61,.26+(.36*residual+.20*corner)/max(span,threshold));
         weight*=clamp((span-threshold)/threshold,0.,1.);
         base=mix(base,(a+b+c+d)*.25,weight);`}
-        ${night?'base=moonlight(raw,base);':''}
+        ${night?'base=moonlight(raw,base);':`if(vision!=${NIGHT})${enhanced?'base=develop(base,surface);':'base=base*1.04-vec3(.014,.013,.012);'}`}
+        float transmission=1.;
+        ${air?.density?`
+        // Reconstruct camera metres from the same split depth as moonlight.
+        // Hands stay clear, sky samples use the panorama radius.
+        float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).x;
+        float range=z>=1.?${skyRadius}.:z<handLens.x?0.:worldLens.z/(worldLens.x-z+worldLens.y);
+        float t=1./(1.+airDensity*range*range);
+        transmission=t*t;
+        base=mix(airColor,base,transmission);`:''}
+        ${air?'base*=airGain;':''}
         if(vision==${NIGHT}){
-          gl_FragColor=vec4(intensify(base),1.);
+          gl_FragColor=vec4(intensify(base,transmission),1.);
           return;
         }
         // Fixed optical falloff in normal sight.
         vec2 v=(st-.5)*vec2(1.1,1.);
         float vignette=1.-.30*dot(v,v);
-        ${night?'':enhanced?'base=develop(base,surface);':'base=base*1.04-vec3(.014,.013,.012);'}
         gl_FragColor=vec4(max(base,vec3(.008))*vignette,1.);
       }`
   })

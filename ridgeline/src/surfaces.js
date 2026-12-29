@@ -56,7 +56,10 @@ export class Village extends Batch{
   }
   project(first,geometry,args){
     const a=this.positions,n=this.normals,c=this.colors
-    const k=this.layer,e=this.location.elements,r=1/((this.repeat||1)*(metres[k]||1))
+    // Extinguish panes and fixtures already built into a model without
+    // changing its shape, material for impacts, or seeded variants.
+    const dark=this.blackout&&(this.layer===LAMP||this.layer===LIT_GLASS)
+    const k=dark?GLASS:this.layer,e=this.location.elements,r=1/((this.repeat||1)*(metres[k]||1))
     const baseX=e[12],baseZ=e[14],baseY=e[13]
     const offset=(.38*baseX+.67*baseZ)%1
     const uv=geometry?.attributes.uv,shade=geometry?.attributes.shade
@@ -91,6 +94,7 @@ export class Village extends Batch{
       }
       if(k===GLASS||k===LASHING){
         const t=j/3-first
+        if(dark){c[j]=.16;c[j+1]=.22;c[j+2]=.24}
         this.grain.push(uv.getX(t),uv.getY(t),k)
         continue
       }

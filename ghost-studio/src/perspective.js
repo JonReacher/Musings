@@ -1,6 +1,8 @@
 import {Box3,Frustum,Matrix4,PerspectiveCamera,Raycaster,Scene,Vector3} from 'three'
 import {at,clamp,cleanMap,fieldTypes,pos,size,World} from '../../ridgeline/src/world.js'
 import {environment} from '../../ridgeline/src/landscape.js'
+import {cameraAir} from '../../ridgeline/src/atmosphere.js'
+import {environmentDefaults} from '../../ridgeline/src/environment.js'
 import {footprintRange,placement} from '../../ridgeline/src/grounding.js'
 import {disposeTree} from '../../ridgeline/src/mesh.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
@@ -17,9 +19,10 @@ const hidden={visible:false}
 // Use the game's portable renderer on demand. A static scene has no actor,
 // weapon or HUD pass, just the cables over the depth-tested environment.
 class SceneryRenderer extends Software{
-  foreground({env,camera}){
+  foreground(view){
+    const {env,camera}=view
     if(env.wires)this.cables(env.wires.geometry,camera.matrixWorldInverse)
-    this.finish()
+    this.finishScene(view)
   }
 }
 
@@ -71,8 +74,10 @@ export class Perspective{
     if(!this.env)return
     disposeTree(this.scene)
     this.env.shadows.dispose()
+    this.env.night?.texture.dispose()
     this.env.mobile.dispose();this.env.gun.dispose()
     this.renderer.renderLists.dispose()
+    this.decoding=false
     this.env=null
   }
   suspend(){
@@ -95,16 +100,28 @@ export class Perspective{
   }
   rebuild(){
     const preview=this.editor.population?.result?.map
-    const map=preview??this.editor.map,lastTerrain=preview??this.editor.lastTerrain
+    const map=preview??this.editor.missionPanel?.preview??this.editor.map,lastTerrain=preview??this.editor.lastTerrain
+    const options=map.version>=3?map.environment:environmentDefaults,night=options.time==='night'
+    const lighting=JSON.stringify([night,night&&options.fixtures,options.sky,options.backdrop,map.collectIntel])
+    const atmosphere=JSON.stringify([options.visibility,options.exposure])
     const extract=at(map,'extract')
     // Removing a marker shifts array indices even when scenery is unchanged.
-    if(this.indexed!==map){
-      this.indexed=map
+    // The mission settings preview never changes the item list.
+    const indexed=preview??this.editor.map
+    if(this.indexed!==indexed){
+      this.indexed=indexed
       this.props=map.items.flatMap((o,index)=>fieldTypes[o.k][3]?[index]:[])
     }
     // Guard movement, selection and renaming only change the overlay.
-    if(this.env&&lastTerrain===this.geometryKey&&map.seed===this.seed&&
-       this.extract.x===extract.x&&this.extract.z===extract.z)return false
+    if(this.env&&lastTerrain===this.geometryKey&&map.seed===this.seed&&this.lighting===lighting&&
+       this.extract.x===extract.x&&this.extract.z===extract.z){
+      // A visibility or exposure preview needs only the finished frame.
+      // Keep the terrain, light field, foliage and pick meshes intact.
+      if(this.atmosphere===atmosphere)return false
+      this.atmosphere=atmosphere
+      this.env.air=cameraAir(options,night)
+      return true
+    }
     this.clear()
     // CheckMission can reject a blocked draft. Still render it so the
     // obstructing object can be selected and moved out of the way.
@@ -118,7 +135,8 @@ export class Perspective{
     // the terrain mesh. Leave out all solids to place beneath roofs and to
     // avoid raycasting every terrain triangle on every pointer sample.
     this.surface=new World({items:[],roads:[],terrain:world.terrain})
-    this.env=environment(this.scene,{map:m,world,extract})
+    this.env=environment(this.scene,{map:m,world,extract,night})
+    this.lighting=lighting;this.atmosphere=atmosphere
     this.geometryKey=lastTerrain;this.seed=m.seed;this.extract=extract
     this.shapes=[]
     // One pick target per editable item, independent of the tile batches.
@@ -193,7 +211,9 @@ export class Perspective{
         const env=this.env
         this.decoding=true
         const images=[env.sky.material.uniforms.skyMap,env.terrain.material.uniforms.ground,env.cover.pines.material.uniforms.map]
-        Promise.allSettled(images.map(u=>u.value.image?.decode())).then(()=>this.update())
+        Promise.allSettled(images.map(u=>u.value.userData.loaded)).then(()=>{
+          if(this.env===env)this.update()
+        })
       }
       this.element.dataset.ready='true'
     }
