@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import asc from 'assemblyscript/asc'
 import {Matrix4,PerspectiveCamera} from 'three'
 import {createFire} from '../src/fire.js'
+import {fireAtlas,fireRanges} from '../src/fire-art.js'
 import {fireLight,fireParticles} from '../src/fire-raster.js'
 import {moonlight} from '../src/moonlight.js'
 import {applyAir,cameraAir} from '../src/atmosphere.js'
@@ -74,6 +75,47 @@ for(const high of [false,true])test((high?'High':'Basic')+' fire light, smoke, f
     assert.deepEqual(paths[0].rgb,paths[1].rgb)
   }
   fire.dispose()
+})
+
+test('cropped fire sprites reuse columns across rows without leaking into sky memory',()=>{
+  // Exceed the first-page scratch budget and include nonaligned starts,
+  // wide halos, overlapping sprites and a partly occluded scalar tail.
+  const w=14613,h=7,n=w*h
+  const atlas=fireAtlas(true),spans=fireRanges(atlas)
+  const sprites=new Float32Array([
+    8236.25,4.125,8192,5,.45,49,.76,.1,.5,.85,.94,11,
+    7296.75,3.25,13704,6,.4,15,.91,.5,1,.72,.4,0,
+    7294,3.75,7401,6,.38,56,.53,1,1,.81,.22,9,
+    7327.25,1.875,31.5,6,.41,51,.74,.1,.62,.85,1,0,
+    14612,2,15,4,.2,57,.69,.9,1,.8,.16,7
+  ])
+  const frames=kernels.map(({module})=>{
+    const f=new WebAssembly.Instance(module).exports
+    const base=f.init(w,h),image=base+n*8,ranges=image+atlas.byteLength
+    const list=ranges+spans.byteLength,mask=list+sprites.byteLength
+    f.memory.grow(80)
+    const mem=f.memory.buffer,bytes=new Uint8Array(mem)
+    bytes.set(atlas,image);bytes.set(spans,ranges)
+    new Float32Array(mem,list,sprites.length).set(sprites)
+    bytes.fill(203,sky,sky+256)
+    const rgb=new Uint32Array(mem,base,n),depth=new Float32Array(mem,base+n*4,n)
+    for(let i=0;i<n;i++){
+      bytes[mask+i]=i*13
+      depth[i]=i%9===0?64:(i%3)*.18
+    }
+    return [0,mask].map(aperture=>{
+      rgb.fill(blank)
+      f.fireParticles(image,list,sprites.length/12,aperture,0,true)
+      const expected=rgb.slice()
+      assert(rgb.some(p=>p!==blank))
+      rgb.fill(blank)
+      f.fireParticles(image,list,sprites.length/12,aperture,ranges,true)
+      assert(bytes.subarray(sky,sky+256).every(b=>b===203))
+      assert.deepEqual(rgb,expected)
+      return expected
+    })
+  })
+  assert.deepEqual(frames[0],frames[1])
 })
 
 test('fog and exposure match the JS renderer in both Wasm kernels, including sky, hands and odd widths',()=>{

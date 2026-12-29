@@ -1,6 +1,6 @@
 // AssemblyScript inner loop. Addresses are offsets into this module's own
-// linear memory. Sky projection, texture setup and the final filter run
-// at different times, so they can share the same first page.
+// linear memory. Sky projection, texture setup, filtering and particle
+// rendering run at different times, so they can share the same first page.
 const SCRATCH:i32=7168
 const SKY:i32=65536
 const PINE:i32=SKY+2048*2048*4
@@ -1994,6 +1994,12 @@ export function fireLight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,
 function fireGlow(x:f32,y:f32,rx:f32,ry:f32,q:f32,softness:f32,mask:i32,
     x0:i32,x1:i32,y0:i32,y1:i32,red:f32,green:f32,blue:f32):void{
   const scale:f32=1./rx
+  // Reuse the horizontal part of the squared distance for each row.
+  const limit=min(x1,x0+((SKY-SCRATCH)>>2))
+  if(ASC_FEATURE_SIMD)for(let col=x0;col+4<=limit;col+=4){
+    const dx=f32x4.mul(span4(f32(col)+.5-x,1.),float4(scale))
+    store<v128>(SCRATCH+((col-x0)<<2),f32x4.mul(dx,dx))
+  }
   for(let j=y0;j<y1;j++){
     const dy:f32=(f32(j)+.5-y)/ry,dy2=dy*dy
     // Skip the corners without changing the SIMD alignment or moving
@@ -2003,11 +2009,11 @@ function fireGlow(x:f32,y:f32,rx:f32,ry:f32,q:f32,softness:f32,mask:i32,
     const start=x0+max(0,(rounded(x-radius)-2-x0)&~3)
     const end=min(x1,x0+((rounded(x+radius)+5-x0)&~3))
     let col=start,i=j*width+start
-    if(ASC_FEATURE_SIMD)for(;col+4<=end;col+=4,i+=4){
+    if(ASC_FEATURE_SIMD)for(;col+4<=min(end,limit);col+=4,i+=4){
       const z=v128.load(DEPTH+i*4),visible=f32x4.le(z,float4(q))
       if(!v128.any_true(visible))continue
-      const dx=f32x4.mul(span4(f32(col)+.5-x,1.),float4(scale))
-      const r=f32x4.add(f32x4.mul(dx,dx),float4(dy2))
+      const dx2=v128.load(SCRATCH+((col-x0)<<2))
+      const r=f32x4.add(dx2,float4(dy2))
       const e=f32x4.pmax(float4(0.),f32x4.sub(float4(1.),r))
       if(!v128.any_true(e))continue
       const fall=f32x4.div(f32x4.mul(e,e),f32x4.add(float4(1.),f32x4.mul(float4(7.),r)))
@@ -2033,19 +2039,19 @@ function fireGlow(x:f32,y:f32,rx:f32,ry:f32,q:f32,softness:f32,mask:i32,
     }
   }
 }
-@inline function fireBlend4(a:v128,b:v128,t:v128):v128{
-  const mask=int4(0xff00ff),bias=int4(0x800080)
-  const rb=v128.and(a,mask),ga=v128.and(i32x4.shr_u(a,8),mask)
-  const r=i32x4.mul(i32x4.sub(v128.and(b,mask),rb),t)
-  const g=i32x4.mul(i32x4.sub(v128.and(i32x4.shr_u(b,8),mask),ga),t)
-  const red=i32x4.add(i32x4.shl(rb,8),i32x4.add(r,bias))
-  const green=i32x4.add(i32x4.shl(ga,8),i32x4.add(g,bias))
-  return v128.or(v128.and(i32x4.shr_u(red,8),mask),v128.and(green,int4(0xff00ff00)))
-}
-@inline function fireMono4(a:v128,b:v128,t:v128):v128{
+// One 16-bit lane per channel. The rounded blend is in [0, 255*256+128]
+// for weights 0..256, so wrapping the intermediate product is exact.
+@inline function firePair4(a:v128,b:v128,t:v128):v128{
   const mask=int4(0xff00ff),rb=v128.and(a,mask)
-  const r=i32x4.mul(i32x4.sub(v128.and(b,mask),rb),t)
-  return v128.and(i32x4.shr_u(i32x4.add(i32x4.shl(rb,8),i32x4.add(r,int4(0x800080))),8),mask)
+  const r=i16x8.mul(i16x8.sub(v128.and(b,mask),rb),t)
+  return i16x8.shr_u(i16x8.add(i16x8.shl(rb,8),i16x8.add(r,int4(0x800080))),8)
+}
+@inline function fireBlend4(a:v128,b:v128,t:v128):v128{
+  const rb=firePair4(a,b,t)
+  const ga=i16x8.shr_u(a,8)
+  const g=i16x8.mul(i16x8.sub(i16x8.shr_u(b,8),ga),t)
+  const green=i16x8.add(i16x8.shl(ga,8),i16x8.add(g,int4(0x800080)))
+  return v128.or(rb,v128.and(green,int4(0xff00ff00)))
 }
 @inline function fireOver4(c:v128,through:v128,texel:v128,gain:f32,factor:v128):v128{
   return f32x4.add(f32x4.mul(unpackChannel4(c),through),f32x4.mul(f32x4.mul(texel,float4(gain)),factor))
@@ -2068,6 +2074,20 @@ export function fireParticles(atlas:i32,instances:i32,count:i32,mask:i32,ranges:
       fireGlow(x,y,rx,ry,q,softness,mask,x0,x1,y0,y1,red,green,blue)
       continue
     }
+    // A cropped scanline still starts on one of the same four-column
+    // groups. Cache its atlas offsets and interpolation weights once per
+    // sprite. Oversized targets can finish the row with the scalar tail.
+    const limit=min(x1,x0+((SKY-SCRATCH)>>3))
+    if(ASC_FEATURE_SIMD)for(let col=x0;col+4<=limit;col+=4){
+      const a=SCRATCH+((col-x0)<<3)
+      const coord=f32x4.sub(span4(f32(col)+.5,1.),float4(x))
+      const u=f32x4.add(float4(63.5),f32x4.mul(coord,float4(du)))
+      const iu=bounded4(i32x4.trunc_sat_f32x4_s(u),126)
+      store<v128>(a,i32x4.shl(iu,2))
+      const weight=round4(f32x4.mul(f32x4.sub(u,f32x4.convert_i32x4_s(iu)),float4(256.)))
+      // Duplicate each weight into both channel lanes of its pixel.
+      store<v128>(a+16,i16x8.shuffle(weight,weight,0,0,2,2,4,4,6,6))
+    }
     for(let j=y0;j<y1;j++){
       const v:f32=63.5+(f32(j)+.5-y)*dv,iv=min(126,sampleFloor(v))
       const row=src+(iv<<12),t=rounded((v-f32(iv))*256.)
@@ -2085,15 +2105,12 @@ export function fireParticles(atlas:i32,instances:i32,count:i32,mask:i32,ranges:
         end=min(x1,x0+((b+3-x0)&~3))
       }
       let col=start,k=j*width+start
-      if(ASC_FEATURE_SIMD)for(;col+4<=end;col+=4,k+=4){
+      if(ASC_FEATURE_SIMD)for(;col+4<=min(end,limit);col+=4,k+=4){
         const i=k<<2
         const z=v128.load(DEPTH+i),visible=f32x4.le(z,float4(q))
         if(!v128.any_true(visible))continue
-        const coord=f32x4.sub(span4(f32(col)+.5,1.),float4(x))
-        const u=f32x4.add(float4(63.5),f32x4.mul(coord,float4(du)))
-        const iu=bounded4(i32x4.trunc_sat_f32x4_s(u),126)
-        const at=i32x4.add(int4(row),i32x4.shl(iu,2))
-        const s=round4(f32x4.mul(f32x4.sub(u,f32x4.convert_i32x4_s(iu)),float4(256.)))
+        const uv=SCRATCH+((col-x0)<<3)
+        const at=i32x4.add(int4(row),v128.load(uv)),s=v128.load(uv+16)
         // Fetch each horizontal pair with one load and deinterleave.
         const a0=i32x4.extract_lane(at,0),a1=i32x4.extract_lane(at,1)
         const a2=i32x4.extract_lane(at,2),a3=i32x4.extract_lane(at,3)
@@ -2106,11 +2123,11 @@ export function fireParticles(atlas:i32,instances:i32,count:i32,mask:i32,ranges:
         if(!v128.any_true(v128.or(v128.or(left,right),v128.or(lowLeft,lowRight))))continue
         let texel:v128
         if(grey){
-          const a=fireMono4(i32x4.shr_u(left,8),i32x4.shr_u(right,8),s)
-          const b=fireMono4(i32x4.shr_u(lowLeft,8),i32x4.shr_u(lowRight,8),s)
-          const value=fireMono4(a,b,int4(t))
+          const a=firePair4(i32x4.shr_u(left,8),i32x4.shr_u(right,8),s)
+          const b=firePair4(i32x4.shr_u(lowLeft,8),i32x4.shr_u(lowRight,8),s)
+          const value=firePair4(a,b,i16x8.splat(i16(t)))
           texel=v128.or(v128.and(value,int4(255)),i32x4.shl(v128.and(value,int4(0xff0000)),8))
-        }else texel=fireBlend4(fireBlend4(left,right,s),fireBlend4(lowLeft,lowRight,s),int4(t))
+        }else texel=fireBlend4(fireBlend4(left,right,s),fireBlend4(lowLeft,lowRight,s),i16x8.splat(i16(t)))
         const alpha=f32x4.convert_i32x4_s(i32x4.shr_u(texel,24))
         const soft=f32x4.pmin(float4(1.),f32x4.mul(f32x4.sub(float4(q),z),float4(softness)))
         const edge=v128.and(visible,softness==0.?float4(1.):soft)

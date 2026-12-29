@@ -166,7 +166,19 @@ export function environment(scene,sim,assetQuality='basic'){
       batch.remaining=0
       tiles.set(id,batch)
     }
-    return tiles.get(id)
+    const batch=tiles.get(id)
+    // Each 13.5 m tile keeps its own roots and low branches. The small
+    // permanent trunks share a 54 m draw, aligned to four tiles per side.
+    if(high&&kind==='fir'&&!batch.stems){
+      const key='trunks '+Math.floor(x/54)+','+Math.floor(z/54)
+      if(!tiles.has(key)){
+        const stems=new Village(true)
+        stems.key=key
+        tiles.set(key,stems)
+      }
+      batch.stems=tiles.get(key)
+    }
+    return batch
   }
   // Large maps can use hundreds of megabytes for the expandable arrays
   // alone. Count the placements per tile without sampling the random

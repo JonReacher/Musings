@@ -123,7 +123,14 @@ class GhostCommander {
   persist(changed){
     if(this.beforeTrial&&changed)delete this.beforeTrial[changed]
     if(this.sim&&!this.side)this.sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
-    write('options',{...this.settings,...this.beforeTrial});this.sound.set()
+    // Studio and Commander may be open side by side. A quality change
+    // must preserve the other tab's controls, and vice versa. Keep the
+    // current scene and any temporary comparison local to this tab.
+    const stored=read('options',{})
+    let next={...this.settings,...this.beforeTrial}
+    if(changed==='assetQuality')next={...next,...stored,assetQuality:next.assetQuality}
+    else if(changed!=='resetSettings'&&Object.hasOwn(stored,'assetQuality'))next.assetQuality=assetQuality(stored.assetQuality)
+    write('options',next);this.sound.set()
   }
   reloadMaps(){
     this.library=[this.original]
@@ -230,7 +237,7 @@ class GhostCommander {
         else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>toast('Fullscreen is unavailable in this window.'))
         else toast('Use the fullscreen command in your browser.')
         break
-      case 'resetSettings':this.beforeTrial=null;Object.assign(this.settings,defaults);this.persist();this.show('settings');break
+      case 'resetSettings':this.beforeTrial=null;Object.assign(this.settings,defaults);this.persist('resetSettings');this.show('settings');break
     }
   }
   back(){

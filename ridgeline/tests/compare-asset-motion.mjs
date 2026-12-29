@@ -73,6 +73,9 @@ async function sample(browser,scene,tier){
       if(scene.coop)g.sim.inputs[1]={...inputs[index][1]}
       await g.update(1/30,1/30)
     }
+    // Give a late warm-up reply a chance to return its buffers before
+    // measuring. A closed worker or a delay on the timed route still fails.
+    await ready(()=>r.background?.ready||r.background?.closed,'scenery worker after warm-up')
     index=0
     v.budget.reset()
     deploy()
@@ -98,8 +101,10 @@ async function sample(browser,scene,tier){
       let last=null
       g.loop=function(t){
         try{
-          if(document.hidden||sim.status!=='live'||g.screen!=='game'||v.renderer!==r||!r.background?.ready)
-            throw Error('Workload changed on step '+index)
+          const issue=document.hidden?'page hidden':sim.status!=='live'?'mission '+sim.status:
+            g.screen!=='game'?'screen '+g.screen:v.renderer!==r?'renderer changed':
+            r.background?.closed?'scenery worker stopped':!r.background?.ready?'scenery worker delayed':null
+          if(issue)throw Error(scene.id+' '+tier+' on step '+index+' — '+issue)
           if(last!==null)frames.push({step:index,ms:t-last,work:v.drawMs,
             width:v.canvas.width,height:v.canvas.height,parallel:!!r.parallelFrame})
           if(index===inputs.length){

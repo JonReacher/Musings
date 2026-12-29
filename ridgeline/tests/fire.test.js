@@ -58,17 +58,21 @@ for(const high of [false,true])test((high?'High':'Basic')+' fire spans retain ev
   assert.equal(colouredSmoke,high)
 })
 
-test('only version 4 enables sites, with time set by deployment and independent of electric lights',()=>{
+test('versions 4 and 5 enable fire sites independently of electric lights on both asset tiers',()=>{
   for(const version of [1,2,3])assert.equal(firesEnabled({...map({fire:'always'}),version},true),false)
   assert.equal(scene({fire:'off',skyline:true}),null)
   assert.equal(scene({fire:'night'},[site],world,false),null)
   assert.equal(scene({},[]),null)
-  for(const [night,fire] of [[true,'night'],[false,'always']]){
-    const result=createFire({map:{...map({fire}),environment:{fixtures:false}},world,night})
-    assert.equal(result.sites.length,1)
-    assert.equal(result.field.lights.length,1)
-    assert.equal(result.horizon.length,0)
-    result.dispose()
+  for(const version of [4,5])for(const [night,fire] of [[true,'night'],[false,'always']]){
+    const mission={map:{...map({fire}),version,environment:{fixtures:false}},world,night}
+    for(const high of [false,true]){
+      const result=createFire(mission,world,high)
+      assert.equal(result.highAssets,high)
+      assert.equal(result.sites.length,1)
+      assert.equal(result.field.lights.length,1)
+      assert.equal(result.horizon.length,0)
+      result.dispose()
+    }
   }
 })
 

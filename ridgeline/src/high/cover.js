@@ -172,6 +172,27 @@ export function terminal(b,code){
     f.box(.18+.476*s,1.345,-.201,.069,.625,.119,iron,-.17)
     f.box(.18+.45*s,1.009,.42,.083,.17,.08,iron)
   }
+  // Reinforced corners, recessed latches and a folding handle. The seal
+  // and grip stay readable on approach. Keep the small catches and ports
+  // in the close batch alongside the keyboard.
+  const rubber=0x232926,satin=0xc1c2aa
+  f.use(STEEL).box(.18,1.043,.425,.909,.019,.018,rubber)
+  f.box(.18,1.001,.51,.351,.043,.041,rubber)
+  f.box(.18,1.614,-.202,.878,.023,.032,steel,-.17)
+  for(const s of both){
+    const catchX=.18+.35*s,gripX=.18+.174*s
+    f.box(.18+.489*s,1.043,.083,.014,.019,.621,rubber)
+    f.box(catchX,1.022,.459,.071,.089,.024,satin)
+    f.box(gripX,1.002,.463,.047,.071,.105,steel)
+    d.use(STEEL).box(catchX,1.034,.475,.052,.025,.009,rubber,0,0,0,4)
+    d.box(catchX,.986,.473,.053,.017,.02,brass)
+    d.box(gripX,1.003,.519,.026,.026,.012,satin,0,0,PI/4,4)
+    d.box(.18+.464*s,1.349,-.138,.028,.028,.017,satin,-.17,0,PI/4,4)
+    panel(d,art.grille,.18+.493*s,.993,.082,.253,.061,s*PI/2)
+    panel(d,art.grille,.18+.457*s,1.085,.079,.041,.281,0,0xffffff,-PI/2)
+  }
+  for(let i=0;i<3;i++)d.use(FLAT).box(.553,1.109,.21+i*.034,.041,.009,.018,
+    i===2?0xe2b753:0x71b891,0,0,0,2)
   // The small adjacent display and the paperwork leave the objective
   // letter and status bars legible from the approach to each site.
   panel(f,art.chart,.311,1.332,-.09,.369,.301,0,0xffffff,-.17)

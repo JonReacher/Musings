@@ -9,7 +9,8 @@ game = 'https://test.local/ridgeline/'
 
 
 def exercise(browser):
-    tab = browser.new_page(viewport={'width': 1366, 'height': 768})
+    context = browser.new_context(viewport={'width': 1366, 'height': 768})
+    tab = context.new_page()
     errors = []
     tab.on('pageerror', lambda e: errors.append(str(e)))
     tab.on('console', lambda m: errors.append(m.text[:500]) if m.type == 'error' else None)
@@ -123,8 +124,23 @@ def exercise(browser):
     assert assets.input_value() == 'basic'
     find('[data-opt=adaptive]').uncheck()
     assert saved('options')['assetQuality'] == 'high'
+    # An already-open editor must preserve the game's new display options.
+    # Saving again from the trial tab must preserve the editor's new tier.
+    other = context.new_page()
+    other.on('pageerror', lambda e: errors.append(str(e)))
+    other.route(studio+'*', release('ghost-studio'))
+    other.goto(studio)
+    quality = other.locator('#ed-quality')
+    assert quality.input_value() == 'high'
+    find('[data-opt=adaptive]').check()
+    quality.select_option('basic')
+    assert saved('options')['adaptive'] and saved('options')['assetQuality'] == 'basic'
+    find('[data-opt=adaptive]').uncheck()
+    assert not saved('options')['adaptive'] and saved('options')['assetQuality'] == 'basic'
+    click('resetSettings')
+    assert saved('options')['adaptive'] and saved('options')['assetQuality'] == 'high'
     assert not errors, errors
-    tab.close()
+    context.close()
 
 
 if __name__ == '__main__':
@@ -133,4 +149,4 @@ if __name__ == '__main__':
                                     args=['--disable-dev-shm-usage'])
         exercise(browser)
         browser.close()
-    print('64 previews, 3D view, history, operation replay, shared settings and temporary comparisons pass')
+    print('64 previews, 3D view, history, operation replay, shared settings across tabs and temporary comparisons pass')
