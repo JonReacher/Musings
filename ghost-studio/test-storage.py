@@ -91,12 +91,60 @@ def exercise(browser):
     assert download('backup-library').decode() == protected
     click('close')
     click('open')
+    assert find('[data-slot="1"][data-do="ed-load"]').is_enabled()
+    assert find('[data-do=ed-forget]').first.is_disabled()
+    click('close')
+    store('maps', json.dumps(library))
+    click('open')
     click('forget')
+    store('maps', protected)
     click('confirm-delete')
     assert read('maps') == protected
     click('close')
-    store('maps', json.dumps(library))
 
+    # A browser library decoded with ordinary JSON.parse can silently round
+    # an author ID. Studio must never offer this changed copy as an original.
+    tagged = dict(library[0], tags={'id':9007199254740993})
+    store('maps', json.dumps([tagged]))
+    click('open')
+    assert find('[data-slot="1"][data-do="ed-load"]').is_disabled()
+    assert json.loads(download('backup-library')) == [tagged]
+    click('close')
+    tagged['tags']['id']='007'
+    store('maps', json.dumps([tagged]))
+    store('editorDraft', '\ufeff'+json.dumps(tagged))
+    tab.reload()
+    tab.wait_for_selector('#ed-map')
+    assert json.loads(read()) == tagged
+    assert json.loads(download('export')) == tagged
+
+    # Keep both revisions when another tab saves during an update dialog.
+    find('#ed-seed').fill('1')
+    tab.keyboard.press('Enter')
+    click('save')
+    assert find('#ed-title').text_content()=='Update saved mission?'
+    writer = context.new_page()
+    writer.goto(URL)
+    writer.wait_for_selector('#ed-map')
+    newer=dict(tagged, seed=2, tags={'id':'other-tab'})
+    writer.locator('#ed-file').set_input_files({
+        'name':'other.json','mimeType':'application/json','buffer':json.dumps(newer).encode()
+    })
+    writer.wait_for_function("document.querySelector('#ed-seed')?.value==='2'")
+    writer.locator('[data-do=ed-save]').click()
+    writer.locator('[data-do=ed-overwrite]').click()
+    writer.close()
+    assert json.loads(read('maps'))==[newer]
+    click('overwrite')
+    assert find('#ed-title').text_content()=='Mission changed'
+    assert json.loads(read('maps'))==[newer]
+    click('save-copy')
+    saved=json.loads(read('maps'))
+    assert len(saved)==2 and saved[0]==newer
+    assert saved[1]['tags']==tagged['tags'] and saved[1]['seed']==1
+    assert saved[1]['name']!=newer['name']
+
+    store('maps', json.dumps(library))
     store('editorDraft', unsupported)
     tab.reload()
     click('new')
@@ -117,6 +165,23 @@ def exercise(browser):
     tab.keyboard.press('ArrowRight')
     assert read()==second
     assert 'Another tab' in find('#ed-persist').text_content()
+    working = json.loads(download('backup-working'))
+    assert working['items'][0]['x'] == json.loads(original)['items'][0]['x']+1
+    assert read()==second
+
+    # Open the self-contained page without a storage origin or network.
+    tab = context.new_page()
+    tab.on('pageerror', lambda e: errors.append(str(e)))
+    tab.route('**/*', lambda route: route.abort())
+    tab.set_content(HTML.read_text())
+    find = tab.locator
+    click('new')
+    assert 'Temporary draft' in find('#ed-persist').text_content()
+    assert json.loads(download('export')) == json.loads(download('backup-working'))
+    click('jump')
+    find('#ed-x').fill('2')
+    tab.keyboard.press('Enter')
+    assert json.loads(download('backup-working'))['items'][0]['x'] == 2
     assert not errors, errors
     context.close()
 

@@ -76,12 +76,25 @@ function preserved(before,after){
   return Object.keys(before).every(k=>Object.hasOwn(after,k)&&preserved(before[k],after[k]))
 }
 
-export function protectedLibrary(rawText,library){
+export function protectedLibrary(rawText,library,readable=null){
   if(rawText===null)return false
   try{
     const raw=parse(rawText,65) // One extra level for the library array.
     // reloadMaps() skips invalid entries and keeps First Light in slot zero.
-    if(!Array.isArray(raw)||raw.length!==library.length-1)return true
-    return !preserved(raw,JSON.parse(editorJSON(library.slice(1))))
+    if(!Array.isArray(raw))return true
+    if(raw.length===library.length-1&&preserved(raw,JSON.parse(editorJSON(library.slice(1)))))return false
+    // Never let a normalized row masquerade as a safe original. If one
+    // entry was skipped, unchanged neighbors may still be opened and exported.
+    if(readable){
+      const safe=new Set()
+      for(const entry of raw){
+        try{
+          const copy=editorJSON(editableMap(entry))
+          if(preserved(entry,JSON.parse(copy)))safe.add(copy)
+        }catch{}
+      }
+      library.forEach((m,i)=>{if(safe.has(editorJSON(m)))readable.add(i)})
+    }
+    return true
   }catch{return true}
 }

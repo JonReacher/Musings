@@ -110,3 +110,17 @@ test('protect rejected, malformed, stale or rounded library entries before writi
   raw.items[0].x=3.12345
   assert.equal(protectedLibrary(JSON.stringify([raw]),[original,editableMap(raw)]),true)
 })
+
+test('only unmodified neighbors of a skipped or normalized mission stay available',()=>{
+  const first=defaultMap()
+  const good=emptyMap()
+  const changed={...emptyMap(),name:'  custom name',note:123}
+  const list=[first,editableMap(good),editableMap(changed)]
+  const raw=JSON.stringify([good,{version:2},changed])
+  const slots=new Set()
+  assert.equal(protectedLibrary(raw,list,slots),true)
+  assert.deepEqual([...slots],[1])
+  slots.clear()
+  assert.equal(protectedLibrary(raw.replace('123}', '9007199254740993}'),list,slots),true)
+  assert.equal(slots.size,0)
+})

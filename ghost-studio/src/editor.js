@@ -25,7 +25,7 @@ export class Editor extends MissionEditor{
     if(this.lastDraft===null)return
     try{
       const onNormalize=()=>{throw Error('The stored draft would change during import.')}
-      readMission(this.lastDraft,{draft:true,onNormalize})
+      this.state=new MapEdits(readMission(this.lastDraft,{draft:true,onNormalize}))
     }catch(e){
       // The base editor falls back to First Light and normally autosaves it
       // immediately. Keep the user's original bytes until explicitly replaced.
@@ -41,26 +41,38 @@ export class Editor extends MissionEditor{
       const saved=this.app.library.slice(1).some(m=>m.name===this.map.name&&editorJSON(m)===editorJSON(this.map))
       const el=$('#ed-persist')
       el.classList.remove('sea')
-      el.innerHTML=esc(this.draftWarning)+' '+(saved?'Mission saved.':'Save or export this mission.')+
-        (stored('editorDraft')!==null?' <button data-do="ed-backup-draft">Download stored draft</button>':'')
+      el.innerHTML=esc(this.draftWarning)+' '+(saved?'Mission saved.':'<button data-do="ed-backup-working">Download working draft</button>')+
+        (stored('editorDraft')!==null?' · <button data-do="ed-backup-draft">Download stored draft</button>':'')
       return
     }
     super.snapshot()
     this.lastDraft=stored('editorDraft')
-  }
-  libraryProtected(){
-    this.syncLibrary()
-    return protectedLibrary(stored('maps'),this.app.library)
+    const el=$('#ed-persist')
+    if(!el.classList.contains('sea')&&this.lastDraft!==editorJSON(this.map)){
+      el.insertAdjacentHTML('beforeend',' · <button data-do="ed-backup-working">Download working draft</button>')
+    }
   }
   canWrite(){
-    if(!this.libraryProtected())return true
+    this.syncLibrary()
+    if(!protectedLibrary(stored('maps'),this.app.library))return true
     this.dialog('Saved missions protected',`
       <p>Studio cannot safely rewrite every entry in this browser’s mission list. The list is unchanged. Use Export to keep your current mission as a playable JSON file.</p>
       ${btn('Download original list','ed-backup-library','download','slim wide')}`)
     return false
   }
-  save(mode){
-    if(this.canWrite())super.save(mode)
+  save(mode='ask'){
+    if(!this.canWrite())return
+    // A second tab can save the same name during the confirmation dialog.
+    const target=this.app.library.slice(1).find(m=>m.name.toLowerCase()===this.map.name.toLowerCase())
+    const revision=target&&editorJSON(target)
+    if(mode==='replace'&&this.updating!==revision){
+      this.dialog('Mission changed',`
+        <p>The saved mission changed while you were deciding. Keep both copies or cancel and reopen the updated mission.</p>
+        <div class="row wrap">${btn('Cancel','ed-close')}${btn('Save a copy','ed-save-copy','copy','primary')}</div>`)
+      return
+    }
+    this.updating=mode==='ask'?revision:null
+    super.save(mode)
   }
   async import(input){
     const file=input.files?.[0]
@@ -439,8 +451,16 @@ export class Editor extends MissionEditor{
   }
   openList(){
     super.openList()
-    if(this.libraryProtected())$('.ed-saves').insertAdjacentHTML('beforebegin',
-      '<p class="orange">Some saved entries could not be safely loaded. The list is read-only. <button data-do="ed-backup-library">Download original list</button></p>')
+    const readable=new Set([0])
+    if(protectedLibrary(stored('maps'),this.app.library,readable)){
+      $('.ed-saves').insertAdjacentHTML('beforebegin',
+        '<p class="orange">Some saved entries could not be safely loaded. The list is read-only. <button data-do="ed-backup-library">Download original list</button></p>')
+      for(const b of $$('.ed-saves [data-do=ed-forget]'))b.disabled=true
+      for(const b of $$('.ed-saves [data-do=ed-load]'))if(!readable.has(Number(b.dataset.slot))){
+        b.disabled=true
+        b.querySelector('.muted').textContent='Protected · download the original list'
+      }
+    }
     const original=this.app.original
     this.templates=[demo,practiceMap(original),depotMap(original)]
     const descriptions=['Studio demo · Rescue below the radio tower','Practice · A short approach through the pines','Practice · A depot with two vehicles']
@@ -458,7 +478,7 @@ export class Editor extends MissionEditor{
       case 'ed-open-copy':this.close();this.loadImport(this.pendingImport);this.pendingImport=null;break
       case 'ed-export':this.export();break
       case 'ed-confirm-delete':if(this.canWrite())super.action(id,b);break
-      case 'ed-backup-map':download('mission-backup.json',editorJSON(this.map,2));break
+      case 'ed-backup-working':case 'ed-backup-map':download('mission-backup.json',editorJSON(this.map,2));break
       case 'ed-backup-draft':case 'ed-backup-library':{
         const k=id==='ed-backup-draft'?'editorDraft':'maps',raw=stored(k)
         if(raw!==null)download('ghost-commander-'+k+'-backup.json',raw)
