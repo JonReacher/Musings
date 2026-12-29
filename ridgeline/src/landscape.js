@@ -182,7 +182,7 @@ export function environment(scene,sim,assetQuality='basic'){
       const batch=tile(x,z,kind)
       // Keep the smaller plant and street groups open for authored
       // rows of agave, flowerpots, overhead wires and other road details.
-      const substantial=batch.room||kind==='rock'||batch.indices.length+batch.trim.indices.length>12000
+      const substantial=batch.room||kind==='rock'||batch.indexCount+batch.trim.indexCount>12000
       finished=--batch.remaining===0&&substantial?batch:null
       return batch
     },trees,bushes,lights)
@@ -205,7 +205,7 @@ export function environment(scene,sim,assetQuality='basic'){
   function pack(main){
     let box
     for(const batch of [main,main.trim,main.close,main.far]){
-      if(!batch?.indices.length)continue
+      if(!batch?.indexCount)continue
       const mesh=staticBounds(batch.mesh(material))
       if(batch===main)box=mesh.geometry.boundingBox
       const info=mesh.userData
@@ -222,6 +222,7 @@ export function environment(scene,sim,assetQuality='basic'){
       scene.add(mesh)
       scenery.push(mesh)
     }
+    // Release staging pages as soon as the tile is immutable.
     tiles.delete(main.key)
   }
   for(const batch of tiles.values())pack(batch)

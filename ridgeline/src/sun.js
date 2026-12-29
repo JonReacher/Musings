@@ -50,6 +50,10 @@ export function bakeSun(renderer,scene,env,quality){
   const {start,count}=canopy.drawRange
   const old=renderer.getRenderTarget()
   try{
+    if(ready&&canopy.index){
+      canopy.index.clearUpdateRanges()
+      canopy.index.needsUpdate=true
+    }
     canopy.setDrawRange(0,Infinity)
     renderer.setRenderTarget(atlas)
     renderer.clear()

@@ -2,8 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {Batch} from '../src/mesh.js'
-import {sliceSide} from '../src/background.js'
-import {CardOrder,Occluders,TerrainIndex,cullEnvironment,staticBounds} from '../src/visibility.js'
+import {CardOrder,Occluders,SplitRows,TerrainIndex,cullEnvironment,staticBounds} from '../src/visibility.js'
 
 function camera(fov=70){
   const cam=new T.PerspectiveCamera(fov,16/9,.055,400)
@@ -19,6 +18,56 @@ function tile(depth){
   return staticBounds(new T.Mesh(g))
 }
 const world=()=>({scenery:[],blockers:new Occluders(),cover:{orders:[],grass:new T.Group()}})
+
+test('terrain layer rejects an offscreen parent without hiding a visible child or changing the shadow geometry',()=>{
+  const env=world(),root=env.terrain=tile(-10),child=tile(10)
+  root.add(child)
+  root.layers.enable(2)
+  cull(env,camera(),540,true)
+  assert.equal(root.visible,true)
+  assert.equal(root.layers.isEnabled(0),false)
+  assert.equal(root.layers.isEnabled(2),true)
+  assert.equal(child.layers.isEnabled(0),true)
+  const reverse=camera()
+  reverse.rotation.y=Math.PI;reverse.updateMatrixWorld()
+  cull(env,reverse,540,true)
+  assert.equal(root.layers.isEnabled(0),true)
+  assert.equal(child.layers.isEnabled(0),false)
+  assert.equal(child.geometry.drawRange.count,Infinity)
+})
+
+test('split scenery never drops a corner, a near-plane cut or the other half of a straddling tile',()=>{
+  const split=new SplitRows(),cam=camera()
+  split.set(cam.matrixWorldInverse.elements,0)
+  assert.equal(split.side(null),0)
+  const box=new T.Box3(new T.Vector3(-2,-1,-9),new T.Vector3(2,1,-7))
+  assert.equal(split.side(box),0)
+  assert.equal(split.side(box.translate(new T.Vector3(0,3,0))),1)
+  assert.equal(split.side(box.translate(new T.Vector3(0,-6,0))),-1)
+  assert.equal(split.side(box.translate(new T.Vector3(0,0,7))),0)
+  let seed=318
+  const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  let skipped=0
+  const point=new T.Vector3()
+  for(let i=0;i<3000;i++){
+    cam.position.set(2000*next()-1000,140*next(),2000*next()-1000)
+    cam.rotation.set(next()*2-1,Math.PI*2*next(),.3*next(),'YXZ')
+    cam.updateMatrixWorld()
+    box.setFromCenterAndSize(point.set(400*next()-200,100*next()-50,400*next()-200).add(cam.position),
+      new T.Vector3(next()*130,next()*25,next()*130))
+    const focal=150+3000*next(),rows=201+Math.floor(137*next())
+    const side=split.set(cam.matrixWorldInverse.elements,(rows-270)/focal).side(box)
+    if(!side)continue
+    skipped++
+    for(const {x} of [box.min,box.max])for(const {y} of [box.min,box.max])for(const {z} of [box.min,box.max]){
+      point.set(x,y,z).applyMatrix4(cam.matrixWorldInverse)
+      assert.ok(point.z<-.09)
+      const screen=270+focal*point.y/point.z
+      assert.ok(side>0?screen<rows:screen>rows)
+    }
+  }
+  assert.ok(skipped>500)
+})
 
 test('terrain visibility preserves complete cells, row order and shared WebGL indices',()=>{
   const g=new T.PlaneGeometry(29,14,29,14)
@@ -52,6 +101,23 @@ test('splitting trim keeps every triangle, normal and winding without unused ver
   }
   const original=triangles(7)
   for(const faces of [1,2,4])assert.deepEqual([...triangles(faces),...triangles(7^faces)].sort(),original)
+})
+
+test('large hidden areas reactivate on a turn without changing equal-distance draw order',()=>{
+  const env=world(),cam=camera()
+  for(let i=0;i<320;i++)env.scenery.push(tile(i<160?60:-60))
+  const all=env.scenery.slice()
+  let n=0
+  const check=env.blockers.intersectsBox.bind(env.blockers)
+  env.blockers.intersectsBox=box=>{n++;return check(box)}
+  for(let turn=0;turn<4;turn++){
+    cam.rotation.y=(turn%2)*Math.PI
+    cam.updateMatrixWorld()
+    n=0;cull(env,cam)
+    const k=(turn%2)*160
+    assert.deepEqual(env.scenery.filter(m=>m.visible),all.slice(k,k+160))
+    assert.ok(n<=164)
+  }
 })
 
 test('a distant trim tile returns at higher resolution or while aiming, with fixed indices',()=>{
@@ -108,8 +174,10 @@ test('the split-row plane skips only batches lying entirely above or below the s
     for(let w=-12;w<16;w++){
       const distances=[]
       for(const a of [-4,2])for(const b of [1,6])for(const c of [-12,-6])distances.push(a*x+b*y+c*z+w)
-      const side=distances.every(d=>d>.01)?1:distances.every(d=>d<-.01)?-1:0
-      assert.equal(sliceSide(box,x,y,z,w),side)
+      const side=distances.every(d=>d>.02)?1:distances.every(d=>d<-.02)?-1:0
+      const m=new T.Matrix4().elements
+      m[1]=x;m[5]=y;m[9]=z;m[13]=w
+      assert.equal(new SplitRows().set(m,0).side(box),side)
     }
   }
 })
@@ -146,8 +214,11 @@ test('culled cards remain in the shadow index and reappear when the view clears'
   assert.equal(g.drawRange.count,6)
   assert.deepEqual([...g.index.array.slice(0,6)],indices.slice(6))
   assert.deepEqual([...g.index.array].sort(),indices.slice().sort())
+  cull(env,cam,360,true)
+  assert.deepEqual(g.index.updateRanges,[{start:0,count:6}])
   env.blockers=new Occluders()
   cull(env,cam)
+  assert.deepEqual(g.index.updateRanges,[])
   assert.equal(g.drawRange.count,12)
   assert.deepEqual([...g.index.array],indices)
   // Switch between blended foliage and opaque software cutouts while

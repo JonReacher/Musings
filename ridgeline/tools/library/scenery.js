@@ -64,7 +64,7 @@ class Model extends Village{
   detail(){return this.sub(this.close)}
   addTo(root,name){
     for(const [b,suffix] of [[this,''],[this.trim,' trim'],[this.close,' fittings']]){
-      if(b.indices.length)root.add(part(b,name+suffix))
+      if(b.indexCount)root.add(part(b,name+suffix))
     }
   }
 }
@@ -146,7 +146,9 @@ function materialID(id,u,v){
   return box[3]
 }
 function part(b,name){
-  const {positions:p,normals:n,colors:c,indices:idx,grain:coords}=b
+  const {attributes,index}=b.geometry()
+  const p=attributes.position.array,n=attributes.normal.array,c=attributes.color.array
+  const coords=attributes.grain.array,idx=index.array
   if(p.length!==n.length||n.length!==coords.length||p.length!==c.length)throw Error(name+' arrays')
   const group=new T.Group(),pieces=new Map(),sheet=materials(b.high)
   group.name=name
@@ -306,5 +308,5 @@ export async function make([k,high]){
   })
   for(const a of [root,scene])a.traverse(m=>{m.geometry?.dispose()})
   scene.traverse(m=>{if(m.material){m.material.map?.dispose();m.material.dispose()}})
-  return {asset:{id:k,name,size,bounds,interior:!!room.indices.length,...info,bytes:bytes.byteLength},loaded,preview}
+  return {asset:{id:k,name,size,bounds,interior:!!room.indexCount,...info,bytes:bytes.byteLength},loaded,preview}
 }

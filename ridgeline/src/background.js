@@ -1,12 +1,6 @@
-// Classify an entire world-space box against the plane through the eye
-// and the split row. Keep a small overlap for rounding at grazing angles.
-// Positive means the whole batch is above the split (worker only).
-export function sliceSide({min,max},x,y,z,w){
-  const near=x*(x<0?max.x:min.x)+y*(y<0?max.y:min.y)+z*(z<0?max.z:min.z)+w
-  if(near>.01)return 1
-  const far=x*(x<0?min.x:max.x)+y*(y<0?min.y:max.y)+z*(z<0?min.z:max.z)+w
-  return far<-.01?-1:0
-}
+import {SplitRows} from './visibility.js'
+import {moonArgs} from './moonlight.js'
+import {fireArgs} from './fire-raster.js'
 
 // Self-contained so the single-file game can create a dedicated raster
 // worker even on origins without shared memory or cross-origin isolation.
@@ -38,15 +32,28 @@ function backgroundThread(){
       else new Uint32Array(mem,offset,bytes.length).set(bytes)
     }
     const depth=start+4*w*h
+    const n=rows*w
+    kernel.rows(0,rows)
+    if(data.moon||data.fire){
+      // Actors and weapon are already in this packet. The light passes
+      // read depth but only write RGB. Keep projection height unchanged.
+      const {packet,moon,fire}=data
+      const rgb=new Uint32Array(mem,start,n)
+      rgb.set(packet.subarray(0,n))
+      new Uint32Array(mem,depth,n).set(packet.subarray(n,2*n))
+      if(moon)kernel.moonlight(...moon)
+      if(fire)kernel.fireLight(...fire)
+      packet.set(rgb)
+      self.postMessage({packet,bytes:mem.byteLength},[packet.buffer])
+      return
+    }
     // Clear to the next complete occlusion tile, even on an odd split.
     new Uint32Array(mem,depth,w*Math.min(h,(rows+7)&~7)).fill(0)
     kernel.tint(haze)
-    kernel.rows(0,rows)
     for(let i=0;i<commands.length;i+=6){
       kernel.batch(commands[i],0,commands[i+1],commands[i+2],commands[i+3],arena,.09,sky[1],commands[i+4],commands[i+5],0)
     }
     kernel.backdrop(...sky)
-    const n=rows*w
     const packet=data.packet||new Uint32Array(w*Math.ceil(h*.625)*2)
     packet.set(new Uint32Array(mem,start,n))
     packet.set(new Uint32Array(mem,depth,n),n)
@@ -60,6 +67,7 @@ export class Background {
     // Keep this URL until the raster worker acknowledges its textures.
     this.url=URL.createObjectURL(new Blob(['(',backgroundThread.toString(),')()'],{type:'text/javascript'}))
     try{this.worker=new Worker(this.url)}catch(e){this.releaseURL();throw e}
+    this.split=new SplitRows()
     this.share=.5;this.reset()
     this.worker.onmessage=({data})=>{
       if(this.closed)return
@@ -78,14 +86,14 @@ export class Background {
           this.ready=true
           return
         }
-        if(this.draw)this.balance(data.work)
+        if(this.draw&&data.work!=null)this.balance(data.work)
         this.complete(data.packet)
       }
     }
     this.worker.onerror=e=>{e.preventDefault();this.close()}
     this.worker.onmessageerror=()=>this.close()
     try{
-      // The worker only shades scenery. Character maps stay on the main thread.
+      // Character texture maps stay on the main thread.
       const textures=new Uint8Array(r.fast.memory.buffer,65536,r.fast.fieldAddress()-65536).slice()
       const paint=r.paint?.slice()
       this.worker.postMessage({module:r.module,textures,paint,span:r.span,arid:r.arid,generated:r.generated,fieldMode:r.fieldMode},
@@ -133,6 +141,41 @@ export class Background {
     this.packet=null
     this.complete(null)
   }
+  allocate(size){
+    if(this.free+size<=this.limit){
+      const address=this.free
+      this.free+=size
+      return address
+    }
+    const address=this.arena
+    this.arena+=size
+    return address
+  }
+  // Reuse the scenery packet for a second, independent job. No shared
+  // memory required. A busy or unavailable worker leaves all rows local.
+  light(r,camera,night,fire,rows){
+    const {w,h,cy}=r,packet=this.packet,n=w*rows
+    if(!this.ready||this.resolve||this.cache!==r.cache||!packet||packet.length<2*n)return
+    const updates=[],transfer=[packet.buffer]
+    const upload=field=>{
+      let address=this.loaded.get(field.data)
+      if(!address){
+        const bytes=field.data.slice()
+        address=this.allocate(bytes.byteLength)
+        this.loaded.set(field.data,address)
+        updates.push(address,bytes)
+        transfer.push(bytes.buffer)
+      }
+      return address
+    }
+    const f=cy*camera.projectionMatrix.elements[5],matrix=camera.matrixWorld.elements
+    const moon=night?[upload(night),...moonArgs(night,f)]:null
+    const field=fire?.field
+    const glow=field?[upload(field),...fireArgs(field,f,fire.pulses,fire.night?1:.31)]:null
+    packet.set(r.rgb.subarray(0,n))
+    packet.set(new Uint32Array(r.depth.buffer,r.depth.byteOffset,n),n)
+    return this.send({w,h,rows,capacity:this.arena,updates,matrix,moon,fire:glow,packet},transfer)
+  }
   submit(r,view,rows){
     if(!this.ready||this.resolve)return
     const updates=[],commands=[],transfer=[]
@@ -147,13 +190,11 @@ export class Background {
       this.limit=r.fast.fieldLimit()
       this.arena=r.arenaStart
     }
+    const {w,h,haze}=r,cam=view.camera,matrix=cam.matrixWorldInverse.elements
+    this.split.set(matrix,(rows-r.cy)/r.f)
     let scratch=0
-    const matrix=view.camera.matrixWorldInverse.elements,k=(r.h*.5-rows)/r.f
-    const x=matrix[1]+k*matrix[2],y=matrix[5]+k*matrix[6]
-    const z=matrix[9]+k*matrix[10],planeW=matrix[13]+k*matrix[14]
     r.backgroundMeshes(view.env,(obj,mode,index)=>{
       const g=obj.geometry,length=Math.min(index.count,g.drawRange.count)
-      obj.userData.workerOnly=false
       if(!length)return
       let d=r.cache.get(g)
       // A freshly exposed strip of trim can be coplanar with its wall.
@@ -164,47 +205,42 @@ export class Background {
         d=r.cache.get(g)
       }
       if(!d?.start)return
-      if(g.boundingBox&&(mode===0||mode===1)){
-        const side=sliceSide(g.boundingBox,x,y,z,planeW)
-        if(side<0)return
-        // The worker emits whole triangles. Faces crossing the near
-        // plane still need the main thread's polygon clipper, even
-        // when the resulting pixels are entirely above the split.
-        obj.userData.workerOnly=side>0&&sliceSide(g.boundingBox,
-          -matrix[2],-matrix[6],-matrix[10],-matrix[14]-r.near)>0
-      }
+      // A tile wholly inside one half needs only one projection, index
+      // traversal and draw. Near-plane cuts still use the local clipper.
+      const side=this.split.side(g.boundingBox)
+      d.workerOnly=side>0
+      if(side<0)return
       let slot=this.loaded.get(d)
       if(!slot){
         const size=d.end-d.start
-        const start=this.free+size<=this.limit?this.free:this.arena
-        if(start===this.free)this.free+=size
-        else this.arena+=size
-        slot={start,version:d.indexVersion}
+        const start=this.allocate(size)
+        slot={start,version:d.indexVersion,count:d.indexCount}
         this.loaded.set(d,slot)
         const bytes=new Uint8Array(r.fast.memory.buffer,d.start,size).slice()
         updates.push(start,bytes)
         transfer.push(bytes.buffer)
       }
       const offset=slot.start-d.start
-      if(slot.version!==index.version){
-        const list=index.array.slice(0,index.count)
+      if(slot.version!==index.version||slot.count<length){
+        const list=index.array.slice(0,length)
         updates.push(d.indices+offset,list)
         transfer.push(list.buffer)
-        slot.version=index.version
+        slot.version=index.version;slot.count=length
       }
       const n=g.attributes.position.count
       commands.push(mode,slot.start,n,length,d.grain?d.grain+offset:0,d.lighting?d.lighting+offset:0)
       scratch=Math.max(scratch,n*24+length/3*4)
     })
     if(!commands.length)return
-    const {w,h,haze}=r,cam=view.camera,arena=this.arena,capacity=arena+scratch
+    const arena=this.arena,capacity=arena+scratch
     const packet=this.packet?.length>=2*rows*w?this.packet:null
     if(packet)transfer.push(packet.buffer)
-    try{
-      this.worker.postMessage({w,h,rows,arena,capacity,updates,matrix,commands,haze,
-        sky:[cam.rotation.x,r.f,-cam.rotation.y],packet},transfer)
-    }catch{this.close();return}
     this.primed=true
+    return this.send({w,h,rows,arena,capacity,updates,matrix,commands,haze,
+      sky:[cam.rotation.x,r.f,-cam.rotation.y],packet},transfer)
+  }
+  send(data,transfer){
+    try{this.worker.postMessage(data,transfer)}catch{this.close();return}
     this.draw=0
     return new Promise(resolve=>{
       this.resolve=resolve

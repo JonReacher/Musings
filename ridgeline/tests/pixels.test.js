@@ -34,14 +34,14 @@ async function compile(simd){
 }
 const scalar=await compile(false),vector=await compile(true)
 const kernels=[scalar,vector]
-test('fire light, smoke, flames and sensor masks agree in JS and both Wasm kernels',()=>{
+for(const high of [false,true])test((high?'High':'Basic')+' fire light, smoke, flames and sensor masks agree in JS and both Wasm kernels',()=>{
   const w=81,h=47,n=w*h
   const camera=new PerspectiveCamera(65,w/h,.09,420)
   camera.position.set(0,1.5,5)
   camera.updateMatrixWorld()
   const map={version:4,theater:{fire:'always',detail:'high'},items:[{k:'blaze',x:0,z:0,r:0,s:1}],seed:413}
   const world={height:()=>0,meshGround:()=>0,solids:[]}
-  const fire=createFire({map,world,night:true})
+  const fire=createFire({map,world,night:true},world,high)
   const sensor=new Sensor(w,h)
   const base={w,h,cx:w/2,cy:h/2,sensor}
   const input=new Uint32Array(n).fill(0xff130d0a)
@@ -428,6 +428,35 @@ test('Siesta wheel ruts stay distinct across coarse light-map cells and SIMD tai
     }
   }
   compare()
+})
+
+test('four-pixel terrain filtering matches scalar road, rock and soil samples at both map edges',()=>{
+  const samples=kernels.map(({mem})=>new Uint32Array(mem,cover,1024**2))
+  const original=samples.map(a=>a.slice())
+  try{
+    for(const data of samples)for(let i=0;i<data.length;i++){
+      // Adjacent taps can disagree about the nearest excavation, cliff
+      // or road. Keep the three colour channels independently observable.
+      const profile=[0,1,77,122,149,187,254,255][(i+(i>>10))&7]
+      data[i]=(Math.imul(i,0x61793)&0xffffff)|(profile<<24)
+    }
+    for(const mode of [1,2])for(const x of [-1030,-1024,-5,1019,1024])for(const z of [-1026,-2,1023]){
+      for(const {wasm,rgb,depth} of kernels){
+        wasm.terrainSpan(2048,false,false,mode)
+        rgb.fill(blank);depth.fill(0)
+        // The far vertex lies outside the map in the last two cases.
+        // Exercise four-lane groups and the scalar remainder on every row.
+        wasm.triangle(1,0,0,0,1,x,z,32,0,1,x+21,z+5,0,32,1,x+2,z+23)
+        assert.ok(depth.every(d=>d===1))
+      }
+      compare()
+    }
+  }finally{
+    kernels.forEach(({wasm},i)=>{
+      samples[i].set(original[i])
+      wasm.terrainSpan(196,false,false)
+    })
+  }
 })
 
 test('large maps filter coarse ground shadows across a two-metre cell, including SIMD tails',()=>{
@@ -1194,4 +1223,55 @@ test('street profiles match JS across vector groups, scalar tails and large-fiel
     }
   }
   compare()
+})
+
+// The scalar and SIMD kernels use distinct receiver footprints. Pin each
+// stage to its own M5 framebuffer so an apparent speedup cannot hide a
+// shift in which pixels are shaded as a group.
+test('lighting preserves M5 colours at silhouettes, sky, the near plane and clipped smoke',()=>{
+  const w=131,h=81,n=w*h
+  const camera={matrixWorld:new Matrix4().makeTranslation(0,1.5,0),projectionMatrix:new Matrix4()}
+  const field={w:37,h:37,x0:-9,z0:-9,cell:.5,floorOrigin:-2,floorUnit:.25,step:2.25,torch:true}
+  const texels=Uint32Array.from({length:37*37*5},(_,i)=>i%17?(8<<24)|(Math.imul(i,0x73c519)&0xffffff):0)
+  field.data=new Uint8Array(texels.buffer)
+  const particles=new Float32Array([
+    23,14,71,19,0,59,.42,.15,1,.62,.1,0,
+    15.7,31,38.25,53,.54,13,.34,.5,1,.75,.34,9,
+    54,39,47,35,.45,49,.75,.05,.22,.21,.19,6,
+    115,44,92,55,.52,56,.43,1,1,.53,.08,10,
+    116,41.5,4,11,.76,57,.57,.76,1,.59,.13,12
+  ])
+  const fire={field,night:true,pulses:[.93,.82,1.17],particles,count:particles.length/12}
+  const sensor={aperture:Uint8Array.from({length:n},(_,i)=>i*23)}
+  const input=Uint32Array.from({length:n},(_,i)=>((i%109?255:253+i%2)<<24)|(Math.imul(i,0x3dbbad)&0xffffff))
+  const depth=Float32Array.from({length:n},(_,i)=>{
+    const x=i%w
+    if(i<w*31)return x>=32&&x<43?16:0
+    return [.25,.124,.29,.43,.875,64,0,.21875][Math.floor(x/17)]
+  })
+  const hash=rgb=>rgb.reduce((h,c)=>Math.imul(h^c,16777619),2166136261)>>>0
+  for(const {module} of kernels){
+    const fast=new WebAssembly.Instance(module).exports
+    const start=fast.init(w,h)
+    fast.memory.grow(96)
+    const mem=fast.memory.buffer
+    const r={w,h,fast,cy:h/2,matrices:new Float32Array(mem,4096,32),cache:new WeakMap(),sensor,
+      arena:start+n*8,reserve:end=>assert(end<=mem.byteLength),
+      rgb:new Uint32Array(mem,start,n),depth:new Float32Array(mem,start+n*4,n)}
+    r.rgb.set(input);r.depth.set(depth)
+    moonlight(r,camera,field)
+    const results=[hash(r.rgb)]
+    fireLight(r,camera,fire)
+    results.push(hash(r.rgb))
+    for(const vision of [0,NIGHT]){
+      r.vision=vision
+      r.rgb.set(input)
+      fireParticles(r,fire)
+      results.push(hash(r.rgb))
+    }
+    assert.deepEqual(r.depth,depth)
+    assert.deepEqual(results,module===vector.module
+      ?[1328338636,1740714064,274139501,4062754388]
+      :[3498053805,2787043403,274139501,4062754388])
+  }
 })

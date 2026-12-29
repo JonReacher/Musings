@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BOUND,GRID,MAX_GUARDS,LEGACY_ITEMS,World,at,checkMission,defaultMap,dist2,emptyMap,height,heightRows,item,pos,rng,roadDist} from '../src/world.js'
+import {BOUND,GRID,MAX_GUARDS,LEGACY_ITEMS,World,at,checkMission,cleanMap,defaultMap,deploymentWorld,dist2,emptyMap,height,heightRows,item,pos,rng,roadDist} from '../src/world.js'
 import {Mission} from '../src/sim.js'
 import {mapStatus} from '../src/editor-state.js'
 import {stressMap} from './stress-map.js'
@@ -60,6 +60,57 @@ test('route tie order remains deterministic through repeated searches and waypoi
   first.shift();first[0].x=0
   for(let x=-8;x<=8;x++)nav.path(pos(x,-11),pos(-x,11))
   assert.deepEqual(nav.path(a,b),expected)
+})
+
+test('short detours on a 2 km map only allocate local search data, even after rollover',()=>{
+  const map=emptyMap()
+  map.version=2
+  map.landform={size:2000,base:'rolling',seed:141,relief:56}
+  map.items.push(item('cabin',0,0))
+  const nav=new World(cleanMap(map)).nav
+  const a=pos(0,10),b=pos(0,-10),expected=[pos(4.5,3.5),pos(4.5,-3.5),b]
+  assert.equal(nav.width,2000)
+  assert.equal(nav.search,undefined)
+  assert.deepEqual(nav.path(a,b),expected)
+  const pages=nav.search.pages.filter(Boolean),bytes=pages.reduce((sum,p)=>sum+p.cost.buffer.byteLength,0)
+  assert.ok(pages.length>1&&bytes<500_000)
+  nav.run=0x7ffffffe
+  assert.deepEqual(nav.path(a,b),expected)
+  assert.deepEqual(nav.path(a,b),expected)
+  assert.equal(nav.run,1)
+  assert.equal(nav.search.pages.filter(Boolean).length,pages.length)
+})
+
+test('deployment reuses the validated world only for the same map',()=>{
+  const world=deploymentWorld(defaultMap())
+  assert.equal(world.surfaces,undefined)
+  const sim=new Mission(world.map,{world})
+  assert.equal(sim.world,world)
+  const changed=deploymentWorld(emptyMap()).map
+  const next=new Mission(changed,{world})
+  assert.notEqual(next.world,world)
+  assert.equal(next.world.map,changed)
+  assert.equal(next.world.solids.length,0)
+})
+
+test('ray groups keep separate geometry and vehicle identities after the builder advances',()=>{
+  const m=emptyMap()
+  m.items.push(item('truck',-40,-40),item('fir',0,0),item('armor',40,40))
+  const world=new World(m)
+  world.prepareSurfaces()
+  const surfaces=world.surfaces
+  world.prepareSurfaces()
+  assert.equal(world.surfaces,surfaces)
+  const bodies=[...new Set(surfaces.cells.flat())]
+  assert.deepEqual(bodies.map(b=>b.vehicle),[0,undefined,1])
+  assert.equal(new Set(bodies.map(b=>b.bounds)).size,3)
+  assert.equal(new Set(bodies.map(b=>b.parts)).size,3)
+  for(const body of bodies){
+    assert.ok(body.parts.length>0)
+    assert.ok(body.positions instanceof Float32Array)
+    assert.ok(body.indices.every(i=>i<body.positions.length/3))
+    assert.equal(body.matrix,undefined)
+  }
 })
 
 test('the editor stress fixture validates and plays with all patrols and both squads',()=>{

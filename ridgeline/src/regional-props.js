@@ -22,10 +22,10 @@ function leaves(b,x,y,z,w,h,col,seed,count){
       const size=reach*(j?.81:1.27),side=size*j*.72
       const ex=u+c*size-s*side,ez=v+s*size+c*side,t=top+size*(j*.72+dy*.58-.18)
       const mx=(u+ex)*.5,mz=(v+ez)*.5,my=(top+t)*.5+size*.13
-      const left=[mx-s*size*.48,my,mz+c*size*.48],right=[mx+s*size*.49,my,mz-c*size*.49]
+      const lx=mx-s*size*.48,lz=mz+c*size*.48,rx=mx+s*size*.49,rz=mz-c*size*.49
       const tintK=.96+dy*.135+.17*Math.cos(1.88*i+j*4.2)
-      f.tri(u,top,v,...left,...right,tint(col,tintK))
-      f.tri(ex,t,ez,...right,...left,tint(col,tintK+.13))
+      f.tri(u,top,v,lx,my,lz,rx,my,rz,tint(col,tintK))
+      f.tri(ex,t,ez,rx,my,rz,lx,my,lz,tint(col,tintK+.13))
     }
   }
 }

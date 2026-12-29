@@ -72,14 +72,17 @@ export function cacheBytes(renderer,data){
   }
   return renderer.cache.get(data)
 }
+// Shared argument layout for the local and worker light passes.
+export function moonArgs(field,f){
+  return [field.w,field.h,field.x0,field.z0,field.cell,f,field.torch,field.floorOrigin,field.floorUnit]
+}
 export function moonlight(renderer,camera,field){
   const {w,h,rgb,depth,cx,cy}=renderer
   const f=cy*camera.projectionMatrix.elements[5],m=camera.matrixWorld.elements
   if(renderer.fast){
     const base=cacheBytes(renderer,field.data)
     renderer.matrices.set(m)
-    renderer.fast.moonlight(base,field.w,field.h,field.x0,field.z0,field.cell,f,field.torch,
-      field.floorOrigin,field.floorUnit)
+    renderer.fast.moonlight(base,...moonArgs(field,f))
     return
   }
   const ax=(.5-cx)/f,sx=m[0]/f,sy=m[1]/f,sz=m[2]/f

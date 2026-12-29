@@ -1,5 +1,7 @@
 # Ghost Commander performance audit
 
+For the fixed-input forest, urban, burning night and two-squad trials, see [Battlefield performance checks](../ghost-studio/docs/PERFORMANCE.md). They use the same portable mission format and a separate QA fixture. The built-in test below remains available in the release.
+
 The built-in v0.7 benchmark runs the same First Light rescue with five M4A1s on every device. Saved role and Armory preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
 
 ## Basic and High assets

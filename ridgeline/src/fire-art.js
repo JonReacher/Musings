@@ -100,3 +100,29 @@ export function fireAtlas(high=false){
   }
   return pixels
 }
+
+// For each row of a sprite, record the span that can contribute to a
+// bilinear sample. Include all four taps, even at the edge of a flame.
+// The software renderer caches the table once alongside the atlas.
+const spans=new WeakMap()
+export function fireRanges(atlas=fireAtlas()){
+  if(spans.has(atlas))return spans.get(atlas)
+  const src=new Uint32Array(atlas.buffer)
+  const ranges=new Uint8Array(64*128*2)
+  for(let id=0;id<62;id++)for(let j=0;j<127;j++){
+    const row=(id&7)*128+((id>>3)*128+j)*1024
+    let lo=127,hi=0
+    for(let i=0;i<127;i++){
+      const p=row+i
+      if(src[p]|src[p+1]|src[p+1024]|src[p+1025]){
+        lo=Math.min(lo,i)
+        hi=i+1
+      }
+    }
+    const k=(id*128+j)*2
+    ranges[k]=lo
+    ranges[k+1]=hi
+  }
+  spans.set(atlas,ranges)
+  return ranges
+}

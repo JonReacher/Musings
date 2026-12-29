@@ -130,6 +130,8 @@ export class Perspective{
     const m=cleanMap(map)
     planInteriors(m)
     const world=new World(m)
+    // The review reads a count only. Keep the full collision grid local.
+    this.solidCount=world.solids.length
     this.height=world.height
     // A suspended view can be resumed on a resized map, or after undo.
     this.pose.x=this.within(this.pose.x);this.pose.z=this.within(this.pose.z)

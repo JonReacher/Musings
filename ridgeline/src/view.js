@@ -65,16 +65,15 @@ export class View {
     const {seed,items,roads,terrainPaint,landform}=sim.map
     // The software renderer appends each new mesh to its geometry cache.
     // Rebuild the scene when the lobby has supplied a different weapon set.
-    const key=JSON.stringify([assetQuality(settings.assetQuality),side,sim.night,sim.map.environment,sim.map.theater,sim.map.collectIntel,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
+    const key=JSON.stringify([assetQuality(settings.assetQuality),side,sim.night,sim.map.version,sim.map.environment,sim.map.theater,sim.map.collectIntel,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
       [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
-    // Prepare the village's detailed sight and bullet geometry during deploy,
-    // before the player crests the ridge. Replays share only static surfaces.
-    if(sim.intel&&!sim.map.collectIntel){
-      if(reuse)sim.world.surfaces=this.sim?.world.surfaces
-      sim.world.prepareSurfaces()
-    }
+    // The first shot or line of sight can occur in the middle of a turn.
+    // Build its detailed geometry at deployment, as in Siesta. The scene
+    // key covers the inputs to populate(), including earthworks and roads.
+    if(reuse)sim.world.surfaces=this.sim?.world.surfaces
+    sim.world.prepareSurfaces()
     this.sim=sim;this.side=side;this.settings=settings
     this.vision=NORMAL
     this.recoil=0;this.power=weaponFor(sim.players[side]).power;this.drawn=sim.players[side].drawn
