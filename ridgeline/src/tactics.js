@@ -5,7 +5,7 @@ import {dist2,dist,pos,point,bearing,clamp,PI} from './world.js'
 export function coverSpot(sim,unit,danger,range=15,reserved=[]){
   const w=sim.world
   let best=null,score=Infinity
-  const others=unit.side===2?sim.guards:sim.squads[unit.side]
+  const others=unit.battle?unit.group.units:unit.side===2?sim.guards:sim.squads[unit.side]
   const taken=reserved.filter(Boolean)
   for(const ally of others)if(ally!==unit&&ally.hp>0){
     const q=ally.shelter?.spot||ally.coverOrder
