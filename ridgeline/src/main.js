@@ -32,6 +32,7 @@ class GhostCommander {
     // Trial links leave saved display preferences alone, even if the
     // player changes unrelated options during a test.
     const params=new URLSearchParams(location.search),profile=params.get('profile')
+    this.night=params.get('time')==='night'
     this.graphicsTrial=profile==='enhanced'||profile==='high'
     if(this.graphicsTrial||profile==='native'||profile==='laptop'){
       const trial=profile==='laptop'?defaultGraphics:this.graphicsTrial?
@@ -98,6 +99,7 @@ class GhostCommander {
       this.practice=params.get('practice')==='range'?desertRange:params.get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
       this.visit('brief')
     }
+    else if(this.night&&!this.studio)this.visit('brief')
     if(this.screen==='menu'&&graphicsRecovery.reason&&this.settings.backend!=='cpu')
       toast('Software protection active. Open Settings to allow WebGL again.',6500)
     requestAnimationFrame(t=>this.loop(t))
@@ -263,7 +265,7 @@ class GhostCommander {
     previous.replaceWith(previous.cloneNode(false))
     this.view=null
   }
-  start(map,side=0,coop=false,difficulty=this.settings.difficulty,squads=[this.squad]){
+  start(map,side=0,coop=false,difficulty=this.settings.difficulty,squads=[this.squad],night=this.night){
     this.bench.deployStart()
     try{
       map=checkMission(map)
@@ -272,7 +274,7 @@ class GhostCommander {
         this.disposeView()
       }
       const v=this.view??=new View($('#world'),backend,adaptive)
-      const sim=new Mission(map,{coop,difficulty,squads})
+      const sim=new Mission(map,{coop,difficulty,squads,night})
       if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)
       this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
@@ -284,7 +286,7 @@ class GhostCommander {
   restart(){
     if(this.net?.connected){this.net.restart();return}
     const map=this.sim.map
-    if(this.side===0)this.start(map,0,false,this.sim.difficulty)
+    if(this.side===0)this.start(map,0,false,this.sim.difficulty,[this.squad],this.sim.night)
   }
   pause(){
     if(!this.sim||!['game','map'].includes(this.screen))return

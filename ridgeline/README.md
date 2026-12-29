@@ -4,6 +4,14 @@
 
 [Armory and weapon roster](ARMORY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
+## Deploy at night
+
+Choose **Night** under **Time of day** in the mission briefing. Day is the default. The choice carries over when you switch missions or restart, including on saved maps and editor playtests. In a co-op lobby, the host chooses the time for everyone. Each player controls their own optics.
+
+For a quick comparison, open [Four Pines at night](index.html?practice=1&time=night) and press **O** to cycle through green night vision, white-hot thermal and normal sight. Compare the sentry under the streetlamp with the sentries in shadow. On a controller, release LT and hold D-pad down for half a second.
+
+[First Light](index.html?time=night), [Siesta Village](index.html?mission=siesta&time=night), [Motor Pool](index.html?practice=kit&time=night) and [Sierra Seca](index.html?practice=range&time=night) also have night briefings. The desert range has illuminated targets. The indoor lane keeps its own overhead lighting. Night changes what you can see, while guard detection, weapon handling and objectives stay the same.
+
 ## Set up your squad
 
 Open **Squad & armory** on the title screen or **Squad setup** in a briefing, editor playtest or co-op lobby. Choose your lead or any of the four squad members. Every soldier can take any role. Each role offers **eight primary weapons** and all four share **six sidearms**. Every compatible fitting and finish is available immediately.

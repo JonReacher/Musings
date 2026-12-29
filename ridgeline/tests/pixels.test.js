@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import asc from 'assemblyscript/asc'
+import {Matrix4} from 'three'
+import {moonlight} from '../src/moonlight.js'
 import {Sensor,NIGHT,THERMAL} from '../src/vision.js'
 
 // The scalar build is also the reference for each SIMD path. Use dyadic
@@ -46,6 +48,37 @@ function compare(){
   assert.deepEqual(vector.rgb,scalar.rgb)
   assert.deepEqual(vector.depth,scalar.depth)
 }
+
+test('night lamps, sky, hands and flashlights agree in JS and both Wasm kernels',()=>{
+  const field={x0:-12,z0:-12,cell:8,w:4,h:4,texels:new Uint32Array(4*4*5)}
+  for(let i=0;i<5;i++)field.texels.fill(0x90576880-i*0x070605,i*16,i*16+16)
+  const camera={matrixWorld:new Matrix4().makeTranslation(0,1.5,0),projectionMatrix:new Matrix4()}
+  camera.projectionMatrix.elements[5]=2000/height
+  const input=new Uint32Array(count),depth=new Float32Array(count)
+  for(let i=0;i<count;i++){
+    input[i]=0xff603a20+i*0x010101
+    depth[i]=[0,.25,.25,.25,.25,.25,.125,64,128,256,512,1,.5,.25,.25][i%width]
+  }
+  input[13]=0xfe9bddff
+  input[14]=0xfd487bbb
+  for(const torch of [true,false]){
+    field.torch=torch
+    const expected=input.slice()
+    moonlight({rgb:expected,depth,w:width,h:height,cx:width/2,cy:height/2},camera,field)
+    assert.equal(expected[13],0xff9bddff)
+    for(const k of kernels){
+      k.rgb.set(input);k.depth.set(depth)
+      new Float32Array(k.mem,4096,16).set(camera.matrixWorld.elements)
+      new Uint32Array(k.mem,k.end,field.texels.length).set(field.texels)
+      k.wasm.moonlight(k.end,4,4,-12,-12,8,1000,torch)
+      assert.deepEqual(k.depth,depth)
+      for(let i=0;i<count;i++)for(const shift of [0,8,16,24]){
+        const actual=k.rgb[i]>>>shift&255,want=expected[i]>>>shift&255
+        assert(Math.abs(actual-want)<=2,`Pixel ${i}, channel ${shift} expected ${want}, got ${actual}`)
+      }
+    }
+  }
+})
 
 test('thermal silhouettes are antialiased even at equal visible brightness',()=>{
   for(const {wasm,rgb,depth} of kernels){

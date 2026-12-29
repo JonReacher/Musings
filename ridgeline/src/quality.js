@@ -15,6 +15,7 @@ export function configureMaterials(env,quality,thermal=false){
     define(mat,'NATIVE_FAST',quality==='native')
     define(mat,'ENHANCED',enhanced)
   }
+  define(env.material,'AFTER_DARK',!!env.night)
   const {pines,scrub,grass}=env.cover
   // Thermal uses alpha for heat. Let leaves cover it like visible light.
   const markCoverage=enhanced&&!thermal

@@ -542,6 +542,18 @@ export function makeMaterial(uniforms,variant='static'){
                   glow+=vec3(.68,.62,.46)*core;
                 }
                 #endif
+                #ifdef AFTER_DARK
+                if(thermal&&idx==-3.25){
+                  // A long-wave sensor sees the surface of the window.
+                  gl_FragColor=vec4(tint*vec3(.74,.73,.71),1.);
+                  return;
+                }
+                if(!thermal){
+                  // Mark lit glass for the resolve. Thermal uses alpha for heat.
+                  gl_FragColor=vec4(tint*vec3(1.11,1.09,1.06)*(.87+.15*energy),.25);
+                  return;
+                }
+                #endif
                 glow+=vec3(1.95,1.14,.48)*tint*energy;
               }else{
                 // A dark recess and soft skylight through the upper pane.

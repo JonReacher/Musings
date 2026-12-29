@@ -11,7 +11,7 @@ import {positionWeapon,weapon} from './models.js'
 import {WeaponFeedback} from './weapon-feedback.js'
 import {scopeSight,reflex,crosshair,railLight} from './hud.js'
 import {sightFov} from './optic.js'
-import {NORMAL,NIGHT,nextVision,visionNames} from './vision.js'
+import {NORMAL,NIGHT,THERMAL,darkGain,nextVision,visionNames} from './vision.js'
 import {RangeSession,stations,yardLines} from './range-session.js'
 import {RangeScene,card,steelFace} from './range-scene.js'
 import {esc,key,logo} from './ui.js'
@@ -160,9 +160,10 @@ export class ArmoryRange{
     const {app,sim,settings:s,root}=this
     this.feedback.reset()
     app.sound.ambience(desert)
+    sim.night=desert&&app.night
     sim.setRange(desert,this.practiceWind??windFor(s.windSpeed,+s.windDirection))
     root.classList.toggle('range-outdoor',desert)
-    this.el('.range-title span').textContent=desert?'Sierra Seca · Desert range':this.indoorLabel
+    if(!desert)this.el('.range-title span').textContent=this.indoorLabel
     const switcher=this.el('[data-range=level]')
     switcher.title=desert?'Switch to the indoor lane · 8–200 m':'Switch to Sierra Seca · 100–1,000 yd'
     switcher.lastChild.textContent=desert?' Switch range':' Go outdoors'
@@ -198,6 +199,7 @@ export class ArmoryRange{
   labels(){
     const {sim,spec:w,p}=this
     if(sim.desert){
+      this.el('.range-title span').textContent=sim.night?'Sierra Seca · Night range':'Sierra Seca · Desert range'
       this.el('.range-stations b').textContent=yardLines[sim.station]+' yd'
       const face=this.el('[data-range=face]')
       face.lastChild.textContent=sim.card.steel?' Steel':' Paper'
@@ -389,7 +391,17 @@ export class ArmoryRange{
     r.clear(this.vision);r.clearDepth();r.bindCloth(this.cloth)
     this.scene.draw(r,sim,fov)
     if(!this.scoped)r.weapon(this,'full')
-    r.finish(this.clock)
+    const night=sim.night&&this.vision!==THERMAL
+    if(night&&!this.scoped){
+      // Only the weapon writes depth at the bench. Give it the warm
+      // task-light exposure without changing the paper or the sight dot.
+      const {rgb,depth}=r
+      for(let i=0;i<rgb.length;i++)if(depth[i]&&(rgb[i]&255)<250){
+        const c=rgb[i]
+        rgb[i]=0xff000000|((c&255)*119>>8)|((c&0xff00)*108>>>8&0xff00)|((c>>>16&255)*95>>8)<<16
+      }
+    }
+    r.finish(this.clock,night?darkGain:1)
     const c=r.ctx,x=this.w/2,y=this.h/2
     if(ready&&(w.light||w.laser))railLight(c,x,y,this,w,sim.distance)
     if(this.scoped)scopeSight(c,this.w,this.h,w,this,this.app.pad,sim.distance,Infinity)

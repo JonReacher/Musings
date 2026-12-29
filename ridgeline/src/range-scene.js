@@ -1,3 +1,4 @@
+import {THERMAL} from './vision.js'
 import {sightAngles} from './handling.js'
 import {mesa,bench,landscapeReady} from './mesa.js'
 import {PI,rng,clamp} from './world.js'
@@ -163,9 +164,20 @@ export function steelFace(c,session,r,mini=false){
   }
   c.restore()
 }
-function outdoor(c,w,h,f,session,p){
+function targetLight(c,k){
+  // A hooded strip fixed to the top rail keeps the scoring face readable.
+  // The distance markings and the ground immediately below catch some spill.
+  rect(c,-.64*k,-.96*k,1.28*k,.14*k,'#14171b')
+  rect(c,-.56*k,-.83*k,1.12*k,Math.max(.7,.057*k),'#fff7da')
+  c.save()
+  c.translate(0,-.82*k)
+  c.scale(1,.53)
+  disc(c,0,0,1.28*k,halo(c,0,0,1.28*k,'#fff9db8f','#ffe9ab26','#ffe5a900'))
+  c.restore()
+}
+function outdoor(c,w,h,f,session,p,night){
   const {wind,targets,card:focus}=session
-  mesa(c,w,h,f,p.yaw,p.pitch)
+  mesa(c,w,h,f,p.yaw,p.pitch,night)
   const sp=Math.sin(p.pitch),cp=Math.cos(p.pitch)
   // Aim the camera and trace rounds against the same angular target faces.
   for(let i=targets.length-1;i>=0;i--){
@@ -175,6 +187,11 @@ function outdoor(c,w,h,f,session,p){
     if(Math.abs(x)>w/2+3*k||Math.abs(y)>h/2+3*k)continue
     c.save();c.translate(x,y)
     const steel=t.steel,r=(steel?plate:paper)*k
+    if(night){
+      c.save();c.translate(0,1.62*k);c.scale(1,.19)
+      disc(c,0,0,2*k,halo(c,0,0,2*k,'#ffdc8c8a','#ffe9ab2c','#ffe5a900'))
+      c.restore()
+    }
     c.fillStyle='#45342a80';c.beginPath();c.ellipse(.63*k,1.62*k,1.25*k,.045*k,0,0,PI*2);c.fill()
     for(const side of [-1,1]){
       const dx=side*(steel?.68:.54)*k
@@ -202,6 +219,7 @@ function outdoor(c,w,h,f,session,p){
         c.fillText(String(yardLines[t.index]),0,1.1*k)
       }
     }
+    if(night)targetLight(c,k)
     // A lane marker above the selected stand, clear of both scoring faces.
     if(t===focus&&k<35){
       const a=-k*2-12
@@ -210,7 +228,7 @@ function outdoor(c,w,h,f,session,p){
     }
     c.restore()
   }
-  bench(c,w,h,f,session.bench,p)
+  bench(c,w,h,f,session.bench,p,night)
 }
 export class RangeScene{
   constructor(){
@@ -227,11 +245,12 @@ export class RangeScene{
       this.yaw=sight.yaw;this.pitch=sight.pitch;this.revision=null
     }
     if(session.desert){
-      if(this.revision!==session.revision||this.f!==f||this.w!==w||this.h!==h||!this.outside){
-        this.outside=true
+      const night=session.night&&renderer.vision!==THERMAL
+      if(this.night!==night||this.revision!==session.revision||this.f!==f||this.w!==w||this.h!==h||!this.outside){
+        this.night=night;this.outside=true
         this.revision=session.revision;this.f=f;this.w=w;this.h=h
         ctx.save();ctx.translate(w/2,h/2)
-        outdoor(ctx,w,h,f,session,sight)
+        outdoor(ctx,w,h,f,session,sight,night)
         ctx.restore()
         baseColor.set(new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer))
       }

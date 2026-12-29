@@ -12,8 +12,9 @@ import {Background} from './background.js'
 import {plume} from './flash.js'
 import {projectShadow} from './actor-shadows.js'
 import {cableRadius} from './cables.js'
-import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
+import {ROCK,LAMP,LIT_GLASS,GLASS as PANE} from './scenery.js'
 import {scopeRadius} from './kits.js'
+import {moonlight,lampGlare} from './moonlight.js'
 import {Sensor,NIGHT,THERMAL,nightGain} from './vision.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
@@ -136,6 +137,7 @@ export class Software {
       this.sensor=null
       // Keep the immutable panorama and photo library over mission restarts.
       this.lastImage[2]=null
+      this.night=null
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
     }}
     this.info={render:{calls:0,triangles:0}}
@@ -301,6 +303,7 @@ export class Software {
   }
   renderScene(view,parallel=false){
     const env=view.env
+    this.night=env.night
     this.parallelFrame=false
     this.sky=pixels(env.sky.material.uniforms.skyMap.value,2048)
     this.turf=pixels(env.terrain.material.uniforms.ground.value,512)||this.missing
@@ -480,12 +483,16 @@ export class Software {
     for(const mesh of this.flashes)this.flash(mesh,inv)
     if(view.gun.visible){
       // Use the separate hand depth range even on the first still frame.
-      // Thermal needs the remaining world depths to identify the sky.
-      if(!early&&this.vision===THERMAL){this.opaqueWeapon(view);early=true}
+      // Thermal and local lighting both need the remaining world depths.
+      if(!early&&(this.night||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
     }
-    this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms):1,this.depth)
+    if(this.night&&this.vision!==THERMAL){
+      moonlight(this,view.camera,this.night)
+      lampGlare(this,view.camera,this.night)
+    }
+    this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth)
   }
   billboards(geometry,inv){
     const {w,h,f,cx,cy,rgb,depth}=this,m=inv.elements
@@ -704,6 +711,13 @@ export class Software {
           const sun=this.ambient?.54+.46*this.sunlight(p[i],p[i+2]):1
           let c=shade(colors,normals,i,model.elements,0,sun)
           const layer=attributes.grain?.array[i+2]
+          if((layer===LAMP||layer===LIT_GLASS)&&this.night){
+            // The same static cache feeds thermal, which sees the cooler
+            // pane. Restore its visible transmission only in moonlight().
+            const pane=layer===LIT_GLASS,k=pane?2/3:1
+            data.rgb[j/3]=pack(colors[i]*283*k,colors[i+1]*278*k,colors[i+2]*271*k)^(pane?0x02000000:0x01000000)
+            continue
+          }
           if(layer===LAMP)c=mix(c,0xff82cbff,175)
           if(layer===PANE)c=mix(c,0xff62544a,74)
           // Bake the chapel lantern into the cached colour of nearby trim.
@@ -807,7 +821,7 @@ export class Software {
       }
       const smooth=outfit&&!this.fast
       let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination,sun,smooth?128:255):constant
-      if(kind!==2&&mode===FLAT&&!smooth){
+      if(kind!==2&&mode===FLAT&&!smooth&&(color>>>24)===255){
         const depth=3/(z[a]+z[b]+z[c]||1)
         const fog=Math.min(158,Math.max(0,~~((depth-2)*.87)))
         color=mix(color,this.haze,fog)

@@ -251,7 +251,7 @@ function sightDistance(s,p,input){
 export function railLight(c,x,y,view,gun,distance){
   if(distance>=60||view.vision===THERMAL)return
   const night=view.vision===NIGHT
-  if(gun.light&&distance<23){
+  if(gun.light&&distance<23&&!view.env?.night){
     const reach=clamp(1-distance/23,0,1)
     const r=y*clamp(.53/Math.tan(view.camera.fov*PI/360),.55,2)
     const beam=c.createRadialGradient(x,y,0,x,y,r)

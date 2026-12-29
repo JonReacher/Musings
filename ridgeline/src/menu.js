@@ -1,6 +1,6 @@
 import {mesa,landscapeReady} from './mesa.js'
 import {loadout} from './kits.js'
-import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast} from './ui.js'
+import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast,timeField} from './ui.js'
 import {siestaName} from './siesta.js'
 import {intelCount} from './intel.js'
 import {LEVELS} from './sim.js'
@@ -74,6 +74,15 @@ function intelGoals(){
   return `<div class="row">${ico('target')}<div><strong>Copy the three files in any order</strong><p>Press ${key('E','A')} at a case with a teammate, or send a pair there with a final Recon order. Cover them for 3 seconds.</p></div></div>
     <div class="row">${ico('flag')}<div><strong>Extract north</strong><p>Break through two checkpoints and reach the green zone.</p></div></div>`
 }
+function briefTime({map,night}){
+  const time=night?'22:30':map.range?'16:30':map.intel?'06:40':'05:40'
+  return `${ico(night?'moon':'sun',18)} ${time} &nbsp; / &nbsp; ${map.range||map.intel?'Sonora, Mexico':'Karska Pass'}`
+}
+function briefHint({night,map,settings}){
+  if(night)return `${key('O',map.range?'↓':'Hold ↓')} Night vision / thermal / normal`
+  if(map.range)return ''
+  return `${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(settings).quickKey)} Quick order</span>`
+}
 export function briefing(app){
   const map=app.map
   const depot=app.practice?.name===depotName,range=map.range
@@ -81,7 +90,7 @@ export function briefing(app){
   return `${head('Mission briefing',app.playtest?'Editor test':range?'Range practice':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
     <div class="brief-layout enters">
       <div class="brief-panel">
-        <div class="eyebrow row">${ico('sun',18)} ${range?'16:30 &nbsp; / &nbsp; Sonora, Mexico':map.intel?'06:40 &nbsp; / &nbsp; Sonora, Mexico':'05:40 &nbsp; / &nbsp; Karska Pass'}</div>
+        <div id="brief-time" class="eyebrow row">${briefTime(app)}</div>
         <h2 class="hero">${esc(map.name)}</h2>
         <p class="brief-desc${app.practice?' practice':''}">${range?
           'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel?
@@ -97,7 +106,7 @@ export function briefing(app){
           <div class="row">${ico('flag')}<div><strong>Reach extraction together</strong><p>Stay in the green zone with the prisoner.</p></div></div>`}
         </div>
         ${setupButton(app.squad)}
-        <div class="formRow">
+        <div class="formRow mission-options">
           ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}
             <option value="siesta" ${!app.practice&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>
             <option value="practice" ${app.practice&&!depot&&!range?'selected':''}>${practiceName} · Practice</option>
@@ -106,9 +115,10 @@ export function briefing(app){
           </select></label>`:''}
           ${range?`<label class="field">Weapon<select id="range-slot">${app.squad.map((v,i)=>`<option value="${i}" ${i===slot?'selected':''}>${i+1} · ${esc(loadout(v).primary.name)}</option>`).join('')}</select></label>`:
             `<label class="field">Difficulty<select id="difficulty">${levels(app.settings.difficulty)}</select></label>` }
+          ${timeField(app.night)}
         </div>
         ${btn(range?'Enter range':app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
-        ${range?'':`<div class="hint brief-hint">${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(app.settings).quickKey)} Quick order</span></div>`}
+        <div class="hint brief-hint" ${range&&!app.night?'hidden':''}>${briefHint(app)}</div>
       </div>
       <div class="brief-map">
         ${range?`<div class="chart-wrap"><canvas id="range-preview" width="900" height="900" aria-label="Mountains above the desert range"></canvas></div>
@@ -118,10 +128,21 @@ export function briefing(app){
     </div>`
 }
 export function drawBrief(app){
-  if(app.map.range){
+  $('#time-of-day').onchange=e=>{
+    app.night=e.target.value==='night'
+    $('#brief-time').innerHTML=briefTime(app)
+    const tip=$('.brief-hint')
+    tip.innerHTML=briefHint(app)
+    tip.hidden=app.map.range&&!app.night
+    if(app.map.range)preview()
+  }
+  const preview=()=>{
     const c=$('#range-preview').getContext('2d')
-    c.translate(450,450)
-    landscapeReady.then(()=>mesa(c,900,900,700,-.4,.05))
+    c.setTransform(1,0,0,1,450,450)
+    landscapeReady.then(()=>mesa(c,900,900,700,-.4,.05,app.night))
+  }
+  if(app.map.range){
+    preview()
     $('#range-slot').onchange=e=>app.rangeSlot=+e.target.value
   }else new Chart($('#tactical'),app.map).draw()
   $('#maps')?.addEventListener('change',e=>{

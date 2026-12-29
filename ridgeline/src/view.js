@@ -65,7 +65,7 @@ export class View {
     const {seed,items,roads,terrainPaint}=sim.map
     // The software renderer appends each new mesh to its geometry cache.
     // Rebuild the scene when the lobby has supplied a different weapon set.
-    const key=JSON.stringify([side,seed,items,roads,terrainPaint,sim.units.map(u=>
+    const key=JSON.stringify([side,sim.night,seed,items,roads,terrainPaint,sim.units.map(u=>
       [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
@@ -196,6 +196,7 @@ export class View {
     if(!this.renderer.software)graphicsRecovery.end()
     disposeTree(this.scene);disposeTree(this.hands)
     this.env.atlas?.dispose()
+    this.env.night?.texture.dispose()
     this.env.casters?.dispose()
     this.resolve?.dispose();this.resolve=null
     this.env.shadows.dispose();this.env.detail.dispose();this.env.cover.grassTex.dispose();this.env.cover.scrubTex.dispose()
@@ -223,7 +224,7 @@ export class View {
       if(this.resolve&&(k==='low'||this.resolve.enhanced!==enhanced)){
         this.resolve.dispose();this.resolve=null
       }
-      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced)
+      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night)
       this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
     }catch(error){
       if(this.renderer.software)throw error
@@ -288,6 +289,7 @@ export class View {
     const treating=sim.friendlies.some(u=>u.reviver===p.id)
     const spec=weaponFor(p),tool=input.tool&&!!p.kit
     const ready=alive&&!zoom&&!treating&&!p.melee&&!p.vault&&p.reload<=0
+    if(this.env.night)this.env.night.torch=!!(ready&&!tool&&!p.sprinting&&spec.light)
     // A swap event may reach Bravo one frame before its snapshot. Lower
     // the sight when the authoritative weapon changes on this screen.
     if(this.drawn!==p.drawn){this.aim=this.kick=0;this.drawn=p.drawn}
@@ -375,9 +377,9 @@ export class View {
       configureMaterials(this.env,this.quality,thermal)
     }
     // Low normally draws directly to the canvas. Only allocate a full
-    // screen target for it while one of the sensors is in use.
+    // screen target for sensors or a night deployment.
     if(this.quality==='low'){
-      if(this.vision)this.resolve??=createResolve()
+      if(this.vision||this.env.night)this.resolve??=createResolve(false,this.env.night)
       else if(this.resolve){this.resolve.dispose();this.resolve=null}
     }
     this.renderer.info.reset()
@@ -402,7 +404,7 @@ export class View {
         gl.depthRange(0,1)
       }
     }else this.renderer.render(this.scene,cam)
-    this.resolve?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(uniforms):1)
+    this.resolve?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(uniforms,this.env.night):1)
     // ANGLE can fail when it first compiles a vertex-input variant at
     // draw time, even after a successful link. Only check new programs.
     const count=this.renderer.info.programs.length

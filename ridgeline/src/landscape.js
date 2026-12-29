@@ -3,12 +3,13 @@ import {rng,TAU,PI} from './world.js'
 import {staticBounds,CardOrder,Occluders} from './visibility.js'
 import {tint,makeTexture} from './mesh.js'
 import {Village,materials} from './surfaces.js'
-import {populate,ROCK,PLANK,STEEL} from './scenery.js'
+import {populate,ROCK,PLANK,STEEL,LAMP} from './scenery.js'
 import {groundMask,makeTerrain} from './ground.js'
 import {sunUniforms} from './sun.js'
 import {cables} from './cables.js'
 import {tufts,scrubMap,tuftData} from './undergrowth.js'
 import {atmosphere as fog,makeMaterial} from './light.js'
+import {NightLights} from './night.js'
 import {dressVillage} from './village.js'
 import desertSky from '../assets/siesta-sky.webp'
 import desertSoil from '../assets/siesta-soil.webp'
@@ -32,10 +33,11 @@ export function preload(map){
 // colour cache and the sun bake both see immutable, whole meshes.
 const TRIM=.1
 class Scenery extends Village {
-  constructor(blockers){
+  constructor(blockers,night){
     super()
     this.blockers=blockers
     this.trim=new Village()
+    this.night=this.trim.night=night
   }
   fine(){
     this.trim.location.copy(this.location)
@@ -95,11 +97,12 @@ export function environment(scene,sim){
   const material=makeMaterial(uniform,'static'),mobile=makeMaterial(uniform,'mobile'),gun=makeMaterial(uniform,'gun')
   const terrain=makeTerrain(uniform,arid?files.desertSoil:files.grass,sim.world.terrain)
   scene.add(terrain)
+  const night=sim.night?new NightLights(sim.map.items):null
   const trees=[],bushes=[],tiles=new Map(),lights=[],blockers=new Occluders()
   function tile(x,z,kind){
     // Cull a room's contents independently of the streets and roof above.
     const id=kind==='interior'?'room '+x+','+z:Math.floor(x/27)+Math.floor(z/27)*32
-    if(!tiles.has(id))tiles.set(id,new Scenery(blockers))
+    if(!tiles.has(id))tiles.set(id,new Scenery(blockers,night))
     return tiles.get(id)
   }
   populate(sim.map,random,tile,trees,bushes,lights)
@@ -111,6 +114,7 @@ export function environment(scene,sim){
   }
   const wires=cables(addDetails(sim,random,tile,poles),uniform.lightDir)
   if(wires)scene.add(wires)
+  night?.bake(sim.world)
   if(lights.length)uniform.lantern.value.copy(lights[0])
   const scenery=[]
   for(const main of tiles.values())for(const batch of [main,main.trim]){
@@ -121,7 +125,7 @@ export function environment(scene,sim){
     scenery.push(mesh)
   }
   const cover=foliage(scene,trees,bushes,sim,uniform,random)
-  return {sky,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  return {sky,night,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
@@ -383,7 +387,8 @@ function addDetails(sim,r,tile,poles){
   const spans=[],{height,bound}=sim.world
   for(const line of poles){
     let last=null
-    for(const {x,z} of line){
+    for(let i=0;i<line.length;i++){
+      const {x,z}=line[i]
       const y=height(x,z),b=tile(x,z).at(0,0,0)
       b.use(PLANK).tube(x,y+2.9,z,.102,5.91,0x54483d,.84,6)
       b.box(x,y+5.6,z,1.39,.1,.11,0x635444)
@@ -392,6 +397,7 @@ function addDetails(sim,r,tile,poles){
         b.tube(x+s,y+5.76,z,.051,.23,0xa59675,1,5)
         if(last)spans.push([{x:x+s,y:y+5.82,z},{x:last.x+s,y:last.y+5.82,z:last.z}])
       }
+      b.night?.street(b,line[i],y,last,line[i+1])
       last={x,y,z}
     }
   }
@@ -400,6 +406,10 @@ function addDetails(sim,r,tile,poles){
     const x=p.x+dx,z=p.z+dz,y=height(x,z)
     const b=tile(x,z).at(0,0,0).use(STEEL)
     b.tube(x,y+.44,z,.035,1.04,0x58513b)
+    if(b.night){
+      b.use(LAMP)
+      b.night.add(b,'marker',x,y+.84,z)
+    }
     b.box(x,y+.84,z,.113,.24,.12,0x68efad)
     b.box(x,y+.79,z,.135,.063,.14,0xe9f8b6)
   }

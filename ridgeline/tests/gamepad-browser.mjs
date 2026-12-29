@@ -64,7 +64,13 @@ try{
   await js('tap(1);tick([0],undefined,3)')
   assert.equal(await js('g.screen'),'brief') // Holding A must not deploy too.
   assert.match(await page.locator('.brief-hint').innerText(),/LB/)
-  await js('tick();tap(12);tap(12);tap(15);tap(0)')
+  // One step up from Deploy changes time. Then move past difficulty to
+  // Mission and choose the saved rescue without leaving the controller.
+  await js('tick();tap(12);tap(15)')
+  assert.equal(await js('g.night'),true)
+  assert.match(await page.locator('.brief-hint').innerText(),/THERMAL/i)
+  await js('tap(14);tap(12);tap(12);tap(15);tap(0)')
+  assert.equal(await js('g.sim.night'),false)
   assert.deepEqual(await js('[g.choice,g.screen,g.pad,g.input.locked]'),[1,'game',true,false])
   // Two forward pushes are still walking. Clicking LS during a stride
   // sprints, while LT + LS in an empty lane requests a visible target.

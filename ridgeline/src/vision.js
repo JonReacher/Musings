@@ -18,10 +18,13 @@ export function heatOf({dyes},channels){
   return heat
 }
 
+export const darkGain=5.8
+
 // The tube recovers gain in shade and gates down when pointed at the sun.
 // Reuse the smoothed local light from the weapon instead of reading back
 // the framebuffer or letting a passing muzzle flash pump the exposure.
-export function nightGain({handSun,handShade}){
+export function nightGain({handSun,handShade},night=false){
+  if(night)return darkGain
   const glare=Math.max(0,-handSun.value.z)
   return 1+.48*(1-handShade.value)-.16*glare**8
 }
@@ -110,7 +113,8 @@ export class Sensor {
     const seed=sensorSeed(clock)
     if(mode===NIGHT){
       for(let i=0;i<256;i++){
-        const x=i*gain/255
+        // Compress bright lamp pools as the gain rises after dark.
+        const x=i*gain/(255+(gain===darkGain?4.15*i:0))
         response[i]=Math.min(255,6+438*x/(1+.95*x))
       }
       this.glare(rgb,w,h)

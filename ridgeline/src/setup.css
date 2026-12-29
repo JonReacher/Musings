@@ -44,7 +44,7 @@
   .sq-summary{min-width:205px}
   .net-kits .btn{padding-inline:9px}
 }
-@media(max-width:420px){
+@media(max-width:420px),(min-width:781px) and (max-width:1000px){
   .sq-open{padding-inline:10px}.sq-open .sq-icons{gap:5px}
   .sq-open strong{font-size:1.07rem}.sq-open .icon{display:none}
 }

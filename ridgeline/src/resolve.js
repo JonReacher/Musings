@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {optics,rayVertex,lensFragment} from './optics.js'
+import {nightFragment,nightUniforms,glarePoints} from './night-gl.js'
 import {NORMAL,NIGHT,THERMAL,sensorSeed} from './vision.js'
 
 // Match the software sensor in the existing full-screen pass. The HUD is
@@ -27,10 +28,17 @@ const sensor=`
     return clamp(ambient+(1.-p.a)+fire,0.,1.);
   }
   float bright(vec2 d){
-    return max(0.,dot(sampleAt(d),vec3(.5,.375,.125))-.58);
+    vec4 p=rgbaAt(d);
+    #ifdef AFTER_DARK
+    if(abs(p.a-.25)>.004)return 0.;
+    #endif
+    return max(0.,dot(p.rgb,vec3(.5,.375,.125))-.58);
   }
   vec3 intensify(vec3 c){
     float x=luminanceOf(c)*gain;
+    #ifdef AFTER_DARK
+    x/=1.+4.15*luminanceOf(c);
+    #endif
     float level=6.+438.*x/(1.+.95*x);
     vec2 d=vec2(.0063/pixel.y,0.);
     float sum=bright(d)+bright(-d)+bright(d.yx)+bright(-d.yx);
@@ -88,10 +96,10 @@ const edgeResolve=`
           base=mix(base,filtered,clamp((span-threshold)/threshold,0.,1.));
         }`
 
-export function createResolve(enhanced=false){
+export function createResolve(enhanced=false,night=null){
   // Only Enhanced samples between pixels when tracing an edge.
   const filter=enhanced?T.LinearFilter:T.NearestFilter
-  const lens=enhanced?optics():null
+  const lens=enhanced||night?optics():null
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false,
     depthTexture:lens?.uniforms.sceneZ.value??null,minFilter:filter,magFilter:filter})
   const step=new T.Vector2()
@@ -99,13 +107,13 @@ export function createResolve(enhanced=false){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
   const material=new T.ShaderMaterial({
-    depthTest:false,depthWrite:false,
-    uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,
+    depthTest:false,depthWrite:false,defines:night?{AFTER_DARK:1}:{},
+    uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,...(night?nightUniforms(night):{}),
       vision:{value:NORMAL},seed:{value:0},gain:{value:1}},
     vertexShader:`varying vec2 st;
-      ${enhanced?rayVertex:''}
+      ${lens?rayVertex:''}
       void main(){
-        ${enhanced?'setupRay();':''}
+        ${lens?'setupRay();':''}
         st=position.xy*.5+.5;gl_Position=vec4(position,1.);
       }`,
     fragmentShader:`
@@ -116,7 +124,8 @@ export function createResolve(enhanced=false){
       vec4 rgbaAt(vec2 d){return textureLod(frame,st+pixel*d,0.);}
       vec3 sampleAt(vec2 d){return rgbaAt(d).rgb;}
       ${sensor}
-      ${enhanced?lensFragment:''}
+      ${lens?lensFragment:''}
+      ${night?nightFragment:''}
       void main(){
         vec4 raw=texelFetch(frame,ivec2(gl_FragCoord.xy),0);
         vec4 left=rgbaAt(vec2(-1.,0.)),right=rgbaAt(vec2(1.,0.)),
@@ -141,31 +150,36 @@ export function createResolve(enhanced=false){
         float weight=min(.61,.26+(.36*residual+.20*corner)/max(span,threshold));
         weight*=clamp((span-threshold)/threshold,0.,1.);
         base=mix(base,(a+b+c+d)*.25,weight);`}
+        ${night?'base=moonlight(raw,base);':''}
         if(vision==${NIGHT}){
           gl_FragColor=vec4(intensify(base),1.);
           return;
         }
-        // Fixed optical falloff in ordinary daylight.
+        // Fixed optical falloff in normal sight.
         vec2 v=(st-.5)*vec2(1.1,1.);
         float vignette=1.-.30*dot(v,v);
-        ${enhanced?'base=develop(base,surface);':'base=base*1.04-vec3(.014,.013,.012);'}
+        ${night?'':enhanced?'base=develop(base,surface);':'base=base*1.04-vec3(.014,.013,.012);'}
         gl_FragColor=vec4(max(base,vec3(.008))*vignette,1.);
       }`
   })
   const tri=new T.Mesh(geometry,material),camera=new T.Camera()
   tri.frustumCulled=false
+  const halos=night?glarePoints(night,material.uniforms):null
+  let sceneCamera
   return {
     target,enhanced,
     start(renderer,w,h,cam,hand,env){
       target.setSize(w,h)
       step.set(1/w,1/h)
+      sceneCamera=cam
+      if(night)material.uniforms.torch.value=night.torch
       lens?.prepare(h,cam,hand,env)
       renderer.setRenderTarget(target)
     },
     draw(renderer,vision=NORMAL,clock=0,gain=1){
-      // The other presets only need colour. Drop their transient depth
+      // Passes without a lens only need colour. Drop transient depth
       // before switching framebuffers on a tile renderer.
-      if(!enhanced){
+      if(!lens){
         const gl=renderer.getContext()
         gl.invalidateFramebuffer(gl.FRAMEBUFFER,transientDepth??=[gl.DEPTH_ATTACHMENT])
       }
@@ -174,7 +188,8 @@ export function createResolve(enhanced=false){
       material.uniforms.gain.value=gain
       renderer.setRenderTarget(null)
       renderer.render(tri,camera)
+      halos?.draw(renderer,sceneCamera,vision)
     },
-    dispose(){target.dispose();geometry.dispose();material.dispose()}
+    dispose(){halos?.dispose();target.dispose();geometry.dispose();material.dispose()}
   }
 }
