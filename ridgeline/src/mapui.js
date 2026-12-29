@@ -276,6 +276,7 @@ export class MapUI{
     canvas.addEventListener('lostpointercapture',e=>{if(this.pan?.id===e.pointerId)this.pan=null})
     canvas.addEventListener('pointerdown',e=>{
       e.preventDefault()
+      app.input.device(false)
       this.pointerInside=true;this.pointOnMap(e)
       app.input.pointerDown(e)
     })

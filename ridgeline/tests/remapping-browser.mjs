@@ -143,6 +143,16 @@ try{
   assert(await js('m.pan?.drag&&Math.abs(m.focus.x)<1'))
   await page.mouse.up({button:'right'})
   assert(await js('!m.pan'))
+  // Map UI presses must not plot a second point at the last chart
+  // position. Each SVG sector on the order dial sends its own command.
+  const before=await js('issues')
+  await clickCanvas('.tm-header h1')
+  assert.equal(await js('issues'),before)
+  await clickCanvas('[data-cmd="recon"]')
+  assert.equal(await js('issues'),before+1)
+  await clickCanvas('[data-do="map-page"][data-page="1"]')
+  await clickCanvas('[data-cmd="silent"]')
+  assert.equal(await js('issues'),before+2)
   await press('l')
   assert.equal(await js('g.screen'),'game')
   await js('g.leave();g.action("setup")')

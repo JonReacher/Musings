@@ -305,10 +305,12 @@ export class Controls{
       if(!this.locked&&e.target!==$('#world'))return
       app.sound.start()
       if(!this.locked&&!this.unlocked){this.lock();return}
-    }else if(app.screen==='map'&&e.target.id==='tm-canvas'){
-      // Pointerdown on the map owns capture for panning and touch input.
+    }else if(app.screen==='map'&&(e.button<3||e.target.id==='tm-canvas')){
+      // The chart owns plotting and panning via pointerdown. The same
+      // buttons over the planning dial belong to its click handler.
+      // Keep side-button shortcuts available outside the chart.
       return
-    }else if(e.target.closest?.('button,input,select,textarea,[contenteditable],a,label'))return
+    }else if(e.target.closest?.('button,[data-do],input,select,textarea,[contenteditable],a,label'))return
     if(this.pointerDown(e))e.preventDefault()
     else if(app.screen==='game'&&!app.radial.active&&this.unlocked&&e.button===0){
       this.drag={x:e.clientX,y:e.clientY,travel:0,lookOnly:true}
