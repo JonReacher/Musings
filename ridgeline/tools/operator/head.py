@@ -177,7 +177,7 @@ def _sculpt(points):
     brow = _bell((y-1739)/9) * _bell((a-20)/32)*front
     mouth = _bell((y-1653)/10)*_bell(a/31)*front
     lid = _bell((y-1728)/4.5) * _bell((a-32)/14) * front
-    x = x*(1+.06*jaw+.048*masseter+.028*cheek)
+    x = x*(1+.09*jaw+.068*masseter+.041*cheek)
     z -= 3.9*chin + 1.9*cheek + 2.6*brow - 1.4*mouth
     y -= 1.7*chin + 2.1*brow + .88*lid + .27*mouth*(y-1653)
     # A slight off-axis bridge and asymmetrical mouth corner.
@@ -434,12 +434,12 @@ def _helmet(mesh, lod):
     a = np.arange(steps)*2*np.pi/steps
     u, v = np.sin(a), np.cos(a)
     cut = np.interp(np.arccos(v), np.radians([0, 25, 43, 65, 87, 104, 118, 138, 180]),
-                    [1760, 1759, 1754, 1740, 1744, 1742, 1711, 1699, 1697])
+                    [1753, 1752, 1747, 1738, 1741, 1735, 1710, 1703, 1701])
 
     def ring(r, t, dy=0):
         span = (128 + 8*np.maximum(v, 0)*(1-t)**2)*r
-        y = cut+(1878-cut)*t+dy
-        return np.stack((104*r*u, y, -53-span*v), axis=1)
+        y = cut+(1863-cut)*t+dy
+        return np.stack((110*r*u, y, -53-span*v), axis=1)
 
     if lod:
         lip = [ring(.69, 0, 6), ring(1, 0), ring(1, 0, 9)]
@@ -449,9 +449,9 @@ def _helmet(mesh, lod):
         # Roll the rubber edge under the helmet and tuck the fabric inside.
         lip = [ring(.73, 0, 7), ring(.97, 0), ring(1., 0, 1), ring(1.008, 0, 6), ring(1., 0, 11)]
         mesh.grid(np.array(lip)*.001, HEAD, 'rubber', wrap=True)
-        rings = [ring(.997, 0, 9), ring(1.013, 0, 14), ring(1.008, .19),
-                 ring(.989, .38), ring(.939, .59), ring(.827, .76),
-                 ring(.637, .894), ring(.372, .968), ring(.133, .997)]
+        rings = [ring(.997, 0, 9), ring(1.013, 0, 14), ring(1.008, .2),
+                 ring(.997, .38), ring(.958, .59), ring(.867, .76),
+                 ring(.697, .894), ring(.455, .968), ring(.155, .997)]
         for i, row in enumerate(rings):
             # Subtle gathered material towards the rim and six stitched gores.
             folds = (np.cos(13*a)*.76+np.sin(7*a)*.7)*np.exp(-i*.4)
@@ -461,7 +461,7 @@ def _helmet(mesh, lod):
 
     # Low-profile shroud with the release shoe sloping with the shell.
     base = rot(x=.175)
-    center = np.array([0., 1.791, -.1865])
+    center = np.array([0., 1.783, -.188])
 
     def shroud(offset, size, channel, radius=.002):
         mesh.block(center + base @ offset, size, HEAD, channel, basis=base, radius=radius)
@@ -470,8 +470,16 @@ def _helmet(mesh, lod):
     shroud([0, -.005, -.011], [.033, .044, .009], 'gun')
     # Soft rear battery / counterweight envelope.
     mesh.block([0., 1.747, .073], [.113, .057, .039], HEAD, 'harness', radius=.012)
+    # The suspension cradles the back of the head under the shell. Curve
+    # it up to both ears so the lower rim clears the collar on a head turn.
+    a = np.linspace(0, np.pi, 7 if lod else 15)
+    nape = [(1664, 60, 45), (1657, 69, 64), (1666, 76, 74), (1715, 85, 83)]
+    rows = [np.stack((w*np.cos(a), h+9*np.cos(a)**2, -22+d*np.sin(a)), axis=1)
+            for h, w, d in nape]
+    mesh.grid(np.array(rows)*.001, HEAD, 'rubber')
     if lod:
         return
+    mesh.block([0., 1.68, .054], [.052, .026, .009], HEAD, 'dark', radius=.003)
 
     # Three continuous raised, subdued seams meet at the crown. Use the
     # gathered rings themselves to avoid any separation over the side cuts.
@@ -494,14 +502,14 @@ def _helmet(mesh, lod):
         shroud([shift, .022, -.012], [.0037, .0012, .001], 'rubber', 0)
         # Dark suspension mounts with paired bolts above the ear cups.
         r = rot(y=side*.075)
-        mesh.block([side*.101, 1.775, -.063], [.016, .03, .087], HEAD, 'harness', radius=.004, basis=r)
-        mesh.block([side*.109, 1.773, -.061], [.006, .012, .061], HEAD, 'dark', radius=.002, basis=r)
+        mesh.block([side*.107, 1.769, -.063], [.016, .03, .087], HEAD, 'harness', radius=.004, basis=r)
+        mesh.block([side*.115, 1.767, -.061], [.006, .012, .061], HEAD, 'dark', radius=.002, basis=r)
         for z in [-.093, -.025]:
-            x = side*(.108+.075*(z+.063))
-            mesh.pipe([[x, 1.777, z], [x+side*.005, 1.777, z]], .0041, HEAD, 'iron', sides=7)
+            x = side*(.114+.075*(z+.063))
+            mesh.pipe([[x, 1.771, z], [x+side*.005, 1.771, z]], .0041, HEAD, 'iron', sides=6)
         # Retaining cord returns to a keeper either side of the pack.
-        tether = np.array([[101, 1774, -23], [94, 1774, 0], [82, 1766, 24],
-                           [65, 1754, 49], [54, 1746, 68]])*[side, 1, 1]
+        tether = np.array([[109, 1768, -23], [102, 1768, 0], [89, 1760, 24],
+                           [69, 1752, 49], [54, 1746, 68]])*[side, 1, 1]
         mesh.pipe(tether*.001, .00225, HEAD, 'rubber', sides=5)
         mesh.block([side*.038, 1.747, .091], [.016, .055, .012], HEAD, 'dark', radius=.003)
         mesh.block([side*.038, 1.74, .097], [.022, .013, .006], HEAD, 'rail', radius=.001)
@@ -556,44 +564,44 @@ def _straps(mesh, lod):
 
 def _comms(mesh, lod):
     for s in (-1, 1):
-        center = [0., 1.697, -.041]
+        center = [0., 1.707, -.041]
         axis = frame([s, 0, 0], Y)
         if lod:
-            mesh.loft(center, [(.065, .048, .036), (.105, .054, .039), (.119, .042, .032)],
+            mesh.loft(center, [(.065, .044, .035), (.1, .047, .038), (.113, .037, .031)],
                       HEAD, 'pad', basis=axis, power=.8, sides=8)
             continue
         # A soft ear seal under the bevelled cup, with a separate hard lip.
-        mesh.loft(center, [(.057, .043, .033), (.065, .054, .041), (.09, .055, .041), (.097, .049, .036)],
+        mesh.loft(center, [(.057, .039, .032), (.065, .047, .04), (.089, .048, .04), (.095, .044, .036)],
                   HEAD, 'rubber', basis=axis, power=.85, sides=14)
-        mesh.loft(center, [(.092, .051, .04), (.099, .051, .04), (.107, .047, .038), (.117, .039, .03),
-                           (.119, .037, .028)], HEAD, 'rig', basis=axis, power=.76, sides=14)
+        mesh.loft(center, [(.09, .045, .039), (.096, .045, .039), (.102, .042, .037), (.110, .035, .03),
+                           (.112, .034, .028)], HEAD, 'rig', basis=axis, power=.76, sides=14)
         # Moulded lip around the hard shell, leading to the ear cushion.
-        mesh.loft(center, [(.104, .0493, .0393), (.106, .049, .039),
-                           (.108, .046, .037)], HEAD, 'pad', basis=axis,
+        mesh.loft(center, [(.099, .044, .039), (.101, .043, .038),
+                           (.103, .041, .036)], HEAD, 'pad', basis=axis,
                   power=.76, sides=14, caps=False)
         # Spring yoke and pivots. Keep the lower jaw free for the rifle stock.
         for j in (-1, 1):
-            path = np.array([[106, 1771, -46+j*9], [116, 1742, -42+j*15],
-                             [121, 1725, -40+j*23], [120, 1694, -41+j*25]])*[s, 1, 1]
+            path = np.array([[112, 1765, -46+j*9], [115, 1742, -42+j*15],
+                             [114, 1725, -40+j*23], [113, 1704, -41+j*25]])*[s, 1, 1]
             mesh.pipe(path*.001, .0021, HEAD, 'gun', sides=5)
-            mesh.pipe([[s*.114, 1.694, -.041+j*.025], [s*.123, 1.694, -.041+j*.025]],
+            mesh.pipe([[s*.107, 1.704, -.041+j*.025], [s*.116, 1.704, -.041+j*.025]],
                       .0062, HEAD, 'rubber', sides=8)
-            mesh.pipe([[s*.122, 1.694, -.041+j*.025], [s*.124, 1.694, -.041+j*.025]],
+            mesh.pipe([[s*.115, 1.704, -.041+j*.025], [s*.117, 1.704, -.041+j*.025]],
                       .0038, HEAD, 'iron', sides=7)
-        mesh.block([s*.118, 1.699, -.041], [.007, .045, .028], HEAD, 'pad', radius=.0025)
+        mesh.block([s*.111, 1.709, -.041], [.007, .045, .028], HEAD, 'pad', radius=.0025)
         for j in range(3):
-            mesh.block([s*.122, 1.687+j*.006, -.041], [.002, .002, .017], HEAD, 'rubber', radius=0)
-        mesh.pipe([[s*.121, 1.711, -.041], [s*.125, 1.711, -.041]], .006, HEAD, 'rubber', sides=10)
-        mesh.block([s*.125, 1.711, -.041], [.003, .003, .009], HEAD, 'iron', radius=0, basis=rot(x=.31))
+            mesh.block([s*.115, 1.697+j*.006, -.041], [.002, .002, .017], HEAD, 'rubber', radius=0)
+        mesh.pipe([[s*.114, 1.721, -.041], [s*.118, 1.721, -.041]], .006, HEAD, 'rubber', sides=8)
+        mesh.block([s*.118, 1.721, -.041], [.003, .003, .009], HEAD, 'iron', radius=0, basis=rot(x=.31))
         # Short cable feeds back through the suspension.
         wire = np.array([[106, 1703, -8], [106, 1716, 10], [99, 1727, 18],
                          [91, 1743, 17], [87, 1756, 8]])*[s, 1, 1]
         mesh.pipe(wire*.001, .003, HEAD, 'rubber', sides=5)
-    boom = np.array([[-109, 1669, -57], [-86, 1664, -90], [-69, 1655, -127],
+    boom = np.array([[-102, 1681, -57], [-86, 1670, -90], [-69, 1655, -127],
                      [-61, 1648, -159], [-51, 1644, -180], [-24, 1646, -187]])*.001
     mesh.pipe(boom, .0031, HEAD, 'gun', sides=4 if lod else 7)
     if not lod:
-        mesh.pipe([[-.099, 1.669, -.058], [-.117, 1.669, -.058]], .011, HEAD, 'dark', sides=10)
+        mesh.pipe([[-.092, 1.681, -.058], [-.110, 1.681, -.058]], .011, HEAD, 'dark', sides=8)
         mesh.pipe(boom[:2], .0052, HEAD, 'rubber', sides=8)
     mic = np.array([-.023, 1.646, -.187])
     axis = frame([1, .05, -.18], Y)
