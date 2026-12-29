@@ -10,6 +10,11 @@ import clips from '../assets/weapon-cues.json'
 import foot from '../assets/foot.mp3'
 import radio from '../assets/radio.mp3'
 import transmissions from '../assets/radio-cues.json'
+import shouts from '../assets/shouts.mp3'
+import shoutCues from '../assets/shouts.json'
+import {BattleAudio,roomFilter} from './battle-audio.js'
+import {BattleVoices} from './battle-voices.js'
+import {budgets} from './effect-catalog.js'
 import {SquadRadio} from './radio.js'
 import {bearing,clamp} from './world.js'
 import {FieldAudio,bedGain} from './ambience.js'
@@ -57,7 +62,11 @@ export class Sound {
   constructor(app){
     this.app=app;this.buffers={};this.walk=0;this.voicing=0
     this.voices=new Set();this.last={}
-    this.direct=[];this.filtered=[]
+    this.direct=[];this.filtered=[];this.lines=[];this.net=[]
+    this.samples=new Map()
+    this.shoutCues=shoutCues
+    this.battle=new BattleAudio(this)
+    this.battleVoices=new BattleVoices(this)
   }
   resume(){
     const ctx=this.ctx
@@ -76,24 +85,32 @@ export class Sound {
     this.master=ctx.createGain();this.master.connect(ctx.destination)
     this.master.gain.value=0
     this.bus=mixBus(ctx,this.master)
+    this.worldBus=this.battle.hearing.connect(ctx,this.bus)
+    this.ringing=ctx.createGain();this.ringing.connect(this.bus)
     // Give the radio a little space around consonants while a line plays.
     // Keep the low end of gunfire intact and ambience at its usual level.
     this.effects=ctx.createGain()
     this.presence=ctx.createBiquadFilter()
     this.presence.type='peaking';this.presence.frequency.value=2150
     this.presence.Q.value=.62;this.presence.gain.value=0
-    this.effects.connect(this.presence);this.presence.connect(this.bus)
+    this.effects.connect(this.presence);this.presence.connect(this.worldBus)
     this.set()
-    for(const [name,url] of Object.entries({rifle,arms,reload,crack,ordnance,valley,forest,siesta,foot,radio})){
+    for(const [name,url] of Object.entries({rifle,arms,reload,crack,ordnance,valley,forest,siesta,foot,radio,shouts})){
       const raw=atob(url.split(',')[1]),data=new Uint8Array(raw.length)
       for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i)
       decode(ctx,name,data.buffer).then(buffer=>{
+        if(name==='shouts'){this.shoutBank=buffer;this.shouts=shoutCues;return}
         this.buffers[name]=buffer
         if(name==='forest'||name==='siesta')this.ambience(this.arid,this.shelter)
       }).catch(()=>{})
     }
   }
   scene(sim,intel){
+    if(this.mission!==sim){
+      this.mission=sim
+      this.listenerRoom=null
+      this.battle.reset()
+    }
     const current=sim?.map.version>=4?sim:null
     if(current!==this.field||current?.night!==this.fieldNight){
       this.fieldAudio?.stop()
@@ -113,7 +130,7 @@ export class Sound {
     if(!ctx)return
     const theater=this.field?.map.theater
     if(theater?.ambience&&!this.fieldAudio&&this.audible)
-      this.fieldAudio=new FieldAudio(ctx,this.bus,this.field.map,this.field.night)
+      this.fieldAudio=new FieldAudio(ctx,this.worldBus,this.field.map,this.field.night)
     if(!buffer){
       this.air?.input.gain.setTargetAtTime(0,ctx.currentTime,.085)
       this.shelter=null
@@ -125,7 +142,7 @@ export class Sound {
         this.air.input.gain.setTargetAtTime(0,now,.085)
         this.loop.stop(now+.58)
       }
-      const source=this.loop=ctx.createBufferSource(),air=this.air=channel(ctx,this.bus,true,false)
+      const source=this.loop=ctx.createBufferSource(),air=this.air=channel(ctx,this.worldBus,true,false)
       source.buffer=buffer;source.loop=true
       air.input.gain.value=0;air.frequency.value=19000
       source.connect(air.input)
@@ -147,7 +164,9 @@ export class Sound {
     const now=this.ctx.currentTime
     this.master.gain.setTargetAtTime(level,now,.015)
     this.effects.gain.setTargetAtTime(clamp(s.weaponVolume/100,0,1),now,.015)
-    if(!level||!s.weaponVolume)this.stopWeapons()
+    this.ringing.gain.setTargetAtTime(clamp(s.weaponVolume/100,0,1),now,.015)
+    if(!level||!s.weaponVolume)this.stopWeapons(!!level)
+    else if(s.blastHearing===false)this.battle.hearing.reset()
   }
   get audible(){
     const s=this.app.settings
@@ -160,26 +179,40 @@ export class Sound {
     v.source.stop(now+.015)
     this.voices.delete(v)
   }
-  stopWeapons(){
-    for(const v of this.voices)this.stopVoice(v)
+  stopWeapons(keepLines=false){
+    this.battle.reset()
+    for(const v of this.voices)if(!keepLines||!v.line)this.stopVoice(v)
+  }
+  sample(id,makeBuffer,gain,options={}){
+    if(!this.weaponsAudible||!(gain>=.004))return
+    if(!this.samples.has(id))this.samples.set(id,makeBuffer(this.ctx))
+    const buf=this.samples.get(id)
+    return this.play(buf,gain,options.rate??1,options.pan??0,0,buf.duration,false,options)
+  }
+  line(offset,duration,gain,options){
+    const s=this.app.settings
+    if(!s.voice||!this.audible||!s.radioVolume)return
+    return this.play(options.shout?this.shoutBank:'radio',gain*clamp(s.radioVolume/100,0,1),
+      options.rate??1,options.pan??0,offset,duration,false,{...options,line:true})
+  }
+  reserve(gain,priority){
+    if(this.voices.size<budgets.voices)return true
+    const now=this.ctx.currentTime
+    let quiet,score=priority+gain
+    for(const v of this.voices){
+      const value=v.priority+v.level*Math.min(1,Math.max(0,v.end-now)/.25)
+      if(value<score){quiet=v;score=value}
+    }
+    if(!quiet)return false
+    this.stopVoice(quiet)
+    return true
   }
   // Each row is [bank, first offset ms, take length ms, take count, gap ms].
   // Pick without immediate repeats. Never draw from the simulation's RNG.
   cue(name,gain,options={}){
-    const {ctx}=this
     if(!this.weaponsAudible||gain<.004||!Object.hasOwn(clips,name))return
     const [bank,first,length,count,gap]=clips[name]
     if(!this.buffers[bank])return
-    const now=ctx.currentTime,priority=options.priority??1
-    if(this.voices.size>=48){
-      let quiet,score=priority+gain
-      for(const v of this.voices){
-        const value=v.priority+v.level*Math.min(1,Math.max(0,v.end-now)/.25)
-        if(value<score){quiet=v;score=value}
-      }
-      if(!quiet)return
-      this.stopVoice(quiet)
-    }
     const last=this.last[name]
     const i=last==null?Math.floor(Math.random()*count):(last+1+Math.floor(Math.random()*(count-1)))%count
     this.last[name]=i
@@ -187,28 +220,34 @@ export class Sound {
     return this.play(bank,gain,options.rate??1,options.pan??0,offset,length/1000,false,options)
   }
   play(name,gain,rate=1,pan=0,offset=0,duration=null,loop=false,options=null){
-    const ctx=this.ctx,buf=this.buffers[name]
-    if(!buf||!ctx)return
+    const ctx=this.ctx,buf=typeof name==='string'?this.buffers[name]:name
+    if(!buf||!ctx||!Number.isFinite(gain)||!Number.isFinite(rate)||rate<=0||!Number.isFinite(pan))return
+    if(options&&!this.reserve(gain,options.priority??1))return
     const source=ctx.createBufferSource(),when=ctx.currentTime+(options?.delay||0)
-    const filtered=options?.cutoff&&options.cutoff<ctx.sampleRate*.45
-    const pool=options&&(filtered?this.filtered:this.direct)
-    const strip=pool?.pop()??channel(ctx,pool?this.effects:this.bus,filtered,options||pan)
+    const {at,cutoff=ctx.sampleRate/2,line}=options||{}
+    const filtered=!!at||cutoff<ctx.sampleRate*.45
+    const pool=options&&(line?(at?this.lines:this.net):filtered?this.filtered:this.direct)
+    const dest=line?(at?this.worldBus:this.bus):pool?this.effects:name==='foot'?this.worldBus:this.bus
+    const strip=pool?.pop()??channel(ctx,dest,filtered,options||pan)
     const {input,pan:balance,frequency}=strip
-    input.gain.value=gain
-    if(frequency)frequency.value=options.cutoff
+    const wall=roomFilter(this.app.sim?.world,this.listenerRoom,at)
+    input.gain.value=gain*(wall?.gain??1)
+    if(frequency)frequency.value=Math.min(cutoff,wall?.hz??ctx.sampleRate/2)
     if(balance)balance.value=clamp(pan,-1,1)
     source.buffer=buf;source.playbackRate.value=rate;source.loop=loop
     source.connect(input)
     if(options){
       const v={source,gain:input.gain,level:gain,priority:options.priority??1,end:when+duration/rate,
-        pan:balance,target:pan,at:options.at,width:options.width??1}
+        pan:balance,target:pan,line,at,cutoff,frequency,width:options.width??1}
       this.voices.add(v)
       source.onended=()=>{
         source.disconnect()
         // Interrupted channels have a fade in progress. Discard those and
         // clear any position automation before reusing a finished channel.
-        if(this.voices.delete(v)&&pool.length<24){
+        if(this.voices.delete(v)&&pool.length<(line?1:budgets.channels)){
           balance?.cancelScheduledValues(0)
+          input.gain.cancelScheduledValues(0)
+          frequency?.cancelScheduledValues(0)
           pool.push(strip)
         }else strip.output.disconnect()
       }
@@ -218,7 +257,7 @@ export class Sound {
     return source
   }
   steel({delay,gain,cutoff,pan}){
-    if(!this.weaponsAudible||this.voices.size>=48)return
+    if(!this.weaponsAudible||this.voices.size>=budgets.voices)return
     // A hard strike excites several inharmonic bending modes. Render once,
     // then use the same delayed, filtered effects bus as distant gunfire.
     if(!this.buffers.plate){
@@ -253,11 +292,14 @@ export class Sound {
   }
   resetRadio(){
     this.releaseMic()
+    this.battleVoices.reset()
+    this.captionEnd=0
     this.radio=null
   }
   updateRadio(events,now=performance.now()/1000){
     const {sim,side,settings:s}=this.app
     for(const e of events)if(e.type==='order'||e.type==='ping')this.event(e)
+    if(sim?.status==='live'&&this.app.screen==='game')this.battle.events(events,sim,sim.players[side])
     const audible=this.audible&&s.radioVolume>0&&this.buffers.radio
     if(!sim||sim.status!=='live'||!s.voice||document.hidden||!audible&&!s.radioCaptions){
       if(this.radio)this.resetRadio()
@@ -273,10 +315,15 @@ export class Sound {
     if(current&&current.actor.hp<=0)this.releaseMic()
     if(this.caption&&now>=this.captionEnd)this.caption.hidden=true
     const call=this.radio.step(events,now,now>=this.voicing&&!this.speaker,s.radioBrief)
-    if(!call)return
+    if(!call){
+      for(const e of events)this.battleVoices.event(e,sim,sim.players[side])
+      this.battleVoices.frame(sim,sim.players[side])
+      return
+    }
     const {key,actor,kind}=call,bank=transmissions[actor.name]
     const cue=(call.hot&&bank?.[key+'Hot'])||bank?.[key]
     if(!cue)return
+    this.battleVoices.interrupt()
     const [offset,length,words]=cue,duration=length/1000
     this.voicing=now+duration+.19
     this.currentCall=call
@@ -301,11 +348,21 @@ export class Sound {
   }
   frame(p,dt){
     if(!this.audible)return
+    const sim=this.app.sim,room=sim?.world.roomAt(p.x,p.z)
+    const shelter=!room?0:room.k==='tent'?1:2
     if(this.arid||this.field){
-      const room=this.app.sim.world.roomAt(p.x,p.z)
-      const shelter=!room?0:room.k==='tent'?1:2
       this.ambience(this.arid,shelter)
       this.fieldAudio?.frame(p,shelter)
+    }
+    if(!this.app.waiting)this.battle.frame(sim,p,dt,shelter)
+    if(room!==this.listenerRoom){
+      this.listenerRoom=room
+      const now=this.ctx.currentTime
+      for(const v of this.voices)if(v.at){
+        const wall=roomFilter(sim.world,room,v.at)
+        v.gain.setTargetAtTime(v.level*(wall?.gain??1),now,.038)
+        v.frequency.setTargetAtTime(Math.min(v.cutoff,wall?.hz??this.ctx.sampleRate/2),now,.046)
+      }
     }
     // Delayed reports and long decays stay fixed in the world as you turn.
     for(const v of this.voices)if(v.at&&v.pan){

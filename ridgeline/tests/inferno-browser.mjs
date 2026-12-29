@@ -23,6 +23,13 @@ try{
     localStorage.setItem('ridgeline.squad',JSON.stringify(['engineer','rifleman','support','recon','engineer']))
     localStorage.setItem('ridgeline.options',JSON.stringify({backend:gpu?'gpu':'cpu',adaptive:false,quality:'native',fps:false}))
     if(!live)window.requestAnimationFrame=()=>0
+    // Inspect real Web Audio start calls without changing their routing.
+    window.sfx=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(this.buffer&&sfx.length<250)sfx.push([this.buffer.sampleRate,this.buffer.duration,this.loop])
+      return start.apply(this,args)
+    }
     window.labels=[]
     const draw=CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText=function(text,...args){
@@ -35,9 +42,15 @@ try{
     for(const [name,path] of [['ghost-studio','../../ghost-studio/index.html'],['ridgeline','../index.html']]){
       const wanted=hash(await readFile(file(path)))
       const url=base+name+'/?'+(name==='ridgeline'?'practice=kit&':'')+'rev='+wanted.slice(0,12)
+      // Headless Chromium may lack the host CA. Use the verified system
+      // connection and pass the actual published bytes into Chromium.
+      const served=await fetch(url,{cache:'no-store'})
+      assert.equal(served.status,200)
+      const html=Buffer.from(await served.arrayBuffer())
+      assert.equal(hash(html),wanted,name+' deployment')
+      await page.route(url,route=>route.fulfill({body:html,contentType:'text/html; charset=utf-8'}))
       const response=await page.goto(url)
       assert.equal(response.status(),200)
-      assert.equal(hash(await response.body()),wanted,name+' deployment')
       console.log(name,wanted)
       if(name==='ghost-studio')await page.waitForSelector('#app[data-screen="editor"]')
     }
@@ -53,6 +66,13 @@ try{
     await page.waitForTimeout(1100)
     await page.keyboard.up('Enter')
     await page.keyboard.up('w')
+    const audio=await page.evaluate(()=>({
+      machines:sfx.some(([rate,duration,loop])=>loop&&rate===16000),
+      ordnance:sfx.some(([rate,duration,loop])=>!loop&&rate===22050),
+      samples:sfx.length
+    }))
+    console.log('Live audio',audio)
+    assert(audio.machines&&audio.ordnance)
     await page.keyboard.press('p')
     await page.waitForSelector('#app[data-screen="pause"]')
     console.log('Live Motor Pool deployed, disabled a truck, fired, moved and paused')
@@ -84,6 +104,14 @@ try{
     assert(blast.disabled&&blast.particles>=20&&blast.ring>0&&blast.light>0)
     assert.equal(blast.software,!gpu)
     await snap('blast')
+    if(!gpu){
+      const sound=await page.evaluate(()=>({
+        loops:[...g.sound.battle.machines.voices.keys()],
+        samples:[...g.sound.samples.keys()]
+      }))
+      console.log('Motor Pool sounds',sound)
+      assert(sound.loops.length&&sound.samples.includes('audio.artillery'))
+    }
     await tick(9)
     await snap('plume')
     await page.evaluate(()=>{g.restart()})
