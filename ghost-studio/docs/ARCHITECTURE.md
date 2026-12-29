@@ -36,6 +36,12 @@ The renderer updates on camera or document changes. Moving the pointer normally 
 4. Building pads are applied last. The [foundation solver](../../ridgeline/src/foundations.js) shares terrace calculations between the placement preview and the full ground. A hover checks only participating pad vertices. Removing a building exposes the previous work. Smoothing samples the underlying surface, keeping temporary foundations out of the grade.
 5. Committing a stroke refreshes the chart and rechecks paths. Terrain settings and paint enter `Editor.refresh`, `Perspective.rebuild` and `View.load` invalidation. Entering 3D on a large map follows the end of a terrain stroke or frames the selected item. Picking a brush in 3D brings the map to the current focus.
 
+### Cliff and canyon walls
+
+`wallField` filters the signed cliff and canyon mask along both grid axes with a normalized binomial kernel. A steep transition converts coverage to height, leaving broad shelves and channel floors at full relief. Edge samples extend to the limit of the kernel. For a generated canyon, `baseHeight` varies the face width, ledge width and small-scale roughness around the same channel. The base cache includes the smoothing setting for canyons. Manual heights and building pads still take precedence.
+
+The chart uses centred differences for lighting and checks for actual contour crossings. `ground.js: exposedRock` interpolates the root mean square of adjacent grades before choosing how much stone to show. WebGL uses interpolated normals. Both software renderers cross two texture projections to avoid streaking on oblique faces. All paths use the same ground triangles for sight, impacts and movement.
+
 ### Large maps
 
 [Cartography](../../ridgeline/src/cartography.js) keeps a 960 px overview. At 512 m and up, the editor and tactical map reuse that relief during motion, then resample the visible square when settled. A chart viewport supplies the same transform for overlays and input. `World` sizes its spatial index to the map, labels connected regions by horizontal spans and allocates A* working arrays on demand.

@@ -45,27 +45,36 @@ function contours(terrain,S,viewport){
   const ctx=canvas.getContext('2d'),image=ctx.createImageData(N,N),arr=image.data
   const x0=viewport?N*viewport.vx/S-bound:-bound,z0=viewport?N*viewport.vz/S-bound:-bound
   const rand=rng(617),elevation=heightRows(N,1/S,x0,height)
-  // Take a longer baseline at overview scale. Sampling every bump on a
-  // kilometre-wide field obscures the ridgelines and the main drainage.
-  const stride=generated&&S<1?3:generated&&S<2?2:1
-  const previous=generated?new Float64Array(N*stride):null
+  // A single-pixel derivative magnifies triangle edges when zoomed in.
+  // Shade across a 3 m baseline instead. The contour elevations are still
+  // exact. Keep a rolling set of rows, sampling each height just once.
+  const radius=generated?Math.max(1,Math.round(S*1.5)):0
+  const rows=generated?Array.from({length:radius*2+1},()=>new Float64Array(N)):null
+  if(rows)for(let i=0;i<2*radius;i++)rows[i].set(elevation(z0+(i-radius)/S))
   const offset=generated?null:heightRows(N,1/S,-bound-.8,height)
   for(let y=0;y<N;y++){
-    const z=y/S+z0,heights=elevation(z),slopes=offset?.(z-.83)
+    const z=y/S+z0,slopes=offset?.(z-.83)
+    const north=rows&&rows[y%rows.length],south=rows&&rows[(y+2*radius)%rows.length]
+    if(south)south.set(elevation(z0+(y+radius)/S))
+    const heights=rows?rows[(y+radius)%rows.length]:elevation(z)
     for(let x=0;x<N;x++){
       const i=(y*N+x)*4,h=heights[x]
       if(generated){
         // Hillshade from both axes keeps every cliff orientation legible.
         // The normalized slope bounds the contrast even on near-vertical faces.
-        const k=x+y%stride*N
-        const dx=x>=stride?(h-heights[x-stride])*S/stride:0,dz=y>=stride?(h-previous[k])*S/stride:0
-        previous[k]=h
+        const left=Math.max(0,x-radius),right=Math.min(N-1,x+radius)
+        const dx=(heights[right]-heights[left])*S/(right-left),dz=(south[x]-north[x])*S/(2*radius)
         const grade=Math.sqrt(dx*dx+dz*dz),rock=clamp(grade-.6,0,1)
         const sun=(dx+dz)/Math.sqrt(1+grade*grade)
         // Skip contour strokes across flat pads. Keep only index lines on
         // steep faces where metre lines would run together at map scale.
-        const step=stride>1||grade>2?5:1,level=Math.round(h/step)*step
-        const line=grade>.005&&Math.abs(h-level)<Math.min(.25*step,.7*grade/S)?(stride>1?13:level%5?17:31):0
+        const step=S<2||grade>2?5:1,level=Math.round(h/step)*step
+        // A flat pad exactly on a contour should have no stray dashes
+        // where the shading samples first reach its shoulder.
+        const crosses=grade>.005&&Math.abs(h-level)<Math.min(.25*step,.7*grade/S)&&
+          Math.min(heights[left],heights[right],north[x],south[x])<level&&
+          Math.max(heights[left],heights[right],north[x],south[x])>level
+        const line=crosses?(S<2?13:level%5?17:31):0
         const value=61+rand()*7+clamp(h*1.2,-23,44)+sun*24+line
         arr[i]=value*(.81+.31*rock);arr[i+1]=value*(1.08-.08*rock)
         arr[i+2]=value*(.92-.1*rock);arr[i+3]=255

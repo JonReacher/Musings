@@ -895,9 +895,11 @@ export class Software {
           if(cliff){
             const m=this.mv.elements
             const up=((i-y*w+.5-this.cx)*m[4]+(this.cy-yCtr)*m[5])/this.f-m[6]
-            const bed=this.eyeY+d*up+.074*x-.045*t
-            const rock=(((bed*155)&511)<<9)+(((x+.63*t)*126)&511)
-            c=mix(c,this.surface?.[262144+rock]??0xff808790,cliff*2)
+            const bed=(this.eyeY+d*up+.074*x-.045*t)*155
+            const east=((bed&511)<<9)+((x*146)&511)
+            const north=(((bed+x*20.48)&511)<<9)+((t*133)&511)
+            const rock=this.surface?mix(this.surface[262144+east],this.surface[262144+north],128):0xff808790
+            c=mix(c,rock,cliff*2)
           }
           c=light(c,brightness*(this.ambient?.65+.35*(k>>16&255)/255:1))
           buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z

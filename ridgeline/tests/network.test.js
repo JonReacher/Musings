@@ -85,7 +85,7 @@ function sightLines(){
 test('co-op transfers a full-size painted and manually graded mission with room plans rebuilt locally',t=>{
   const cells=113**2
   const edits=Array.from({length:Math.ceil(cells/2)},(_,i)=>[i*2,-1234])
-  const raw={...emptyMap(),version:2,landform:{size:224,base:'canyon',seed:443,relief:100,edits},
+  const raw={...emptyMap(),version:2,landform:{size:224,base:'canyon',seed:443,relief:100,wallSmoothing:'strong',edits},
     terrainPaint:[[cells-2,1,'c']]}
   Object.assign(at(raw,'bravo'),pos(102,90))
   raw.items.push(item('casa',94,-72))
@@ -112,7 +112,7 @@ test('co-op transfers a full-size painted and manually graded mission with room 
 })
 
 test('both co-op commanders can deploy and mark the outer kilometre of a 2 km field',t=>{
-  const raw={...emptyMap(),version:2,landform:{size:2000,base:'flat',seed:123,relief:100},
+  const raw={...emptyMap(),version:2,landform:{size:2000,base:'flat',seed:123,relief:100,wallSmoothing:'off'},
     terrainPaint:[[1001**2-1,1,'c']]}
   Object.assign(at(raw,'bravo'),pos(998.25,-994.5))
   const [host,guest]=deploy(t,checkMission(raw))
@@ -131,6 +131,8 @@ test('both co-op commanders can deploy and mark the outer kilometre of a 2 km fi
 
 test('co-op reserves the larger manifest for terrain missions and rejects incompatible transfers',t=>{
   const host=create(t,'host','Birch'),guest=join(t,host)
+  const request=guest.partner.packets.find(p=>p.t==='ask')
+  assert.equal(request.landform,2)
   host.accept()
   const manifest={...host.partner.packets.find(p=>p.t==='manifest'),id:host.revision+1}
   guest.manifest({...manifest,parts:13})
@@ -141,12 +143,18 @@ test('co-op reserves the larger manifest for terrain missions and rejects incomp
   assert(guest.transit)
   guest.receiveMap({id:manifest.id,i:0,data:JSON.stringify(emptyMap())})
   assert.match(guest.lastError,/invalid mission/)
-  const oldHost=create(t,'host','Birch',{...emptyMap(),version:2})
-  const oldGuest=join(t,oldHost)
-  delete oldHost.pending.landform
-  oldHost.accept()
-  assert.match(oldGuest.lastError,/same version/)
-  assert(!oldGuest.map)
+  // Simulate guests from before terrain support and from the first
+  // terrain release, which advertised boolean true for one-cell walls.
+  for(const landform of [undefined,true]){
+    const h=create(t,'host','Birch',{...emptyMap(),version:2,landform:{size:160,base:'canyon',seed:443,relief:100}})
+    const previous=new EventEmitter(),packets=[]
+    Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
+    h.bind(previous)
+    previous.emit('data',JSON.stringify({...request,landform}))
+    assert.equal(h.pending,previous)
+    h.accept()
+    assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  }
   const hugeHost=create(t,'host','Birch',{...emptyMap(),version:2,padding:' '.repeat(165000)})
   join(t,hugeHost)
   hugeHost.accept()

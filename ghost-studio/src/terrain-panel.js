@@ -1,6 +1,6 @@
 import {maxRadius,registerBrush} from '../../ridgeline/src/editor.js'
 import {editableMap} from '../../ridgeline/src/editor-state.js'
-import {baseHeight,mapSizes,maxGrade,minGrade,terrainBases} from '../../ridgeline/src/landform.js'
+import {baseHeight,defaultWallSmoothing,mapSizes,maxGrade,minGrade,terrainBases,wallSmoothingLevels} from '../../ridgeline/src/landform.js'
 import {$,btn,ico,iconBtn,toast} from '../../ridgeline/src/ui.js'
 import {configureTerrain,terrainSettings} from './terrain.js'
 
@@ -14,6 +14,11 @@ registerBrush('smooth','s',manual,'Soften rough ground while keeping the general
 registerBrush('raise','+',manual,'Lift the ground once per stroke. The brush tapers towards the edge.')
 registerBrush('lower','-',manual,'Lower the ground once per stroke. The brush tapers towards the edge.')
 registerBrush('unpaint','.','#f1f6f4','Clear features and manual heights to reveal the base terrain. Objects stay in place.')
+
+function wallOptions(selected=defaultWallSmoothing){
+  return wallSmoothingLevels.map(k=>
+    `<option value="${k}" ${selected===k?'selected':''}>${k[0].toUpperCase()+k.slice(1)}</option>`).join('')
+}
 
 export function terrainButton(){
   return `<button class="ed-terrain" data-do="ed-terrain" title="Generate terrain or change map size">
@@ -43,6 +48,16 @@ export function terrainInspector(editor){
     row.querySelector('[data-do=ed-larger]').disabled=r>=max
     editor.draw()
   }
+  if(['cliff','canyon'].includes(editor.tool)){
+    const {wallSmoothing}=terrainSettings(editor.map)
+    slider.insertAdjacentHTML('afterend',`<label class="ed-step">Wall smoothing<select id="ed-wall-brush" aria-describedby="ed-wall-note">${wallOptions(wallSmoothing)}</select></label>
+      <small id="ed-wall-note" class="muted">Applies to all cliffs and canyons.</small>`)
+    $('#ed-wall-brush').onchange=e=>{
+      const level=e.target.value
+      if(!editor.change(m=>configureTerrain(m,{...terrainSettings(m),wallSmoothing:level})))
+        e.target.value=wallSmoothing??defaultWallSmoothing
+    }
+  }
   if(['raise','lower'].includes(editor.tool)){
     slider.insertAdjacentHTML('afterend',`<label class="ed-step">Metres per stroke<select id="ed-step">
       ${[.25,.5,1,2,5].map(n=>`<option value="${n}" ${n===(editor.gradeStep??1)?'selected':''}>${n} m</option>`).join('')}
@@ -53,8 +68,8 @@ export function terrainInspector(editor){
 
 // A small oblique view of the centre samples only the base recipe. It can
 // update while dragging relief without rebuilding a full scene or a 2 km grid.
-function preview({size,base,seed,relief}){
-  const span=Math.min(size,160),n=span/2,recipe={base,seed}
+function preview({size,base,seed,relief,wallSmoothing}){
+  const span=Math.min(size,160),n=span/2,recipe={base,seed,wallSmoothing}
   const canvas=$('#ed-sample'),c=canvas.getContext('2d')
   c.clearRect(0,0,canvas.width,canvas.height)
   const grid=[]
@@ -79,20 +94,21 @@ function preview({size,base,seed,relief}){
     c.beginPath()
     point(i,j,a);point(i+1,j,b);point(i+1,j+1,e);point(i,j+1,d)
     c.closePath()
-    c.fillStyle=c.strokeStyle=`hsl(${dx*dx+dz*dz>2?'30 27%':'157 24%'} ${light}%)`
+    const rock=Math.min(1,Math.max(0,(Math.hypot(dx,dz)-.65)/1.25))
+    c.fillStyle=c.strokeStyle=`rgb(${light*(1.94+1.3*rock)} ${light*(3.16-.61*rock)} ${light*(2.7-.84*rock)})`
     c.fill();c.stroke()
   }
   $('#ed-heights').textContent=Math.round(min)+' to '+Math.round(max)+' m'
   $('#ed-sample-area').textContent=span<size?'Central '+span+' m':'Full map'
 }
 function settings(){
-  return {size:Number($('#ed-size').value),base:$('#ed-base').value,
+  return {size:Number($('#ed-size').value),base:$('#ed-base').value,wallSmoothing:$('#ed-wall-smoothing').value,
     seed:$('#ed-terrain-seed').valueAsNumber,relief:$('#ed-relief').valueAsNumber}
 }
 
 export function terrainDialog(editor){
   if(editor.draft){toast('Finish the trail or patrol before changing the terrain.');return}
-  const {size,base,seed,relief}=terrainSettings(editor.map)
+  const {size,base,seed,relief,wallSmoothing}=terrainSettings(editor.map)
   const painted=editor.map.terrainPaint||editor.map.landform?.edits
   editor.dialog('Generate terrain',`
     <div class="ed-generator">
@@ -109,6 +125,7 @@ export function terrainDialog(editor){
         <label class="field"><span class="row between">Relief <output for="ed-relief" id="ed-strength"></output></span>
           <input id="ed-relief" type="range" min="50" max="150" step="1" value="${relief}">
         </label>
+        <label class="field">Cliff &amp; canyon smoothing<select id="ed-wall-smoothing">${wallOptions(wallSmoothing)}</select></label>
       </div>
       <div class="ed-sample-box">
         <div class="cap row between">Base preview <span id="ed-sample-area"></span></div>

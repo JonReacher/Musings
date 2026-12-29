@@ -9,7 +9,7 @@
 ## Milestone 2 — Assisted terrain generation · Complete
 
 - Eight square dimensions from 128 m through 2 km. The default remains 160 m. Resizing checks existing content and preserves world positions.
-- Alpine, flat, rolling, highland and canyon bases with deterministic controls. Added cliff, canyon and basin features, site flattening, smoothing, raising, lowering and reversible erasure.
+- Alpine, flat, rolling, highland and canyon bases with deterministic controls. Added cliff, canyon and basin features, adjustable wall smoothing, site flattening, local smoothing, raising, lowering and reversible erasure.
 - Version 2 terrain travels with the rescue mission. Both views and Commander use the same generated surface. Existing version 1 heights and files are preserved. [Rimrock Pass](../examples/rimrock-pass.json) demonstrates the 2 km workflow.
 
 ## Milestone 3 — Environmental population · Next

@@ -1,11 +1,11 @@
 import {alpine,clamp,fieldTypes,mapBound,size} from '../../ridgeline/src/world.js'
 import {editorFields,terrainBrush} from '../../ridgeline/src/editor-state.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
-import {cleanLandform,encodePaint,maxGrade,minGrade,paintString} from '../../ridgeline/src/landform.js'
+import {cleanLandform,defaultWallSmoothing,encodePaint,maxGrade,minGrade,paintString} from '../../ridgeline/src/landform.js'
 
 export function terrainSettings(map){
-  const {base='alpine',size=160,seed=map.seed,relief=100}=map.version===2?map.landform:{}
-  return {size,base,seed,relief}
+  const {base='alpine',size=160,seed=map.seed,relief=100,wallSmoothing}=map.version===2?map.landform:{}
+  return wallSmoothing?{size,base,seed,relief,wallSmoothing}:{size,base,seed,relief}
 }
 
 function upgrade(draft){
@@ -55,7 +55,7 @@ function checkShrink(map,bound){
 }
 
 export function configureTerrain(draft,settings,clear=false){
-  const {size,base,seed,relief}=cleanLandform(settings)
+  const {size,base,seed,relief,wallSmoothing}=cleanLandform(settings)
   const from=mapBound(draft),to=size/2
   if(to<from)checkShrink(draft,to)
   let paint,grades
@@ -72,6 +72,8 @@ export function configureTerrain(draft,settings,clear=false){
   }
   upgrade(draft)
   Object.assign(draft.landform,{size,base,seed,relief})
+  if(wallSmoothing===defaultWallSmoothing)delete draft.landform.wallSmoothing
+  else if(wallSmoothing)draft.landform.wallSmoothing=wallSmoothing
   if(clear){delete draft.terrainPaint;delete draft.landform.edits}
   if(paint)encodePaint(draft,paint)
   if(grades)setGrades(draft.landform,grades)

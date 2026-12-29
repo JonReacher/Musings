@@ -20,14 +20,16 @@ test('hillside light is stable across missions with a floor in deep shade',()=>{
   assert(light.some(t=>t===1))
 })
 
-test('exposed rock follows the mesh diagonal at the outer edge of every supported field',()=>{
+test('rock coverage blends continuously at the outer edge while the mesh keeps its exact diagonal',()=>{
   for(const size of mapSizes){
     const b=size/2,cells=(b+1)**2
     const terrain=generatedTerrain({size,base:'flat',seed:443,relief:100},[[cells-1,1,'c']])
     const rock=exposedRock(terrain)
-    assert.equal(rock(b-1.5,b-1.5),0)
-    assert.equal(rock(b-.5,b-.5),1)
-    assert.equal(rock(b-1.5,b-1.5,2),1,'a wide texel crossing a cliff must include the steep triangle')
+    assert.equal(rock(b-2,b-2),0)
+    assert.ok(rock(b,b)>.8)
+    assert.ok(rock(b-.5,b-.5)>rock(b-1.5,b-1.5))
+    const near=rock(b-1+.001,b-1),far=rock(b-1-.001,b-1)
+    assert.ok(near>0&&near<1&&Math.abs(near-far)<.005,'no rock seam across the triangle diagonal')
     const mesh=makeTerrain({},null,terrain)
     const ray=new T.Raycaster(new T.Vector3(0,100,0),new T.Vector3(0,-1,0))
     for(const [x,z] of [[b,b],[b-.5,b-.5],[b-1.5,b-1.5],[b+24,b+24]]){

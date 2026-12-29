@@ -20,6 +20,10 @@ import {Relay,hasRelay} from './relay.js'
 // The optional hosted relay implements the same ordered message interface.
 // Both peers must agree on the weather, sight inputs and recoil prediction.
 const VERSION=10
+// The first terrain build sent boolean true. Its one-cell rock faces have
+// different collision, so negotiate the sampler without excluding older
+// clients from original missions or Siesta.
+const TERRAIN_REVISION=2
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -695,7 +699,7 @@ export class Online {
         this.partner=channel
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
-        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:true})
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION})
       }
     }
     channel.on('data',raw=>{
@@ -750,7 +754,7 @@ export class Online {
       if(this.partner||this.pending||this.connected){this.decline(channel,'full');return}
       if(p.v!==VERSION||typeof p.ticket!=='string'||!/^\d{4}$/.test(p.ticket)){this.decline(channel,'version');return}
       clearTimeout(this.timeout)
-      channel.landform=p.landform===true
+      channel.landform=p.landform===TERRAIN_REVISION
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)

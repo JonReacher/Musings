@@ -261,6 +261,32 @@ def exercise(browser):
     click('ed-undo')
     assert draft() == canyon
 
+    # The brush and generator control the same map-wide setting. Changing
+    # the profile reshapes existing walls without rewriting their paint.
+    tool('canyon')
+    selector = tab.locator('#ed-wall-brush')
+    assert selector.input_value() == 'natural'
+    natural = elevation(48, 8)
+    selector.select_option('off')
+    sharp = draft()
+    assert sharp['landform']['wallSmoothing'] == 'off'
+    assert sharp['terrainPaint'] == canyon['terrainPaint']
+    assert elevation(48, 8) < natural - 2
+    click('ed-terrain')
+    profile = tab.locator('#ed-wall-smoothing')
+    assert profile.input_value() == 'off'
+    profile.select_option('strong')
+    click('ed-generate')
+    tool('cliff')
+    assert selector.input_value() == 'strong'
+    assert draft()['terrainPaint'] == canyon['terrainPaint']
+    click('ed-undo')
+    assert draft() == sharp
+    click('ed-undo')
+    assert draft() == canyon
+    tool('canyon')
+    assert selector.input_value() == 'natural' and elevation(48, 8) == natural
+
     # Soften a cliff lip, then grade a site along it. Check the rest of the
     # cliff remains intact and each stroke takes one undo step.
     def spread():
@@ -337,6 +363,8 @@ def exercise(browser):
     assert draft()['items'][-1]['x'] == 890
     stroke('cliff', (888, 836), (908, 836))
     stroke('canyon', (952, 836), (972, 836))
+    tab.locator('#ed-wall-brush').select_option('strong')
+    assert draft()['landform']['wallSmoothing'] == 'strong'
     stroke('hill', (930, 860))
     assert paint(898, 836) == 'c' and paint(962, 836) == 'y' and paint(930, 860) == 'h'
     stroke('raise', (896, 880))

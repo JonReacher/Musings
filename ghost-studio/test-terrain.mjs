@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {MapEdits,editorJSON,importMap,move,place} from '../ridgeline/src/editor-state.js'
-import {mapSizes,paintString,terrainBases} from '../ridgeline/src/landform.js'
+import {mapSizes,paintString,terrainBases,wallSmoothingLevels} from '../ridgeline/src/landform.js'
 import {checkMission,cleanMap,emptyMap,height,item,pos,World} from '../ridgeline/src/world.js'
 import {EXFIL,Mission} from '../ridgeline/src/sim.js'
 import {configureTerrain,sculptBrush,terrainSettings} from './src/terrain.js'
@@ -53,6 +53,8 @@ test('only validated versioned recipes, masks and manual runs can become live te
   for(const terrainPaint of ['h'.repeat(6561),[],{},[[]],[[0,1,'x']],[[0,1,'.']],[[0,1,'h','v']],
     [[0,1,'r'],[0,2,'c']],[[2,1,'r'],[1,1,'b']],[[6560,2,'y']],[[0,-1,'b']],[[.5,2,'h']],[[1,1.5,'h']]])
     assert.throws(()=>cleanMap({...raw,terrainPaint}),/terrain paint/)
+  for(const wallSmoothing of [null,0,{},[],false,'__proto__','high','Natural'])
+    assert.throws(()=>cleanMap({...raw,landform:{...raw.landform,wallSmoothing}}),/wall smoothing/)
   for(const edits of [null,1,{},[],[[]],[[0]],[[0,null]],[[0,'0']],[[0,1.1]],[[0,7001]],[[0,-5001]],
     [[1,0],[2,0]],[[0,100,0],[1,25]],[[0,1],[0,1]],[[1.5,0]],[[6560,0,0]],[[6561,0]],[[-1,0]]])
     assert.throws(()=>cleanMap({...raw,landform:{...raw.landform,edits}}),/manual terrain/)
@@ -126,10 +128,17 @@ test('Rimrock Pass keeps a steep canyon beside a level camp and hill town',()=>{
     }
     assert.ok(Math.max(...before)-Math.min(...before)>rise,site)
   }
-  // The wall above the approach still rises over 15 m in a single 2 m cell.
+  // The rise above the approach spans three cells, retaining a steep face
+  // but avoiding a fifteen-metre step between neighbouring vertices.
   const {height}=map.terrain
-  assert.ok(height(8,50)-height(6,50)>15)
-  for(const x of [6,8])close(height(x,50),uneven.height(x,50))
+  assert.ok(height(10,50)-height(4,50)>17)
+  for(const x of [4,6,8]){
+    const rise=height(x+2,50)-height(x,50)
+    assert.ok(rise>3&&rise<10)
+    close(height(x,50),uneven.height(x,50))
+  }
+  const original=cleanMap({...raw,landform:{...landform,wallSmoothing:'off'}}).terrain
+  assert.ok(original.height(8,50)-original.height(6,50)>15)
 })
 
 test('features replace one another, smooth eases a rock face and unpaint removes both layers',()=>{
@@ -142,17 +151,87 @@ test('features replace one another, smooth eases a rock face and unpaint removes
   for(const code of ['c','y']){
     paint(state,code)
     const wall=span()
-    assert.ok(wall>10)
+    assert.ok(wall>4&&wall<8)
+    assert.ok(Math.abs(state.map.terrain.height(6,0)-state.map.terrain.height(12,0))>12)
     const center=state.map.terrain.height(0,0)
     assert.ok(code==='c'?center>10:center< -10)
     paint(state,'s',8,pos(8,0))
-    assert.ok(span()>0&&span()<wall*.5)
+    assert.ok(span()>0&&span()<wall*.7)
     assert.equal(state.map.terrain.height(0,0),center)
     paint(state,'.',18)
     assert.equal(state.map.landform.edits,undefined)
     assert.equal(state.map.terrainPaint,undefined)
     assert.equal(state.map.terrain.height(8,0),0)
   }
+})
+
+test('slanted cliff and canyon contours lose the stair steps while keeping the full drop',()=>{
+  // Locate the 8 m contour along both orientations of the mesh diagonal.
+  // A straight line has zero second difference. A raw mask jumps by 2 m
+  // every time the edge crosses a row.
+  function roughness(ground,sign,slope){
+    let change=0,last,delta
+    for(let x=-40;x<=40;x+=2){
+      let lo=x*slope,hi=lo+28
+      assert.ok(sign*ground(x,lo)>14)
+      assert.ok(sign*ground(x,hi)<1)
+      for(let i=0;i<16;i++){
+        const z=(lo+hi)/2
+        if(sign*ground(x,z)>8)lo=z
+        else hi=z
+      }
+      if(delta!=null)change+=Math.abs(lo-last-delta)
+      if(last!=null)delta=lo-last
+      last=lo
+    }
+    return change/39
+  }
+  for(const [code,sign] of [['c',1],['y',-1]])for(const slope of [-.83,-.4,-.25,.25,.4,.83]){
+    const state=new MapEdits(mission())
+    paint(state,code,12,pos(-62,-62*slope),pos(62,62*slope))
+    const original=editorJSON(state.map),steps={}
+    for(const wallSmoothing of wallSmoothingLevels){
+      state.change(m=>configureTerrain(m,{...recipe(),wallSmoothing}))
+      const h=state.map.terrain.height
+      steps[wallSmoothing]=roughness(h,sign,slope)
+      const ground=checkMission(readMission(exportMission(state.map))).terrain
+      for(const z of [0,9,12.25,16,22])assert.equal(ground.height(.7,z),h(.7,z))
+      if(wallSmoothing==='natural')assert.equal(editorJSON(state.map),original)
+    }
+    assert.ok(steps.natural<.22&&steps.natural<steps.off*.35,JSON.stringify(steps))
+    assert.ok(steps.light<steps.off&&steps.strong<steps.light)
+  }
+})
+
+test('wall smoothing is reversible, retains manual grades and avoids changing other features',()=>{
+  const state=new MapEdits(mission('canyon'))
+  paint(state,'c',12,pos(-48,-48),pos(-48,48))
+  paint(state,'f',12,pos(-36,0))
+  paint(state,'h',8,pos(46,-32))
+  const initial=editorJSON(state.map),{height}=state.map.terrain
+  const before=state.map.landform.edits
+  const rises=[]
+  for(const wallSmoothing of wallSmoothingLevels){
+    const changed=state.change(m=>configureTerrain(m,{...terrainSettings(m),wallSmoothing}))
+    const next=state.map.terrain.height
+    assert.deepEqual(state.map.landform.edits,before)
+    for(const [x,z] of [[-36,0],[-34,2],[46,-32],[0,50]])assert.equal(next(x,z),height(x,z))
+    rises.push(next(8,50)-next(6,50))
+    const saved=editorJSON(state.map)
+    if(wallSmoothing==='natural'){
+      assert.equal(changed,false)
+      assert.equal(saved,initial)
+      continue
+    }
+    assert.equal(changed,true)
+    state.undo()
+    assert.equal(editorJSON(state.map),initial)
+    state.redo()
+    assert.equal(editorJSON(state.map),saved)
+    state.undo()
+  }
+  assert.ok(rises[0]>15&&rises[3]>5)
+  for(let i=1;i<rises.length;i++)assert.ok(rises[i]<rises[i-1])
 })
 
 test('one pass per drag even when it stops, doubles back or crosses an old grade',()=>{

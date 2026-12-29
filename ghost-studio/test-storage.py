@@ -63,6 +63,18 @@ def exercise(browser):
     click('open-copy')
     assert json.loads(read())['items'][0]['x'] == 1.23
 
+    # A version 1 author's field blocks conversion. The wall setting must
+    # keep showing the active value when the document rejects an edit.
+    legacy = dict(json.loads(read()), name='Legacy', landform={'notes':'keep'})
+    upload(json.dumps(legacy))
+    tab.wait_for_function("document.querySelector('#ed-name').value==='Legacy'")
+    find('[data-filter=Paint]').click()
+    find('[data-kind=cliff]').click()
+    find('#ed-wall-brush').select_option('strong')
+    assert 'landform' in find('#notice').text_content()
+    assert find('#ed-wall-brush').input_value() == 'natural'
+    assert json.loads(read()) == legacy
+
     # A legal compact JSON file can exceed Commander's import limit with
     # indentation. Keep all the data and ensure a reimportable download.
     raw.update(name='Big', metadata={'note':'é'*250000})

@@ -529,7 +529,11 @@ export class Editor{
         }
         d.pending.length=0
       }
-      c.save();c.globalAlpha=.53;c.imageSmoothingEnabled=false
+      // Blend the brush preview on smoothed walls. Turning smoothing off
+      // reveals the exact two-metre marks for cell-by-cell corrections.
+      c.save();c.globalAlpha=.53
+      c.imageSmoothingEnabled=this.map.landform?.wallSmoothing!=='off'&&
+        (k==='cliff'||k==='canyon'||this.map.version===2&&this.map.terrainPaint?.some(run=>run[2]==='c'||run[2]==='y'))
       c.drawImage(page,-S,-S,2*S*page.width,2*S*page.height)
       c.restore()
       if(cursor)circle(cursor,radius(this.scale)*S,colors[features[k]])

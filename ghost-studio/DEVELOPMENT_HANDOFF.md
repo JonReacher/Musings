@@ -29,12 +29,18 @@ Choose **Paint** and click or drag on the overhead map. Set the radius with the 
 | Red | Ridge | Higher, steeper crest |
 | Blue | Valley | Broad low ground |
 | Indigo | Basin | Deeper depression |
-| Orange | Cliff | Raised shelf with an abrupt rock face |
+| Orange | Cliff | Raised shelf with a steep rock face |
 | Purple | Canyon | Channel with steep sides along the drag |
 | Teal | Flat, Smooth, Raise, Lower | Local adjustments over the generated surface |
 | White | Unpaint | Clears features and manual adjustments, keeping objects |
 
 A new feature replaces earlier paint and manual adjustments under the brush. A cliff blocks sight and fire. Commander still lets squads walk up steep slopes. The 2 m height grid supports one elevation at each point, so it cannot form overhangs or caves.
+
+### Smooth cliff and canyon walls
+
+Choose **Paint → Cliff** or **Canyon**, then set **Wall smoothing**. The change applies to painted walls and the generated canyon across the whole map. You can also set it in **Terrain**. Press **3** to check the rim from the side. Use **Ctrl+Z** to undo the change.
+
+**Natural** rounds the stair steps on diagonal strokes. It also takes effect when you open an existing terrain map, without repainting. **Light** keeps a sharper lip, **Strong** rounds it further and **Off** restores the original wall heights. The setting preserves your paint, manual heights and level sites. Use the **Smooth** brush to soften just one area. Reload the matching Commander build before playing a saved map.
 
 ### Make a camp or town site
 

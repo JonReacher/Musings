@@ -36,7 +36,8 @@ Version 2 requires the same rescue records, with numeric `version` set to `2` an
 | `landform.base` | One of `alpine`, `flat`, `rolling`, `highlands` and `canyon`. |
 | `landform.seed` | Integer from 0 through 4294967295. Controls generated rolling hills, highlands, canyons and painted rock variation. The top-level scenery seed is separate. |
 | `landform.relief` | Integer percentage from 50 through 150. Applied to base and feature offsets before manual edits. |
-| Optional `terrainPaint` | Sorted, non-overlapping runs `[start, length, code]`, with positive integer length. Unmarked cells are implicit. Codes `h r v` retain the original lifts. `b` forms a −10 m basin. `c` and `y` add a +3 or −3 m shoulder and a sharp, seeded step of about 13 m upwards or downwards. |
+| Optional `landform.wallSmoothing` | One of `off`, `light`, `natural` or `strong`. Omission selects `natural` on new and existing maps. Applies to painted cliffs and canyons and the generated canyon banks. Use `off` to reproduce the original wall heights. |
+| Optional `terrainPaint` | Sorted, non-overlapping runs `[start, length, code]`, with positive integer length. Unmarked cells are implicit. Codes `h r v` retain the original lifts. `b` forms a −10 m basin. `c` and `y` form a +3 or −3 m shoulder and a seeded rock face of about 13 m upwards or downwards. The smoothing setting controls the transition across the edge. |
 | Optional `landform.edits` | Sorted runs `[start, cm, cm, …]` of absolute integer heights from −5000 to 7000 cm. Each run holds at least one height. Coalesce contiguous edits. Omit empty layers. |
 
 Both layers use the same zero-based vertex index. Each row contains `bound + 1` vertices at 2 m spacing. Start in the northwest and increase X before Z. A vertex has index `(z + bound) / 2 * (bound + 1) + (x + bound) / 2`. The 2 km field has 1,002,001 vertices. Bounds, types, lengths and overlaps are validated before expanding runs. Height grids, camera state and generated rooms stay out of JSON.
@@ -74,7 +75,7 @@ Version 1 missions remain in their original format when editing ordinary objects
 
 `siesta.js: siestaMap()` builds a trusted 672 m square `Scenario` with graded foundations in `prepareTerrain()` and three objectives in `intel.js`. Only trusted code can provide a Scenario. Neither rescue format grants those privileges.
 
-`network.js` advertises terrain support in the guest handshake. `Online.receiveMap()` rebuilds Siesta by versioned key and validates ordinary maps. Version 1 and Siesta retain 12 chunks of 5,500 UTF-16 code units each. Version 2 permits up to 30 chunks (165,000 units) when the partner supports terrain. The receiver requires a matching manifest and mission version. This limit applies to compact gameplay JSON, excluding the editor’s extra fields. Studio warns when the working map exceeds the co-op allowance or the separate 512 KiB UTF-8 file limit.
+`network.js` sends numeric `landform: 2` in the guest handshake. Hosts require the matching terrain revision for version 2 maps because earlier builds would reconstruct different walls. `Online.receiveMap()` rebuilds Siesta by versioned key and validates ordinary maps. Version 1 and Siesta retain 12 chunks of 5,500 UTF-16 code units each. Version 2 permits up to 30 chunks (165,000 units) when the partner supports terrain. The receiver requires a matching manifest and mission version. This limit applies to compact gameplay JSON, excluding the editor’s extra fields. Studio warns when the working map exceeds the co-op allowance or the separate 512 KiB UTF-8 file limit.
 
 ## Optional resources for later milestones
 

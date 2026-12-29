@@ -47,32 +47,32 @@ export function bakeRoads(pixels,w,span,roads){
   }
 }
 
-// Use the actual slopes of both mesh triangles. Smoothed vertex normals
-// alone miss narrow breaks at the rim of a canyon. The 2 m grid starts on
-// an even world coordinate, including the 18 m margin around the field.
+// Blend the grade before selecting rock. A hard material threshold per
+// triangle traces the mesh diagonal even on a smoothly sculpted bank.
+// Take the RMS of the opposing slopes so a crest with equal heights
+// either side still shows stone. Centred differences would cancel there.
 export function exposedRock(terrain){
-  const n=terrain.span/2,rock=new Float32Array(n*n*2),h=terrain.height
-  for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++){
-    const x=i*2-n,z=j*2-n,b=h(x+2,z),c=h(x,z+2)
-    for(const y of [h(x,z),h(x+2,z+2)]){
-      const grade2=((y-b)**2+(y-c)**2)/4
-      rock[k++]=Math.min(1,Math.max(0,(grade2-1)/2))
+  const n=terrain.span/2,side=n+1
+  const slope=new Float32Array(side*side)
+  // Sample each vertex only once, even on the full kilometre grid.
+  const row=heightRows(side+2,2,-n-2,terrain.height)
+  let north=row(-n-2).slice(),middle=row(-n).slice(),south=new Float64Array(side+2)
+  for(let j=0,k=0;j<=n;j++){
+    south.set(row(2*j-n+2))
+    for(let i=1;i<=side;i++){
+      const y=middle[i]
+      slope[k++]=Math.sqrt(((y-middle[i-1])**2+(y-middle[i+1])**2+
+        (y-north[i])**2+(y-south[i])**2)/8)
     }
+    const spare=north
+    north=middle;middle=south;south=spare
   }
-  return (x,z,width=0)=>{
-    // A 2 km light-map texel is almost as wide as a mesh cell. Its centre
-    // can miss a steep triangle, leaving green stripes up the cliff on CPU.
-    // Include each triangle intersected by this square in lattice space.
-    const u=(x+n)/2,v=(z+n)/2,r=width/4
-    const left=Math.max(0,Math.floor(u-r)),top=Math.max(0,Math.floor(v-r))
-    const right=Math.min(n-1,Math.floor(u+r)),bottom=Math.min(n-1,Math.floor(v+r))
-    let value=0
-    for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
-      const k=2*(i+j*n),s=u-i+v-j
-      if(s-2*r<=1)value=Math.max(value,rock[k])
-      if(s+2*r>1)value=Math.max(value,rock[k+1])
-    }
-    return value
+  return (x,z)=>{
+    const u=(x+n)/2,v=(z+n)/2,i=Math.min(n-1,Math.floor(u)),j=Math.min(n-1,Math.floor(v))
+    const a=u-i,b=v-j,k=i+j*side
+    const top=slope[k]*(1-a)+slope[k+1]*a,bottom=slope[k+side]*(1-a)+slope[k+side+1]*a
+    const t=Math.max(0,Math.min(1,(top*(1-b)+bottom*b-.65)/1.25))
+    return t*t*(3-2*t)
   }
 }
 
@@ -176,7 +176,7 @@ export function groundMask(map,poles=[]){
       const near=slope[k]*(1-u)+slope[k+1]*u,far=slope[k+side]*(1-u)+slope[k+side+1]*u
       pixels[i+1]=Math.max(39,sun[i]*.84*(near+(far-near)*v)+contact[i]*.16)
       pixels[i+2]=contact[i]
-      pixels[i+3]=rock?255-127*rock((x+.5)/scale-span/2,(y+.5)/scale-span/2,1/scale):255
+      pixels[i+3]=rock?255-127*rock((x+.5)/scale-span/2,(y+.5)/scale-span/2):255
     }
     samples=pixels
     ctx.putImageData(combined,0,0)
@@ -256,7 +256,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
       vec3 cliff(vec3 color,float alpha){
         #ifdef GENERATED_TERRAIN
         vec3 p=wp*.36,dx=dFdx(p),dy=dFdy(p);
-        vec3 face=abs(normalize(cross(dx,dy)));
+        vec3 face=abs(normalize(normalW));
         float exposure=max(1.-smoothstep(.49,.71,face.y),sat((1.-alpha)*1.85));
         if(exposure>.001){
           vec3 a=textureGrad(uPhoto,vec3(p.xy,1.),dx.xy,dy.xy).rgb;

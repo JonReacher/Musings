@@ -570,10 +570,16 @@ let eyeY:f32=0,upX:f32=0,upY:f32=0,upOrigin:f32=0
     if(v128.any_true(rock)){
       const h=f32x4.add(span4(rayY(i,y),upX),f32x4.mul(float4(eyeY),q))
       const bed=f32x4.add(h,f32x4.sub(f32x4.mul(u,float4(.074)),f32x4.mul(v,float4(.045))))
-      const a=f32x4.mul(f32x4.add(u,f32x4.mul(v,float4(.63))),float4(126./512.))
+      // Cross two projections so the grain stays visible when a curved
+      // bank runs straight down the axis of either one.
+      const a=f32x4.mul(u,float4(146./512.))
+      const c=f32x4.mul(v,float4(133./512.))
       const b=f32x4.mul(bed,float4(155./512.))
+      const e=f32x4.add(b,f32x4.mul(u,float4(.04)))
       const side=512>>min(3,level)
-      col=v128.bitselect(surface4(q,a,b,7,mask,side,mipOffset(side),true),col,rock)
+      const east=surface4(q,a,b,7,mask,side,mipOffset(side),true)
+      const north=surface4(q,c,e,7,mask,side,mipOffset(side),true)
+      col=v128.bitselect(mix4(east,north,int4(128)),col,rock)
     }
   }
   const fog=bounded4(round4(f32x4.mul(f32x4.sub(d,float4(4)),float4(.97))),176)
@@ -928,8 +934,11 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
         const grass=i32(tile&255),trail=i32(tile>>16&255)
         let c=dim(k,grass*2+(((trail-grass)*i32(k>>24))>>7))
         if(generated&&ready&&k>>24==255){
-          const bed=rayY(i,y)+eyeY*z+(.074*u-.045*v)
-          c=surface(7,k,z,(u+.63*v)*(126./512.),bed*(155./512.),512>>min(3,level),true)
+          const bed=(rayY(i,y)+eyeY*z+(.074*u-.045*v))*(155./512.)
+          const side=512>>min(3,level)
+          const east=surface(7,k,z,u*(146./512.),bed,side,true)
+          const north=surface(7,k,z,v*(133./512.),bed+u*.04,side,true)
+          c=mix(east,north,128)
         }
         store<u32>(RGB+i,mix(c,haze,min<u32>(176,rounded(max<f32>(0,(d-4.)*.97)))))
         store<f32>(DEPTH+i,z)
