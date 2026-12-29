@@ -1,3 +1,4 @@
+import {missionChoice,rosterOptions,selectedMap} from './roster.js'
 import {advanceSight,recoil} from './handling.js'
 import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
@@ -34,7 +35,6 @@ const OPERATION_REVISION=1
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
-const selectedMap=app=>app.choice==='siesta'?app.siesta:app.library[app.choice]
 const MAX_PACKET=15900,CHUNK=5500,MAX_QUEUE=9,MAX_ACTIONS=20
 // Keep the original allowance for v1 and Siesta. Terrain and environment
 // extensions each require explicit peer support and allow 30 chunks.
@@ -1567,6 +1567,7 @@ export class Online {
     </div>`:''
     const issue=this.signallerDown&&host&&!full?`<div class="net-alert row wrap">Lobby service interrupted. ${btn('Reconnect','net-reconnect','radio','slim')}</div>`:''
     const maps=app.library.map((m,i)=>`<option value="${i}" ${!this.depot&&i===app.choice?'selected':''}>${esc(m.name)}${i?'':' · Original'}</option>`).join('')+
+      rosterOptions(app,!this.depot)+
       `<option value="siesta" ${!this.depot&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>`+
       `<option value="kit" ${this.depot?'selected':''}>${depotName} · Kit practice</option>`
     const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
@@ -1642,7 +1643,7 @@ export class Online {
       const previous=this.map,choice=app.choice,depot=this.depot
       this.depot=map.value==='kit'
       if(this.depot)this.map=depotMap(app.original)
-      else{app.choice=map.value==='siesta'?'siesta':Number(map.value);this.map=selectedMap(app)}
+      else{app.choice=missionChoice(map.value);this.map=selectedMap(app)}
       try{this.selectTime()}
       catch(e){
         this.map=previous;app.choice=choice;this.depot=depot

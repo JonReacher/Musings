@@ -1,0 +1,134 @@
+{
+  "ok": true,
+  "runs": [
+    {
+      "output": "missions/crossroads.json",
+      "notes": [],
+      "generationMs": 978.46,
+      "ok": true,
+      "mode": "static",
+      "errors": 0,
+      "warnings": 0,
+      "info": 0,
+      "issues": [],
+      "omitted": 0,
+      "metrics": {
+        "bytes": 185954,
+        "version": 5,
+        "transferUnits": 147424,
+        "transferLimit": 165000,
+        "coop": true,
+        "operations": 2,
+        "side": 512,
+        "doors": 58,
+        "assets": 1657,
+        "triangles": 1247324,
+        "boxes": 1643,
+        "rooms": 21,
+        "lamps": 0,
+        "fires": 5,
+        "sheetBytes": 25427968,
+        "hotspot": {
+          "x": 0,
+          "z": 27,
+          "triangles": 70221
+        },
+        "soloSpawn": {
+          "friendlies": 5,
+          "enemies": 6
+        },
+        "coopSpawn": {
+          "friendlies": 10,
+          "enemies": 6
+        }
+      },
+      "ms": 523.51
+    },
+    {
+      "output": "missions/freight.json",
+      "notes": [],
+      "generationMs": 275.47,
+      "ok": true,
+      "mode": "static",
+      "errors": 0,
+      "warnings": 0,
+      "info": 0,
+      "issues": [],
+      "omitted": 0,
+      "metrics": {
+        "bytes": 52952,
+        "version": 5,
+        "transferUnits": 35581,
+        "transferLimit": 165000,
+        "coop": true,
+        "operations": 1,
+        "side": 224,
+        "doors": 38,
+        "assets": 669,
+        "triangles": 1009553,
+        "boxes": 840,
+        "rooms": 12,
+        "lamps": 264,
+        "fires": 2,
+        "sheetBytes": 25427968,
+        "hotspot": {
+          "x": -54,
+          "z": -27,
+          "triangles": 79246
+        },
+        "soloSpawn": {
+          "friendlies": 5,
+          "enemies": 6
+        },
+        "coopSpawn": {
+          "friendlies": 10,
+          "enemies": 6
+        }
+      },
+      "ms": 236.35
+    },
+    {
+      "output": "missions/summit.json",
+      "notes": [],
+      "generationMs": 505.3,
+      "ok": true,
+      "mode": "static",
+      "errors": 0,
+      "warnings": 0,
+      "info": 0,
+      "issues": [],
+      "omitted": 0,
+      "metrics": {
+        "bytes": 95226,
+        "version": 5,
+        "transferUnits": 77283,
+        "transferLimit": 165000,
+        "coop": true,
+        "operations": 1,
+        "side": 224,
+        "doors": 2,
+        "assets": 721,
+        "triangles": 382886,
+        "boxes": 548,
+        "rooms": 1,
+        "lamps": 0,
+        "fires": 0,
+        "sheetBytes": 25427968,
+        "hotspot": {
+          "x": 27,
+          "z": -54,
+          "triangles": 71742
+        },
+        "soloSpawn": {
+          "friendlies": 5,
+          "enemies": 6
+        },
+        "coopSpawn": {
+          "friendlies": 10,
+          "enemies": 6
+        }
+      },
+      "ms": 142.93
+    }
+  ]
+}

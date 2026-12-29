@@ -1,0 +1,326 @@
+[
+  {
+    "mission": "Orchard Crossroads",
+    "ok": true,
+    "mode": "controlled",
+    "threats": "disabled",
+    "index": 1,
+    "seed": 42,
+    "coop": false,
+    "reached": [
+      {
+        "stage": 1,
+        "code": "A",
+        "kind": "search",
+        "name": "Find the register"
+      },
+      {
+        "stage": 1,
+        "code": "B",
+        "kind": "search",
+        "name": "Find the medic"
+      },
+      {
+        "stage": 2,
+        "code": "A",
+        "kind": "secure",
+        "name": "West picket"
+      },
+      {
+        "stage": 2,
+        "code": "B",
+        "kind": "hold",
+        "name": "Hilltop radio"
+      },
+      {
+        "stage": 3,
+        "code": "A",
+        "kind": "extract",
+        "name": "Regroup at the culvert"
+      }
+    ],
+    "name": "Names in the Ash",
+    "players": 1,
+    "hostileSlots": 7,
+    "reason": "won",
+    "seconds": 114.4,
+    "bonuses": 1,
+    "ms": 2896.95
+  },
+  {
+    "mission": "Orchard Crossroads",
+    "ok": true,
+    "mode": "controlled",
+    "threats": "disabled",
+    "index": 1,
+    "seed": 42,
+    "coop": true,
+    "reached": [
+      {
+        "stage": 1,
+        "code": "A",
+        "kind": "search",
+        "name": "Find the register"
+      },
+      {
+        "stage": 1,
+        "code": "B",
+        "kind": "search",
+        "name": "Find the medic"
+      },
+      {
+        "stage": 2,
+        "code": "A",
+        "kind": "secure",
+        "name": "West picket"
+      },
+      {
+        "stage": 2,
+        "code": "B",
+        "kind": "hold",
+        "name": "Hilltop radio"
+      },
+      {
+        "stage": 3,
+        "code": "A",
+        "kind": "extract",
+        "name": "Regroup at the culvert"
+      }
+    ],
+    "name": "Names in the Ash",
+    "players": 2,
+    "hostileSlots": 7,
+    "reason": "won",
+    "seconds": 114.6,
+    "bonuses": 1,
+    "ms": 1530.27
+  },
+  {
+    "mission": "Orchard Crossroads",
+    "ok": true,
+    "mode": "controlled",
+    "threats": "disabled",
+    "index": 2,
+    "seed": 42,
+    "coop": false,
+    "reached": [
+      {
+        "stage": 1,
+        "code": "A",
+        "kind": "secure",
+        "name": "Secure the square"
+      },
+      {
+        "stage": 2,
+        "code": "A",
+        "kind": "defend",
+        "name": "Hold until relief"
+      }
+    ],
+    "name": "Midnight Bells",
+    "players": 1,
+    "hostileSlots": 7,
+    "reason": "won",
+    "seconds": 65.5,
+    "bonuses": 0,
+    "ms": 168
+  },
+  {
+    "mission": "Orchard Crossroads",
+    "ok": true,
+    "mode": "controlled",
+    "threats": "disabled",
+    "index": 2,
+    "seed": 42,
+    "coop": true,
+    "reached": [
+      {
+        "stage": 1,
+        "code": "A",
+        "kind": "secure",
+        "name": "Secure the square"
+      },
+      {
+        "stage": 2,
+        "code": "A",
+        "kind": "defend",
+        "name": "Hold until relief"
+      }
+    ],
+    "name": "Midnight Bells",
+    "players": 2,
+    "hostileSlots": 7,
+    "reason": "won",
+    "seconds": 65.5,
+    "bonuses": 0,
+    "ms": 125
+  },
+  {
+    "mission": "Kestrel Gap",
+    "ok": true,
+    "mode": "controlled",
+    "threats": "disabled",
+    "index": 1,
+    "seed": 914,
+    "coop": false,
+    "reached": [
+      {
+        "stage": 1,
+        "code": "A",
+        "kind": "search",
+        "name": "Steal access codes"
+      },
+      {
+        "stage": 2,
+        "code": "A",
+        "kind": "hold",
+        "name": "Jam the signal"
+      },
+      {
+        "stage": 3,
+        "code": "A",
+        "kind": "extract",
+        "name": "Descend the west ridge"
+      }
+    ],
+    "name": "Dead Air",
+    "players": 1,
+    "hostileSlots": 6,
+    "reason": "won",
+    "seconds": 54.53,
+    "bonuses": 0,
+    "ms": 438.46
+  },
+  {
+    "mission": "Kestrel Gap",
+    "ok": true,
+    "mode": "controlled",
+    "threats": "disabled",
+    "index": 1,
+    "seed": 914,
+    "coop": true,
+    "reached": [
+      {
+        "stage": 1,
+        "code": "A",
+        "kind": "search",
+        "name": "Steal access codes"
+      },
+      {
+        "stage": 2,
+        "code": "A",
+        "kind": "hold",
+        "name": "Jam the signal"
+      },
+      {
+        "stage": 3,
+        "code": "A",
+        "kind": "extract",
+        "name": "Descend the west ridge"
+      }
+    ],
+    "name": "Dead Air",
+    "players": 2,
+    "hostileSlots": 6,
+    "reason": "won",
+    "seconds": 82.43,
+    "bonuses": 0,
+    "ms": 228.41
+  },
+  {
+    "mission": "Freight Lock",
+    "ok": true,
+    "mode": "controlled",
+    "threats": "disabled",
+    "index": 1,
+    "seed": 4330,
+    "coop": false,
+    "reached": [
+      {
+        "stage": 1,
+        "code": "A",
+        "kind": "search",
+        "name": "Read the manifest"
+      },
+      {
+        "stage": 1,
+        "code": "B",
+        "kind": "secure",
+        "name": "Clear the west lane"
+      },
+      {
+        "stage": 2,
+        "code": "A",
+        "kind": "disable",
+        "name": "Sabotage the carrier"
+      },
+      {
+        "stage": 3,
+        "code": "A",
+        "kind": "defend",
+        "name": "Cover the gate"
+      },
+      {
+        "stage": 3,
+        "code": "B",
+        "kind": "extract",
+        "name": "Reach customs"
+      }
+    ],
+    "name": "Last Shift",
+    "players": 1,
+    "hostileSlots": 9,
+    "reason": "won",
+    "seconds": 92.37,
+    "bonuses": 1,
+    "ms": 473.8
+  },
+  {
+    "mission": "Freight Lock",
+    "ok": true,
+    "mode": "controlled",
+    "threats": "disabled",
+    "index": 1,
+    "seed": 4330,
+    "coop": true,
+    "reached": [
+      {
+        "stage": 1,
+        "code": "A",
+        "kind": "search",
+        "name": "Read the manifest"
+      },
+      {
+        "stage": 1,
+        "code": "B",
+        "kind": "secure",
+        "name": "Clear the west lane"
+      },
+      {
+        "stage": 2,
+        "code": "A",
+        "kind": "disable",
+        "name": "Sabotage the carrier"
+      },
+      {
+        "stage": 3,
+        "code": "A",
+        "kind": "defend",
+        "name": "Cover the gate"
+      },
+      {
+        "stage": 3,
+        "code": "B",
+        "kind": "extract",
+        "name": "Reach customs"
+      }
+    ],
+    "name": "Last Shift",
+    "players": 2,
+    "hostileSlots": 9,
+    "reason": "won",
+    "seconds": 118.53,
+    "bonuses": 1,
+    "ms": 639.02
+  }
+]
