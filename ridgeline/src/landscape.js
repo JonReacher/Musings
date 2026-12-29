@@ -139,12 +139,16 @@ export function environment(scene,sim){
   night?.bake(sim.world)
   if(lights.length)uniform.lantern.value.copy(lights[0])
   const scenery=[]
-  for(const main of tiles.values())for(const batch of [main,main.trim]){
-    if(!batch.indices.length)continue
-    const mesh=staticBounds(batch.mesh(material))
-    mesh.userData.trim=batch===main.trim?TRIM:0
-    scene.add(mesh)
-    scenery.push(mesh)
+  for(const [key,main] of tiles){
+    // Let staging pages be collected as each tile becomes immutable.
+    tiles.delete(key)
+    for(const batch of [main,main.trim]){
+      if(!batch.indexCount)continue
+      const mesh=staticBounds(batch.mesh(material))
+      mesh.userData.trim=batch===main.trim?TRIM:0
+      scene.add(mesh)
+      scenery.push(mesh)
+    }
   }
   const cover=foliage(scene,trees,bushes,sim,uniform,random,options?.backdrop==='open'?authoredTrees:trees.length)
   const fire=createFire(sim,rim)

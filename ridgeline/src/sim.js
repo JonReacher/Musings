@@ -119,9 +119,10 @@ function indoorSlot(world,p,j){
 }
 
 export class Mission {
-  constructor(map,{coop=false,difficulty='regular',squads,night=map.version>=3&&map.environment?.time==='night'}={}){
+  constructor(map,{world,coop=false,difficulty='regular',squads,night=map.version>=3&&map.environment?.time==='night'}={}){
     this.night=night===true
-    this.world=new World(map);this.map=map;this.coop=coop;this.difficulty=Object.hasOwn(LEVELS,difficulty)?difficulty:'regular'
+    this.world=world instanceof World&&world.map===map?world:new World(map)
+    this.map=map;this.coop=coop;this.difficulty=Object.hasOwn(LEVELS,difficulty)?difficulty:'regular'
     this.dials=VITALS[this.difficulty]
     this.time=0;this.status='live';this.random=rng(map.seed+713)
     this.players=[];this.squads=[[],[]];this.guards=[];this.units=[]

@@ -8,7 +8,7 @@ import {MapUI} from './mapui.js'
 import {Radial,WheelEditor} from './wheel.js'
 import {HUD} from './hud.js'
 import {$,$$,read,write,ico,btn,head,logo,esc,toast} from './ui.js'
-import {defaultMap,checkMission,clone} from './world.js'
+import {defaultMap,checkMission,deploymentWorld,clone} from './world.js'
 import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
 import {View,PRESETS} from './view.js'
 import {Controls} from './controls.js'
@@ -276,13 +276,14 @@ class GhostCommander {
   start(map,side=0,coop=false,difficulty=this.settings.difficulty,squads=[this.squad],night=deploymentNight(map,this.deploymentMap,this.night)){
     this.bench.deployStart()
     try{
-      map=checkMission(map)
+      const world=deploymentWorld(map)
+      map=world.map
       const {backend,adaptive}=this.settings
       if(this.view&&(this.view.backend!==backend||this.view.forced!==(backend==='gpu'&&!adaptive))){
         this.disposeView()
       }
       const v=this.view??=new View($('#world'),backend,adaptive)
-      const sim=new Mission(map,{coop,difficulty,squads,night})
+      const sim=new Mission(map,{world,coop,difficulty,squads,night})
       if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)
       this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0

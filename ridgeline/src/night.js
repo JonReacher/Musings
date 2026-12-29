@@ -74,19 +74,37 @@ function clearSpan(world,a,b){
   return true
 }
 
-// Test the segment up to the receiver, allowing the last fraction of a
-// texel to land inside a wall. Walkable buildings supply individual wall
-// panels and furniture, so a doorway can throw a shaft of light outside.
-function blocked(boxes,dx,dy,dz,end){
-  const u=1/(dx||1e-7),v=1/(dy||1e-7),w=1/(dz||1e-7)
+// Clip each wall to a horizontal row once, then to a receiver's X/Z
+// segment once. The five heights share the same horizontal intervals.
+// Leave the endpoint allowance and all wall tests in double precision.
+function rowWalls(boxes,dz,row){
+  const w=1/(dz||1e-7)
+  let at=0
   for(let i=0;i<boxes.length;i++){
-    const a=boxes[i]
-    const left=a.x0*u,right=a.x1*u,near=a.z0*w,far=a.z1*w
-    const lo=Math.max(.001,Math.min(left,right),Math.min(near,far))
-    const hi=Math.min(end,Math.max(left,right),Math.max(near,far))
+    const a=boxes[i],near=a.z0*w,far=a.z1*w
+    const lo=Math.max(.001,Math.min(near,far)),hi=Math.min(1,Math.max(near,far))
     if(lo>=hi)continue
-    const base=a.y0*v,top=a.y1*v
-    if(Math.max(lo,Math.min(base,top))<Math.min(hi,Math.max(base,top)))return true
+    row[at++]=a.x0;row[at++]=a.x1;row[at++]=lo;row[at++]=hi
+    row[at++]=a.y0;row[at++]=a.y1
+  }
+  return at
+}
+function intervals(row,n,dx,out){
+  const u=1/(dx||1e-7)
+  let at=0
+  for(let i=0;i<n;i+=6){
+    const a=row[i]*u,b=row[i+1]*u
+    const lo=Math.max(row[i+2],Math.min(a,b)),hi=Math.min(row[i+3],Math.max(a,b))
+    if(lo>=hi)continue
+    out[at++]=lo;out[at++]=hi;out[at++]=row[i+4];out[at++]=row[i+5]
+  }
+  return at
+}
+function blocked(walls,n,dy,end){
+  const v=1/(dy||1e-7)
+  for(let i=0;i<n;i+=4){
+    const base=walls[i+2]*v,top=walls[i+3]*v
+    if(Math.max(walls[i],Math.min(base,top))<Math.min(end,walls[i+1],Math.max(base,top)))return true
   }
   return false
 }
@@ -183,30 +201,37 @@ export class NightLights{
       const {x,y,z,radius:r,power,nx,nz,down,kind}=l,boxes=occluders(world,l)
       const startX=Math.ceil((x-r-x0)/cell),endX=Math.floor((x+r-x0)/cell)
       const startZ=Math.ceil((z-r-z0)/cell),endZ=Math.floor((z+r-z0)/cell)
-      for(let j=startZ;j<=endZ;j++)for(let i=startX;i<=endX;i++){
-        const sx=x0+i*cell,sz=z0+j*cell,dx=sx-x,dz=sz-z,d2=dx*dx+dz*dz
-        if(d2>=r*r)continue
-        const k=4*(j*w+i)
-        const floor=data[k+3]||Math.max(1,Math.min(255,Math.round((world.height(sx,sz)-floorOrigin)/floorUnit)))
-        data[k+3]=floor
-        for(let layer=0;layer<layers;layer++){
-          const dy=floorOrigin+floor*floorUnit+layer*step-y,d=d2+dy*dy
-          if(d>=r*r)continue
-          const length=Math.sqrt(d+.001)
-          let cone=1
-          if(down)cone=1-down+down*Math.max(0,-dy/length)
-          else if(kind==='window')cone=.14+.86*Math.max(0,(dx*nx+dz*nz)/length)
-          else if(kind==='flood'){
-            const aim=((dx*nx+dz*nz)*.77-dy*.638)/length
-            cone=.045+.955*Math.min(1,Math.max(0,(aim-.24)*1.46))**2
+      const row=new Float64Array(boxes.length*6),walls=new Float64Array(boxes.length*4)
+      for(let j=startZ;j<=endZ;j++){
+        const sz=z0+j*cell,dz=sz-z,active=rowWalls(boxes,dz,row)
+        for(let i=startX;i<=endX;i++){
+          const sx=x0+i*cell,dx=sx-x,d2=dx*dx+dz*dz
+          if(d2>=r*r)continue
+          const k=4*(j*w+i)
+          const floor=data[k+3]||Math.max(1,Math.min(255,Math.round((world.height(sx,sz)-floorOrigin)/floorUnit)))
+          data[k+3]=floor
+          let count=active?-1:0
+          for(let layer=0;layer<layers;layer++){
+            const dy=floorOrigin+floor*floorUnit+layer*step-y,d=d2+dy*dy
+            if(d>=r*r)continue
+            const length=Math.sqrt(d+.001)
+            let cone=1
+            if(down)cone=1-down+down*Math.max(0,-dy/length)
+            else if(kind==='window')cone=.14+.86*Math.max(0,(dx*nx+dz*nz)/length)
+            else if(kind==='flood'){
+              const aim=((dx*nx+dz*nz)*.77-dy*.638)/length
+              cone=.045+.955*Math.min(1,Math.max(0,(aim-.24)*1.46))**2
+            }
+            const edge=1-d/(r*r),energy=power*cone*edge*edge/(1.35+d)
+            const light=128*energy/(1+.32*energy)
+            if(light<.5)continue
+            if(count<0)count=intervals(row,active,dx,walls)
+            if(count&&blocked(walls,count,dy,1-(.14+cell*.44)/length))continue
+            const at=k+layer*size*4
+            data[at]=Math.min(255,data[at]+light*l.r+.5)
+            data[at+1]=Math.min(255,data[at+1]+light*l.g+.5)
+            data[at+2]=Math.min(255,data[at+2]+light*l.b+.5)
           }
-          const edge=1-d/(r*r),energy=power*cone*edge*edge/(1.35+d)
-          const light=128*energy/(1+.32*energy)
-          if(light<.5||blocked(boxes,dx,dy,dz,1-(.14+cell*.44)/length))continue
-          const at=k+layer*size*4
-          data[at]=Math.min(255,data[at]+light*l.r+.5)
-          data[at+1]=Math.min(255,data[at+1]+light*l.g+.5)
-          data[at+2]=Math.min(255,data[at+2]+light*l.b+.5)
         }
       }
     }

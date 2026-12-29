@@ -59,6 +59,52 @@ test('a doorway passes light while either side of its wall blocks it',()=>{
   assert(red(sampleLight(field,1.25,1.5,1.6))>25)
 })
 
+test('cached wall intervals match independent rays through all five lamp and fire heights',()=>{
+  const light={x:0,y:1.5,z:0,radius:6.6,power:28,r:1,g:.6,b:.3}
+  const solids=[
+    {left:-.33,right:0,top:.825,bottom:.9,y:-.25,h:1.2},
+    {left:-2.5,right:2.3,top:-1.2,bottom:-.99,y:1.4,h:1.8},
+    {left:.99,right:1.15,top:-2,bottom:1.6,y:0,h:1.7},
+    {left:-1.3,right:-1.1,top:-2,bottom:1.6,y:.6,h:4}
+  ]
+  const height=(x,z)=>Math.round((x*.11+z*.06)*2)*.5
+  // Clip all three coordinates separately, including grazing rays and
+  // the allowance for a texel landing just inside a receiving facade.
+  function blocked(x,y,z,cell){
+    const end=1-(.14+cell*.44)/Math.sqrt(x*x+y*y+z*z+.001)
+    return solids.some(s=>{
+      let lo=.001,hi=end
+      for(const [near,far,d] of [[s.left,s.right,x],[s.top,s.bottom,z],[s.y-light.y-.24,s.y+s.h-light.y,y]]){
+        const k=1/(d||1e-7)
+        lo=Math.max(lo,Math.min(near*k,far*k))
+        hi=Math.min(hi,Math.max(near*k,far*k))
+      }
+      return lo<hi
+    })
+  }
+  for(const step of [1.5,2.25]){
+    const clear=new NightLights(),shadow=new NightLights()
+    for(const field of [clear,shadow]){
+      field.lights.push(light)
+      field.bake({height,solids:field===clear?[]:solids,terrain:{generated:step>2}},step)
+    }
+    const {w,h,cell,x0,z0,floorOrigin,floorUnit}=clear
+    const expected=clear.texels.slice()
+    for(let i=0;i<w*h;i++){
+      const x=x0+i%w*cell,z=z0+Math.floor(i/w)*cell
+      const ground=floorOrigin+(expected[i]>>>24)*floorUnit
+      for(let j=0;j<5;j++){
+        const k=i+j*w*h
+        if((expected[k]&0xffffff)&&blocked(x,ground+j*step-light.y,z,cell))expected[k]&=0xff000000
+      }
+    }
+    assert.notDeepEqual(clear.texels,expected)
+    assert.deepEqual(shadow.texels,expected)
+    clear.texture.dispose()
+    shadow.texture.dispose()
+  }
+})
+
 test('a floodlamp follows a rotated checkpoint and its ground elevation',()=>{
   const field=new NightLights()
   const location=new Matrix4().makeRotationY(Math.PI/2).setPosition(-21,-32,4)

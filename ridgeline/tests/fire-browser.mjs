@@ -76,6 +76,42 @@ try{
       assert(await run('v.renderer.parallelFrame'))
       const split=await run('sample()')
       assert.deepEqual(await run("v.renderer.lastCam='';draw();sample()"),split)
+      const verified=await page.evaluate(async()=>{
+        const r=v.renderer,bg=r.background,send=bg.send.bind(bg)
+        let jobs=0,dropped=false
+        bg.send=(data,transfer)=>{
+          if(data.moon&&data.fire){
+            jobs++
+            if(data.updates.length)throw Error('Reuploaded static light field')
+          }
+          return send(data,transfer)
+        }
+        async function compare(vision,yaw){
+          v.vision=vision;g.input.yaw=yaw
+          r.previousKey='turn';r.lastCam='';r.moving=true
+          await draw(true)
+          const rgb=r.rgb.slice(),depth=r.depth.slice()
+          r.previousKey='turn';r.lastCam='';r.moving=true
+          r.clear(vision)
+          r.renderScene(v,false)
+          for(let i=0;i<rgb.length;i++){
+            if(rgb[i]!==r.rgb[i]||depth[i]!==r.depth[i])throw Error('Light split mismatch at '+[vision,yaw,i])
+          }
+        }
+        await compare(0,-.14)
+        await compare(1,.02)
+        await compare(2,.07)
+        // Drop only the lighting reply. Redraw the unlit rows locally
+        // without applying flicker or exposure twice to the other half.
+        const accept=bg.worker.onmessage
+        bg.worker.onmessage=e=>{
+          if(e.data.packet&&e.data.work===undefined){dropped=true;return}
+          accept(e)
+        }
+        await compare(0,.06)
+        return {jobs,dropped,closed:!bg.ready}
+      })
+      assert.deepEqual(verified,{jobs:3,dropped:true,closed:true})
     }
     for(const quality of path==='gpu'?['low','enhanced']:['low']){
       const frame=await page.evaluate(q=>{g.settings.quality=q;draw();return sample()},quality)

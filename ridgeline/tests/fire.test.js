@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4,PerspectiveCamera} from 'three'
 import {firesEnabled,createFire} from '../src/fire.js'
-import {SMOKE,HALO,SPARK,ROOFS} from '../src/fire-art.js'
+import {fireAtlas,fireRanges,SMOKE,HALO,SPARK,ROOFS} from '../src/fire-art.js'
 import {fireLight,fireParticles} from '../src/fire-raster.js'
 import {NightLights,utilityPoles} from '../src/night.js'
 import {sampleLight} from '../src/moonlight.js'
@@ -28,6 +28,27 @@ function particles(fire,t=1.75,mode=0,wind=null,air=null){
   assert(fire.particles.length>=fire.count*12)
   return Array.from({length:fire.count},(_,i)=>Array.from(fire.particles.slice(i*12,i*12+12)))
 }
+
+test('fire spans retain every bilinear footprint and smoke and sparks reuse one colour',()=>{
+  const atlas=fireAtlas(),ranges=fireRanges()
+  assert.equal(fireRanges(),ranges)
+  let skipped=0
+  for(let id=0;id<62;id++)for(let j=1;j<127;j++){
+    const row=(id&7)*128+((id>>3)*128+j)*1024
+    const k=(id*128+j)*2
+    skipped+=127-Math.max(0,ranges[k+1]-ranges[k])
+    for(let i=1;i<127;i++){
+      const p=(row+i)*4
+      if(!(atlas[p]|atlas[p+1]|atlas[p+2]|atlas[p+3]))continue
+      if(id>=SMOKE&&id<=SPARK&&!(atlas[p]===atlas[p+1]&&atlas[p]===atlas[p+2]))
+        assert.fail(`Tile ${id} needs all three channels`)
+      // This texel can be sampled from the left or above as well.
+      if(ranges[k]>i-1||ranges[k+1]<=i||ranges[k-2]>i-1||ranges[k-1]<=i)
+        assert.fail(`Tile ${id}, texel ${i},${j} clipped`)
+    }
+  }
+  assert(skipped>0)
+})
 
 test('only version 4 enables sites, with time set by deployment and independent of electric lights',()=>{
   for(const version of [1,2,3])assert.equal(firesEnabled({...map({fire:'always'}),version},true),false)

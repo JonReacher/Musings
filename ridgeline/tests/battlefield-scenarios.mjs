@@ -1,0 +1,59 @@
+// Profiling fixtures. These are ordinary portable maps and player inputs.
+// No variant removes an object, freezes AI, or changes renderer quality.
+import {readFileSync} from 'node:fs'
+import {checkMission,emptyMap,item,pos,rng} from '../src/world.js'
+import {environmentDefaults} from '../src/environment.js'
+import {theaterDefaults} from '../src/theater.js'
+
+const read=name=>JSON.parse(readFileSync(new URL('../../ghost-studio/examples/'+name+'.json',import.meta.url)))
+export const cases=['forest','town','fire','battle']
+
+export function battlefield(id){
+  if(!cases.includes(id))throw Error('Unknown battlefield '+id)
+  const map=id==='battle'?battle():read(id==='forest'?'timber-line':'belfry-crossing')
+  checkMission(map)
+  return {id,map,night:id==='fire',coop:id==='battle'}
+}
+
+// Both teams face 20 opponents. The wooded perimeter continues beyond the
+// immediate engagement, with a mix of short and long view distances.
+function battle(){
+  const seed=29513,random=rng(seed)
+  const map={...emptyMap(),name:'Crossfire',seed,version:4,
+    environment:{...environmentDefaults,backdrop:'open'},
+    theater:{...theaterDefaults,region:'forest'},
+    landform:{size:2000,base:'rolling',seed:141,relief:56},
+    roads:[[pos(0,-770),pos(0,860)],[pos(-670,30),pos(790,30)]]}
+  const objects=map.items=[item('alpha',-5,61),item('bravo',6,60),
+    item('prisoner',2,-64),item('extract',0,-121)]
+  for(let i=0;i<20;i++){
+    const x=-27+6*(i%10),z=i<10?22:9
+    if(i%3===0)objects.push(item('guard',x,z,2))
+    else objects.push({...item('patrol',x,z),to:pos(x,i<10?49:38)})
+  }
+  for(const side of [-1,1]){
+    for(const z of [52,17,-36])objects.push(item('cargo',39*side,z))
+    objects.push(item('truck',16*side,34),item('barrier',21*side,53),item('shed',32*side,-9))
+  }
+  const kinds=['fir','fir','fir','rock','bush','fir','bush','oak','fir','bush']
+  for(let i=0;i<4200;){
+    const span=i<1400?180:990
+    const x=Math.round((2*random()-1)*span*10)/10,z=Math.round((2*random()-1)*span*10)/10
+    if(Math.abs(x)<6||Math.abs(z-30)<5||Math.abs(x)<50&&z>-135&&z<84)continue
+    objects.push(item(kinds[i++%kinds.length],x,z,Math.floor(random()*4),Math.round(70+random()*55)/100))
+  }
+  return map
+}
+
+// At 30 simulation steps per second the 240-frame reference route covers
+// eight seconds. Face the flanks while moving along the same central lane.
+export function command(id,frame,side=0){
+  const t=frame/30,combat=id==='battle'
+  const angle=combat?.24:id==='forest'?1.21:.82
+  const yaw=(side?-1:1)*angle*Math.sin(t*1.21)
+  const pace=combat?.28:1
+  const firing=combat&&frame%53<7
+  return {x:-Math.sin(yaw)*pace,z:Math.cos(yaw)*pace,yaw,
+    pitch:combat?-.024:-.068+.085*Math.sin(t*.97),aim:false,zoom:0,
+    sprint:!combat&&Math.cos(yaw)>.45,fire:firing,crouch:false,revive:null}
+}

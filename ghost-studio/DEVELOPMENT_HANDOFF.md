@@ -55,6 +55,19 @@ If a case tilts into its own approach on a hill, try rotating it. If that fails,
 
 **Open** also offers editable versions of the Four Pines and Motor Pool practice maps. The full Siesta Village operation and Sierra Seca range run in Commander.
 
+## Review a busy area
+
+Open **Belfry Crossing**, choose **Mission → Night**, apply, then click **Performance** beside the asset count below the view. On narrow screens choose **Review** or click the asset count. Finish a stroke, patrol or preview first.
+
+1. Compare the selection or camera centre with the busy 54 m squares. Pick an area and choose **Frame on map** or **Frame in 3D**.
+2. In 3D, look along a street or through an open door. Let the image settle and reopen **Performance**. Compare the last frame's triangles, draws and particles with the other views. The whole-map collision and light totals give context.
+3. Use **Select extra** to inspect identical placements. Check any custom fields before moving or removing one. Repeated trees in different positions are expected. If a planted area is too crowded, try distributing the same count over a wider patch.
+4. Check entrances, firelight and smoke in **Playtest**. Open the pause menu and choose **Save stats** for a report with the squad active. Export from either the review or the usual toolbar.
+
+Whole-model estimates use samples on level ground. A camera may see several squares or just one room. The sheet figure covers the shared surface and relief images. Light maps, terrain, people, browser buffers and the rest of the artwork use additional memory. **Warn at** remains a personal reminder.
+
+The matching game uses the faster loading, visibility and lighting paths automatically, including on older maps. Export keeps the editable mission and all placements. No extra preparation or quality changes are necessary.
+
 ## Try Pine Hollow
 
 Choose **Open → Pine Hollow** for an editable rescue on a 192 m hillside. Press **3** to orbit with the right mouse button and **2** to return to the map. Choose **Playtest → Deploy squad**. Walk north along the main trail, press **E** beside the prisoner inside the canvas tent and continue through the opposite door to the green extraction zone. Wait for the prisoner to join you. **Esc → Back to editor** returns to the draft.
@@ -143,4 +156,4 @@ Place, drag, rotate or resize a prop and the editor fits it to the terrain. Pain
 
 ## Developer notes
 
-Read the [current handoff](docs/DEVELOPMENT_HANDOFF.md) for build instructions, test results and limits. Continue with the [architecture](docs/ARCHITECTURE.md), [Commander reference](docs/GHOST_COMMANDER_REFERENCE.md), [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [next-session prompt](docs/NEXT_SESSION_PROMPT.md).
+See the [battlefield measurements](docs/PERFORMANCE.md) for the fixed routes and the limits of the tests. Read the [current handoff](docs/DEVELOPMENT_HANDOFF.md) for build instructions, test results and limits. Continue with the [architecture](docs/ARCHITECTURE.md), [Commander reference](docs/GHOST_COMMANDER_REFERENCE.md), [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [next-session prompt](docs/NEXT_SESSION_PROMPT.md).

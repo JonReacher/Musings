@@ -16,7 +16,6 @@ class Surfaces extends Batch {
     this.normals=this.colors=null
     this.bounds=new T.Box3()
     this.parts=[]
-    this.stamp=0
   }
   // Keep the finish of the exact struck part (e.g. glass, frame or plaster
   // on the same chalet). This adds no second raycast for impact sounds.
@@ -52,6 +51,30 @@ class Surfaces extends Batch {
     const start=this.indices.length
     super.tri(...args)
     this.collect(start)
+  }
+  // The next prop reuses the matrices and scratch arrays. Only ray
+  // data remains live in the grid, in the original object/part order.
+  emit(add,vehicle){
+    if(!this.parts.length)return
+    const group=new SurfaceGroup(this,vehicle)
+    const {min,max}=this.bounds
+    add(group,min.x,max.x,min.z,max.z)
+    this.positions.length=this.indices.length=0
+    this.parts=[]
+    this.bounds=new T.Box3()
+  }
+}
+class SurfaceGroup {
+  constructor(batch,vehicle){
+    this.bounds=batch.bounds
+    this.parts=batch.parts
+    this.vehicle=vehicle
+    this.stamp=0
+    if(batch.indices.length){
+      this.positions=new Float32Array(batch.positions)
+      const Index=batch.positions.length/3>65535?Uint32Array:Uint16Array
+      this.indices=new Index(batch.indices)
+    }
   }
   trace(limit,anyHit,surface){
     if(enter(this.bounds)>limit)return 2
@@ -90,24 +113,17 @@ function enter(box){
 }
 
 export function makeSurfaces(map,add){
-  const objects=[]
-  let index=0
+  const batch=new Surfaces()
+  let index=0,vehicle
+  // Each call to tile begins a distinct body, including the interior
+  // following a shell. Flush the last one after the traversal as well.
   populate(map,rng(map.seed),(x,z,kind)=>{
-    const o=new Surfaces()
-    // Matches world.solids order, but uses exact hulls and wheel gaps.
-    if(Object.hasOwn(VEHICLES,kind))o.vehicle=index++
-    objects.push(o)
-    return o
+    batch.emit(add,vehicle)
+    batch.material=undefined
+    vehicle=Object.hasOwn(VEHICLES,kind)?index++:undefined
+    return batch
   })
-  for(const obj of objects){
-    if(!obj.parts.length)continue
-    if(obj.indices.length){
-      obj.positions=Float32Array.from(obj.positions)
-      obj.indices=obj.positions.length/3>65535?Uint32Array.from(obj.indices):Uint16Array.from(obj.indices)
-    }
-    const {min,max}=obj.bounds
-    add(obj,min.x,max.x,min.z,max.z)
-  }
+  batch.emit(add,vehicle)
 }
 
 // The playable ground is a grid of two-metre triangles. Between consecutive

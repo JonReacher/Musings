@@ -28,6 +28,7 @@ import {thumbnail} from './thumbnails.js'
 import {assetGroups,duplicate,normalize,toolKeywords} from './editing.js'
 import {assetStroke} from './asset-brush.js'
 import {brushControls,brushGuides,warningControl,updateCount} from './asset-controls.js'
+import {performanceButton,PerformancePanel} from './performance-panel.js'
 import {extendable,extendSpan} from './sites.js'
 import {siteGuides,siteInfo} from './site-guides.js'
 import {populationBatch,removePopulation} from './population.js'
@@ -150,6 +151,7 @@ export class Editor extends MissionEditor{
   show(){
     super.show()
     warningControl(this)
+    performanceButton()
     this.libraryTools()
     button('new').insertAdjacentHTML('beforebegin',iconBtn('key','ed-help','Controls and play guide (?)'))
     $('.ed-map-tools .row').insertAdjacentHTML('afterend',`
@@ -505,6 +507,8 @@ export class Editor extends MissionEditor{
     $('.ed-library').scrollTop=0
   }
   inspect(){
+    const review=button('performance')
+    if(review)review.disabled=!!(this.previewPanel||this.draft)
     if(this.previewPanel){
       this.missionPanel?.updateView()
       this.canvas.dataset.mode=this.population?'populate':'mission'
@@ -653,7 +657,8 @@ export class Editor extends MissionEditor{
           <dt>Ctrl + S</dt><dd>Save to this browser</dd>
         </dl>
         <p><b>Asset brush</b> works in both views. Pick an asset and choose Paint or Erase in its inspector. Use <kbd>X</kbd> to swap modes and <kbd>[ ]</kbd> to change radius. Green dots preview additions and red crosses mark matching centres. Erase affects all scales of that type. Release to commit or press Esc to discard the stroke.</p>
-        <p><b>Warn at</b> below the view sets a personal asset count warning. Use 0 to turn it off. It never stops placement. Large maps take longer to draw.</p>
+        <p><b>Performance</b> below the view compares local density, shows overlapping placements and frames busy areas. Open it in 3D for measured scenery and particle counts. The review is optional before export.</p>
+        <p><b>Warn at</b> sets a personal asset count warning. Use 0 to turn it off. It never stops placement.</p>
         <p><b>Terrain</b> sets the field size, base, seed and relief. In Paint, draw a Cliff or Canyon, then use Smooth to soften the ground or Flat to level a site at the starting height. Teal shows manual grades. Unpaint restores the base.</p>
         <p><b>Packs</b> sets a region, asset detail, roads and fire. Preview the same town by day and night. Pick a townhouse, shop, church, brick factory or warehouse on the map to switch damage. Place a Fire site near an exposed room. Use Mission for fog and lights.</p>
         <p><b>Populate</b> previews a biome in a circle or across the whole field. Click the map to move the circle or drag out its radius. Check the result in 3D before Apply. Undo the batch or select an unchanged plant and choose Remove batch. Edited plants stay.</p>
@@ -725,13 +730,21 @@ export class Editor extends MissionEditor{
       }
     }
   }
+  close(){
+    this.performancePanel=null
+    super.close()
+  }
   action(id,b){
     if(this.previewPanel){
       if(this.population&&id.startsWith('ed-pop-'))return this.population.action(id)
       if(this.missionPanel&&id.startsWith('ed-mission-'))return this.missionPanel.action(id,b)
       if(!['ed-map','ed-3d','ed-guides','ed-north','ed-in','ed-out','ed-fit','ed-snap'].includes(id))return
     }
+    if(id.startsWith('ed-performance-'))return this.performancePanel?.action(id,b)
     switch(id){
+      case 'ed-performance':
+        if(!this.modal&&!this.draft&&!this.drag)this.performancePanel=new PerformancePanel(this)
+        break
       case 'ed-help':this.help();break
       case 'ed-asset-place':case 'ed-asset-paint':case 'ed-asset-erase':
         if(this.drag||!fieldTypes[this.tool]?.[3])break
