@@ -7,6 +7,8 @@ import {PLASTER,STONE,PLANK,STEEL,GLASS,LIT_GLASS,FLAT} from './scenery.js'
 import {tint} from './mesh.js'
 import {paint} from './village.js'
 import {roofline} from './europe-roofs.js'
+import {streetFace,townFront} from './high/europe.js'
+import {art,panel as enamel} from './high/paint.js'
 import {facade,timbers} from './street-wear.js'
 
 const sides=[-1,1],char=0x403837,iron=0x292e32,cream=0xe7d8b7,stone=0xc5b29b
@@ -230,6 +232,7 @@ function upperWindows(b,plan,f,trim,high){
     const glass=burning?0x632412:lit&&b.night?0xffc874:0x394956
     b.use(burning||lit&&b.night?LIT_GLASS:GLASS).box(x,y,z+.169,1.127,t,.052,glass)
     if(lit)b.night?.add(b,'window',x,y,z+.21,0,1)
+    if(b.high&&!burning)enamel(b.fine(),lit&&b.night?art.amber:art.window,x,y,z+.201,1.117,t-.012)
     b.use(PLANK).box(x,y,z+.203,.06,t,.053,burning?char:cream)
     b.box(x,lo+t*.66,z+.204,1.15,.06,.059,burning?char:cream)
     if(high){
@@ -275,10 +278,13 @@ export function europeBuilding(b,o,high=true,region='europe',random){
     b.location.copy(origin).multiply(turn.makeRotationY(-Math.PI*.5*face.r))
     panel(b,plan,face,colors,high)
     if(worn)facade(b.fine(),plan,face,colors,random)
+    if(b.high)streetFace(b,plan,face,colors,high,worn)
   }
   b.location.copy(origin)
   if(plan.family==='shop'&&plan.damage!==2)shopfront(b,plan,colors.trim,high)
   roofline(b,plan,colors,high)
   if(worn)timbers(b.fine(),plan,random)
+  b.location.copy(origin)
+  if(b.high)townFront(b,plan,colors)
   return true
 }

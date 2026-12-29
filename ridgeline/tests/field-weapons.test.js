@@ -15,6 +15,27 @@ const select=fieldRigs(source),frame=gunFrame(source)
 const stowed=w=>w.role==='guard'?null:w.pistol?ARMORY.m240:ARMORY.m17
 const all=Object.values(ARMORY)
 
+test('High helmet, webbing and rescue clothes use the same joints and distant meshes',()=>{
+  const detailed=fieldRigs(source,true)
+  for(const w of [null,ARMORY.carbine,ARMORY.m17,ARMORY.ak47]){
+    const secondary=w&&stowed(w),basic=select(w,secondary),high=detailed(w,secondary)
+    assert.equal(high,detailed(w,secondary))
+    assert.equal(basic.size,high.size)
+    assert.deepEqual(basic.bind,high.bind)
+    for(const level of [1,2])assert.deepEqual(basic.lods[level],high.lods[level])
+    const a=basic.lods[0],b=high.lods[0],n=b.position.length/3
+    assert(n<65536&&b.indices.every(i=>i<n))
+    assert(b.indices.length>a.indices.length&&b.indices.length-a.indices.length<3*1500)
+    assert.equal(b.dyes.length,n*4)
+    assert(b.normals.every(Number.isFinite)&&b.position.every(Number.isFinite))
+    for(let i=0;i<n*4;i+=4){
+      assert(b.dyes[i]<source.channels.length)
+      assert(b.bones[i]<high.size/12)
+    }
+    if(w)assert.deepEqual(high.muzzle,basic.muzzle)
+  }
+})
+
 test('field operators replace the display carbine with the issued geometry on all three levels',()=>{
   assert.equal(select(),source.scout)
   for(const w of all){

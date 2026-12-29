@@ -2,6 +2,7 @@ import * as T from 'three'
 import {PI,TAU,lerp,clamp} from './world.js'
 import {tint} from './mesh.js'
 import {Hardware,itemModel} from './weapon-models.js'
+import {finishHardware} from './high/gear.js'
 import {braceTarget,setBipod} from './weapons/bipod.js'
 import {flipSight} from './weapons/sights.js'
 import {muzzleFlash} from './flash.js'
@@ -325,6 +326,7 @@ function fit(hand,anchor,centre){
 // and anything held in the hand at the temperature of the environment.
 function handMesh(parts,mat){
   const mesh=parts.mesh(mat),fabric=mesh.geometry.attributes.grain
+  if(mat.userData?.highAssets)finishHardware(mesh)
   const heat=new Uint8Array(fabric.count)
   for(let i=0;i<heat.length;i++){
     const layer=fabric.getZ(i)

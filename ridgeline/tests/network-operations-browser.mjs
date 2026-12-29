@@ -22,7 +22,8 @@ async function peer(host){
   await page.addInitScript(m=>{
     // Keep both clocks under test control, including the background tab.
     window.requestAnimationFrame=()=>0
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true,callsign:m?'Birch':'Ash'}))
+    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true,
+      assetQuality:m?'high':'basic',callsign:m?'Birch':'Ash'}))
     if(m)localStorage.setItem('ridgeline.maps',JSON.stringify([m]))
   },host?cooperativeMap():null)
   await page.goto('https://ridgeline.test/')
@@ -117,6 +118,7 @@ try{
   assert.equal(await seed.inputValue(),'195')
   await launch(a,b)
   for(const p of [a,b]){
+    assert.equal(await p.evaluate(()=>game.view.env.assetQuality),p===a?'high':'basic')
     assert.deepEqual(await p.evaluate(()=>[game.sim.operation.seed,game.sim.operation.index,
       game.sim.night,game.sim.difficulty,game.sim.squads[1][2].waiting]),[195,1,true,'regular',true])
   }
@@ -137,6 +139,8 @@ try{
   await exchange(a,c)
   assert.equal(await c.locator('#net-op-index,[data-do="net-setup"]').count(),0)
   await launch(a,c)
+  assert.equal(await a.evaluate(()=>game.view.env.assetQuality),'high')
+  assert.equal(await c.evaluate(()=>game.view.env.assetQuality),'basic')
   assert.deepEqual(await c.evaluate(()=>[game.sim.operation.seed,game.sim.operation.bonus,game.sim.players[1].id]),[195,1,next])
   assert.deepEqual(errors,[])
   console.log('Two-browser operation picker, preview, locked mission, deployment, handoff and fresh-guest resume passed.')

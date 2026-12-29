@@ -1,5 +1,6 @@
 import {$,btn,esc,head,toast,download} from './ui.js'
 import {neutral,eye,up} from './sim.js'
+import {ASSET_QUALITY} from './asset-quality.js'
 import {clearShot} from './combat.js'
 import {emulated,PRESETS as presets} from './performance.js'
 import {GpuTimer} from './diagnostic-timing.js'
@@ -492,7 +493,7 @@ export class Benchmark{
     const {map}=a.sim
     const report={version:'ridgeline-playtest-1',createdUTC:new Date().toISOString(),
       mission:map.name,objects:map.items.length,guards:a.sim.guards.length,trailNodes:map.roads.reduce((n,p)=>n+p.length,0),
-      renderer:rendererDetails(a.view),preset:presets[a.view.quality],adaptive:!!a.settings.adaptive,
+      renderer:rendererDetails(a.view),preset:presets[a.view.quality],assetQuality:a.view.env.assetQuality,adaptive:!!a.settings.adaptive,
       viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},...r,
       notes:['Most recent 60 seconds or 3,600 completed frames of active play. Pauses and menus are excluded.',
         'Move/aim includes camera translation, turning, zoom changes and holding the sight up. Still covers the remaining draws.',
@@ -509,6 +510,12 @@ export class Benchmark{
     const op=id.slice(6)
     if(op==='playtest')return this.savePlaytest()
     if(op==='enhanced'||op==='high')return this.compare(op)
+    if(op==='assets'&&this.mode==='camera'){
+      const v=this.app.view
+      const assetQuality=v.env.assetQuality==='high'?'basic':'high'
+      v.load(this.scene,0,{...v.settings,assetQuality})
+      return this.camera(this.viewKey,this.clean)
+    }
     if(cameraViews.includes(op))return this.camera(op)
     if(op==='run')this.run()
     if(op==='stop')this.stop()
@@ -580,6 +587,7 @@ export class Benchmark{
     $('#screen').innerHTML=clean?'<button class="bench-reveal" aria-label="Show camera controls" data-do="bench-show"></button>':
       `<div class="bench-camera row wrap" aria-label="Reference views">
         ${presetsBar}
+        ${btn('Assets · '+ASSET_QUALITY[v.env.assetQuality],'bench-assets','cube','slim','title="Compare Basic and High assets in this camera only"')}
         ${v.renderer.software&&v.settings.quality==='enhanced'?'<span class="mono">Software · High · Fast</span>':''}
         ${cameraButtons(id)}
         ${btn('Hide UI','bench-clean','eye','slim','title="Click anywhere to restore controls"')}
@@ -732,7 +740,7 @@ export class Benchmark{
       mission:s.map.name,durationSeconds:DURATION,
       browser:navigator.userAgent,requestedBackend:a.settings.backend,initialRenderer:this.initialRenderer,
       renderer:rendererDetails(a.view),rendererFallback:this.rendererFallback,
-      requestedPreset:presets[a.settings.quality],preset:presets[a.view.quality]||a.settings.quality,adaptive:!!a.settings.adaptive,
+      requestedPreset:presets[a.settings.quality],preset:presets[a.view.quality]||a.settings.quality,assetQuality:a.view.env.assetQuality,adaptive:!!a.settings.adaptive,
       fov:a.settings.fov,headMotion:!!a.settings.motion,
       startup:{...navigation(),...this.startup,currentDeployToDrawMs:this.runDeployMs},
       ...this.measurement,...summary,

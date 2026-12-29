@@ -2,6 +2,7 @@
 // calculations in double precision until the final vertex is written.
 import {BufferGeometry,BufferAttribute,Vector3} from 'three'
 import {Batch} from './mesh.js'
+import {PAINT,ILLUMINATED} from './high/paint.js'
 import {BARK,ROCK,PLANK,TILE,SLATE,FLAT,LAMP,LIT_GLASS,GLASS,STEEL,CARGO,FLAP,TAILGATE,LASHING,CARDON} from './scenery.js'
 import {clamp} from './world.js'
 
@@ -28,8 +29,9 @@ const metres=[2,2.15,1.84,3.5,2.14,2.8,3.7,2.5,2.7]
 const vertex=new Vector3(),normal=new Vector3(),side=new Vector3()
 const triangle=[new Vector3(),new Vector3(),new Vector3()]
 export class Village extends Batch{
-  constructor(){
+  constructor(high=false){
     super()
+    this.high=high
     this.pages=[]
     this.vertexCount=this.indexCount=0
     this.layer=FLAT
@@ -63,7 +65,7 @@ export class Village extends Batch{
     const k=dark?GLASS:this.layer,e=this.location.elements,r=1/((this.repeat||1)*(metres[k]||1))
     const baseX=e[12],baseZ=e[14],baseY=e[13]
     const offset=(.38*baseX+.67*baseZ)%1
-    const uv=attrs?.uv,shade=attrs?.shade
+    const uv=attrs?.uv,shade=attrs?.shade,patina=attrs?.patina
     // Projecting each smoothed corner onto its own dominant axis can
     // stretch a whole rock face into a stripe. Both boulders and cliffs
     // carry their own UVs. Wrap a whole number of repeats.
@@ -81,6 +83,9 @@ export class Village extends Batch{
       if(shade){
         const f=shade.getX(t)
         cr*=f;cg*=f;cb*=f
+        if(patina){
+          cr*=patina.getX(t);cg*=patina.getY(t);cb*=patina.getZ(t)
+        }
       }
       if(k===CARDON&&shade){
         u=uv.getX(t);v=uv.getY(t)*13
@@ -93,7 +98,7 @@ export class Village extends Batch{
         const height=(x*e[4]+y*e[5]+z*e[6])/(e[4]**2+e[5]**2+e[6]**2)
         u=uv.getX(t)
         v=k===TAILGATE?uv.getY(t):(height-1.375)/(k===FLAP?1.095:1.125)
-      }else if(k===GLASS||k===LASHING){
+      }else if(k===GLASS||k===LASHING||k===PAINT||k===ILLUMINATED){
         if(dark){cr=.16;cg=.22;cb=.24}
         u=uv.getX(t);v=uv.getY(t)
       }else if(k===LAMP||k===LIT_GLASS){

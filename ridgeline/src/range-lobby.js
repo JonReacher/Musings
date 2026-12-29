@@ -88,7 +88,7 @@ export class RangeLobby{
     }
     if(this.previewNight!==sim.night){
       this.previewNight=sim.night
-      landscapeReady.then(()=>firingLine(r.el('.firing-line'),sim.night))
+      landscapeReady.then(()=>firingLine(r.el('.firing-line'),sim.night,r.scene.high))
     }
     if(room.ready&&sim.bench!==room.seat)sim.moveBench(room.seat)
     if(shared&&(sim.wind.mph!==room.wind.mph||sim.wind.heading!==room.wind.heading)){

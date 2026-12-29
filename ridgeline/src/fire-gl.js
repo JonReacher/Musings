@@ -36,7 +36,7 @@ export const fireFragment=`
 // One instanced, premultiplied pass. Inverse depth zero means sky only.
 // Sample the combined depth texture directly, including in Low quality.
 export function fireSprites(fire,uniforms,aperture){
-  const atlas=new T.DataTexture(new Uint8Array(fireAtlas().buffer),1024,1024)
+  const atlas=new T.DataTexture(new Uint8Array(fireAtlas(fire.highAssets).buffer),1024,1024)
   atlas.minFilter=atlas.magFilter=T.LinearFilter
   atlas.needsUpdate=true
   const geometry=new T.InstancedBufferGeometry()

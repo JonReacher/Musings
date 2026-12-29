@@ -11,12 +11,13 @@ import {once} from 'node:events'
 import {arch,cpus,release,platform} from 'node:os'
 import assert from 'node:assert/strict'
 import {cases,operations,battlefield,command} from './battlefield-scenarios.mjs'
+import {ASSET_QUALITY,defaultAssets} from '../src/asset-quality.js'
 
 const path=name=>fileURLToPath(new URL(name,import.meta.url))
 const text=(value)=>({type:'string',default:value})
 const flag={type:'boolean',default:false}
 const {values:opt}=parseArgs({options:{
-  backend:text('worker'),scenes:text(cases.join(',')),file:text(path('fixture.html')),
+  backend:text('worker'),assets:text(defaultAssets),scenes:text(cases.join(',')),file:text(path('fixture.html')),
   width:text('960'),height:text('540'),frames:text('300'),warmup:text('40'),repeat:text('1'),
   out:text('reports/fields'),compare:text(''),pictures:text(''),diagnose:flag,swiftshader:flag
 }})
@@ -28,6 +29,7 @@ for(const k of numbers){
 }
 if(opt.frames<12||opt.width*opt.height>1920*1080)throw Error('Use 12 or more frames at up to 1080p')
 if(!backends.every(k=>['worker','cpu','js','gpu'].includes(k)))throw Error('Use worker, cpu, js or gpu')
+if(!Object.hasOwn(ASSET_QUALITY,opt.assets))throw Error('Use --assets basic or --assets high')
 const choices=[...cases,...operations]
 if(!scenes.every(k=>choices.includes(k)))throw Error('Use '+choices.join(', '))
 const pictures=new Set(opt.pictures?opt.pictures.split(',').map(Number):[])
@@ -131,7 +133,7 @@ async function measure(browser,scene,backend,name){
   await page.goto(url)
   await page.addScriptTag({content:bundle})
   const inputs=Array.from({length:Math.max(warmup,frames)},(_,i)=>[command(scene.id,i),command(scene.id,i,1)])
-  const options={width,height,backend,warmup,frames,diagnose}
+  const options={width,height,backend,warmup,frames,diagnose,assets:opt.assets}
   const cold=await resources(cdp,browserCdp)
   const loading=diagnose?await trace(cdp,name+'-deploy'):null
   await page.evaluate(args=>routeTest.start(args),{scene,inputs,options})

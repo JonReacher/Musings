@@ -4,6 +4,7 @@ import {Matrix4} from 'three'
 import {PLASTER,STONE,TILE,SLATE,PLANK,STEEL,GLASS,LIT_GLASS,FLAT} from './scenery.js'
 import {tint} from './mesh.js'
 import {paint} from './village.js'
+import {art,panel} from './high/paint.js'
 
 const pi=Math.PI,both=[-1,1],cream=0xe1d2b4,iron=0x353738,beam=0x584237,copper=0x427068
 function gable(b,z,w,y,peak,wall,damage,high){
@@ -78,6 +79,7 @@ function dormers(b,plan,{trim,roof,snow},high){
     b.use(PLANK).box(x,y,z,1.39+extra,1.59,1.39,tint(trim,.79))
     for(const u of single?[-.56,.56]:[0]){
       b.use(GLASS).box(x+u,y+.142,z+.704,.93,.84,.077,0x39515e)
+      if(b.high)panel(b.fine(),art.window,x+u,y+.142,z+.748,.918,.832)
       b.use(PLANK).box(x+u,y+.142,z+.758,.056,.846,.056,cream)
       b.box(x+u,y+.116,z+.761,.91,.057,.056,cream)
     }
@@ -146,12 +148,17 @@ function dial(b,y,z,lit,high,broken){
   b.use(lit&&b.night?LIT_GLASS:FLAT).tube(0,y,z+.158,.939,.067,0xffecc0,1,20,pi/2)
   if(lit)b.night?.add(b,'window',0,y,z+.228,0,1)
   const f=b.fine().use(FLAT)
-  for(let i=0;i<12;i++){
-    const a=i*pi/6,r=i%3?.829:.786
-    f.box(-r*Math.sin(a),y+r*Math.cos(a),z+.207,.072,i%3?.109:.246,.041,iron,0,0,a,4)
+  // The face replaces the hands, so it must stay with the tower when
+  // narrow fittings drop out. Only the pane with a working lamp transmits.
+  if(b.high)panel(b,art.clock,0,y,z+.201,1.956,1.956,0,0xffffff,0,0,24,null,lit&&!!b.night)
+  else{
+    for(let i=0;i<12;i++){
+      const a=i*pi/6,r=i%3?.829:.786
+      f.box(-r*Math.sin(a),y+r*Math.cos(a),z+.207,.072,i%3?.109:.246,.041,iron,0,0,a,4)
+    }
+    for(const [a,len] of [[-.98,.665],[1.151,.488]])
+      f.box(-.5*len*Math.sin(a),y+.5*len*Math.cos(a),z+.223,.086,len,.04,iron,0,0,a,4)
   }
-  for(const [a,len] of [[-.98,.665],[1.151,.488]])
-    f.box(-.5*len*Math.sin(a),y+.5*len*Math.cos(a),z+.223,.086,len,.04,iron,0,0,a,4)
   if(high&&broken){
     f.box(.432,y-.35,z+.215,.042,.96,.034,iron,0,0,.68,4)
     f.box(.185,y-.19,z+.215,.04,.56,.029,iron,0,0,-1.26,4)

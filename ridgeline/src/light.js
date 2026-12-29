@@ -208,7 +208,7 @@ export const lighting=atmosphere+`
 export function makeMaterial(uniforms,variant='static'){
   const gun=variant==='gun',moving=variant==='mobile',fixed=variant==='static'
   const item=gun?`
-      #ifdef ENHANCED
+      #if defined(ENHANCED) || defined(HIGH_ASSETS)
       varying vec4 part;
       #endif
   `:''
@@ -248,7 +248,7 @@ export function makeMaterial(uniforms,variant='static'){
         `:''}
         ${gun?`
         alloy=surface;clothMap=vec4(grain.xy,0.,0.);fabric=grain.z;
-        #ifdef ENHANCED
+        #if defined(ENHANCED) || defined(HIGH_ASSETS)
         // Keep the finish locked to the part through recoil and reloads.
         // Inward faces near the optical axis receive less ambient light.
         float inward=clamp(-dot(position.xy,normal.xy)*29.,0.,1.);
@@ -271,6 +271,9 @@ export function makeMaterial(uniforms,variant='static'){
       ${item}
       ${fixed?`
       varying vec2 tile;flat in float layer;
+      #ifdef HIGH_ASSETS
+      uniform sampler2D paintTex;
+      #endif
       #ifdef ENHANCED
       // Cargo markings are on the original box faces. Filter the edges in
       // face space so the hardware stays legible through a slow camera pan.
@@ -360,7 +363,7 @@ export function makeMaterial(uniforms,variant='static'){
           // several normals in a single pixel. Keep broad panels polished.
           vec3 turn=fwidth(normalW);
           float metal=alloy.y,rough=clamp(alloy.x+min(.2,dot(turn,turn)*.9),.15,.98);
-          #ifdef ENHANCED
+          #if defined(ENHANCED) || defined(HIGH_ASSETS)
           float cloth=1.-smoothstep(.07,.29,metal);
           vec2 along=vec2(part.z+.83*part.x,part.y-.61*part.x);
           vec2 fabricUV=vec2(dot(part.xyz,vec3(.54,.29,-.79)),dot(part.xyz,vec3(.79,-.31,.43)));
@@ -396,7 +399,7 @@ export function makeMaterial(uniforms,variant='static'){
               n=normalize(n+wear*.084);
             }
           }
-          #ifndef ENHANCED
+          #if !defined(ENHANCED) && !defined(HIGH_ASSETS)
           n=normalize(n+wear*(.026+.037*(1.-metal)));
           #endif
           vec3 sun=handSun;
@@ -410,7 +413,7 @@ export function makeMaterial(uniforms,variant='static'){
           #else
           vec3 sky=probe(r,rough);
           #endif
-          #ifdef ENHANCED
+          #if defined(ENHANCED) || defined(HIGH_ASSETS)
           // Blue sky on rolled edges and a warm grazing reflection on the
           // milled faces. Keep sight interiors dark even in full sun.
           float open=smoothstep(-.57,.76,n.y);
@@ -435,6 +438,29 @@ export function makeMaterial(uniforms,variant='static'){
             // Interpolating an ID can switch the plaster/dye formulas
             // between adjacent pixels on the very same triangle.
             float idx=layer;
+            #ifdef HIGH_ASSETS
+            if(idx>=7.){
+              // The art sheet is top-down in both renderers. Clamp the
+              // mip below the point where adjacent motifs could bleed.
+              vec2 dx=dFdx(tile),dy=dFdy(tile);
+              float lod=clamp(.5*log2(max(1.,1048576.*max(dot(dx,dx),dot(dy,dy)))),0.,5.);
+              float size=(tile.y>=.75||(tile.x>=.5&&tile.y>=.5))?.125:.25;
+              vec2 cell=floor(tile/size)*size;
+              float pad=.5*exp2(ceil(lod))/1024.;
+              c*=textureLod(paintTex,clamp(tile,cell+pad,cell+size-pad),lod).rgb;
+              if(idx==8.){
+                #ifdef AFTER_DARK
+                  // Light passes through painted glass, but a thermal
+                  // optic sees the cooler pane and its leadwork.
+                  gl_FragColor=thermal?vec4(c*vec3(.74,.73,.71),1.):vec4(c*vec3(1.11,1.09,1.06),.25);
+                  return;
+                #else
+                  glow=c*c*1.32;
+                #endif
+              }
+              rough=.66;
+            }else
+            #endif
             if(idx==-10.){
               // Cardón areoles sit on each raised rib. Filter them out
               // before the rows shrink to a single pixel in the distance.

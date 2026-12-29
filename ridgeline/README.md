@@ -221,7 +221,7 @@ In [Ghost Studio](../ghost-studio/), choose **Terrain** to generate maps up to *
 
 For five operations in one town, import [Iron Junction](../ghost-studio/examples/iron-junction.json). Choose **Save → Back → Solo mission**. In **Scenario**, select **Paper Trail**. Enter **42** under **Mission seed** and press **Enter**. Try **0** for a night approach with different starting positions, a different dispatch desk and new patrols. **Roll** picks a new seed. **Classic** returns to the original rescue. Use [Operations in Studio](../ghost-studio/DEVELOPMENT_HANDOFF.md#make-another-scenario) to edit stages, place alternatives and set a default. Both co-op partners need a build that supports version 5. The host chooses the scenario, seed and difficulty.
 
-Try [Belfry Crossing](../ghost-studio/examples/belfry-crossing.json) in **Mission editor → Import → Playtest**. Follow the centre street through the church, use **E** with a teammate beside the prisoner and escort them through the rear door to extraction. Set **Time of day → Night** to play the same streets with fires and lit interiors. Studio’s **Packs** panel controls the nine regional settings, road surfaces, Basic or High asset detail, fire, skyline and ambient audio. Both co-op partners need the matching Commander for version 4. See the [regional examples](../ghost-studio/DEVELOPMENT_HANDOFF.md).
+Try [Belfry Crossing](../ghost-studio/examples/belfry-crossing.json) in **Mission editor → Import → Playtest**. Follow the centre street through the church, use **E** with a teammate beside the prisoner and escort them through the rear door to extraction. Set **Time of day → Night** to play the same streets with fires and lit interiors. Studio’s **Packs** panel controls the nine regional settings, road surfaces, pack decoration, fire, skyline and ambient audio. Both co-op partners need the matching Commander for version 4. See the [regional examples](../ghost-studio/DEVELOPMENT_HANDOFF.md).
 
 [Cinder Lane](../ghost-studio/examples/cinder-lane.json) starts at night. Look up to the right for windblown embers above the damaged shops. Walk east past the smoking car and rescue the scout in the freight shed. The wreck also burns by day. In Studio, [3 → Find fire → Play fire](../ghost-studio/DEVELOPMENT_HANDOFF.md#watch-the-embers-in-studio) lets you pause the sparks and inspect them from another angle.
 
@@ -233,7 +233,26 @@ In Studio, click **Performance** beside the asset count to find crowded areas, i
 
 Both editors fit objects to the ground automatically. Closed buildings use stone foundations, walkable buildings level the terrain around their entrances, and vehicles settle on their wheels. Moving or deleting a building restores the underlying paint. Select an object to check for a **Steep site** warning and inspect the result in Playtest.
 
+## Asset quality
+
+Choose **Settings → Display → Asset quality** in Commander or **Asset quality** below **Operations** in [Ghost Studio](../ghost-studio/index.html). Both standalone pages include both sets. Pages served from the same origin read the same local preference when they open. An already open tab keeps its current view. Browsers can give downloaded HTML files separate storage, so select the level in each file if needed.
+
+| Setting | What you see |
+| --- | --- |
+| **High** (default) | Detailed versions of all 64 scenery types, including intact, damaged and ruined buildings, vehicles, farm and harbor equipment, foliage and street props. Room furnishings, ground, uniforms, field equipment and the Armory also get finer materials and finishes. |
+| **Basic** | The original artwork and models. Choose this for lower memory use and faster play on a busy map. |
+
+Studio refreshes its library and 3D view immediately. In a mission, a change applies on the next deployment. The choice stays local. Players can use different levels in co-op and share the same maps, collision, cover, routes, doors and objectives.
+
+Studio’s **Packs → Pack decoration** controls the density of regional scenery details stored in version 4 and 5 missions. **Asset quality** controls how your browser renders that mission. The same authored pack works with either asset set.
+
+To compare a scene, open **Settings → Camera views** and toggle **Assets**. The camera and render preset stay fixed. This comparison leaves the saved preference alone. You can also open [Basic](index.html?assets=basic) or [High](index.html?assets=high) for one visit.
+
+For a moving comparison on your own computer, run **60 s benchmark** with each setting. From a development checkout you can also [replay the same squad inputs](PERFORMANCE.md#moving-squads) on both asset sets with adaptive resolution.
+
 ## Graphics
+
+**Render quality** controls shading and resolution independently of the assets. For a laptop, start with High assets and leave adaptive resolution on. Try Basic on the same camera if turns feel slow.
 
 On a first visit the game starts with **High · Fast**, **Software**, **Adaptive resolution** and **Show performance** enabled. It skips WebGL entirely. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution.
 
@@ -282,6 +301,8 @@ For local WebRTC checks, run `npm run build:qa`, then install the optional nativ
 Run `npm run export:equipment` to write 53 assembled models and 147 detached parts to `reports/Ghost-Commander-Equipment.zip`. To [export a custom build](assets/equipment/README.md#export-a-configured-build), start with `npm run export:equipment -- --list`. The equipment guide explains the GLB import format, pivots and moving parts. Run `npm run export:catalog` to render the two illustrated sheets into `reports/`.
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
+
+Run `npm run export:library -- --high` for the [editable High library](tools/library/README.md) or omit `-- --high` for Basic. Each ZIP contains all 64 scenery models, seven animated characters, 53 equipment models, 147 detached parts and six illustrated sheets. The [equipment guide](assets/equipment/README.md) covers individual builds and attachments. Both apps run without downloading these optional libraries.
 
 ## Field characters
 

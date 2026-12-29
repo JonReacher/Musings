@@ -8,6 +8,9 @@ import {Batch} from '../../ridgeline/src/mesh.js'
 import {populate} from '../../ridgeline/src/scenery.js'
 import {NightLights} from '../../ridgeline/src/night.js'
 import {firesEnabled} from '../../ridgeline/src/fire.js'
+import {assetQuality} from '../../ridgeline/src/asset-quality.js'
+import {packCards} from '../../ridgeline/src/undergrowth.js'
+import {crownCards} from '../../ridgeline/src/high/canopy.js'
 import {particleLimit} from '../../ridgeline/src/embers.js'
 
 const half=27
@@ -16,6 +19,9 @@ export const areaSide=half*2
 // Nine 512px surface layers and nine 256px relief layers in surfaces.js.
 // These RGBA arrays are shared. Do not charge an image per placement.
 export const sheetBytes=9*4*(512**2+256**2)
+// High retains the original sheet, develops nine colour layers and adds
+// one painted atlas. Neither estimate includes mipmaps or renderer copies.
+export const highSheetBytes=9*4*512**2+4*1024**2
 
 function axes(n,limit){
   const x=half*Math.floor(n/half),values=[]
@@ -32,35 +38,39 @@ function area(x,z){
 }
 // Crossed foliage planes built by landscape.foliage(), excluding automatic
 // backdrop trees and ground grass. These are counts, not FPS weights.
-function foliage(k,high){
+function foliage(o,decorated,high){
+  const {k}=o
   if(k==='fir')return 2
   if(k==='bush')return 4
-  if(high&&k==='hedge')return 12
-  if(high&&(k==='oak'||k==='poplar'))return 24
-  return 0
+  if(!decorated||!['hedge','oak','poplar'].includes(k))return 0
+  let cards=0
+  const emit=high?crownCards:packCards
+  emit(o,()=>0,()=>cards++)
+  return cards
 }
 // Run the same builders as the thumbnail catalogue but only count their
 // primitives. Retain no meshes, drafts or light fields. This is a sample
 // on level ground. Seeded details, wall skirts and room layouts can vary.
 class Tally extends Batch{
-  constructor(){super();this.triangles=0}
+  constructor(high){super();this.high=high;this.triangles=0}
   use(){return this}
   fine(){return this}
+  detail(){return this}
   solid(...args){this.box(...args)}
   put(g){this.triangles+=(g.index?.count??g.attributes.position.count)/3}
   tri(){this.triangles++}
 }
 const models=new Map()
-function sample(k,theater,night,fixtures){
-  const key=[k,theater?.region,theater?.detail,night,fixtures].join('/')
+function sample(k,theater,night,fixtures,high){
+  const key=[k,theater?.region,theater?.detail,night,fixtures,high].join('/')
   if(models.has(key))return models.get(key)
-  const o=item(k,0,0),batch=new Tally()
+  const o=item(k,0,0),batch=new Tally(high)
   const map={version:theater?4:1,theater,seed:443,terrain:{height:()=>0},items:[o]}
   batch.blackout=night&&!fixtures
   if(fixtures)batch.night=new NightLights([o])
   planInteriors(map)
   populate(map,rng(map.seed),()=>batch)
-  const leaves=foliage(k,theater?.detail==='high'),solid=+isSolid(k)
+  const leaves=foliage(o,theater?.detail==='high',high),solid=+isSolid(k)
   const stats={solid,leaves,rooms:o.plan?1:0,boxes:o.plan?.solids.length??solid,
     triangles:batch.triangles+leaves*(k==='fir'?4:2),
     fires:+(k==='blaze'),lamps:batch.night?.lights.length??0}
@@ -80,7 +90,8 @@ function add(a,obj,index){
   a.lamps+=obj.lamps
 }
 
-export function performanceReview(map,focus={x:0,z:0}){
+export function performanceReview(map,focus={x:0,z:0},assets){
+  const quality=assetQuality(assets)
   const bound=mapBound(map),limit=bound-half
   const local=area(clamp(focus.x,-limit,limit),clamp(focus.z,-limit,limit))
   const all=area(0,0),cells=new Map(),seen=new Map(),overlaps=[]
@@ -108,7 +119,7 @@ export function performanceReview(map,focus={x:0,z:0}){
       match.last=index;match.count++;copies++
     }
 
-    if(!types.has(k))types.set(k,sample(k,theater,night,fixtures))
+    if(!types.has(k))types.set(k,sample(k,theater,night,fixtures,quality==='high'))
     const obj=types.get(k)
     add(all,obj,index)
     if(x>=local.x-half&&x<local.x+half&&z>=local.z-half&&z<local.z+half)add(local,obj,index)
@@ -137,7 +148,7 @@ export function performanceReview(map,focus={x:0,z:0}){
   }
   // Use the runtime ceiling, including ember trails and any sills.
   // The distant skyline has a separate budget.
-  return {bound,night,fixtures,active,skyline:active&&theater.skyline,
+  return {quality,bound,night,fixtures,active,skyline:active&&theater.skyline,
     sprites:active?particleLimit(theater.detail==='high'):0,all,areas,copies,overlaps}
 }
 

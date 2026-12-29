@@ -24,14 +24,14 @@ const role=(p,id)=>select(p,'.sq-roles [data-role="'+id+'"]')
 const slot=(p,i)=>select(p,'.sq-own [data-slot="'+i+'"]')
 const gear=(p,id)=>select(p,'.sq-special [data-id="'+id+'"]')
 const kits=(p,container)=>p.locator(container+' [data-kit]').evaluateAll(els=>els.map(el=>el.dataset.kit))
-async function player(name,team){
+async function player(name,team,assetQuality){
   const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
   page.on('pageerror',e=>errors.push(name+' '+e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(name+' '+m.text())})
   await page.route('https://ridgeline.test/',r=>r.fulfill({path,contentType:'text/html'}))
-  await page.addInitScript(({name,team})=>{
+  await page.addInitScript(({name,team,assetQuality})=>{
     localStorage.setItem('ridgeline.squad',JSON.stringify(team))
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true,callsign:name}))
+    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',assetQuality,mute:true,callsign:name}))
     const draw=CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText=function(text,x,...rest){
       if(this.canvas.id==='hud'&&String(text).startsWith('BRAVO · CEDAR ·')){
@@ -47,7 +47,7 @@ async function player(name,team){
     window.advance=(n=1)=>{
       for(let j=0;j<n;j++)for(const f of frames.splice(0))f(testGame.last+100)
     }
-  },{name,team})
+  },{name,team,assetQuality})
   await page.goto('https://ridgeline.test/')
   await page.evaluate('window.g=testGame; g.input.unlocked=true; document.fonts.ready')
   await click(page,'online')
@@ -99,7 +99,8 @@ async function connect(a,b){
 }
 try{
   const initial=['support','miner','grenadier','rifleman','engineer']
-  const [a,b]=await Promise.all([player('Birch',DEFAULT_SQUAD),player('Cedar',initial)])
+  // Match render presets, but play and restart with different artwork.
+  const [a,b]=await Promise.all([player('Birch',DEFAULT_SQUAD,'high'),player('Cedar',initial,'basic')])
   await connect(a,b)
   await click(a,'net-accept')
   await until(a,'g.net.edits[1]>0')
@@ -165,6 +166,7 @@ try{
   await click(a,'net-launch')
   for(const page of [a,b]){
     await until(page,'g.net.streaming && !g.waiting')
+    assert.equal(await page.evaluate('g.view.env.assetQuality'),page===a?'high':'basic')
     assert.deepEqual(await page.evaluate('g.sim.rosters.map(t=>t.map(u=>u.kit))'),[alpha,bravo])
     assert.deepEqual(await page.evaluate('g.sim.players.map(p=>p.charges)'),[2,3])
     assert.equal(await page.evaluate('g.sim.map.name'),'Motor Pool')
@@ -220,6 +222,7 @@ try{
   await click(a,'restart')
   for(const page of [a,b]){
     await until(page,'g.net.session===2 && g.net.streaming && !g.waiting')
+    assert.equal(await page.evaluate('g.view.env.assetQuality'),page===a?'high':'basic')
     assert.deepEqual(await page.evaluate('g.sim.rosters.map(t=>t.map(u=>u.kit))'),[alpha,bravo])
     assert.deepEqual(await page.evaluate('[g.sim.mines.length,g.sim.vehicles.map(v=>v.integrity),g.sim.players[1].charges]'),[0,[1,2],3])
   }
@@ -256,7 +259,7 @@ try{
   assert.equal(await summary(b),result)
   await a.screenshot({path:output+'/results.png'})
   assert.deepEqual(errors,[])
-  console.log('Deployment, light and heavy AT, guest mine, handoff, tactical map, restart, ordered anti-armor fire and debrief passed')
+  console.log('Mixed High and Basic deployment, light and heavy AT, guest mine, handoff, tactical map, restart, ordered anti-armor fire and debrief passed')
 }finally{
   if(errors.length)console.error(errors)
   for(const pc of pcs)pc.close()

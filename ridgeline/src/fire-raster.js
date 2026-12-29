@@ -75,12 +75,12 @@ function streak(renderer,p,i,aperture){
 // Draw after the sensor so a flame seen against the cold sky stays hot.
 // The atlas is premultiplied. Additive glows and opaque soot share the same
 // depth-tested pass and never write into the reusable scenery buffers.
-export function fireParticles(renderer,{particles:p,count}){
+export function fireParticles(renderer,{particles:p,count,highAssets}){
   if(!count)return
-  const atlas=fireAtlas()
+  const atlas=fireAtlas(highAssets)
   const aperture=renderer.vision?renderer.sensor.aperture:null
   if(renderer.fast){
-    const base=cacheBytes(renderer,atlas),ranges=cacheBytes(renderer,fireRanges())
+    const base=cacheBytes(renderer,atlas),ranges=cacheBytes(renderer,fireRanges(atlas))
     const offset=renderer.arena
     // The sensor mask is resolution-dependent. Use frame scratch so that
     // adaptive resolution changes cannot strand masks in the mesh cache.
@@ -91,7 +91,7 @@ export function fireParticles(renderer,{particles:p,count}){
     // Moonlight resolves pane and emitter markers to opaque RGB. The
     // kernel can then ignore sub-byte glow beyond the visible disk.
     const opaque=!!renderer.night&&!renderer.vision
-    renderer.fast.fireParticles(base,offset,count,aperture?end:0,ranges,opaque)
+    renderer.fast.fireParticles(base,offset,count,aperture?end:0,ranges,opaque,highAssets)
     return
   }
   const {w,h,rgb,depth}=renderer

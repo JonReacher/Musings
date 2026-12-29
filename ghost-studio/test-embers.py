@@ -181,17 +181,32 @@ def exercise(browser):
     hold()
     assert lit() > 60, 'The street is obstructed'
     seen = []
+    assets = find('#ed-quality')
+    assert assets.input_value() == 'high'
     for i in range(10):
         click('fire-frame')
         frames(2)
         assert tour.inner_text().strip().lower() == f'fire {i%9+1}/9'
         assert lit() > 60, f'Fire {i+1} is hidden'
         seen.append(fingerprint())
+        # The ninth stop wraps to the first on the next click. A change
+        # of artwork alone should keep the stop, paused clock and camera.
+        if i in (0, 8):
+            for tier in ('basic', 'high'):
+                assets.select_option(tier)
+                hold()
+                assert tour.inner_text().strip().lower() == f'fire {i+1}/9'
+                assert (fingerprint() == seen[-1]) == (tier == 'high')
+                assert lit() > 60 and draft() == source
     assert seen[0] == seen[9] and len({shot[2] for shot in seen}) == 9
     assert draft() == source
     playback()
+    assets.select_option('basic')
+    frames()
+    assert tour.inner_text().strip().lower() == 'fire 1/9'
     click('fire-frame')
-    assert 'pause' in button.inner_text().lower()
+    assert tour.inner_text().strip().lower() == 'fire 2/9'
+    assert 'pause' in button.inner_text().lower() and lit() > 60
     click('fire-preview')
     hold()
     assert draft() == source and not errors, errors

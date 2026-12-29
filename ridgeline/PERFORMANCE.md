@@ -4,6 +4,78 @@ For the fixed-input forest, urban, burning night and two-squad trials, see [Batt
 
 The built-in v0.7 benchmark runs the same First Light rescue with five M4A1s on every device. Saved role and Armory preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
 
+## Basic and High assets
+
+Choose **Asset quality** separately from **Render quality**. On a laptop, start with High assets, High · Fast rendering and adaptive resolution. Use **Settings → Camera views → Assets** to compare the models from a fixed pose. Run **60 s benchmark** with each set to compare motion. If turns feel slow or adaptive resolution is losing too much detail, try Basic. The same maps and saves work in both modes.
+
+High shares one 1024 × 1024 sheet for glass, painted trim, plants, signs, fabric and vehicle fittings. The six software mip levels together use about 5.33 MiB. The scenery worker uses spare space in its existing memory. Basic leaves the sheet out of the scene.
+
+Fine trim drops out as its projected size falls. Rocks, cacti, palms, banana groves and reed beds switch to simpler meshes at a distance. High draws fir trunks in 54 m groups so a busy forest needs fewer draw calls. Roots and low branches stay in 13.5 m groups for close views. Magnification brings detail back. Nearby soldiers carry extra fittings on their existing joints. The two more distant rigs keep the original triangle counts. On a trail, High smooths the light and wheel tracks while keeping the grain of the ground texture.
+
+For repeatable runs, use the same build, alternate the order and close other busy tabs. The second command fixes the pixel count so that adaptation cannot conceal the difference in work per frame. Repeat each with `--assets high`. The JSON includes the selected assets, render preset, actual resolutions, timing windows, scene buffer estimates and mission result. When comparing a Studio mission, keep its **Pack decoration**, time and weather fixed.
+
+```sh
+npm run benchmark -- --backend cpu --quality native --assets basic
+npm run benchmark -- --backend cpu --quality native --assets basic --lock --width 960 --height 540
+```
+
+### Moving squads
+
+The three tables below record the earlier Milestone 6 comparison, before the European street update and the changes to fir and smoke rendering. The commands also support Iron Junction in the current build.
+
+Use Node 24 and Chromium from the `ridgeline` directory. Set `CHROMIUM` to the browser executable if needed. The [paired replay](tests/compare-asset-motion.mjs) uses the same [scenarios and commands](tests/battlefield-scenarios.mjs) as the fixed-resolution tests. Use `--scenes ledger,blackout,forest,town,fire,battle` to include both Iron Junction routes. Each pair starts a fresh browser for each asset set. The next pair runs in reverse order.
+
+```sh
+npm run build:qa
+npm run benchmark:assets -- --scenes town,fire --repeat 2
+```
+
+The reports in `reports/asset-motion/` include frame intervals, internal resolution, worker use and the final simulation state. The replay checks that the state matches across both tiers and every repetition. Rebuild the QA page after changing the game.
+
+In the table below the normal browser frame loop runs a ten-second route with High · Fast and adaptive resolution. Chromium 156 used WebAssembly SIMD, a scenery worker and a 1920 × 1080 window. The browser reported four cores on a shared Linux host with a four-core quota. After 40 warm-up frames each mission restarted at 896 × 504. Both tiers received identical commands for 300 simulation ticks, even when multiple ticks shared a frame.
+
+| Mission | Basic FPS | High FPS | Basic P95 | High P95 |
+| --- | ---: | ---: | ---: | ---: |
+| Timber Line | 37.1 | 35.1 | 48.4 ms | 51.1 ms |
+| Belfry Crossing, day | 36.4 | 30.7 | 45.3 ms | 57.7 ms |
+| Belfry Crossing, night | 26.1 | 24.0 | 59.7 ms | 65.2 ms |
+| Crossfire | 34.4 | 29.3 | 45.7 ms | 55.1 ms |
+
+Each value averages six runs per setting. P95 is the interval within which 95% of frames finished. Host load varied considerably. For example, Basic ranged from 25.9 to 45.9 FPS on Timber Line. Night fires were the heaviest workload. Even with adaptive resolution, both settings averaged below 30 FPS there. These numbers describe this test host. Use the in-game benchmark on your own laptop before choosing a preset.
+
+### Regional scenery
+
+These measurements isolate scenery cost on the nine [Studio starters](../ghost-studio/examples/). In each mission the camera followed the same sweep on both tiers, with **Pack decoration** set to High. Chromium 156 ran the High · Fast software renderer at 960 × 540 on a shared Linux host with a four-core CPU quota. The simulation was paused and the first-person weapon hidden. Each tier drew 12 warm-up frames and 84 timed frames per view, alternating in groups of six. All timed draws used the worker. Times exclude simulation and display.
+
+| Mission | Objects | Basic median | High median | Basic P95 | High P95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Belfry Crossing | 550 | 19.00 ms | 20.35 ms | 36.9 ms | 34.0 ms |
+| Fallow Mill | 314 | 14.55 ms | 17.60 ms | 18.6 ms | 22.0 ms |
+| Last Tram | 297 | 26.25 ms | 24.15 ms | 56.3 ms | 38.3 ms |
+| Foundry Row | 259 | 12.45 ms | 13.25 ms | 16.9 ms | 18.7 ms |
+| Timber Line | 3,057 | 20.80 ms | 21.60 ms | 29.5 ms | 33.4 ms |
+| Green Hollow | 674 | 24.90 ms | 20.40 ms | 30.4 ms | 26.0 ms |
+| North Quay | 185 | 8.65 ms | 8.60 ms | 11.5 ms | 12.5 ms |
+| High Divide | 577 | 12.60 ms | 13.25 ms | 16.8 ms | 17.4 ms |
+| Salt Yard | 388 | 9.70 ms | 11.90 ms | 13.1 ms | 14.0 ms |
+
+The median of the nine paired differences was 0.8 ms more per draw on High. The starting view in Green Hollow drew 155,632 triangles on High and 329,196 on Basic. The cost of extra materials and smaller groups varies with the view. Fallow Mill drew fewer triangles on High and still took about 3 ms longer.
+
+### WebGL scene complexity
+
+The [battlefield replay](../ghost-studio/docs/PERFORMANCE.md#reproduce-the-runs) counted WebGL work at 960 × 540 on High · Fast. Each route used 12 warm-ups and 120 frames with fixed inputs. Counts include the passes submitted by the renderer. Chromium used SwiftShader for visual verification. A physical GPU is needed to measure hardware frame rates.
+
+| Mission | Basic draws per frame | High draws per frame | Basic triangles per frame | High triangles per frame |
+| --- | ---: | ---: | ---: | ---: |
+| Timber Line | 198 | 465 | 265,343 | 244,558 |
+| Belfry Crossing, day | 96 | 150 | 280,959 | 254,033 |
+| Belfry Crossing, night | 98 | 152 | 283,318 | 256,846 |
+| Crossfire | 220 | 383 | 419,712 | 396,394 |
+
+High used one additional texture per scene. Separate batches let the renderer drop fine fittings and substitute simpler plant shapes at a distance. These routes submitted fewer triangles and more draw calls with High. Draw overhead can still cost time, particularly in a forest. The tower clock and stained glass stay in the main building mesh so they remain visible from the far side of a street.
+
+The 40 sampled Basic frames matched the colour checksums and actor states from Milestone 6 (`d21b238`). High changed the images and kept the same simulation results. All 12 full PNG pairs from frames 12, 60 and 120 were also compared against the earlier build.
+
 ## Enhanced at 1080p
 
 Open `?profile=high` and `?profile=enhanced` in turn on the same display and browser. Go fullscreen and run **60 s benchmark** from each menu. Keep the tab visible, alternate the order across runs and check the saved JSON. For a valid fixed 1080p result all measured frames must use WebGL 2 and the minimum and maximum buffer sizes must both be 1920 × 1080. Exclude runs with a renderer switch or a hidden tab. Compare moving or aiming, the slowest ten seconds, and P95 frame intervals as well as the average. At 60 Hz each refresh is about 16.67 ms.
@@ -93,7 +165,9 @@ The regular game link defaults to **High · Fast**, **Software**, **Adaptive res
 
 The reference laptop's Automatic run switched to WebAssembly 3.05 seconds into the timed route. It averaged 32.81 FPS, with 21.11 FPS in the slowest ten seconds and two gaps of at least one second. Its 451,584 median pixels equal 896 × 504 at 16:9. The last frame was 819 × 461. The new adaptive software preset starts at that median area and changes it in small steps based on redraws. It ignores cached scenery when deciding how much detail to add. It normally protects 832 × 468 pixels and allows a lower emergency budget under sustained overload. Dimensions here assume a 16:9 viewport large enough for the chosen budget.
 
-High · Fast uses one extra worker on browsers with WebAssembly SIMD and at least four reported logical processors. Each frame uses one camera pose. The worker draws upper scenery rows while the main thread draws the lower rows and foreground. A depth comparison combines those parts before the existing edge filter and HUD. The split adjusts to the measured cost of each part. The worker keeps its own texture and mesh data. If the browser blocks workers or a reply times out, the same renderer can draw the entire image locally. If WebAssembly itself is unavailable, adaptive JavaScript rendering starts at 512 × 288.
+High · Fast uses one extra worker on browsers with WebAssembly SIMD and at least four reported logical processors. Each frame uses one camera pose. The worker draws upper scenery rows while the main thread draws the lower rows and foreground. A depth comparison combines those parts before the existing edge filter and HUD. The split adjusts to the measured cost of each part. The worker keeps its own texture and mesh data.
+
+If the browser blocks workers or a reply takes longer than 250 ms, the main thread draws the whole frame. A worker that replies within the next second can rejoin on a subsequent frame. The renderer discards the late image. If the worker stays silent or misses a second deadline, the renderer terminates it and continues on the main thread. If WebAssembly itself is unavailable, adaptive JavaScript rendering starts at 512 × 288.
 
 ### High · Fast measurements
 

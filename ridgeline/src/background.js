@@ -12,6 +12,10 @@ function backgroundThread(){
       kernel.init(1,1)
       kernel.terrainSpan(data.span,data.arid,data.generated,data.fieldMode)
       new Uint8Array(kernel.memory.buffer,65536,data.textures.byteLength).set(data.textures)
+      if(data.paint){
+        new Uint32Array(kernel.memory.buffer,kernel.fieldAddress(),data.paint.length).set(data.paint)
+        kernel.preparePaint(kernel.fieldAddress())
+      }
       kernel.materials(true)
       self.postMessage(null)
       return
@@ -66,6 +70,7 @@ export class Background {
     this.split=new SplitRows()
     this.share=.5;this.reset()
     this.worker.onmessage=({data})=>{
+      if(this.closed)return
       if(data===null){
         this.releaseURL()
         this.ready=true
@@ -73,6 +78,14 @@ export class Background {
       else{
         this.packet=data.packet
         this.bytes=data.bytes
+        // A late reply can supply reusable storage. Its pixels belong
+        // to an older view and must never resolve another frame.
+        if(!this.ready){
+          clearTimeout(this.timer)
+          this.reset()
+          this.ready=true
+          return
+        }
         if(this.draw&&data.work!=null)this.balance(data.work)
         this.complete(data.packet)
       }
@@ -82,7 +95,9 @@ export class Background {
     try{
       // Character texture maps stay on the main thread.
       const textures=new Uint8Array(r.fast.memory.buffer,65536,r.fast.fieldAddress()-65536).slice()
-      this.worker.postMessage({module:r.module,textures,span:r.span,arid:r.arid,generated:r.generated,fieldMode:r.fieldMode},[textures.buffer])
+      const paint=r.paint?.slice()
+      this.worker.postMessage({module:r.module,textures,paint,span:r.span,arid:r.arid,generated:r.generated,fieldMode:r.fieldMode},
+        paint?[textures.buffer,paint.buffer]:[textures.buffer])
     }catch{this.close()}
   }
   releaseURL(){
@@ -107,7 +122,18 @@ export class Background {
     this.resolve?.(packet)
     this.resolve=null
   }
+  timeout(){
+    // A large initial upload or a busy tab can miss the deadline once.
+    // Draw locally right away. Accept no more work until the old reply
+    // arrives, and retire a silent or repeatedly slow worker.
+    if(this.retried)return this.close()
+    this.retried=true
+    this.ready=false
+    this.complete(null)
+    this.timer=setTimeout(()=>this.close(),1000)
+  }
   close(){
+    this.closed=true
     this.worker.terminate()
     this.releaseURL()
     this.ready=false
@@ -151,9 +177,8 @@ export class Background {
     return this.send({w,h,rows,capacity:this.arena,updates,matrix,moon,fire:glow,packet},transfer)
   }
   submit(r,view,rows){
-    if(this.resolve)return
+    if(!this.ready||this.resolve)return
     const updates=[],commands=[],transfer=[]
-    const mem=r.fast.memory.buffer
     // Only scenery is copied. Use the space reserved for character maps
     // on the main thread, then pack overflow after this worker's buffers.
     // Rebase the cached offsets when the adaptive framebuffer grows.
@@ -161,19 +186,27 @@ export class Background {
       this.cache=r.cache
       this.loaded=new WeakMap()
       this.free=r.fast.fieldAddress()
+      if(r.paint)this.free+=4*(1024**2+512**2+256**2+128**2+64**2+32**2)
       this.limit=r.fast.fieldLimit()
       this.arena=r.arenaStart
     }
     const {w,h,haze}=r,cam=view.camera,matrix=cam.matrixWorldInverse.elements
     this.split.set(matrix,(rows-r.cy)/r.f)
     let scratch=0
-    // New meshes are drawn in full on their first local upload.
     r.backgroundMeshes(view.env,(obj,mode,index)=>{
-      const g=obj.geometry,d=r.cache.get(g),length=Math.min(index.count,g.drawRange.count)
+      const g=obj.geometry,length=Math.min(index.count,g.drawRange.count)
       if(!length)return
+      let d=r.cache.get(g)
+      // A freshly exposed strip of trim can be coplanar with its wall.
+      // Stage new batches before dispatch so both halves resolve
+      // equal depths in the same order, even on the first frame.
+      if(!d?.start){
+        r.raster(obj,null,mode,0,obj.matrixWorld,index)
+        d=r.cache.get(g)
+      }
       if(!d?.start)return
-      // Preserve full local uploads. Once cached, a tile wholly inside
-      // one half needs only one projection, index traversal and draw.
+      // A tile wholly inside one half needs only one projection, index
+      // traversal and draw. Near-plane cuts still use the local clipper.
       const side=this.split.side(g.boundingBox)
       d.workerOnly=side>0
       if(side<0)return
@@ -183,7 +216,7 @@ export class Background {
         const start=this.allocate(size)
         slot={start,version:d.indexVersion,count:d.indexCount}
         this.loaded.set(d,slot)
-        const bytes=new Uint8Array(mem,d.start,size).slice()
+        const bytes=new Uint8Array(r.fast.memory.buffer,d.start,size).slice()
         updates.push(start,bytes)
         transfer.push(bytes.buffer)
       }
@@ -211,7 +244,7 @@ export class Background {
     this.draw=0
     return new Promise(resolve=>{
       this.resolve=resolve
-      this.timer=setTimeout(()=>this.close(),250)
+      this.timer=setTimeout(()=>this.timeout(),250)
     })
   }
 }

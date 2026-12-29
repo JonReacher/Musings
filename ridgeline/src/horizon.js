@@ -4,6 +4,7 @@
 import {clamp,rng,size,TAU} from './world.js'
 import {FLAT,PLASTER,ROCK,STEEL,STONE,TILE} from './scenery.js'
 import {tint} from './mesh.js'
+import {art,panel} from './high/paint.js'
 
 export function regionalRim(map,terrain,settings){
   if(!settings||settings.region==='classic')return terrain
@@ -54,6 +55,15 @@ function coast(tile,terrain,random,high){
       const a=reach(x,d),e=reach(u,d),f=reach(x,t),g=reach(u,t)
       b.tri(x,0,a,u,0,e,x,0,f,tint(color,.95+random()*.1))
       b.tri(u,0,e,u,0,g,x,0,f,tint(color,.95+random()*.1))
+      if(b.high&&j>1&&j<10){
+        // Short, broken lines of reflected sky. Keep the boat and
+        // lighthouse random sequence independent of the highlights.
+        const t=.52+.37*Math.sin(x*3.47+d*6.1),p=x+t*step
+        const v=(a+(e-a)*t)*.48+(f+(g-f)*t)*.52
+        const width=.711+1.56*t
+        b.tri(p,.048,v,p+width,.046,v+.047,p+.321,.07,v-.121,
+          j<5?0xb9d9c3:t<.26?0x79a4b6:0x468b9b)
+      }
       if(!high||d<3||d>85||random()<.5)continue
       const h=x+random()*step,z=f+random()*(a-f),w=.6+random()*5
       b.tri(h,.034,z,h+w,.035,z+.11,h+w*.64,.054,z-.19,random()<.24?0xb8d1c5:0x65a4a6)
@@ -72,6 +82,15 @@ function coast(tile,terrain,random,high){
     b.tube(0,20.93,0,2.03,1.5,0xb54b40,.03,10)
     if(high)for(let i=0;i<10;i++)b.tube(Math.sin(i*TAU/10)*1.4,19.18,Math.cos(i*TAU/10)*1.4,.071,2.3,0xcfb79a)
     b.tube(0,22.3,0,.082,2.7,0x3e4244)
+    if(b.high){
+      for(let i=0;i<12;i++){
+        const a=i*TAU/12,q=(i+1)*TAU/12,dx=2.123*Math.sin(a),dz=2.123*Math.cos(a)
+        b.rod(dx,18.24,dz,dx,19.1,dz,.046,0x393633,1,4,true)
+        b.rod(dx,19.1,dz,2.123*Math.sin(q),19.1,2.123*Math.cos(q),.058,0x494c42,1,4,true)
+      }
+      for(const h of [4,9,15])panel(b,art.window,0,h,2.31-.044*(h-2),.724,1.287)
+      panel(b,b.night?art.amber:art.cab,0,19.32,1.444,1.074,1.46)
+    }
   }
   for(let x=-gap+27;x<bound;x+=high?41+random()*43:119){
     const z=north-61-random()*92
@@ -80,6 +99,12 @@ function coast(tile,terrain,random,high){
     b.tube(0,5.7,0,.091,11.2,0x6f6045)
     b.tri(.13,1.11,.1,3.8,1.41,.1,.13,10.76,.1,0xe9dfc6)
     b.tri(-.14,8.79,.03,-3.8,1.23,.03,-.14,1.6,.03,random()<.56?0xa96747:0x989b95)
+    if(b.high){
+      b.box(0,.827,0,8.46,.233,1.274,0xe4dec0)
+      b.rod(-3.8,1.23,0,0,9.32,0,.046,0x4a4443,1,4,true)
+      b.rod(0,10.89,0,4.02,1.19,0,.049,0x6a5840,1,4,true)
+      b.tri(0,11.14,.12,0,10.491,.12,-1.328,10.94,.12,0xdc492b)
+    }
   }
 }
 
@@ -99,7 +124,11 @@ function village(b,r,high,spire){
   }else b.box(4,h+2.7,1,.87,4,.94,0x614b40)
   b.use(FLAT)
   for(let y=h-1.91;y>1.1;y-=3.16){
-    for(let j=-2;j<=2;j++)b.box(j*2.4,y,4.56,1.18,1.83,.17,0x403933)
+    for(let j=-2;j<=2;j++){
+      b.box(j*2.4,y,4.56,1.18,1.83,.17,0x403933)
+      if(b.high)panel(b,b.night&&(j+Math.floor(y))%3===0?art.amber:art.window,
+        j*2.4,y,4.69,1.086,1.734)
+    }
     if(!high)break
     b.box(0,y-1.1,4.62,14.3,.15,.39,0xb8ae94)
   }
@@ -110,6 +139,7 @@ function works(b,r,high){
     b.use(FLAT).box(j*5.7,8.66,0,6.17,.64,11,0x495559,0,0,.34)
     b.box(2.6+j*5.7,8.78,0,.46,1.83,10.6,0x748d8c)
     b.box(j*5.7,5.43,5.05,4.82,2.16,.32,0x2b363d)
+    if(b.high)panel(b,b.night&&j===1?art.amber:art.transom,j*5.7,5.43,5.248,4.664,1.966)
   }
   const count=1+Math.floor(2*r())
   for(let j=0;j<count;j++){
@@ -132,6 +162,7 @@ function mill(b,high){
     const a=.54+j*TAU/4,x=Math.sin(a),y=Math.cos(a)
     b.rod(0,11,2.35,8*x,11+8*y,2.35,.15,0x523627)
     b.box(5*x,11+5*y,2.36,1.03,5.62,.19,0xede0bc,0,0,-a)
+    if(b.high)panel(b,art.canvas,5*x,11+5*y,2.471,1.024,5.605,0,0xe4c993,0,-a)
     if(high)for(let k=3;k<=7;k++)b.box(x*k,11+y*k,2.48,1.29,.086,.1,0x755240,0,0,-a)
   }
 }
@@ -167,6 +198,16 @@ function hills(b,r,region,high){
       b.use(j<3?ROCK:FLAT,4.1)
       b.tri(...last[j],...face[j],...face[j+1],tint(color,tone))
       b.tri(...last[j],...face[j+1],...last[j+1],tint(color,tone*.96))
+    }
+    if(b.high&&edge>.29&&i%2){
+      const shoulder=face[4],hue=colors[3]
+      if(woods||jungle){
+        const height=2.63+2.18*Math.sin(i*4.69)**2
+        b.use(FLAT).tube(x,shoulder[1]+height*.086,shoulder[2],1.774,height,hue,jungle?.68:.077,5)
+      }else{
+        b.use(ROCK,3).oval(x,shoulder[1]-.613,shoulder[2],2.828,1.638,2.513,
+          tint(hue,.89+.093*Math.sin(i)),false,.13,i,.216)
+      }
     }
     last=face
   }

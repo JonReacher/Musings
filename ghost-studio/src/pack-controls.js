@@ -5,7 +5,7 @@ import {packs,packPreset} from './packs.js'
 
 const field=k=>$('#ed-mission-'+k)
 export function packButton(){
-  return `<button class="ed-terrain ed-packs" data-do="ed-packs" title="Environment packs, asset detail, road surface and fire">
+  return `<button class="ed-terrain ed-packs" data-do="ed-packs" title="Environment packs, decoration, road surface and fire">
     ${ico('cube',24)}<b>Packs</b><span></span>${ico('sliders',17)}</button>`
 }
 export function packSummary(map){
@@ -18,13 +18,13 @@ export function packSettings(){
   return `<div class="ed-mission-settings ed-pack-settings">
     <h2 class="row">${ico('cube')}Packs</h2>
     ${select('region','Environment',regionNames)}
-    ${select('detail','Asset detail',{basic:'Basic',high:'High'})}
+    ${select('detail','Pack decoration',{basic:'Basic',high:'High'})}
     ${select('roads','Road surface',roadNames)}
     ${timeField(false,'ed-mission-time')}
     ${select('fire','Fire sites',fireNames)}
     <label class="row ed-lamps"><input id="ed-mission-skyline" type="checkbox">Distant fires</label>
     <label class="row ed-lamps"><input id="ed-mission-ambience" type="checkbox">Ambient sound</label>
-    <small class="muted">A region sets roads, skyline, fog and scenery. Fine-tune the light and fog in Mission.</small>
+    <small class="muted">Decoration is saved with the mission. Asset quality is local to this browser.</small>
     ${btn('Preview in 3D','ed-mission-view','cube','slim wide')}
     <small class="muted" id="ed-mission-camera">Frame a marker, then zoom in to see the detail.</small>
   </div>`

@@ -216,7 +216,8 @@ export class SquadSetup {
   }
   draw(){
     const {primary}=loadout(this.app.squad[this.slot])
-    for(const canvas of $$('.sq-details canvas'))drawItem(canvas,canvas.dataset.model===primary.id?primary:canvas.dataset.model)
+    for(const canvas of $$('.sq-details canvas'))drawItem(canvas,canvas.dataset.model===primary.id?primary:canvas.dataset.model,
+      {assetQuality:this.app.settings.assetQuality})
   }
   select(slot){
     const next=(slot+5)%5

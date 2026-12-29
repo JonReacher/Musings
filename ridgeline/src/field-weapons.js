@@ -6,6 +6,8 @@ import {compactMesh,gunFrame} from './rig.js'
 import {itemModel} from './weapon-models.js'
 import {bipodLegs} from './weapons/bipod.js'
 import {Batch} from './mesh.js'
+import {uniformTrim} from './high/uniform.js'
+import {finishHardware} from './high/gear.js'
 import {Parts} from './weapons/parts.js'
 import {okc,patrolBlade} from './weapons/special.js'
 
@@ -144,14 +146,14 @@ function combine(body,parts,channel){
   if(n>65535)throw Error('Field model exceeds 16-bit vertex limit')
   const mesh={indices:new Uint16Array(count)}
   for(const [key,data] of Object.entries(body)){
-    if(key==='indices')continue
+    if(key==='indices'||key==='laptopIndices')continue
     const stream=mesh[key]=new data.constructor(n*(data.length/old))
     stream.set(data)
   }
   mesh.indices.set(body.indices)
   const p=new Vector3(),a=new Vector3()
   let j=old,k=body.indices.length
-  for(const {geometry:g,matrix,bone,bore,hands,legs,hinge} of parts){
+  for(const {geometry:g,matrix,bone,bore,hands,legs,hinge,dye=channel} of parts){
     const {position,normal,color,surface,grain}=g.attributes
     if(g.index){
       for(const i of g.index.array)mesh.indices[k++]=j+i
@@ -170,7 +172,7 @@ function combine(body,parts,channel){
       p.fromBufferAttribute(color,i).toArray(mesh.colors,3*j)
       mesh.bones[4*j]=legs&&i>=legs[0].first&&i<legs[1].last?hinge+(i>=legs[1].first?1:0):bone
       mesh.weights[4*j]=255
-      mesh.dyes[4*j]=channel
+      mesh.dyes[4*j]=dye
       mesh.dyes[4*j+2]=Math.round(255*(inset?.71:matte?.58:rough))
       mesh.dyes[4*j+3]=Math.round(31*(inset?.18:surface?.getY(i)??.16))
       if(grain&&grain.getZ(i)>=0){
@@ -185,7 +187,7 @@ function combine(body,parts,channel){
   return mesh
 }
 
-function armed(body,rig,frame,level){
+function armed(body,rig,frame,level,high){
   const {weapon,stowed,gun}=rig,parts=[]
   const add=(root,mount,bone)=>{
     root.updateMatrixWorld()
@@ -199,11 +201,13 @@ function armed(body,rig,frame,level){
     })
   }
   const active=itemModel(weapon,null,level+2)
+  if(high&&!level)finishHardware(active)
   rig.fit??=fitting(rig,frame,active)
   add(active,rig.fit.mount,gun)
   if(stowed&&level<2){
     add(carrier(!level),thighMount,14)
     const other=itemModel(stowed,null,level+3)
+    if(high&&!level)finishHardware(other)
     const {grips,muzzleHeight}=other.userData
     const scale=stowed.pistol?.87:.78
     const local=new Matrix4().makeScale(scale,scale,scale)
@@ -217,9 +221,21 @@ function armed(body,rig,frame,level){
 
 // Make only the levels that actually enter the frustum. Troops carrying
 // the same build share bind streams, including all mounted attachments.
-export function fieldRigs(source){
+export function fieldRigs(source,high=false){
   const base=[],cache=new Map(),frame=gunFrame(source)
   const {channels,gun,muzzle}=source
+  // The new fittings follow existing joints. Share their bind geometry
+  // across loadouts and keep both distance models at their original cost.
+  let scout=source.scout
+  if(high){
+    const lods=scout.lods.slice()
+    scout={...scout,lods}
+    Object.defineProperty(lods,0,{configurable:true,get(){
+      const value=combine(source.scout.lods[0],uniformTrim(channels,true))
+      Object.defineProperty(lods,0,{value})
+      return value
+    }})
+  }
   // Reserve the same palette for either hand, even when the current
   // weapon has no bipod. A swap can reuse the existing pose buffers.
   const action=source.size/12,size=source.size+36
@@ -227,18 +243,21 @@ export function fieldRigs(source){
   bind.set(source.bind)
   for(let i=0;i<3;i++)bind.set(source.bind.subarray(gun*3,gun*3+3),(action+i)*3)
   return (weapon,stowed)=>{
-    if(!weapon)return source.scout
+    if(!weapon)return scout
     const key=weapon.key+'|'+(stowed?.key||'')
     if(cache.has(key))return cache.get(key)
     const rig={bind,size,action,channels,gun,muzzle,weapon,stowed,lods:[]}
     for(let i=0;i<3;i++)Object.defineProperty(rig.lods,i,{configurable:true,enumerable:true,get(){
       const lod=source.lods[i]
       // The GLB's display carbine and magazine are both rigid parts.
-      base[i]??=compactMesh(lod,lod.indices.filter(j=>{
-        const bone=lod.bones[4*j]
-        return bone!==gun&&bone!==gun+1
-      }))
-      const value=armed(base[i],rig,frame,i)
+      if(!base[i]){
+        const body=compactMesh(lod,lod.indices.filter(j=>{
+          const bone=lod.bones[4*j]
+          return bone!==gun&&bone!==gun+1
+        }))
+        base[i]=high&&!i?combine(body,uniformTrim(channels,false)):body
+      }
+      const value=armed(base[i],rig,frame,i,high)
       Object.defineProperty(rig.lods,i,{value})
       return value
     }})

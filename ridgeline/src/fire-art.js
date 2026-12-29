@@ -6,8 +6,8 @@ import {rng} from './world.js'
 export const FLAMES=48,SMOKE=48,HALO=56,SPARK=57,ROOFS=58
 const clamp=x=>Math.max(0,Math.min(1,x))
 const smooth=x=>x*x*(3-2*x)
-const random=rng(0xf1a3)
-const lattice=Float32Array.from({length:64},()=>random()*2-1)
+const seed=0xf1a3,noiseStream=rng(seed)
+const lattice=Float32Array.from({length:64},()=>noiseStream()*2-1)
 
 // Seamless 8-cell vertical period. Advect each octave by an integral
 // number of periods so that the last frame flows into the first one.
@@ -17,9 +17,14 @@ function noise(x,y){
   return (1-v)*((1-u)*lattice[a+c]+u*lattice[b+c])+v*((1-u)*lattice[a+d]+u*lattice[b+d])
 }
 
-let pixels
-export function fireAtlas(){
-  if(pixels)return pixels
+let pixels,detailed
+export function fireAtlas(high=false){
+  if(pixels&&detailed===high)return pixels
+  // Keep just one sheet resident. Rewind to the first roll after the
+  // lattice so changing quality never rearranges the distant skyline.
+  const random=rng(seed)
+  for(let i=0;i<lattice.length;i++)random()
+  detailed=high
   pixels=new Uint8ClampedArray(1024*1024*4)
   for(let id=0;id<62;id++){
     const origin=(id&7)*128+(id>>3)*128*1024
@@ -46,6 +51,15 @@ export function fireAtlas(){
           opacity=clamp(6.5*fuel)*clamp(17*h)*clamp(15*(1-h))*clamp(7*(1-Math.abs(x)))
           green=.095+.86*smooth(clamp(1.87*fuel))+.045*clamp(fuel*6)
           blue=.02+.74*smooth(clamp(2.96*fuel-.81))
+          if(high&&opacity>0){
+            // Long bright filaments split off at the sides, leaving
+            // intermittent pockets of cooler gas between the tongues.
+            const filament=noise(u*13+hot*1.4,h*5-t*3)*.59+noise(35*u+hot,h*12-t*6)*.41
+            const edge=1-clamp(fuel*3.32)
+            opacity*=1-edge*smooth(clamp(.53-filament*1.61))*.87
+            green=clamp(green+filament*.274+edge*.045)
+            blue=clamp(blue+filament*.182+.091*clamp(1-h*4))
+          }
         }else if(id<HALO){
           if(r>1)continue
           const u=x*2.2+id*.83,v=y*2.2+id*.34
@@ -53,6 +67,13 @@ export function fireAtlas(){
           const soot=.38*noise(u+warp,v-warp)+.19*noise(u*2.7,v*2.7)+.105*noise(u*6,v*6)+.042*noise(u*13,v*13)
           opacity=clamp(1.09-1.3*r+soot)*clamp(3.1*(1-r))
           red=green=blue=.84+.28*soot
+          if(high){
+            const billow=noise(11*u+warp*5,10*v+soot*4)
+            opacity*=clamp(.82+.371*billow+.497*soot)
+            red=clamp(red+.076*y+.061*billow)
+            green=clamp(green+.044*y)
+            blue=clamp(blue-.075+.032*billow)
+          }
         }else if(id===HALO||id===SPARK){
           if(r>1)continue
           opacity=(1-r)**2/(1+(id===HALO?7:12)*r)
@@ -83,11 +104,11 @@ export function fireAtlas(){
 // For each row of a sprite, record the span that can contribute to a
 // bilinear sample. Include all four taps, even at the edge of a flame.
 // The software renderer caches the table once alongside the atlas.
-let ranges
-export function fireRanges(){
-  if(ranges)return ranges
-  const src=new Uint32Array(fireAtlas().buffer)
-  ranges=new Uint8Array(64*128*2)
+const spans=new WeakMap()
+export function fireRanges(atlas=fireAtlas()){
+  if(spans.has(atlas))return spans.get(atlas)
+  const src=new Uint32Array(atlas.buffer)
+  const ranges=new Uint8Array(64*128*2)
   for(let id=0;id<62;id++)for(let j=0;j<127;j++){
     const row=(id&7)*128+((id>>3)*128+j)*1024
     let lo=127,hi=0
@@ -102,5 +123,6 @@ export function fireRanges(){
     ranges[k]=lo
     ranges[k+1]=hi
   }
+  spans.set(atlas,ranges)
   return ranges
 }

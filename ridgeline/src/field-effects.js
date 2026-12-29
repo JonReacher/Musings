@@ -3,6 +3,7 @@ import {height,PI} from './world.js'
 import {Batch} from './mesh.js'
 import {itemModel} from './weapon-models.js'
 import {carrierHull} from './scenery.js'
+import {scorchedTruck,scorchedCarrier} from './high/vehicles.js'
 import {VEHICLES} from './kits.js'
 
 // The fire starts at the engine. Tag complete panels so a damaged vehicle
@@ -19,7 +20,7 @@ class Wreckage extends Batch{
 
 // Trucks stay solid scenery after a hit. Char the cab, bonnet and tarpaulin
 // in the same local coordinates as the original prop in scenery.js.
-function wreck(){
+function wreck(high){
   const b=new Wreckage()
   b.box(0,1.49,-1.65,2.32,1.35,1.71,0x282622)
   b.box(0,1.68,-1.65,2.345,.65,1.77,0x14181a)
@@ -37,9 +38,10 @@ function wreck(){
     b.box(s*1.18,1.35,-1.65,.03,.08,1.44,0x452f26)
   }
   b.mark(111)
+  if(high)scorchedTruck(b)
   return b.geometry()
 }
-function carrierDamage(disabled){
+function carrierDamage(disabled,high){
   const b=new Wreckage()
   if(disabled){
     carrierHull(b,true)
@@ -59,10 +61,11 @@ function carrierDamage(disabled){
       b.mark(55)
     }
   }
+  if(high)scorchedCarrier(b,disabled)
   // Lift the charred plates just clear of the baked scenery.
   return b.geometry().scale(1.008,1.008,1.008)
 }
-const damageModels={truck:wreck,armor:()=>carrierDamage(true),damaged:()=>carrierDamage(false)}
+const damageModels={truck:wreck,armor:high=>carrierDamage(true,high),damaged:high=>carrierDamage(false,high)}
 
 // One depth-tested draw for all smoke, sparks, beacons and projectiles. Both
 // renderers consume the same positions, radii, tints and alpha falloff.
@@ -113,7 +116,7 @@ export class FieldEffects {
   }
   part(pool,index,geometry){
     if(!pool[index]){
-      const shape=pool.length?pool[0].geometry:geometry()
+      const shape=pool.length?pool[0].geometry:geometry(this.material.userData?.highAssets)
       if(!pool.length)shape.setAttribute('bindPoint',shape.attributes.position)
       pool[index]=new T.Mesh(shape,this.material)
       this.solids.add(pool[index])
@@ -198,6 +201,12 @@ export class FieldEffects {
         const fx=u+j*.41*e[0],fy=v+j*.41*e[1],fz=w+j*.41*e[2]
         this.puff(fx,fy+.4*s,fz,h*s,0xff5313,.86)
         this.puff(fx,fy+.06*s,fz,h*.6*s,0xffc64a)
+        if(this.material.userData?.highAssets){
+          const t=(time*1.413+j*.357+1)%1
+          this.puff(fx,fy+s*(.27+h*.54),fz,s*h*.42,0xff9126,.89)
+          this.puff(fx,fy+.26*s,fz,s*h*.28,0xffec96)
+          this.puff(fx+s*t*t,fy+s*(.62+t*1.74),fz+s*.24*Math.sin(j+t*3),s*.046,0xffad45,1-t)
+        }
       }
     }
     this.solids.visible=!!(counts.truck||counts.armor||counts.damaged||sim.mines.length)

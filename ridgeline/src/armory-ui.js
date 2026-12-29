@@ -121,7 +121,7 @@ export class ArmoryUI {
     root.onpointerdown=e=>{root.classList.toggle('arm-touch',e.pointerType==='touch')}
     for(const child of $('#screen').children)child.inert=true
     $('#screen').append(root)
-    this.stage=new ArmoryStage($('.arm-view'))
+    this.stage=new ArmoryStage($('.arm-view'),this.setup.app.settings.assetQuality)
     const list=$('.arm-list')
     list.onpointermove=e=>{
       if(e.pointerType!=='mouse'||this.fixed)return
@@ -258,7 +258,7 @@ export class ArmoryUI {
   detail(gun){
     const canvas=$('.arm-detail canvas')
     if(!canvas?.clientHeight)return
-    const visible=drawItem(canvas,gun,{thumbnail:true,part:this.slot,angle:.53,tilt:.29})
+    const visible=drawItem(canvas,gun,{thumbnail:true,part:this.slot,angle:.53,tilt:.29,assetQuality:this.stage.assetQuality})
     canvas.parentNode.classList.toggle('drawn',visible)
   }
   // Thumbnail work is split between frames. The large model and all
@@ -276,7 +276,7 @@ export class ArmoryUI {
         const canvas=rows[i]
         if(!canvas.clientWidth)return
         const {gun}=items[i]
-        const visible=drawItem(canvas,gun.model||gun,options)
+        const visible=drawItem(canvas,gun.model||gun,{...options,assetQuality:this.stage.assetQuality})
         canvas.classList.toggle('drawn',!!visible)
         if(!visible&&canvas.nextElementSibling)canvas.nextElementSibling.hidden=false
         i++

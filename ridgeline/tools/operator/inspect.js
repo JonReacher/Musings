@@ -1,4 +1,5 @@
 import {View} from '../../src/view.js'
+import {assetQuality} from '../../src/asset-quality.js'
 import {defaultMap,height,clamp,lerp} from '../../src/world.js'
 import {Mission} from '../../src/sim.js'
 import {advanceVault,eye,VAULT_TIME,KNIFE_TIME} from '../../src/combat.js'
@@ -14,7 +15,7 @@ const testing=query.has('capture')
 const backend=query.get('backend')||'auto'
 const s=new Mission(defaultMap(),{coop:true}),p=s.players[0]
 const v=new View($('world'),backend,false)
-const settings={quality:'high',backend,adaptive:false,motion:false,mute:true,fov:67}
+const settings={quality:'high',assetQuality:assetQuality(query.get('assets')),backend,adaptive:false,motion:false,mute:true,fov:67}
 const ids=[...s.squads[0],s.players[1],...s.squads[1],s.guards[0],s.prisoner]
 const actions=[
   ['ready','Ready'],['crouch','Crouch'],['aim','Aim'],['low','Low aim'],

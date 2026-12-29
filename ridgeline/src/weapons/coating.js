@@ -15,8 +15,22 @@ function roll(x,y){
   a=a*a*(3-2*a);b=b*b*(3-2*b)
   return (hash(i,j)*(1-a)+hash(i+1,j)*a)*(1-b)+(hash(i,j+1)*(1-a)+hash(i+1,j+1)*a)*b
 }
-let page
-export function coatingMap(){
+let page,worn
+export function coatingMap(high=false){
+  if(high){
+    if(worn)return worn
+    // Fine, directional wear across both camouflage patterns. Derive this
+    // from the finished enamel so the two paint jobs stay registered.
+    const raw=coatingMap(),data=new Uint8ClampedArray(raw)
+    for(let y=0,j=0;y<512;y++)for(let x=0;x<512;x++,j+=4){
+      const grain=hash(x+751,y-281)
+      const streak=hash(x>>3,y)
+      const nick=streak>.988&&grain>.27
+      const glint=nick?32+grain*47:(grain-.5)*18+(streak-.5)*9
+      for(let k=0;k<3;k++)data[j+k]+=glint
+    }
+    return worn=new Uint8Array(data.buffer)
+  }
   if(page)return page
   page=new Uint8Array(512*512*4)
   for(let y=0,i=0;y<512;y++){

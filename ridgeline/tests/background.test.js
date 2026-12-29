@@ -41,3 +41,44 @@ test('a raster worker keeps its embedded program until startup or cancellation',
   assert.throws(()=>new Background(renderer),/denied/)
   assert.equal(resolveObjectURL(last),undefined)
 })
+
+test('a missed raster deadline permits one bounded recovery and never revives a closed worker',t=>{
+  const original=globalThis.Worker
+  t.after(()=>{
+    if(original)globalThis.Worker=original
+    else delete globalThis.Worker
+  })
+  t.mock.timers.enable({apis:['setTimeout']})
+  globalThis.Worker=class{
+    postMessage(){}
+    terminate(){this.stopped=true}
+  }
+  const reply={data:{packet:new Uint32Array(8),work:500,bytes:32}}
+  for(const mode of ['late','silent','cancel']){
+    const bg=new Background(renderer),frames=[]
+    bg.worker.onmessage({data:null})
+    bg.resolve=data=>frames.push(data)
+    bg.timeout()
+    assert.deepEqual(frames,[null])
+    assert.equal(bg.ready,false)
+    assert.equal(bg.submit(),undefined)
+    if(mode==='silent')t.mock.timers.tick(1000)
+    if(mode==='cancel')bg.close()
+    if(mode==='late'){
+      t.mock.timers.tick(100)
+      bg.worker.onmessage(reply)
+      assert.deepEqual(frames,[null])
+      assert.equal(bg.ready,true)
+      assert.equal(bg.packet,reply.data.packet)
+      t.mock.timers.tick(1000)
+      assert.ok(!bg.worker.stopped)
+      bg.resolve=data=>frames.push(data)
+      bg.timeout()
+      assert.deepEqual(frames,[null,null])
+    }
+    bg.worker.onmessage(reply)
+    assert.equal(bg.ready,false)
+    assert.equal(bg.packet,null)
+    assert.ok(bg.worker.stopped)
+  }
+})

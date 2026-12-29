@@ -1,6 +1,7 @@
 import {DataArrayTexture,LinearFilter,Vector3} from 'three'
 import {LAMP,STEEL} from './scenery.js'
 import {bearing,diff,dist2} from './world.js'
+import {porchCage,streetShade,solarFrame,floodGuard} from './high/landmarks.js'
 import {europeanTypes} from './europe-types.js'
 import {streetSurface} from './theater.js'
 
@@ -139,6 +140,7 @@ export class NightLights{
     b.use(STEEL).box(0,y+.12,z+.055,.16,.29,.08,0x312e27)
     b.rod(0,y+.19,z+.06,0,y+.19,z+.49,.028,0x342f28)
     b.tube(0,y+.10,z+.49,.19,.14,0x39403b,.26)
+    if(b.high)porchCage(b,y,z+.49)
     b.use(LAMP).oval(0,y,z+.49,.093,.094,.093,0xffdea1)
     this.add(b,'porch',0,y,z+.49)
   }
@@ -155,6 +157,7 @@ export class NightLights{
     b.rod(x,y+4.04,z,x-1.12,y+4.68,z,.026,0x424436)
     b.rod(x-1.66,y+4.84,z,x-1.77,y+4.73,z,.05,0x535145)
     b.tube(x-1.74,y+4.68,z,.327,.159,0x555349,.46,10)
+    if(b.high)streetShade(b,x-1.74,y+4.54,z)
     b.use(LAMP).tube(x-1.74,y+4.553,z,.171,.106,0xffdc99,1.44,10)
     this.add(b,'road',x-1.74,y+4.54,z)
   }
@@ -164,6 +167,7 @@ export class NightLights{
     b.box(0,3.25,-.07,.81,.047,.45,0x1e3542,-.32)
     for(const s of [-1,1])b.rod(0,3.04,0,.46*s,3.04,.49,.026,0x333736)
     b.box(0,3.04,.49,1.43,.11,.207,0x423d35)
+    if(b.high)solarFrame(b)
     b.use(LAMP).box(0,2.981,.49,1.36,.036,.155,0xffffd8)
     this.add(b,'sign',0,2.964,.49)
   }
@@ -174,6 +178,7 @@ export class NightLights{
     b.tube(1.55,2.19,0,.049,2.13,0x494d49,.84)
     b.box(1.55,2.6,0,.13,.16,.14,0x171b18)
     b.box(1.55,3.32,0,.61,.35,.18,0x252926,.69)
+    if(b.high)floodGuard(b)
     b.use(LAMP).box(1.55,3.254,.08,.514,.251,.036,0xe2f5ff,.69)
     this.add(b,'flood',1.55,3.24,.1,0,1)
   }

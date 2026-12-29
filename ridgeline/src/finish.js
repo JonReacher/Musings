@@ -23,10 +23,11 @@ function alpine(b,k,frost){
   const [,w,d,roof]=fieldTypes[k],church=k==='chapel'
   const h=church?5.6:roof-w*.2,slope=church?.64:.425
   const edge=w*.5+.54,len=edge/Math.cos(slope),peak=h+w*.5*Math.tan(slope)
-  gutters(b,w,d,h-.357,.562)
+  if(!b.high)gutters(b,w,d,h-.357,.562)
   for(const s of sides){
     const y=peak-edge*.5*Math.tan(slope)
     if(frost)b.use(PLASTER).box(s*edge/2,y+.154,0,len,.109,d+1.08,snow,0,0,-s*slope)
+    if(b.high)continue
     for(let i=0;i<5;i++){
       const z=(d+.47)*(i/4-.5)
       b.use(PLANK).box(s*(w/2+.207),h-.326,z,.607,.142,.156,timber,0,0,-s*slope)
@@ -43,7 +44,9 @@ function alpine(b,k,frost){
       }
     }
   }
-  if(church){
+  if(b.high){
+    if(frost&&church)b.use(PLASTER).box(0,11.926,3.37,3.43,.109,3.43,snow)
+  }else if(church){
     b.use(STEEL).tube(0,15.746,3.37,.168,.317,0xb19153,.76,7)
     if(frost)b.use(PLASTER).box(0,11.926,3.37,3.43,.109,3.43,snow)
   }else{
@@ -58,7 +61,7 @@ function village(b,o,frost){
   const {k,plan}=o,{w,d,h,variant}=plan
   if(k==='tent'){
     for(const s of sides){
-      for(const z of [-1.887,-.613,.613,1.887]){
+      if(!b.high)for(const z of [-1.887,-.613,.613,1.887]){
         b.use(FLAT).box(s*1.29,2.57,z,2.82,.054,.062,0x504c39,0,0,-s*.366)
         b.box(s*2.49,1.871,z,.118,.427,.062,0x665938)
       }
@@ -87,11 +90,11 @@ function village(b,o,frost){
     if(frost)b.use(PLASTER).box(0,h+.553,0,w+.244,.161,d+.221,snow)
   }else{
     const slope=.25,width=k==='iglesia'?8.68:w,edge=width/2+.45
-    gutters(b,w,d,h-.235,.448)
+    if(!b.high)gutters(b,w,d,h-.235,.448)
     if(frost)for(const s of sides)b.use(PLASTER).box(s*edge*.5,h+(width-edge)*Math.tan(slope)*.5+.133,0,
       edge/Math.cos(slope),.095,d+.86,snow,0,0,-s*slope)
   }
-  if(k!=='iglesia'){
+  if(k!=='iglesia'&&!b.high){
     const z=d/2+.077,blue=variant%2?0x2c6671:0x984834
     for(const s of sides){
       const x=s*(w/2-.286)
@@ -104,6 +107,10 @@ function wall(b,k,r,profile,frost){
   if(k==='fence'){
     for(let i=-2;i<=2;i++){
       const x=i*1.5,y=postLevel(profile,x)
+      if(b.high){
+        if(frost)b.use(PLASTER).box(x,y+1.234,0,.19,.052,.213,snow)
+        continue
+      }
       b.use(STEEL).box(x,y+1.191,0,.167,.073,.192,frost?snow:iron)
       for(const z of [-.137,.085])for(const h of [.44,.88])
         b.use(FLAT).box(x,y+h,z,.052,.052,.022,iron,0,0,.78,4)
@@ -114,6 +121,7 @@ function wall(b,k,r,profile,frost){
   const adobe=k==='adobe',z=adobe?.318:.285,pitch=adobe?1:.859
   for(const {x,y} of masonry(profile,adobe).caps){
     if(frost)b.use(PLASTER).box(x,y+(adobe?2.688:1.543),0,pitch,.099,adobe?.839:.676,snow)
+    if(b.high)continue
     for(const s of sides){
       const col=adobe?0xa76548:0x685c4f
       if(adobe){
@@ -256,13 +264,17 @@ function accessory(b,k){
 }
 export function finish(b,o,r,region,fit,profile){
   const {k}=o,frost=region==='snow'
+  // The local High builders already supply the roots, fasteners, running
+  // gear and trim. Only add distinct pack details and snow above them.
+  if(b.high&&!(o.plan||k==='rock'||k==='bush'||k==='cactus'||frost))return
   switch(k){
     case 'cabin':case 'barn':case 'chapel':case 'shed':alpine(b,k,frost);break
     case 'casa':case 'posada':case 'bodega':case 'tent':case 'iglesia':if(o.plan)village(b,o,frost);break
     case 'fence':case 'wall':case 'adobe':wall(b,k,r,profile,frost);break
-    case 'truck':case 'armor':vehicle(b,k,fit);break
-    case 'rock':case 'fir':case 'bush':case 'palm':case 'cactus':plants(b,k,r,profile,frost);break
-    case 'crate':crate(b,r);break
-    default:accessory(b,k)
+    case 'truck':case 'armor':if(!b.high)vehicle(b,k,fit);break
+    case 'fir':case 'palm':if(!b.high)plants(b,k,r,profile,frost);break
+    case 'rock':case 'bush':case 'cactus':plants(b,k,r,profile,frost);break
+    case 'crate':if(!b.high)crate(b,r);break
+    default:if(!b.high)accessory(b,k)
   }
 }

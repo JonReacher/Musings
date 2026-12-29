@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import asc from 'assemblyscript/asc'
 import {Matrix4,PerspectiveCamera} from 'three'
 import {createFire} from '../src/fire.js'
+import {fireAtlas,fireRanges} from '../src/fire-art.js'
 import {STREAK} from '../src/embers.js'
 import {fireLight,fireParticles} from '../src/fire-raster.js'
 import {moonlight} from '../src/moonlight.js'
@@ -35,14 +36,14 @@ async function compile(simd){
 }
 const scalar=await compile(false),vector=await compile(true)
 const kernels=[scalar,vector]
-test('fire light, smoke, flames and sensor masks agree in JS and both Wasm kernels',()=>{
+for(const high of [false,true])test((high?'High':'Basic')+' fire light, smoke, flames and sensor masks agree in JS and both Wasm kernels',()=>{
   const w=81,h=47,n=w*h
   const camera=new PerspectiveCamera(65,w/h,.09,420)
   camera.position.set(0,1.5,5)
   camera.updateMatrixWorld()
   const map={version:4,theater:{fire:'always',detail:'high'},items:[{k:'blaze',x:0,z:0,r:0,s:1}],seed:413}
   const world={height:()=>0,meshGround:()=>0,solids:[]}
-  const fire=createFire({map,world,night:true})
+  const fire=createFire({map,world,night:true},world,high)
   const sensor=new Sensor(w,h)
   const base={w,h,cx:w/2,cy:h/2,sensor}
   const input=new Uint32Array(n).fill(0xff130d0a)
@@ -85,7 +86,7 @@ test('fire light, smoke, flames and sensor masks agree in JS and both Wasm kerne
     const expected={...base,vision,rgb:input.slice(),depth:depth.slice()}
     for(const r of [expected,...paths]){
       r.vision=vision;r.rgb.set(input);r.depth.set(depth)
-      fireParticles(r,{particles:p,count:vectors.length})
+      fireParticles(r,{particles:p,count:vectors.length,highAssets:high})
       assert.notDeepEqual(r.rgb,input)
       assert.deepEqual(r.depth,depth)
       for(let i=0;i<n;i++)for(const shift of [0,8,16]){
@@ -98,8 +99,49 @@ test('fire light, smoke, flames and sensor masks agree in JS and both Wasm kerne
   fire.dispose()
 })
 
+test('cropped fire sprites reuse columns across rows without leaking into sky memory',()=>{
+  // Exceed the first-page scratch budget and include nonaligned starts,
+  // wide halos, overlapping sprites and a partly occluded scalar tail.
+  const w=14613,h=7,n=w*h
+  const atlas=fireAtlas(true),spans=fireRanges(atlas)
+  const sprites=new Float32Array([
+    8236.25,4.125,8192,5,.45,49,.76,.1,.5,.85,.94,11,
+    7296.75,3.25,13704,6,.4,15,.91,.5,1,.72,.4,0,
+    7294,3.75,7401,6,.38,56,.53,1,1,.81,.22,9,
+    7327.25,1.875,31.5,6,.41,51,.74,.1,.62,.85,1,0,
+    14612,2,15,4,.2,57,.69,.9,1,.8,.16,7
+  ])
+  const frames=kernels.map(({module})=>{
+    const f=new WebAssembly.Instance(module).exports
+    const base=f.init(w,h),image=base+n*8,ranges=image+atlas.byteLength
+    const list=ranges+spans.byteLength,mask=list+sprites.byteLength
+    f.memory.grow(80)
+    const mem=f.memory.buffer,bytes=new Uint8Array(mem)
+    bytes.set(atlas,image);bytes.set(spans,ranges)
+    new Float32Array(mem,list,sprites.length).set(sprites)
+    bytes.fill(203,sky,sky+256)
+    const rgb=new Uint32Array(mem,base,n),depth=new Float32Array(mem,base+n*4,n)
+    for(let i=0;i<n;i++){
+      bytes[mask+i]=i*13
+      depth[i]=i%9===0?64:(i%3)*.18
+    }
+    return [0,mask].map(aperture=>{
+      rgb.fill(blank)
+      f.fireParticles(image,list,sprites.length/12,aperture,0,false,true)
+      const expected=rgb.slice()
+      assert(rgb.some(p=>p!==blank))
+      rgb.fill(blank)
+      f.fireParticles(image,list,sprites.length/12,aperture,ranges,false,true)
+      assert(bytes.subarray(sky,sky+256).every(b=>b===203))
+      assert.deepEqual(rgb,expected)
+      return expected
+    })
+  })
+  assert.deepEqual(frames[0],frames[1])
+})
+
 test('large clipped smoke rows and opaque glow retain every channel behind irregular cover',()=>{
-  for(const [w,h] of [[319,153],[6511,5]]){
+  for(const highAssets of [false,true])for(const [w,h] of [[319,153],[6511,5]]){
     // Cross the row-cache size limit and exercise partial SIMD groups.
     const n=w*h,paths=kernels.map(({module})=>{
       const fast=new WebAssembly.Instance(module).exports
@@ -121,7 +163,7 @@ test('large clipped smoke rows and opaque glow retain every channel behind irreg
       w/2,35,w*.51,112,.139,56,.611,1,.52,1,.054,11,
       15,13,117,105,0,56,.0015,1,.044,.058,1,0,
       167,92,-17.5,7.25,.119,STREAK,.83,3.74,1.6,.9,.27,13]
-    const fire={particles:Float32Array.from(parts),count:parts.length/12}
+    const fire={highAssets,particles:Float32Array.from(parts),count:parts.length/12}
     for(const vision of [0,NIGHT]){
       for(const r of paths){
         Object.assign(r,{vision,sensor,night:null})
@@ -1055,6 +1097,58 @@ test('weapon relief confines light to the hand depth range in both submission or
   compare()
 })
 
+test('vector weapon relief matches every scalar byte across silhouettes, odd strides and sensor masks',()=>{
+  // These dimensions may grow memory beyond the shared fixtures.
+  const isolated=kernels.map(k=>new WebAssembly.Instance(k.module).exports)
+  for(const [w,h,f] of [[69,33,105],[192,85,449],[237,64,1344]])for(const early of [true,false]){
+    const n=w*h,scale=early?256:1
+    const samples=isolated.map(wasm=>{
+      const start=wasm.init(w,h),mem=wasm.memory.buffer
+      const rgb=new Uint32Array(mem,start,n),depth=new Float32Array(mem,start+4*n,n)
+      for(let j=0;j<n;j++){
+        rgb[j]=Math.imul(j+23,0x734bb11f)
+        const x=j%w,y=Math.floor(j/w)
+        depth[j]=x<w/4||j%27===4?0:j%8===5?scale*.25:
+          j%17===13&&early?.063:scale*(1.75+.18*Math.sin(x*.057)+.14*Math.cos(y*.2)+j%8*.000344)
+      }
+      const original=rgb.slice(),z=depth.slice()
+      wasm.handFinish(f,early)
+      assert.deepEqual(depth,z)
+      assert(rgb.some((v,i)=>v!==original[i]))
+      assert(rgb.every((v,i)=>v>>>24===original[i]>>>24))
+      return rgb.slice()
+    })
+    assert.deepEqual(samples[0],samples[1])
+  }
+})
+
+test('four-wide equipment lighting preserves mixed fabric and metal runs and scalar tails',()=>{
+  for(const textured of [false,true]){
+    const result=kernels.map(({wasm,mem,end})=>{
+      // Exercise the lighting pass without rasterizing any indices.
+      const n=157,base=end+n*12,surface=base+n*24,grain=surface+n*8,scratch=grain+n*12
+      const matrix=new Float32Array(mem,4096,32)
+      matrix.fill(0)
+      matrix[0]=matrix[5]=matrix[10]=matrix[15]=1
+      matrix.set([.8,0,-.6,.36, 0,1,0,.48, .6,0,.8,-.8, .15,-.06,-.28,.81],16)
+      const p=new Float32Array(mem,end,3*n),c=new Float32Array(mem,base,6*n)
+      const s=new Float32Array(mem,surface,2*n),t=new Float32Array(mem,grain,3*n)
+      for(let i=0;i<n;i++){
+        const a=i*.04
+        p.set([.12*Math.sin(a),.22-i*.003,-.19-i*.002],i*3)
+        c.set([.02+i*.001,.38,.86-i*.003],i*3)
+        c.set([.6*Math.sin(a),.8,.6*Math.cos(a)],(i+n)*3)
+        s.set([.13+i*.005,.5+.5*Math.sin(i)],i*2)
+        t[3*i+2]=i%17<3?2:-1
+      }
+      wasm.batch(0,2,end,n,0,scratch,.025,42,textured?grain:0,surface,0)
+      return new Uint32Array(mem,scratch+n*16,n).slice()
+    })
+    assert(new Set(result[0]).size>90)
+    assert.deepEqual(result[0],result[1])
+  }
+})
+
 test('close weapon reflections use the material channels without changing projection',()=>{
   for(const {wasm,mem,end,rgb,depth} of kernels){
     const n=3,idx=end+12*n,base=idx+12,surface=base+n*24
@@ -1078,6 +1172,120 @@ test('close weapon reflections use the material channels without changing projec
     const polished=draw(.2,.96)
     assert(polished>matte)
     assert.deepEqual(depth,z)
+  }
+  compare()
+})
+
+test('High paint stays inside its atlas cell at both label sizes, including the smallest mip',()=>{
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const base=wasm.fieldAddress(),paint=new Uint32Array(mem,base,1024**2)
+    const dark=0xff000000,red=0xff0000ee
+    paint.fill(0xff00ee00)
+    const tiles=[[0,0,256],[256,512,256],[512,512,128],[128,768,128],[768,768,128],[512,896,128]]
+    for(const [left,top,size] of tiles){
+      for(let y=top;y<top+size;y++)paint.fill(red,1024*y+left,1024*y+left+size)
+    }
+    wasm.preparePaint(base)
+    try{
+      for(const [left,top,size] of tiles){
+        const u=left/1024,v=top/1024,mode=left===768?14:13
+        for(const reach of [.02,size/1024+.75]){
+          rgb.fill(blank);depth.fill(0)
+          // Overshoot deliberately. The triangle begins in a red cell
+          // and must never sample green, even at the edge of a label.
+          wasm.triangle(mode,0xffffff,0,0,1,u,v,32,0,1,u+reach,v,0,32,1,u,v+reach)
+          assert(depth.every(z=>z===1))
+          assert(rgb.every(v=>(v&255)>150&&!(v&0xff00)&&v!==dark))
+        }
+      }
+      // A lighted pane must keep the transmission marker until the
+      // night pass. Thermal skips that pass and sees the cooler glass.
+      rgb.fill(blank);depth.fill(0)
+      wasm.triangle(14,0xfda4a7aa,0,0,1,0,0,32,0,1,.1,0,0,32,1,0,.1)
+      assert(rgb.every(v=>v>>>24===253&&(v&255)>110&&(v&255)<190))
+    }finally{wasm.preparePaint(0)}
+    rgb.fill(blank);depth.fill(0)
+    wasm.triangle(13,0xffffff,0,0,1,0,0,32,0,1,.1,0,0,32,1,0,.1)
+    assert(rgb.every(c=>c===blank))
+    assert(depth.every(z=>z===0))
+  }
+  compare()
+})
+
+test('High filters short trails, wheel tracks, street joints and cover edges across SIMD lanes',()=>{
+  const saved=kernels.map(({wasm,mem})=>{
+    const mask=new Uint32Array(mem,cover,1024**2),tile=new Uint32Array(mem,grass,512**2)
+    const oldMask=mask.slice(),oldTile=tile.slice()
+    wasm.preparePaint(wasm.fieldAddress())
+    return {mask,tile,oldMask,oldTile}
+  })
+  function draw(span,arid,mode,x,z,size){
+    for(const {wasm,rgb,depth} of kernels){
+      wasm.terrainSpan(span,arid,!arid,mode)
+      rgb.fill(blank);depth.fill(0)
+      wasm.triangle(1,0,0,0,1,x,z,32,0,1,x+size,z,0,32,1,x,z+size)
+      assert(depth.every(v=>v===1))
+    }
+    compare()
+  }
+  try{
+    for(const [i,{mask,tile}] of saved.entries()){
+      const {wasm}=kernels[i]
+      tile.fill(0x800080)
+      wasm.terrainSpan(128,false,true,1)
+      wasm.prepare(3,true);wasm.materials(true)
+      mask.fill(0x202020)
+      for(let z=511;z<=512;z++)mask[z*1024+512]=0xc0c0c0
+    }
+    // The centre of the road crosses two light texels on a 128 m field.
+    draw(128,false,1,-7.5/128,0,.25)
+    const ramp=scalar.rgb.slice(0,width).map(v=>v&255)
+    assert(ramp.every((v,i)=>!i||v>ramp[i-1]&&v-ramp[i-1]<16),ramp)
+    for(const [i,{mask,tile}] of saved.entries()){
+      for(let p=0;p<mask.length;p++)mask[p]=Math.imul(p,0x6735981)
+      for(let j=0;j<8;j++)mask[(510+j)*1024+512]=((254+(j&1))<<24)|0x5a7181
+      tile.fill(0x699970)
+      const {wasm}=kernels[i]
+      wasm.prepare(3,true);wasm.materials(true)
+    }
+    for(const [span,arid,mode] of [[196,false,0],[708,true,0],[172,false,1],[2036,false,1],[178,false,2]]){
+      for(const p of [-span*.5-.25,-.3125,-.125,0,.75,span*.5-.125])
+        draw(span,arid,mode,p,p,.875)
+    }
+  }finally{
+    for(const [i,{wasm}] of kernels.entries()){
+      const {mask,tile,oldMask,oldTile}=saved[i]
+      mask.set(oldMask);tile.set(oldTile)
+      wasm.preparePaint(0);wasm.terrainSpan(196,false,false,0)
+      wasm.prepare(3,true);wasm.materials(true)
+    }
+  }
+})
+
+test('the High desert horizon blends beyond sight range without disturbing depth',()=>{
+  const blue=0xffdda477
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const skyMap=new Uint32Array(mem,sky,2048**2),before=skyMap.slice()
+    try{
+      skyMap.fill(blue)
+      wasm.terrainSpan(708,true,false)
+      wasm.preparePaint(wasm.fieldAddress())
+      rgb.fill(blank)
+      const samples=[0,1/310,1/275,1/260,1/220]
+      for(let i=0;i<count;i++)depth[i]=samples[i%5]
+      const original=depth.slice()
+      wasm.backdrop(0,32,0)
+      for(let i=0;i<count;i++){
+        if(i%5<2)assert.equal(rgb[i],blue)
+        else if(i%5===2)assert((rgb[i]&255)>(blank&255)&&(rgb[i]&255)<(blue&255))
+        else assert.equal(rgb[i],blank)
+      }
+      assert.deepEqual(depth,original)
+    }finally{
+      skyMap.set(before)
+      wasm.preparePaint(0)
+      wasm.terrainSpan(196,false,false)
+    }
   }
   compare()
 })

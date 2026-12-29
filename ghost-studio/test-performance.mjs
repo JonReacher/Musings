@@ -6,7 +6,7 @@ import {theaterDefaults} from '../ridgeline/src/theater.js'
 import {mapSizes} from '../ridgeline/src/landform.js'
 import {planInteriors} from '../ridgeline/src/rooms.js'
 import {readMission} from './src/files.js'
-import {areaSide,performanceReview,previewCosts,sheetBytes} from './src/performance.js'
+import {areaSide,performanceReview,previewCosts,sheetBytes,highSheetBytes} from './src/performance.js'
 
 const scene=(size=160)=>({...emptyMap(),version:4,
   landform:{size,base:'flat',relief:100,seed:443},
@@ -66,7 +66,7 @@ test('model samples include walk-in collisions, foliage and lighting, and never 
     item('oak',-23,-30),item('lampPost',18,43),item('blaze',4,-10),item('blaze',6,-12))
   const lit=performanceReview(map)
   assert.equal(lit.all.rooms,1)
-  assert.equal(lit.all.leaves,2+4+24)
+  assert.equal(lit.all.leaves,2+4+32)
   assert.ok(lit.all.triangles>1000&&lit.all.boxes>lit.all.solid)
   assert.equal(lit.all.solid,4)
   assert.equal(lit.all.fires,2)
@@ -92,14 +92,36 @@ test('model samples include walk-in collisions, foliage and lighting, and never 
   assert.equal(performanceReview(map).skyline,false)
 })
 
+test('asset quality changes the estimated models independently of pack decoration and light settings',()=>{
+  const map=scene()
+  map.items.push(item('terrace',0,0),item('hedge',12,3),item('oak',14,7),item('blaze',6,7))
+  const original=editorJSON(map)
+  for(const detail of ['high','basic']){
+    map.theater.detail=detail
+    const basic=performanceReview(map,undefined,'basic')
+    const high=performanceReview(map)
+    assert.equal(basic.quality,'basic')
+    assert.equal(high.quality,'high')
+    assert.deepEqual(performanceReview(map,undefined,'basic'),basic)
+    assert.equal(basic.all.leaves,detail==='high'?12+24:0)
+    assert.equal(high.all.leaves,detail==='high'?20+32:0)
+    assert.ok(high.all.triangles>basic.all.triangles)
+    assert.equal(high.sprites,basic.sprites)
+    for(const k of ['count','solid','boxes','rooms','fires','lamps'])assert.equal(high.all[k],basic.all[k],k)
+  }
+  map.theater.detail='high'
+  assert.equal(editorJSON(map),original)
+})
+
 test('every placeable asset contributes geometry, shared sheets stay constant',()=>{
   const map=scene()
   assert.equal(performanceReview(map).all.triangles,0)
   assert.equal(sheetBytes,11.25*1024**2)
-  for(const [kind,meta] of Object.entries(fieldTypes)){
+  assert.equal(highSheetBytes,13*1024**2)
+  for(const assets of ['basic','high'])for(const [kind,meta] of Object.entries(fieldTypes)){
     if(!meta[3])continue
     map.items=[item(kind,0,0)]
-    const {all}=performanceReview(map)
+    const {all}=performanceReview(map,undefined,assets)
     assert.ok(Number.isInteger(all.triangles)&&all.triangles>0,kind)
     assert.equal(all.solid,+isSolid(kind),kind)
   }

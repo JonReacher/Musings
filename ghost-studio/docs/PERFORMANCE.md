@@ -1,5 +1,7 @@
 # Battlefield performance checks
 
+For the current [Basic and High asset comparison](../../ridgeline/PERFORMANCE.md#basic-and-high-assets), see the Commander audit. It covers adaptive play, fixed-resolution runs, regional scenery and WebGL draw counts. The results below document the earlier performance work and the original mission layouts used as references.
+
 ## Baseline and targets
 
 The starting point is the Milestone 5 merge `ce92591d790be66b1a86fb6069b55bf249281d43`. Both standalone pages were verified against the live site. The QA fixture rebuilt in a detached checkout was byte-identical to the one used for regression tests. No gameplay or renderer changes preceded the baseline.
@@ -130,11 +132,14 @@ Use Node 24 and Chromium. Run from `ridgeline/` with the dependencies installed 
 
 ```sh
 npm run build:qa
-node tests/profile-battlefields.mjs --backend worker --out reports/gameplay
+node tests/profile-battlefields.mjs --backend worker --assets basic --out reports/gameplay
+node tests/profile-battlefields.mjs --backend worker --assets high --out reports/high
 node tests/profile-battlefields.mjs --backend cpu --out reports/single
 node tests/profile-battlefields.mjs --backend cpu --diagnose --frames 144 --warmup 30 --out reports/traces
 node tests/profile-battlefields.mjs --backend gpu --swiftshader --frames 120 --warmup 12 --out reports/webgl
 ```
+
+The original Milestone 6 results use what is now **Basic**. Use `--assets basic` on both builds when comparing against an older release. The default is now `--assets high`. Compare the timing summaries across tiers with the same pack settings. Their images differ by design. The [asset measurements](../../ridgeline/PERFORMANCE.md#basic-and-high-assets) include adaptive resolution and fixed-size runs.
 
 To compare revisions, build the QA page in each checkout. Use the same profile script in this checkout with `--file /absolute/path/to/other/ridgeline/tests/fixture.html` and another output directory for the reference. Add `--compare reports/reference` to the matching candidate command. The runner compares the scenario and input digest, final state, sampled camera, unit positions, health, ammo, alert and full RGBA checksums every 12 frames. Run one benchmark at a time on the same machine. Use `--repeat 3` for repeated runs, `--scenes town,fire` for a subset and `--backend js` to exercise the non-Wasm fallback.
 
@@ -155,7 +160,7 @@ For a separate set of lossless images add `--pictures 12,84,156,228,300` to both
 - **Scenery.** Bounded typed pages replace growing lists of boxed values while building scenery. The final geometry keeps its precision, colours, order, material data and normals. The 2 km scene had 4,494 static meshes, 3,779,868 vertices and 190,064,904 bytes of finished attribute and index buffers in both builds. Three alternating component trials reduced median static assembly from 2.54 to 1.77 seconds. Separate Node process peak resident memory was 938 versus 507 MB. These component trials exclude the rest of the game.
 - **Visibility and transfers.** The existing frustum and wall tests reject whole 108 m areas when possible. Interior batches retain their own bounds. The main thread and worker split at a projected plane, reuse the scene packet and skip fully hidden meshes. Near-plane clipping remains local. WebGL excludes offscreen terrain tiles, sends the visible prefix of reordered foliage indices and restores the full permutation for static sun shadows.
 - **Light and surfaces.** Reuse horizontal wall intervals for all five lighting heights. The software worker can process the upper rows of light and fire after foreground compositing. It caches a second copy of the light fields. A timeout leaves those rows for local completion. The portable Wasm and JavaScript paths still work without a worker. The SIMD path handles four terrain samples together, retaining both colour truncations, road profiles and cliff flags. Transparent sprite margins are skipped using a table derived from the original atlas.
-- **Studio.** The optional review uses overlapping 54 m squares and flat-ground samples for each kind of prop. It distinguishes estimates from the last rendered 3D frame. Export preserves all placements, source metadata and selected detail. Visibility, navigation, exact collision and light caches depend on the current game, camera or equipment. Rebuild them at runtime to keep exported JSON portable.
+- **Studio.** The optional review uses overlapping 54 m squares and flat-ground samples for each kind of prop. The estimates follow the local asset tier, including near fittings and the corresponding foliage layers. They exclude alternate distant meshes. The last rendered 3D frame shows the actual work for that camera. The base colour and relief sheets occupy 11.25 MiB before mipmaps. High retains them and adds 9 MiB of developed colour and 4 MiB of painted details. These figures exclude browser and renderer copies. Export preserves placements, source metadata and pack decoration. The local tier, visibility, navigation, exact collision and light caches stay out of mission JSON.
 
 ## Fidelity and recovery
 

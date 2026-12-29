@@ -29,10 +29,15 @@ function particles(fire,t=1.75,mode=0,wind=null,air=null){
   return Array.from({length:fire.count},(_,i)=>Array.from(fire.particles.slice(i*12,i*12+12)))
 }
 
-test('fire spans retain every bilinear footprint and smoke and sparks reuse one colour',()=>{
-  const atlas=fireAtlas(),ranges=fireRanges()
-  assert.equal(fireRanges(),ranges)
-  let skipped=0
+for(const high of [false,true])test((high?'High':'Basic')+' fire spans retain every bilinear footprint and preserve the smoke palette',()=>{
+  const atlas=fireAtlas(high),ranges=fireRanges(atlas)
+  assert.equal(fireRanges(atlas),ranges)
+  assert.equal(fireAtlas(high),atlas)
+  if(high){
+    assert.notEqual(fireRanges(),ranges)
+    assert.equal(fireRanges(atlas),ranges)
+  }
+  let skipped=0,colouredSmoke=false
   for(let id=0;id<62;id++)for(let j=1;j<127;j++){
     const row=(id&7)*128+((id>>3)*128+j)*1024
     const k=(id*128+j)*2
@@ -40,27 +45,34 @@ test('fire spans retain every bilinear footprint and smoke and sparks reuse one 
     for(let i=1;i<127;i++){
       const p=(row+i)*4
       if(!(atlas[p]|atlas[p+1]|atlas[p+2]|atlas[p+3]))continue
-      if(id>=SMOKE&&id<=SPARK&&!(atlas[p]===atlas[p+1]&&atlas[p]===atlas[p+2]))
-        assert.fail(`Tile ${id} needs all three channels`)
+      if(id>=SMOKE&&id<=SPARK&&!(atlas[p]===atlas[p+1]&&atlas[p]===atlas[p+2])){
+        if(id>=HALO)assert.fail(`Tile ${id} needs all three channels`)
+        colouredSmoke=true
+      }
       // This texel can be sampled from the left or above as well.
       if(ranges[k]>i-1||ranges[k+1]<=i||ranges[k-2]>i-1||ranges[k-1]<=i)
         assert.fail(`Tile ${id}, texel ${i},${j} clipped`)
     }
   }
   assert(skipped>0)
+  assert.equal(colouredSmoke,high)
 })
 
-test('only version 4 enables sites, with time set by deployment and independent of electric lights',()=>{
+test('versions 4 and 5 enable fire sites independently of electric lights on both asset tiers',()=>{
   for(const version of [1,2,3])assert.equal(firesEnabled({...map({fire:'always'}),version},true),false)
   assert.equal(scene({fire:'off',skyline:true}),null)
   assert.equal(scene({fire:'night'},[site],world,false),null)
   assert.equal(scene({},[]),null)
-  for(const [night,fire] of [[true,'night'],[false,'always']]){
-    const result=createFire({map:{...map({fire}),environment:{fixtures:false}},world,night})
-    assert.equal(result.sites.length,1)
-    assert.equal(result.field.lights.length,1)
-    assert.equal(result.horizon.length,0)
-    result.dispose()
+  for(const version of [4,5])for(const [night,fire] of [[true,'night'],[false,'always']]){
+    const mission={map:{...map({fire}),version,environment:{fixtures:false}},world,night}
+    for(const high of [false,true]){
+      const result=createFire(mission,world,high)
+      assert.equal(result.highAssets,high)
+      assert.equal(result.sites.length,1)
+      assert.equal(result.field.lights.length,1)
+      assert.equal(result.horizon.length,0)
+      result.dispose()
+    }
   }
 })
 

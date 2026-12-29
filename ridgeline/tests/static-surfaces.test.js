@@ -11,12 +11,15 @@ import {theaterDefaults} from '../src/theater.js'
 import {sandstone} from '../src/desert.js'
 
 class Original extends Batch{
+  constructor(high){super();this.high=high}
   use(){return this}
   fine(){return this}
+  detail(){return this}
   solid(...args){this.box(...args)}
 }
 class Packed extends Village{
   fine(){return this}
+  detail(){return this}
   solid(...args){this.box(...args)}
 }
 
@@ -27,7 +30,39 @@ function same(actual,expected,name){
   assert.ok(bytes(actual).equals(bytes(expected)),name)
 }
 
-for(const detail of ['basic','high'])test('static '+detail+' props match the shared builder across tile and page boundaries',()=>{
+test('sharing a fir trunk draw preserves every transformed vertex, bark coordinate and root',()=>{
+  class Pines extends Village{
+    branches=new Village(true)
+    roots=new Village(true)
+    fine(){
+      this.branches.location.copy(this.location)
+      return this.branches.use(this.layer,this.repeat)
+    }
+    detail(){
+      this.roots.location.copy(this.location)
+      return this.roots.use(this.layer,this.repeat)
+    }
+  }
+  const items=[.5,1,1.5,2].map((s,r)=>item('fir',-51+13*r,3+14*r,r,s))
+  const map={version:1,items,terrain:{height:(x,z)=>.07*x-.14*z}}
+  function forest(stems){
+    const b=new Pines(true),trees=[]
+    b.stems=stems
+    populate(map,rng(34),()=>b,trees)
+    return {b,trees}
+  }
+  const stems=new Village(true),single=forest(),grouped=forest(stems)
+  assert.deepEqual(grouped.trees,single.trees)
+  assert.equal(grouped.b.indexCount,0)
+  for(const [a,b] of [[stems,single.b],[grouped.b.branches,single.b.branches],[grouped.b.roots,single.b.roots]]){
+    const x=a.geometry(),y=b.geometry()
+    assert.ok(x.index.count>0)
+    same(x.index.array,y.index.array,'triangles')
+    for(const k of ['position','normal','color','grain'])same(x.attributes[k].array,y.attributes[k].array,k)
+  }
+})
+
+for(const high of [false,true])for(const detail of ['basic','high'])test((high?'High':'Basic')+' assets with '+detail+' pack decoration match the shared builder across tile and page boundaries',()=>{
   const terrain={height:(x,z)=>x*.074-z*.036,bound:1000}
   const items=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3]>0)
     .map((k,i)=>item(k,915.13+i%7,-865.27+i%11,i%4,.5+(i%8)*.2))
@@ -37,7 +72,7 @@ for(const detail of ['basic','high'])test('static '+detail+' props match the sha
     const result=new Map()
     populate(map,rng(map.seed),(x,z,kind)=>{
       const id=kind==='interior'?x+','+z:Math.floor(x/27)
-      if(!result.has(id))result.set(id,new Type())
+      if(!result.has(id))result.set(id,new Type(high))
       return result.get(id)
     })
     return result

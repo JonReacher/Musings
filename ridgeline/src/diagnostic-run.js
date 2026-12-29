@@ -68,7 +68,7 @@ export const recoveryReasons={
 // Never include Software play in WebGL measurements. A second attempt
 // with the game's fixed WebGL settings requires a separate user action.
 export class DiagnosticRun {
-  constructor(canvas,map,progress,checkpoint,declined=null){
+  constructor(canvas,map,progress,checkpoint,declined=null,assetQuality='basic'){
     this.canvas=canvas
     this.map=map
     this.progress=progress
@@ -76,7 +76,7 @@ export class DiagnosticRun {
     this.controller=new AbortController()
     this.signal=this.controller.signal
     this.report={
-      version:reportVersion,createdUTC:new Date().toISOString(),status:'running',stage:'context',
+      version:reportVersion,createdUTC:new Date().toISOString(),status:'running',stage:'context',assetQuality,
       browser:navigator.userAgent,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},
       contextOptions:{...contextOptions,failIfMajorPerformanceCaveat:!declined},
       adapter:null,timerAvailable:false,stages:[],
@@ -175,7 +175,7 @@ export class DiagnosticRun {
     const start=clock()
     if(mode==='cube')renderer.setSize(width,height,false)
     else{
-      this.world??=await createDiagnosticScene(renderer,this.map,this.signal)
+      this.world??=await createDiagnosticScene(renderer,this.map,this.signal,report.assetQuality)
       this.check()
       await this.world.prepare(mode,width,height)
       this.check()

@@ -100,9 +100,9 @@ export function disposeTree(root,keepMaterials=[]){
   for(const m of mats)if(!keepMaterials.includes(m))m.dispose()
   root.clear()
 }
-export function makeTexture(width,height,draw,repeat=false){
+export function makeTexture(width,height,draw,repeat=false,contextOptions){
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height
-  const ctx=canvas.getContext('2d')
+  const ctx=canvas.getContext('2d',contextOptions)
   draw(ctx,width,height)
   const tex=new T.CanvasTexture(canvas)
   tex.flipY=false

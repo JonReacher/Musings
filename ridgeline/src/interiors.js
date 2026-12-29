@@ -5,7 +5,9 @@ import {PI} from './world.js'
 import {PLASTER,STONE,PLANK,STEEL,GLASS,LAMP,ROCK,FLAT} from './scenery.js'
 import {tint} from './mesh.js'
 import {furnish} from './furnish.js'
+import {furnishings,room,runner} from './high/interior.js'
 import {europeanFinishes,europeanPiece} from './europe-interiors.js'
+import {europeanRoom,europeanFitting} from './high/europe.js'
 
 const sides=[-1,1],timber=0x78402b,oak=0xa86737,brass=0xe0ae46,plaster=0xffedc8,iron=0x352e2a
 const paper=0xffe2a9,steel=0x575b54,tan=0xc0a270,black=0x221f21,light=0xffdb80
@@ -22,6 +24,7 @@ function rug(b,z,d,col){
   const n=Math.floor(d/1.6)
   for(let i=0;i<n;i++)for(const [size,y,color] of [[.78,.025,plaster],[.6,.029,indigo],[.39,.034,0xe38532],[.19,.04,col]])
     f.box(0,y,z+d*((i+.5)/n-.5),size,.01,size,color,0,PI/4)
+  if(b.high)runner(b,z,d,col)
 }
 
 function lantern(b,x,top,z,drop){
@@ -188,7 +191,7 @@ function fruit(b){
     const x=(i-1)*.74
     b.box(x,.972,0,.69,.207,1.076,tan)
     for(const z of [-.352,0,.352])for(const dx of [-.16,.16])
-      b.use(FLAT).oval(x+dx,1.092,z,.172,.156,.172,[0xed541f,0xf4aa35,0x83a33c][i])
+      b.use(FLAT).oval(x+dx,1.092,z,.172,.156,.172,[0xed541f,0xf4aa35,0x83a33c][i],b.high)
   }
 }
 function chart(b){
@@ -293,12 +296,22 @@ function place(b,p){
 export function interior(b,o,high=true){
   const origin=b.location.clone().multiply(new Matrix4().makeTranslation(0,.033,0))
   b.location.copy(origin)
-  if(o.plan.family)europeanFinishes(b,o.plan,high)
-  else finishes(b,o)
+  if(o.plan.family){
+    europeanFinishes(b,o.plan,high)
+    if(b.high)europeanRoom(b,o.plan)
+  }else{
+    finishes(b,o)
+    if(b.high)room(b,o)
+  }
   const part=new Matrix4()
   for(const p of o.plan.parts){
     part.makeRotationY(-p.r*PI/2).setPosition(p.x,0,p.z)
     b.location.copy(origin).multiply(part)
-    if(!o.plan.family||!europeanPiece(b,p,high))place(b,p)
+    if(o.plan.family&&europeanPiece(b,p,high)){
+      if(b.high)europeanFitting(b,p,high)
+    }else{
+      place(b,p)
+      if(b.high)furnishings(b,p)
+    }
   }
 }

@@ -13,6 +13,7 @@ Use both checked-in HTML files from the same revision. Each contains all its ass
 - Use **Mission** to preview the objective, fire orders, lighting, visibility, sky and distant scenery. Frame a marker in 3D. **Apply** records one undo step. **Locate** finds a blocked marker. The [guide](../DEVELOPMENT_HANDOFF.md) covers both examples, custom author fields, brushes, terrain and scatter.
 - **Performance** at the asset count compares 54 m areas, lists coincident placements and reads the last completed 3D frame. Frame a busy area, wait for redraw and reopen the review. The estimate and the measured frame answer different questions. Use Playtest and **Save stats** to include active squads.
 - **Save** stores a named map in `ridgeline.maps`. Reload Commander on the same origin and choose **Solo mission → Mission → Deploy squad**. Both apps use `ridgeline.editorDraft`. To move across devices, sites or browser profiles, **Export** and use **Mission editor → Import → Save → Back → Solo mission** in Commander.
+- **Asset quality** below **Operations** switches between original Basic artwork and High. To compare in Commander, open **Settings → Camera views** and toggle **Assets**. Saved mission files are identical across quality levels.
 
 ## Decisions and entry points
 
@@ -76,6 +77,23 @@ node tests/network-live.mjs --direct --play
 Pass `--direct` alone for a shorter lobby and replay check. Adding `--play` steers both squads with ordinary commands through each Iron Junction objective. This test uses local peers. It does not measure latency, NAT traversal or a public matchmaking service.
 
 ## Verification record
+
+### Shared asset quality
+
+The combined build with European towns and Cinder Lane (`017ed89`) passed 687 Commander and 127 Studio model tests. The map checks covered 369 terrain and pack combinations, 9,225 placements, 36,900 terrain and collision checks, 1,586 deployments and 82,562 route checks across 102 map and template pairs.
+
+On Cinder Lane, all 21 Basic captures matched `017ed89` byte for byte. These compare seven views and times in each of WebAssembly, JavaScript and WebGL with SwiftShader. High changed the artwork while keeping all projected particle data, eight burning windows, nine fire sites and unit positions identical. Studio kept its fire tour position across quality changes during playback and at both ends of the paused tour.
+
+Both peers completed all five Iron Junction operations and replayed the same seed using direct WebRTC. A High host and Basic guest also passed mission transfer, deployment, handoff, restart and debrief. The two pages shared the saved preference without changing the mission or overwriting unrelated settings in a second tab.
+
+#### Earlier checks against Milestone 6
+
+- For the shared asset update, all 323 Basic PNG captures matched Milestone 6 at `d21b238` byte for byte. High produced a different image in every view. These covered 64 Studio thumbnails, 18 Studio 3D views, 64 individual scenery renders, 26 character, gear and range views, and 151 mission views, including 12 during moving WebGL replays. The 200 Basic equipment and attachment GLBs also matched their previous exports.
+- The 18 editor views covered First Light and all 17 templates. Switching tiers preserved the draft and zoom on every map. The mission views included 72 comparisons across all nine regional starters, both pack decoration levels, day and night, and software and WebGL using SwiftShader. These also checked starting positions, fire sites and fixture counts.
+- The shared builds passed 650 Commander and 113 Studio model tests, 39 Commander and 15 Studio browser scripts, and the region checker across 369 regional pack and terrain combinations. This included 9,225 generated objects and 36,900 terrain and collision checks.
+- A native WebRTC test ran a High host and a Basic guest through a mission transfer, deployment, squad handoff, restart and extraction. Both kept their own tier. See [browser measurements](../../ridgeline/PERFORMANCE.md#basic-and-high-assets) for the performance tradeoffs.
+- Each optional [model library](../../ridgeline/tools/library/README.md) passed glTF validation for all 271 GLBs. The equipment uses different material groups in High. Comparing triangles by mounting frame confirmed identical positions and normals for 1,264,612 triangles, with all 148 grip markers preserved. The seven character skeletons, bind matrices and 82 animation clips matched across tiers.
+- `python3 ghost-studio/test-assets.py` exercises the two built pages together. It compares all 64 thumbnails, swaps a live perspective both ways, checks history and draft isolation, and verifies that temporary Commander comparisons preserve saved preferences. The [asset quality notes](ARCHITECTURE.md#shared-asset-quality) describe where to add future variants.
 
 ### European town update
 

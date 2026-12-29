@@ -14,6 +14,7 @@ import {plume} from './flash.js'
 import {projectShadow} from './actor-shadows.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,LIT_GLASS,GLASS as PANE} from './scenery.js'
+import {PAINT,ILLUMINATED} from './high/paint.js'
 import {scopeRadius} from './kits.js'
 import {moonlight,lampGlare} from './moonlight.js'
 import {fireLight,fireParticles} from './fire-raster.js'
@@ -156,6 +157,8 @@ export class Software {
       if(this.regional){this.lastImage[3]=null;this.regional=null}
       this.night=null
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
+      this.paint=this.paintCache=null
+      this.fast?.preparePaint(0)
     }}
     this.info={render:{calls:0,triangles:0}}
     this.missing=new Uint32Array(1024*1024);this.missing.fill(pack(97,105,65))
@@ -262,6 +265,7 @@ export class Software {
       colMap[x]=Math.min(2047,(u*2047)|0)
       elevation[x]=1/Math.sqrt(1+dx*dx)
     }
+    const far=this.paint&&this.arid?1/260:0
     for(let y=0;y<h;y++){
       const el=Math.atan((cy-y)/f)+pitch
       if(el<-.22){
@@ -270,9 +274,11 @@ export class Software {
       }
       const base=y*w
       for(let x=0;x<w;x++){
-        if(depth[base+x])continue
+        const i=base+x,z=depth[i]
+        if(z>far)continue
         const j=Math.min(2047,Math.max(0,((.886-1.07*el*elevation[x])*2047)|0))
-        rgb[base+x]=sky[(j<<11)+colMap[x]]
+        const color=sky[(j<<11)+colMap[x]]
+        rgb[i]=z?mix(rgb[i],color,Math.min(256,Math.round(256*(far-z)/(1/260-1/290)))):color
       }
     }
   }
@@ -321,6 +327,22 @@ export class Software {
       }
     }
   }
+  bindPaint(texture){
+    if(!texture||this.paintCache===this.cache)return
+    this.paintCache=this.cache
+    this.paint=pixels(texture,1024)
+    if(!this.fast)return
+    // Full 1024² image and its five mip levels, before any mesh uploads.
+    // A larger adaptive framebuffer invalidates the mesh arena as a unit.
+    const start=this.arena,mem=this.fast.memory
+    this.arena+=4*(1024**2+512**2+256**2+128**2+64**2+32**2)
+    if(this.arena>mem.buffer.byteLength){
+      mem.grow(Math.ceil((this.arena-mem.buffer.byteLength)/65536)+16)
+      this.refreshBuffers()
+    }
+    new Uint32Array(mem.buffer,start,this.paint.length).set(this.paint)
+    this.fast.preparePaint(start)
+  }
   renderScene(view,parallel=false){
     const env=view.env
     this.night=env.night
@@ -340,12 +362,15 @@ export class Software {
       this.lastCam=''
     }
     if(!raw)this.surface=null
+    this.bindPaint(env.uniforms.paintTex?.value)
     const settings=env.terrain.material.userData?.surface
     this.regional=settings?fieldSurface(settings,this.mask,this.turf,this.surface,this.regional,env.shadows.userData.soil):null
     this.fieldMode=this.regional?.street?2:this.regional?1:0
     this.fast?.terrainSpan(this.span,this.arid,this.generated,this.fieldMode)
     this.bindCloth(env.uniforms.fieldAtlas?.value)
-    this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true,this.fast?0:205)
+    const forest=env.cover.pines,hasTrees=forest.geometry.index.count>0
+    this.tree=hasTrees?pixels(forest.material.uniforms.map.value,1024,true,this.fast?0:205):null
+    this.canopyReady=!hasTrees||!!this.tree
     this.tuft=pixels(env.cover.grassTex,256,true,this.fast?0:162)
     this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true,this.fast?0:192)
     const inv=view.camera.matrixWorldInverse
@@ -362,7 +387,7 @@ export class Software {
     this.handSun=env.uniforms.handSun.value
     this.handShade=env.uniforms.handShade.value
     this.sun=sun;this.fast?.tint(this.haze)
-    if(parallel&&this.simd&&this.background===undefined&&this.sky&&this.tree&&this.surface&&this.tuft&&this.scrub&&this.turf!==this.missing){
+    if(parallel&&this.simd&&this.background===undefined&&this.sky&&this.canopyReady&&this.surface&&this.tuft&&this.scrub&&this.turf!==this.missing){
       try{this.background=new Background(this)}catch{this.background=null}
     }
     const worker=parallel&&this.background?.ready?this.background:null
@@ -411,10 +436,10 @@ export class Software {
           if(length){this.info.render.calls++;this.info.render.triangles+=length/3}
           return
         }
-        const upload=task&&!cached
-        if(upload){this.split=0;this.fast.rows(0,this.h)}
+        const local=task&&!cached?.start
+        if(local){this.split=0;this.fast.rows(0,this.h)}
         this.raster(obj,inv,mode,0,obj.matrixWorld,index)
-        if(upload){this.split=rows;this.fast.rows(rows,this.h)}
+        if(local){this.split=rows;this.fast.rows(rows,this.h)}
       })
       if(this.sky)this.skybox(view.camera)
       if(task){
@@ -490,7 +515,7 @@ export class Software {
     }
     if(!early&&!this.reusedScene){
       this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
-      if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
+      if(this.canopyReady&&this.sky&&this.turf!==this.missing)this.lastCam=key
     }
     if(!early||!this.parallelFrame)this.actors(view)
     const inv=view.camera.matrixWorldInverse
@@ -634,7 +659,7 @@ export class Software {
   }
   weapon(view,pass){
     const inv=view.handcam.matrixWorldInverse
-    this.handDetail=view.quality==='high'
+    this.handDetail=view.quality==='high'||view.env?.assetQuality==='high'
     this.near=.025;this.f=this.cy*view.handcam.projectionMatrix.elements[5]
     if(pass!=='overlay')view.hands.updateMatrixWorld()
     if(pass!=='full'){
@@ -752,6 +777,7 @@ export class Software {
       if(kind)new Float32Array(mem.buffer,colors+n*12,n*3).set(attrs.normal.array)
       data.revision=attrs.position.version
     }
+    if(!m)return null // Staging a new background batch for the worker.
     this.matrices.set(m)
     if(kind){
       this.matrices.set(model.elements,16)
@@ -769,14 +795,17 @@ export class Software {
     const g=mesh.geometry,attributes=g.attributes,p=attributes.position.array,idx=index?.array,colors=attributes.color?.array,normals=attributes.normal?.array
     const n=p.length/3,l=Math.min(index?.count??n,g.drawRange.count)
     if(!l)return
-    const m=this.mv.multiplyMatrices(inv,model).elements
+    // A null view matrix stages geometry without drawing or counting it.
+    const m=inv&&this.mv.multiplyMatrices(inv,model).elements
     const ct=mode===TERRAIN,texture=mode!==FLAT
     const uv=attributes.uv?.array,grain=(kind||this.surface)&&attributes.grain?.array
     const outfit=kind&&grain
     const heat=this.vision===THERMAL&&attributes.bodyHeat?.array
     const w=this.w,h=this.h,cx=this.cx,cy=this.cy,f=this.f,near=this.near
-    this.info.render.calls++
-    this.info.render.triangles+=l/3
+    if(inv){
+      this.info.render.calls++
+      this.info.render.triangles+=l/3
+    }
     const batched=this.fast&&((mode>=FLAT&&mode<=TUFT)||mode===SCRUB)&&idx&&(mode!==FLAT||colors)
     let data=this.cache.get(g)
     if(!data){
@@ -788,6 +817,12 @@ export class Software {
           const sun=this.ambient?.54+.46*this.sunlight(p[i],p[i+2]):1
           let c=shade(colors,normals,i,model.elements,0,sun)
           const layer=attributes.grain?.array[i+2]
+          if(layer===ILLUMINATED){
+            // Same window marker as the original lit panes. Sample the
+            // artwork first, then restore transmission outside thermal.
+            if(this.night){data.rgb[j/3]=0xfda4a7aa;continue}
+            c=mix(c,0xffffffff,214)
+          }
           if((layer===LAMP||layer===LIT_GLASS)&&this.night){
             // The same static cache feeds thermal, which sees the cooler
             // pane. Restore its visible transmission only in moonlight().
@@ -837,7 +872,7 @@ export class Software {
       this.cache.set(g,data)
     }
     const clippedFaces=batched?this.batch(data,mode,kind,attributes,index,l,m,model):null
-    if(batched&&!clippedFaces)return
+    if(!inv||batched&&!clippedFaces)return
     const {x,y,z,u,v,flag}=data
     if(!batched)for(let i=0,a=0;i<n;i++,a+=3){
       const px=p[a],py=p[a+1],pz=p[a+2]
@@ -904,7 +939,7 @@ export class Software {
         color=mix(color,this.haze,fog)
         if(heat)color^=heat[a]*(1-fog/512)<<24
       }else if(heat)color^=heat[a]<<24
-      const which=outfit?OUTFIT+1+grain[3*a+2]:grain&&grain[3*a+2]>=0&&z[a]+z[b]+z[c]>.1?6+grain[3*a+2]:mode
+      const which=outfit?OUTFIT+1+grain[3*a+2]:grain&&grain[3*a+2]>=0&&(grain[3*a+2]>=PAINT||z[a]+z[b]+z[c]>(this.paint?.057:.1))?6+grain[3*a+2]:mode
       if(flags&16){
         const clipped=clip([point(a),point(b),point(c)],near,cx,cy,f)
         for(let i=2;i<clipped.length;i++){
@@ -967,7 +1002,7 @@ export class Software {
           depth[i]=z;buf[i]=fog?mix(src,shade,fog):src
         }
       }else if(mode===TERRAIN){
-        const wide=this.generated&&this.span>260
+        const wide=this.generated&&this.span>260||this.paint
         const region=this.regional
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue
@@ -1039,6 +1074,14 @@ export class Software {
           const pixel=pack((t&255)*red/128,(t>>8&255)*green/128,(t>>16&255)*blue/128)
           const heat=(255-(color>>>24))*(1-haze/512)
           buf[i]=(haze?mix(pixel,shade,haze):pixel)^(heat<<24)
+          depth[i]=z
+        }
+      }else if((mode===6+PAINT||mode===6+ILLUMINATED)&&this.paint){
+        const marker=color>>>24===253?0x02000000:0
+        for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
+          if(z<=depth[i])continue
+          const k=1024/z,t=this.paint[(v*k&1023)*1024+(u*k&1023)]
+          buf[i]=pack((t&255)*(color&255)/229,(t>>8&255)*(color>>8&255)/229,(t>>16&255)*(color>>16&255)/229)^marker
           depth[i]=z
         }
       }else if(mode>=6){

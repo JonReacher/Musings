@@ -133,6 +133,7 @@ export class Perspective{
     const options=map.version>=3?map.environment:environmentDefaults,night=options.time==='night'
     const lighting=JSON.stringify([night,night&&options.fixtures,options.sky,options.backdrop,map.theater,map.collectIntel])
     const atmosphere=JSON.stringify([options.visibility,options.exposure])
+    const {assetQuality}=this.editor.app.settings
     const extract=at(map,'extract')
     // Removing a marker shifts array indices even when scenery is unchanged.
     // The mission settings preview never changes the item list.
@@ -142,8 +143,9 @@ export class Perspective{
       this.props=map.items.flatMap((o,index)=>fieldTypes[o.k][3]?[index]:[])
     }
     // Guard movement, selection and renaming only change the overlay.
-    if(this.env&&lastTerrain===this.geometryKey&&map.seed===this.seed&&this.lighting===lighting&&
-       this.extract.x===extract.x&&this.extract.z===extract.z){
+    const sameScene=this.env&&lastTerrain===this.geometryKey&&map.seed===this.seed&&this.lighting===lighting&&
+       this.extract.x===extract.x&&this.extract.z===extract.z
+    if(sameScene&&this.env.assetQuality===assetQuality){
       // A visibility or exposure preview needs only the finished frame.
       // Keep the terrain, light field, foliage and pick meshes intact.
       if(this.atmosphere===atmosphere)return false
@@ -166,7 +168,7 @@ export class Perspective{
     // the terrain mesh. Leave out all solids to place beneath roofs and to
     // avoid raycasting every terrain triangle on every pointer sample.
     this.surface=new World({items:[],roads:[],terrain:world.terrain})
-    this.env=environment(this.scene,{map:m,world,extract,night})
+    this.env=environment(this.scene,{map:m,world,extract,night},assetQuality)
     this.fireButton.hidden=!this.env.fire
     // Fire sorts its sites back to front at every frame. Keep the tour in
     // author order, starting with any buildings that have burning windows.
@@ -176,7 +178,9 @@ export class Perspective{
     })
     this.fires.sort((a,b)=>Number(!!b.sills?.length)-Number(!!a.sills?.length))
     this.findButton.hidden=!this.fires.length
-    this.fireControl()
+    // A local quality switch replaces the meshes, keeping the same
+    // viewpoint and the next stop on the tour, including the last stop.
+    this.fireControl(sameScene?this.fireNumber:0)
     if(!this.env.fire){
       this.setPlaying(false)
       this.clock=1.75
@@ -188,7 +192,7 @@ export class Perspective{
     for(const index of this.props){
       const o=m.items[index]
       const fit=placement(o,world.meshGround)
-      const mesh=pickMesh(o,fit,world.terrain)
+      const mesh=pickMesh(o,fit,world.terrain,assetQuality)
       if(mesh){this.shapes.push(mesh);continue}
       const {w,d,h}=size(o),{y}=fit
       const {min,max}=o.k==='fence'||fit.skirt?footprintRange(o,world.meshGround):{min:y,max:y}
@@ -291,7 +295,7 @@ export class Perspective{
       this.editor.viewTools()
       // Textures are embedded, but an immediate switch at launch can beat
       // image decoding. Repaint once when the last source becomes available.
-      if(!this.decoding&&(!renderer.tree||!renderer.sky||renderer.turf===renderer.missing)){
+      if(!this.decoding&&(!renderer.canopyReady||!renderer.sky||renderer.turf===renderer.missing)){
         const env=this.env
         this.decoding=true
         const images=[env.sky.material.uniforms.skyMap,env.terrain.material.uniforms.ground,env.cover.pines.material.uniforms.map]
@@ -414,6 +418,7 @@ export class Perspective{
   }
   fireControl(number=0){
     const n=this.fires?.length
+    this.fireNumber=number
     this.fireIndex=n?number%n:0
     if(!n)return
     this.findButton.querySelector('span').textContent=number?'Fire '+number+'/'+n:'Find fire'

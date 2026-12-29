@@ -59,8 +59,8 @@ function lightMap(mask,region,street,soil){
   }
   return output
 }
-function grainPage(turf,photo,region,roads){
-  const street=roads!=='trail',paving=street&&pavingTile(roads,region)
+function grainPage(turf,photo,region,roads,high){
+  const street=roads!=='trail',paving=street&&pavingTile(roads,region,high)
   const cold=region==='snow',mean=sandy(region)?123:107
   const contrast=cold?.26:region==='forest'?.9:.71
   const limit=cold?149:174
@@ -80,7 +80,7 @@ export function fieldSurface(settings,mask,turf,photo,previous,soil){
   const same=previous?.settings===settings
   const color=same&&previous.mask===mask?previous.color:lightMap(mask,region,street,soil)
   if(same&&color===previous.color&&previous.turf===turf&&previous.photo===photo)return previous
-  return {settings,mask,turf,photo,color,street,page:grainPage(turf,photo,region,roads)}
+  return {settings,mask,turf,photo,color,street,page:grainPage(turf,photo,region,roads,settings.highAssets)}
 }
 
 // Packed luminance, expressed as a multiple of 1/128. The first three

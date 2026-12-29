@@ -50,7 +50,7 @@ In **Playtest**, look slightly up and to the right from the starting point. Go e
 
 ## Build with the environment packs
 
-1. Choose **Packs**. A region suggests ground colours, vegetation, distant scenery, roads, fog and ambient sounds. Set **Basic** or **High** detail. Try **Preview in 3D** and frame a marker to get closer. **Cancel** discards the preview. **Apply** changes the look without adding objects or replacing your terrain. Use **Mission** to adjust fog, sky, automatic lights or exposure.
+1. Choose **Packs**. A region suggests ground colours, vegetation, distant scenery, roads, fog and ambient sounds. Choose **Basic** or **High** under **Pack decoration**. This controls the regional trim and vegetation density saved in the mission. Try **Preview in 3D** and frame a marker to get closer. **Cancel** discards the preview. **Apply** changes the look without adding objects or replacing your terrain. Use **Mission** to adjust fog, sky, automatic lights or exposure.
 2. Draw a **Trail** to lay out the streets. The selected road surface applies to every trail. For a block with sidewalks, allow 4 m on each side of the centre line plus space for awnings and door approaches.
 3. Under **Assets**, search **European** to find walk-in townhouses, shops, churches, brick factories, warehouses and street props. Place a building and press **V** to select it. **Condition** switches between intact, damaged and ruined at the same position. Arrows show the doorways. Test the floor plan and cover in play. Only ground floors are walkable.
 4. Place **Fire site** in a roof opening, behind rubble or alongside a wall. Scale it to adjust the flames. Set it to burn at night, always or never in **Packs**. **Distant fires** uses the same switch. **Automatic night lights** operates separately. Ambient sound includes the regional background and fire. Sparks and smoke affect the view. They do not hurt units or block AI sight.
@@ -94,6 +94,16 @@ If a case tilts into its own approach on a hill, try rotating it. If that fails,
 
 **Open** also offers editable versions of the Four Pines and Motor Pool practice maps. The full Siesta Village operation and Sierra Seca range run in Commander.
 
+## Compare Basic and High
+
+Choose **Asset quality** below **Operations**. **High** is the default and includes detailed buildings, interiors, vehicles, plants, props and surface finishes. **Basic** keeps the original assets and uses less memory on dense maps.
+
+Each player can choose their own quality level for the same pack. Switch levels with **3D** open to compare the same view. All 64 library thumbnails update, and the next playtest uses that level. Camera position, selection, undo history and mission data stay intact. The 2D plan uses the same symbols and footprints for both levels.
+
+For a close comparison, open **Cinder Lane → 3D → Find fire**. Pause the fire and switch **Asset quality**. Look at the brick edges, shutters, street surface and smoke around the upper windows. The flames stay at the same moment, and the numbered button advances to the next fire in either setting.
+
+Commander uses **Settings → Display → Asset quality**. Both pages read the preference on startup when served from the same origin. With downloaded files, browser storage can be separate. For a temporary comparison, use [Basic](index.html?assets=basic) or [High](index.html?assets=high).
+
 ## Review a busy area
 
 Open **Belfry Crossing**, choose **Mission → Night**, apply, then click **Performance** beside the asset count below the view. On narrow screens choose **Review** or click the asset count. Finish a stroke, patrol or preview first.
@@ -103,7 +113,7 @@ Open **Belfry Crossing**, choose **Mission → Night**, apply, then click **Perf
 3. Use **Select extra** to inspect identical placements. Check any custom fields before moving or removing one. Repeated trees in different positions are expected. If a planted area is too crowded, try distributing the same count over a wider patch.
 4. Check entrances, firelight and smoke in **Playtest**. Open the pause menu and choose **Save stats** for a report with the squad active. Export from either the review or the usual toolbar.
 
-Whole-model estimates use samples on level ground. A camera may see several squares or just one room. The sheet figure covers the shared surface and relief images. Light maps, terrain, people, browser buffers and the rest of the artwork use additional memory. **Warn at** remains a personal reminder.
+Whole-model estimates use samples on level ground at the selected **Asset quality**. For a direct comparison, keep the same view, change the quality and reopen **Performance** after the redraw. A camera may see several squares or just one room. The sheet figures cover shared images before mipmaps. Light maps, terrain, people, browser buffers and the rest of the artwork use additional memory. **Warn at** remains a personal reminder.
 
 The matching game uses the faster loading, visibility and lighting paths automatically, including on older maps. Export keeps the editable mission and all placements. No extra preparation or quality changes are necessary.
 

@@ -2,6 +2,7 @@
 // projectile surfaces. Decorative fragments use a private random stream.
 import {BARK,FLAT,GLASS,LAMP,PLANK,ROCK,SLATE,STEEL,STONE} from './scenery.js'
 import {tint} from './mesh.js'
+import {sandbag} from './high/streets.js'
 
 const pi=Math.PI,tau=pi*2
 const brick=[0x884631,0x966550,0xb1866a,0x8e8171,0xafa28e,0x615c51]
@@ -16,7 +17,8 @@ function barricade(b,rnd,high){
       const a=Math.max(-2.06,(j-n/2)*.82),u=Math.min(2.06,(j+1-n/2)*.82)
       const w=u-a,x=(u+a)/2+.03*(rnd()-.5),y=.086+row*.231,z=(rnd()-.5)*.075
       const col=tint(row===4?0xa39570:0x958763,.82+rnd()*.23),rot=(rnd()-.5)*.15
-      b.oval(x,y,z,w*.72,.195,.427,col,false,0,rot,0)
+      if(b.high)sandbag(b,x,y,z,w,col,rot,(j+row*2)%5===1)
+      else b.oval(x,y,z,w*.72,.195,.427,col,false,0,rot,0)
       if(high){
         const seam=b.fine().use(PLANK)
         for(const side of [-1,1]){

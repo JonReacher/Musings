@@ -27,6 +27,7 @@ import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/u
 import {protectedLibrary,readMission,sharingNotice} from './files.js'
 import {Perspective} from './perspective.js'
 import {thumbnail} from './thumbnails.js'
+import {ASSET_QUALITY} from '../../ridgeline/src/asset-quality.js'
 import {assetGroups,duplicate,normalize,toolKeywords} from './editing.js'
 import {assetStroke} from './asset-brush.js'
 import {brushControls,brushGuides,warningControl,updateCount} from './asset-controls.js'
@@ -466,6 +467,11 @@ export class Editor extends MissionEditor{
       ${populateButton()}
       ${missionButton()}
       ${operationsButton()}
+      <label class="ed-quality">Asset quality
+        <select id="ed-quality" data-opt="assetQuality" title="Local models and materials in the library, 3D view and playtest">
+          ${Object.entries(ASSET_QUALITY).map(([v,label])=>`<option value="${v}" ${this.app.settings.assetQuality===v?'selected':''}>${label}</option>`).join('')}
+        </select>
+      </label>
       <div class="ed-search">${magnifier}
         <input id="ed-search" type="search" aria-label="Search tools and assets" placeholder="Search assets" autocomplete="off">
         <kbd>/</kbd>
@@ -515,16 +521,28 @@ export class Editor extends MissionEditor{
     for(const category of ['Assets','Markers','Paint'])list.append(...sections.filter(g=>g.dataset.group===category))
     // Keep startup responsive. The original glyph stays usable while a
     // decorative preview is waiting for its frame.
+    const refreshPreviews=()=>{
+      cancelAnimationFrame(this.previewFrame)
+      this.previewQueue=previews.slice()
+      this.previewFrame=requestAnimationFrame(preview)
+    }
     const preview=()=>{
       if(!panel.isConnected)return
       const start=performance.now()
       do{
-        const b=previews.shift()
-        b.querySelector('svg').replaceWith(thumbnail(b.dataset.kind))
-      }while(previews.length&&performance.now()-start<6)
-      if(previews.length)requestAnimationFrame(preview)
+        const b=this.previewQueue.shift()
+        b.querySelector('svg,canvas,img').replaceWith(thumbnail(b.dataset.kind,0,this.app.settings.assetQuality))
+      }while(this.previewQueue.length&&performance.now()-start<6)
+      if(this.previewQueue.length)this.previewFrame=requestAnimationFrame(preview)
     }
-    requestAnimationFrame(preview)
+    refreshPreviews()
+    $('#ed-quality').onchange=e=>{
+      this.app.settings.assetQuality=e.target.value
+      this.app.persist('assetQuality')
+      refreshPreviews()
+      this.view?.update()
+      this.inspect()
+    }
     search.oninput=()=>this.filterTools('All')
     search.onkeydown=e=>{
       if(e.code==='Escape'){
@@ -581,7 +599,7 @@ export class Editor extends MissionEditor{
     if(fieldTypes[this.kind]?.[3]){
       const title=panel.querySelector('h2')
       title.classList.add('ed-asset-name')
-      title.querySelector('svg').replaceWith(thumbnail(this.kind,o?.r??this.rotation))
+      title.querySelector('svg').replaceWith(thumbnail(this.kind,o?.r??this.rotation,this.app.settings.assetQuality))
       $('#ed-grounding').insertAdjacentHTML('afterend','<div id="ed-site" hidden></div>')
       if(isFoundation(this.kind))panel.querySelector('p').textContent='Arrows show door approaches. Check red obstructions and amber slopes.'
       if(!o&&isTheaterProp(this.kind)&&this.map.version<4)panel.querySelector('p').insertAdjacentHTML('beforeend',
@@ -701,7 +719,7 @@ export class Editor extends MissionEditor{
         <p><b>Performance</b> below the view compares local density, shows overlapping placements and frames busy areas. Open it in 3D for measured scenery and particle counts. The review is optional before export.</p>
         <p><b>Warn at</b> sets a personal asset count warning. Use 0 to turn it off. It never stops placement.</p>
         <p><b>Terrain</b> sets the field size, base, seed and relief. In Paint, draw a Cliff or Canyon, then use Smooth to soften the ground or Flat to level a site at the starting height. Teal shows manual grades. Unpaint restores the base.</p>
-        <p><b>Packs</b> sets a region, asset detail, roads and fire. Preview the same town by day and night. In 3D, use <b>Find fire</b> to cycle through local fires, <b>Play fire</b> to watch the embers and <b>Pause fire</b> to freeze the view. Pick a townhouse, shop, church, brick factory or warehouse on the map to switch damage. Place a Fire site near an exposed room. Use Mission for fog and lights.</p>
+        <p><b>Packs</b> sets a region, pack decoration, roads and fire. Preview the same town by day and night. In 3D, use <b>Find fire</b> to cycle through local fires, <b>Play fire</b> to watch the embers and <b>Pause fire</b> to freeze the view. Pick a townhouse, shop, church, brick factory or warehouse on the map to switch damage. Place a Fire site near an exposed room. Use Mission for fog and lights.</p>
         <p><b>Populate</b> previews a biome in a circle or across the whole field. Click the map to move the circle or drag out its radius. Check the result in 3D before Apply. Undo the batch or select an unchanged plant and choose Remove batch. Edited plants stay.</p>
         <p><b>Walk-in buildings</b> show five-metre door approaches. Red marks overlaps or blocked entrances. Amber marks slopes over 25°. Select a fence, wall or roadblock and use Extend to add a matching span.</p>
         <p><b>Mission</b> sets objectives and initial fire orders. Collect intel uses the first three Intel cases. Press E with an ally for a three-second search at each, then reach extraction. Switching back to rescue keeps the cases. Use <b>3D</b> to preview lighting, sky and fog. Frame a marker, then choose Apply to return to editing. Use <kbd>V</kbd> to find guards and the two ends of each patrol.</p>

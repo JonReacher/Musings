@@ -11,6 +11,18 @@ Open any GLB directly in a glTF 2.0 viewer or 3D editor. These are original game
 
 The source catalog in `src/arsenal.js` defines gameplay and compatibility. Run `npm ci` once with Node 24 in the game folder containing `package.json`, then run `npm run export:equipment` to create `reports/equipment/` and `reports/Ghost-Commander-Equipment.zip`. The exporter reimports every GLB and checks the triangle counts and wrist transforms. Run `npm run export:catalog` for the visual sheets. Those use the in-game studio renderer.
 
+## Asset quality
+
+The original export commands still produce **Basic**. Add `--high` before any other options to use the same High finishes as the Armory. They retain the same geometry, named mounts, grip poses and moving parts.
+
+```sh
+npm run export:equipment -- --high
+npm run export:catalog -- --high
+npm run export:equipment -- --high --build carbine optic=g33 finish=woodland
+```
+
+High exports use `reports/equipment-high/`, `reports/Ghost-Commander-Equipment-High.zip`, `reports/builds-high/` and separate `-High.jpg` sheets. Both versions can be kept together.
+
 ## Export a configured build
 
 To get one assembled model with your own fittings, use the same command with `--build`. The examples below show how to list the models, inspect the Mk 18’s choices and export a complete preview. Run them from the game’s source folder.

@@ -9,48 +9,77 @@ import {fieldCover,sandy,surfaceFor} from './regions.js'
 import {regionalHorizon,regionalRim} from './horizon.js'
 import {sunUniforms} from './sun.js'
 import {cables} from './cables.js'
-import {tufts,scrubMap,snowPine,tuftData} from './undergrowth.js'
+import {tufts,scrubMap,snowPine,tuftData,packCards} from './undergrowth.js'
 import {atmosphere as fog,makeMaterial} from './light.js'
 import {NightLights,utilityPoles} from './night.js'
 import {createFire} from './fire.js'
 import {streetSurface} from './theater.js'
 import {cameraAir,skyRadius} from './atmosphere.js'
 import {dressVillage} from './village.js'
+import {paintedAtlas} from './high/atlas.js'
+import {firCrown} from './high/botany.js'
+import {broadleafMap,crownCards} from './high/canopy.js'
+import {landscapeImage} from './high/materials.js'
 import desertSky from '../assets/siesta-sky.webp'
 import desertSoil from '../assets/siesta-soil.webp'
 import skySrc from '../assets/alps.webp'
 import pineSrc from '../assets/fir.webp'
 import grassSrc from '../assets/grass.webp'
-const files={}
-export function preload(map){
-  materials()
-  const assets={sky:skySrc,pine:pineSrc,grass:grassSrc}
-  if(map?.terrain?.arid)Object.assign(assets,{desertSky,desertSoil})
-  else if(map?.version>=3&&map.environment.sky==='desert')assets.desertSky=desertSky
+const files={},detailed={}
+export function preload(map,assetQuality){
+  const high=assetQuality==='high',library=high?detailed:files
+  materials(high)
+  const desert=!!map?.terrain?.arid
+  const assets=desert?{desertSky,desertSoil}:{sky:skySrc,grass:grassSrc}
+  if(map?.version>=3&&map.environment.sky==='desert')assets.desertSky=desertSky
+  if(!high)assets.pine=pineSrc
   if(sandy(surfaceFor(map)?.region))assets.desertSoil=desertSoil
   for(const [name,src] of Object.entries(assets)){
-    if(files[name])continue
-    // On-demand Studio views can request the second panorama long after
-    // launch. TextureLoader doesn't attach an image until it has loaded.
+    if(library[name])continue
+    const sky=name==='sky'||name==='desertSky'
+    // A Studio sky or quality switch may be the first use of this
+    // panorama. Signal readiness only after the High finish is present.
     let done
     const ready=new Promise(resolve=>{done=()=>resolve()})
-    const tex=files[name]=new T.TextureLoader().load(src,done,undefined,done)
+    const tex=library[name]=new T.TextureLoader().load(src,t=>{
+      if(high)t.image=landscapeImage(t.image,sky,name==='desertSky'||name==='desertSoil',{horizon:sky})
+      done()
+    },undefined,done)
     tex.userData.loaded=ready
-    if(name==='sky'||name==='desertSky')tex.wrapS=T.MirroredRepeatWrapping
+    if(sky)tex.wrapS=T.MirroredRepeatWrapping
     if(name==='grass'||name==='desertSoil'){tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;tex.anisotropy=2}
   }
+  return library
 }
 
 // Keep narrow trim separate from the large surfaces of a tile. The CPU
 // colour cache and the sun bake both see immutable, whole meshes.
 const TRIM=.1
+const distanceCuts={rock:.176,palm:.105,cactus:.124,agave:.124,banana:.059,reeds:.046}
 class Scenery extends Village {
-  constructor(blockers,night,blackout){
-    super()
+  constructor(blockers,high,range,night,blackout){
+    super(high)
     this.blockers=blockers
-    this.trim=new Village()
+    this.trim=new Village(high)
+    this.range=range
     this.night=this.trim.night=blackout?null:night
     this.blackout=this.trim.blackout=blackout
+  }
+  // A separate range for small High fittings. Allocate only for decorated
+  // tiles, and inherit the full transform, including vehicle suspension.
+  detail(){
+    const close=this.close??=new Village(true)
+    close.night=this.night
+    close.blackout=this.blackout
+    close.location.copy(this.location)
+    return close.use(this.layer,this.repeat)
+  }
+  distant(){
+    if(!this.range)return null
+    const far=this.far??=new Village(true)
+    far.blackout=this.blackout
+    far.location.copy(this.location)
+    return far.use(this.layer,this.repeat)
   }
   fine(){
     this.trim.location.copy(this.location)
@@ -71,11 +100,12 @@ class Scenery extends Village {
     if(keep!==7)this.fine().box(x,y,z,w,h,d,col,rx,ry,rz,7^keep)
   }
 }
-export function environment(scene,sim){
-  preload(sim.map)
+export function environment(scene,sim,assetQuality='basic'){
+  const library=preload(sim.map,assetQuality)
+  const high=assetQuality==='high'
   const random=rng(sim.map.seed),{arid,bound,span}=sim.world.terrain
   const options=sim.map.version>=3?sim.map.environment:null
-  const panorama=arid||options?.sky==='desert'?files.desertSky:files.sky,thermal={value:false}
+  const panorama=arid||options?.sky==='desert'?library.desertSky:library.sky,thermal={value:false}
   const air=cameraAir(options,sim.night,sim.map.version>=4?sim.map.theater:null)
   // Put the panorama on the sphere before interpolation. Its UVs already
   // encode azimuth and elevation, including the wrap at the back. Below
@@ -102,30 +132,76 @@ export function environment(scene,sim){
   const poles=utilityPoles(sim)
   const settings=surfaceFor(sim.map)
   const rim=regionalRim(sim.map,sim.world.terrain,settings)
-  const shadows=groundMask(sim.map,poles,rim)
+  const shadows=groundMask(sim.map,poles,rim,high)
   // These three textures use fixed seeds. Share their CPU-side canvas data
   // across drafts just like the artwork, even when GPU resources are freed.
   const detail=files.grain??=grain()
-  const {surface,relief}=materials()
+  const {surface,relief}=materials(high)
   const uniform={...sunUniforms(),thermal,groundSpan:{value:span},aridTerrain:{value:!!arid},
     shadowTex:{value:shadows},grainTex:{value:detail},
     uPhoto:{value:surface},relief:{value:relief},panorama:{value:panorama},lantern:{value:new T.Vector3(0,-500,0)}}
+  if(high)uniform.paintTex={value:paintedAtlas()}
   const material=makeMaterial(uniform,'static'),mobile=makeMaterial(uniform,'mobile'),gun=makeMaterial(uniform,'gun')
-  const terrain=makeTerrain(uniform,arid||sandy(settings?.region)?files.desertSoil:files.grass,rim,settings)
+  mobile.userData.highAssets=gun.userData.highAssets=high
+  const terrain=makeTerrain(uniform,arid||sandy(settings?.region)?library.desertSoil:library.grass,rim,settings)
   scene.add(terrain)
   // A dark settlement still needs moonlight and the player's flashlight.
   const blackout=sim.night&&options?.fixtures===false
   const night=sim.night?new NightLights(blackout?[]:sim.map.items):null
-  const fire=createFire(sim,rim)
+  const fire=createFire(sim,rim,high)
   if(night)night.burning=fire?.burning
-  const trees=[],bushes=[],tiles=new Map(),lights=[],blockers=new Occluders()
+  const trees=[],bushes=[],tiles=new Map(),scenery=[],lights=[],blockers=new Occluders()
   function tile(x,z,kind){
     // Cull a room's contents independently of the streets and roof above.
-    const id=kind==='interior'?'room '+x+','+z:Math.floor(x/27)+Math.floor(z/27)*128
-    if(!tiles.has(id))tiles.set(id,new Scenery(blockers,night,blackout))
-    return tiles.get(id)
+    const room=kind==='interior'
+    const range=high&&distanceCuts[kind]||0
+    // Split the high-density groves too. A single nearby plant can pull
+    // dozens of crowns into the foreground on a tropical hillside.
+    const grove=kind==='palm'||kind==='banana'||kind==='reeds'
+    const step=high&&(!range||grove)?13.5:27
+    const cell=Math.floor(x/step)+Math.floor(z/step)*256
+    const id=room?'room '+x+','+z:range?range+'/'+cell:cell
+    if(!tiles.has(id)){
+      const batch=new Scenery(blockers,high,range,night,blackout)
+      batch.room=room
+      batch.key=id
+      batch.remaining=0
+      tiles.set(id,batch)
+    }
+    const batch=tiles.get(id)
+    // Each 13.5 m tile keeps its own roots and low branches. The small
+    // permanent trunks share a 54 m draw, aligned to four tiles per side.
+    if(high&&kind==='fir'&&!batch.stems){
+      const key='trunks '+Math.floor(x/54)+','+Math.floor(z/54)
+      if(!tiles.has(key)){
+        const stems=new Village(true)
+        stems.key=key
+        tiles.set(key,stems)
+      }
+      batch.stems=tiles.get(key)
+    }
+    return batch
   }
-  populate(sim.map,random,tile,trees,bushes,lights)
+  // Large maps can use hundreds of megabytes for the expandable arrays
+  // alone. Count the placements per tile without sampling the random
+  // stream. Pack a finished tile as soon as the next placement starts.
+  if(high){
+    for(const {k,x,z,plan} of sim.map.items){
+      tile(x,z,k).remaining++
+      if(plan)tile(x,z,'interior').remaining++
+    }
+    let finished
+    populate(sim.map,random,(x,z,kind)=>{
+      if(finished)pack(finished)
+      const batch=tile(x,z,kind)
+      // Keep the smaller plant and street groups open for authored
+      // rows of agave, flowerpots, overhead wires and other road details.
+      const substantial=batch.room||kind==='rock'||batch.indexCount+batch.trim.indexCount>12000
+      finished=--batch.remaining===0&&substantial?batch:null
+      return batch
+    },trees,bushes,lights)
+    if(finished)pack(finished)
+  }else populate(sim.map,random,tile,trees,bushes,lights)
   regionalHorizon(sim.map,rim,tile,settings)
   if(blackout)lights.length=0
   const authoredTrees=trees.length
@@ -140,20 +216,33 @@ export function environment(scene,sim){
   if(wires)scene.add(wires)
   night?.bake(sim.world)
   if(lights.length)uniform.lantern.value.copy(lights[0])
-  const scenery=[]
-  for(const [key,main] of tiles){
-    // Let staging pages be collected as each tile becomes immutable.
-    tiles.delete(key)
-    for(const batch of [main,main.trim]){
-      if(!batch.indexCount)continue
+  function pack(main){
+    let box
+    for(const batch of [main,main.trim,main.close,main.far]){
+      if(!batch?.indexCount)continue
       const mesh=staticBounds(batch.mesh(material))
-      mesh.userData.trim=batch===main.trim?TRIM:0
+      if(batch===main)box=mesh.geometry.boundingBox
+      const info=mesh.userData
+      if(batch===main.trim)info.trim=high?(main.room?.057:.081):TRIM
+      else if(batch===main.close)info.trim=.026
+      else if(high&&main.room)info.trim=.144
+      // Use one shared bound for both sides of the cut. The frustum and
+      // occlusion tests are still performed on each actual mesh.
+      if(main.far&&box){
+        info.lodBox=box
+        info.range=main.range
+        info.distant=batch===main.far
+      }
       scene.add(mesh)
       scenery.push(mesh)
     }
+    // Release staging pages as soon as the tile is immutable.
+    tiles.delete(main.key)
   }
-  const cover=foliage(scene,trees,bushes,sim,uniform,random,options?.backdrop==='open'?authoredTrees:trees.length)
-  return {sky,air,night,fire,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  for(const batch of tiles.values())pack(batch)
+  const treeCount=options?.backdrop==='open'?authoredTrees:trees.length
+  const cover=foliage(scene,trees,bushes,sim,uniform,random,high,treeCount)
+  return {assetQuality,sky,air,night,fire,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
@@ -166,7 +255,7 @@ function grain(){
     ctx.putImageData(pix,0,0)
   },true)
 }
-function foliage(scene,trees,bushes,sim,uniforms,random,treeCount){
+function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
   const {height,arid,bound,field,generated,span}=sim.world.terrain
   const street=streetSurface(sim.map)
   const settings=surfaceFor(sim.map),region=settings?.region??'classic'
@@ -175,8 +264,12 @@ function foliage(scene,trees,bushes,sim,uniforms,random,treeCount){
   // draw call per tuft. Root coordinates are packed as signed shorts.
   const patch=generated&&bound>=256?80:20,columns=Math.ceil(2*bound/patch)
   const precision=bound>500?32:bound>112?64:256
-  const grassTex=files['tufts-'+region]??=tufts(region)
-  const scrubTex=files['scrub-'+region]??=scrubMap(region)
+  const library=high?detailed:files
+  const grassTex=library['tufts-'+region]??=tufts(region,high)
+  const broadleaf=high&&sim.map.version>=4&&!basic&&sim.map.items.some(o=>
+    o.k==='hedge'||o.k==='oak'||o.k==='poplar')
+  const scrubTex=broadleaf?(library['crown-'+region]??=broadleafMap(region)):
+    (library['scrub-'+region]??=scrubMap(region,high))
   function layer(map,grass){
     // Average only covered colour in the mip chain. Unassociated alpha
     // mixes transparent black into the small blades and needles.
@@ -368,7 +461,9 @@ function foliage(scene,trees,bushes,sim,uniforms,random,treeCount){
     }
     return {quad,pine,add}
   }
-  const pine=region==='snow'?(files.frost??=snowPine(files.pine)):files.pine
+  // Empty tree draws still require a sampler for the sun bake.
+  let pine=treeCount?(high?firCrown():files.pine):grassTex
+  if(treeCount&&region==='snow')pine=library.frost??=snowPine(pine)
   const pines=layer(pine,false),meadows=new Map(),scrub=layer(scrubTex,false)
   // Consume exactly the same draws even when the exterior pines are
   // hidden, keeping every authored tree, thicket and grass clump in place.
@@ -383,35 +478,13 @@ function foliage(scene,trees,bushes,sim,uniforms,random,treeCount){
     for(let j=0;j<4;j++){
       const x=o.x+Math.sin(2*j)*.45,z=o.z+Math.cos(2*j)*.42
       const y=isMission(sim.map)?sim.world.meshGround(x,z):height(x,z)
-      scrub.quad(x,y-.17,z,o.s*2.44,o.s*(1.45+random()*.53),j*PI*.25,.81+random()*.28,1,0,1)
+      scrub.quad(x,y-.17,z,o.s*2.44,o.s*(1.45+random()*.53),j*PI*.25,.81+random()*.28,1,0,broadleaf?.79:1)
     }
   }
-  // The upper, leafy part of the same scrub texture gives a dappled edge
-  // to the modelled crowns. Keep branches upright on a steep slope.
-  if(sim.map.version>=4&&sim.map.theater.detail==='high')for(const o of sim.map.items){
-    const {k,x,z,s}=o
-    if(k==='hedge'){
-      for(let j=-2;j<=2;j++)for(const side of [-1,1]){
-        const u=x+(o.r%2?side*.55:j*1.08)*s,v=z+(o.r%2?j*1.08:side*.55)*s
-        scrub.quad(u,sim.world.meshGround(u,v)-.095*s,v,s*2.09,s*2.34,o.r*PI/2+.16*side,.98,1,0,1)
-      }
-      // Close the short ends. Twelve cards also give CardOrder three
-      // complete groups of four even with a single hedge on the map.
-      for(const side of [-1,1]){
-        const u=x+(o.r%2?0:side*2.53)*s,v=z+(o.r%2?side*2.53:0)*s
-        scrub.quad(u,sim.world.meshGround(u,v)-.095*s,v,s*1.94,s*2.31,(o.r+1)*PI/2,.94,1,0,1)
-      }
-    }
-    if(k!=='oak'&&k!=='poplar')continue
-    const y=sim.world.meshGround(x,z),tall=k==='poplar'
-    for(let i=0;i<24;i++){
-      const a=x*3+z+i*2.4,j=i%4,w=(tall?2.05:3.6)*s
-      const r=s*(tall?1.44-j*.14:3.45-.47*j)
-      const u=x+Math.cos(a)*r,v=z+Math.sin(a)*r
-      const h=(tall?4.4:3.47)*s
-      scrub.quad(u,y+s*((tall?2.8:3.14)+j*(tall?1.84:1.07)),v,w,h,
-        a+PI*.5+.23*Math.sin(i),.84+j*.08,1,.025,.76,0,true)
-    }
+  if(sim.map.version>=4&&sim.map.theater.detail==='high'){
+    const cards=high?crownCards:packCards
+    for(const o of sim.map.items)if(o.k==='hedge'||o.k==='oak'||o.k==='poplar')
+      cards(o,sim.world.meshGround,scrub.quad)
   }
   // Keep grass geometry local to the play area. No individually animated meshes.
   function tuft(x,z,scale){
@@ -472,7 +545,18 @@ function addDetails(sim,r,tile,poles){
       b.use(STEEL)
       for(const s of [-.56,.56]){
         b.tube(u+s,y+5.76,v,.051,.23,0xa59675,1,5)
+        if(b.high){
+          const f=b.fine()
+          f.rod(u,y+5.081,v,u+s,y+5.578,v,.038,0x424541,1,4,true)
+          for(const h of [5.739,5.816])f.tube(u+s,y+h,v,.084,.045,0xb9b08f,.81,6)
+        }
         if(last&&!line[i].breakBefore)spans.push([{x:x+s*nx,y:y+5.82,z:z+s*nz},{x:last.x+s*last.nx,y:last.y+5.82,z:last.z+s*last.nz}])
+      }
+      if(b.high){
+        const f=b.fine()
+        f.tube(u,y+5.073,v,.123,.148,0x51483c,1,7)
+        f.tube(u,y+1.609,v,.119,.326,0xbd873b,1,7)
+        for(const h of [1.529,1.687])f.tube(u,y+h,v,.126,.052,0x352f2a,1,7)
       }
       b.night?.street(b,line[i],y,last,line[i+1])
       last={x,y,z,nx,nz}
@@ -489,6 +573,13 @@ function addDetails(sim,r,tile,poles){
     }
     b.box(x,y+.84,z,.113,.24,.12,0x68efad)
     b.box(x,y+.79,z,.135,.063,.14,0xe9f8b6)
+    if(b.high){
+      const f=b.fine()
+      f.tube(x,y+.107,z,.107,.27,0x403d37,.63,7)
+      f.tube(x,y+.709,z,.091,.164,0x42403b,1,8)
+      f.tube(x,y+.977,z,.092,.052,0x373933,.78,8)
+      for(const h of [.233,.481,.731])f.tube(x,y+h,z,.052,.077,0xbca561,1,6)
+    }
   }
   for(let i=0;i<500;i++){
     const x=(r()*2-1)*(bound-10),z=(r()*2-1)*(bound-10),y=height(x,z)

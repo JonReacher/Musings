@@ -13,6 +13,7 @@ import {$,$$,read,write,ico,btn,head,logo,esc,toast} from './ui.js'
 import {defaultMap,checkMission,deploymentWorld,clone} from './world.js'
 import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
 import {View,PRESETS} from './view.js'
+import {assetQuality,ASSET_QUALITY} from './asset-quality.js'
 import {Controls} from './controls.js'
 import {applyCommand} from './commands.js'
 import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
@@ -31,6 +32,7 @@ import {SquadSetup} from './setup.js'
 class GhostCommander {
   constructor(){
     this.settings={...defaults,...read('options',{})}
+    this.settings.assetQuality=assetQuality(this.settings.assetQuality)
     if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality=defaults.quality
     // Trial links leave saved display preferences alone, even if the
     // player changes unrelated options during a test.
@@ -43,6 +45,12 @@ class GhostCommander {
         {quality:'native',adaptive:false,backend:'auto',fps:true}
       this.beforeTrial=Object.fromEntries(Object.keys(trial).map(k=>[k,this.settings[k]]))
       Object.assign(this.settings,trial)
+    }
+    const assets=params.get('assets')
+    if(Object.hasOwn(ASSET_QUALITY,assets)){
+      this.beforeTrial??={}
+      this.beforeTrial.assetQuality=this.settings.assetQuality
+      this.settings.assetQuality=assets
     }
     this.layout=validLayout(read('wheel',null))
     const squad=read('squad',null)
@@ -90,7 +98,7 @@ class GhostCommander {
     this.studio=document.documentElement.hasAttribute('data-studio')
     this.show(this.studio?'editor':'menu')
     this.bench.menuReady()
-    preload()
+    preload(null,this.settings.assetQuality)
     prepareOutfit(this.settings)
     if(/^#join=/i.test(location.hash))this.visit('online')
     else if(params.has('diagnostics'))this.gpu.open()
@@ -115,7 +123,14 @@ class GhostCommander {
   persist(changed){
     if(this.beforeTrial&&changed)delete this.beforeTrial[changed]
     if(this.sim&&!this.side)this.sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
-    write('options',{...this.settings,...this.beforeTrial});this.sound.set()
+    // Studio and Commander may be open side by side. A quality change
+    // must preserve the other tab's controls, and vice versa. Keep the
+    // current scene and any temporary comparison local to this tab.
+    const stored=read('options',{})
+    let next={...this.settings,...this.beforeTrial}
+    if(changed==='assetQuality')next={...next,...stored,assetQuality:next.assetQuality}
+    else if(changed!=='resetSettings'&&Object.hasOwn(stored,'assetQuality'))next.assetQuality=assetQuality(stored.assetQuality)
+    write('options',next);this.sound.set()
   }
   reloadMaps(){
     this.library=[this.original]
@@ -130,6 +145,7 @@ class GhostCommander {
   }
   operation(intel){
     $('#app').dataset.operation=intel?'siesta':''
+    $('#app').dataset.assets=this.settings.assetQuality
     this.sound.scene(this.sim,intel)
   }
   show(screen){
@@ -151,7 +167,7 @@ class GhostCommander {
         this.briefMap=this.map.version===5?deploymentWorld(this.map,this.selection).map:this.map
         this.night=this.briefMap.operation?this.briefMap.environment.time==='night':deploymentNight(this.map,this.deploymentMap,this.night)
         this.deploymentMap=this.map
-        layer.innerHTML=briefing(this);drawBrief(this);preload(this.briefMap);break
+        layer.innerHTML=briefing(this);drawBrief(this);preload(this.briefMap,this.settings.assetQuality);break
       case 'setup':this.setup.show();break
       case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
       case 'diagnostics':this.gpu.show();break
@@ -221,7 +237,7 @@ class GhostCommander {
         else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>toast('Fullscreen is unavailable in this window.'))
         else toast('Use the fullscreen command in your browser.')
         break
-      case 'resetSettings':this.beforeTrial=null;Object.assign(this.settings,defaults);this.persist();this.show('settings');break
+      case 'resetSettings':this.beforeTrial=null;Object.assign(this.settings,defaults);this.persist('resetSettings');this.show('settings');break
     }
   }
   back(){

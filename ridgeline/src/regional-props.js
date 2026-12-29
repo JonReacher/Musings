@@ -3,6 +3,9 @@
 import {BARK,FLAT,PLANK,ROCK,SLATE,STEEL} from './scenery.js'
 import {regionalFoliage} from './regions.js'
 import {tint} from './mesh.js'
+import {endgrain,fruit,cattail} from './high/regional.js'
+import {clumpMesh} from './high/canopy.js'
+import {plantain,rush} from './high/grove.js'
 const pi=Math.PI,tau=2*pi
 const cone=0x573f2e,iron=0x44473e
 
@@ -52,6 +55,11 @@ function deciduous(b,o,rnd,high,region){
     const col=tint(colors[level],.85+rnd()*.24)
     const w=spread*(.71+rnd()*.18)
     const h=narrow?2.39:1.84
+    if(b.high){
+      clumpMesh(b,x*.841,y,z*.841,w*.673,h*.786,w*.676,col,a)
+      if(high)clumpMesh(b,x*1.034,y+.514,z*1.021,w*.363,.64,w*.41,tint(col,1.1),a+.73)
+      continue
+    }
     b.oval(x,y,z,w*.82,h*.94,w*.85,col,false,.2,a,.19)
     if(high){
       b.oval(x*1.3,y+.66,z*1.38,w*.53,.824,w*.57,tint(col,1.06),false,0,a,.6)
@@ -64,6 +72,12 @@ function hedge(b,rnd,high,region,ground){
   for(let i=-3;i<=3;i++){
     const x=i*.79,z=(rnd()-.5)*.35,y=ground(x,z)
     b.use(BARK).rod(x,y-.2,z,x+.09,y+1.56,z,.108,cone,.45,5,true)
+    if(b.high){
+      clumpMesh(b,x,y+.682,z,.748,.848,.727,tint(shade,.85+rnd()*.25),i*.567)
+      clumpMesh(b,x,y+1.19,z,.846,.683,.71,tint(leaf,.9+rnd()*.22),i*3.31)
+      if(high)clumpMesh(b,x-.17,y+1.466,z+.088,.588,.338+rnd()*.172,.579,tint(tip,.82+rnd()*.22),i)
+      continue
+    }
     b.use(FLAT).oval(x,y+.747,z,.826,.923,.88,tint(shade,.85+rnd()*.25))
     b.oval(x,y+1.265,z,.845,.688,.792,tint(leaf,.9+rnd()*.22))
     if(high){
@@ -74,7 +88,8 @@ function hedge(b,rnd,high,region,ground){
 }
 function grove(b,rnd,high,region,reed,ground){
   const {shade,leaf,tip}=regionalFoliage(region)
-  b.use(FLAT)
+  const far=b.high&&b.distant?.()
+  b.use(b.high&&!reed?BARK:FLAT)
   for(let i=0;i<(reed?(high?52:21):3);i++){
     const x=reed?(rnd()-.5)*3.27:Math.sin(i*2.095)*.9
     const z=reed?(rnd()-.5)*1.95:Math.cos(i*2.095)*.9
@@ -84,12 +99,20 @@ function grove(b,rnd,high,region,reed,ground){
     if(reed){
       if(high||i%2)b.oval(x+dx,y+h,z+dz,.043,.181,.043,0x765034)
       b.tri(x-.04,y,z-.066,x+.058,y,z+.06,x+dx*3,y+h*.87,z+dz*3,leaf)
+      if(b.high&&i%2===0)cattail(b,x,y,z,h,dx,dz,i)
+      if(far)rush(far,x,y,z,h,dx,dz,i%3?leaf:tip,high||i%2)
       continue
     }
+    if(b.high)fruit(b,i,x+dx,y+h,z+dz)
+    if(far)far.use(BARK).rod(x,y-.175,z,x+dx,y+h,z+dz,.19,0x756242,.41,4,true)
     for(let j=0;j<(high?14:8);j++){
-      const ang=j*2.4+i,c=Math.cos(ang),s=Math.sin(ang),reach=1.27+rnd()*.663
-      const hue=[shade,leaf,tip][j%3],tilt=(j%3-.65)*.731
+      const ang=j*2.4+i,reach=1.27+rnd()*.663,hue=[shade,leaf,tip][j%3]
       const u=x+dx,v=z+dz,top=y+h-((j%3===0)?.399:0)
+      if(b.high){
+        plantain(b,far,u,top,v,ang,reach,j,hue)
+        continue
+      }
+      const c=Math.cos(ang),s=Math.sin(ang),tilt=(j%3-.65)*.731
       const back=[u,top,v],mid=[u+c*reach*.61,top+.54+tilt*.57,v+s*reach*.61],end=[u+c*reach,top+.11+tilt,v+s*reach]
       for(const dir of [-1,1]){
         const side=[mid[0]-dir*s*.331,mid[1]-.154,mid[2]+dir*c*.331]
@@ -113,6 +136,7 @@ function grove(b,rnd,high,region,reed,ground){
       }
       if(high)b.rod(...back,...mid,.035,tip,.31,4,true)
     }
+    if(b.high)b.use(BARK)
   }
 }
 function stack(b,rnd,high,hay,snow){
@@ -124,6 +148,7 @@ function stack(b,rnd,high,hay,snow){
       for(const z of [-.52,.52])b.tube(x,y,z,.797,.067,0x927347,1,high?14:9,pi*.5)
       if(high)for(const s of [-1,1])for(let i=0;i<3;i++)
         b.tube(x,y,s*(.864+i*.009),.648-i*.19,.012,i%2?0xd1ae60:0xc09a51,1,13,pi*.5)
+      if(b.high)endgrain(b,x,y,0,true)
     }
   }else{
     for(let j=0;j<3;j++)for(let i=0;i<4-j;i++){
@@ -131,6 +156,7 @@ function stack(b,rnd,high,hay,snow){
       const length=3.45+rnd()*.32
       b.use(BARK).rod(-length/2,y,z,length/2,y,z,.219,tint(0x63422e,.9+rnd()*.24),1,high?10:6)
       if(high)for(const s of [-1,1])b.use(PLANK).tube(s*length*.5,y,z,.176,.019,0xbc946a,1,8,0,0,pi*.5)
+      if(b.high)endgrain(b,length*.5+.015,y,z,false)
     }
     for(const s of [-1,1])b.use(PLANK).box(s*1.13,.526,.887,.15,1.41,.12,cone)
   }

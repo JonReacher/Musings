@@ -45,6 +45,8 @@ function deploy(){
   sim=g.sim;view=g.view;renderer=view.renderer
   gl=renderer.software?null:renderer.getContext()
   if(!!gl!==(options.backend==='gpu'))throw Error('Renderer fallback')
+  // Builds before the local asset option always used the Basic library.
+  if((view.env.assetQuality??'basic')!==options.assets)throw Error('Asset tier changed')
   if(view.canvas.width!==options.width||view.canvas.height!==options.height||view.quality!=='native')
     throw Error('Output dimensions or graphics changed')
 }
@@ -84,7 +86,7 @@ async function start(args){
   g.input.unlocked=true
   g.input.sample=()=>({...inputs[frame][0]})
   Object.assign(g.settings,{backend:options.backend==='gpu'?'gpu':'cpu',adaptive:false,quality:'native',
-    motion:true,fov:67,mute:true,windSpeed:0,windDirection:0})
+    assetQuality:options.assets,motion:true,fov:67,mute:true,windSpeed:0,windDirection:0})
   frame=0
   begin=now()
   deploy()

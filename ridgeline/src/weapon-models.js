@@ -5,6 +5,7 @@ import {inflateSync,strFromU8} from 'fflate'
 import {at4,maaws,mgl,cylinder,okc,patrolBlade,pdm} from './weapons/special.js'
 import {ARMORY} from './arsenal.js'
 import {Hardware} from './weapons/hardware.js'
+import {finishHardware} from './high/gear.js'
 import {Parts} from './weapons/parts.js'
 import {arRifle,monolith,aug} from './weapons/rifles.js'
 import {support} from './weapons/support.js'
@@ -138,10 +139,16 @@ function firearm(w,material,level,split=false){
 
 export function equipmentReference(item,material){
   const gun=typeof item==='string'?Object.hasOwn(ARMORY,item)&&ARMORY[item]:item
-  return gun?firearm(gun,material,0,true):itemModel(item,material)
+  return gun?finish(firearm(gun,material,0,true),material):itemModel(item,material)
 }
 
+function finish(model,material){
+  return material?.userData?.highAssets?finishHardware(model):model
+}
 export function itemModel(item,material=new T.MeshBasicMaterial({vertexColors:true}),level=0){
+  return finish(buildItem(item,material,level),material)
+}
+function buildItem(item,material,level){
   const w=typeof item==='string'?Object.hasOwn(ARMORY,item)&&ARMORY[item]:item
   const id=w?w.id:item
   if(!w&&!Object.hasOwn(items,id))throw Error('Unknown equipment model')
@@ -206,5 +213,5 @@ export function attachmentModel(w,slot,material=new T.MeshBasicMaterial({vertexC
   }
   model.geometry.center()
   model.name=slot+'-'+id
-  return model
+  return finish(model,material)
 }

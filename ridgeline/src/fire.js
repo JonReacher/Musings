@@ -37,7 +37,7 @@ export function fuelHeight(world,x,z){
 // Bake only the transfer of each light through doors, windows and between
 // structures. Three independent flicker signals drive this RGB volume in
 // place of colour channels. Cost at presentation is independent of site count.
-export function createFire({map,world,night},rim=world){
+export function createFire({map,world,night},rim=world,highAssets=false){
   if(!firesEnabled(map,night))return null
   const sites=[],horizon=[],burning=new Set()
   const field=new NightLights()
@@ -63,13 +63,13 @@ export function createFire({map,world,night},rim=world){
   }
   if(!sites.length&&!horizon.length)return null
   if(sites.length)field.bake(world,2.25)
-  const fire=new Fire(sites,horizon,sites.length?field:null,night,map.theater.detail==='high',rim,map.theater.region==='europe')
+  const fire=new Fire(sites,horizon,sites.length?field:null,night,map.theater.detail==='high',rim,map.theater.region==='europe',highAssets)
   fire.burning=burning
   return fire
 }
 
 class Fire{
-  constructor(sites,horizon,field,night,high,rim,europe){
+  constructor(sites,horizon,field,night,high,rim,europe,highAssets){
     this.town=europe&&night
     this.europe=europe
     this.sites=sites
@@ -77,6 +77,7 @@ class Fire{
     this.field=field
     this.night=night
     this.high=high
+    this.highAssets=highAssets
     this.height=rim.height
     this.limit=(rim.bound??80)+130
     this.pulses=new Float32Array(3)

@@ -2,6 +2,7 @@ import {Texture} from 'three'
 import {makeTexture,tint} from './mesh.js'
 import {regionalFoliage} from './regions.js'
 import {PI,TAU,rng} from './world.js'
+import {wildflowers,leaf} from './high/botany.js'
 
 const css=n=>'#'+n.toString(16).padStart(6,'0')
 
@@ -50,7 +51,7 @@ function fronds(c,r,baseX,baseY,leaf,tip){
 
 // Seeded silhouette cards. Two distinct groups on one sheet, a dense dark
 // root mat, arching blades, and a much sparser crown of warm seed heads.
-export function tufts(region='classic'){
+export function tufts(region='classic',high=false){
   return makeTexture(512,256,(c,w,h)=>{
     const r=rng(741)
     const local=region!=='classic',palette=regionalFoliage(region)
@@ -82,6 +83,7 @@ export function tufts(region='classic'){
           }
         }
       }
+      if(high&&region!=='snow')wildflowers(c,col)
       if(region==='tropical'||region==='forest'&&col)fronds(c,r,128,h,palette.leaf,palette.tip)
       c.restore()
     }
@@ -90,7 +92,7 @@ export function tufts(region='classic'){
 
 // Alpine scrub has low branching fans unlike the upright pine canopy.
 // Leaf pairs are drawn back to front with darker inner branches.
-export function scrubMap(region='classic'){
+export function scrubMap(region='classic',high=false){
   return makeTexture(512,512,c=>{
     const r=rng(1541)
     const palette=regionalFoliage(region),broad=region==='tropical'
@@ -110,15 +112,18 @@ export function scrubMap(region='classic'){
             const p=k*.173,x2=x+(u-x)*p,y2=y+(v-y)*p
             const a=(k%2?1:-1)*.81+.32*sign+(.5-r())*.67
             const l=(5+r()*10)*(broad?1.54:1)
-            c.beginPath();c.ellipse(x2+Math.sin(a)*l*.8,y2-Math.cos(a)*l*.69,l*.45,l,a,0,TAU)
+            const u2=x2+Math.sin(a)*l*.8,v2=y2-Math.cos(a)*l*.69
             const lum=Math.floor(19+r()*15+14*(1-y2/510)+4*(layer===0?1:-1))
             const hue=Math.floor(62+r()*28)
-            if(region==='classic')c.fillStyle='hsl('+hue+' 32% '+lum+'%)'
-            else{
-              const base=y2>354?palette.shade:y2<228&&lum>35?palette.tip:palette.leaf
-              c.fillStyle=css(tint(base,.58+lum/90))
+            const base=y2>354?palette.shade:y2<228&&lum>35?palette.tip:palette.leaf
+            if(high){
+              const berries=k===5&&z%3===0&&j%3===0&&region!=='desert'
+              leaf(c,u2,v2,a,l,lum,hue+9,berries,region==='classic'?null:base)
+            }else{
+              c.beginPath();c.ellipse(u2,v2,l*.45,l,a,0,TAU)
+              c.fillStyle=region==='classic'?'hsl('+hue+' 32% '+lum+'%)':css(tint(base,.58+lum/90))
+              c.fill()
             }
-            c.fill()
           }
         }
       }
@@ -143,4 +148,32 @@ export function tuftData(positions,lights,precision=256){
     }
   }
   return data
+}
+
+// Original pack cutouts. A partial height range skips the scrub roots
+// when its upper branches are wrapped around an oak or poplar crown.
+export function packCards(o,ground,draw){
+  const {k,x,z,s}=o
+  if(k==='hedge'){
+    for(let j=-2;j<=2;j++)for(const side of [-1,1]){
+      const u=x+(o.r%2?side*.55:j*1.08)*s,v=z+(o.r%2?j*1.08:side*.55)*s
+      draw(u,ground(u,v)-.095*s,v,s*2.09,s*2.34,o.r*PI/2+.16*side,.98,1,0,1)
+    }
+    // Close the short ends. Twelve cards also give CardOrder three
+    // complete groups of four even with a single hedge on the map.
+    for(const side of [-1,1]){
+      const u=x+(o.r%2?0:side*2.53)*s,v=z+(o.r%2?side*2.53:0)*s
+      draw(u,ground(u,v)-.095*s,v,s*1.94,s*2.31,(o.r+1)*PI/2,.94,1,0,1)
+    }
+  }
+  if(k!=='oak'&&k!=='poplar')return
+  const y=ground(x,z),tall=k==='poplar'
+  for(let i=0;i<24;i++){
+    const a=x*3+z+i*2.4,j=i%4,w=(tall?2.05:3.6)*s
+    const r=s*(tall?1.44-j*.14:3.45-.47*j)
+    const u=x+Math.cos(a)*r,v=z+Math.sin(a)*r
+    const h=(tall?4.4:3.47)*s
+    draw(u,y+s*((tall?2.8:3.14)+j*(tall?1.84:1.07)),v,w,h,
+      a+PI*.5+.23*Math.sin(i),.84+j*.08,1,.025,.76,0,true)
+  }
 }

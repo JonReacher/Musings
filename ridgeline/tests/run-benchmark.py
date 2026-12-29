@@ -9,6 +9,7 @@ import json, argparse, os, time
 parser=argparse.ArgumentParser()
 parser.add_argument('--folder',type=Path,default=Path("reports"))
 parser.add_argument('--quality',default='medium',choices=['low','medium','high','native','enhanced'])
+parser.add_argument('--assets',choices=['basic','high'],help='select the asset set independently of the render preset')
 parser.add_argument('--backend',default='auto',choices=['auto','cpu','gpu'])
 parser.add_argument('--lock',action='store_true',help='disable adaptive resolution')
 parser.add_argument('--width',type=int,default=1920)
@@ -66,6 +67,7 @@ with sync_playwright() as p:
     tab.evaluate('document.fonts.ready')
     def action(name): tab.locator('[data-do="'+name+'"]').first.click(timeout=23000)
     action('settings')
+    if args.assets: tab.locator('[data-opt=assetQuality]').select_option(args.assets)
     tab.locator('[data-opt=quality]').select_option(args.quality)
     tab.locator('[data-opt=backend]').select_option(args.backend)
     tab.locator('[data-opt=adaptive]').set_checked(not args.lock)
@@ -80,11 +82,13 @@ with sync_playwright() as p:
         if args.cpu_throttle>1: prefix+='slow'+format(args.cpu_throttle,'g').replace('.','p')+'-'
         if args.reported_cores: prefix+=str(args.reported_cores)+'cores-'
         if args.no_worker: prefix+='single-'
+        if args.assets: prefix+=args.assets+'-'
         dst=args.folder/(prefix+args.backend+'-'+args.quality+('-fixed' if args.lock else '-adaptive')+'-'+str(rep+1))
         download.value.save_as(dst.with_suffix('.json'))
         result=json.loads(dst.with_suffix('.json').read_text())
         tab.screenshot(path=dst.with_suffix('.jpg'),quality=91)
-        print(json.dumps({k:result.get(k) for k in ['requestedPreset','preset','renderer','rendererFallback','averageFPS','medianFPS','p95FrameMs','gpuFrameMs','framesOver50ms','internalResolution','startup','missionResult']}),flush=True)
+        print(json.dumps({k:result.get(k) for k in ['assetQuality','requestedPreset','preset','renderer','rendererFallback','averageFPS','medianFPS','p95FrameMs','gpuFrameMs','framesOver50ms','internalResolution','startup','missionResult']}),flush=True)
+        if args.assets: assert result['assetQuality']==args.assets,result['assetQuality']
         assert result['missionResult']['status']=='won',result['missionResult']
         assert not result['hiddenInterruptions']
         assert result['frames']>0 and result['durationSeconds']==60

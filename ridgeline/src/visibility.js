@@ -274,6 +274,14 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
   // until even the nearest point of their tile is below 1.5 pixels.
   const focal=viewportHeight*.5*p[5]*diagonal
   const solids=env.scenery,view=env.blockers
+  if(env.assetQuality==='high'&&env.uniforms?.aridTerrain?.value){
+    // The dome is opaque beyond 290 m in both High renderers. Keep the
+    // gameplay frustum intact and use a separate plane for scenery only.
+    const clipped=env.sceneryFrustum??=frustum.clone()
+    clipped.copy(frustum)
+    clipped.planes[4].constant-=Math.max(0,camera.far-290)
+    frustum=clipped
+  }
   view.update(camera,frustum,diagonal)
   // Flat, 128 m terrain tiles often pass Three's sphere test far outside
   // the image. Exclude the mesh on layer 0, not its children. The first
@@ -286,10 +294,12 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
     for(const mesh of group){
       const box=mesh.geometry.boundingBox
       mesh.visible=inside&&view.intersectsBox(box)
-      if(mesh.visible&&mesh.userData.trim){
-        const {min,max}=box
+      const {trim,lodBox,distant,range:cut}=mesh.userData
+      if(mesh.visible&&(trim||lodBox)){
+        const {min,max}=lodBox||box
         const nearest=-(m[2]*(m[2]>0?max.x:min.x)+m[6]*(m[6]>0?max.y:min.y)+m[10]*(m[10]>0?max.z:min.z)+m[14])
-        mesh.visible=nearest<=mesh.userData.trim*focal/1.5
+        if(lodBox)mesh.visible=distant===(nearest>cut*focal/1.5)
+        if(trim&&nearest>trim*focal/1.5)mesh.visible=false
       }
       mesh.distance=mesh.visible?mesh.userData.center.distanceToSquared(eye):Infinity
     }

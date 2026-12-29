@@ -60,6 +60,20 @@ Ghost Studio is a standalone authoring page for Ghost Commander. It shares the g
 
 The renderer updates on camera or document changes. Moving the pointer normally repaints only the guides. Orbit and pan use a lower pixel budget during the drag. Switching back to Map suspends one scene. Replacing the map or starting a playtest releases the cached scene. On return from playtest the editor restores the perspective pose.
 
+## Shared asset quality
+
+[`asset-quality.js`](../../ridgeline/src/asset-quality.js) normalizes the `ridgeline.options.assetQuality` value to `high` or `basic`. Invalid or missing values use High. The URL parameter `?assets=basic` or `?assets=high` overrides the value for a visit. Each player and editor owns its display settings.
+
+The two pages can be open at the same time. Saving asset quality preserves the latest options from the other tab. Saving controls or rendering preferences preserves the last explicit asset choice. A change in another tab takes effect on reload, so a live match keeps its current visuals. **Reset settings** restores High.
+
+Versions 4 and 5 store `theater.detail` as **Pack decoration** in the mission. It selects regional population density and architectural trim. Keep that value independent of `assetQuality` for all previews, imports and co-op sessions.
+
+**Cinder Lane** uses the same seeded stone pavement, wind, active sills and ember paths in both tiers. The paving cache distinguishes European setts from other broken roads and keys each finish by asset quality. High skips its glass overlay on burning windows and uses the street kit’s existing front rain pipe for decorated homes. In Studio, a quality switch preserves the fire clock, playback state and tour position. [The fire preview test](../test-embers.py) exercises both settings at the first and last stops.
+
+The library, inspector, perspective and playtest pass the level into the common scenery builders. [`thumbnails.js`](../src/thumbnails.js) keeps separate preview and picking geometry for each level. The 3D environment key includes asset quality even when the draft, terrain and current population preview are unchanged. Changing quality rebuilds the view and queues thumbnails through the existing preview loop. It leaves `MapEdits`, export, brush seeds, grouping, validation, collision and co-op packets untouched.
+
+For a new prop, keep the Basic shape and all calls to `solid()` and the mission RNG in the shared builder. Gate decorative work on `batch.high`. Use `fine()` for medium-distance trim and `detail()` for nearby fittings. Keep localized decoration deterministic. See [the High modules](../../ridgeline/src/high/) and [the placement invariants](../../ridgeline/tests/asset-quality.test.js).
+
 ## Population and individual asset brushes
 
 1. `sitePlan(map)` caches only the latest immutable document's derived terrain, room plans and 10 m spatial cells. Build from a clean copy so room ordinals, variant doors and blended foundations match play. Index real footprints, reserved space and door approaches. During a stroke or preview, a second grid tracks additions. The next document gets a fresh plan.

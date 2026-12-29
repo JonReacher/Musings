@@ -45,8 +45,10 @@ b,strong{font-weight:600}
 #art{background:#14241f url(../assets/dawn.webp) 59% center/cover no-repeat}
 #backdrop{background:linear-gradient(105deg,#07100ff5,#0d1818e6 51%,#121914d1),linear-gradient(0deg,#080f0f99,transparent)}
 #app[data-operation=siesta] #art{background:#492916 url(../assets/siesta-vista.webp) center/cover no-repeat}
+#app[data-operation=siesta][data-assets=high] #art{background-image:url(../assets/siesta-vista-high.webp)}
 #app[data-operation=siesta] #backdrop{background:linear-gradient(102deg,#0b1614f5,#171913dc 42%,#39211966 84%),linear-gradient(0deg,#080f0ec2,transparent 45%,#1c160c50)}
 #app[data-screen=brief]:has(#time-of-day option[value=night]:checked) #art{filter:grayscale(.82) brightness(.57)}
+#app[data-screen=brief][data-operation=siesta][data-assets=high]:has(#time-of-day option[value=night]:checked) #art{background-image:url(../assets/siesta-vista-night-high.webp);filter:none}
 #app[data-screen=brief]:has(#time-of-day option[value=night]:checked) #backdrop{background:linear-gradient(104deg,#061114fa,#0a1824d6 49%,#0d1e32a1)}
 #world,#hud,#wheel{display:none}
 #world{background:#101613;touch-action:none}

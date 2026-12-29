@@ -2,7 +2,8 @@ import {$,$$,btn,esc,ico,toast} from '../../ridgeline/src/ui.js'
 import {fieldTypes} from '../../ridgeline/src/world.js'
 import {gridName} from '../../ridgeline/src/editor-state.js'
 import {regionNames} from '../../ridgeline/src/theater.js'
-import {areaSide,performanceReview,previewCosts,sheetBytes} from './performance.js'
+import {ASSET_QUALITY} from '../../ridgeline/src/asset-quality.js'
+import {areaSide,performanceReview,previewCosts,sheetBytes,highSheetBytes} from './performance.js'
 
 const format=new Intl.NumberFormat('en')
 const number=n=>format.format(n)
@@ -98,8 +99,8 @@ export class PerformancePanel{
     const map=this.map=editor.map,point=editor.selectedPoint()
     const origin=point?'Selection':editor.view?'Camera centre':'Map centre'
     const focus=point??editor.view?.pose??editor.mapPoint(.5,.5)
-    const review=this.review=performanceReview(map,focus)
-    const {all,bound,night,overlaps,copies}=review
+    const review=this.review=performanceReview(map,focus,editor.app.settings.assetQuality)
+    const {all,bound,night,overlaps,copies,quality}=review
     const side=bound*2
     const region=regionNames[map.version>=4?map.theater.region:'classic']
     this.selected=0
@@ -108,7 +109,7 @@ export class PerformancePanel{
     editor.dialog('Performance review',`
       <div class="ed-perf">
         <div class="ed-perf-summary">
-          <b>${region} · ${night?'Night':'Day'} · ${side} m square</b>
+          <b>${region} · ${night?'Night':'Day'} · ${side} m square · ${ASSET_QUALITY[quality]} assets</b>
           <span class="${warning?'orange':''}">${count(all.count,'asset')}${warning?' · personal warning reached':''}</span>
           <span>${esc(rate(density(all,side)))} per 1,000 m²</span>
         </div>
@@ -136,7 +137,7 @@ export class PerformancePanel{
             ${measurements(editor.view,map)}
           </div>
         </div>
-        <p class="ed-perf-memory"><b>Shared textures</b> · All placements reuse the same ${memory(sheetBytes)} of decoded surface and relief sheets. Widely spaced lights can grow separate light maps. Check their size in 3D.</p>
+        <p class="ed-perf-memory"><b>Shared textures</b> · ${memory(sheetBytes)} of base surfaces and relief${quality==='high'?' plus '+memory(highSheetBytes)+' of High colour and painted details':''}, before mipmaps. Check separate light maps in 3D.</p>
         <div class="ed-perf-actions">
           <small>Estimates count whole models sampled on level ground. Only the 3D frame reflects what the camera sees.</small>
           ${editor.status.ok?btn('Export JSON','ed-performance-export','download','slim'):'<span class="orange">Resolve the mission check to export.</span>'}

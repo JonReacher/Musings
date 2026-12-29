@@ -2,6 +2,7 @@ import {$,btn,head,ico,esc,toast,download,read,write} from './ui.js'
 import {DiagnosticRun,reportVersion,recoveryReasons} from './diagnostic-run.js'
 import {sampleTime,stages} from './diagnostic-plan.js'
 import {graphicsRecovery} from './recovery.js'
+import {ASSET_QUALITY} from './asset-quality.js'
 
 const key='gpu-report',pendingKey='ridgeline.gpu-pending'
 const fmt=n=>Number.isFinite(n)?n.toFixed(1):'—'
@@ -117,7 +118,7 @@ export class Diagnostics {
           <div>${ico('cube')}<span><b>Resolution</b>360p, 720p and 1080p</span></div>
           <div>${ico('layers')}<span><b>Scene layers</b>Terrain, village, trees, lighting and edges</span></div>
           <div>${ico('cross')}<span><b>Full scene</b>High · Fast, High and Enhanced</span></div>
-          <p>Heavy stages are skipped if WebGL struggles. Your game settings stay unchanged.</p>
+          <p>Testing ${ASSET_QUALITY[this.app.settings.assetQuality]} assets. Heavy stages are skipped if WebGL struggles. Your game settings stay unchanged.</p>
         </div>
       </section>`
   }
@@ -202,7 +203,7 @@ export class Diagnostics {
       $('#gpu-reading').textContent='Stage '+(i+1)+' / '+stages.length+'  ·  '+reading
       $('#gpu-progress').style.transform='scaleX('+((i+Math.min(sample.ms/sampleTime,1))/stages.length)+')'
     }
-    this.active=new DiagnosticRun($('#gpu-test'),app.original,update,checkpoint,declined)
+    this.active=new DiagnosticRun($('#gpu-test'),app.original,update,checkpoint,declined,app.settings.assetQuality)
     const report=await this.active.run()
     this.active=null
     this.last=report
@@ -236,7 +237,7 @@ export class Diagnostics {
         <div class="gpu-summary">
           <div class="eyebrow">${phase?'Stopped at '+esc(phase):completed.length+' / '+stages.length+' stages completed'}</div>
           <p>${esc(summary+detail)}</p>
-          ${driver?`<div class="gpu-caption">${esc(driver)}</div>`:''}
+          <div class="gpu-caption">${report.assetQuality==='high'?'High':'Basic'} assets${driver?' · '+esc(driver):''}</div>
         </div>
         ${allowDirectTest(report)?`<div class="gpu-recovery">
           <strong>Optional fixed WebGL test</strong>

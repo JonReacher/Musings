@@ -92,6 +92,22 @@ def exercise(browser):
     click('performance')
     assert 'personal warning reached' in find('.ed-perf-summary').text_content()
     assert '11.25 MiB' in find('.ed-perf-memory').text_content()
+    assert '13.00 MiB' in find('.ed-perf-memory').text_content()
+    assert 'High assets' in find('.ed-perf-summary').text_content()
+    def drawing():
+        return int(re.search(r'([\d,]+) triangles', find('#ed-perf-area').text_content())[1].replace(',', ''))
+    high = drawing()
+    key('Escape')
+    find('#ed-quality').select_option('basic')
+    click('performance')
+    assert 'Basic assets' in find('.ed-perf-summary').text_content()
+    assert '13.00 MiB' not in find('.ed-perf-memory').text_content()
+    assert drawing() < high
+    key('Escape')
+    find('#ed-quality').select_option('high')
+    click('performance')
+    assert drawing() == high
+    assert draft() == raw
     assert not find('[data-measured]').count()
     assert '2 extra placements' in find('.ed-perf-pairs').text_content()
     assert 'Thicket × 2' in find('#ed-perf-pair').text_content()

@@ -82,8 +82,9 @@ function cracked(x,z){
     }
   return two-one
 }
-export function pavingTile(kind,region){
-  const worn=kind==='broken'&&region==='europe',key=worn?'setts':kind
+export function pavingTile(kind,region,high=false){
+  const worn=kind==='broken'&&region==='europe'
+  const key=(high?'detail-':'')+(worn?'setts':kind)
   if(tiles[key])return tiles[key]
   const data=new Uint8ClampedArray(512*512*4)
   const broken=kind==='broken'
@@ -128,8 +129,20 @@ export function pavingTile(kind,region){
         }
       }
     }
+    if(high){
+      // Bake edge chipping, aggregate and slanted scuffs once. Sample
+      // wrapped neighbours so the same material repeats across a block.
+      const rim=stone(u-1.27,v+1.06,false)-stone(u+1.27,v-1.06,false)
+      const shoulder=stone(u-1.81,v+1.42,true)-stone(u+1.81,v-1.42,true)
+      const pebbles=hash(x>>1,z>>1)-.5,patch=hash(x>>3,z>>3)-.5
+      const grain=fine*17+pebbles*16+patch*11
+      const chips=pebbles<-.383&&fine<-.1?22:0
+      const scuffs=wave>.839&&scuff<-.29?11:0
+      road=Math.max(17,road+grain-chips-scuffs+(kind==='cobbles'?rim*.256:(patch+pebbles)*6))
+      walk=Math.max(19,walk+grain-chips*.782+shoulder*.291)
+    }
     data[k]=road;data[k+1]=walk
-    data[k+2]=worn?road*.83:kind==='cobbles'?cobble:road*.58+grit*.23
+    data[k+2]=worn?road*.83:kind==='cobbles'?(high?cobble*.61+road*.39:cobble):road*.58+grit*.23
     data[k+3]=exposed*255
   }
   return tiles[key]=new Uint8Array(data.buffer)
