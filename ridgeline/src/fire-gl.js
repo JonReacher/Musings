@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {STREAK} from './embers.js'
 import {fireAtlas} from './fire-art.js'
 
 export function fireUniforms(fire){
@@ -57,15 +58,24 @@ export function fireSprites(fire,uniforms,aperture){
       varying vec2 uvFire,st;
       varying vec3 emission;
       varying float layerDepth,cover,softness;
+      varying vec4 trail;
       void main(){
-        vec2 point=(bounds.xy+position.xy*bounds.zw)*pixel;
+        vec2 size=bounds.zw;
+        bool streak=shape.y==${STREAK}.;
+        trail=vec4(0.);
+        if(streak){
+          size=abs(bounds.zw)*.5+shape.w;
+          trail=vec4(bounds.zw/shape.w,1./(dot(bounds.zw,bounds.zw)+.000001)*shape.w*shape.w,1.);
+        }
+        vec2 point=(bounds.xy+position.xy*size)*pixel;
         st=vec2(point.x,1.-point.y);
         gl_Position=vec4(st*2.-1.,0.,1.);
         vec2 tile=vec2(mod(shape.y,8.),floor(shape.y/8.));
         uvFire=(tile*128.+64.+63.5*position.xy)/1024.;
         layerDepth=shape.x==0.?1.:worldLens.x+worldLens.y-worldLens.z*shape.x;
         emission=tint.rgb*shape.z;
-        cover=(1.-shape.w)*shape.z;
+        if(streak)uvFire=position.xy*size/shape.w;
+        cover=streak?0.:(1.-shape.w)*shape.z;
         softness=tint.w/worldLens.z;
       }`,
     fragmentShader:`
@@ -77,10 +87,22 @@ export function fireSprites(fire,uniforms,aperture){
       varying vec2 uvFire,st;
       varying vec3 emission;
       varying float layerDepth,cover,softness;
+      varying vec4 trail;
       ${aperture}
       void main(){
         float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).r;
         if(z<layerDepth||z<handLens.x)discard;
+        if(trail.w>.5){
+          float a=clamp(dot(uvFire,trail.xy)*trail.z,-.5,.5);
+          vec2 e=uvFire-a*trail.xy;
+          float r=dot(e,e);
+          if(r>=1.)discard;
+          float edge=min(1.,(z-layerDepth)*softness);
+          float level=(1.-r)*(1.-r)*(.63+.74*a)/(1.+21.*r);
+          if(vision!=0)level*=aperture();
+          gl_FragColor=vec4(emission*level*edge,0.);
+          return;
+        }
         vec4 texel=textureLod(fireArt,uvFire,0.);
         vec3 signal=vision==0?texel.rgb:texel.rrr*aperture();
         float edge=softness==0.?1.:min(1.,(z-layerDepth)*softness);

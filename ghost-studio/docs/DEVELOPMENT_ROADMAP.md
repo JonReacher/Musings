@@ -28,7 +28,8 @@
 ## Milestone 5 — Expanded biomes and environmental library · Complete
 
 - [Belfry Crossing](../examples/belfry-crossing.json) uses a single daylight layout with a burning night state. All five building families support three damage states. The library has 64 scenery types, including the original 27.
-- Packs, 15 population recipes, reversible craters and firing steps, road surfaces, regional ambience, fire and distant scenery work with the existing editor. [Nine editable examples](../DEVELOPMENT_HANDOFF.md) cover town, rural, forest, alpine, winter, desert, industrial, tropical and coastal play.
+- Packs, 15 population recipes, reversible craters and firing steps, road surfaces, regional ambience, fire and distant scenery work with the existing editor. [Ten editable regional examples](../DEVELOPMENT_HANDOFF.md) cover town, rural, forest, alpine, winter, desert, industrial, tropical and coastal play.
+- [Cinder Lane](../examples/cinder-lane.json) adds an eastbound rescue with burning shop windows and a wreck. The reference pass also covers worn stone roads, wind-driven embers, flickering smoke and a pausable Studio preview.
 
 ## Milestone 6 — High-density performance · Complete
 

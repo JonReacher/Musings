@@ -6,6 +6,7 @@ import {environmentDefaults} from '../../ridgeline/src/environment.js'
 import {footprintRange,placement} from '../../ridgeline/src/grounding.js'
 import {disposeTree} from '../../ridgeline/src/mesh.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
+import {windFor,windLabel} from '../../ridgeline/src/scope.js'
 import {Software} from '../../ridgeline/src/software.js'
 import {cullEnvironment} from '../../ridgeline/src/visibility.js'
 import {hit,objectAt} from '../../ridgeline/src/editor-state.js'
@@ -15,6 +16,7 @@ import {pickMesh} from './thumbnails.js'
 const deg=Math.PI/180
 const initial={x:0,z:-6,yaw:24*deg,tilt:32*deg,distance:74}
 const hidden={visible:false}
+const tallHandles=new Set(['fir','oak','poplar','palm','hedge','banana','rock'])
 
 // Use the game's portable renderer on demand. A static scene has no actor,
 // weapon or HUD pass, just the cables over the depth-tested environment.
@@ -22,7 +24,18 @@ class SceneryRenderer extends Software{
   foreground(view){
     const {env,camera}=view
     if(env.wires)this.cables(env.wires.geometry,camera.matrixWorldInverse)
+    if(view.playing){
+      this.baseColor.set(this.rgb)
+      this.baseDepth.set(this.depth)
+    }
     this.finishScene(view)
+  }
+  relight({env,camera,clock,sim}){
+    // Restore the last opaque scene in the game's existing buffers.
+    // A stationary preview needs no geometry, picking or guide pass.
+    this.rgb.set(this.baseColor)
+    this.depth.set(this.baseDepth)
+    this.finishScene({env,camera,clock,sim})
   }
 }
 
@@ -47,11 +60,23 @@ export class Perspective{
           <button data-do="ed-guides" title="Show or hide mission markers (H)" aria-label="Mission markers" aria-pressed="true">
             <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.25"/><path class="slash" d="M2 2 22 22"/></svg>
           </button>
+          <button data-do="ed-fire-preview" hidden title="Preview drifting embers and firelight">
+            <svg aria-hidden="true" width="13" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M2 1 13 7 2 13Z"/></svg>
+            <span>Play fire</span>
+          </button>
+          <button data-do="ed-fire-frame" hidden title="Frame the next local fire">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M1 6V1H6M10 1H15V6M15 10V15H10M6 15H1V10"/><circle cx="8" cy="8" r="2.6"/></svg>
+            <span>Find fire</span>
+          </button>
         </div>
       </div>`)
     this.element=this.frame.lastElementChild
     this.canvas=this.element.querySelector('#ed-overlay')
     this.ctx=this.canvas.getContext('2d')
+    this.fireButton=this.element.querySelector('[data-do="ed-fire-preview"]')
+    this.findButton=this.element.querySelector('[data-do="ed-fire-frame"]')
+    this.clock=1.75
+    this.playing=false
     this.overview=this.element.querySelector('.ed-overview')
     this.overview.onclick=e=>{
       if(editor.drag)return
@@ -82,6 +107,7 @@ export class Perspective{
     this.env=null
   }
   suspend(){
+    this.setPlaying(false)
     this.observer.disconnect()
     cancelAnimationFrame(this.pending)
     this.pending=null
@@ -93,6 +119,7 @@ export class Perspective{
     this.request()
   }
   dispose(){
+    this.setPlaying(false)
     this.observer.disconnect()
     cancelAnimationFrame(this.pending)
     this.disposed=true
@@ -116,13 +143,14 @@ export class Perspective{
       this.props=map.items.flatMap((o,index)=>fieldTypes[o.k][3]?[index]:[])
     }
     // Guard movement, selection and renaming only change the overlay.
-    if(this.env&&this.env.assetQuality===assetQuality&&lastTerrain===this.geometryKey&&map.seed===this.seed&&this.lighting===lighting&&
-       this.extract.x===extract.x&&this.extract.z===extract.z){
+    const sameScene=this.env&&lastTerrain===this.geometryKey&&map.seed===this.seed&&this.lighting===lighting&&
+       this.extract.x===extract.x&&this.extract.z===extract.z
+    if(sameScene&&this.env.assetQuality===assetQuality){
       // A visibility or exposure preview needs only the finished frame.
       // Keep the terrain, light field, foliage and pick meshes intact.
       if(this.atmosphere===atmosphere)return false
       this.atmosphere=atmosphere
-      this.env.air=cameraAir(options,night)
+      this.env.air=cameraAir(options,night,map.version>=4?map.theater:null)
       return true
     }
     this.clear()
@@ -141,6 +169,22 @@ export class Perspective{
     // avoid raycasting every terrain triangle on every pointer sample.
     this.surface=new World({items:[],roads:[],terrain:world.terrain})
     this.env=environment(this.scene,{map:m,world,extract,night},assetQuality)
+    this.fireButton.hidden=!this.env.fire
+    // Fire sorts its sites back to front at every frame. Keep the tour in
+    // author order, starting with any buildings that have burning windows.
+    this.fires=(this.env.fire?.sites??[]).map(({x,y,z,s,sills})=>{
+      const room=!sills?.length&&world.roomAt(x,z,0)
+      return {x,y,z,s,sills,inside:room&&{x:room.x,z:room.z}}
+    })
+    this.fires.sort((a,b)=>Number(!!b.sills?.length)-Number(!!a.sills?.length))
+    this.findButton.hidden=!this.fires.length
+    // A local quality switch replaces the meshes, keeping the same
+    // viewpoint and the next stop on the tour, including the last stop.
+    this.fireControl(sameScene?this.fireNumber:0)
+    if(!this.env.fire){
+      this.setPlaying(false)
+      this.clock=1.75
+    }
     this.lighting=lighting;this.atmosphere=atmosphere
     this.geometryKey=lastTerrain;this.seed=m.seed;this.extract=extract
     this.shapes=[]
@@ -159,14 +203,22 @@ export class Perspective{
     }
     return true
   }
-  align(){
-    const {x,z,tilt,yaw,distance}=this.pose
-    const arm=distance*Math.cos(tilt),camera=this.camera
+  positionCamera(rotate=false){
+    const {x,z,tilt,yaw,distance,aim}=this.pose
+    // Let the fire tour look up from street level. Retain the usual
+    // pan and orbit range when the author leaves the point of interest.
+    const angle=aim?tilt-10*deg:tilt
+    const arm=distance*Math.cos(angle),camera=this.camera
     const cx=x+Math.sin(yaw)*arm,cz=z+Math.cos(yaw)*arm
     const target=this.height(x,z)+1.4
-    const cy=Math.max(target+Math.sin(tilt)*distance,this.height(cx,cz)+1.8)
+    const cy=Math.max(target+Math.sin(angle)*distance,this.height(cx,cz)+1.8)
     camera.position.set(cx,cy,cz)
-    camera.rotation.set(-Math.atan2(cy-target,arm),yaw,0,'YXZ')
+    if(rotate)camera.rotation.set(-Math.atan2(cy-(aim?.y??target),arm),yaw,0,'YXZ')
+  }
+  align(){
+    const {x,z,aim}=this.pose,camera=this.camera
+    if(aim&&(aim.x!==x||aim.z!==z))delete this.pose.aim
+    this.positionCamera(true)
     camera.aspect=this.width/this.heightPx
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -177,16 +229,36 @@ export class Perspective{
     this.dirty=true
     this.request()
   }
-  request(){
+  setPlaying(on){
+    if(this.playing===on||this.disposed||on&&!this.env?.fire)return
+    this.playing=on
+    this.lastFire=performance.now()
+    this.fireButton.querySelector('span').textContent=on?'Pause fire':'Play fire'
+    this.fireButton.querySelector('path').setAttribute('d',on?'M2 1h4v12H2ZM8 1h4v12H8Z':'M2 1 13 7 2 13Z')
+    this.update()
+  }
+  request(tick=false){
+    if(!tick)this.redraw=true
     if(this.pending!=null||this.disposed)return
-    this.pending=requestAnimationFrame(()=>{
+    this.pending=requestAnimationFrame(now=>{
       this.pending=null
-      if(!this.element.isConnected)return
-      try{this.paint()}
-      catch(e){this.editor.fallback(e)}
+      if(!this.element.isConnected||this.disposed)return
+      try{
+        if(this.playing&&(document.hidden||!this.frame.clientWidth||!this.frame.clientHeight))this.setPlaying(false)
+        const advance=this.playing&&now-this.lastFire>=32
+        if(advance){
+          this.clock+=Math.min(.2,(now-this.lastFire)*.001)
+          this.lastFire=now
+        }
+        if(this.redraw){
+          this.redraw=false
+          this.paint(advance)
+        }else if(advance)this.renderer.relight(this)
+        if(this.playing)this.request(true)
+      }catch(e){this.editor.fallback(e)}
     })
   }
-  paint(){
+  paint(advance=false){
     const {canvas,ctx,renderer,camera}=this
     const w=this.frame.clientWidth,h=this.frame.clientHeight
     if(!w||!h)return
@@ -199,6 +271,9 @@ export class Perspective{
     }
     if(this.rebuild()||this.dirty||resized){
       this.dirty=false
+      // Framing can be requested before the first build. Test the final
+      // scene once, never during a manual orbit or a playback tick.
+      if(this.checkMarker){this.checkMarker=false;this.seekView()}
       this.align()
       this.overviewMap=null
       const scale=Math.min(dpi,Math.sqrt((this.fast?180000:1100000)/(w*h)))
@@ -206,8 +281,16 @@ export class Perspective{
       if(renderer.w!==rw||renderer.h!==rh)renderer.setSize(rw,rh,false)
       this.frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       cullEnvironment(this.env,camera,this.frustum,28,rh)
+      if(this.env.fire){
+        // The briefing uses the same saved wind as solo play. Keep it
+        // outside the level and sample it again after returning to 3D.
+        const {windSpeed,windDirection}=this.editor.app.settings
+        this.sim={wind:windFor(windSpeed,+windDirection)}
+        const action=this.playing?'Pause at this moment':'Preview drifting embers and firelight'
+        this.fireButton.title=action+' · Wind '+windLabel(this.sim.wind)
+      }
       renderer.clear()
-      renderer.renderScene({env:this.env,camera,clock:1.75,beacon:hidden,gun:hidden})
+      renderer.renderScene({env:this.env,camera,clock:this.clock,playing:this.playing,sim:this.sim,beacon:hidden,gun:hidden})
       this.element.querySelector('[data-do="ed-north"] svg').style.transform='rotate('+this.pose.yaw+'rad)'
       this.editor.viewTools()
       // Textures are embedded, but an immediate switch at launch can beat
@@ -221,7 +304,7 @@ export class Perspective{
         })
       }
       this.element.dataset.ready='true'
-    }
+    }else if(advance)this.renderer.relight(this)
     if(this.markers&&this.overviewMap!==this.indexed){
       overview(this,this.overview.querySelector('canvas').getContext('2d'))
       this.overviewMap=this.indexed
@@ -306,7 +389,7 @@ export class Perspective{
     if(!this.env)return
     const p=this.pose,r=this.canvas.getBoundingClientRect()
     const u=e?e.clientX-r.x:0,v=e?e.clientY-r.y:0
-    const anchor=e&&this.ground(u,v)?.point
+    const anchor=e&&!p.aim&&this.ground(u,v)?.point
     p.distance=clamp(p.distance/factor,6,260)
     if(anchor&&Math.max(Math.abs(anchor.x),Math.abs(anchor.z))<this.bound){
       this.align()
@@ -318,7 +401,7 @@ export class Perspective{
     this.update()
   }
   get percent(){return Math.round(100*initial.distance/this.pose.distance)}
-  reset(){this.pose={...initial};this.update()}
+  reset(){this.pose={...initial};this.checkMarker=false;this.fireControl();this.update()}
   reveal(p,frame=false){
     if(!p||!this.env)return
     const pt=this.project(p)
@@ -328,8 +411,85 @@ export class Perspective{
   }
   framePoint(p){
     const {w,d,h}=p.k?size(p):{w:0,d:0,h:0}
+    delete this.pose.aim
+    this.checkMarker=!h
     Object.assign(this.pose,{x:this.within(p.x),z:this.within(p.z),distance:clamp(Math.max(w,d,h)*2.35+8,18,76)})
     this.update()
+  }
+  fireControl(number=0){
+    const n=this.fires?.length
+    this.fireNumber=number
+    this.fireIndex=n?number%n:0
+    if(!n)return
+    this.findButton.querySelector('span').textContent=number?'Fire '+number+'/'+n:'Find fire'
+    const next='Frame '+(n===1?'local fire':'next fire ('+(this.fireIndex+1)+' of '+n+')')
+    this.findButton.setAttribute('aria-label',number?'Fire '+number+' of '+n+'. '+next:'Find fire')
+    this.findButton.title=next+' · H to toggle guides'
+  }
+  frameFire(){
+    const site=this.fires?.[this.fireIndex]
+    if(!site)return
+    const [a,b]=site.sills??[],centre=a??site
+    const x=this.within(b?(a.x+b.x)/2:centre.x),z=this.within(b?(a.z+b.z)/2:centre.z)
+    const y=centre.y+(a?1.25:2.15)*centre.s
+    const start=site.inside||at(this.indexed,'alpha')
+    const yaw=a?Math.atan2(a.nx,a.nz):Math.atan2(start.x-x,start.z-z)
+    const distance=a?Math.max(6,11.5*centre.s):site.inside?6:clamp(10*site.s,8,17)
+    Object.assign(this.pose,{x,z,yaw,tilt:12*deg,distance,aim:{x,y,z}})
+    this.checkMarker=false
+    // Choose the side of the facade nearest the start, looking along
+    // the street. Stay on the outside of the wall even in narrow lanes.
+    if(a){
+      const side=Math.cos(yaw)*(start.x-x)-Math.sin(yaw)*(start.z-z)<0?-1:1
+      this.seekView([63*side,-63*side,48*side,-48*side,72*side,-72*side,0])
+    }else this.seekView(undefined,site.s)
+    this.fireControl(this.fireIndex+1)
+    this.editor.cursor=null
+    this.update()
+  }
+  seekView(angles=[0,30,-30,60,-60,90,-90,120,-120,150,-150,180],fireSize=0){
+    const {x,z,yaw,tilt,distance,aim}=this.pose
+    const goal=new Vector3(x,aim?.y??this.height(x,z)+1.4,z)
+    const ray=new Raycaster(),hits=[],eye=this.camera.position,point=new Vector3()
+    const clear=end=>{
+      if(this.surface.trace(eye,end,eye.y,end.y,0,false,true)<=1)return false
+      ray.ray.origin.copy(eye)
+      ray.ray.direction.subVectors(end,eye)
+      ray.far=ray.ray.direction.length()-.05
+      ray.ray.direction.normalize()
+      hits.length=0
+      for(let i=0;i<this.shapes.length;i++){
+        const shape=this.shapes[i]
+        if(shape.isMesh){
+          shape.raycast(ray,hits)
+          if(hits.length)return false
+        }else if(tallHandles.has(this.indexed.items[this.props[i]].k)&&
+          ray.ray.intersectBox(shape,point)&&eye.distanceTo(point)<ray.far)return false
+      }
+      return true
+    }
+    const options=[[tilt,distance]]
+    if(aim&&distance>6)options.push([tilt,Math.max(6,distance*.65)])
+    options.push([aim?36*deg:Math.max(tilt,62*deg),distance])
+    // Fires in machinery or vehicles can be visible only below a beam.
+    if(fireSize)options.push([tilt,distance,1.02*fireSize])
+    let first
+    for(const [angle,range,drop=0] of options)for(const offset of angles){
+      if(drop&&first)break
+      if(drop)goal.y=aim.y-drop
+      const turn=yaw+offset*deg
+      Object.assign(this.pose,{yaw:turn,tilt:angle,distance:range})
+      this.positionCamera()
+      if(!clear(goal))continue
+      if(!fireSize||drop)return
+      // Prefer a clear view of both the plume and the source. If only
+      // the centre is visible, keep it as a fallback for tight spaces.
+      first??={yaw:turn,tilt:angle,distance:range}
+      const dx=Math.cos(turn)*.5*fireSize,dz=-Math.sin(turn)*.5*fireSize
+      const low=goal.y-1.13*fireSize
+      if(clear(new Vector3(x+dx,low,z+dz))&&clear(new Vector3(x-dx,low,z-dz)))return
+    }
+    Object.assign(this.pose,first??{yaw,tilt,distance})
   }
   toggleMarkers(value=!this.markers){
     this.markers=value

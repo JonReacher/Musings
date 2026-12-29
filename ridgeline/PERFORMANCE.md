@@ -21,6 +21,8 @@ npm run benchmark -- --backend cpu --quality native --assets basic --lock --widt
 
 ### Moving squads
 
+The three tables below record the earlier Milestone 6 comparison, before the European street update and the changes to fir and smoke rendering. The commands also support Iron Junction in the current build.
+
 Use Node 24 and Chromium from the `ridgeline` directory. Set `CHROMIUM` to the browser executable if needed. The [paired replay](tests/compare-asset-motion.mjs) uses the same [scenarios and commands](tests/battlefield-scenarios.mjs) as the fixed-resolution tests. Use `--scenes ledger,blackout,forest,town,fire,battle` to include both Iron Junction routes. Each pair starts a fresh browser for each asset set. The next pair runs in reverse order.
 
 ```sh

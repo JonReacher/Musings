@@ -9,7 +9,7 @@ const sides=[-1,1],pi=Math.PI,iron=0x363738,brass=0xc29554,ivory=0xe2cda8
 const circle=(b,id,x,y,z,d,c=0xffffff)=>panel(b,id,x,y,z,d,d,0,c,0,0,20)
 const floor=(b,id,x,y,z,w,h,c)=>panel(b,id,x,y,z,w,h,0,c,-pi/2)
 
-export function streetFace(b,plan,face,colors,decorated){
+export function streetFace(b,plan,face,colors,decorated,worn){
   const f=b.fine(),q=b.detail()
   const {family,damage,home,hall,h,scale,upper}=plan
   const {gap,top,z,depth,r,width,lintel,windows}=face
@@ -43,7 +43,8 @@ export function streetFace(b,plan,face,colors,decorated){
 
   if(intact||damage===1&&front){
     const x=-width/2+(hall?.417:.531)
-    if(r%2===0){
+    // The European street kit already supplies the front rain pipe.
+    if(r%2===0&&!(front&&home&&worn)){
       f.use(STEEL).tube(x,h*.499,z+.339,.076,h-.48,0x5c5549,1,6)
       for(const y of [.598,h*.503,h-.728])q.use(STEEL).box(x,y,z+.186,.204,.071,.406,iron)
       f.rod(x,.241,z+.339,x,.112,z+.532,.079,0x645d54,1,6)

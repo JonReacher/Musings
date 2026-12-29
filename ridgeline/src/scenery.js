@@ -5,6 +5,7 @@ import {fieldTypes,height,isMission,PI,TAU,types,rng} from './world.js'
 import {isTheaterProp,passable} from './theater.js'
 import {europeBuilding} from './europe.js'
 import {streetProp} from './street-props.js'
+import {spalls} from './street-wear.js'
 import {regionalProp} from './regional-props.js'
 import {finish} from './finish.js'
 import {streetFittings} from './high/streets.js'
@@ -49,9 +50,10 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
       // Pack decoration belongs to the map. Local mesh detail belongs to
       // the display and must never be used for ballistics or placements.
       const region=map.theater?.region??'europe',decorated=map.theater?.detail!=='basic'
-      if(europeBuilding(batch,o,decorated,region)){
+      if(europeBuilding(batch,o,decorated,region,rand)){
         if(o.plan)interior(tile(x,z,'interior').at(x,y,z,-o.r*PI*.5,s),o,decorated)
       }else if(streetProp(batch,k,rand,decorated,profile)){
+        if(k==='rubble'&&region==='europe'&&decorated&&!batch.collision)spalls(batch.fine(),rand,profile)
         if(batch.high)streetFittings(batch,k,rand,profile,decorated)
       }else{
         regionalProp(batch,o,rand,decorated,region,profile)

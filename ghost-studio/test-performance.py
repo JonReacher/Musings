@@ -111,7 +111,7 @@ def exercise(browser):
     assert not find('[data-measured]').count()
     assert '2 extra placements' in find('.ed-perf-pairs').text_content()
     assert 'Thicket × 2' in find('#ed-perf-pair').text_content()
-    assert '88 particles' in find('#ed-perf-area').text_content()
+    assert '220 particles' in find('#ed-perf-area').text_content()
     for w, h in [(1024, 600), (390, 844), (320, 690), (1366, 768)]:
         tab.set_viewport_size({'width': w, 'height': h})
         tab.evaluate('new Promise(requestAnimationFrame)')

@@ -6,7 +6,7 @@
 
 ## Deploy at night
 
-Choose **Night** under **Time of day** in the mission briefing. Older missions default to Day and share your choice. A mission configured in Ghost Studio starts with its own time when selected. You can override it in the briefing and keep your choice on restart. In a co-op lobby, the host chooses the time for everyone. Each player controls their own optics.
+Choose **Night** under **Time of day** in the mission briefing. Older missions default to Day and share your choice. A classic mission from Ghost Studio starts at its saved time. You can override it in the briefing and keep your choice on restart. In a seeded operation, the plan and seed determine the time shown in the briefing. The host chooses the shared deployment in co-op. Each player controls their own optics.
 
 For a quick comparison, open [Four Pines at night](index.html?practice=1&time=night) and press **O** to cycle through green night vision, white-hot thermal and normal sight. Compare the sentry under the streetlamp with the sentries in shadow. On a controller, release LT and hold D-pad down for half a second.
 
@@ -219,7 +219,11 @@ Open **Mission Editor**. Edit the alpine village or start a new map, place the s
 
 In [Ghost Studio](../ghost-studio/), choose **Terrain** to generate maps up to **2,000 × 2,000 m**. Paint hills, ridges, cliffs and canyons, smooth a slope or level a site for a town. Try **Open → Rimrock Pass**. Choose **Paint → Cliff → Wall smoothing** to adjust the shape of painted walls and generated canyon banks. **Natural** applies to existing terrain maps by default. **Off** restores the earlier heights. Use the matching Commander release to play generated missions. Both co-op partners need the same terrain update for version 2 maps. The [Studio guide](../ghost-studio/DEVELOPMENT_HANDOFF.md) explains sizes, brushes, transfer limits and import.
 
+For five operations in one town, import [Iron Junction](../ghost-studio/examples/iron-junction.json). Choose **Save → Back → Solo mission**. In **Scenario**, select **Paper Trail**. Enter **42** under **Mission seed** and press **Enter**. Try **0** for a night approach with different starting positions, a different dispatch desk and new patrols. **Roll** picks a new seed. **Classic** returns to the original rescue. Use [Operations in Studio](../ghost-studio/DEVELOPMENT_HANDOFF.md#make-another-scenario) to edit stages, place alternatives and set a default. Both co-op partners need a build that supports version 5. The host chooses the scenario, seed and difficulty.
+
 Try [Belfry Crossing](../ghost-studio/examples/belfry-crossing.json) in **Mission editor → Import → Playtest**. Follow the centre street through the church, use **E** with a teammate beside the prisoner and escort them through the rear door to extraction. Set **Time of day → Night** to play the same streets with fires and lit interiors. Studio’s **Packs** panel controls the nine regional settings, road surfaces, pack decoration, fire, skyline and ambient audio. Both co-op partners need the matching Commander for version 4. See the [regional examples](../ghost-studio/DEVELOPMENT_HANDOFF.md).
+
+[Cinder Lane](../ghost-studio/examples/cinder-lane.json) starts at night. Look up to the right for windblown embers above the damaged shops. Walk east past the smoking car and rescue the scout in the freight shed. The wreck also burns by day. In Studio, [3 → Find fire → Play fire](../ghost-studio/DEVELOPMENT_HANDOFF.md#watch-the-embers-in-studio) lets you pause the sparks and inspect them from another angle.
 
 In Studio, try **Open → Lantern Pass** for a night rescue or **Open → Relay Station** for intel. **Mission** sets the objective, initial fire orders, day or night, automatic lighting, exposure, fog, sky and distant trees. Fog changes normal sight and night vision. AI detection and thermal sight stay the same. Use matching builds for version 3 missions. For separate devices choose **Export** in Studio, then **Mission editor → Import → Save → Back → Solo mission** here.
 

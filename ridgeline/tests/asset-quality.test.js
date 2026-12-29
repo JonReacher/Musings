@@ -147,13 +147,18 @@ test('broadleaf cutouts fit the existing card sorter, even for one rotated hedge
 })
 
 test('both road and fire textures retain their dimensions, damage masks and original seeds',()=>{
-  for(const road of ['paved','broken','cobbles']){
-    const basic=pavingTile(road),high=pavingTile(road,true)
+  for(const [road,region] of [['paved'],['broken'],['cobbles'],['broken','europe']]){
+    const basic=pavingTile(road,region),high=pavingTile(road,region,true)
     assert.equal(basic.length,512*512*4)
     assert.equal(high.length,basic.length)
     assert(high.some((n,i)=>basic[i]!==n))
     assert(high.every((n,i)=>i%4!==3||basic[i]===n))
-    assert.equal(pavingTile(road),basic)
+    assert.equal(pavingTile(road,region),basic)
+    assert.equal(pavingTile(road,region,true),high)
+    if(region==='europe'){
+      assert.notEqual(basic,pavingTile(road))
+      assert.notEqual(high,pavingTile(road,undefined,true))
+    }
   }
   const old=fireAtlas(),high=fireAtlas(true)
   assert.equal(old.length,1024*1024*4)

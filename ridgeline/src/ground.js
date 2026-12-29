@@ -278,7 +278,7 @@ function bindSurface(mat,settings){
     mat.addEventListener('dispose',()=>mask.dispose())
   }
   if(roads==='trail')return
-  const tex=new T.DataTexture(pavingTile(roads,highAssets),512,512)
+  const tex=new T.DataTexture(pavingTile(roads,region,highAssets),512,512)
   tex.wrapS=tex.wrapT=T.RepeatWrapping
   tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
   tex.anisotropy=detail==='high'?4:1;tex.needsUpdate=true

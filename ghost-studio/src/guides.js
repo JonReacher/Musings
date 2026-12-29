@@ -153,8 +153,10 @@ export function guides(view,ed){
     dot(view.project(o,y),color,3)
   }
 
-  const rim=loop.map(([x,z])=>pos(x*bound,z*bound))
-  path([...rim,rim[0]],'#ffcf80a8',1.4,[8,7])
+  if(view.markers&&!view.pose.aim){
+    const rim=loop.map(([x,z])=>pos(x*bound,z*bound))
+    path([...rim,rim[0]],'#ffcf80a8',1.4,[8,7])
+  }
   if(ed.operationPanel?.draft.op){
     if(view.markers)ed.operationPanel.draw(view)
     else ed.operationPanel.pins=[]

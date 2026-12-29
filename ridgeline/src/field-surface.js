@@ -60,7 +60,7 @@ function lightMap(mask,region,street,soil){
   return output
 }
 function grainPage(turf,photo,region,roads,high){
-  const street=roads!=='trail',paving=street&&pavingTile(roads,high)
+  const street=roads!=='trail',paving=street&&pavingTile(roads,region,high)
   const cold=region==='snow',mean=sandy(region)?123:107
   const contrast=cold?.26:region==='forest'?.9:.71
   const limit=cold?149:174
