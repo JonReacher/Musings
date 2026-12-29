@@ -1,3 +1,4 @@
+import {missionChoice,rosterOptions} from './roster.js'
 import {mesa,landscapeReady} from './mesa.js'
 import {loadout} from './kits.js'
 import {operationFields,bindOperationFields,operationBrief,operationOrders} from './operation-picker.js'
@@ -133,7 +134,7 @@ export function briefing(app){
         ${setupButton(op?issuedSquad(op,app.squad).slice(0,op.support===0?3:5):app.squad)}
         <div class="formRow mission-options">
           ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}
-            <option value="siesta" ${!app.practice&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>
+            ${rosterOptions(app,!app.practice)}<option value="siesta" ${!app.practice&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>
             <option value="practice" ${app.practice&&!depot&&!range?'selected':''}>${practiceName} · Practice</option>
             <option value="kit" ${depot?'selected':''}>${depotName} · Kit practice</option>
             <option value="range" ${range?'selected':''}>Sierra Seca · Desert range</option>
@@ -184,7 +185,7 @@ export function drawBrief(app){
   $('#maps')?.addEventListener('change',e=>{
     const value=e.target.value
     app.practice=value==='range'?desertRange:value==='practice'?practiceMap(app.original):value==='kit'?depotMap(app.original):null
-    if(!app.practice)app.choice=value==='siesta'?value:+value
+    if(!app.practice)app.choice=missionChoice(value)
     app.show('brief')
   })
   if(!map.range)$('#difficulty').onchange=e=>{

@@ -1,0 +1,31 @@
+{
+  "name":"Freight Lock","seed":4330,"pack":"industry","size":224,
+  "description":"Cross the night shift yard, locate the carrier hidden in the east loading bay and escape through the customs gate.",
+  "terrain":{"base":"flat"},
+  "landmarks":{"customs":[0,-94],"yard":[0,0],"depot":[55,3],"dispatch":[-54,54]},
+  "roads":{
+    "spine":[[0,111],"yard",[0,-111]],"quay":[[-54,110],[-54,-110]],"lane":[[54,108],[54,-104]],
+    "truck":[[-111,54],[111,54]],"rail":[[-111,0],[111,0]],"north":[[-111,-59],[111,-59]],
+    "bypass":[[-98,53],[-98,-85],[-76,-94],[78,-94],[98,-76],[98,84],[76,96],[0,96]]
+  },
+  "props":{
+    "carrier":{"k":"armor","at":[64,8],"r":1},
+    "lamp":{"k":"lampPost","at":[60,5]},
+    "desk":{"k":"desk","at":[-48,60]}
+  },
+  "sites":{
+    "steelworks":{"type":"industry","at":[-54,-34],"width":141,"depth":103,"turn":1,"density":1.4,"buildings":["factory","warehouse","warehouse","factory","bodega","shed"]},
+    "depotEast":{"type":"industry","at":[54,-34],"width":141,"depth":103,"turn":1,"density":1.4,"buildings":["factory","warehouse","warehouse","factory","bodega","shed"],"damage":0.42,"story":"battle"},
+    "stores":{"type":"industry","at":[0,73],"width":206,"depth":74,"buildings":["warehouse","warehouse","shed"],"density":1.6}
+  },
+  "scatter":{"cargo":{"biome":"industry","whole":true,"density":7,"spacing":2}},
+  "environment":{"time":"night","visibility":210,"exposure":105},
+  "mission":{"alpha":[-2,96],"bravo":[3,96],"prisoner":"dispatch","extract":"customs","initialRoe":"return",
+    "enemies":[{"at":[-46,54],"to":[-89,54]},[-51,3],[3,-19],[51,-3],[54,-61],[-3,-74],[92,0],[44,-59],[-83,-59]]},
+  "operations":[{"name":"Last Shift","template":"sabotage","cap":8,"opposition":"mobile","stages":[
+    {"name":"Paperwork","goals":[{"kind":"search","name":"Read the manifest","at":"dispatch"},{"kind":"secure","name":"Clear the west lane","optional":true,"at":[-54,0]}]},
+    {"name":"Loading bay","goals":[{"kind":"disable","name":"Sabotage the carrier","at":"depot"}]},
+    {"name":"Gatehouse","goals":[{"kind":"defend","name":"Cover the gate","at":[0,-59],"seconds":12},{"kind":"extract","after":1,"name":"Reach customs"}]}
+  ]}],
+  "budget":{"assets":1200,"triangles":1800000,"coop":true}
+}

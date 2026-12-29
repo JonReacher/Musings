@@ -1,0 +1,47 @@
+{
+  "name":"Orchard Crossroads", "seed":309, "size":512, "pack":"europe",
+  "description":"The church at Varenne is surrounded by ruins. Follow the hedgerows in, find the list of evacuees and cut the two roads feeding the garrison.",
+  "terrain":{"base":"rolling","relief":83},
+  "landmarks":{"fork":[0,0],"orchard":[-90,100],"bridge":[0,-96]},
+  "regions":{
+    "lowland":{"brush":"valley","path":[[-100,18],"fork",[116,-6]],"radius":44},
+    "parish":{"brush":"flat","at":"fork","radius":110},
+    "spur":{"brush":"raise","at":[87,-70],"step":8,"radius":82},
+    "crest":{"brush":"flat","at":"spur","radius":51}
+  },
+  "roads":{
+    "north":{"grade":7,"path":[[-48,248],[-12,180],[0,116],"fork","bridge",[27,-160],[-14,-240]]},
+    "west":[[-250,-38],[-145,-12],[-88,0],"fork",[125,0],[235,45]],
+    "supply":[[-90,172],"orchard",[-90,0]],
+    "checkpoint":{"grade":10,"path":["bridge",[48,-70],"crest",[130,-70],[175,-118]]}
+  },
+  "sites":{
+    "village":{"type":"ruins","at":"parish","turn":1,"width":136,"depth":104,"density":1.2},
+    "wheat":{"type":"farm","at":"orchard","width":106,"depth":88},
+    "dairy":{"type":"farm","at":[100,94],"width":100,"depth":78,"story":"evacuation"},
+    "east":{"type":"fort","at":"crest","width":74,"depth":66},
+    "west":{"type":"outpost","at":[-90,-13],"width":68,"depth":68,"slope":20}
+  },
+  "scatter":{
+    "wood":{"biome":"forest","at":{"between":["wheat","village"],"offset":[-2,4]},"radius":54,"density":15.8},
+    "ridge":{"biome":"pine","at":[129,-128],"radius":73,"density":23},
+    "fringe":{"biome":"forest","whole":true,"density":3,"spacing":6}
+  },
+  "environment":{"time":"dusk","visibility":320},
+  "theater":{"fire":"always"},
+  "mission":{"alpha":[-2,104],"bravo":[3,104],"prisoner":"fork","extract":"bridge","teamRescue":true,"initialRoe":"return",
+    "enemies":[{"at":[-3,7],"to":[-3,-33]},[11,1],[-45,2],[84,-68],[-88,-11],[2,-74],[33,-2]]},
+  "operations":[
+    {"template":"cooperative","name":"Names in the Ash","brief":"Search the church square. Cut the reinforcement routes, then regroup at the north culvert.","issue":"recon",
+      "time":"map","cap":8,"stages":[
+        {"name":"Missing persons","goals":[{"name":"Find the register","kind":"search","at":[0,32]},{"name":"Find the medic","kind":"search","at":[-90,52],"optional":true}]},
+        {"name":"Break the cordon","goals":[{"name":"West picket","kind":"secure","at":"west"},{"name":"Hilltop radio","kind":"hold","at":"east","seconds":10}]},
+        {"name":"Beyond the mill","goals":[{"name":"Regroup at the culvert","kind":"extract"}]}
+      ]},
+    {"template":"defense","name":"Midnight Bells","time":"night","issue":"assault","support":2,
+      "stages":[{"name":"The sentry","goals":[{"name":"Secure the square","kind":"secure","at":"fork"}]},
+        {"name":"Counterattack","goals":[{"name":"Hold until relief","kind":"defend","at":"fork","seconds":45}]}]}
+  ],
+  "deployment":{"index":1,"seed":42},
+  "budget":{"assets":1800,"triangles":1700000,"coop":true}
+}

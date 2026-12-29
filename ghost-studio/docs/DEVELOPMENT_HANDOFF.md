@@ -1,6 +1,18 @@
-# Ghost Studio handoff — Milestone 7 and European town update
+# Ghost Studio handoff — Milestone 8, headless production
 
 [Studio](../index.html) · [Commander](../../ridgeline/index.html) · [Author guide](../DEVELOPMENT_HANDOFF.md) · [Roadmap](DEVELOPMENT_ROADMAP.md) · [Measurements](PERFORMANCE.md) · [Maintenance prompt](NEXT_SESSION_PROMPT.md)
+
+## Level production
+
+Start with [AGENTS.md](../AGENTS.md) for routine authoring. [CLI and recipe reference](production.md) · [Site presets](sites.md) · [Static checks and controlled walks](validation.md) · [Chromium QA](browser.md) · [Acceptance data and reusable prompt](../examples/production/README.md).
+
+The source of truth for authored layouts is the user's latest editable JSON plus the recipe kept in its author fields. An independent rebuild reproduces generated content at the same implementation revision. Keep GUI changes by running update on the manual export. A runtime export or integrated copy deliberately drops those fields.
+
+Level CLI uses Studio and Commander modules from source. Rebuild both release pages after changes to shared code. Rebuild the ignored QA fixture for runtime tests. Changes limited to recipes and Node coordination need no HTML rebuild. Only explicitly selected campaigns belong in `ridgeline/missions/`. The demo files stay separate. A production build embeds validated campaigns in Commander, leaving the editor library independent.
+
+New checks include `test-production.mjs` for the CLI, revision and export guards, `test-sites.mjs`, `test-validation.mjs`, and `test-production-operations.mjs` for controlled Commander runs. The Python suite includes `test-headless-browser.py` and `test-roster.py`. The latter builds a temporary release with a synthetic campaign and a same-name browser save. Allow time for native-resolution software rendering.
+
+Known limits include the two lighting states, one road finish, ordered terrain edits and conservative slope/overlap diagnostics. Controlled walks skip hostile combat. A browser host smoke run does not involve a remote guest. Use `node ridgeline/tests/check-mission-coop.mjs MISSION` for an isolated host and guest transfer. Run the two-browser operation regression for packet and reconnect changes.
 
 ## Launch and share
 
