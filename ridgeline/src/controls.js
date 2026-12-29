@@ -1,4 +1,4 @@
-import {buttonLabel,isCustom,wheelCode} from './bindings.js'
+import {buttonLabel,wheelCode} from './bindings.js'
 import {InputRouter} from './input-router.js'
 import {inputContext,triggerAction,sendShortcut} from './input-actions.js'
 import {sightAngles} from './handling.js'
@@ -279,8 +279,6 @@ export class Controls{
       return
     }
     const live=this.app.screen==='game'||this.app.screen==='map'
-    if(!live&&!this.app.setup.active&&e.target.matches?.('button:focus-visible')&&
-      ['Enter','NumpadEnter','Space'].includes(e.code)&&this.context()==='menu'&&!isCustom(this.app.settings,'confirm',false))return
     if(!e.repeat)this.physical.add(e.code)
     const handled=e.repeat?this.router.repeat(e.code,e):this.router.press(e.code,this.modifiers(e),e)
     if(handled||live&&!e.ctrlKey&&!e.altKey)e.preventDefault()

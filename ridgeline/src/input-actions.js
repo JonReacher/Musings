@@ -224,6 +224,14 @@ export function sendShortcut(input,entry){
     (action.id.startsWith('nav')||action.id.startsWith('studio'))
   const e={code,ctrlKey:parts.includes('Ctrl'),shiftKey:parts.includes('Shift')||fast,
     target:event?.target?.matches?event.target:document.activeElement,repeat:!!event?.repeat,preventDefault(){}}
+  // The router consumes the physical key, including Enter. Preserve the
+  // button's native activation for a remapped Confirm as well. A preview
+  // panel may otherwise swallow the shortcut to protect the draft.
+  if((action.id==='confirm'||action.id==='armEquip'&&!e.target.hasAttribute('data-option'))&&
+      e.target.matches('button:focus-visible')){
+    if(!e.repeat)e.target.click()
+    return
+  }
   if(app.setup.active&&app.setup.key(e))return
   if(app.screen==='editor'&&app.editor.key(e))return
   if(app.screen==='layout'&&app.wheelEditor.key(e))return
