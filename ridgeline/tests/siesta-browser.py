@@ -147,7 +147,7 @@ def check(browser):
               await v.render(0,lead,0,0,1,true)
               if(!r.parallelFrame)continue
               frames++
-              skipped+=v.env.scenery.filter(m=>m.visible&&m.userData.workerOnly).length
+              skipped+=v.env.scenery.filter(m=>m.visible&&r.cache.get(m.geometry)?.workerOnly).length
               const color=r.rgb.slice(),depth=r.depth.slice()
               turn();r.clear(v.vision);r.renderScene(v,false)
               for(let i=0;i<color.length;i++)if(color[i]!==r.rgb[i]||depth[i]!==r.depth[i])
