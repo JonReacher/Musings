@@ -498,6 +498,11 @@ export class Benchmark{
         'Move/aim includes camera translation, turning, zoom changes and holding the sight up. Still covers the remaining draws.',
         'Windows give approximate camera coordinates in editor metres and clockwise degrees from north.',
         'Intervals use completed draw submissions. CPU times do not measure GPU execution.']}
+    if(a.sim.operation){
+      const {name,index,seed,stage,visibility}=a.sim.operation
+      report.operation={name,index,seed,stage:stage+1,visibility,night:a.sim.night,difficulty:a.sim.difficulty,
+        activeGuards:a.sim.guards.filter(u=>u.hp>0).length}
+    }
     download('ghost-commander-playtest.json',JSON.stringify(report,null,2))
   }
   action(id){

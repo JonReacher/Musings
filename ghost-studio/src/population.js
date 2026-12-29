@@ -95,7 +95,7 @@ function candidate(random,s,bound,mix){
 // Scatter and the single-asset brush share exclusion rules. The latter
 // deliberately allows planting on a manually graded site.
 export function plantingSites(map,{spacing,keepGrades,slope}){
-  const {ground,grid,patrols}=sitePlan(map),bound=mapBound(map)
+  const {ground,grid,patrols,orders}=sitePlan(map),bound=mapBound(map)
   const mask=keepGrades&&manualMask(map,bound)
   // The base grid is immutable and shared between hover previews.
   // Only this stroke or scatter sees its own additions.
@@ -113,6 +113,7 @@ export function plantingSites(map,{spacing,keepGrades,slope}){
     const a=Math.max(p.a+.4,spacing),b=Math.max(p.b+.4,spacing)
     const occupied=q=>dist2(p,q)<spacing**2||overlaps(p,q,.4)
     if(grid.some(p,a,b,q=>occupied(q.space)||q.doors.some(occupied))||pending.some(p,a,b,occupied))return false
+    if(orders?.some(p,a,b,occupied))return false
     if(mask&&mask(p))return false
     if(patrols.some(q=>edgeDist(q,q.to,o.x,o.z)<r+2))return false
     if(roadDist(map.roads,o.x,o.z)<r+(streetSurface(map)?4.2:2.2))return false

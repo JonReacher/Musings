@@ -9,6 +9,7 @@ import {actors,dist,fieldTypes,item,pos,singles,size,TAU} from '../../ridgeline/
 import {EXFIL} from '../../ridgeline/src/sim.js'
 import {siteGuides} from './site-guides.js'
 import {brushGuides} from './asset-controls.js'
+import {overviewPoints} from './operation-guides.js'
 
 const colors={alpha:ALPHA,bravo:BRAVO,prisoner:GOLD,extract:ALPHA,guard:FOE,patrol:FOE}
 const names={alpha:'ALPHA',bravo:'BRAVO',prisoner:'PRISONER',extract:'EXTRACT'}
@@ -154,6 +155,12 @@ export function guides(view,ed){
 
   const rim=loop.map(([x,z])=>pos(x*bound,z*bound))
   path([...rim,rim[0]],'#ffcf80a8',1.4,[8,7])
+  if(ed.operationPanel?.draft.op){
+    if(view.markers)ed.operationPanel.draw(view)
+    else ed.operationPanel.pins=[]
+    c.restore()
+    return
+  }
   if(sel?.line!=null){
     const road=map.roads[sel.line]
     path(road,GOLD,2.5)
@@ -227,8 +234,11 @@ export function overview(view,c){
     c.lineWidth=1.8*symbol;c.strokeStyle=ink;c.stroke()
   }
   const map=editor.missionPanel?.preview??editor.map
-  for(const o of map.items)if(singles.includes(o.k)&&!(map.collectIntel&&o.k==='prisoner'))point(o.x,o.z,colors[o.k],3.5)
-  if(map.collectIntel)for(const site of map.intel)point(site.x,site.z,GOLD,3.5)
+  if(editor.operationPanel?.draft.op)overviewPoints(editor.operationPanel,point)
+  else{
+    for(const o of map.items)if(singles.includes(o.k)&&!(map.collectIntel&&o.k==='prisoner'))point(o.x,o.z,colors[o.k],3.5)
+    if(map.collectIntel)for(const site of map.intel)point(site.x,site.z,GOLD,3.5)
+  }
   c.translate(pose.x,pose.z);c.rotate(-pose.yaw);c.scale(symbol,symbol)
   c.beginPath();c.moveTo(0,-11);c.lineTo(7,6);c.lineTo(0,3);c.lineTo(-7,6);c.closePath()
   c.lineJoin='round';c.lineWidth=4;c.stroke()

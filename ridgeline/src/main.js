@@ -3,6 +3,8 @@ import {siestaMap} from './siesta.js'
 import {Editor} from './editor.js'
 import {editableMap} from './editor-state.js'
 import {deploymentNight} from './environment.js'
+import {nextSeed} from './operation-picker.js'
+import {retryStage} from './checkpoint.js'
 import {Online} from './network.js'
 import {MapUI} from './mapui.js'
 import {Radial,WheelEditor} from './wheel.js'
@@ -145,9 +147,11 @@ class GhostCommander {
       case 'brief':
         // Switching maps picks up the author's default. Returning from
         // Controls or Squad setup keeps the player's explicit choice.
-        this.night=deploymentNight(this.map,this.deploymentMap,this.night)
+        if(this.map!==this.deploymentMap){this.selection=this.map.deployment;this.operationLevel=null}
+        this.briefMap=this.map.version===5?deploymentWorld(this.map,this.selection).map:this.map
+        this.night=this.briefMap.operation?this.briefMap.environment.time==='night':deploymentNight(this.map,this.deploymentMap,this.night)
         this.deploymentMap=this.map
-        layer.innerHTML=briefing(this);drawBrief(this);preload(this.map);break
+        layer.innerHTML=briefing(this);drawBrief(this);preload(this.briefMap);break
       case 'setup':this.setup.show();break
       case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
       case 'diagnostics':this.gpu.show();break
@@ -174,7 +178,11 @@ class GhostCommander {
       case 'range-coop':this.playtest=false;this.practice=desertRange;this.rangeParty=true;this.visit('brief');break
       case 'solo':this.playtest=false;this.rangeParty=false;this.visit('brief');break
       case 'deploy':{
-        if(!this.map.range){this.start(this.map);break}
+        if(!this.map.range){
+          const plan=this.briefMap?.operation
+          this.start(this.map,0,false,plan?this.operationLevel??plan.level:this.settings.difficulty,[this.squad],this.night,this.selection)
+          break
+        }
         this.rangeSlot=+$('#range-slot').value
         this.visit('setup')
         this.setup.select(this.rangeSlot)
@@ -187,6 +195,22 @@ class GhostCommander {
       case 'back':this.back();break
       case 'leave':this.leave();break
       case 'restart':this.restart();break
+      case 'op-new':this.restart(true);break
+      case 'op-retry':
+        if(retryStage(this.sim)){
+          this.bench.deployStart()
+          this.view.load(this.sim,0,this.settings)
+          this.enterGame(this.sim,0)
+        }
+        break
+      case 'op-brief':
+        if(this.run&&!this.sim?.coop){
+          this.sim=null;this.bench.play=null
+          if(this.view)this.view.sim=null
+          this.history=[this.playtest?'editor':'menu']
+          this.show('brief')
+        }
+        break
       case 'settings':case 'controls':
         if(['settings','controls'].includes(this.screen))this.show(id)
         else this.visit(id)
@@ -273,11 +297,12 @@ class GhostCommander {
     previous.replaceWith(previous.cloneNode(false))
     this.view=null
   }
-  start(map,side=0,coop=false,difficulty=this.settings.difficulty,squads=[this.squad],night=deploymentNight(map,this.deploymentMap,this.night)){
+  start(source,side=0,coop=false,difficulty,squads=[this.squad],night,selection=source.deployment){
     this.bench.deployStart()
     try{
-      const world=deploymentWorld(map)
-      map=world.map
+      const world=deploymentWorld(source,selection,coop),map=world.map
+      if(difficulty===undefined)difficulty=map.operation?.level??this.settings.difficulty
+      if(night===undefined)night=map.operation?map.environment.time==='night':deploymentNight(source,this.deploymentMap,this.night)
       const {backend,adaptive}=this.settings
       if(this.view&&(this.view.backend!==backend||this.view.forced!==(backend==='gpu'&&!adaptive))){
         this.disposeView()
@@ -286,17 +311,28 @@ class GhostCommander {
       const sim=new Mission(map,{world,coop,difficulty,squads,night})
       if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)
-      this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
-      this.sound.resetRadio()
-      this.weapons.reset()
-      this.hud.reset();this.input.heading(sim.players[side])
-      this.history=[];this.show('game');this.last=performance.now()
+      this.run=source.version===5?{source,selection:{...selection}}:null
+      this.briefMap=null
+      this.enterGame(sim,side)
     }catch(e){console.error(e);toast(e.message.includes('WebGL')?'WebGL 2 is unavailable. Enable hardware acceleration and reopen the game.':e.message,7500)}
   }
-  restart(){
+  enterGame(sim,side){
+    this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
+    this.sound.resetRadio()
+    this.weapons.reset()
+    this.hud.reset();this.input.heading(sim.players[side])
+    this.history=[];this.show('game');this.last=performance.now()
+  }
+  restart(roll=false){
     if(this.net?.connected){this.net.restart();return}
-    const map=this.sim.map
-    if(this.side===0)this.start(map,0,false,this.sim.difficulty,[this.squad],this.sim.night)
+    if(this.side!==0)return
+    // Re-resolve from the full map. The playable copy contains only the
+    // chosen vehicles, positions and mission, and cannot roll a new seed.
+    if(this.run&&roll&&this.sim.operation){
+      const {source,selection}=this.run
+      this.selection={index:selection.index,seed:nextSeed(selection.seed)}
+      this.start(source,0,false,this.sim.difficulty,[this.squad],undefined,this.selection)
+    }else this.start(this.run?.source??this.sim.map,0,false,this.sim.difficulty,[this.squad],this.sim.night,this.run?.selection)
   }
   pause(){
     if(!this.sim||!['game','map'].includes(this.screen))return
@@ -313,7 +349,7 @@ class GhostCommander {
   leave(){
     this.radial?.close()
     this.net?.destroy();this.net=null
-    this.sim=null;this.history=[];this.bench.play=null
+    this.sim=null;this.history=[];this.bench.play=null;this.run=null
     // Keep one reusable scene only for the round trip back to the editor.
     // Returning to the menu or starting a different map disposes it.
     if(this.view)this.view.sim=null

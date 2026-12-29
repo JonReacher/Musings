@@ -48,7 +48,7 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
       }
       continue
     }
-    if(map.version===4&&map.theater?.detail==='high'&&!batch.collision&&fieldTypes[k]?.[3]){
+    if(map.version>=4&&map.theater?.detail==='high'&&!batch.collision&&fieldTypes[k]?.[3]){
       // Work on the trim batch before the village kit applies any of
       // its room-local transforms. Inspector batches can be their own trim.
       finish(batch.fine(),o,variation(map.seed,x,z),map.theater.region,fit,profile)

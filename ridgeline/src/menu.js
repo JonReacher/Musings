@@ -1,5 +1,8 @@
 import {mesa,landscapeReady} from './mesa.js'
 import {loadout} from './kits.js'
+import {operationFields,bindOperationFields,operationBrief,operationOrders} from './operation-picker.js'
+import {issuedSquad} from './operation-plan.js'
+import {operationLegend} from './operation-ui.js'
 import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast,timeField} from './ui.js'
 import {siestaName} from './siesta.js'
 import {intelCount} from './intel.js'
@@ -70,7 +73,7 @@ export function home(app){
 export function hints(pad){
   return `<div class="hint">${pad?key('D-pad'):key('↑')+key('↓')} Navigate</div><div class="hint">${key(pad?'A':'Enter')} Select</div><button class="hint" data-do="controls">${key(pad?'Y':'F1')} Controls</button>`
 }
-export const mapOptions=(library,choice)=>library.map((m,j)=>`<option value="${j}" ${j===choice?'selected':''}>${esc(m.name)}${j===0?' · Original':''}</option>`).join('')
+export const mapOptions=(library,choice)=>library.map((m,j)=>`<option value="${j}" ${j===choice?'selected':''}>${esc(m.name)}${j===0?' · Original':m.version===5?' · Scenarios':''}</option>`).join('')
 export const levels=setting=>Object.entries(LEVELS).map(([id,n])=>`<option value="${id}" ${id===setting?'selected':''}>${n}</option>`).join('')
 const legend=intel=>`<div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`
 function intelGoals(map){
@@ -79,9 +82,11 @@ function intelGoals(map){
   return `<div class="row">${ico('target')}<div><strong>Copy the three files in any order</strong><p>Press ${key('E','A')} at a case with a teammate, or send a pair there with a final Recon order. Cover them for 3 seconds.</p></div></div>
     <div class="row">${ico('flag')}<div><strong>${exit}</strong><p>${detail}</p></div></div>`
 }
-function briefTime({map,night,original,practice}){
+function briefTime({map,briefMap,night,original,practice}){
+  map=briefMap??map
   const time=night?'22:30':map.range?'16:30':map.intel?'06:40':'05:40'
-  const location=map.range||map.intel&&!map.collectIntel?'Sonora, Mexico':map===original||practice?'Karska Pass':
+  const location=map.operation?esc(map.operation.name)+(map.environment.visibility?' · Fog '+map.environment.visibility+' m':''):
+    map.range||map.intel&&!map.collectIntel?'Sonora, Mexico':map===original||practice?'Karska Pass':
     map.environment?.visibility?`Fog · ${map.environment.visibility} m`:map.collectIntel?'Intelligence':'Rescue'
   return `${ico(night?'moon':'sun',18)} ${time} &nbsp; / &nbsp; ${location}`
 }
@@ -102,28 +107,29 @@ function briefHint({night,map,settings}){
   return `${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(settings).quickKey)} Quick order</span>`
 }
 export function briefing(app){
-  const map=app.map
+  const source=app.map,map=app.briefMap??source,op=map.operation
   const depot=app.practice?.name===depotName,range=map.range
   const slot=app.rangeSlot??Math.max(0,app.squad.findIndex(v=>loadout(v).kit.role==='recon'))
   return `${head('Mission briefing',app.playtest?'Editor test':range?'Range practice':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
-    <div class="brief-layout enters">
+    <div class="brief-layout enters${source.version===5?' op-layout':''}">
       <div class="brief-panel">
         <div id="brief-time" class="eyebrow row">${briefTime(app)}</div>
         <h2 class="hero">${esc(map.name)}</h2>
-        <p class="brief-desc${app.practice?' practice':''}">${range?
+        ${operationFields(source,app.selection)}
+        <p class="brief-desc${app.practice?' practice':''}">${op?operationBrief(map):range?
           'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel&&!map.collectIntel?
           'Break through either camp, then push into Siesta. Watch for patrols in the agave field and the east wash.':depot?
           'Set up an Engineer. Try Anti-vehicle on the truck or Anti-armor on the carrier to its right. Equip with '+key('X','Hold X')+' and fire with '+key('Click','RT')+'.':
           app.practice?
           'Four sentries face away. Hold '+key('Right click','LT')+' to aim and press '+key('Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':
           missionBrief(app)}</p>
-        <div class="goals">${range?`
+        <div class="goals">${op?operationOrders(map):range?`
           <div class="row">${ico('target')}<div><strong>Choose a target</strong><p>Use ${key('← →','D-pad ← →')} for distance and ${key('F','A')} for paper or steel. Mount a fitted bipod with ${key('C','LS')}.</p></div></div>
           <div class="row">${ico('flag')}<div><strong>Dial the scope</strong><p>Hold ${key('RMB','LT')}. Use ↑ ↓ for zero and ← → for windage. Adjust wind with ${key('[ ] and , .','LB + D-pad')} while off the sights.</p></div></div>`:map.intel?intelGoals(map):`
           <div class="row">${ico('target')}<div><strong>${map.teamRescue?'Free the scout together':'Free the prisoner'}</strong><p>${map.teamRescue?'Bring a teammate close. Press '+key('E','A')+' and stay for 2 seconds.':'Get close and press '+key('E','A')+' to free them.'}</p></div></div>
           <div class="row">${ico('flag')}<div><strong>Reach extraction together</strong><p>Stay in the green zone with the prisoner for 1.5 seconds.</p></div></div>`}
         </div>
-        ${setupButton(app.squad)}
+        ${setupButton(op?issuedSquad(op,app.squad).slice(0,op.support===0?3:5):app.squad)}
         <div class="formRow mission-options">
           ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}
             <option value="siesta" ${!app.practice&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>
@@ -132,21 +138,32 @@ export function briefing(app){
             <option value="range" ${range?'selected':''}>Sierra Seca · Desert range</option>
           </select></label>`:''}
           ${range?`<label class="field">Weapon<select id="range-slot">${app.squad.map((v,i)=>`<option value="${i}" ${i===slot?'selected':''}>${i+1} · ${esc(loadout(v).primary.name)}</option>`).join('')}</select></label>`:
-            `<label class="field">Difficulty<select id="difficulty">${levels(app.settings.difficulty)}</select></label>` }
-          ${timeField(app.night)}
+            `<label class="field">Difficulty<select id="difficulty">${levels(op?app.operationLevel??op.level:app.settings.difficulty)}</select></label>` }
+          ${op?`<div class="field">Time of day<span class="op-time">${ico(app.night?'moon':'sun',18)} ${app.night?'Night':'Day'}</span></div>`:timeField(app.night)}
         </div>
         ${btn(range?'Enter range':app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
         <div class="hint brief-hint" ${range&&!app.night?'hidden':''}>${briefHint(app)}</div>
       </div>
       <div class="brief-map">
         ${range?`<div class="chart-wrap"><canvas id="range-preview" width="900" height="900" aria-label="Mountains above the desert range"></canvas></div>
-        <span class="eyebrow">Sierra Seca &nbsp; / &nbsp; 100 – 1,000 yd</span>`:`<div class="chart-wrap"><canvas id="tactical" aria-label="Overview of ${map.collectIntel?'the three intel cases and extraction':map.intel?'Siesta Village and the three intel sites':'the rescue area'}"></canvas></div>
-        ${legend(map.intel)}`}
+        <span class="eyebrow">Sierra Seca &nbsp; / &nbsp; 100 – 1,000 yd</span>`:`<div class="chart-wrap"><canvas id="tactical" aria-label="Overview of ${op?'the opening objectives':map.collectIntel?'the three intel cases and extraction':map.intel?'Siesta Village and the three intel sites':'the rescue area'}"></canvas></div>
+        ${op?operationLegend(map):legend(map.intel)}`}
       </div>
     </div>`
 }
 export function drawBrief(app){
-  $('#time-of-day').onchange=e=>{
+  const map=app.briefMap??app.map
+  bindOperationFields(app.map,app.selection,'op',next=>{
+    const previous=app.selection,scroll=$('#screen').scrollTop
+    app.selection=next
+    if(previous.index!==next.index){
+      app.operationLevel=null
+      if(!next.index)app.night=app.map.environment.time==='night'
+    }
+    app.show('brief')
+    $('#screen').scrollTop=scroll
+  })
+  if(!map.operation)$('#time-of-day').onchange=e=>{
     app.night=e.target.value==='night'
     $('#brief-time').innerHTML=briefTime(app)
     const tip=$('.brief-hint')
@@ -162,14 +179,17 @@ export function drawBrief(app){
   if(app.map.range){
     preview()
     $('#range-slot').onchange=e=>app.rangeSlot=+e.target.value
-  }else new Chart($('#tactical'),app.map).draw()
+  }else new Chart($('#tactical'),map).draw()
   $('#maps')?.addEventListener('change',e=>{
     const value=e.target.value
     app.practice=value==='range'?desertRange:value==='practice'?practiceMap(app.original):value==='kit'?depotMap(app.original):null
     if(!app.practice)app.choice=value==='siesta'?value:+value
     app.show('brief')
   })
-  if(!app.map.range)$('#difficulty').onchange=e=>{app.settings.difficulty=e.target.value;app.persist()}
+  if(!map.range)$('#difficulty').onchange=e=>{
+    if(map.operation)app.operationLevel=e.target.value
+    else{app.settings.difficulty=e.target.value;app.persist()}
+  }
 }
 function bindings(settings){
   const {quickKey,markKey}=padBindings(settings)
@@ -297,24 +317,43 @@ export function bindPreferences(app){
     }
   }
 }
+function runSummary(sim){
+  const op=sim.operation
+  if(!op)return ''
+  const stage=op.stages[op.stage]
+  return `<div class="op-run"><strong>${esc(op.name)}</strong> · Seed ${op.seed}
+    <span>Stage ${op.stage+1} / ${op.stages.length} · ${esc(stage.name)}${op.bonus?' · Bonus '+op.bonus:''}</span></div>`
+}
+function replayOptions(app){
+  const sim=app.sim
+  if(!app.run||sim.coop)return ''
+  const retry=sim.status!=='won'&&sim.checkpoint
+  return (retry?btn('Retry stage '+(retry.state.operation.stage+1),'op-retry','flag'):'')+
+    (sim.operation?btn('Play another seed','op-new','rotate'):'')+
+    btn('Change scenario','op-brief','map')
+}
 export function pause(app){
   return `<div class="small-menu enters"><span class="eyebrow">${esc(app.map.name)} &nbsp; / &nbsp; ${app.net?.connected?'Online · Mission continues':'Solo'}</span>
     <h1 class="hero">${app.net?.connected?'Field menu':'Paused'}</h1>
+    ${runSummary(app.sim)}
     <div class="stack">${btn('Resume','resume','play','primary big')+btn('Command wheel','layout','wheel')+btn('Controls','controls','pad')+btn('Settings','settings','settings')}
     ${app.side===0?btn('Restart mission','restart','rotate'):''}
+    ${replayOptions(app)}
     ${app.playtest?app.bench.playtestButton():''}
     ${btn(app.playtest?'Back to editor':'Leave mission','leave',app.playtest?'editor':'home','danger')}</div>
   </div>`
 }
 export function debrief(app){
-  const s=app.sim,t=s.stats,won=s.status==='won'
-  return `<div class="small-menu debrief enters"><div class="eyebrow">After action &nbsp; / &nbsp; ${esc(app.map.name)}</div>
-    <h1 class="hero">${won?'Extracted':s.prisoner?.dead?'Prisoner lost':'Squad down'}</h1>
-    <p>${s.intel?(won?'Ledger, manifest and radio codes secured.':intelCount(s)+' of '+s.intel.length+' files copied. The squad did not reach extraction.'):won?t.alarms===0?'The prisoner is safe. No alarms were raised.':'The prisoner is safe at extraction.':s.prisoner.dead?'A guard killed the scout. Break their line of sight or stop them before the countdown ends.':'No one is standing to complete the rescue.'}</p>
+  const s=app.sim,t=s.stats,won=s.status==='won',op=s.operation
+  const outcome={won:'Operation complete',time:'Time expired',position:'Position lost',team:'Squad down'}
+  return `<div class="small-menu debrief enters${op?' op-report':''}"><div class="eyebrow">After action &nbsp; / &nbsp; ${esc(app.map.name)}</div>
+    <h1 class="hero">${op?outcome[op.reason]:won?'Extracted':s.prisoner?.dead?'Prisoner lost':'Squad down'}</h1>
+    ${op?runSummary(s):`<p>${s.intel?(won?'Ledger, manifest and radio codes secured.':intelCount(s)+' of '+s.intel.length+' files copied. The squad did not reach extraction.'):won?t.alarms===0?'The prisoner is safe. No alarms were raised.':'The prisoner is safe at extraction.':s.prisoner.dead?'A guard killed the scout. Break their line of sight or stop them before the countdown ends.':'No one is standing to complete the rescue.'}</p>`}
     <div class="results">${[['Mission time',clockText(s.time)],['Alarms raised',t.alarms],['Orders given',t.commands],['Guards down',t.neutralized],['Revives',t.revives],['Team accuracy',t.shots?Math.round(t.hits/t.shots*100)+'%':'—']].map(([k,n])=>`<div><span class="mono">${k}</span><b>${n}</b></div>`).join('')}</div>
     ${kitDebrief(s)}
     <div class="stack">
     ${app.side===0?btn('Replay mission','restart','rotate','primary big'):'<p class="sea">Waiting for the host to restart.</p>'}
+    ${replayOptions(app)}
     ${app.playtest?app.bench.playtestButton():''}
     ${btn(app.playtest?'Return to editor':'Main menu','leave',app.playtest?'editor':'home')}</div></div>`
 }

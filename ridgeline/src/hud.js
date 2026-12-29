@@ -8,7 +8,8 @@ import {braced} from './arsenal.js'
 import {contact} from './ballistics.js'
 import {toolPreview} from './equipment.js'
 import {MAX_HP,REVIVE_TIME,secondsLeft} from './combat.js'
-import {ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
+import {ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
+import {currentStage,available,atGoal,goalStatus,goalTask,operationClock,reserveLabel,stageRule,placeLabel} from './operation-ui.js'
 import {stagedLabel,fieldPins} from './orders.js'
 import {padBindings} from './gamepad.js'
 import {holdOrder} from './commands.js'
@@ -451,7 +452,7 @@ function idBadge(c,x,y,number,r,ready=true){
   if(!ready)c.setLineDash([])
   text(c,x,y+.4,String(number),redID,Math.round(r*1.94),'center')
 }
-function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments){
+function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments,op){
   const w=compact?212:254
   const active=o.paused?'PAUSED':o.mode==='recon'&&o.reconUntil?'RECON · '+Math.ceil(o.reconUntil-time)+' S':
     o.assault&&o.mode==='move'?'ASSAULT':o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
@@ -461,6 +462,12 @@ function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments){
   rect(c,x,y,w,58,focused?'#0c1919c9':'#0b1513a3')
   rect(c,x,y,3,58,focused?accent:'#a3b0a96d')
   text(c,x+14,y+13,(direct?(j?'→ ':'← '):'')+'0'+(j+1),focused?accent:light,12,'left',true)
+  if(a.waiting&&b.waiting){
+    text(c,x+w-10,y+13,reserveLabel(op).toUpperCase(),light,14,'right')
+    const role=u=>u.name.toUpperCase()+' · '+kitCode(u)
+    text(c,x+14,y+37,op.support?role(a)+'     '+role(b):'NO SECOND PAIR',op.support?accent:light,14)
+    return
+  }
   const cols=compact?57:68
   for(const [ii,u] of [a,b].entries()){
     const xx=x+13+ii*cols
@@ -640,6 +647,110 @@ function drawWaypoints(c,sim,project,side,group,w,h){
     }
     c.restore()
   }
+  return used
+}
+
+// The operation occupies the same corner as classic orders. Limit the
+// title width instead of pushing a countdown off screen on a long name.
+function fitTitle(c,x,y,title,width,color,size){
+  c.font=font(size)
+  if(c.measureText(title).width>width){
+    let lo=0,hi=title.length
+    while(hi-lo>1){
+      const n=(lo+hi)>>1
+      if(c.measureText(title.slice(0,n)+'…').width>width)hi=n
+      else lo=n
+    }
+    title=title.slice(0,lo)+'…'
+  }
+  text(c,x,y,title,color,size)
+}
+function operationBox(sim,w,h,left){
+  const width=Math.min(312,Math.max(190,w*(w<800?.53:.34)))
+  const row=h<535?26:h<640?35:40
+  return {left,top:16,width,row,height:51+row*currentStage(sim.operation).goals.length}
+}
+function operationReadout(c,sim,side,pad,box){
+  const {left,top,width,row,height}=box,right=left+width-10
+  const op=sim.operation,stage=currentStage(op),p=sim.players[side]
+  const urgent=op.limit&&op.limit-sim.time<=30
+  rect(c,left,top,width,height,'#071412d4')
+  rect(c,left,top,3,49,ALPHA)
+  text(c,left+12,top+13,'STAGE '+(op.stage+1)+' / '+op.stages.length,ALPHA,13,'left',true)
+  text(c,right,top+13,operationClock(sim)+(op.limit?' LEFT':''),urgent?FOE:op.limit?GOLD:light,13,'right',true)
+  const rule=stage.goals.length===1?'':stageRule(stage).toUpperCase()
+  text(c,right,top+34,rule,GOLD,14,'right')
+  fitTitle(c,left+12,top+34,stage.name.toUpperCase(),width-30-c.measureText(rule).width,white,19)
+  for(const [i,g] of stage.goals.entries()){
+    const y=top+50+row*i,color=goalColor(g)
+    const nameY=y+(row===26?13:row*.29),state=goalStatus(g,sim,side).toUpperCase()
+    rect(c,left+9,y,width-18,1,'#bfe5d534')
+    rect(c,left+10,y+row/2-10,21,20,color)
+    text(c,left+20.5,y+row/2,g.code,'#081816',17,'center')
+    text(c,right,nameY,state,color,15,'right')
+    fitTitle(c,left+40,nameY,g.name,width-58-c.measureText(state).width,available(g)?white:light,row===40?17:15)
+    if(row!==26){
+      const action=(g.optional?'BONUS   /   ':'')+goalTask(g,sim,side,pad).toUpperCase()
+      const distance=g.kind==='survive'||g.done?'':Math.round(dist(p,g))+' M'
+      text(c,right,y+row*.72,distance,light,12,'right',true)
+      fitTitle(c,left+40,y+row*.72,action,width-55-c.measureText(distance).width,color,14)
+    }
+    if(g.elapsed>0||g.done)rect(c,left+10,y+row-2,(width-20)*clamp(g.done?1:g.elapsed/g.seconds,0,1),2,color)
+  }
+}
+
+// Display each active objective, including a separate bearing for a
+// teammate's task. Never displace the actual point to separate two tags.
+function operationPins(c,sim,p,input,view,project,w,h,box,waypoints){
+  if(view.scoped||p.zoom||h<355)return
+  const used=[
+    {x:box.left+box.width/2,y:box.top+box.height/2,half:box.width/2,high:box.height/2},
+    {x:w/2,y:h/2,half:view.aim>.5?120:41,high:view.aim>.5?120:52},
+    {x:w/2,y:h/2+88,half:174,high:24},
+    {x:146,y:h-116,half:152,high:104},{x:w-146,y:h-110,half:152,high:102}
+  ]
+  for(const {x,y,half} of waypoints??[])used.push({x,y,half,high:11})
+  for(const u of sim.friendlies){
+    if(u===p||u.dead||dist2(p,u)>86**2)continue
+    const v=project(u,u.hp?eye(u)+.5:.87)
+    if(v)used.push({x:v.x,y:v.y-6,half:35,high:15})
+  }
+  const frame={left:16,right:w-16,top:86,bottom:h-84},marks=[]
+  for(const g of currentStage(sim.operation).goals){
+    if(!available(g)||g.kind==='survive')continue
+    const d=dist(p,g)
+    if(atGoal(sim,g,p))continue
+    const v=project(g,d<12?1.66:3.1)
+    const x=v?v.x:diff(bearing(p,g),input.yaw)>0?w:0,y=v?v.y:h/2
+    const off=!v||x<=0||x>=w||y<=0||y>=h
+    if(!off&&view.aim>.7&&Math.hypot(x-w/2,y-h/2)<145)continue
+    const caption=g.code+' · '+Math.round(d)+' M'
+    // Two targets on the same bearing can have different elevations.
+    // Reserve both diamonds before placing a caption over either one.
+    const pinned=!off&&Math.hypot(x-w/2,y-h/2)>30
+    if(pinned)used.push({x,y,half:8,high:8})
+    marks.push({caption,color:goalColor(g),off,pinned,x,y})
+  }
+  for(const mark of marks){
+    const {caption,color,pinned,x,y}=mark
+    c.font=font(16)
+    const half=c.measureText(caption).width/2+10
+    const tag=mark.tag=placeLabel(x,y-30,half,12,used,frame)
+    if(pinned){
+      if(tag)line(c,x,y,tag.x,tag.y,color,1.4)
+      diamond(c,x,y,5.2,color)
+    }
+  }
+  for(const {tag,caption,color,off,x,y} of marks)if(tag){
+    rect(c,tag.x-tag.half,tag.y-12,tag.half*2,24,'#071412e8')
+    text(c,tag.x,tag.y,caption,color,16,'center')
+    if(off){
+      const horizontal=x<=0||x>=w,dx=horizontal?(x<=0?-1:1):0,dy=horizontal?0:y<=0?-1:1
+      const u=tag.x+dx*(tag.half+3),v=tag.y+dy*15
+      line(c,u+dy*6,v+dx*6,u+dx*6,v+dy*6,color,2.5)
+      line(c,u-dy*6,v-dx*6,u+dx*6,v+dy*6,color,2.5)
+    }
+  }
 }
 export class HUD {
   constructor(app,canvas){this.app=app;this.canvas=canvas;this.ctx=canvas.getContext('2d');this.reset()}
@@ -663,6 +774,7 @@ export class HUD {
     const W=innerWidth,H=innerHeight,canvas=this.canvas
     const scale=clamp(Math.min(W/1330,H/790),.84,1.45),pr=Math.min(1.45,devicePixelRatio)
     const w=W/scale,h=H/scale,mx=w/2,my=h/2,compact=w<1055
+    const left=compact?18:32,right=w-left,box=s.operation&&operationBox(s,w,h,left)
     const p=s.players[side],c=this.ctx,col=side?BRAVO:ALPHA
     const kit=KITS[p.kit],gun=weaponFor(p),tool=input.tool&&p.hp>0&&!p.zoom
     if(canvas.width!==Math.round(W*pr)||canvas.height!==Math.round(H*pr)){canvas.width=Math.round(W*pr);canvas.height=Math.round(H*pr)}
@@ -698,8 +810,9 @@ export class HUD {
       const rail=raised&&(gun.light||gun.laser)
       const range=rail||view.scoped?sightDistance(s,p,sightAngles(p,input)):s.world.sight
       if(rail)railLight(c,mx,my,view,gun,range)
-      if(view.aim<.55&&!tool)drawWaypoints(c,s,project,side,group,w,h)
-      if(distance>3.35)mark(objective,(objective.code?objective.code+'  ·  ':'')+Math.round(distance)+' M',
+      const waypoints=view.aim<.55&&!tool?drawWaypoints(c,s,project,side,group,w,h):null
+      if(box)operationPins(c,s,p,input,view,project,w,h,box,waypoints)
+      else if(distance>3.35)mark(objective,(objective.code?objective.code+'  ·  ':'')+Math.round(distance)+' M',
         s.saved?ALPHA:GOLD,s.saved?2.35:s.intel&&distance<14?1.73:3.4,true)
       if(s.prisoner&&s.saved&&dist2(p,s.prisoner)>16)mark(s.prisoner,s.escort==null?'WAITING':'ESCORT',GOLD,2.4,true)
       for(const u of s.friendlies){
@@ -745,18 +858,19 @@ export class HUD {
       }
     }
     // Compass and objective status.
-    const left=compact?18:32,right=w-left
     const alerted=s.alertUntil>s.time
     const obs=alerted?'IN CONTACT':s.danger>.12?'SUSPICIOUS':p.hidden?'CONCEALED':s.seen?'ALL CLEAR':'UNDETECTED'
     const tint=alerted?FOE:s.danger>.12?GOLD:mint
     if(!wheel&&w>800)compass(c,mx,34,input.yaw,clamp(w-685,190,485))
-    if(!wheel&&w>800&&Math.abs(dir)<.95)diamond(c,mx+dir*180/PI*3.8,59,4.2,s.saved?ALPHA:GOLD)
+    if(!wheel&&w>800&&Math.abs(dir)<.95&&objective.kind!=='survive')
+      diamond(c,mx+dir*180/PI*3.8,59,4.2,box?goalColor(objective):s.saved?ALPHA:GOLD)
     if(!wheel&&s.execution){
       const {pinned,remaining}=s.execution
       const label=pinned?'GUARD PINNED   /   COUNTDOWN PAUSED':'PRISONER IN DANGER'
       tag(c,mx,w>800?88:53,label+'   /   '+Math.ceil(remaining-1e-8)+' s',pinned?GOLD:FOE,21)
     }
-    if(!wheel){
+    if(!wheel&&box)operationReadout(c,s,side,pad,box)
+    if(!wheel&&!box){
       const objectiveTitle=s.intel?
         (s.saved?intelExit(s):intelLabel(s,objective,'  /  ')).toUpperCase():s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
       diamond(c,left+10,39,7,s.saved?ALPHA:GOLD)
@@ -765,6 +879,8 @@ export class HUD {
       text(c,left+32,64,status,light,13,'left',true,true)
       if(objective.search&&distance>3.35)
         text(c,left+32,84,searchLabel(s,objective).toUpperCase(),GOLD,14,'left',false,true)
+    }
+    if(!wheel){
       text(c,right,36,obs,tint,20,'right',false,true)
       const d=clamp(s.danger,0,1)
       for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
@@ -773,13 +889,15 @@ export class HUD {
       if(p.hp&&!p.zoom&&s.sync[side].targets.length)syncBanner(c,s.sync[side],mx,pad,s.execution,tool)
       if(p.hp>0&&!tool&&!p.zoom&&!p.vault&&!p.melee){
         const interaction=s.nextInteraction(side)
+        const zone=box&&currentStage(s.operation).goals.find(g=>available(g)&&atGoal(s,g,p))
         const command=['busy','needHelp'].includes(interaction?.action)?'':pad?'[A]  ':'[E]  '
         if(treating)reviveBar(c,mx,my+87,treating,'REVIVING '+treating.name.toUpperCase())
         else if(knife)tag(c,mx,my+81,(pad?'[ PRESS RS ]':'[V]')+'  SILENT TAKEDOWN',mint,20)
         else if(interaction?.action==='revive')tag(c,mx,my+81,'HOLD '+command+interaction.label.toUpperCase()+'  ·  '+REVIVE_TIME+' s',GOLD,19)
         else if(interaction)tag(c,mx,my+81,command+interaction.label.toUpperCase(),GOLD,21)
         else if(s.world.vaultPath(p,input.yaw))tag(c,mx,my+81,(pad?'[A]':'[SPACE]')+'  VAULT',white,18)
-        else if(s.progress>0)tag(c,mx,my+81,'EXTRACTING  '+Math.min(100,Math.round(s.progress*66.67))+'%',mint,21)
+        else if(zone)tag(c,mx,my+81,zone.code+'  /  '+goalStatus(zone,s,side).toUpperCase(),goalColor(zone),18)
+        else if(!box&&s.progress>0)tag(c,mx,my+81,'EXTRACTING  '+Math.min(100,Math.round(s.progress*66.67))+'%',mint,21)
         else if(s.prisoner&&s.saved&&distance<5)tag(c,mx,my+81,'WAIT FOR PRISONER',GOLD,18)
         else if(s.prisoner&&s.saved&&s.escort===null)tag(c,mx,my+81,'PRISONER WAITING  /  RETURN TO ESCORT',GOLD,17)
         else if(Math.max(Math.abs(p.x),Math.abs(p.z))>s.world.bound-3)tag(c,mx,my+81,'EDGE OF OPERATION AREA',GOLD)
@@ -800,7 +918,8 @@ export class HUD {
       c.save();c.translate(left*(1-corner),h*(1-corner));c.scale(corner,corner)
       const squad=s.squads[side],orders=s.teams[side]
       const commands=pad&&!wheel&&!tool&&!p.zoom&&p.hp>0&&!this.app.waiting&&!input.aiming()
-      const heading=(commands&&compact?'':p.name.toUpperCase()+' / ')+groups[group].toUpperCase()
+      const title=!group&&s.operation&&squad.some(u=>u.waiting)?'All active':groups[group]
+      const heading=(commands&&compact?'':p.name.toUpperCase()+' / ')+title.toUpperCase()
       text(c,left,h-167,heading,col,18,'left',false,true)
       if(commands){
         const verb=holdOrder(s,side,group)==='follow'?'REGROUP':'HOLD'
@@ -813,15 +932,17 @@ export class HUD {
         const legend=view.scoped?'↑ ↓ ZERO   ← → WINDAGE':(p.dial?.zero??gun.zero)+' M   '+windageLabel(p.dial)+' MIL'
         text(c,left+3,h-15,legend,light,13,'left',true,true)
       }
-      for(let j=0;j<2;j++)pairCard(c,left,h-150+j*62,j,orders[j],squad[2*j],squad[2*j+1],group===0||group===j+1,col,compact,s.time,commands&&!settings.cyclePairs,s.sync[side].assignments)
+      for(let j=0;j<2;j++)pairCard(c,left,h-150+j*62,j,orders[j],squad[2*j],squad[2*j+1],group===0||group===j+1,col,compact,s.time,commands&&!settings.cyclePairs,s.sync[side].assignments,s.operation)
       if(net?.connected){
         const other=s.players[1-side]
         const state=other.dead?'KIA':other.hp>0?Math.round(dist(p,other))+' M':'DOWN '+secondsLeft(other)+'s'
         text(c,left,h-194,leaders[1-side].toUpperCase()+' · '+kitCode(other)+' · '+state+(net.latency?'   '+net.latency+' MS':''),other.hp?side?ALPHA:BRAVO:FOE,14,'left',true,true)
       }
       this.log.forEach((entry,j)=>{
+        const y=h-(net?.connected?224:196)-(this.log.length-1-j)*23
+        if(box&&y<box.top+box.height+12)return
         c.globalAlpha=clamp(entry.life*2,0,1)
-        text(c,left,h-(net?.connected?224:196)-(this.log.length-1-j)*23,entry.text,white,18,'left',false,true)
+        text(c,left,y,entry.text,white,18,'left',false,true)
       })
       c.restore()
     }

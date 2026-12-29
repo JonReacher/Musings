@@ -98,6 +98,7 @@ export function selectSector(disc,slot){
   tip.toggleAttribute('hidden',slot===-1)
   if(slot>=0)tip.setAttribute('transform',`rotate(${slot*360/disc.querySelectorAll('.rw-sector').length} 300 300)`)
 }
+const groupLabel=(app,i)=>!i&&app.sim?.operation&&app.sim.squads[app.side].some(u=>u.waiting)?'All active':groups[i]
 export function groupButtons(app,prefix){
   const direct=app.pad&&!app.settings.cyclePairs
   const directions=['','←','→']
@@ -105,7 +106,7 @@ export function groupButtons(app,prefix){
     ${(direct?[1,0,2]:[0,1,2]).map(i=>{
       const active=app.group===i
       const shortcut=!app.pad?key(i+1):direct&&directions[i]?key(directions[i]):''
-      return `<button data-do="${prefix}-group" data-group="${i}" class="rw-pair ${active?'chosen':''}" aria-pressed="${active}">${shortcut}<span>${groups[i]}</span></button>`
+      return `<button data-do="${prefix}-group" data-group="${i}" class="rw-pair ${active?'chosen':''}" aria-pressed="${active}">${shortcut}<span>${groupLabel(app,i)}</span></button>`
     }).join('')}
     </div>`
 }
@@ -123,7 +124,10 @@ const aimName=(app,p)=>{
   const site=sim.intel?.find(site=>dist(p,site)<4)
   if(site)return site.name+(site.done?' · Secured':' · Intel')
   if(sim.prisoner&&dist(p,sim.prisoner)<=1.75)return sim.map.teamRescue?'Scout':'Prisoner'
-  if(dist(p,sim.extract)<=4.8)return 'Extraction'
+  if(sim.operation){
+    const op=sim.operation,task=op.stages[op.stage].goals.find(g=>g.active&&dist(p,g)<=4.8)
+    if(task)return 'Objective '+task.code
+  }else if(dist(p,sim.extract)<=4.8)return 'Extraction'
   return app.screen==='map'?'Map point':'Target'
 }
 
@@ -419,7 +423,7 @@ export class Radial {
     const mode=!pairs.length?'Unavailable':pairs.every(o=>statusOf(o)===statusOf(pairs[0]))?statusOf(pairs[0]):'Split orders'
     const target=aimName(this.app,this.target)
     const range=target==='Off map'?'':' · '+Math.round(dist(this.target,sim.players[side]))+' m'
-    const html=`<div class="rw-recipients"><small>${leaders[side]} · ${live.length} up</small><strong>${groups[group]}</strong></div>
+    const html=`<div class="rw-recipients"><small>${leaders[side]} · ${live.length} up</small><strong>${groupLabel(this.app,group)}</strong></div>
       <div class="rw-mark"><i></i></div>
       <div class="rw-position"><b class="${target==='Guard'?'red':''}">${target}${range}</b><small>${live.length?mode:'Unavailable'}</small></div>`
     if(this.lastStatus!==html){this.center.innerHTML=html;this.lastStatus=html}

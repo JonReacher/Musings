@@ -252,6 +252,9 @@ export function useTool(sim,side,yaw,pitch){
 // Suppress may use one appropriate gadget per marker. An order
 // to all four shares its marker across pairs, including repeated roles.
 const spent=new WeakSet()
+export function copySpentMarker(source,copy){
+  if(spent.has(source))spent.add(copy)
+}
 const wounded=v=>v.hp>0&&v.hp<=MAX_HP-15
 const lowAmmo=v=>v.hp>0&&(v.reserve<=weaponFor(v).mag||v.spare<=weaponFor(v,true).mag)
 export function aidTeam(sim,u,o){

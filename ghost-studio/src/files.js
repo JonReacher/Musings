@@ -57,7 +57,7 @@ export function readMission(text,{draft=false,confirmedLarge=false,onNormalize}=
   if(!draft&&!confirmedLarge&&new Blob([text]).size>fileWarning)throw Error('Confirm before opening a mission over 512 KiB.')
   const raw=parse(text.replace(/^\uFEFF/,''))
   if(!isMission(raw)||raw.version===2&&!raw.landform)
-    throw Error('Choose a Ghost Commander version 1 mission, version 2 with terrain, version 3 with environment settings, or version 4 with a scenery pack.')
+    throw Error('Choose a Ghost Commander version 1 mission, version 2 with terrain, version 3 with environment settings, version 4 with a scenery pack, or version 5 with operations.')
   if(!Array.isArray(raw.items)||!Array.isArray(raw.roads))throw Error('A mission needs items and roads arrays.')
   if(Object.hasOwn(raw,'name')&&typeof raw.name!=='string')throw Error('Mission name must be text.')
   if(Object.hasOwn(raw,'seed')&&(!Number.isInteger(raw.seed)||raw.seed<0||raw.seed>4294967295))

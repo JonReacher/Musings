@@ -6,6 +6,7 @@ import {passable} from '../../ridgeline/src/theater.js'
 import {foundationLevel,isFoundation} from '../../ridgeline/src/foundations.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
+import {operationPoints} from './operation-draft.js'
 
 // Every footprint is axis aligned after applying the quarter turn. Include
 // the walking overhang of tilted vehicles and cargo on the downhill side.
@@ -122,9 +123,20 @@ export function sitePlan(map){
     for(const lane of site.doors)grid.add(lane,site)
     return site
   })
+  // Reserve the walkable centre of each possible spawn, patrol end
+  // and objective. Random rolls skip obstructed spots within the ring.
+  // Keep these separate from item footprints used for manual selection.
+  const orders=m.operations&&siteGrid()
+  if(orders)for(const op of m.operations)for(const {area,focus} of operationPoints(op)){
+    const margin=focus.tab==='starts'?7:focus.tab==='enemy'?2:4.8
+    for(const point of [area,area.other])if(point){
+      const box={x:point.x,z:point.z,a:margin,b:margin}
+      orders.add(box,box)
+    }
+  }
   // Keep just the current surface, even with fifty large maps in history.
   lastMap=map
-  return lastPlan={terrain,ground,sites,grid,rooms,patrols}
+  return lastPlan={terrain,ground,sites,grid,rooms,patrols,orders}
 }
 
 function proposedDoors(map,o,index,terrain,rooms){

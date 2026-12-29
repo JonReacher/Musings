@@ -1,6 +1,7 @@
 import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,mapBound,MAX_GUARDS,pos,round,singles,size,fieldTypes} from './world.js'
 import {encodePaint,paintString} from './landform.js'
 import {cleanEnvironment,environmentDefaults} from './environment.js'
+import {cleanOperations} from './operation-format.js'
 
 import {cleanTheater,isTheaterProp,theaterDefaults} from './theater.js'
 export {environmentDefaults}
@@ -8,12 +9,21 @@ export {environmentDefaults}
 // Keep authoring data on the corresponding object through moves, splices and
 // undo. Only editor files and browser storage see it, never the live mission.
 const extra=new WeakMap()
+function keep(src,dest){
+  // Derived, non-enumerable terrain must not displace an author's "terrain" field.
+  const fields=extra.get(src)??Object.fromEntries(Object.entries(src).filter(([key])=>!Object.prototype.propertyIsEnumerable.call(dest,key)))
+  if(Object.keys(fields).length)extra.set(dest,fields)
+}
+function keepOperation(src,dest){
+  // Walk the bounded, validated tree. Unknown author data stays opaque.
+  if(!Array.isArray(dest))keep(src,dest)
+  for(const key of Object.keys(dest))if(dest[key]&&typeof dest[key]==='object')keepOperation(src[key],dest[key])
+}
 export function editableMap(raw){
   const map=cleanMap(raw)
-  function keep(src,dest){
-    // Derived, non-enumerable terrain must not displace an author's "terrain" field.
-    const fields=extra.get(src)??Object.fromEntries(Object.entries(src).filter(([key])=>!dest.propertyIsEnumerable(key)))
-    if(Object.keys(fields).length)extra.set(dest,fields)
+  if(map.operations){
+    keepOperation(raw.operations,map.operations)
+    keep(raw.deployment,map.deployment)
   }
   keep(raw,map)
   if(map.landform)keep(raw.landform,map.landform)
@@ -75,6 +85,32 @@ export function configureTheater(draft,theater=theaterDefaults,environment){
   configureMission(draft,{environment},true)
   if(draft.version>=4)Object.assign(draft.theater,clean)
   else{draft.version=4;draft.theater=clean}
+}
+
+// A fifth-version file contains one complete classic layout plus a small
+// set of independent orders. Removing the last plan keeps the same scenery.
+export function configureOperations(draft,operations,deployment){
+  if(Array.isArray(operations)&&!operations.length){
+    if(draft.version===5){
+      delete draft.operations
+      delete draft.deployment
+      draft.version=4
+    }
+    return
+  }
+  if(draft.version<5){
+    for(const key of ['operations','deployment'])if(Object.hasOwn(editorFields('',draft),key))
+      throw Error('Custom “'+key+'” data is already in use. Rename it in a copy before creating operations.')
+  }
+  const clean=cleanOperations({operations,deployment},mapBound(draft))
+  keepOperation(operations,clean.operations)
+  keep(deployment,clean.deployment)
+  if(draft.version<4)configureTheater(draft)
+  if(draft.deployment){
+    const fields={...extra.get(draft.deployment),...extra.get(clean.deployment)}
+    if(Object.keys(fields).length)extra.set(clean.deployment,fields)
+  }
+  Object.assign(draft,clean,{version:5})
 }
 
 // Preserve the previous reader's 512 KiB interoperability threshold.
@@ -179,11 +215,14 @@ export function uniqueName(name,maps){
 export function mapStatus(map){
   try{
     const m=checkMission(map)
+    if(m.operations)return {ok:true,message:'Classic and '+m.operations.length+' operation'+(m.operations.length===1?'':'s')+' ready. Both squads have routes.'}
     return {ok:true,message:m.intel?'Both squads can reach all three cases and extraction.':'Both squads can reach the prisoner and extraction.'}
   }
   catch(e){
     const problem={ok:false,message:e.message}
     if(e.point)problem.point=e.point
+    if(e.index)problem.operation=e.index
+    if(e.marker)problem.operationMarker=e.marker
     return problem
   }
 }

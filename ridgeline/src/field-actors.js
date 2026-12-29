@@ -43,8 +43,16 @@ export function poseActors(view,p,frustum,dt,alpha=1,zoomed=false){
   const shadowBounds=cpu?shortShadow:longShadow
   for(const u of sim.units){
     const obj=people[u.id]
+    if(u.waiting){
+      // A reserve has a stable slot, but no body, feet or shadow yet.
+      obj.root.visible=false
+      obj.shadowSlot=-1
+      obj.waiting=true
+      continue
+    }
     const range2=dist2(p,u)
-    const blend=alpha!==1&&(obj.prevX-u.x)**2+(obj.prevZ-u.z)**2<.25?alpha:1
+    const blend=alpha!==1&&!obj.waiting&&(obj.prevX-u.x)**2+(obj.prevZ-u.z)**2<.25?alpha:1
+    if(obj.waiting)obj.waiting=false
     const x=blend===1?u.x:lerp(obj.prevX,u.x,blend),z=blend===1?u.z:lerp(obj.prevZ,u.z,blend)
     const y=height(x,z)
     bounds.center.set(x,y+.83+u.lift,z)
