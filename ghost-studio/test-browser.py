@@ -32,8 +32,8 @@ def exercise(browser):
     def paint():
         return tab.evaluate("JSON.parse(localStorage.getItem('ridgeline.editorDraft')).terrainPaint")
 
-    def elevation():
-        tab.mouse.move(*point(0, 0))
+    def elevation(x=0, z=0):
+        tab.mouse.move(*point(x, z))
         tab.evaluate('new Promise(requestAnimationFrame)')
         return float(tab.locator('#ed-pos').text_content().split('↑')[1].split()[0])
 
@@ -79,6 +79,25 @@ def exercise(browser):
     assert paint() is None
     tab.keyboard.press('Control+Shift+z')
     assert paint() == ridge
+    # A closed building reports the downhill drop without flattening it.
+    # A walkable house grades the exact same site and restores it on undo.
+    tool('barn')
+    tab.keyboard.press('r')
+    slope = [elevation(0, z) for z in (5, 8, 11)]
+    assert slope[0] > slope[1] > slope[2]
+    tab.mouse.click(*point(0, 8))
+    assert 'm drop' in tab.locator('#ed-ground.steep').inner_text()
+    assert [elevation(0, z) for z in (5, 8, 11)] == slope
+    click('ed-undo')
+    tool('casa')
+    tab.mouse.click(*point(0, 8))
+    assert paint() == ridge
+    assert [elevation(0, z) for z in (5, 8, 11)] == [slope[1]] * 3
+    click('ed-undo')
+    assert [elevation(0, z) for z in (5, 8, 11)] == slope
+    tool('truck')
+    tab.mouse.move(*point(0, 8))
+    assert 'Wheels follow terrain' in tab.locator('#ed-ground').inner_text()
     tool('valley')
     tab.mouse.click(*point(0, 0))
     valley = paint()

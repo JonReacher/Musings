@@ -5,6 +5,7 @@ import {PI,TAU,rng} from './world.js'
 import {BARK,PLASTER,STONE,TILE,PLANK,STEEL,GLASS,LAMP,ROCK,FLAT,CARDON} from './scenery.js'
 import {blades,cardon} from './desert.js'
 import {tint} from './mesh.js'
+import {masonry} from './wall-ground.js'
 
 const cream=0xffe1ac,iron=0x342f30,cedar=0x754331,clay=0xd2643b
 // Limewash, lower protective coat and painted joinery.
@@ -295,8 +296,8 @@ function church(b,o){
   b.use(TILE).oval(0,8.065,-2.44,2.71,2.345,2.71,0xf27c34,true)
   cross(b,0,10.74,-2.44,1.16)
 }
-function fountain(b){
-  for(const [r,y,h,color] of [[2,.1,.48,0xae9271],[1.91,.42,.41,0xc39b71],[1.98,.65,.17,0xf0d3a0],
+function fountain(b,skirt){
+  for(const [r,y,h,color] of [[2,.1-skirt/2,.48+skirt,0xae9271],[1.91,.42,.41,0xc39b71],[1.98,.65,.17,0xf0d3a0],
     [.6,.96,.81,0xd9be89],[.86,1.39,.15,cream],[.24,1.66,.54,0xc9b082],[.51,1.97,.12,cream]])
     b.use(ROCK).tube(0,y,0,r,h,color,1,16)
   b.use(GLASS).tube(0,.74,0,1.77,.025,0x378f95,1,16)
@@ -307,14 +308,14 @@ function fountain(b){
   }
 }
 // Open-sided puestos have an accessible vendor aisle behind the counter.
-function stall(b,o,r){
+function stall(b,o,r,skirt){
   const kind=Math.abs(Math.round(o.x)+Math.round(o.z))%4
   const stripe=[0xe34e3a,0x128e83,0xeeb039,0x3376a5][Math.abs(Math.round(o.x)*7+Math.round(o.z))%4]
   const light=0xedd098
-  b.use(PLANK).solid(0,.356,0,3.4,.976,1.06,0x905337)
+  b.use(PLANK).solid(0,.356-skirt/2,0,3.4,.976+skirt,1.06,0x905337)
   b.box(0,.85,0,3.58,.152,1.154,0xb98248)
   for(const x of [-1.61,1.61]){
-    for(const z of [-.49,.49])b.box(x,1.33,z,.096,2.78,.096,cedar)
+    for(const z of [-.49,.49])b.box(x,1.33-skirt/2,z,.096,2.78+skirt,.096,cedar)
     b.box(x,2.508,-.46,.098,.123,2.369,cedar)
     b.box(x,2.199,-.918,.09,.109,1,cedar,.62)
   }
@@ -378,8 +379,8 @@ function tent(b,o){
     for(const x of [-.235,0,.235])b.box(x,2.379,s*2.053,.103,.214,.036,0xe1bd6b,0,0,-.392)
   }
 }
-function radio(b){
-  b.use(STONE).solid(0,.35,0,3.6,1.13,3.6,0xab9682)
+function radio(b,skirt){
+  b.use(STONE).solid(0,.35-skirt/2,0,3.6,1.13+skirt,3.6,0xab9682)
   const tintAt=j=>j%2?0xffeed4:0xd73d2b
   for(let j=0;j<7;j++){
     const lo=.9+j*2.53,hi=lo+2.53,r=1.39-.137*j,t=r-.137,col=tintAt(j)
@@ -491,28 +492,31 @@ function palm(b,r){
   }
 }
 
-export function villageProp(b,o,r){
+export function villageProp(b,o,r,fit,skirt=0){
   switch(o.k){
     case 'casa':case 'posada':case 'bodega':building(b,o);break
     case 'iglesia':church(b,o);break
-    case 'fountain':fountain(b);break
-    case 'kiosk':stall(b,o,r);break
+    case 'fountain':fountain(b,skirt);break
+    case 'kiosk':stall(b,o,r,skirt);break
     case 'tent':tent(b,o);break
-    case 'mast':radio(b);break
+    case 'mast':radio(b,skirt);break
     case 'desk':desk(b,o.code??'A');break
     case 'barrier':checkpoint(b);break
     case 'sign':sign(b,o.text??'ALTO');break
     case 'palm':palm(b,r);break
     case 'cactus':cactus(b,r);break
     case 'kiln':
-      b.use(STONE).solid(0,1.29,0,2.74,3.51,2.74,0x9e5842)
+      b.use(STONE).solid(0,1.29-skirt/2,0,2.74,3.51+skirt,2.74,0x9e5842)
       b.use(STONE,.6).tube(0,7.66,0,1.23,10,0xc66b46,.49,14)
       for(const h of [3.05,7.7,12.52,12.91])b.tube(0,h,0,1.515-.063*h,.25,0xb24b2f,1,14)
       break
     case 'adobe':
-      b.use(PLASTER).solid(0,.886,0,7,3.18,.616,0xedb070)
-      b.box(0,.245,0,7,.56,.71,0xbe5840)
-      b.use(TILE).box(0,2.54,0,7.05,.18,.78,0xd66238)
+      for(const {left,right,y,drop} of masonry(fit,true).runs){
+        const x=(left+right)/2,w=right-left
+        b.use(PLASTER).solid(x,y+.886-drop/2,0,w,3.18+drop,.616,0xedb070)
+        b.box(x,y+.245-drop/2,0,w,.56+drop,.71,0xbe5840)
+        b.use(TILE).box(x,y+2.54,0,w+.05,.18,.78,0xd66238)
+      }
       break
     default:return false
   }

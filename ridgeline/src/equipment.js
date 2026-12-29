@@ -61,12 +61,21 @@ function fly(sim,s,dt,moving){
   if(s.age>=4)return {miss:true}
 }
 
+// Intersect a vertical line with a horizontal slice in chassis coordinates.
+// The height of the hull can differ considerably at opposite ends on a hill.
+function hullHeight(hull,h,x=hull.x,z=hull.z){
+  const e=hull.matrix?.elements
+  if(!e)return hull.y+h*hull.s
+  return e[13]+(h*hull.s**2-e[4]*(x-e[12])-e[6]*(z-e[14]))/e[5]
+}
+
 // A disabled vehicle burns along its hull. It remains solid cover. Check
 // visibility from the nearest exterior face so an intervening wall still
 // protects someone on the opposite side of the road.
 function exposure(sim,at,hull,u,radius){
   const from=hull?{x:clamp(u.x,hull.left-.12,hull.right+.12),
-    z:clamp(u.z,hull.top-.12,hull.bottom+.12),y:hull.y+hull.s*1.25}:at
+    z:clamp(u.z,hull.top-.12,hull.bottom+.12)}:at
+  if(hull)from.y=hullHeight(hull,1.25,from.x,from.z)
   if(dist2(from,u)>=radius*radius)return 0
   const y=up(u)-.28,d=Math.hypot(dist(from,u),y-from.y)
   if(d>=radius||sim.world.trace(from,u,from.y,y,0,false,true)<=1)return 0
@@ -289,7 +298,7 @@ function supportPlan(sim,u,aim){
   const yaw=bearing(u,aim),range=dist(u,aim)
   if(u.stress||range<9)return null
   const vehicle=!!vehicleDamage(u)
-  const y=vehicle?aim.y+aim.s*1.35:up(aim)-.45+.5*GRAVITY*(range/speed.grenade)**2
+  const y=vehicle?hullHeight(aim,1.35):up(aim)-.45+.5*GRAVITY*(range/speed.grenade)**2
   const plan=planTool(sim,u,yaw,Math.atan2(y-up(u),range))
   const p=plan.preview
   if(p.reason||p.warning||sim.friendsWithVip.some(v=>v.hp>0&&dist2(v,p)<(p.radius+2)**2))return null

@@ -180,7 +180,16 @@ test('an exported ridge carries props, players and shots on the rendered triangl
   const sim=new Mission(checkMission(JSON.parse(editorJSON(state.map))))
   const {world}=sim,p=sim.players[0],mesh=makeTerrain({},null,world.terrain)
   assert.equal(world.height(.7,.3),y)
-  assert.equal(world.solids[0].y,world.height(7,0))
+  // The rigid base seats into the convex ridge until its lowest-supported
+  // edge touches, instead of perching on the height at its centre.
+  const crate=world.solids[0]
+  assert.equal(crate.y,crate.matrix.elements[13])
+  let gap=-Infinity
+  for(const x of [-1.05,0,1.05])for(const z of [-.685,0,.685]){
+    const q=new Vector3(x,0,z).applyMatrix4(crate.matrix)
+    gap=Math.max(gap,q.y-world.height(q.x,q.z))
+  }
+  assert(Math.abs(gap)<1e-6)
   assert(world.blocked(7,0,.4))
   assert(!world.visible(pos(0,16),pos(0,-16)))
   const start=base(p)

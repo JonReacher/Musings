@@ -43,12 +43,14 @@ class Scenery extends Village {
   }
   solid(x,y,z,w,h,d,col){
     this.box(x,y,z,w,h,d,col)
-    // Mission items rotate only in quarter turns, so this is an exact box.
+    // An oversized occluder would hide objects beside a tilted prop.
+    if(this.location.elements[1]||this.location.elements[9])return
     const box=new T.Box3(new T.Vector3(x-w/2,y-h/2,z-d/2),new T.Vector3(x+w/2,y+h/2,z+d/2))
     this.blockers.add(box.applyMatrix4(this.location))
   }
   box(x,y,z,w,h,d,col,rx=0,ry=0,rz=0){
-    const limit=TRIM/this.location.elements[5] // uniform scale before rotation
+    const e=this.location.elements
+    const limit=TRIM/(e[1]||e[9]?Math.hypot(e[4],e[5],e[6]):e[5])
     const keep=(h>limit&&d>limit?1:0)|(w>limit&&d>limit?2:0)|(w>limit&&h>limit?4:0)
     if(keep)super.box(x,y,z,w,h,d,col,rx,ry,rz,keep)
     if(keep!==7)this.fine().box(x,y,z,w,h,d,col,rx,ry,rz,7^keep)
@@ -142,7 +144,9 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
     function quad(x,y,z,w,h,r,l,u=1,v=1,bottom=0,u0=0){
       const a=Math.cos(r)*w*.5,b=Math.sin(r)*w*.5
       const k=p.length/3
-      const slope=grass?(height(x+a,z+b)-height(x-a,z-b))*.5:0
+      const scrub=map===scrubTex&&sim.map.version===1
+      const surface=scrub?sim.world.meshGround:height
+      const slope=grass||scrub?(surface(x+a,z+b)-surface(x-a,z-b))*.5:0
       p.push(x-a,y-slope,z-b,x+a,y+slope,z+b,x+a,y+h+slope,z+b,x-a,y+h-slope,z-b)
       uv.push(u0,bottom,u,bottom,u,v,u0,v);color.push(l*.62,l*.62,l,l)
       idx.push(k,k+1,k+2,k,k+2,k+3)
@@ -331,7 +335,8 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
   for(const o of bushes){
     for(let j=0;j<4;j++){
       const x=o.x+Math.sin(2*j)*.45,z=o.z+Math.cos(2*j)*.42
-      scrub.quad(x,height(x,z)-.17,z,o.s*2.44,o.s*(1.45+random()*.53),j*PI*.25,.81+random()*.28,1,0,1)
+      const y=sim.map.version===1?sim.world.meshGround(x,z):height(x,z)
+      scrub.quad(x,y-.17,z,o.s*2.44,o.s*(1.45+random()*.53),j*PI*.25,.81+random()*.28,1,0,1)
     }
   }
   // Keep grass geometry local to the play area. No individually animated meshes.

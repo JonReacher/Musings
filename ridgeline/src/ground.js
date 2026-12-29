@@ -150,7 +150,9 @@ export function groundMask(map,poles=[]){
 }
 
 export function makeTerrain(uniforms,grass,terrain=alpine){
-  const edge=terrain.bound+2,n=edge+26
+  // Even a 2× church centred at the map limit must stay on the same 2 m
+  // lattice as placement and collision. Stretch only the distant backdrop.
+  const edge=terrain.bound+(terrain.arid?2:terrain.graded?24:12),n=edge+26
   const geo=new T.PlaneGeometry(2*n,2*n,n,n)
   geo.rotateX(-Math.PI/2)
   const verts=geo.attributes.position

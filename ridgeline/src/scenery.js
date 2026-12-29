@@ -5,7 +5,10 @@ import {height,PI,TAU,types} from './world.js'
 import {interior} from './interiors.js'
 import {villageProp} from './village.js'
 import {sandstone} from './desert.js'
+import {masonry,postLevel} from './wall-ground.js'
 import {tint} from './mesh.js'
+import {wheelSpecs} from './vehicle-ground.js'
+import {meshGround,placement,localGround} from './grounding.js'
 
 export const BARK=0,ROCK=1,PLANK=2,PLASTER=3,STONE=4,TILE=5,SLATE=6
 export const FLAT=-1,GLASS=-2,LAMP=-3,STEEL=-4,BEAM=-5
@@ -14,11 +17,15 @@ export const CARGO=-6,FLAP=-7,TAILGATE=-8,LASHING=-9
 export const CARDON=-10
 
 export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
+  const terrain=map.terrain,ground=map.version===1?meshGround(terrain):null
   for(const o of map.items){
     const {k,x,z,s}=o
-    const y=(map.terrain?.height??height)(x,z)
+    const fit=ground?placement(o,ground):null
+    const y=fit?.y??(terrain?.height??height)(x,z)
+    const profile=ground&&localGround(o,y,ground)
     const batch=tile(x,z,k).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
-    if(villageProp(batch,o,random)){
+    if(fit?.matrix)batch.location.copy(fit.matrix)
+    if(villageProp(batch,o,random,profile,fit?.skirt)){
       if(o.plan)interior(tile(x,z,'interior').at(x,y,z,-o.r*PI*.5,s),o)
       continue
     }
@@ -32,10 +39,10 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
       }
     }
     if(k==='bush')bushes.push(o)
-    if(k==='rock')boulder(batch,random,map.terrain)
-    if(k==='armor')carrier(batch)
-    if(['wall','fence','crate','truck'].includes(k))prop(batch,k,random)
-    if(['chapel','cabin','barn','shed'].includes(k))building(batch,k,random,lights)
+    if(k==='rock')boulder(batch,random,terrain,profile)
+    if(k==='armor')carrier(batch,fit)
+    if(['wall','fence','crate','truck'].includes(k))prop(batch,k,random,k==='truck'?fit:profile)
+    if(['chapel','cabin','barn','shed'].includes(k))building(batch,k,random,lights,fit?.skirt)
   }
 }
 
@@ -67,7 +74,7 @@ function outcrop(seed){
   forms[seed]=g
   return g
 }
-function boulder(b,r,terrain){
+function boulder(b,r,terrain,fit){
   const arid=terrain?.arid
   const palette=arid?[0xb27550,0xa87458,0xc99469,0x9f6249]:[0x9c9689,0x7e8074,0x7d817e,0xa49c8f]
   const col=palette[Math.floor(r()*4)]
@@ -88,25 +95,38 @@ function boulder(b,r,terrain){
   }
   for(let i=0;i<6;i++){
     const a=r()*TAU,x=Math.sin(a)*1.7,z=Math.cos(a)*1.64
-    // Extend the foot of each broken stone into the actual slope while
-    // preserving the top edge of cover on the downhill side.
+    // Seat loose stones individually. Siesta's authored outcrops keep
+    // their top edge of cover and stretch the foot to the downhill side.
     const ground=arid?(terrain.height(e[12]+x*e[0]+z*e[8],e[14]+x*e[2]+z*e[10])-e[13])/e[5]:0
     const w=.15+r()*.35,h=.14+r()*.4
     const sink=Math.max(0,.04-ground-h*.72)*.5
-    b.oval(x,.04-sink,z,w,h+sink,.22+r()*.39,tint(col,.7+r()*.5))
+    b.oval(x,.04+(fit?fit(x,z):-sink),z,w,h+sink,.22+r()*.39,tint(col,.7+r()*.5))
   }
   b.use(FLAT)
 }
 
-function prop(b,k,r){
+function prop(b,k,r,fit){
   if(k==='fence'){
     b.use(PLANK)
-    for(let i=-3;i<=3;i+=1.5)b.box(i,.4,0,.13,1.62,.16,0x64523e)
-    for(const h of [.44,.88])b.box(0,h,-.08,6.08,.205,.085,0x795c42)
+    const levels=[]
+    for(let x=-3;x<=3;x+=1.5){
+      const y=postLevel(fit,x)
+      levels.push(y)
+      b.box(x,y+.4,0,.13,1.62,.16,0x64523e)
+    }
+    if(levels.every(y=>y===0)){
+      for(const h of [.44,.88])b.box(0,h,-.08,6.08,.205,.085,0x795c42)
+    }else for(let i=0;i<4;i++){
+      const a=levels[i],dy=levels[i+1]-a,len=Math.hypot(1.5,dy)
+      for(const h of [.44,.88])b.box((i-1.5)*1.5,a+dy/2+h,-.08,
+        len+.08,.205*1.5/len,.085,0x795c42,0,0,Math.atan2(dy,1.5))
+    }
   }else if(k==='wall'){
     b.use(STONE)
-    b.solid(0,.426,0,5.985,1.876,.564,0x928775)
-    for(let j=0;j<7;j++)b.use(ROCK).box((j-3)*.862,1.429,0,.854,.154,.661,tint(0x9b9182,.9+r()*.17))
+    const {runs,caps}=masonry(fit)
+    for(const {left,right,y,drop} of runs)
+      b.solid((left+right)/2,y+.426-drop/2,0,right-left,1.876+drop,.564,0x928775)
+    for(const {x,y} of caps)b.use(ROCK).box(x,y+1.429,0,.854,.154,.661,tint(0x9b9182,.9+r()*.17))
   }else if(k==='crate'){
     b.use(PLANK)
     for(let i=0;i<3;i++){
@@ -130,11 +150,15 @@ function prop(b,k,r){
     b.use(STEEL,1,FLAP).box(0,1.75,2.818,1.9,1.44,.065,0x282e2b)
     b.use(STEEL,1,TAILGATE).box(0,1.03,2.85,2.3,.69,.087,0x50543d)
     b.use(STEEL)
+    const {track,axles,radius,width}=wheelSpecs.truck
+    let wheel=0
     for(const s of [-1,1]){
       b.box(s*.77,1.23,-2.91,.33,.183,.06,0xcebc8a)
-      for(const z of [-1.99,.97,2.08]){
-        b.tube(s*1.06,.52,z,.54,.39,0x202421,1,12,0,0,PI/2)
-        b.tube(s*1.258,.52,z,.263,.084,0x494b42,1,12,0,0,PI/2)
+      for(const z of axles){
+        const h=fit?.wheels[wheel++]??.52
+        if(h<.36)b.rod(s*.86,.62,z,s*track,h,z,.095,0x292e2e)
+        b.tube(s*track,h,z,radius,width,0x202421,1,12,0,0,PI/2)
+        b.tube(s*1.258,h,z,.263,.084,0x494b42,1,12,0,0,PI/2)
       }
       b.use(STEEL,1,LASHING)
       for(let j=0;j<4;j++)b.box(s*1.17,1.76,-.53+j, .031,1.54,.06,0x363b36)
@@ -172,7 +196,7 @@ export function carrierHull(b,burnt=false){
   b.box(-.08,2.228,-1.11,.42,.28,.43,trim)
   b.rod(-.08,2.23,-1.27,-.08,2.28,-2.23,.091,0x2e3433,.84,8)
 }
-function carrier(b){
+function carrier(b,fit){
   b.use(STEEL)
   carrierHull(b)
   b.box(0,1.2,3.132,1.76,1.31,.092,0x424b40)
@@ -181,12 +205,16 @@ function carrier(b){
   b.box(0,1.452,3.227,.694,.078,.018,0x485655)
   b.box(0,.61,3.196,1.89,.148,.108,0x2f342e)
   b.use(GLASS).box(.22,2.488,-.756,.206,.074,.03,0x263739)
+  const {track,axles,radius,width}=wheelSpecs.armor
+  let wheel=0
   for(const s of [-1,1]){
     b.use(FLAT)
-    for(const z of [-2.25,-.79,.79,2.25]){
-      b.tube(s*1.31,.617,z,.617,.556,0x222521,1,12,0,0,PI/2)
-      b.tube(s*1.573,.617,z,.344,.086,0x505843,1,10,0,0,PI/2)
-      b.box(s*1.607,.617,z,.036,.202,.202,0x333a33,PI/4)
+    for(const z of axles){
+      const h=fit?.wheels[wheel++]??radius
+      if(h<.44)b.rod(s*.95,.76,z,s*track,h,z,.13,0x292e2e)
+      b.tube(s*track,h,z,radius,width,0x222521,1,12,0,0,PI/2)
+      b.tube(s*1.573,h,z,.344,.086,0x505843,1,10,0,0,PI/2)
+      b.box(s*1.607,h,z,.036,.202,.202,0x333a33,PI/4)
     }
     b.use(STEEL)
     for(let i=0;i<4;i++){
@@ -208,13 +236,15 @@ function carrier(b){
 }
 
 
-function building(b,k,r,lights){
+function building(b,k,r,lights,skirt=1.235){
   const [,w,d,roof]=types[k],church=k==='chapel',barn=k==='barn',h=church?5.6:roof-w*.20
   const stucco=[0xd1b891,0xc7baa4,0xb78f70,0xb3a489][Math.floor(r()*4)]
   const wall=church?0xd9c7aa:barn?0x77503b:stucco
   const wood=0x503b2f, dark=0x302c29,glaze=0x29393e
   const tile=church?0x4c5659:[0x884d39,0x95523e,0x624c43,0x615554][Math.floor(r()*4)]
-  b.use(STONE).box(0,-.4,0,w+.24,1.67,d+.26,0x766f62)
+  // Keep the top course at its original height. Only the stone below the
+  // floor grows, so windows, trim and the roof stay at their authored scale.
+  b.use(STONE).box(0,(.435-skirt)/2,0,w+.24,.435+skirt,d+.26,0x766f62)
   b.use(barn?PLANK:PLASTER).solid(0,h*.5,0,w,h,d,wall)
   if(!barn)b.use(STONE).box(0,.43,0,w+.12,.62,d+.12,0x948c80)
   for(let s of [-1,1]){

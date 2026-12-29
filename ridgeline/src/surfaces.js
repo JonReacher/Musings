@@ -79,12 +79,13 @@ export class Village extends Batch{
       let u=(front?x:z),v=y
       if(top){u=x;v=z}
       if(k===CARGO||k===FLAP||k===TAILGATE){
-        // Face UVs follow quarter-turn rotations and scaled editor props.
+        // Recover model height along the tilted truck's local up axis.
         // The flap extends behind the gate. Start its hem at the exposed
         // edge and keep the narrow box returns free of duplicated lamps.
         const t=j/3-first,rear=geometry.attributes.normal.getZ(t)>.5
         const face=k===CARGO||rear?k:STEEL
-        const h=k===TAILGATE?uv.getY(t):(y/e[5]-1.375)/(k===FLAP?1.095:1.125)
+        const height=(x*e[4]+y*e[5]+z*e[6])/(e[4]**2+e[5]**2+e[6]**2)
+        const h=k===TAILGATE?uv.getY(t):(height-1.375)/(k===FLAP?1.095:1.125)
         this.grain.push(uv.getX(t),h,face)
         continue
       }

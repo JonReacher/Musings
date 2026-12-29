@@ -2,6 +2,7 @@
 // the displayed actor only. Simulation and network hit volumes stay authoritative.
 import {Vector3,Quaternion,Matrix4,Euler} from 'three'
 import {height,clamp,lerp,diff,dist,TAU} from './world.js'
+import {crossingHeight} from './wall-ground.js'
 import {weaponFor} from './kits.js'
 import {braceTarget,travel} from './weapons/bipod.js'
 import {eye,assisting,KNIFE_TIME,VAULT_TIME} from './combat.js'
@@ -89,12 +90,14 @@ function beginVault(a,path,cut){
     across=side;wall=o.k==='wall';half=r
     // Match the rendered coping, rail and post heights in scenery.js.
     const scale=o.s||1
-    cap=rail=o.y+(wall?1.506:1.21)*scale
-    if(!wall){
-      const foot=along-.17*a.root.scale.x/(side?x:-z)
+    const foot=along-.17*a.root.scale.x/(side?x:-z)
+    cap=crossingHeight(a.sim.world,o,along)+(wall?1.506:1.21)*scale
+    if(wall)rail=crossingHeight(a.sim.world,o,foot)+1.506*scale
+    else{
       const repeat=1.5*scale
       const gap=Math.abs(foot-Math.round(foot/repeat)*repeat)
-      if(gap>.065*scale+.083+.17*Math.abs((side?z:x)/n))rail=o.y+.9825*scale
+      const post=gap<=.065*scale+.083+.17*Math.abs((side?z:x)/n)
+      rail=crossingHeight(a.sim.world,o,foot,post)+(post?1.21:.9825)*scale
     }
     break
   }

@@ -200,6 +200,8 @@ While aiming, click **LS** on a numbered guard to remove that assignment for the
 
 Open **Mission Editor**. Edit the alpine village or start a new map, place the start markers, prisoner and extraction, then add cover, patrols and trails. Playtest and return to the editor through the field menu. Save locally to make a mission available in the solo and host selectors. Export JSON to back up or share it. Custom maps use a fixed 160 m square landscape, a rescue objective and buildings with exterior cover. Siesta Village is a built-in scenario with its own terrain and interiors.
 
+[Ghost Studio](../ghost-studio/) also lets you paint hills, ridges and valleys and place walkable village buildings. Both editors fit objects to the ground automatically. Closed buildings use stone foundations, walkable buildings level the terrain around their entrances, and vehicles settle on their wheels. Moving or deleting a building restores the underlying paint. Select an object to check for a **Steep site** warning and inspect the result in Playtest.
+
 ## Graphics
 
 On a first visit the game starts with **High · Fast**, **Software**, **Adaptive resolution** and **Show performance** enabled. It skips WebGL entirely. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution.

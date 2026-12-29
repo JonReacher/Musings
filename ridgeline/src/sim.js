@@ -134,9 +134,10 @@ export class Mission {
     this.events=[];this.rounds=[];this.alertUntil=0;this.danger=0;this.noise=0;this.seen=false
     this.extract=at(map,'extract');this.saved=false;this.escort=null;this.progress=0;this.release=null;this.execution=null
     this.intel=map.intel?.map(site=>({...site,done:false,search:null}))
+    const terrain=map.terrain
     const add=(...args)=>{
       const u=unit(this.units.length,...args)
-      if(map.terrain)u.ground=this.world.height
+      if(terrain)u.ground=this.world.height
       this.units.push(u);return u
     }
     for(let side=0;side<(coop?2:1);side++){

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Vector3} from 'three'
 import {Mission,neutral,acquire,aimRay,up,eye} from '../src/sim.js'
 import {item,pos,height,diff,dist,bearing,emptyMap,World} from '../src/world.js'
 import {launch,advanceRounds} from '../src/ballistics.js'
@@ -31,7 +32,12 @@ test('Crate gaps, stacked cover and exposed shoulders use the line through the r
     assert.equal(!!acquire(s,p),clear)
     if(x!==target)assert(!s.world.visible(p,g,eye(p),.98),'centre hidden by the stack')
     const r=aimRay(s.world,p)
-    if(!clear)assert(Math.abs(r.range-3.27)<.01)
+    if(!clear){
+      // A pitched stack moves the hit along the ray. It should still
+      // strike the front slat, 73 cm from the stack's local origin.
+      const hit=new Vector3(r.x,r.y,r.z).applyMatrix4(s.world.solids[0].matrix.clone().invert())
+      assert(Math.abs(hit.z-.73)<1e-5)
+    }
     s.random=()=>.5
     s.shoot(0)
     assert.equal(g.hp,MAX_HP)

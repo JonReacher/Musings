@@ -147,13 +147,19 @@ export class FieldEffects {
       this.puff(x,y+.19,z,.066,arm?0xffb049:0x8bffcd,arm?.67+.33*Math.sin(time*16):1)
     }
     const counts={truck:0,armor:0,damaged:0}
-    for(const {k,x,y,z,r,s,integrity} of sim.vehicles){
+    for(const {k,x,y,z,r,s,integrity,matrix} of sim.vehicles){
       const armored=k==='armor'
       if(integrity===VEHICLES[k].integrity)continue
-      const model=integrity?'damaged':k,a=-r*PI*.5
+      const model=integrity?'damaged':k
       const part=this.part(this.vehicles[model],counts[model]++,damageModels[model])
-      part.position.set(x,y,z);part.rotation.y=a;part.scale.setScalar(s)
-      const u=x-2.86*s*Math.sin(a),v=y+(armored?1.69:1.53)*s,w=z-2.86*s*Math.cos(a)
+      if(matrix)matrix.decompose(part.position,part.quaternion,part.scale)
+      else{
+        part.position.set(x,y,z);part.rotation.set(0,-r*PI*.5,0);part.scale.setScalar(s)
+      }
+      part.updateMatrix()
+      // Emit from the tilted bonnet and let the smoke rise vertically.
+      const e=part.matrix.elements,h=armored?1.69:1.53
+      const u=e[12]+h*e[4]-2.86*e[8],v=e[13]+h*e[5]-2.86*e[9],w=e[14]+h*e[6]-2.86*e[10]
       if(integrity){
         // A damaged carrier smolders. Flame and the taller black plume
         // appear only after the vehicle has been disabled.
@@ -170,9 +176,9 @@ export class FieldEffects {
       }
       for(let j=-2;j<=2;j++){
         const h=.7+.27*Math.sin(time*14+j*3.4)
-        const fx=u+j*.41*s*Math.cos(a),fz=w-j*.41*s*Math.sin(a)
-        this.puff(fx,v+.4*s,fz,h*s,0xff5313,.86)
-        this.puff(fx,v+.06*s,fz,h*.6*s,0xffc64a)
+        const fx=u+j*.41*e[0],fy=v+j*.41*e[1],fz=w+j*.41*e[2]
+        this.puff(fx,fy+.4*s,fz,h*s,0xff5313,.86)
+        this.puff(fx,fy+.06*s,fz,h*.6*s,0xffc64a)
       }
     }
     this.solids.visible=!!(counts.truck||counts.armor||counts.damaged||sim.mines.length)

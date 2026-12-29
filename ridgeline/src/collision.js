@@ -27,8 +27,10 @@ class Surfaces extends Batch {
   fine(){return this}
   solid(...args){this.box(...args)}
   box(x,y,z,w,h,d,col,rx,ry,rz){
-    if(rx||ry||rz)return super.box(x,y,z,w,h,d,col,rx,ry,rz)
-    // The world transform is a uniform scale and a multiple of 90 degrees.
+    // A tilted prop's world-space bounding box includes empty wedges.
+    // Trace its actual triangles just as for individually rotated parts.
+    const e=this.location.elements
+    if(rx||ry||rz||e[1]||e[9])return super.box(x,y,z,w,h,d,col,rx,ry,rz)
     const bounds=new T.Box3(new T.Vector3(x-w/2,y-h/2,z-d/2),new T.Vector3(x+w/2,y+h/2,z+d/2))
     bounds.applyMatrix4(this.location)
     this.bounds.union(bounds)
@@ -110,32 +112,19 @@ export function makeSurfaces(map,add){
 // The playable ground is a grid of two-metre triangles. Between consecutive
 // grid edges (including diagonals) the ray's clearance is linear. Test each
 // crossing and solve for contact inside the first intersected triangle.
-function vertex(world,x,z){
-  const samples=world.samples??=new Map()
-  const key=x+z*4096
-  let y=samples.get(key)
-  if(y==null){y=Math.fround(world.height(x*2,z*2));samples.set(key,y)}
-  return y
-}
-function ground(world,x,z){
-  let i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,d=1
-  if(u+v>1){i++;j++;u=1-u;v=1-v;d=-1}
-  const y=vertex(world,i,j)
-  return y+u*(vertex(world,i+d,j)-y)+v*(vertex(world,i,j+d)-y)
-}
 function edge(x,dx){
   if(!dx)return Infinity
   return ((dx>0?Math.floor(x)+1:Math.ceil(x)-1)-x)/dx
 }
 function groundHit(world,x,z,y,dx,dz,dy,limit){
   x*=.5;z*=.5;dx*=.5;dz*=.5
-  let prev=0,h=y-ground(world,x,z)
+  let prev=0,h=y-world.meshGround(x*2,z*2)
   if(h<=0)return 0
   let tx=edge(x,dx),tz=edge(z,dz),td=edge(x+z,dx+dz)
   const sx=1/Math.abs(dx),sz=1/Math.abs(dz),sd=1/Math.abs(dx+dz)
   while(prev<limit){
     const t=Math.min(tx,tz,td,limit)
-    const next=y+t*dy-ground(world,x+dx*t,z+dz*t)
+    const next=y+t*dy-world.meshGround(2*(x+dx*t),2*(z+dz*t))
     if(next<=0)return prev+(t-prev)*h/(h-next)
     if(tx===t)tx+=sx
     if(tz===t)tz+=sz

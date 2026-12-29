@@ -1,6 +1,9 @@
 import {makeSurfaces,surfaceTrace} from './collision.js'
 import {VEHICLES} from './kits.js'
 import {planInteriors} from './rooms.js'
+import {foundationTerrain,isFoundation} from './foundations.js'
+import {meshGround,placement} from './grounding.js'
+import {crossingHeight} from './wall-ground.js'
 
 // Ground coordinates are metres. North is -Z, headings increase clockwise.
 export const BOUND = 80, GRID = 160, PI = Math.PI, TAU = 2*PI
@@ -33,6 +36,7 @@ export function height(x,z){
 // evaluating every trigonometric term at every pixel. Gameplay uses height()
 // directly to keep its operation order and deterministic collision checks.
 export function heightRows(count,step,origin,ground=height){
+  if(ground.rows)return ground.rows(count,step,origin)
   if(ground!==height){
     const row=new Float64Array(count)
     return z=>{
@@ -237,8 +241,6 @@ export function cleanMap(raw){
     const paint=raw.terrainPaint
     if(typeof paint!=='string'||paint.length!==PAINT_SIDE**2||/[^.hrv]/.test(paint))throw Error('Invalid terrain paint.')
     m.terrainPaint=paint
-    // Only the validated mask travels in files and co-op packets.
-    Object.defineProperty(m,'terrain',{get:()=>paintedTerrain(paint)})
   }
   if(raw.initialRoe==='return')m.initialRoe='return'
   if(raw.teamRescue===true)m.teamRescue=true
@@ -247,6 +249,12 @@ export function cleanMap(raw){
     let v={k:o.k,...xy(o),r:o.r,s:round(o.s)}
     if(o.k==='patrol')v.to=xy(o.to)
     m.items.push(v)
+  }
+  // Only the original paint and items travel in files and co-op packets.
+  // Derive on demand so undo history doesn't retain old contour canvases.
+  if(m.terrainPaint||m.items.some(o=>isFoundation(o.k))){
+    Object.defineProperty(m,'terrain',{get:()=>foundationTerrain(
+      m.terrainPaint?paintedTerrain(m.terrainPaint):alpine,m.items)})
   }
   for(const k of singles)if(m.items.filter(o=>o.k===k).length!==1)throw Error('Place exactly one '+types[k][0].toLowerCase()+'.')
   if(m.items.filter(o=>actors.includes(o.k)).length>MAX_GUARDS)throw Error('Limit each map to 20 guards.')
@@ -257,9 +265,26 @@ export function cleanMap(raw){
   }
   return m
 }
-export function makeShape(o,ground=height){
+export function makeShape(o,ground=height,fit=null){
   const {w,d,h}=size(o)
-  return {...o,y:ground(o.x,o.z),w,d,h,left:o.x-w*.5,right:o.x+w*.5,top:o.z-d*.5,bottom:o.z+d*.5,_test:0}
+  const shape={...o,y:fit?.y??ground(o.x,o.z),w,d,h,left:o.x-w*.5,right:o.x+w*.5,top:o.z-d*.5,bottom:o.z+d*.5,_test:0}
+  if(fit?.matrix){
+    shape.matrix=fit.matrix
+    // Project the tilted body into the walking grid, including its downhill
+    // overhang up to head height. The chassis anchor stays at the map point.
+    const e=shape.matrix.elements,[,width,depth]=fieldTypes[o.k]
+    const head=Math.min(h,1.8)/o.s
+    // Normal walking clearance (35 cm) already accommodates slight tilts.
+    // Keep familiar paths stable when the whole lean fits inside that margin.
+    if(Math.max(Math.abs(e[4]),Math.abs(e[6]))*head<.25)return shape
+    const a=(Math.abs(e[0])*width+Math.abs(e[8])*depth)/2
+    const b=(Math.abs(e[2])*width+Math.abs(e[10])*depth)/2
+    shape.left=o.x-a+Math.min(0,e[4]*head)
+    shape.right=o.x+a+Math.max(0,e[4]*head)
+    shape.top=o.z-b+Math.min(0,e[6]*head)
+    shape.bottom=o.z+b+Math.max(0,e[6]*head)
+  }
+  return shape
 }
 // Slab intersection. Return the segment fraction of first contact, or 2 for clear.
 function hitBox(a,dx,dz,b,pad) {
@@ -303,12 +328,13 @@ export class World {
     this.terrain=map.terrain??alpine
     this.bound=this.terrain.bound
     this.height=this.terrain.height
+    this.meshGround=meshGround(this.terrain)
     this.sight=this.terrain.sight
     // Shells and furniture replace the outer footprint, so a room and its
     // doors are the same navigable space for the player and for A*.
     this.solids=[]
     for(const o of map.items)if(isSolid(o.k)){
-      if(!o.plan)this.solids.push(makeShape(o,this.height))
+      if(!o.plan)this.solids.push(makeShape(o,this.height,map.version===1?placement(o,this.meshGround):null))
       else for(const part of o.plan.solids){
         const {x,z,w,d,h}=part
         this.solids.push({k:o.k,x,z,w,d,h,y:this.height(x,z),left:x-w/2,right:x+w/2,top:z-d/2,bottom:z+d/2,_test:0})
@@ -419,7 +445,7 @@ export class World {
       if(Math.abs(along)>(across?s.d:s.w)*.5)continue
       const end=point(a,yaw,center+(half+.68)/Math.abs(dir))
       if(this.blocked(end.x,end.z,.4))continue
-      const climb=s.y+s.h-Math.min(this.height(a.x,a.z),this.height(end.x,end.z))
+      const climb=crossingHeight(this,s,along)+s.h-Math.min(this.height(a.x,a.z),this.height(end.x,end.z))
       if(climb>1.85)continue
       const dx=end.x-a.x||1e-8,dz=end.z-a.z||1e-8
       if(this.solids.some(other=>other!==s&&hitBox(a,dx,dz,other,.35)<=1))continue

@@ -1,6 +1,8 @@
 import {$,$$,btn,download,esc,head,ico,iconBtn,key,read,toast,write} from './ui.js'
 import {actors,clamp,dist,emptyMap,fieldTypes,item,MAX_GUARDS,MAX_ITEMS,PAINT_SIDE,pos,round,singles,size,types} from './world.js'
 import {Chart,FOE,GOLD} from './cartography.js'
+import {isFoundation} from './foundations.js'
+import {meshGround,placement,footprintRange,hasSkirt} from './grounding.js'
 import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from './editor-state.js'
 
 const categories=[
@@ -86,6 +88,34 @@ const brush=k=>!!features[k]||k==='fir'||k==='bush'
 const direction=['North','East','South','West']
 const pixel=n=>(n+80)*6
 const format=n=>Number(n.toFixed(1))
+// Inspect the original ground when previewing a grade, including while
+// dragging away from an existing pad. A steep site is advice, not a veto.
+function groundInfo(el,k,o,terrain){
+  const pad=isFoundation(k),skirt=hasSkirt(k),vehicle=k==='truck'||k==='armor'
+  let text=pad?'Levels ground at doors':skirt?'Level foundation':vehicle?'Wheels follow terrain':
+    ['wall','fence','adobe'].includes(k)?'Follows ground along span':
+    ['crate','desk','barrier'].includes(k)?'Base follows slope':'Anchored to ground'
+  let steep=false
+  if(o){
+    const ground=meshGround(pad&&terrain.base||terrain)
+    if(pad||skirt){
+      const {min,max}=footprintRange(o,ground)
+      steep=max-min>3*o.s
+      if(skirt)text=`Foundation · ${format(max-min)} m drop`
+      else if(steep)text='Check door approaches'
+    }else if(vehicle||['crate','desk','barrier'].includes(k)){
+      steep=placement(o,ground).steep
+      if(steep)text=vehicle?'Check wheels':'Check base'
+    }else if(['wall','fence','adobe'].includes(k)){
+      const {min,max}=footprintRange(o,ground)
+      steep=max-min>3*o.s
+      if(steep)text='Check span'
+    }
+  }
+  if(steep)text='Steep site · '+text
+  if(el.textContent!==text)el.textContent=text
+  el.classList.toggle('steep',steep)
+}
 const statusIcon=(valid)=>ico(valid?'check':'alert',19)
 function palette(studio){
   return `<aside class="ed-palette" aria-label="Map tools">
@@ -215,7 +245,8 @@ export class Editor{
     // Moving a guard or a marker only touches the overlay. Keep the expensive
     // forest layer, and skip pathfinding when only a name or trail changed.
     const terrain=JSON.stringify([this.map.terrainPaint,this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
-    const objects=JSON.stringify(this.map.items)
+    // Repainting can tilt a vehicle far enough to change a walking route.
+    const objects=JSON.stringify([this.map.terrainPaint,this.map.items])
     this.chart.map=this.map
     if(rebuild&&terrain!==this.lastTerrain)this.chart.rebuild()
     if(!this.status||objects!==this.lastObjects)this.status=mapStatus(this.map)
@@ -292,6 +323,7 @@ export class Editor{
     fieldName('props').innerHTML=`<div class="cap">${titleTag}</div>
       <h2 class="row">${glyph(k,24)}${title}</h2>
       ${coord?`<div class="mono">${coord}</div>`:''}
+      ${details?'<div id="ed-ground"></div>':''}
       <p class="${selected&&prompt?'ed-detail':''}">${note}</p>${prompt?`<b class="orange">${prompt}</b>`:''}
       ${props?`<div class="ed-controls">${props}</div>`:''}`
     for(const el of $$('.ed-tool'))pressed(el,el.dataset.kind===this.tool)
@@ -358,6 +390,8 @@ export class Editor{
     const preview=p&&!features[k]&&k!=='select'&&k!=='erase'?item(k,p.x,p.z,this.rotation,this.scale):null
     const ghost=preview||dragging&&o?.k&&!sel.end&&o
     const cursor=dragging?this.drag.to:p&&(preview||features[k]||this.app.pad)?p:null
+    const info=fieldName('ground')
+    if(info)groundInfo(info,this.kind,dragging?{...o,...cursor}:preview||o,this.chart.terrain)
     const q=dragging?cursor:p,readout=fieldName('pos')
     const text=q?`${gridName(q)}   ${format(q.x)} / ${format(q.z)} m   ↑ ${format(this.chart.terrain.height(q.x,q.z))} m`:'160 × 160 m'
     if(readout.textContent!==text)readout.textContent=text

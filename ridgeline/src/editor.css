@@ -71,6 +71,8 @@
 #ed-props h2{font:600 clamp(1.55rem,2vw,1.96rem)/1.08 var(--cond)}
 #ed-props p,.ed-storage p,.ed-dialog p{line-height:1.36;color:#d1dad5}
 #ed-props>.mono{color:#b5c6bd}
+#ed-ground{font:600 1rem/1.2 var(--cond);color:var(--sea)}
+#ed-ground.steep{color:var(--warm)}
 .ed-controls{display:flex;flex-direction:column;gap:9px;margin-top:4px}
 .ed-prop-row{display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap}
 .ed-prop-row .mono{text-align:center;color:var(--ink)}
