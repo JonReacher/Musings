@@ -40,6 +40,6 @@ export const fieldCover={
   tropical:[20400,1.28],coast:[5500,.81]
 }
 export function surfaceFor(map){
-  const t=map?.version===4?map.theater:null
+  const t=map?.version>=4?map.theater:null
   return t&&(t.region!=='classic'||t.roads!=='trail'||map.items.some(o=>o.k==='redoubt'||o.k==='crater'))?t:null
 }

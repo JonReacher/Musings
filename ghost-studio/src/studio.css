@@ -538,3 +538,111 @@
   .ed-perf .btn.slim{padding-inline:.4rem}
   .ed-perf .btn .icon{display:none}
 }
+
+/* Operations keeps the same map, camera, snap control and screen space.
+   On desktop only the long lists and field forms need to scroll. */
+.ed-operations{margin-top:-5px}
+.ed-operations span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-operating .ed-palette>:not(.ed-op-settings),.ed-operating .ed-inspector>:not(.ed-op-review),
+.ed-operating #ed-props,.ed-operating .ed-performance,.ed-operating .ed-warn{display:none}
+.ed-operating .ed-palette,.ed-operating .ed-inspector{display:flex;padding:var(--ed-pad);overflow:hidden}
+.ed-operating :is(.ed-op-settings,.ed-op-review){--slot:36px;--space:10px;flex:1;min-height:0;min-width:0}
+.ed-op-settings,.ed-op-review,#ed-op-config,#ed-op-nav,#ed-op-detail,.ed-op-area,.ed-op-footer,.ed-op-recipes{
+  display:flex;flex-direction:column;gap:var(--space)
+}
+#ed-op-nav,.ed-op-list,.ed-op-recipes,#ed-op-detail{flex:1;min-height:0;min-width:0}
+#ed-op-detail,.ed-op-recipes,.ed-op-list{overflow:auto;scroll-padding:5px;scrollbar-width:thin}
+#ed-op-detail>*,#ed-op-config,.ed-op-footer,.ed-op-tabs,.ed-op-recipes>*{flex:none}
+.ed-operating .field{min-width:0;gap:4px;font-size:.76rem;line-height:1.15;letter-spacing:.035em;overflow-wrap:anywhere}
+.ed-operating .field :is(input,select){min-width:0;min-height:var(--slot);padding:4px 7px;font-size:1rem}
+.ed-operating .field select{padding-right:23px;background-position:calc(100% - 6px) center;background-size:13px}
+.ed-operating .field input[aria-invalid=true]{border-color:var(--red)}
+.ed-operating :is(h2,h3){display:flex;align-items:center;gap:8px;line-height:1.12}
+.ed-operating h2{font-size:1.55rem}
+.ed-operating h2 .icon,.ed-op-recipes .icon{color:var(--sea)}
+.ed-operating h3{font-size:1.13rem}
+.ed-operating p,#ed-op-status,#ed-op-rollout{font-size:.95rem;line-height:1.3;overflow-wrap:anywhere}
+.ed-operating :is(.ed-op-review,.ed-op-settings) .btn.slim{min-height:var(--slot);padding:4px 9px;gap:6px;letter-spacing:.025em}
+.ed-operating .iconBtn{width:var(--slot);height:var(--slot)}
+.ed-operating .iconBtn svg{width:18px;height:18px}
+.ed-op-heading,.ed-op-picker,.ed-op-duration,.ed-op-chapter,.ed-op-check{display:flex;align-items:center;gap:6px}
+.ed-op-heading h2,.ed-op-chapter h3,.ed-op-picker .field,.ed-op-duration .field{flex:1}
+.ed-op-heading .iconBtn{border-color:transparent;background:transparent}
+.ed-op-heading .iconBtn:hover{background:#394c46}
+.ed-operating :is(input,select,button):focus-visible{outline-offset:-2px;outline:2px solid var(--warm)}
+.ed-op-heading [data-do*=remove]:hover{color:var(--red)}
+.ed-op-picker,.ed-op-duration{align-items:flex-end}
+.ed-op-check{min-height:var(--slot);font-size:.97rem;cursor:pointer}
+.ed-op-check input{width:1.05rem;height:1.05rem;margin:0;cursor:pointer}
+.ed-op-pair,.ed-op-coords,.ed-op-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ed-op-coords{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ed-op-coords input[type=number],#ed-op-seed{appearance:textfield}
+.ed-op-coords input::-webkit-inner-spin-button,#ed-op-seed::-webkit-inner-spin-button{appearance:none;margin:0}
+.ed-op-modes button{flex:1;height:var(--slot);padding:0 4px}
+.ed-op-tabs button{
+  display:flex;align-items:center;justify-content:center;gap:5px;min-height:var(--slot);padding:3px;
+  border:1px solid var(--line2);font:600 1.05rem var(--cond);background:#192727
+}
+.ed-op-tabs button:hover{background:#354841}
+.ed-op-tabs button[aria-pressed=true],.ed-op-area [aria-pressed=true]{color:var(--warm);border-color:#f2b15ab5;background:#ffae541c}
+.ed-op-tree{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.ed-op-tree button:not(.btn),.ed-op-recipes button{
+  display:flex;align-items:center;text-align:left;gap:9px;padding:7px 8px;min-height:var(--slot);min-width:0;
+  border:1px solid var(--line);background-color:#9ecbb809;font:600 1.08rem/1.12 var(--cond)
+}
+.ed-op-tree button:not(.btn):hover,.ed-op-recipes button:hover{background:#334c44}
+.ed-op-tree button[aria-pressed=true]:not(.btn){color:var(--sea);border-color:#79e8bfa1;background:#b5d7c91c}
+.ed-op-tree button[aria-expanded=true] svg{transform:rotate(180deg)}
+.ed-op-tree button.ed-op-task{margin-left:15px;border-left:2px solid var(--line2)}
+.ed-op-tree b{width:1.4em;text-align:center;font:500 .93rem var(--mono);color:var(--warm)}
+.ed-op-enemies b{color:var(--red)}
+.ed-op-tree button span:first-of-type,.ed-op-recipes button span{min-width:0;flex:1;overflow-wrap:anywhere}
+.ed-op-tree small,.ed-op-recipes small{display:block;font:400 .89rem/1.14 var(--body);color:var(--muted);margin-top:3px}
+.ed-op-tree .mono{font-size:.78rem;color:var(--muted)}
+.ed-op-tree button.ed-op-inline{margin-left:15px}
+.ed-op-note,.ed-op-area,.ed-op-footer{border-top:1px solid var(--line);padding-top:var(--space)}
+.ed-op-note{display:grid;gap:var(--space);margin-top:var(--space)}
+.ed-op-recipes{gap:6px}
+.ed-op-recipes button{align-items:flex-start;padding-block:10px}
+.ed-op-recipes button svg{margin-top:2px}
+.ed-op-chapter{gap:6px}
+.ed-op-list .ed-op-chapter{margin:var(--space) 0 6px}
+.ed-op-list .ed-op-chapter:first-child{margin-top:0}
+.ed-operating .ed-op-chapter button.btn.slim{min-height:30px;padding:2px 7px;font-size:.95rem}
+.ed-op-footer{gap:8px}
+#ed-op-status span,#ed-op-rollout span{display:block}
+#ed-op-status span{color:var(--muted)}
+#ed-op-status .ed-io,#ed-op-status .btn{margin-top:5px}
+#ed-op-rollout{padding:7px 9px;color:#cfdfd9;background:#21332e;border-left:2px solid var(--sea)}
+#ed-op-rollout span:first-child{font-weight:600;color:var(--sea)}
+#ed-op-guide{font:500 1rem var(--cond);letter-spacing:.01em;color:#c1e6d8;overflow:hidden;text-overflow:ellipsis}
+.ed-operating :is(#ed-overlay,#ed-map)[data-mode=op-place]{cursor:crosshair}
+@media(max-height:790px){
+  .ed-operating :is(.ed-op-settings,.ed-op-review){--slot:33px;--space:8px}
+  #ed-op-detail{--space:6px}
+  .ed-op-tree button:not(.btn){padding-block:5px}
+  .ed-operating p,#ed-op-status,#ed-op-rollout{font-size:.9rem;line-height:1.24}
+}
+@media(max-width:1120px),(max-height:690px){
+  .ed-operating :is(.ed-op-settings,.ed-op-review){--slot:31px;--space:6px}
+  .ed-operating .field{gap:2px;font-size:.7rem}
+  .ed-operating :is(.ed-op-review,.ed-op-settings) .btn.slim{padding-inline:6px;font-size:.95rem}
+  .ed-operating h2{font-size:1.35rem}
+  .ed-op-tree button:not(.btn),.ed-op-recipes button{padding-inline:5px;gap:5px}
+  .ed-op-tabs button{font-size:.98rem}
+  .ed-op-check{font-size:.9rem;gap:4px}
+  .ed-op-tree small,.ed-op-recipes small{font-size:.82rem}
+  #ed-op-rollout{padding:5px 7px}
+}
+@media(max-width:896px),(max-height:574px){
+  .ed-operating .ed-palette{max-height:calc(var(--ed-map-size) + 78px);min-height:460px}
+  .ed-operating .ed-inspector{width:100%;overflow:visible}
+  #ed-op-detail{flex:none;overflow:visible}
+}
+@media(max-width:700px){
+  .ed-operating .ed-palette{max-height:650px;height:74dvh}
+  .ed-operating .ed-inspector{min-height:max-content}
+}
+@container(max-width:360px){
+  #ed-op-guide{font-size:.9rem}
+}

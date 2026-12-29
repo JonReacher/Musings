@@ -97,7 +97,7 @@ export function performanceReview(map,focus={x:0,z:0},assets){
   const night=map.version>=3&&map.environment.time==='night'
   const fixtures=night&&map.environment.fixtures
   const active=firesEnabled(map,night)
-  const theater=map.version===4?map.theater:null,types=new Map()
+  const theater=map.version>=4?map.theater:null,types=new Map()
   let copies=0
   for(let index=0;index<map.items.length;index++){
     const {k,x,z,r,s}=map.items[index]

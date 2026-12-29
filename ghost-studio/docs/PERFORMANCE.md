@@ -21,7 +21,7 @@ Separate Chromium CPU profiles and instrumentation in the single-threaded softwa
 
 ## Results
 
-All arrows run from Milestone 5 to Milestone 6. Chromium 156.0.8078.79 on Linux x64, Intel Xeon Platinum 8573C with a quota of four CPU cores. The two QA builds came from `ce92591` and `c910581`. Each result below uses identical scenarios, inputs, timing rules and quality. Each worker figure is the median of the corresponding statistic in five runs per build. The first reference preceded all changes. Four more pairs alternated the build order on the same host.
+The arrows in this section run from Milestone 5 to Milestone 6. Chromium 156.0.8078.79 on Linux x64, Intel Xeon Platinum 8573C with a quota of four CPU cores. The two QA builds came from `ce92591` and `c910581`. Each result below uses identical scenarios, inputs, timing rules and quality. Each worker figure is the median of the corresponding statistic in five runs per build. The first reference preceded all changes. Four more pairs alternated the build order on the same host.
 
 | Route | Average FPS | 1% low FPS | Mean ms | p95 ms | p99 ms | Slowest step ms |
 | --- |  ---: | ---: | ---: | ---: | ---: | ---: |
@@ -176,3 +176,44 @@ For a separate set of lossless images add `--pictures 12,84,156,228,300` to both
 - [KTX-Software](https://github.com/KhronosGroup/KTX-Software) ([generally Apache 2.0 with third-party exceptions](https://github.com/KhronosGroup/KTX-Software/blob/main/LICENSE.md)) and [Basis Universal](https://github.com/BinomialLLC/basis_universal) ([Apache 2.0](https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE)) would require new compressed inputs and decoding for the CPU renderer. Existing photographs, shared atlases and mip chains remain in place.
 - [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) ([MIT](https://github.com/gkjohnson/three-mesh-bvh/blob/master/LICENSE)) can accelerate general triangle queries. Here the first long query was building the world. Existing spatial cells, exact boxes, triangle groups and the new coarse bounds cover the measured cases. Ordinary movement and perception were inexpensive between spikes. AI cadence, physics and population remain unchanged.
 - [Spector.js](https://github.com/BabylonJS/Spector.js) ([MIT](https://github.com/BabylonJS/Spector.js/blob/master/LICENSE.txt)) would help investigate a specific GPU command stream. Browser CPU profiles, GC traces, renderer counters, driver information and disjoint timer queries provided the needed evidence here. A hardware device check is still useful. No new dependencies, WebGPU requirement, shader variant, background server or streaming boundary were introduced.
+
+## Milestone 7 regression check
+
+The comparison uses the Milestone 6 merge `d21b238` and the operations implementation `c552189`. A fresh cloud session changed the host conditions, including absolute frame times. Compare only columns in the same table. Both QA versions ran in Chromium 156 with High · Fast software, 960 × 540 pixels, 40 warm-up and 300 measured frames. The four original inputs and maps stayed unchanged. Each worker run exposed four logical processors. The single-thread check used the same output settings with the scenery worker off.
+
+Each arrow shows average FPS from Milestone 6 to 7. For full runs each side is the median of three complete runs with alternating build order. The second and third comparisons kept both browsers open and alternated the first build every 12 frames. In the third column both ran on the same logical CPU in turn.
+
+| Route | Full runs, worker | Interleaved, worker | Interleaved, one CPU |
+| --- | ---: | ---: | ---: |
+| Timber Line | 23.41 → 16.06 | 25.14 → 20.87 | 30.18 → 29.98 |
+| Belfry by day | 20.97 → 18.54 | 21.27 → 21.04 | 36.44 → 35.69 |
+| Belfry at night | 12.80 → 9.88 | 13.04 → 12.24 | 20.17 → 20.40 |
+| Crossfire | 20.84 → 19.57 | 22.18 → 16.37 | 27.61 → 29.91 |
+
+Across 12,000 timed frames, all 500 paired checks of full-frame checksums, actors, camera and mission state matched. Worker rates were lower in all four medians. They also varied widely on a shared host. For example, the same new nighttime build ran at 9.5–15.2 FPS and the unchanged forest baseline at 15.4–24.9 FPS. The single-CPU comparison ranged from 2.1% slower to 8.3% faster. Mean simulation times with one CPU stayed below 0.85 ms. A repeat on target hardware is warranted before attributing a worker throughput change to the update.
+
+### Recheck on the release build
+
+A second test compared `d21b238` with `13888d2` after the route validation fix. Both clients used the same pair of logical CPUs. One client ran 12 frames at a time. Each block reversed the order. Each scene ran twice with a fresh browser for each build, reversing which build went first on the second run. The table shows the midpoint for each statistic. CPU time covers all Chromium processes during the timed blocks, including the worker.
+
+| Route | FPS | 1% low FPS | p95 ms | CPU ms per frame | Simulation ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Timber Line | 26.50 → 27.48 | 11.26 → 10.85 | 53.97 → 55.06 | 54.83 → 54.08 | 0.256 → 0.293 |
+| Belfry by day | 28.16 → 27.95 | 10.43 → 7.84 | 53.39 → 50.44 | 52.42 → 52.98 | 0.319 → 0.349 |
+| Belfry at night | 14.62 → 14.61 | 6.47 → 5.96 | 96.09 → 96.36 | 97.20 → 97.73 | 0.427 → 0.411 |
+| Crossfire | 21.45 → 21.61 | 6.06 → 5.06 | 79.71 → 71.97 | 66.08 → 67.37 | 1.124 → 1.194 |
+
+All 200 image and state comparisons matched over 4,800 additional frames. Average rates were within 4% of the previous build and total CPU times within 2%. The slowest 1% of frames still ran more slowly on all four routes. Here that statistic uses only three frames per trial. Linux reported 48–56% steal time on one logical CPU and 7–14% on the other.
+
+Two further nighttime attempts reverted to local rendering and were excluded from the worker table. In one, the older build lost its worker after a 350 ms frame and used it for 39% of the run. The newer build used it for 99.7%. All 25 sampled images and states in that pair matched. Use the worker counters and check the slow frames when repeating these tests.
+
+### Two deployments on Iron Junction
+
+From `ridgeline/`, run `node tests/profile-battlefields.mjs --backend worker --scenes ledger,blackout --out reports/operations`. Both routes use Paper Trail on the same 834-record map. The player moves 32 m, starts the desk search, scans the street and heads towards the warehouse. Both reached stage two and 80 m visibility by frame 240. The worker contributed on 299 of 300 frames in each run.
+
+| Deployment | Slots including reserves | FPS | 1% low FPS | Mean frame ms | Mean simulation ms | p95 ms | First draw s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Day, solo, seed 42 | 9 | 20.12 | 7.77 | 49.69 | 0.38 | 85.89 | 4.87 |
+| Night, two squads, seed 0 | 16 | 9.77 | 5.46 | 102.41 | 0.67 | 137.61 | 8.01 |
+
+These are single runs of different workloads. The second includes a simulated partner, 173 fixtures and 19 fires. It averaged 392 projected particles and 336,444 submitted triangles. Rendering took 98.96 ms on average. A busy burning junction can still run slowly on a CPU. The timing test excludes network transport. The native WebRTC check covers actual control and state exchange separately.

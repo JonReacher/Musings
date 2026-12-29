@@ -301,7 +301,7 @@ export class Editor{
     // forest layer, and skip pathfinding when only a name or trail changed.
     const terrain=JSON.stringify([this.map.collectIntel,this.map.theater,this.map.landform,this.map.terrainPaint,this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
     // Repainting can tilt a vehicle far enough to change a walking route.
-    const objects=JSON.stringify([this.map.collectIntel,this.map.landform,this.map.terrainPaint,this.map.items])
+    const objects=JSON.stringify([this.map.collectIntel,this.map.landform,this.map.terrainPaint,this.map.items,this.map.operations,this.map.deployment])
     this.chart.map=this.map
     if(rebuild&&terrain!==this.lastTerrain){
       const previousBound=this.chart.bound

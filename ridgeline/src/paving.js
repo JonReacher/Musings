@@ -122,7 +122,7 @@ export function pavingTile(kind,high=false){
 // and the other shaders. A firing step exposes soil. A shell crater also
 // chars the depression. Wreckage and rock fragments are separate meshes.
 export function disturbedSoil(map,span,width=1024){
-  if(map.version!==4)return
+  if(!(map.version>=4))return
   const step=span/width,base=(step-span)/2
   let soil
   function mark(x,z,radius,crater){

@@ -1,4 +1,4 @@
-// Replay the four battlefield routes with the normal browser clock and adaptive
+// Replay battlefield routes with the normal browser clock and adaptive
 // resolution. Unlike profile-battlefields, the number of rendered frames varies.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -6,7 +6,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
 import {chromium} from 'playwright'
-import {battlefield,cases,command} from './battlefield-scenarios.mjs'
+import {battlefield,cases,command,operations} from './battlefield-scenarios.mjs'
 
 const {values:opt}=parseArgs({options:{
   scenes:{type:'string',default:cases.join(',')},
@@ -15,7 +15,8 @@ const {values:opt}=parseArgs({options:{
 }})
 const repeat=Number(opt.repeat),scenes=opt.scenes.split(',')
 if(!Number.isSafeInteger(repeat)||repeat<1)throw Error('Use a positive number of pairs')
-if(!scenes.every(k=>cases.includes(k))||new Set(scenes).size!==scenes.length)throw Error('Choose from '+cases.join(', '))
+const choices=[...cases,...operations]
+if(!scenes.every(k=>choices.includes(k))||new Set(scenes).size!==scenes.length)throw Error('Choose from '+choices.join(', '))
 const html=readFileSync(new URL('fixture.html',import.meta.url),'utf8')
 const fixture=createHash('sha256').update(html).digest('hex')
 const url='https://field.test/'
@@ -83,6 +84,7 @@ async function sample(browser,scene,tier){
     sim.step=function(dt){
       sim.inputs[0]={...inputs[index][0]}
       if(scene.coop)sim.inputs[1]={...inputs[index][1]}
+      if(inputs[index][0].interact)sim.interact(0)
       step.call(sim,dt)
       index++
     }
@@ -113,10 +115,16 @@ async function sample(browser,scene,tier){
       requestAnimationFrame(()=>g.loop(performance.now()))
     })
     return {frames,final:{time:sim.time,status:sim.status,stats:{...sim.stats},rounds:sim.rounds.length,
+      ...(sim.operation?{operation:{seed:sim.operation.seed,stage:sim.operation.stage+1,visibility:sim.operation.visibility,
+        bonus:sim.operation.bonus,arrivals:sim.guards.map(u=>!u.waiting)}}:{}),
       actors:sim.units.map(u=>[u.x,u.z,u.yaw,u.hp,u.alert,u.mode,u.ammo,u.dead])}}
   },{scene,inputs,tier,warmup})
   assert.deepEqual(errors,[])
   assert.equal(record.frames.at(-1).step,steps)
+  if(operations.includes(scene.id)){
+    assert.equal(record.final.operation.seed,scene.map.deployment.seed)
+    assert.equal(record.final.operation.stage,2,'Missed the search or the stage change')
+  }
   return record
 }
 const round=x=>Number(x.toFixed(3))

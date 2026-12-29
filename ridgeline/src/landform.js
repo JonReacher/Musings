@@ -17,7 +17,7 @@ export const wallSmoothingLevels=Object.keys(profiles)
 export const minGrade=-5000,maxGrade=7000 // centimetres
 // Version 3 can use either the original 160 m terrain or a v2 recipe.
 // A v1 author's field with this name never requests generated terrain.
-export const hasLandform=map=>map?.version===2||(map?.version===3||map?.version===4)&&Object.hasOwn(map,'landform')
+export const hasLandform=map=>map?.version===2||(map?.version===3||map?.version===4||map?.version===5)&&Object.hasOwn(map,'landform')
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 
 export function cleanLandform(raw){

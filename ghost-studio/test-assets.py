@@ -96,6 +96,28 @@ def exercise(browser):
     assert find('[data-opt=quality]').input_value() == preset
     tab.goto(studio)
     assert select.input_value() == 'high' and saved() == edited
+    # The resolved operation has its own layout, lighting and camera.
+    # Re-enter the same preview on both tiers without applying any edits.
+    click('ed-open')
+    find('#ed-find-map').fill('Iron Junction')
+    find('[data-do=ed-template]:visible').click()
+    junction = saved()
+    assert junction['version'] == 5 and junction['deployment'] == {'index': 1, 'seed': 42}
+    click('ed-3d')
+    tab.wait_for_selector('.ed-perspective[data-ready=true]')
+    frames, orders = [], []
+    for tier in ['high', 'basic', 'high']:
+        select.select_option(tier)
+        click('ed-operations')
+        click('ed-op-preview')
+        find('#ed-op-rollout').wait_for()
+        paint()
+        orders.append(find('#ed-op-rollout').inner_text())
+        frames.append(scene.evaluate('c=>c.toDataURL()'))
+        click('ed-op-cancel')
+        assert saved() == junction
+    assert frames[0] == frames[2] != frames[1]
+    assert orders[0] == orders[1] == orders[2] and 'Day' in orders[0]
     tab.goto(game+'?assets=basic')
     click('settings')
     assert assets.input_value() == 'basic'
@@ -111,4 +133,4 @@ if __name__ == '__main__':
                                     args=['--disable-dev-shm-usage'])
         exercise(browser)
         browser.close()
-    print('64 previews, 3D view, history, shared settings and temporary comparisons pass')
+    print('64 previews, 3D view, history, operation replay, shared settings and temporary comparisons pass')

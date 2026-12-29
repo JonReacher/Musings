@@ -28,6 +28,8 @@ export class Controls{
     document.addEventListener('pointerlockchange',()=>{
       const was=this.locked
       this.locked=document.pointerLockElement===$('#app')
+      // Tab or Escape can open a menu before a delayed capture resolves.
+      if(this.locked&&app.screen!=='game'){this.unlock();return}
       if(!this.locked&&was&&app.screen==='game'&&!this.releaseExpected&&!app.pad){
         app.pause()
       }

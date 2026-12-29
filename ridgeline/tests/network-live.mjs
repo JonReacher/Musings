@@ -4,6 +4,7 @@
  *
  *   npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0 ws@8 https-proxy-agent@9
  *   node tests/network-live.mjs --direct
+ *   node tests/network-live.mjs --direct --play   (also walk all five Iron Junction operations)
  *   node tests/network-live.mjs --broker
  *
  * --direct exchanges the in-game offer and answer with local ICE only.
@@ -21,6 +22,8 @@ import {EXFIL,Mission,neutral,movePlayer} from '../src/sim.js'
 import {bearing,checkMission,defaultMap,emptyMap,dist,at,item,pos} from '../src/world.js'
 import {editableMap,editorJSON,MapEdits,move} from '../src/editor-state.js'
 import {siestaMap} from '../src/siesta.js'
+import {issuedSquad} from '../src/operation-plan.js'
+import {cooperativeMap} from './network-operation.mjs'
 
 const mode=process.argv[2]
 if(!['--direct','--broker'].includes(mode)){
@@ -54,7 +57,7 @@ if(mode==='--broker'){
 const clients=[]
 function client(name,map=defaultMap()){
   const game={screen:'online',settings:{callsign:name},library:[map],choice:0,input:{heading(){}},
-    start(map,side,coop,difficulty,squads,night){this.sim=new Mission(checkMission(map),{coop,difficulty,squads,night});this.screen='game';this.side=side},
+    start(map,side,coop,difficulty,squads,night,selection){this.sim=new Mission(checkMission(map),{coop,difficulty,squads,night,selection});this.screen='game';this.side=side},
     show(screen){this.screen=screen},
     leave(){this.net.destroy();this.screen='menu';this.sim=null}}
   game.net=new Online(game)
@@ -66,7 +69,7 @@ async function until(predicate,delay=50){
   const errors=clients.map(c=>c.lastError).filter(Boolean).join(' ')
   assert(predicate(),errors||'Timed out waiting for peer state')
 }
-async function deploy(h,g,edit=false){
+async function deploy(h,g,edit=false,selection){
   await until(()=>h.pending)
   assert.equal(h.ticket,g.ticket)
   assert.equal(h.opponent,g.localName)
@@ -74,7 +77,7 @@ async function deploy(h,g,edit=false){
   h.accept()
   await until(()=>g.stage==='lobby')
   assert.deepEqual(g.map,checkMission(h.map))
-  if(h.direct){
+  if(h.direct&&!h.suspended){
     // Exercise both peers' full equipment selections over the native
     // channel. Keep the issued roles for the synchronization exercise.
     await until(()=>h.squads[1])
@@ -112,6 +115,17 @@ async function deploy(h,g,edit=false){
     await until(()=>!g.ready&&g.squads[0][3]==='grenadier'&&g.partnerSlot===-1&&h.partnerSlot===-1)
     console.log('Both lobby selections, simultaneous unrestricted edits and Ready invalidation passed.')
   }
+  if(selection){
+    assert.deepEqual(g.selection,h.map.deployment)
+    g.setReady()
+    await until(()=>h.ready)
+    assert(h.setOperation(selection))
+    assert(!h.ready)
+    await until(()=>g.revision===h.revision&&h.edits[1]>0)
+    assert(!g.ready)
+    assert.deepEqual(g.selection,selection)
+    assert.deepEqual(g.preview.operation,h.preview.operation)
+  }
   g.setReady()
   await until(()=>h.ready)
   h.start()
@@ -119,7 +133,7 @@ async function deploy(h,g,edit=false){
   assert.equal(h.app.side,0);assert.equal(g.app.side,1)
   for(const n of [h,g]){
     const seats=n.app.sim.rosters.map(team=>team.map(u=>seat(KITS[u.kit],u.primary,u.sidearm)))
-    assert.deepEqual(seats,h.squads)
+    assert.deepEqual(seats,h.squads.map((personal,side)=>issuedSquad(n.app.sim.operation,personal,side)))
   }
   if(h.direct)console.log('Both customized primaries and sidearms survived direct deployment.')
 }
@@ -138,8 +152,10 @@ async function direct(){
   await belfry(false)
   await belfry(true)
   await timberLine()
+  await splitOperation()
+  await ironJunction()
 }
-async function connectDirect(map,night){
+async function connectDirect(map,night,selection){
   const h=client('Birch',map),g=client('Ash')
   for(const [n,role] of [[h,'host'],[g,'guest']]){
     Object.assign(n,{role,stage:'exchange',direct:true,localName:n.app.settings.callsign,ticket:'0218',
@@ -150,7 +166,7 @@ async function connectDirect(map,night){
   if(night!==undefined)h.night=night
   await g.acceptExchange(h.invite)
   await h.acceptExchange(g.invite)
-  await deploy(h,g)
+  await deploy(h,g,false,selection)
   return [h,g]
 }
 async function walkTogether(h,g,crouch=false){
@@ -159,7 +175,7 @@ async function walkTogether(h,g,crouch=false){
   // the actual channel before advancing a host tick, even at accelerated speed.
   a.order(0,0,'hold')
   g.command('order',[0,'hold'])
-  await until(()=>a.teams[1].every(o=>o.mode==='hold'))
+  await until(()=>a.teams[1].every((o,i)=>a.squads[1][2*i].waiting||o.mode==='hold'))
   async function tick(alpha=neutral(),bravo=neutral()){
     assert.equal(a.status,'live')
     g.step(dt,{...bravo,crouch})
@@ -178,6 +194,210 @@ async function walkTogether(h,g,crouch=false){
     assert.fail('The two commanders could not reach '+JSON.stringify(aims))
   }
   return {walk,tick}
+}
+async function splitOperation(){
+  const selection={index:1,seed:195},map=cooperativeMap()
+  const [h,g]=await connectDirect(map,undefined,selection)
+  const a=h.app.sim,b=g.app.sim
+  const [search,disable]=a.operation.stages[0].goals
+  for(const sim of [a,b]){
+    assert(sim.night&&sim.operation.seed===selection.seed)
+    assert(sim.guards[0].waiting&&sim.squads[1][2].waiting)
+  }
+  assert.deepEqual(a.map.operation,b.map.operation)
+  const first=await walkTogether(h,g)
+  for(let i=0;i<32;i++)await first.tick()
+  await first.walk(search,disable)
+  h.sendState()
+  await until(()=>b.nextInteraction(1)?.action==='operation')
+  g.command('interact',[])
+  a.interact(0)
+  await until(()=>disable.side===1)
+  for(let i=0;i<30;i++)await first.tick()
+  h.sendState()
+  await until(()=>b.operation.stages[0].goals[1].elapsed===1)
+  assert.deepEqual(b.operation.stages[0].goals.map(g=>[g.side,g.elapsed]),[[0,1],[1,1],[-1,1]])
+  for(let i=0;i<30;i++)await first.tick()
+  h.sendState()
+  await until(()=>b.operation.stage===1)
+  for(const sim of [a,b]){
+    assert.equal(sim.operation.bonus,1)
+    assert.equal(sim.operation.visibility,72)
+    assert.equal(sim.vehicles[0].integrity,0)
+    assert(sim.guards[0].hp>0&&!sim.guards[0].waiting)
+    assert(sim.friendlies.every(u=>!u.waiting&&u.hp>0))
+  }
+  const relief=b.squads[1][2].id
+  g.command('switch',[relief])
+  await until(()=>a.players[1].id===relief)
+  h.sendState()
+  await until(()=>b.players[1].id===relief)
+  const elapsed=a.time
+  g.destroy()
+  await until(()=>h.suspended)
+  assert(!h.setOperation(map.deployment))
+  await h.reinvite()
+  assert(h.invite&&h.stage==='exchange')
+  h.back()
+  assert(h.suspended&&!h.invite&&!h.pc&&h.app.sim===a)
+  async function answer(name,ticket){
+    await h.reinvite()
+    const guest=client(name)
+    Object.assign(guest,{role:'guest',stage:'exchange',direct:true,localName:name,ticket})
+    await guest.createDirect(false,{iceServers:[]},guest.generation)
+    await guest.acceptExchange(h.invite)
+    await h.acceptExchange(guest.invite)
+    await until(()=>h.pending)
+    return guest
+  }
+  const declined=await answer('Elm','0987')
+  h.reject()
+  await until(()=>!h.pc&&h.suspended&&declined.lastError)
+  assert.match(declined.lastError,/declined/)
+  assert.equal(h.app.sim,a)
+  const fresh=await answer('Cedar','0567')
+  await deploy(h,fresh)
+  const restored=fresh.app.sim
+  assert.equal(h.app.sim,a)
+  assert.equal(a.time,elapsed)
+  assert.equal(restored.time,Math.round(elapsed*100)/100)
+  assert.equal(restored.players[1].id,relief)
+  assert.equal(restored.vehicles[0].integrity,0)
+  assert.equal(restored.operation.stage,1)
+  assert.equal(restored.operation.visibility,72)
+  assert.equal(restored.operation.bonus,1)
+  const second=await walkTogether(h,fresh)
+  for(let i=0;i<150;i++)await second.tick()
+  await until(()=>restored.saved)
+  const {x,z}=a.extract
+  await second.walk(pos(x-1,z),a.players[1])
+  for(let i=0;i<31;i++)await second.tick()
+  assert.equal(a.progress,0)
+  await second.walk(pos(x-1,z),pos(x+1,z))
+  for(let i=0;i<90&&a.status==='live';i++)await second.tick()
+  await until(()=>restored.status==='won')
+  assert.equal(restored.progress,3)
+  assert.equal(restored.operation.reason,'won')
+  assert.equal(a.status,'won')
+  h.restart()
+  await until(()=>h.streaming&&fresh.streaming&&fresh.app.sim!==restored)
+  for(const n of [h,fresh]){
+    const replay=n.app.sim
+    assert.deepEqual(replay.map.operation,a.map.operation)
+    assert.equal(replay.operation.stage,0)
+    assert.equal(replay.operation.bonus,0)
+    assert(replay.vehicles[0].integrity&&replay.squads[1][2].waiting)
+  }
+  console.log('Split operation passed selection, simultaneous tasks, reinforcements, handoff, manual rejoin, joint extraction and same-seed replay.')
+}
+// Optional full walks on the two native peers. Choose directions with
+// the actual squad pathfinder. Never relocate units, clear hostiles,
+// skip tasks or write progression state to make a run succeed.
+async function playIronJunction(h,g){
+  const sim=h.app.sim,replica=g.app.sim,op=sim.operation,dt=1/30
+  const paths=[[],[]],targets=[null,null],angles=sim.players.map(p=>p.yaw)
+  const goals=()=>op.stages[op.stage].goals
+  for(let tick=0;sim.status==='live'&&tick<30*210;tick++){
+    const inputs=[]
+    for(let side=0;side<2;side++){
+      const p=sim.players[side],input={...neutral(),yaw:angles[side]}
+      inputs.push(input)
+      if(!p.hp){
+        if(sim.squads[side].some(u=>u.hp)){
+          if(side)g.command('switch',[])
+          else sim.switchSoldier(0)
+        }
+        continue
+      }
+      // One leader per site in Twin Signals. At Last Freight defend the
+      // starting position instead of taking the shorter market exit.
+      const separate=op.index===4&&op.stage===0&&goals()[side].active
+      const goal=separate?goals()[side]:op.index===5?goals()[0]:sim.objective(side)
+      if(!goal.active||goal.kind==='survive')continue
+      if((goal.kind==='search'||goal.kind==='disable')&&sim.inReach(p,goal)){
+        if(sim.nextInteraction(side)?.action==='operation'){
+          if(side)g.command('interact',[])
+          else sim.interact(0)
+        }
+        continue
+      }
+      if(dist(p,goal)<1.3&&sim.world.clear(p,goal,.15))continue
+      if(goal!==targets[side]||!paths[side].length||tick%46===0){
+        paths[side]=sim.world.nav.path(p,goal)
+        targets[side]=goal
+      }
+      const steps=paths[side]
+      while(steps.length>1&&dist(p,steps[0])<.25)steps.shift()
+      input.z=1
+      angles[side]=input.yaw=bearing(p,steps[0]??goal)
+    }
+    const phase=op.stage
+    if(replica.players[1].id!==sim.players[1].id){
+      h.sendState()
+      await until(()=>replica.players[1].id===sim.players[1].id,2)
+    }
+    g.step(dt,inputs[1])
+    await until(()=>h.queue.length||replica.players[1].id!==sim.players[1].id,2)
+    h.step(dt,inputs[0])
+    if(phase!==op.stage){
+      h.sendState()
+      await until(()=>replica.operation.stage===op.stage,2)
+      assert.equal(replica.operation.visibility,op.visibility)
+    }
+    sim.events.length=replica.events.length=0
+  }
+  await until(()=>replica.status===sim.status)
+  assert.equal(replica.operation.reason,op.reason)
+  assert.equal(sim.status,'won',op.name+' / '+op.reason+' / '+sim.time)
+  console.log(op.name,'completed on both native peers in',sim.time.toFixed(2),'game seconds.')
+}
+
+async function ironJunction(){
+  const example=new URL('../../ghost-studio/examples/iron-junction.json',import.meta.url)
+  const raw=JSON.parse(await readFile(example,'utf8')),map=editableMap(raw)
+  assert(map.operations.length>=5)
+  for(const [i,plan] of map.operations.entries()){
+    // Exercise the authored default on one connection and change the
+    // scenario after an initial Ready on every other fresh connection.
+    const selection={index:i+1,seed:map.deployment.seed}
+    const [h,g]=await connectDirect(map,undefined,selection.index===map.deployment.index?undefined:selection)
+    const first=g.app.sim,dt=1/30
+    const issued=h.preview.operation,weather=h.preview.environment
+    assert.equal(issued.name,plan.name)
+    assert.equal(issued.posts.length,plan.posts.length)
+    assert(plan.posts.some(p=>p.coop))
+    const check=()=>{
+      for(const n of [h,g]){
+        const sim=n.app.sim
+        assert.deepEqual(n.selection,selection)
+        assert.deepEqual(n.preview.operation,issued)
+        assert.deepEqual(sim.map.operation,issued)
+        assert.deepEqual(sim.map.environment,weather)
+        assert.equal(sim.difficulty,plan.level)
+        assert.equal(sim.night,weather.time==='night')
+        assert.equal(sim.guards.length,plan.posts.length)
+        assert.equal(sim.operation.stage,0)
+        assert.equal(sim.operation.bonus,0)
+        assert.equal(sim.time,0)
+        assert.equal(sim.friendlies.filter(u=>u.waiting).length,plan.support===1?0:4)
+      }
+      assert.deepEqual(g.app.sim.vehicles.map(v=>v.k),h.app.sim.vehicles.map(v=>v.k))
+    }
+    check()
+    for(let j=0;j<4;j++){
+      g.step(dt,neutral())
+      await until(()=>h.queue.length,2)
+      h.step(dt,neutral())
+    }
+    await until(()=>first.time===.13)
+    h.restart()
+    await until(()=>h.streaming&&g.streaming&&g.app.sim!==first)
+    check()
+    if(process.argv.includes('--play'))await playIronJunction(h,g)
+    console.log('Iron Junction /',issued.name,'passed native lobby, deployment, live updates and same-seed replay.')
+    h.destroy();g.destroy()
+  }
+  assert.deepEqual(JSON.parse(editorJSON(map)),raw)
 }
 async function timberLine(){
   const example=new URL('../../ghost-studio/examples/timber-line.json',import.meta.url)

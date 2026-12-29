@@ -100,10 +100,11 @@ const edgeResolve=`
           base=mix(base,filtered,clamp((span-threshold)/threshold,0.,1.));
         }`
 
-export function createResolve(enhanced=false,night=null,air=null,fire=null){
+export function createResolve(enhanced=false,night=null,air=null,fire=null,variableAir=false){
   // Only Enhanced samples between pixels when tracing an edge.
   const filter=enhanced?T.LinearFilter:T.NearestFilter
-  const lens=enhanced||night||air?.density||fire?optics():null
+  const fog=variableAir||air?.density
+  const lens=enhanced||night||fog||fire?optics():null
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false,
     depthTexture:lens?.uniforms.sceneZ.value??null,minFilter:filter,magFilter:filter})
   const step=new T.Vector2()
@@ -115,7 +116,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null){
     uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,...(night?nightUniforms(night):{}),
       ...(fire?.field?fireUniforms(fire):{}),
       airDensity:{value:air?.density??0},airGain:{value:air?.gain??1},
-      airColor:{value:air?new T.Vector3(...air.color).multiplyScalar(1/255):null},
+      airColor:{value:air?new T.Vector3(...air.color).multiplyScalar(1/255):variableAir?new T.Vector3():null},
       vision:{value:NORMAL},seed:{value:0},gain:{value:1}},
     vertexShader:`varying vec2 st;
       ${lens?rayVertex:''}
@@ -164,7 +165,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null){
         ${night?'base=moonlight(raw,base);':`if(vision!=${NIGHT})${enhanced?'base=develop(base,surface);':'base=base*1.04-vec3(.014,.013,.012);'}`}
         ${fire?.field?'base=fireLight(base);':''}
         float transmission=1.;
-        ${air?.density?`
+        ${fog?`
         // Reconstruct camera metres from the same split depth as moonlight.
         // Hands stay clear, sky samples use the panorama radius.
         float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).x;
@@ -172,7 +173,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null){
         float t=1./(1.+airDensity*range*range);
         transmission=t*t;
         base=mix(airColor,base,transmission);`:''}
-        ${air?'base*=airGain;':''}
+        ${air||variableAir?'base*=airGain;':''}
         if(vision==${NIGHT}){
           gl_FragColor=vec4(intensify(base,transmission),1.);
           return;
@@ -194,6 +195,15 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null){
       target.setSize(w,h)
       step.set(1/w,1/h)
       sceneCamera=cam
+      // A change of stage only updates the depth filter and the light
+      // uniforms. Keep the render target and the fire atlas resident.
+      if(variableAir&&env.air!==air){
+        air=env.air
+        const u=material.uniforms
+        u.airDensity.value=air?.density??0
+        u.airGain.value=air?.gain??1
+        if(air)u.airColor.value.set(...air.color).multiplyScalar(1/255)
+      }
       if(night)material.uniforms.torch.value=night.torch
       lens?.prepare(h,cam,hand,env)
       renderer.setRenderTarget(target)

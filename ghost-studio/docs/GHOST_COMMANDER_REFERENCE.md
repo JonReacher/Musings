@@ -26,6 +26,22 @@ Source paths refer to [`ridgeline/src/`](../../ridgeline/src/). The standalone b
 
 Use `editableMap()` for editing, `exportMission()` for portable files, `editorJSON()` for full backups and the `editorFields` replacer for storage. A WeakMap preserves extra fields on the map, landform, environment, theater, items, patrol destinations and trail points. Mutate the matching draft object to keep its metadata. Plain JSON serialization of a cleaned map omits these extras. Author fields such as `terrain`, `intel` and `plan` cannot supply executable terrain, objectives or collision. Unknown item kinds and versions fail validation.
 
+### Version 5 operations
+
+[Iron Junction](../examples/iron-junction.json) is a complete editable example. Keep one version 4 layout and all classic markers. Add `operations` with 1–8 plans and `deployment` with integer `index` (0 for Classic, otherwise one-based) and `seed` (0–4294967295). Scenery still uses the separate map seed. See [the factories and choices](../../ridgeline/src/operation-plan.js), [schema](../../ridgeline/src/operation-format.js) and [placement rules](../../ridgeline/src/operation-layout.js). The factories are useful for generating ordinary JSON outside Studio.
+
+| Part | Contents and limits |
+| --- | --- |
+| Operation | `name` (1–28 characters), optional one-line `brief` (up to 140), `template`, `level`, `limit` (0 or 60–3600 s). The template seeds the editor. Runtime behavior comes from the fields. |
+| Conditions | `time` is `map`, `day`, `night` or `random`. `visibility` is −1 for the map value, 0 for normal haze or 25–500 m. `mist` is a second choice, disabled at −1. |
+| Forces | `issue`, `opposition`, `vehicles`, `support` (0 off, 1 at deployment, otherwise a stage), `cap` (1–20 live), `interval` (2–90 s), `jitter` (0–60 s), `recovery` (0–90 s). Uniform slot counts preserve unit IDs. |
+| Area | `{x,z,radius}` in metres, optional `other` with the same three fields. Centres use two decimals. Radius is 0–40 whole metres. Use areas for `alpha`, `bravo`, `exit`, `rally` and every patrol, post and task. |
+| `posts` | 0–20 entries. `at`, `to` (null or a patrol endpoint), facing `r`, `stage` (0 or one-based), `trigger` (`start`, `alarm`, `bonus`), `delay` (0–180 s) and Boolean `coop` for extra two-player positions. |
+| `stages` | 1–8 entries with `name`, `mode` (`all` or `any`), `when` (`always`, `alarm`, `quiet`, `bonus` or `missed`), `visibility` and 1–4 `goals`. Stage 1 always starts. −1 keeps current visibility. |
+| Goal | `name`, `kind`, `at`, `seconds` (1–300), Boolean `optional` and `after` (0 immediately or one earlier goal number). Kinds are `hold`, `secure`, `defend`, `search`, `disable`, `survive` and `extract`. Extraction uses `exit`. Survival can be completed anywhere. |
+
+The two starts must be at least 3 m apart. Initial enemies must clear every leader by 16 m and each other by 1.4 m. Patrols travel at least 1 m. Separate parallel location tasks by 5 m. Neither a compulsory bonus nor a forward dependency is valid. A disable marker needs a nearby stationary vehicle. Every selected target remains available even when the vehicle setting would remove it. Timed deployments budget a conservative walk and interaction time in addition to the requested minimum.
+
 ### Version 4 regional missions
 
 [Example file](../examples/belfry-crossing.json) · [Shared definitions](../../ridgeline/src/theater.js)
@@ -114,17 +130,17 @@ Version 1 missions remain in their original format when using assets, Populate, 
 
 ## Mission boundaries
 
-`sim.js: Mission` spawns Alpha in solo and adds Bravo in co-op. Each leader on an editable map faces the prisoner or first active case and gets four allies around the start using `World.safe()`. Guards face `r × 90°` clockwise from north. Patrols initially face their destination. To win a rescue, keep a live leader and the freed prisoner within 4.8 m of extraction for 1.5 seconds. **First Light** enables team rescue. `practice.js` derives **Four Pines** and **Motor Pool** from it. **Sierra Seca** uses the Armory range.
+`sim.js: Mission` spawns Alpha in solo and adds Bravo in co-op. In a classic mission each leader faces the prisoner or first active case and gets four allies around the start using `World.safe()`. Guards face `r × 90°` clockwise from north. Patrols initially face their destination. To win a rescue, keep a live leader and the freed prisoner within 4.8 m of extraction for 1.5 seconds. **First Light** enables team rescue. `practice.js` derives **Four Pines** and **Motor Pool** from it. **Sierra Seca** uses the Armory range.
 
 `siesta.js: siestaMap()` builds a trusted 672 m square `Scenario` with graded foundations in `prepareTerrain()` and three objectives in `intel.js`. Only trusted code can provide a Scenario. No JSON format grants those privileges. `practice.js` builds editable Four Pines and Motor Pool missions from the original. The shooting range depends on trusted Armory code.
 
-`network.js` sends `landform: 2`, `population: 1`, `environment: 1` and `theater: 1` in the guest handshake. Hosts require the matching terrain revision for generated maps, environment support from version 3, theater support from version 4 and scenery capability above `LEGACY_ITEMS` (640 total items, including markers). This avoids sending an older reader a map it would reject. `Online.receiveMap()` rebuilds Siesta by versioned key and validates ordinary maps.
+`network.js` sends `landform: 2`, `population: 1`, `environment: 1`, `theater: 1` and `operations: 1` in the guest handshake. Hosts require the matching terrain revision for generated maps, environment support from version 3, theater support from version 4, operations support from version 5 and scenery capability above `LEGACY_ITEMS` (640 total items, including markers). This avoids sending an older reader a map it would reject. `Online.receiveMap()` rebuilds Siesta by versioned key and validates ordinary maps.
 
-Version 1 and Siesta retain 12 chunks of 5,500 UTF-16 code units each. Versions 2–4 permit 30 chunks (165,000 units). The receiver requires a matching manifest and mission version. `ghost-studio/src/files.js: sharingNotice` checks compact gameplay JSON, excluding all extra author fields. This co-op allowance is independent of the personal asset warning, local file confirmation and browser storage quota.
+Version 1 and Siesta retain 12 chunks of 5,500 UTF-16 code units each. Versions 2–5 permit 30 chunks (165,000 units). The receiver requires a matching manifest and mission version. `ghost-studio/src/files.js: sharingNotice` checks compact gameplay JSON, excluding all extra author fields. This co-op allowance is independent of the personal asset warning, local file confirmation and browser storage quota.
 
 ## Environmental art review
 
-The upstream baseline included night support in `3c1915d`, the alpine and Siesta kits and the shared `Village` material atlas. No separate expanded environment library or image references were present in the available material. The original geometry supplied Basic proportions. High uses existing close-up details and the built-in materials.
+The upstream baseline included night support in `3c1915d`, the alpine and Siesta kits and the shared `Village` material atlas. The Milestone 5 pass used the existing environment library. Daylight masonry and ember references arrived after the initial merge. The original geometry supplied Basic proportions. High uses existing close-up details and the built-in materials.
 
 - [Khronos glTF Lantern](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern) has a verified CC0 dedication and is useful as a portable prop reference. A glTF mesh would still need conversion to the shared surface, impact, lighting and software-rendering paths. The existing lantern fittings already support these paths.
 - [Sponza](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza) demonstrates a textured masonry interior and lighting. It is a fixed architectural scene under the CryEngine Limited License Agreement. It lacks Commander's editable building plans. No files were imported from either resource. Use the existing batched parts and authored room plans.

@@ -1,9 +1,13 @@
 import {advanceSight,recoil} from './handling.js'
 import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
-import {Scenario,checkMission,clamp,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
+import {Scenario,checkMission,clamp,deploymentWorld,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
 import {hasLandform} from './landform.js'
 import {deploymentNight} from './environment.js'
+import {issuedSquad} from './operation-plan.js'
+import {cleanSelection} from './operation-format.js'
+import {operationLegend} from './operation-ui.js'
+import {operationFields,bindOperationFields,operationBrief,objectiveHint} from './operation-picker.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint,BURST_ROUNDS,BURST_RECOVERY} from './sim.js'
 import {actions,canStage,MAX_STOPS} from './orders.js'
 import {applyCommand,commandTypes} from './commands.js'
@@ -26,6 +30,7 @@ const VERSION=10
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
 const TERRAIN_REVISION=2
+const OPERATION_REVISION=1
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -146,7 +151,7 @@ const BASIC_FIELDS=12,GUARD_FIELDS=14,SOLDIER_FIELDS=33,VAULT_FIELDS=6,SLOT_INDE
 const PRIMARY_INDEX=28,SECONDARY_INDEX=29,DRAWN_INDEX=30,STOWED_INDEX=31,SPARE_INDEX=32
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
-    (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.tagged?32:0),
+    (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.tagged?32:0)|(u.waiting?64:0),
     quant(u.moving,10),quant(u.known,10),quant(u.alert),quant(u.flash),quant(u.hit),
     u.target??-1,u.rescue??-1,
     ...(u.side<2?[quant(u.pitch,1000),u.ammo,u.reserve,quant(u.reload,1000),quant(u.cool,1000),quant(u.hurtAngle,1000),
@@ -165,6 +170,74 @@ function packOrders(o){
 function packCase({done,search:t}){
   return done?1:t?[t.side,t.lead,t.helper,t.pair,quant(t.elapsed),+t.blocked]:0
 }
+// Operation names, goal positions and dependencies come from the validated
+// map and seed on both machines. Only replicate progress. Each goal uses
+// 4 flags, 2 bits for the interacting side, then the two centisecond clocks.
+const endings=['','time','team','position','won']
+function packOperation(op){
+  const row=[op.index,op.seed,op.stage,quant(op.since),op.bonus,endings.indexOf(op.reason),op.visibility]
+  for(const stage of op.stages)for(const g of stage.goals){
+    const flags=(g.done?1:0)|(g.active?2:0)|(g.taken?4:0)|(g.contested?8:0)
+    row.push(flags|((g.side+1)<<4)|(quant(g.breach)<<6)|(quant(g.elapsed)<<16))
+  }
+  return row
+}
+function validOperation(op,data){
+  const row=data.operation
+  if(!op)return row===undefined
+  if(!Array.isArray(row)||row.length>39||!row.every(Number.isSafeInteger))return false
+  const [index,seed,stage,since,bonus,reason,visibility]=row
+  if(index!==op.index||seed!==op.seed||stage<op.stage||stage>=op.stages.length||bonus<op.bonus||
+    !Number.isSafeInteger(data.time)||since<quant(op.since)||since>data.time||reason<0||reason>=endings.length||
+    !Number.isSafeInteger(data.progress)||data.progress<0||data.progress>30000||typeof data.saved!=='boolean'||
+    (data.state==='live')!==(reason===0)||(data.state==='won')!==(reason===4)||
+    visibility!==0&&(visibility<25||visibility>500))return false
+  let i=7,completed=0
+  for(const s of op.stages)for(const g of s.goals){
+    const v=row[i++]
+    if(v<0||v>0x7fffffff||(v>>>16)>g.seconds*100||((v>>>6)&1023)>1000||
+      ((v>>>4)&3)===3||(v&3)===3||(v&2)&&s!==op.stages[stage]||
+      (v&48)&&(!(v&2)||g.kind!=='search'&&g.kind!=='disable'))return false
+    if(g.optional&&(v&1))completed++
+  }
+  return row.length===i&&bonus===completed
+}
+function readOperation(op,row){
+  op.stage=row[2];op.since=row[3]/100;op.bonus=row[4];op.reason=endings[row[5]];op.visibility=row[6]
+  let i=7
+  for(const stage of op.stages)for(const g of stage.goals){
+    const v=row[i++]
+    g.done=!!(v&1);g.active=!!(v&2);g.taken=!!(v&4);g.contested=!!(v&8)
+    g.side=((v>>>4)&3)-1;g.breach=((v>>>6)&1023)/100;g.elapsed=(v>>>16)/100
+  }
+}
+// Leave room for all 32 objectives and full route plans on vehicle-heavy
+// maps. Only negotiated operations use three base-3 durability digits per
+// character. Legacy maps retain their original one digit per vehicle.
+function packVehicles(vehicles){
+  let text=''
+  for(let i=0;i<vehicles.length;i+=3){
+    const value=vehicles[i].integrity+3*(vehicles[i+1]?.integrity||0)+9*(vehicles[i+2]?.integrity||0)
+    text+=value.toString(36)
+  }
+  return text
+}
+function readVehicles(sim,text){
+  if(typeof text!=='string')return null
+  const n=sim.vehicles.length
+  if(!sim.operation)return text.length===n&&!/\D/.test(text)?text:null
+  if(text.length!==Math.ceil(n/3)||/[^0-9a-q]/.test(text))return null
+  const values=new Uint8Array(n)
+  for(let i=0;i<n;i+=3){
+    let value=parseInt(text[i/3],36)
+    for(let j=i;j<i+3&&j<n;j++){
+      values[j]=value%3
+      value=Math.floor(value/3)
+    }
+    if(value)return null
+  }
+  return values
+}
 export function snapshot(sim,ack){
   // Only Bravo predicts a local firing ray. Correct it at the same
   // acknowledged tick as movement without accepting offsets from the peer.
@@ -173,8 +246,9 @@ export function snapshot(sim,ack){
   return {t:'state',ack,sight,wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
     shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
-    vehicles:sim.vehicles.map(v=>v.integrity).join(''),
-    teams:sim.intel?sim.teams.map(side=>side.map(packOrders)):sim.teams,intel:sim.intel?.map(packCase),
+    vehicles:sim.operation?packVehicles(sim.vehicles):sim.vehicles.map(v=>v.integrity).join(''),
+    teams:sim.intel||sim.operation?sim.teams.map(side=>side.map(packOrders)):sim.teams,intel:sim.intel?.map(packCase),
+    ...(sim.operation?{operation:packOperation(sim.operation)}:{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -346,13 +420,25 @@ export class Replica {
   accept(data){
     const sim=this.sim,previous=sim.players[1],wasDrawn=previous.drawn,builds=[]
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
-    // One digit per vehicle in map order. A damaged carrier and an intact
-    // truck both send 1, but only a carrier can send 2.
-    if(typeof data.vehicles!=='string'||data.vehicles.length!==sim.vehicles.length||/\D/.test(data.vehicles)||
-      sim.vehicles.some((v,i)=>Number(data.vehicles[i])>VEHICLES[v.k].integrity))return false
+    // A damaged carrier and an intact truck both send 1, but only a
+    // carrier can send 2. Validate all state before changing either squad.
+    if(!validOperation(sim.operation,data))return false
+    const vehicles=readVehicles(sim,data.vehicles)
+    if(vehicles===null||sim.vehicles.some((v,i)=>Number(vehicles[i])>VEHICLES[v.k].integrity))return false
     for(let j=0;j<sim.units.length;j++){
       const vals=data.units[j]
       if(!Array.isArray(vals)||!vals.every(Number.isFinite))return false
+      const flags=vals[4]
+      if(!Number.isInteger(flags)||flags<0||flags>127)return false
+      if(flags&64){
+        // A reserve can enter the field once, never become the leader
+        // while off-map or turn an already deployed soldier back off.
+        if(!sim.operation||!sim.units[j].waiting||!(flags&16)||vals[3]!==0||
+          sim.units[j].side<2&&vals[SLOT_INDEX]!==sim.units[j].slot)return false
+      }else if(sim.units[j].waiting){
+        const u=sim.units[j],arrival=u.side<2?sim.operation.support:sim.operation.posts[sim.guards.indexOf(u)].stage
+        if(!arrival||arrival>data.operation[2]+1)return false
+      }
       if(sim.units[j].side<2){
         if(vals.length!==SOLDIER_FIELDS&&vals.length!==SOLDIER_FIELDS+VAULT_FIELDS)return false
         if(!Number.isInteger(vals[KIT_INDEX])||!kits[vals[KIT_INDEX]])return false
@@ -395,9 +481,10 @@ export class Replica {
     sim.wind=windFor(data.wind?.[0],data.wind?.[1])
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
+    if(sim.operation)readOperation(sim.operation,data.operation)
     sim.saved=sim.intel?sim.intel.every(site=>site.done):!!data.saved
     sim.escort=sim.prisoner&&[0,1].includes(data.escort)?data.escort:null
-    sim.progress=sim.intel&&!sim.saved?0:num(data.progress,0,200)/100
+    sim.progress=sim.intel&&!sim.saved?0:num(data.progress,0,sim.operation?30000:200)/100
     const r=data.release
     sim.release=sim.prisoner&&!sim.saved&&sim.map.teamRescue&&r&&[0,1].includes(r.side)&&Number.isSafeInteger(r.helper)&&
       sim.units[r.helper]?.side<2&&sim.players[r.side].id!==r.helper?
@@ -422,6 +509,8 @@ export class Replica {
       const [x,z,yaw,hp,b,moving,known,alert,flash,hit,target,rescue,pitch,ammo,reserve,reload,cool,hurt,revive,down,
         ,reviver,zoom,melee,lift,,charges,toolCool]=data.units[u.id]
       const next={...point(x,z),yaw:yaw/1000}
+      const joining=u.waiting&&!(b&64)
+      if(sim.operation)u.waiting=!!(b&64)
       u.dead=!!(b&16);u.hp=u.dead?0:num(hp,0,MAX_HP)
       u.crouch=!!(b&1);u.sprinting=!!(b&2);u.aim=!!(b&4);u.hidden=!!(b&8)
       u.moving=num(moving,0,90)/10;u.known=num(known,0,TAG_TIME*10)/10;u.alert=num(alert,0,100)/100
@@ -450,7 +539,7 @@ export class Replica {
         u.reload=num(data.units[u.id][13],0,gun.reload*1000)/1000
       }
       if(u!==p){
-        if(this.initial||u.hp===0||Math.hypot(next.x-u.x,next.z-u.z)>3.2)Object.assign(u,next)
+        if(this.initial||joining||u.hp===0||Math.hypot(next.x-u.x,next.z-u.z)>3.2)Object.assign(u,next)
         this.targets[u.id]=next
       }else{
         // Replay the complete pose. The launcher preview depends on eye
@@ -479,7 +568,7 @@ export class Replica {
     sim.reports=readReports(sim,data.reports)
     sim.mines=readEquipment(sim,data.mines,true)
     sim.shells=readEquipment(sim,data.shells,false)
-    sim.vehicles.forEach((v,i)=>v.integrity=Number(data.vehicles[i]))
+    sim.vehicles.forEach((v,i)=>v.integrity=Number(vehicles[i]))
     this.initial=false
     return true
   }
@@ -496,6 +585,7 @@ export class Online {
     this.peer=null;this.partner=null;this.pending=null
     this.generation=0;this.ready=false;this.revision=0;this.lastSeen=0
     this.map=null;this.level='regular';this.night=false;this.lastError='';this.direct=false
+    this.selection=null;this.preview=null;this.planSource=null
     this.invite='';this.requestedCode='';this.session=0;this.suspended=false
     this.squads=[normalizeSquad(app.squad),null];this.edits=[0,0];this.editing=false
     this.partnerSlot=-1
@@ -512,6 +602,9 @@ export class Online {
   back(){
     if(this.editing){this.editing=false;this.publishSlot();this.render();return}
     if(this.stage!=='entry'){
+      if(this.direct&&this.suspended&&this.role==='host'&&this.stage!=='lobby'){
+        this.pauseDirect('Offer canceled. The mission is still paused.');return
+      }
       if(this.suspended&&this.role==='host'){this.app.leave();return}
       const code=this.role==='guest'?this.code:this.requestedCode
       this.reset();this.requestedCode=code;this.render()
@@ -535,7 +628,8 @@ export class Online {
   reset(){
     this.destroy()
     this.stage='entry';this.role='';this.lastError='';this.opponent='';this.ready=false
-    this.map=null;this.depot=false;this.code='';this.direct=false;this.invite='';this.latency=0;this.transit=null;this.ticket=''
+    this.map=null;this.depot=false;this.code='';this.direct=false;this.directConfig=null;this.invite='';this.latency=0;this.transit=null;this.ticket=''
+    this.selection=null;this.preview=null;this.planSource=null
     this.suspended=false;this.ticks=0;this.streaming=false;this.signallerDown=false
     this.session=0;this.revision=0;this.busy=false
     this.squads=[normalizeSquad(this.app.squad),null];this.edits=[0,0];this.editing=false
@@ -543,6 +637,7 @@ export class Online {
   }
   fail(message){
     const retry=this.role==='guest'?this.code:''
+    if(this.direct&&this.role==='host'&&this.savableOperation()){this.pauseDirect(message);return}
     if(this.connected||this.suspended&&this.role==='host'){
       this.app.leave()
       notice(message,6500)
@@ -572,8 +667,34 @@ export class Online {
   }
   selectTime(){
     const app=this.app
+    if(this.map?.version===5){
+      this.resolveSelection(this.map.deployment)
+      return
+    }
+    if(this.selection)this.level=oneOf(app.settings.difficulty,LEVELS,'regular')
+    this.selection=null;this.preview=null;this.planSource=null
     this.night=app.night=deploymentNight(this.map,app.deploymentMap,app.night)
     app.deploymentMap=this.map
+  }
+  // Keep the portable map intact. Resolve the host's selection separately
+  // with both leaders present, including any co-op-only reinforcements.
+  resolveSelection(value){
+    const selection=cleanSelection(value,this.map.operations.length)
+    const preview=deploymentWorld(this.map,selection,true).map
+    this.preview=preview;this.selection=selection;this.planSource=this.map
+    this.night=preview.environment.time==='night'
+    this.level=preview.operation?.level??oneOf(this.app.settings.difficulty,LEVELS,'regular')
+  }
+  setOperation(value){
+    if(this.map?.version!==5||this.role!=='host'||this.stage!=='lobby'||this.suspended||this.connected)return false
+    if(this.sameSelection(value))return false
+    try{this.resolveSelection(value)}
+    catch(e){notice('Cannot deploy this selection. '+e.message,6500);this.render();return false}
+    this.offerMap();this.render()
+    return true
+  }
+  sameSelection(value){
+    return this.selection?this.selection.index===value?.index&&this.selection.seed===value?.seed:value===undefined
   }
   async open(host,code='',direct=false,viaSite=false){
     this.reset()
@@ -583,7 +704,10 @@ export class Online {
     this.localName=callSign(this.app.settings.callsign,host?'Alpha':'Bravo')
     this.direct=direct;this.map=host?selectedMap(this.app):null
     this.level=oneOf(this.app.settings.difficulty,LEVELS,'regular')
-    if(host)this.selectTime()
+    if(host){
+      try{this.selectTime()}
+      catch(e){this.fail('Cannot host this mission. '+e.message);return}
+    }
     else this.night=false
     this.stage=direct?'exchange':'connecting'
     this.ticket=pad(crypto.getRandomValues(new Uint32Array(1))[0]%10000)
@@ -661,6 +785,7 @@ export class Online {
     }
   }
   async createDirect(host,config,stamp){
+    if(host)this.directConfig=config
     const pc=this.pc=new RTCPeerConnection(config)
     pc.addEventListener('connectionstatechange',()=>{
       if(this.pc===pc&&pc.connectionState==='failed'&&!this.connected)this.fail('No WebRTC route between these computers. Try another network.')
@@ -672,6 +797,24 @@ export class Online {
       if(this.generation===stamp)this.invite=invite
     }else pc.ondatachannel=e=>{if(this.pc===pc&&e.channel.label==='ridgeline')this.bind(channelFor(e.channel))}
     if(this.generation===stamp)this.render()
+  }
+  // Manual WebRTC has no reusable lobby code. Retain the host simulation
+  // and locked kits, close the old connection and require a fresh approval.
+  savableOperation(){
+    return this.suspended||this.selection&&this.app.sim&&this.connected&&!this.provisional
+  }
+  pauseDirect(message){
+    this.destroy()
+    this.invite='';this.ticket='';this.opponent='';this.busy=false;this.partnerSlot=-1
+    this.returnToLobby(true)
+    notice(message,6500)
+  }
+  async reinvite(){
+    if(!this.direct||this.role!=='host'||!this.suspended||this.stage!=='lobby'||this.partner||this.pending)return
+    this.stage='exchange';this.render()
+    const stamp=this.generation
+    try{await this.createDirect(true,this.directConfig,stamp)}
+    catch{if(stamp===this.generation)this.pauseDirect('No connection available. Keep this window open and try a new offer.')}
   }
   async acceptExchange(value){
     const host=this.role==='host',pc=this.pc
@@ -708,7 +851,8 @@ export class Online {
         this.partner=channel
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
-        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,environment:1,theater:1})
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,
+          environment:1,theater:1,operations:OPERATION_REVISION})
       }
     }
     channel.on('data',raw=>{
@@ -735,6 +879,10 @@ export class Online {
     if(this.partner!==channel)return
     this.partner=null;this.approved=false;this.opponent='';this.ready=false;this.partnerSlot=-1
     clearInterval(this.heartbeat);clearTimeout(this.timeout)
+    if(this.direct&&this.role==='host'&&this.savableOperation()){
+      this.pauseDirect('Bravo disconnected. Make a fresh offer to resume this mission.')
+      return
+    }
     if(this.role==='host'&&!this.direct&&(this.peer||this.relay)){
       this.ticket=''
       if(this.connected)this.returnToLobby(!this.provisional)
@@ -767,6 +915,7 @@ export class Online {
       channel.population=p.population===1
       channel.environment=p.environment===1
       channel.theater=p.theater===1
+      channel.operations=p.operations===OPERATION_REVISION
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)
@@ -805,6 +954,7 @@ export class Online {
     if(!host&&p.t==='start'&&p.id===this.revision&&Number.isSafeInteger(p.session)&&p.session>this.session){
       // An edit may cross Deploy, even when Bravo readies again immediately.
       // The host ignores edits during launch. Repeat the last one after Cancel.
+      if(this.connected&&!this.sameSelection(p.selection))return
       if(!this.connected&&(!this.ready||!this.matches(p)||this.suspended!==p.resume)){
         this.ready=false
         send(channel,{t:'cancel',session:p.session})
@@ -812,7 +962,8 @@ export class Online {
         return
       }
       this.session=p.session;this.launch(1,p.resume===true)
-      if(this.connected)send(channel,{t:'loaded',id:this.revision,a:this.edits[0],b:this.edits[1],session:this.session})
+      if(this.connected)send(channel,{t:'loaded',id:this.revision,a:this.edits[0],b:this.edits[1],
+        selection:this.selection??undefined,session:this.session})
       return
     }
     if(!this.connected||p.session!==this.session)return
@@ -823,6 +974,8 @@ export class Online {
       return
     }
     if(host&&p.t==='loaded'&&!this.streaming){
+      if(!this.sameSelection(p.selection))return
+      if(this.selection&&(p.id!==this.revision||p.a!==this.edits[0]||p.b!==this.edits[1]))return
       if(this.provisional&&(p.id!==this.revision||!this.matches(p)))return
       clearTimeout(this.timeout);this.provisional=false;this.streaming=true;this.app.waiting=false
       this.sendState();return
@@ -891,7 +1044,11 @@ export class Online {
     this.pending=null;this.ticket='';this.opponent=''
     this.decline(channel,reason)
     if(this.direct){
-      setTimeout(()=>{if(stamp===this.generation&&!this.pending&&!this.partner&&this.direct)this.back()},300)
+      setTimeout(()=>{
+        if(stamp!==this.generation||this.pending||this.partner||!this.direct)return
+        if(this.suspended)this.pauseDirect('Request closed. The mission is still paused.')
+        else this.back()
+      },300)
     }else this.render()
   }
   keepAlive(){
@@ -915,7 +1072,13 @@ export class Online {
     // The built-in terrain is code. Send a versioned key, never map
     // objects with special validation privileges or a serialized function.
     const village=this.map instanceof Scenario&&this.map.name===siestaName
-    const landform=hasLandform(this.map),environment=this.map.version>=3,theater=this.map.version===4
+    const landform=hasLandform(this.map),environment=this.map.version>=3,theater=this.map.version>=4
+    const operations=this.map.version===5
+    if(operations&&!this.partner.operations){
+      notice('Your partner needs the operations update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     if(theater&&!this.partner.theater){
       notice('Your partner needs the environment packs update to play this mission.')
       this.decline(this.partner,'version')
@@ -936,18 +1099,33 @@ export class Online {
       this.decline(this.partner,'version')
       return
     }
+    if(this.planSource!==this.map&&(this.selection||operations)){
+      try{this.selectTime()}
+      catch(e){this.fail('Cannot host this mission. '+e.message);return}
+    }
     const text=JSON.stringify(village?SIESTA:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
     if(parts>mapChunks(landform||environment)){this.fail('This mission is too large for co-op transfer.');return}
-    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
+    let sent=send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
+      ...(operations?{operations:OPERATION_REVISION,selection:this.selection}:{}),
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
-    for(let i=0;i<parts;i++)send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
+    for(let i=0;i<parts&&sent;i++)sent=send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
+    if(!sent&&operations&&this.partner)this.fail('Could not send the mission. Try a fresh connection.')
   }
   manifest(p){
     const landform=p.landform===true,environment=p.environment===true
-    if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=this.revision||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment))return
+    if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=(this.transit?.id??this.revision)||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
+    let selection
+    if(p.operations!==undefined||p.selection!==undefined){
+      if(p.operations!==OPERATION_REVISION||!environment||p.theater!==true||typeof p.night!=='boolean'||!oneOf(p.level,LEVELS,null)){
+        this.fail('The host sent an incompatible operation. Load the same version of Ghost Commander.')
+        return
+      }
+      try{selection=cleanSelection(p.selection,8)}
+      catch{this.fail('The host sent an invalid mission or seed.');return}
+    }
     this.transit={id:p.id,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
-      who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:'',
+      who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),selection,text:'',
       alpha:p.alpha,locked:p.locked}
     this.ready=false
     this.arm(22000,'The mission transfer stopped. Ask the host to re-open the room.')
@@ -960,8 +1138,13 @@ export class Online {
     this.transit=null
     try{
       const raw=JSON.parse(t.text)
-      if(hasLandform(raw)!==t.landform||(raw?.version>=3)!==t.environment||(raw?.version===4)!==t.theater)throw Error('Mission format mismatch.')
+      if(hasLandform(raw)!==t.landform||(raw?.version>=3)!==t.environment||(raw?.version>=4)!==t.theater||
+        (raw?.version===5)!==!!t.selection)throw Error('Mission format mismatch.')
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
+      if(t.selection){
+        this.resolveSelection(t.selection)
+        if(this.preview.operation&&this.night!==t.night)throw Error('Operation time mismatch.')
+      }else{this.preview=null;this.selection=null;this.planSource=null}
     }catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
     this.opponent=t.who;this.level=t.level;this.night=t.night;this.revision=t.id
     this.suspended=!!t.locked
@@ -986,7 +1169,7 @@ export class Online {
     send(this.partner,{t:'squad',id:this.revision,seq:this.edits[side],kits:this.squads[side]})
   }
   matches(p){
-    return p.a===this.edits[0]&&p.b===this.edits[1]&&(this.suspended||p.b>0)&&this.squads.every(validSquad)
+    return this.sameSelection(p.selection)&&p.a===this.edits[0]&&p.b===this.edits[1]&&(this.suspended||p.b>0)&&this.squads.every(validSquad)
   }
   setSquad(kits){
     if(this.stage!=='lobby'||this.connected||this.suspended||!validSquad(kits))return false
@@ -1003,18 +1186,20 @@ export class Online {
   setReady(){
     if(this.role!=='guest'||!this.approved||this.transit||this.connected||!this.squads.every(validSquad))return
     this.ready=!this.ready
-    send(this.partner,{t:'ready',id:this.revision,a:this.edits[0],b:this.edits[1],ready:this.ready});this.refreshLobby()
+    send(this.partner,{t:'ready',id:this.revision,a:this.edits[0],b:this.edits[1],
+      selection:this.selection??undefined,ready:this.ready});this.refreshLobby()
   }
   start(){
     if(this.role!=='host'||!this.approved||!this.partner?.open||!this.ready||this.connected||!this.squads.every(validSquad))return
     const resume=this.suspended
     this.session++;this.launch(0,resume)
-    if(this.connected)send(this.partner,{t:'start',id:this.revision,a:this.edits[0],b:this.edits[1],session:this.session,resume})
+    if(this.connected)send(this.partner,{t:'start',id:this.revision,a:this.edits[0],b:this.edits[1],
+      selection:this.selection??undefined,session:this.session,resume})
   }
   restart(){
     if(this.role!=='host'||!this.connected||!this.streaming||!this.partner?.open)return
     this.session++;this.launch(0,false)
-    if(this.connected)send(this.partner,{t:'start',id:this.revision,session:this.session,resume:false})
+    if(this.connected)send(this.partner,{t:'start',id:this.revision,selection:this.selection??undefined,session:this.session,resume:false})
   }
   launch(side,resume){
     const a=this.app,previous=a.sim
@@ -1038,7 +1223,7 @@ export class Online {
       // The first real click enters mouse look instead of firing a bullet.
       const wasUnlocked=a.input.unlocked
       if(side===1)a.input.unlocked=true
-      a.start(this.map,side,true,this.level,this.squads,this.night)
+      a.start(this.map,side,true,this.level,this.squads,this.night,this.selection??undefined)
       a.input.unlocked=wasUnlocked
       if(!a.sim||a.sim===previous){this.fail('Could not start multiplayer. Check WebGL support and try again.');return}
     }
@@ -1065,10 +1250,15 @@ export class Online {
     if(sent&&type==='swap')this.replica.swapSeq=this.replica.seq+1
   }
   sendState(){
-    const sim=this.app.sim
-    if(!sim||!this.partner)return
-    if(sim.status==='live'&&(this.partner.dataChannel?.bufferedAmount||0)>40000)return
-    send(this.partner,{...snapshot(sim,this.ack),session:this.session})
+    const sim=this.app.sim,channel=this.partner
+    if(!sim||!channel)return
+    if(sim.status==='live'&&(channel.dataChannel?.bufferedAmount||0)>40000)return
+    if(!send(channel,{...snapshot(sim,this.ack),session:this.session})&&sim.operation){
+      // A data channel can start closing one tick before its close event.
+      // Treat a rejected state like a lost link to preserve the host run.
+      this.closed(channel)
+      channel.close()
+    }
   }
   receiveEvent(e,ack){
     const sim=this.app.sim
@@ -1233,6 +1423,7 @@ export class Online {
         this.open(false,code);break
       case 'net-direct-host':this.open(true,'',true);break
       case 'net-direct-join':this.open(false,'',true);break
+      case 'net-reinvite':this.reinvite();break
       case 'net-exchange':this.acceptExchange($('#net-in')?.value||'');break
       case 'net-copy-exchange':this.copy(this.invite,this.role==='host'?'Offer':'Reply');break
       case 'net-copy':this.copy(formatCode(this.code),'Lobby code');break
@@ -1335,6 +1526,12 @@ export class Online {
   }
   lobbyLineup(){
     const host=this.role==='host',full=!!this.partner&&this.approved,app=this.app
+    // The equipment editor and Ready handshake keep personal choices.
+    // Show the field issue here, including only the pairs who will serve.
+    const op=this.preview?.operation
+    const lineup=op?{role:this.role,approved:this.approved,suspended:this.suspended,
+      squads:this.squads.map((team,i)=>team&&issuedSquad(op,team,i).slice(0,op.support?5:3))}:this
+    const manual=host&&this.direct&&this.suspended&&!full&&!this.pending
     const names=host?[this.localName,this.opponent]:[this.opponent,this.localName]
     const roster=(side,sign,status)=>`<div class="net-roster">
         <div class="net-lead ${side?'sky':'sea'}">${side?'B':'A'}</div>
@@ -1346,7 +1543,7 @@ export class Online {
       <p>Confirm this number with your partner.</p>
       <div class="row">${btn('Decline','net-deny','close','slim danger')+btn('Accept','net-accept','check','slim primary grow')}</div>
     </div>`:''
-    const controls=!full?'':host?btn(this.suspended?'Resume mission':'Deploy squads','net-launch','play','primary big wide',this.ready?'':'disabled')
+    const controls=manual?btn('Make new offer','net-reinvite','radio','primary big wide'):!full?'':host?btn(this.suspended?'Resume mission':'Deploy squads','net-launch','play','primary big wide',this.ready?'':'disabled')
       :btn(this.ready?'Cancel ready':'Ready up','net-ready',this.ready?'pause':'check',(this.ready?'':'primary ')+'big wide')
     return `<div class="net-ranks">
           ${roster(0,names[0],'Ready')}
@@ -1354,9 +1551,9 @@ export class Online {
         </div>
         <p class="muted net-status" aria-live="polite">${host?
           full?this.ready?'Both squads are ready. Deploy when you are set.':'Your partner needs to ready up before deployment.':
-          this.pending?'Only accept the person you invited.':'Share the code to invite a Bravo commander.':
+          this.pending?'Only accept the person you invited.':manual?'Invite Bravo again, then approve their new check number.':'Share the code to invite a Bravo commander.':
           this.ready?'Ready. Your host can now deploy both squads.':'Review the map, then ready up to deploy.'}</p>
-        <div class="net-kits">${app.setup.lobby(this)}</div>
+        <div class="net-kits">${app.setup.lobby(lineup)}</div>
         ${controls}`
   }
   lobbyView(){
@@ -1371,27 +1568,34 @@ export class Online {
       `<option value="siesta" ${!this.depot&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>`+
       `<option value="kit" ${this.depot?'selected':''}>${depotName} · Kit practice</option>`
     const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
-    const intel=this.map.intel
-    const tip=intel?
+    const resolved=this.preview||this.map,{intel,operation:op}=resolved
+    const label=op?op.name:intel?'Intel':'Rescue'
+    const time=this.night?'Night':'Day'
+    const first=op?.stages[0].goals.find(g=>!g.optional&&!g.after)
+    const tip=op?operationBrief(resolved,true)+'<span class="net-op-hint">'+objectiveHint(first,true)+'</span>':intel?
       `Copy all three cases with a teammate (${key('E','A')}) or send a pair to a final Recon point at a case. Cover them, then ${this.map.collectIntel?'reach the green zone':'extract north'}.`:
       (this.map.teamRescue?'Bring a teammate to the scout. Press '+key('E','A')+' and stay close for 2 seconds.':'Free the prisoner with '+key('E','A')+'.')+' Escort them into the green zone.'
-    return `<div class="brief-layout net-lobby">
+    const legend=op?operationLegend(resolved):`<div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`
+    return `<div class="brief-layout net-lobby${this.selection?' net-operations':''}">
       <section class="brief-panel">
         <div class="row between"><div class="eyebrow row">${ico('lock',18)} ${this.relay?'Site relay':'Private lobby'}</div><span class="mono">${full?'2 / 2 · Locked':'1 / 2 · Invite only'}</span></div>
         <h2 class="hero${this.map.name.length>12?' net-long-title':''}">${esc(this.map.name)}</h2>
-        ${this.suspended?'<p class="orange">The mission is paused. Both squads keep their field kits.</p>':''}
+        ${this.suspended?`<p class="orange">The mission is paused. Both squads keep their field kits.${op?' Resume restores the current stage.':''}</p>`:''}
         ${invitation+issue}
         ${host&&!this.suspended?`<div class="formRow mission-options">
           <label class="field grow">Mission<select id="net-map">${maps}</select></label>
           <label class="field">Difficulty<select id="net-level">${levels}</select></label>
-          ${timeField(this.night,'net-time')}
-        </div>`:`<div class="cap muted">${intel?'Intel':'Rescue'} &nbsp; / &nbsp; ${LEVELS[this.level]} &nbsp; / &nbsp; ${this.night?'Night':'Day'}</div>`}
+          ${op?`<div class="field net-op-time">Time<span>${time}</span></div>`:timeField(this.night,'net-time')}
+        </div>${operationFields(this.map,this.selection,'net-op')}`:`
+          ${op?`<div class="net-choice" aria-live="polite"><strong>${esc(label)}</strong><span class="mono">Seed ${this.selection.seed}</span></div>`:''}
+          <div class="cap muted">${op?'Operation':label} &nbsp; / &nbsp; ${LEVELS[this.level]} &nbsp; / &nbsp; ${time}</div>`}
         <div class="net-lineup">${this.lobbyLineup()}</div>
         ${host&&full?btn('Remove guest','net-dismiss','close','slim danger net-remove'):''}
       </section>
       <section class="brief-map">
         <div class="chart-wrap"><canvas id="net-chart" aria-label="Map of the selected mission"></canvas></div>
-        <div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>
+        ${legend}
+        ${op?`<div class="net-first mono">${this.suspended?'Initial orders':'Stage 1'} · ${esc(op.stages[0].name)}</div>`:''}
         <p class="muted net-tip">${tip}</p>
       </section>
     </div>`
@@ -1431,25 +1635,34 @@ export class Online {
       if(this.requestedCode&&!app.pad)join.focus({preventScroll:true})
     }
     const map=$('#net-map'),level=$('#net-level')
+    if(map)bindOperationFields(this.map,this.selection,'net-op',next=>this.setOperation(next))
     if(map)map.onchange=()=>{
+      const previous=this.map,choice=app.choice,depot=this.depot
       this.depot=map.value==='kit'
       if(this.depot)this.map=depotMap(app.original)
       else{app.choice=map.value==='siesta'?'siesta':Number(map.value);this.map=selectedMap(app)}
-      this.selectTime();this.offerMap();this.render()
+      try{this.selectTime()}
+      catch(e){
+        this.map=previous;app.choice=choice;this.depot=depot
+        notice('Cannot host this mission. '+e.message,6500);this.render();return
+      }
+      this.offerMap();this.render()
     }
     $('#net-time')?.addEventListener('change',e=>{
-      app.night=this.night=e.target.value==='night'
+      this.night=e.target.value==='night'
+      if(!this.selection)app.night=this.night
       this.offerMap();this.render()
     })
     if(level)level.onchange=()=>{
-      app.settings.difficulty=this.level=oneOf(level.value,LEVELS,'regular')
-      app.persist();this.offerMap();this.render()
+      this.level=oneOf(level.value,LEVELS,'regular')
+      if(!this.selection){app.settings.difficulty=this.level;app.persist()}
+      this.offerMap();this.render()
     }
     if($('#net-chart')){
-      new Chart($('#net-chart'),this.map).draw()
+      new Chart($('#net-chart'),this.preview||this.map).draw()
       app.setup.highlight(this)
     }
-    if(focus==='net-map'||focus==='net-level'||focus==='net-time')document.getElementById(focus)?.focus({preventScroll:true})
+    if(['net-map','net-level','net-time','net-op-index','net-op-seed'].includes(focus))document.getElementById(focus)?.focus({preventScroll:true})
     else if(app.pad){
       const active=action&&[...screen.querySelectorAll('button:not(:disabled)')].find(b=>b.dataset.do===action)
       const next=active||$('[data-do="net-deny"],#screen .primary:not(:disabled),[data-do="net-copy"],[data-do="net-ready"]')||$('[data-do="net-setup"]')

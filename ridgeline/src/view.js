@@ -11,6 +11,7 @@ import {bakeSun,prepareLight} from './sun.js'
 import {createContacts} from './actor-shadows.js'
 import {createShade,createShadows,poseActors,drawActorShadows} from './field-actors.js'
 import {createResolve} from './resolve.js'
+import {cameraAir} from './atmosphere.js'
 import {weapon,positionWeapon} from './models.js'
 import {resetActor,useLaptopModels,soldierModels} from './infantry.js'
 import {disposeTree} from './mesh.js'
@@ -63,9 +64,10 @@ export class View {
     // mutates maps in place. Compare the full geometry inputs, not map names
     // or object identity. A side change also changes the first-person sleeve.
     const {seed,items,roads,terrainPaint,landform}=sim.map
+    this.variableAir=!!sim.operation?.stages.some(stage=>stage.visibility>=0)
     // The software renderer appends each new mesh to its geometry cache.
     // Rebuild the scene when the lobby has supplied a different weapon set.
-    const key=JSON.stringify([assetQuality(settings.assetQuality),side,sim.night,sim.map.version,sim.map.environment,sim.map.theater,sim.map.collectIntel,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
+    const key=JSON.stringify([assetQuality(settings.assetQuality),side,sim.night,this.variableAir,sim.map.version,sim.map.environment,sim.map.theater,sim.map.collectIntel,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
       [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
@@ -90,9 +92,11 @@ export class View {
       this.budget.resetClock()
     }else{
       this.buildScene(sim,side)
+      this.visibility=sim.map.environment?.visibility??0
       this.sceneKey=key
       this.budget.reset()
     }
+    this.updateWeather()
     this.remember()
     this.beacon.visible=false
     this.particles.length=0
@@ -104,6 +108,15 @@ export class View {
       if(this.lost||graphicsRecovery.reason)return this.recoverWebGL()
     }
     this.resize(!reuse)
+  }
+  // The host can change visibility at a stage boundary, on a restart
+  // or when rejoining. Neither the opaque scene nor the map is modified.
+  updateWeather(){
+    const {operation,map,night}=this.sim
+    const visibility=operation?.visibility??map.environment?.visibility??0
+    if(visibility===this.visibility)return
+    this.visibility=visibility
+    this.env.air=cameraAir({...map.environment,visibility},night)
   }
   resetActors(){
     for(const u of this.sim.units){
@@ -224,7 +237,7 @@ export class View {
       if(this.resolve&&(k==='low'||this.resolve.enhanced!==enhanced)){
         this.resolve.dispose();this.resolve=null
       }
-      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night,this.env?.air,this.env?.fire)
+      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night,this.env?.air,this.env?.fire,this.variableAir)
       this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
     }catch(error){
       if(this.renderer.software)throw error
@@ -261,6 +274,7 @@ export class View {
   remember(){
     for(const u of this.sim.units){
       const mesh=this.people[u.id]
+      if(u.waiting){mesh.root.visible=false;mesh.shadowSlot=-1;mesh.waiting=true}
       mesh.prevX=u.x;mesh.prevZ=u.z
     }
   }
@@ -269,6 +283,7 @@ export class View {
     if(!this.sim||this.disposed||document.hidden||!this.canvas.isConnected)return
     this.frame++
     const sim=this.sim,p=sim.players[this.side],cam=this.camera
+    if(sim.operation)this.updateWeather()
     this.clock+=dt
     this.fpstime+=elapsed;this._frames++
     if(this.fpstime>.62){
@@ -379,7 +394,7 @@ export class View {
     // Low normally draws directly to the canvas. Only allocate a full
     // screen target for sensors, night or custom atmospheric settings.
     if(this.quality==='low'){
-      if(this.vision||this.env.night||this.env.air||this.env.fire)this.resolve??=createResolve(false,this.env.night,this.env.air,this.env.fire)
+      if(this.vision||this.env.night||this.env.air||this.env.fire)this.resolve??=createResolve(false,this.env.night,this.env.air,this.env.fire,this.variableAir)
       else if(this.resolve){this.resolve.dispose();this.resolve=null}
     }
     this.renderer.info.reset()

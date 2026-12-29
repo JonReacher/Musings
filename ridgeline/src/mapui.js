@@ -1,5 +1,6 @@
 import {$,ico,key,logo,esc} from './ui.js'
-import {Chart,CHART_SIZE,ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
+import {Chart,CHART_SIZE,ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
+import {currentStage,goalStatus,goalTask,goalHint,goalRadius,operationClock,reserveLabel,stageRule} from './operation-ui.js'
 import {MAX_HP} from './combat.js'
 import {KITS,TOOLS,VEHICLES,kitCode,kitName} from './kits.js'
 import {modes,leaders,roes,groups,groupOf,lookPoint,activeRule} from './sim.js'
@@ -37,6 +38,7 @@ const routeEdit=id=>id==='route'||id==='recon'
 const ruleName=o=>roes[routeRule(o)]
 const commandName=id=>planText[id].label||actions[id][0]
 const countStops=n=>n+(n===1?' stop':' stops')
+const groupName=(sim,side,group)=>!group&&sim.operation&&sim.squads[side].some(u=>u.waiting)?'All active':groups[group]
 export function gridRef(p,bound=BOUND){
   const index=v=>clamp(Math.floor((v+bound)*4/bound),0,7)
   return String.fromCharCode(65+index(p.x))+(index(p.z)+1)
@@ -55,8 +57,10 @@ function equipment(u){
   return `${kitName(kit)} · ${TOOLS[kit.tool].name} ×${u.charges}`
 }
 function unitNames(sim,side,k){
+  if(k===1&&sim.operation?.support===0)return '<span class="tm-member muted">No second pair</span>'
   return sim.squads[side].slice(k*2,k*2+2).map(u=>{
     const {name,hp,dead,slot}=u
+    if(u.waiting)return `<span class="tm-member muted">${esc(name)} <span class="tm-kit">${kitCode(u)}</span></span>`
     const percent=100*clamp(hp/MAX_HP,0,1)
     const color=percent<35?'low':percent<65?'mid':''
     const id=hp>0&&sim.sync[side].assignments[slot]
@@ -71,7 +75,7 @@ function partnerPanel(sim,side){
   const lead=sim.players[other]
   return `<div class="tm-other ${other?'sky':'sea'}">
     ${ico('radio',19)} <b title="${equipment(lead)}">${leaders[other]} · ${kitCode(lead)}</b>
-    ${lead.hp<=0?'<span class="red">Leader down</span>':sim.teams[other].map((o,k)=>`<span>${k+1} · ${o.ready?'Stand by':o.staged?'Staged':modes[o.mode]}</span>`).join('')}
+    ${lead.hp<=0?'<span class="red">Leader down</span>':sim.teams[other].map((o,k)=>`<span>${k+1} · ${sim.squads[other][2*k].waiting?reserveLabel(sim.operation):o.ready?'Stand by':o.staged?'Staged':modes[o.mode]}</span>`).join('')}
   </div>`
 }
 function routeLine(c,px,route,color,scale){
@@ -79,9 +83,11 @@ function routeLine(c,px,route,color,scale){
   for(const q of route)c.lineTo(px(q.x),px(q.z))
   c.strokeStyle=color;c.lineWidth=2.7*scale;c.setLineDash([9*scale,7*scale]);c.stroke();c.setLineDash([])
 }
-function labelHeight(px,cursor,sim,x,w,top,bottom,scale,room){
+function labelHeight(px,cursor,sim,x,w,top,bottom,scale,room,labels){
   const z=px(cursor.z),exit=px(sim.extract.z),occupied=[]
-  if(sim.intel){
+  if(sim.operation){
+    for(const g of currentStage(sim.operation).goals)occupied.push([px(g.x),px(g.z)])
+  }else if(sim.intel){
     for(const site of sim.intel)occupied.push([px(site.x),px(site.z)])
     occupied.push([px(sim.extract.x),exit])
   }else{
@@ -92,10 +98,11 @@ function labelHeight(px,cursor,sim,x,w,top,bottom,scale,room){
     for(const p of points)occupied.push([px(p.x),px(p.z)])
   }
   for(const p of sim.reports)if(p.kind!=='guard')occupied.push([px(p.x),px(p.z)])
-  for(const p of sim.friendlies)occupied.push([px(p.x),px(p.z)])
+  for(const p of sim.friendlies)if(!p.waiting)occupied.push([px(p.x),px(p.z)])
   const offsets=room&&scale<1?[101,-101,136,-136,72,-72]:[43,-43,72,-72,101,-101]
   for(const offset of offsets){
     const y=z+offset*scale
+    if(labels?.some(box=>Math.abs(x-box.x*scale)<w/2+box.half*scale&&Math.abs(y-box.y*scale)<(22+box.high)*scale))continue
     if(y>=top+21*scale&&y<=bottom-21*scale&&occupied.every(([u,v])=>Math.abs(x-u)>w/2+28*scale||Math.abs(y-v)>29*scale))return y
   }
   return z+(z>bottom-70*scale?-43:43)*scale
@@ -173,6 +180,7 @@ function pairPlan(o,time){
   return (o.ready?'Standby':live)+' · '+activeRule(o)
 }
 function pairStatus(sim,side,k,o){
+  if(sim.squads[side][k*2].waiting)return reserveLabel(sim.operation)
   const site=sim.intel?.find(s=>s.search?.side===side&&s.search.pair===k)
   if(!site)return pairPlan(o,sim.time)
   if(site.search.blocked)return '<span class="red">'+site.code+' · Exposed</span>'
@@ -214,10 +222,14 @@ export class MapUI{
         <button data-do="map-resume" class="btn slim"><kbd id="tm-back-key"></kbd> Close map</button></div>
       </header>
       <div class="tm-layout">
-        <section class="tm-map${sim.intel?' tm-village':''}">
+        <section class="tm-map${sim.intel?' tm-village':sim.operation?' tm-operation':''}">
           <div class="tm-heading"><div class="tm-objective"></div><span class="tm-grid mono"></span>
             <button class="tm-zoom hint" data-do="map-zoom"></button>
           </div>
+          ${sim.operation?`<aside class="tm-rail">
+            <div class="tm-locate">${ico('target',17)} Locate objective</div>
+            <div class="tm-goals" role="group" aria-label="Current objectives. Select one to locate it."></div>
+          </aside>`:''}
           <div class="tm-surface"><div class="chart-wrap tm-chart">
             <canvas id="tm-canvas" aria-label="Live tactical map. Select a route point or a pair."></canvas>
           </div></div>
@@ -242,6 +254,7 @@ export class MapUI{
     this.cursorLabel=$('.tm-grid')
     this.receipt=$('.tm-receipt');this.receiptTime=0
     this.summary=$('.tm-orders');this.ally=$('.tm-partner')
+    this.goals=$('.tm-goals');this.stage=null
     this.plan=$('.tm-plan');this.objective=$('.tm-objective');this.live=$('.tm-live')
     this.detail=$('.tm-detail');this.keys=$('.tm-keys');this.dial=$('.tm-dial')
     this.cache={}
@@ -269,7 +282,7 @@ export class MapUI{
       e.preventDefault()
       this.pointerInside=true;this.pointOnMap(e)
       if(e.button===2||e.button===1){
-        if((sim.intel||this.chart.wide)&&this.zoom>1){
+        if((sim.intel||sim.operation||this.chart.wide)&&this.zoom>1){
           this.pan={id:e.pointerId,x:e.clientX,y:e.clientY,focus:this.focus}
           canvas.setPointerCapture(e.pointerId)
         }else app.order('mark',this.cursor)
@@ -290,6 +303,7 @@ export class MapUI{
     const app=this.app
     if(app.screen!=='map'||!this.chart)return
     $('.tm-groups').innerHTML=groupButtons(app,'map')
+    this.wholeLabel=app.sim.operation&&$('.tm-groups [data-group="0"] span')
     $('.tm-pad-pair').innerHTML=app.pad?(app.settings.cyclePairs?key('← →')+' Cycle pairs':'Repeat for all'):''
     $('.tm-next').innerHTML=key(app.pad?'Y':'Q')+' Next menu'
     this.zoomLabel()
@@ -315,6 +329,7 @@ export class MapUI{
       case 'map-page':this.nextPage(+b.dataset.page);break
       case 'map-next':this.nextPage();break
       case 'map-zoom':this.toggleZoom();break
+      case 'map-goal':this.locateGoal(+b.dataset.goal);break
       case 'map-confirm':this.issue();break
       case 'map-order':this.select(+b.dataset.slot,false);this.issue();break
     }
@@ -345,7 +360,7 @@ export class MapUI{
     return levels.find(z=>z>this.zoom)??1
   }
   zoomLabel(){
-    const button=$('.tm-zoom'),large=this.chart.terrain.arid||this.chart.wide
+    const button=$('.tm-zoom'),large=this.chart.terrain.arid||this.chart.wide||!!this.app.sim.operation
     const action=large?(this.nextZoom===1?'Overview':'Zoom '+this.nextZoom+'×'):this.zoom===1?'Zoom in':'Zoom out'
     button.innerHTML=key(this.app.pad?'RT':'Z')+' '+action
     button.setAttribute('aria-pressed',String(this.zoom>1))
@@ -357,13 +372,27 @@ export class MapUI{
     this.pan=null
     // A hidden mouse cursor must still point to the same case if the
     // player zooms with Z and clicks without moving the mouse first.
-    const anchor=(this.chart.terrain.arid||this.chart.wide)&&this.pointerInside&&!this.app.pad
+    const anchor=(this.chart.terrain.arid||this.chart.wide||this.app.sim.operation)&&this.pointerInside&&!this.app.pad
     const offset=axis=>anchor?(this.cursor[axis]-this.focus[axis])*this.zoom:0
     const dx=offset('x'),dz=offset('z')
     this.zoom=this.nextZoom
     const max=this.chart.bound*(1-1/this.zoom),edge=this.chart.bound-1
     this.focus=pos(clamp(this.cursor.x-dx/this.zoom,-max,max),clamp(this.cursor.z-dz/this.zoom,-max,max))
     if(anchor)this.aim(pos(clamp(this.focus.x+dx/this.zoom,-edge,edge),clamp(this.focus.z+dz/this.zoom,-edge,edge)))
+    this.zoomLabel();this.app.sound.tick();this.frame(.1)
+  }
+  // Centre the selected pin without issuing an order or moving a soldier.
+  // Keep close views usable on a large field and clamp at the map edges.
+  locateGoal(index){
+    const {sim}=this.app
+    const g=sim.operation&&currentStage(sim.operation).goals[index]
+    if(!g)return
+    const {bound}=this.chart
+    this.pan=null;this.pointerInside=false
+    while(this.nextZoom>1&&bound*2/this.zoom>116)this.zoom=this.nextZoom
+    const max=bound*(1-1/this.zoom)
+    this.focus=pos(clamp(g.x,-max,max),clamp(g.z,-max,max))
+    this.aim(pos(g.x,g.z))
     this.zoomLabel();this.app.sound.tick();this.frame(.1)
   }
   aim(p){
@@ -459,7 +488,7 @@ export class MapUI{
     const heading=commandName(id)
     const confirm=pad?this.flick?'LB':'A':'Enter'
     this.html('center',`<button class="tm-${confirm.toLowerCase()}" data-do="map-confirm" aria-label="${esc(verb+' · '+heading)}" ${why?'disabled':''}>
-      <small>${groups[group]}</small>${why?ico('lock',26):key(confirm)}<strong>${this.flick&&!why?'Release':verb}</strong></button>`)
+      <small>${groupName(sim,side,group)}</small>${why?ico('lock',26):key(confirm)}<strong>${this.flick&&!why?'Release':verb}</strong></button>`)
     let hint=why||choice.help
     if(!why&&changing)hint=id==='recon'?'Turn the last waypoint into a recon point. Keep its place in the route.':
       'Turn the last recon point into a regular waypoint. The pair will pass through.'
@@ -484,6 +513,38 @@ export class MapUI{
       ['RB','Stage route'],...this.app.settings.toggle?[]:[['LB',this.flick?'Release':'Flick LS']]
     ]:[['Arrows','Select'],['Enter','Confirm'],['V','Stage route'],['R','Move route']]))
   }
+  operationPanel(sim,side,pad){
+    const op=sim.operation,stage=currentStage(op),player=sim.players[side]
+    // The second pair can arrive while the map is still open.
+    const all=groupName(sim,side,0)
+    if(this.wholeLabel&&this.wholeLabel.textContent!==all)this.wholeLabel.textContent=all
+    const urgent=op.limit&&op.limit-sim.time<=30
+    this.html('objective',`<b class="tm-stage">${op.stage+1}/${op.stages.length}</b>
+      <strong title="${esc(stage.name)}">${esc(stage.name)}</strong>
+      <span class="tm-rule">${stageRule(stage)}</span>
+      <span class="mono ${urgent?'red':''}">${operationClock(sim)}${op.limit?' left':''}</span>`)
+    // Keep button identity stable as distances, progress and timers change.
+    if(this.stage!==stage){
+      this.stage=stage
+      this.goals.innerHTML=stage.goals.map((g,i)=>`<button data-do="map-goal" data-goal="${i}">
+        <b>${g.code}</b><strong>${esc(g.name)}</strong><span></span><small></small><em></em><i></i>
+      </button>`).join('')
+    }
+    for(const [i,g] of stage.goals.entries()){
+      const node=this.goals.children[i]
+      const status=goalStatus(g,sim,side)
+      const range=g.kind==='survive'||g.done?'':Math.round(dist(player,g))+' m'
+      const task=(g.optional?'Bonus · ':'')+goalTask(g,sim,side,pad)
+      const title='Locate '+g.code+' · '+g.name+' — '+goalHint(g,sim,side,pad)
+      if(node.title!==title)node.title=title
+      const [,,counter,action,distance,bar]=node.children
+      if(counter.textContent!==status)counter.textContent=status
+      if(action.textContent!==task)action.textContent=task
+      if(distance.textContent!==range)distance.textContent=range
+      node.style.setProperty('--goal',goalColor(g))
+      bar.style.transform='scaleX('+clamp(g.done?1:g.elapsed/g.seconds,0,1).toFixed(3)+')'
+    }
+  }
   frame(dt){
     if(!this.chart||!this.app.sim||this.app.screen!=='map')return
     if(this.receiptTime>0&&(this.receiptTime-=dt)<=0)this.receipt.textContent=''
@@ -496,6 +557,13 @@ export class MapUI{
     this.aim(pos(this.cursor.x,this.cursor.z))
     this.html('summary',ordersPanel(sim,side,group))
     this.html('ally',partnerPanel(sim,side))
+    if(sim.operation)this.operationPanel(sim,side,pad)
+    else this.classicPanel(sim,side,player)
+    this.html('live',!player.hp?'<b class="red">Leader down</b>':sim.alertUntil>sim.time?'<b class="red">Contact</b>':'Live')
+    this.describe(sim,side,group,pad,pairs)
+    this.drawChart(sim,side,group,pad,pairs)
+  }
+  classicPanel(sim,side,player){
     const target=sim.objective(side)
     const objective=sim.intel?sim.saved?intelExit(sim):intelCount(sim)+'/'+sim.intel.length+' · '+intelLabel(sim,target):
       sim.release?sim.releaseLabel():!sim.saved?(sim.map.teamRescue?'Free the scout':'Free the prisoner'):sim.escort===null?'Collect prisoner':'Reach extraction'
@@ -512,9 +580,6 @@ export class MapUI{
       const seen=(sim.intel?guards:sim.reports.length)?`<span class="tm-intel">${ico('eye',17)} ${guards} seen</span>`:''
       this.html('objective',`${ico(symbol,19)}<strong>${objective} · ${distance}&nbsp;m</strong>${seen}`)
     }
-    this.html('live',!player.hp?'<b class="red">Leader down</b>':sim.alertUntil>sim.time?'<b class="red">Contact</b>':'Live')
-    this.describe(sim,side,group,pad,pairs)
-    this.drawChart(sim,side,group,pad,pairs)
   }
   drawChart(sim,side,group,pad,pairs){
     const {ctx:c,X:px}=this.chart,z=this.zoom,half=CHART_SIZE/(2*z)
@@ -528,7 +593,7 @@ export class MapUI{
     const {keys}=this.app.input,shift=!pad&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
     const tool=shift?'route':this.tool
     const site=snapSite(sim,this.cursor,tool),cursor=site??this.cursor
-    const {ctx:c,X:px}=this.chart,scale=sim.intel||this.chart.wide?1/this.zoom:1
+    const {ctx:c,X:px}=this.chart,scale=sim.intel||sim.operation||this.chart.wide?1/this.zoom:1
     this.chart.draw({sim,side,group,cursor,zoom:this.zoom})
     const selected=this.pickPair(shift)
     const blocked=[]
@@ -553,9 +618,17 @@ export class MapUI{
     const soldier=soldierAt(sim,side,cursor)||(sim.coop&&soldierAt(sim,1-side,cursor))
     const mine=sim.mines.find(m=>dist2(m,cursor)<1.55**2)
     const vehicle=sim.vehicles.find(t=>cursor.x>=t.left&&cursor.x<=t.right&&cursor.z>=t.top&&cursor.z<=t.bottom)
-    if(!plot&&!report&&!soldier&&!mine&&!vehicle)return
+    let goal=null
+    if(sim.operation){
+      const reach=16/(this.chart.S*this.zoom)
+      for(const g of currentStage(sim.operation).goals){
+        const d=dist2(g,cursor)
+        if(d<=Math.max(reach,goalRadius(g))**2&&(!goal||d<dist2(goal,cursor)))goal=g
+      }
+    }
+    if(!plot&&!report&&!soldier&&!mine&&!vehicle&&!goal)return
     const label=tool==='recon'?'Recon point':'Waypoint'
-    let text=selected>=0?'Select '+groups[selected]:groups[group]+' · '+label
+    let text=selected>=0?'Select '+groups[selected]:groupName(sim,side,group)+' · '+label
     const room=sim.world.roomAt(cursor.x,cursor.z)
     if(room&&selected<0){
       const name=room.plan.address?'Casa '+room.plan.address:room.plan.sign||fieldTypes[room.k][0]
@@ -574,6 +647,9 @@ export class MapUI{
     if(site&&!blocked.length&&pairs.length){
       text=site.code+' · '+site.file+' · '+(site.search?site.search.blocked?'Exposed':'Copying':'Final recon')
       if(site.search?.blocked)color=FOE
+    }else if(goal&&selected<0&&!blocked.length){
+      text=goal.code+' · '+goalHint(goal,sim,side,pad)
+      color=goalColor(goal)
     }else if(soldier&&(selected>=0||!report)){
       text=(selected>=0?'Select '+groups[selected]+'  /  ':'')+soldier.name+' · '+equipment(soldier)
       color=soldier.side?BRAVO:ALPHA
@@ -591,10 +667,10 @@ export class MapUI{
       color=GOLD
     }
     text=text.toUpperCase()
-    const size=sim.intel||this.chart.wide?25*scale:this.zoom>1?16:22,span=CHART_SIZE/this.zoom
+    const size=sim.intel||sim.operation||this.chart.wide?25*scale:this.zoom>1?16:22,span=CHART_SIZE/this.zoom
     c.font='600 '+size+'px Condensed';c.textAlign='center';c.textBaseline='middle'
     const w=Math.min(span-8,c.measureText(text).width+size),x=clamp(px(cursor.x),left+w/2+4,left+span-w/2-4)
-    const y=labelHeight(px,cursor,sim,x,w,top,top+span,scale,room)
+    const y=labelHeight(px,cursor,sim,x,w,top,top+span,scale,room,this.chart.goalLabels)
     c.fillStyle='#0b1514ea';c.fillRect(x-w*.5,y-size*.73,w,size*1.46)
     c.fillStyle=color
     c.fillText(text,x,y,w-size)

@@ -231,7 +231,7 @@ Both editors fit objects to the ground automatically. Closed buildings use stone
 
 ## Asset quality
 
-Choose **Settings → Display → Asset quality** in Commander or **Asset quality** under **Mission** in [Ghost Studio](../ghost-studio/index.html). Both standalone pages include both sets. Pages served from the same origin read the same local preference when they open. Browsers can give downloaded HTML files separate storage, so select the level in each file if needed.
+Choose **Settings → Display → Asset quality** in Commander or **Asset quality** below **Operations** in [Ghost Studio](../ghost-studio/index.html). Both standalone pages include both sets. Pages served from the same origin read the same local preference when they open. Browsers can give downloaded HTML files separate storage, so select the level in each file if needed.
 
 | Setting | What you see |
 | --- | --- |
@@ -240,7 +240,7 @@ Choose **Settings → Display → Asset quality** in Commander or **Asset qualit
 
 Studio refreshes its library and 3D view immediately. In a mission, a change applies on the next deployment. The choice stays local. Players can use different levels in co-op and share the same maps, collision, cover, routes, doors and objectives.
 
-Studio’s **Packs → Pack decoration** controls the density of regional scenery details stored in a version 4 mission. **Asset quality** controls how your browser renders that mission. The same authored pack works with either asset set.
+Studio’s **Packs → Pack decoration** controls the density of regional scenery details stored in version 4 and 5 missions. **Asset quality** controls how your browser renders that mission. The same authored pack works with either asset set.
 
 To compare a scene, open **Settings → Camera views** and toggle **Assets**. The camera and render preset stay fixed. This comparison leaves the saved preference alone. You can also open [Basic](index.html?assets=basic) or [High](index.html?assets=high) for one visit.
 

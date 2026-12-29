@@ -1,17 +1,18 @@
-# Ghost Studio handoff — Milestone 6
+# Ghost Studio handoff — Milestone 7
 
-[Studio](../index.html) · [Commander](../../ridgeline/index.html) · [Author guide](../DEVELOPMENT_HANDOFF.md) · [Roadmap](DEVELOPMENT_ROADMAP.md) · [Measurements](PERFORMANCE.md) · [Milestone 7 prompt](NEXT_SESSION_PROMPT.md)
+[Studio](../index.html) · [Commander](../../ridgeline/index.html) · [Author guide](../DEVELOPMENT_HANDOFF.md) · [Roadmap](DEVELOPMENT_ROADMAP.md) · [Measurements](PERFORMANCE.md) · [Maintenance prompt](NEXT_SESSION_PROMPT.md)
 
 ## Launch and share
 
 Use both checked-in HTML files from the same revision. Each contains all its assets. Open `ghost-studio/index.html` in a desktop browser. If local HTML is blocked, run `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root. Visit [Studio](http://127.0.0.1:8000/ghost-studio/) and [Commander](http://127.0.0.1:8000/ridgeline/).
 
+- **Open → Iron Junction → Playtest**. Select **Paper Trail** and use seed **42**. Walk north to A. Press **E** and stay by the desk for three seconds. Hold the warehouse floor for five seconds. Continue north through the back door to the pickup. Try seed **0** at night or run the west bonus first. **Operations** in Studio changes the defaults. A briefing choice lasts for that deployment.
 - **Open → Belfry Crossing → Playtest → Deploy squad**. Go north through the ruined town into the church. Release the scout with a teammate and extract beyond the north door. Return to the editor and repeat at night by changing the deployment time. Open **Packs** to try a different region or detail level.
 - **Open → Lantern Pass → Playtest → Deploy squad** starts a rescue at night. Walk north, use **E** with an AI helper beside the scout, stay for two seconds and escort the scout north. **Open → Relay Station** has three cases along the central road. Use **E** with a teammate for three seconds at each, then extract. **Esc → Back to editor** returns to the draft.
 - Use **Mission** to preview the objective, fire orders, lighting, visibility, sky and distant scenery. Frame a marker in 3D. **Apply** records one undo step. **Locate** finds a blocked marker. The [guide](../DEVELOPMENT_HANDOFF.md) covers both examples, custom author fields, brushes, terrain and scatter.
 - **Performance** at the asset count compares 54 m areas, lists coincident placements and reads the last completed 3D frame. Frame a busy area, wait for redraw and reopen the review. The estimate and the measured frame answer different questions. Use Playtest and **Save stats** to include active squads.
 - **Save** stores a named map in `ridgeline.maps`. Reload Commander on the same origin and choose **Solo mission → Mission → Deploy squad**. Both apps use `ridgeline.editorDraft`. To move across devices, sites or browser profiles, **Export** and use **Mission editor → Import → Save → Back → Solo mission** in Commander.
-- **Asset quality** below **Mission** switches between original Basic artwork and High. To compare in Commander, open **Settings → Camera views** and toggle **Assets**. Saved mission files are identical across quality levels.
+- **Asset quality** below **Operations** switches between original Basic artwork and High. To compare in Commander, open **Settings → Camera views** and toggle **Assets**. Saved mission files are identical across quality levels.
 
 ## Decisions and entry points
 
@@ -19,7 +20,7 @@ Read the [architecture](ARCHITECTURE.md) and [Commander reference](GHOST_COMMAND
 
 - `ghost-studio/src/editor.js` extends `ridgeline/src/editor.js`. `mission-panel.js` previews a validated working copy in the existing chart and `perspective.js`. `guides.js` and `sites.js` use the same active case points. `population.js` and `asset-brush.js` emit editable props. Keep room and item order stable.
 - `ridgeline/src/editor-state.js` owns `MapEdits.change`, `configureMission`, `editableMap` and `editorFields`. Use these and `exportMission` to preserve unrecognized fields. `ghost-studio/src/files.js` protects drafts, libraries and transfers. Never serialize trusted Scenarios or accept executable data.
-- `world.js` accepts versions 1–4. Rescue options and fire orders alone keep legacy versions. Version 3 requires `environment` and supports `collectIntel`. `landform.js: hasLandform` distinguishes generated terrain from the original 160 m alpine ground even on v3. Older custom fields with newly reserved names block conversion. Preserve that behavior.
+- `world.js` accepts versions 1–5. Rescue options and fire orders alone keep legacy versions. Version 3 requires `environment` and supports `collectIntel`. `landform.js: hasLandform` distinguishes generated terrain from the original 160 m alpine ground even on v3. Older custom fields with newly reserved names block conversion. Preserve that behavior.
 - `caseSite` derives search markers from three ordinary desks, leaving unknown author fields on the source records. `checkMission` checks clearance, separation and paths. `sim.js` reuses the team release and `intel.js` search. The original village keeps its own plans, tactical labels and audio. `menu.js`, `cartography.js`, `mapui.js` and `hud.js` describe authored objectives without assuming a village layout.
 - `environment.js`, `main.js` and `network.js` preserve deployment choices and negotiate support. `landscape.js`, `view.js` and `surfaces.js` separate panorama, distant trees and fixtures from ground and collision. `atmosphere.js`, `resolve.js`, `night-gl.js`, `moonlight.js`, `software.js` and `pixels.ts` use scene depth for fog and exposure. AI, ballistics and thermal optics remain unchanged. No new dependency.
 
@@ -28,7 +29,15 @@ Read the [architecture](ARCHITECTURE.md) and [Commander reference](GHOST_COMMAND
 - Version 4 requires `environment` and `theater`, with optional generated terrain. The 37 new objects require v4. `ridgeline/src/theater.js`, `world.js`, `editor-state.js: configureTheater` and `network.js` validate, convert and negotiate the same data. Preserve custom notes and keep authored damage stages when changing time.
 - `ghost-studio/src/packs.js` defines nine regional palettes and defaults. `pack-controls.js`, the asset brush and `population.js` produce ordinary items. The 15 scatter recipes leave every addition editable. The starter maps in `ghost-studio/examples/` need no scripting.
 - `ridgeline/src/europe-plan.js` defines shared footprints and openings. `europe.js`, `europe-interiors.js`, `europe-roofs.js`, `street-props.js`, `regional-props.js`, `scenery.js` and `finish.js` build both levels of detail in existing static batches. Use `earthworks.js` for crater and firing step heights. Ground, doorway, navigation and projectile clearance must agree.
-- `regions.js`, `field-surface.js`, `paving.js`, `horizon.js` and `landscape.js` cover surfaces, roads, foliage and distant scenery. `fire.js` and `fire-art.js` share one set of emitters across `fire-gl.js` and `fire-raster.js`. `ambience.js` mixes procedural noise with the existing sound system. The reference images were absent. Art was developed against existing high detail environments in the repository. No external models or dependencies were added.
+- `regions.js`, `field-surface.js`, `paving.js`, `horizon.js` and `landscape.js` cover surfaces, roads, foliage and distant scenery. `fire.js` and `fire-art.js` share one set of emitters across `fire-gl.js` and `fire-raster.js`. `ambience.js` mixes procedural noise with the existing sound system. The initial art used the repository’s high-detail environments. Daytime masonry and nighttime ember references arrived after the first town release. No external models or dependencies were added.
+
+## Operations on a shared map
+
+- [Iron Junction](../examples/iron-junction.json) has 834 records, 51 walk-in buildings and one 224 m street plan shared by Paper Trail, Anchor Watch, Cold Iron, Twin Signals, Last Freight and the Classic rescue. The [author guide](../DEVELOPMENT_HANDOFF.md) explains the alternate goals and how to add an operation to another map.
+- `ghost-studio/src/operation-panel.js` owns the editing session. `operation-draft.js` preserves unsupported fields, `operation-controls.js` builds the forms and `operation-guides.js` draws the same markers on the map and in perspective. Validate the whole working copy before applying it through `configureOperations`. Reordering and deleting tasks can change prerequisites.
+- `ridgeline/src/operation-plan.js` supplies six templates. `operation-format.js` validates the optional v5 data. `operation-layout.js` checks both leaders, alternates, patrols, interaction points, parked targets and routes. `world.js: deploymentWorld` produces a temporary v4 layout with a non-enumerable operation plan. Keep the original v5 file for saves, replay and network transfer. Classic uses index 0.
+- `operation-picker.js` handles selection in both briefings. `operation.js` runs the current objectives and finite arrivals. `checkpoint.js` keeps one in-memory solo retry point. `operation-ui.js`, `mapui.js` and `hud.js` read the current state. `view.js` updates visibility when a stage changes. Waiting slots retain their IDs across the simulation, rendering, commands and network snapshots.
+- `network.js` requires `operations: 1` for v5. The host sends the selected seed, scenario and validated map. Guests resolve the same plan and receive compact host updates. Changing the selection invalidates readiness. See the [data contract](GHOST_COMMANDER_REFERENCE.md) and `ridgeline/tests/network-operations-browser.mjs` before changing it.
 
 ## Performance
 
@@ -48,6 +57,8 @@ npm run build
 npm run build:qa
 npm test
 node --test ../ghost-studio/test-*.mjs
+node ../ghost-studio/check-regions.mjs
+node ../ghost-studio/check-operations.mjs
 for test in ../ghost-studio/test-*.py; do python3 "$test" || exit 1; done
 npm run test:browser
 ```
@@ -56,8 +67,10 @@ Use `node build.mjs --studio` for Studio-only iteration. Commit matching release
 
 ```sh
 npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0
-node tests/network-live.mjs --direct
+node tests/network-live.mjs --direct --play
 ```
+
+Pass `--direct` alone for a shorter lobby and replay check. Adding `--play` steers both squads with ordinary commands through each Iron Junction objective. This test uses local peers. It does not measure latency, NAT traversal or a public matchmaking service.
 
 ## Verification record
 
@@ -67,6 +80,16 @@ node tests/network-live.mjs --direct
 - A native WebRTC test ran a High host and a Basic guest through a mission transfer, deployment, squad handoff, restart and extraction. Both kept their own tier. See [browser measurements](../../ridgeline/PERFORMANCE.md#basic-and-high-assets) for the performance tradeoffs.
 - Each optional [model library](../../ridgeline/tools/library/README.md) passed glTF validation for all 271 GLBs. The equipment uses different material groups in High. Comparing triangles by mounting frame confirmed identical positions and normals for 1,264,612 triangles, with all 148 grip markers preserved. The seven character skeletons, bind matrices and 82 animation clips matched across tiers.
 - `python3 ghost-studio/test-assets.py` exercises the two built pages together. It compares all 64 thumbnails, swaps a live perspective both ways, checks history and draft isolation, and verifies that temporary Commander comparisons preserve saved preferences. The [asset quality notes](ARCHITECTURE.md#shared-asset-quality) describe where to add future variants.
+
+- The Milestone 7 candidate `13888d2` passed 654 Commander and 121 Studio model tests, all 15 Studio and 42 Commander browser scripts and the direct WebRTC suite with `--play`. The legacy editor test exceeded its five-second fixture load deadline on the first pass. It passed unchanged in isolation and the remaining nine scripts passed on resumption.
+- The region sweep passed 369 terrain and pack combinations, 9,225 generated objects and 36,900 ground and collision checks. The mission sweep passed 96 map and template pairs, 1,568 deployments and 81,902 route checks, including 128 seeds per Iron Junction scenario. Each scenario produced 128 distinct post and arrival layouts.
+- Both Iron Junction and Belfry Crossing exported unchanged, imported into a clean Commander profile, deployed at night and paused. The five scenarios were selectable after import. Firefox 153 and WebKit 26.5 opened the extracted files directly. Managed Chromium 156 blocks local files here, so it used the same bytes on an isolated test origin. External page requests were blocked.
+- Milestone 7 added `ridgeline/tests/operation.test.js`, `operation-ui.test.js` and the matching browser scripts. Checks include interrupted searches, two independent actions, timed defense and defeat, alternate victories, checkpoints with active projectiles, reserve units, weather changes, actor handoff, keyboard movement, same-seed replay and narrow displays. Studio’s `test-operations.mjs` and `test-operations.py` check editing, map and 3D placement, metadata, transfer and play.
+- A separate simulation exercise supplied ordinary movement, interaction and soldier-switch inputs on Iron Junction. Both direct Paper Trail approaches, six bonus routes and eight alternate Last Freight exits succeeded. Six of ten solo template runs and nineteen of twenty two-squad attempts finished. Combat eliminated the team in the remaining five, including one Veteran co-op run. The exercise checked routes with fixed commands. The results cannot predict player win rates.
+- Native local WebRTC covered a simultaneous search and vehicle sabotage, co-op reinforcement, handoff, disconnect, replacement, shared extraction and same-seed restart. Separate sessions exchanged controls, reached victory on both peers and replayed the same seed in all five Iron Junction operations. They took 40, 69, 59, 93 and 95 seconds of simulation time in menu order. Browser tests use an ordered local transport. The large snapshot test used 10,644 of the 15,900 permitted characters.
+- A generated narrow-alley case could leave a random start separated from a stage by a corner without a navigation cell. `operation-layout.js` now tests the start against every candidate destination and the patrol against its endpoint. A timed route can budget a walk back through its starting junction. The regression preserves the failing seeds in `tests/operation.test.js`.
+- [Performance checks](PERFORMANCE.md#milestone-7-regression-check) include the four existing routes and two new Paper Trail deployments. Use the same renderer throughout a comparison.
+
 - Milestone 6 passed 625 Commander and 112 Studio model checks, 39 Commander and 14 Studio browser scripts and the direct WebRTC suite. `test-performance.mjs` and `test-performance.py` cover the optional review, including the camera, overlapping placements, undo and export. In a separate replay, 17 scenarios matched all 300 simulation steps and 42,500 sight and impact queries against Milestone 5. Another 5,000 navigation routes matched exactly, including 3,900 detours.
 - A separate 120-frame WebGL submission check measured index data at the API. Over the whole route Timber Line fell from 18.61 to 6.91 MB, both town runs from 2.43 to 0.97 MB and Crossfire from 29.32 to 5.67 MB. See [WebGL submissions](PERFORMANCE.md#webgl-submissions) for vertex data, draws and how to interpret the results.
 - Milestone 6 matched all 72 original Milestone 5 regional screenshots byte for byte (nine regions, Basic and High, day and night, software and SwiftShader). The 48 older Milestone 3 checks below also passed. The Studio performance, regional packs and timed rescues passed on Chromium 156, Firefox 153 and WebKit 26.5.
@@ -86,7 +109,8 @@ node tests/network-live.mjs --direct
 ## Limits and next steps
 
 - Cases A–C follow file order. Moving an earlier desk moves its case. Deleting it can promote another. Active cases require more than 6.7 m between search points. The retained prisoner marker becomes active again on rescue. The original Siesta operation and Sierra Seca range rely on trusted code. Editable practice maps reuse their rescue data.
-- A sky selection leaves the ground, audio and gameplay alone. Visibility is a visual control. Lighting is static per deployment. Playtest steep entrances and approach routes. A valid nav path cannot guarantee a specific squad formation or stealth outcome.
-- Scenery has no hard local limit. Start with small patches or 1,500 additions on a 2 km map. Large previews can take time and exceed storage quota. Export backups. Files over 512 KiB require confirmation. Co-op budgets are 66,000 UTF-16 units for v1 and 165,000 for v2–4. Both peers need matching capabilities. Guard and patrol slots total 20. Physical controllers, physical GPUs, Xbox Edge, matchmaking and distinct home networks have not been verified here.
+- A sky selection leaves the ground, audio and gameplay alone. Visibility is visual and can change by stage. Time of day is set at deployment. Playtest steep entrances and approach routes. A valid nav path cannot guarantee a specific squad formation or stealth outcome.
+- Scenery has no hard local limit. Start with small patches or 1,500 additions on a 2 km map. Large previews can take time and exceed storage quota. Export backups. Files over 512 KiB require confirmation. Co-op budgets are 66,000 UTF-16 units for v1 and 165,000 for v2–5. Both peers need matching capabilities. Guard and patrol slots total 20. Physical controllers, physical GPUs, Xbox Edge, matchmaking and distinct home networks have not been verified here.
 - Only ground floors are walkable. Roofs and upper storeys contribute to silhouettes and shot blocking. Vehicles are static. The sea is outside the northern boundary. Fire changes light, appearance and sound without damaging people or buildings. Turning off electrical fixtures leaves independent fires available.
-- Continue with the [Milestone 7 prompt](NEXT_SESSION_PROMPT.md). Keep the fixed routes unchanged for performance and visual regression checks.
+- Operation seeds reproduce the selected layout, conditions, equipment and scheduled arrivals. Live combat, blocked arrivals and player decisions can change the outcome. Solo retry restores the latest stage in the current run. There are no saved checkpoints across sessions or mid-stage rewinds for online partners.
+- The assigned roadmap ends here. Follow the [maintenance prompt](NEXT_SESSION_PROMPT.md) for later changes. Keep the fixed routes unchanged for performance and image comparisons.

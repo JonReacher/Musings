@@ -100,8 +100,9 @@ export class Perspective{
     this.element.remove()
   }
   rebuild(){
-    const preview=this.editor.population?.result?.map
-    const map=preview??this.editor.missionPanel?.preview??this.editor.map,lastTerrain=preview??this.editor.lastTerrain
+    const preview=this.editor.population?.result?.map,operation=this.editor.operationPanel
+    const map=preview??operation?.scene??this.editor.missionPanel?.preview??this.editor.map
+    const lastTerrain=preview??operation?.geometryKey??this.editor.lastTerrain
     const options=map.version>=3?map.environment:environmentDefaults,night=options.time==='night'
     const lighting=JSON.stringify([night,night&&options.fixtures,options.sky,options.backdrop,map.theater,map.collectIntel])
     const atmosphere=JSON.stringify([options.visibility,options.exposure])
@@ -109,7 +110,7 @@ export class Perspective{
     const extract=at(map,'extract')
     // Removing a marker shifts array indices even when scenery is unchanged.
     // The mission settings preview never changes the item list.
-    const indexed=preview??this.editor.map
+    const indexed=preview??operation?.scene??this.editor.map
     if(this.indexed!==indexed){
       this.indexed=indexed
       this.props=map.items.flatMap((o,index)=>fieldTypes[o.k][3]?[index]:[])

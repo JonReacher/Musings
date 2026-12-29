@@ -33,7 +33,7 @@ export function markerList(map,bound,preview=false){
     [marker('alpha'),marker('bravo'),...map.intel.map(site=>marker('desk',site)),marker('extract'),marker('prisoner')]:
     singles.map(k=>marker(k))
   return `<div class="ed-jump">
-    <div class="cap">${preview?'Frame a marker':'Mission markers'}</div>${rows.join('')}
+    <div class="cap">${preview?'Frame a marker':map.version===5?'Classic markers':'Mission markers'}</div>${rows.join('')}
   </div>`
 }
 
@@ -75,7 +75,7 @@ export function enemyList(map,bound,preview=false){
 // the same objects. Capture its index before that happens so Locate still
 // selects the right case or patrol even when two markers overlap exactly.
 export function routeWithMarker(map,status){
-  if(!status.point||status.marker)return status
+  if(!status.point||status.marker||status.operation)return status
   const end=!status.point.k
   const index=map.items.findIndex(o=>(end?o.to:o)===status.point)
   return index<0?status:{...status,marker:{index,end}}
@@ -121,7 +121,8 @@ function briefing(map,bound,status){
     'A leader can free the prisoner alone. Get within 3.35 m, keep the prisoner in sight and press E.'
   return `<h3 class="row ${status.ok?'sea':'red'}">${ico(status.ok?'check':'alert',19)}${status.ok?'Routes clear':'Route blocked'}</h3>
     <p>${esc(status.message)}</p>
-    ${status.point?btn('Locate · '+gridName(status.point,bound),'ed-mission-locate','pin','slim wide'):''}
+    ${map.version===5?'<p class="muted">These objectives and markers belong to Classic. Edit other missions in Operations.</p>':''}
+    ${status.point&&!status.operation?btn('Locate · '+gridName(status.point,bound),'ed-mission-locate','pin','slim wide'):''}
     ${markerList(map,bound,true)}
     ${enemyList(map,bound,true)}
     <p class="muted">${intel?'Apply to place or move cases.':'Apply, then drag a marker to move it.'}</p>
@@ -188,7 +189,7 @@ export class MissionPanel{
         const upgrade=this.original.version<4
         status.className=upgrade?'orange':'muted'
         status.textContent=upgrade?'Apply upgrades to version 4. Use the matching Commander. Undo restores the draft.':
-          'Version 4 · Apply in one undo step.'
+          'Version '+this.original.version+' · Apply in one undo step.'
         apply.disabled=false
       }catch(e){
         apply.disabled=true

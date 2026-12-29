@@ -1,8 +1,9 @@
 import {advanceSight,resetSight} from './handling.js'
 import {dialFor} from './scope.js'
-import {World, BOUND, at, actors, clamp, lerp, pos, round, point, bearing, dist, dist2, diff, rng, PI} from './world.js'
+import {World, deploymentWorld, BOUND, at, actors, clamp, lerp, pos, round, point, bearing, dist, dist2, diff, rng, PI} from './world.js'
 import {beginSearch,intelInteraction,interruptSearch,objectiveSite,reconArrival,updateIntel} from './intel.js'
 
+import {advanceOperation,beginTask,operationInteraction,operationSlot,operationSquads,operationTarget,startOperation} from './operation.js'
 import {issue} from './commands.js'
 import {createSync,assignedGuard,updateSync,releaseSync} from './sync.js'
 import {beginRecon,updateRecon,reconHeading,reconTarget,recordIncoming,expireReports} from './recon.js'
@@ -119,12 +120,18 @@ function indoorSlot(world,p,j){
 }
 
 export class Mission {
-  constructor(map,{world,coop=false,difficulty='regular',squads,night=map.version>=3&&map.environment?.time==='night'}={}){
-    this.night=night===true
+  constructor(map,{world,coop=false,difficulty,squads,night,selection}={}){
+    if(map.version===5){
+      world=deploymentWorld(map,selection,coop)
+      map=world.map
+    }
+    const plan=map.operation
+    if(difficulty===undefined)difficulty=plan?.level??'regular'
+    this.night=night===undefined?map.version>=3&&map.environment?.time==='night':night===true
     this.world=world instanceof World&&world.map===map?world:new World(map)
     this.map=map;this.coop=coop;this.difficulty=Object.hasOwn(LEVELS,difficulty)?difficulty:'regular'
     this.dials=VITALS[this.difficulty]
-    this.time=0;this.status='live';this.random=rng(map.seed+713)
+    this.time=0;this.status='live';this.random=rng((plan?.seed??map.seed)+713,!!plan&&!coop)
     this.players=[];this.squads=[[],[]];this.guards=[];this.units=[]
     // Practice drills and authored missions can start on return fire.
     const roe=map.initialRoe==='return'?'return':'free'
@@ -144,13 +151,15 @@ export class Mission {
     }
     for(let side=0;side<(coop?2:1);side++){
       const start=at(map,side===0?'alpha':'bravo')
-      const goal=map.collectIntel?map.intel[0]:at(map,'prisoner')
+      const goal=plan?plan.stages[0].goals.find(g=>!g.optional):
+        map.collectIntel?map.intel[0]:at(map,'prisoner')
       const leader=add('leader',side,-1,start,start.heading??bearing(start,goal))
       this.inputs[side].yaw=leader.yaw;this.inputs[side].pitch=-.115;leader.pitch=-.115
       this.players.push(leader)
       for(let j=0;j<4;j++){
         let p=j%2===0?offset(leader,j===0?-3.2:3.2,-4.45,leader.yaw):formationPoint(leader,j,'wedge')
-        this.squads[side].push(add('ally',side,j,this.world.safe(p)||start,leader.yaw))
+        p=plan?operationSlot(this.world,start,p,this.units):this.world.safe(p)||start
+        this.squads[side].push(add('ally',side,j,p,leader.yaw))
       }
     }
     // Plan the initial patrols while loading. Otherwise a dense editor map
@@ -160,22 +169,23 @@ export class Mission {
       const g=add('guard',2,-1,o,o.to?bearing(o,o.to):o.r*PI/2)
       if(o.lookout)g.lookout=true
       g.cool=this.random()*.4;g.focus=this.random()*10
-      if(g.patrol)this.firstPatrols[g.id]=this.world.nav.path(g,g.patrol)
+      if(g.patrol&&!plan?.posts[this.guards.length].stage)this.firstPatrols[g.id]=this.world.nav.path(g,g.patrol)
       this.guards.push(g)
     }
-    this.prisoner=this.intel?null:add('vip',3,-1,at(map,'prisoner'),PI)
+    this.prisoner=this.intel||plan?null:add('vip',3,-1,at(map,'prisoner'),PI)
     if(this.prisoner)this.prisoner.crouch=true
     this.friendlies=this.units.filter(u=>u.side<2)
     this.rosters=this.players.map(p=>this.friendlies.filter(u=>u.side===p.side))
     this.combatants=[...this.friendlies,...this.guards]
     this.friendsWithVip=this.prisoner?[...this.friendlies,this.prisoner]:this.friendlies
-    issueEquipment(this,squads)
+    issueEquipment(this,plan?operationSquads(plan,squads):squads)
+    if(plan)startOperation(this)
     this.clock=0
     for(const a of this.friendlies)if(a.slot===0||a.slot===2)a.crouch=a.startLow=true
   }
   emit(type,data={}){this.events.push({type,...data});if(this.events.length>160)this.events.shift()}
   message(text,side=-1){this.emit('msg',{text,side})}
-  objective(side=0){return this.saved?this.extract:this.intel?objectiveSite(this,side):this.prisoner}
+  objective(side=0){return this.operation?operationTarget(this,side):this.saved?this.extract:this.intel?objectiveSite(this,side):this.prisoner}
   // Bodies, callsigns and equipment stay put. Only the command slot changes.
   // The roster is in stable ID order so repeated switches visit every survivor.
   switchSoldier(side,id=null){
@@ -265,6 +275,7 @@ export class Mission {
       if(canTreat(this.world,p,u)&&(!other||dist2(p,u)<dist2(p,other)))other=u
     }
     if(other)return {action:'revive',u:other,label:'Revive '+other.name}
+    if(this.operation)return operationInteraction(this,p)
     if(this.intel)return intelInteraction(this,p)
     const v=this.prisoner
     if(v.hp<=0||!this.inReach(p,v))return null
@@ -299,8 +310,9 @@ export class Mission {
   }
   interact(side){
     const action=this.nextInteraction(side)
-    if(!action){this.message(this.intel?'Move closer to a casualty or an intel case':'Move closer to a casualty or the prisoner',side);return}
+    if(!action){this.message(this.operation?'Move closer to an active search, vehicle marker or casualty':this.intel?'Move closer to a casualty or an intel case':'Move closer to a casualty or the prisoner',side);return}
     if(action.action==='revive')return
+    if(action.action==='operation'){beginTask(this,side,action.goal);return}
     if(action.action==='intel'){beginSearch(this,action.site,this.players[side],action.helper);return}
     if(action.action==='needHelp'){this.message(this.intel?action.label:'Move a pair to the scout, then try again',side);return}
     if(action.action==='busy')return
@@ -907,6 +919,7 @@ export class Mission {
     if(this.reports.length)expireReports(this)
     this.firstPatrols=null
     this.pings.forEach((p,i)=>{if(p&&(p.life-=dt)<=0)this.pings[i]=null})
+    if(this.operation){advanceOperation(this,dt,EXFIL);return}
     if(this.intel)updateIntel(this,dt,EXFIL)
     else this.prisonerRisk(dt)
     if(this.status!=='live')return

@@ -21,6 +21,7 @@ import hollowGrove from '../examples/green-hollow.json'
 import quay from '../examples/north-quay.json'
 import belfry from '../examples/belfry-crossing.json'
 import relay from '../examples/relay-station.json'
+import junction from '../examples/iron-junction.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
 import {protectedLibrary,readMission,sharingNotice} from './files.js'
 import {Perspective} from './perspective.js'
@@ -30,6 +31,9 @@ import {assetGroups,duplicate,normalize,toolKeywords} from './editing.js'
 import {assetStroke} from './asset-brush.js'
 import {brushControls,brushGuides,warningControl,updateCount} from './asset-controls.js'
 import {performanceButton,PerformancePanel} from './performance-panel.js'
+import {OperationPanel,operationSummary} from './operation-panel.js'
+import {operationsButton} from './operation-controls.js'
+import {pickOperation} from './operation-guides.js'
 import {extendable,extendSpan} from './sites.js'
 import {siteGuides,siteInfo} from './site-guides.js'
 import {populationBatch,removePopulation} from './population.js'
@@ -67,6 +71,9 @@ export class Editor extends MissionEditor{
     this.status=routeWithMarker(this.map,this.status)
     updateCount(this)
     missionSummary(this.map)
+    operationSummary(this.map)
+    if(this.status.operation&&!this.status.point)$('#ed-check').insertAdjacentHTML('beforeend',
+      btn('Review operation','ed-locate','pin','slim wide'))
     if(this.map.collectIntel&&this.map.intel.length<3)$('#ed-check').insertAdjacentHTML('beforeend',
       btn('Place intel case','ed-add-case','plus','slim wide'))
     const warning=sharingNotice(this.map)
@@ -135,7 +142,7 @@ export class Editor extends MissionEditor{
     const custom=editorJSON(map)!==JSON.stringify(map)
     toast(!this.status.ok?this.status.message:custom?'Imported. Extra fields stay in the file. Only supported mission features run in play.':'Imported. Save to add this map to your missions.',4500)
   }
-  get previewPanel(){return this.population??this.missionPanel}
+  get previewPanel(){return this.population??this.missionPanel??this.operationPanel}
   reset(){
     this.previewPanel?.close()
     this.lastPopulation=null
@@ -161,7 +168,8 @@ export class Editor extends MissionEditor{
         <button data-do="ed-3d" aria-label="3D view" aria-pressed="false" title="Edit in perspective (3)">${ico('cube',18)} 3D</button>
       </div>`)
     this.canvas.ondblclick=()=>{
-      if(this.sel&&this.tool==='select')this.focusSelection()
+      if(this.operationPanel)this.operationPanel.frame()
+      else if(this.sel&&this.tool==='select')this.focusSelection()
     }
     if(this.restore3D)this.switchView(true)
     this.restore3D=false
@@ -190,6 +198,7 @@ export class Editor extends MissionEditor{
         this.bindView(view)
         const point=this.selectedPoint()
         if(this.population)this.population.frame()
+        else if(this.operationPanel?.draft.zone&&!this.restore3D)this.operationPanel.frame()
         else if(point&&!this.restore3D)view.framePoint(point)
         else if(this.chart.wide&&!this.restore3D&&this.strokeFocus){
           view.pose.x=view.within(this.strokeFocus.x)
@@ -240,6 +249,7 @@ export class Editor extends MissionEditor{
         canvas.classList.add('ed-panning')
       }
       if(e.button===2||e.button===1){camera(e.button===2&&!e.shiftKey);return}
+      if(this.operationPanel?.begin(view.pointer(e)))return
       if(this.previewPanel){camera(false);return}
       const p=view.pointer(e,this.tool==='select'||this.tool==='erase')
       if(this.tool==='select'&&!p?.picked){
@@ -257,7 +267,8 @@ export class Editor extends MissionEditor{
         this.cursor=null
         if(this.drag?.type==='asset')this.drag.interrupted=true
       }
-      canvas.dataset.hover=p?.picked&&this.tool==='select'?'move':''
+      const selected=this.operationPanel&&p?pickOperation(this.operationPanel,p):p?.picked
+      canvas.dataset.hover=selected&&this.tool==='select'?'move':''
       view.request()
     }
     canvas.onpointerup=e=>{
@@ -278,7 +289,10 @@ export class Editor extends MissionEditor{
     }
     canvas.onpointercancel=()=>this.abortDrag()
     canvas.onpointerleave=()=>{if(!this.drag){this.cursor=null;view.request()}}
-    canvas.ondblclick=()=>{if(this.tool==='select')this.focusSelection()}
+    canvas.ondblclick=()=>{
+      if(this.operationPanel)this.operationPanel.frame()
+      else if(this.tool==='select')this.focusSelection()
+    }
     canvas.onwheel=e=>{
       if(e.ctrlKey)return
       e.preventDefault()
@@ -292,6 +306,7 @@ export class Editor extends MissionEditor{
     super.abortDrag()
   }
   back(){
+    if(!this.drag&&this.operationPanel?.stop())return
     if(this.previewPanel&&!this.drag){this.previewPanel.close();return}
     super.back()
   }
@@ -311,6 +326,7 @@ export class Editor extends MissionEditor{
     return this.brushPreview.stroke
   }
   begin(p){
+    if(this.operationPanel)return this.operationPanel.begin(p)
     if(this.missionPanel){
       const sel=this.at(p),o=objectAt(this.map,sel)
       if(singles.includes(o?.k)||actors.includes(o?.k)||this.missionPanel.preview?.intel?.some(q=>q.index===sel?.index))this.missionPanel.frame(sel)
@@ -327,6 +343,7 @@ export class Editor extends MissionEditor{
     super.begin(p)
   }
   follow(p){
+    if(this.drag?.type==='operation')return this.operationPanel.follow(p)
     if(this.drag?.type==='area'){this.cursor=p;this.population.follow(p);return}
     if(this.drag?.type==='asset'){
       this.cursor=p
@@ -342,6 +359,17 @@ export class Editor extends MissionEditor{
   }
   draw(pointerOnly=false){
     if(this.view){this.view.request();return}
+    if(this.operationPanel?.draft.op){
+      if(this.pendingPaint!=null){cancelAnimationFrame(this.pendingPaint);this.pendingPaint=null}
+      this.wheelRect=null
+      const p=this.cursor,b=this.chart.bound
+      $('#ed-pos').textContent=p?gridName(p,b)+' · '+(+p.x.toFixed(1))+' / '+(+p.z.toFixed(1))+' m':(2*b)+' m'
+      if(pointerOnly&&!this.viewDirty&&!this.drag?.moved)return
+      this.viewDirty=false
+      this.chart.draw({edit:true,markers:false})
+      this.operationPanel.draw()
+      return
+    }
     // The inherited chart skips a cursor-only repaint in Select. Its
     // transform already includes the large-map viewport when it does draw.
     const skip=pointerOnly&&!this.hadCursor&&!this.viewDirty&&this.tool==='select'&&!this.drag?.moved&&!this.app.pad
@@ -352,9 +380,13 @@ export class Editor extends MissionEditor{
     else if(this.population)this.population.draw()
     else siteGuides(this)
   }
-  at(p){return this.view?p.picked:super.at(p)}
+  at(p){
+    if(this.operationPanel?.draft.op)return pickOperation(this.operationPanel,p)
+    return this.view?p.picked:super.at(p)
+  }
   startBrush(code,r,p){return sculptBrush(this.map,code,r,p,this.gradeStep)}
   finish(){
+    if(this.drag?.type==='operation')return this.operationPanel.finish()
     if(this.drag?.type==='area')return this.population.finish()
     if(this.drag?.type==='asset'){
       const stroke=this.drag
@@ -373,7 +405,11 @@ export class Editor extends MissionEditor{
   }
   setView(){
     if(this.view)this.viewTools()
-    else super.setView()
+    else{
+      const resize=this.operationPanel?.draft.op&&!this.chart.wide&&this.displayedZoom!==this.zoom
+      super.setView()
+      if(resize){this.viewDirty=true;this.requestDraw()}
+    }
   }
   viewTools(){
     const percent=this.view.percent
@@ -411,6 +447,7 @@ export class Editor extends MissionEditor{
       .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
   }
   pad(axes,b,press,off,dt){
+    if(this.operationPanel)return false // Use the standard form navigation.
     if(this.previewPanel){
       if(this.app.pad&&press(1))this.previewPanel.close()
       return true
@@ -428,6 +465,7 @@ export class Editor extends MissionEditor{
       ${packButton()}
       ${populateButton()}
       ${missionButton()}
+      ${operationsButton()}
       <label class="ed-quality">Asset quality
         <select id="ed-quality" data-opt="assetQuality" title="Local models and materials in the library, 3D view and playtest">
           ${Object.entries(ASSET_QUALITY).map(([v,label])=>`<option value="${v}" ${this.app.settings.assetQuality===v?'selected':''}>${label}</option>`).join('')}
@@ -446,6 +484,7 @@ export class Editor extends MissionEditor{
     $('[data-filter=Paint]').title='Paint terrain. To paint scenery, choose an asset first.'
     terrainInspector(this)
     missionSummary(this.map)
+    operationSummary(this.map)
     const brushes=panel.querySelector('[data-kind=hill]').parentNode
     for(const k of ['basin','cliff','canyon','flat','smooth','raise','lower','unpaint'])
       brushes.append(brushes.querySelector('[data-kind='+k+']'))
@@ -529,7 +568,8 @@ export class Editor extends MissionEditor{
     if(review)review.disabled=!!(this.previewPanel||this.draft)
     if(this.previewPanel){
       this.missionPanel?.updateView()
-      this.canvas.dataset.mode=this.population?'populate':'mission'
+      if(this.operationPanel)this.operationPanel.updateView()
+      else this.canvas.dataset.mode=this.population?'populate':'mission'
       this.hints()
       return
     }
@@ -682,7 +722,8 @@ export class Editor extends MissionEditor{
         <p><b>Populate</b> previews a biome in a circle or across the whole field. Click the map to move the circle or drag out its radius. Check the result in 3D before Apply. Undo the batch or select an unchanged plant and choose Remove batch. Edited plants stay.</p>
         <p><b>Walk-in buildings</b> show five-metre door approaches. Red marks overlaps or blocked entrances. Amber marks slopes over 25°. Select a fence, wall or roadblock and use Extend to add a matching span.</p>
         <p><b>Mission</b> sets objectives and initial fire orders. Collect intel uses the first three Intel cases. Press E with an ally for a three-second search at each, then reach extraction. Switching back to rescue keeps the cases. Use <b>3D</b> to preview lighting, sky and fog. Frame a marker, then choose Apply to return to editing. Use <kbd>V</kbd> to find guards and the two ends of each patrol.</p>
-        <p><b>Try a mission</b> with Open → Relay Station for intel, Lantern Pass for a night rescue, Pine Hollow for the forest rescue, Rimrock Pass for the 2 km canyon or Switchback for the alpine rescue. Choose Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
+        <p><b>Operations</b> adds up to eight missions on the same map. Select a template, then Add. Choose a start, enemy or objective. Drag its marker or choose Place and drag out a radius. Open a stage to edit its tasks. Compare <b>This seed</b> in solo and co-op. Apply sets the selected mission for Playtest. The original mission remains available as Classic.</p>
+        <p><b>Try a mission</b> with Open → Iron Junction for five operations, Relay Station for intel, Lantern Pass for a night rescue, Pine Hollow for the forest rescue, Rimrock Pass for the 2 km canyon or Switchback for the alpine rescue. Choose Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
         <p><b>Play in Ghost Commander</b> with Save, then reload Commander on the same site and choose Solo mission. For a different device, Export here, then use Mission editor → Import → Save in Commander.</p>
       </div>`)
   }
@@ -716,7 +757,8 @@ export class Editor extends MissionEditor{
       [salt,'Desert post · Find three cases in the compound'],
       [foundry,'Industrial district · Machine halls and a freight yard'],
       [hollowGrove,'Tropical settlement · A camp in the palms'],
-      [quay,'Coastal harbor · Reach the boats on the north shore']
+      [quay,'Coastal harbor · Reach the boats on the north shore'],
+      [junction,'Five operations · Search, defend, sabotage, split up or survive']
     ]
     const rows=this.templates.map(([m,description],i)=>`<div class="ed-save-row">
       <button class="ed-load" data-do="ed-template" data-template="${i}">
@@ -724,7 +766,8 @@ export class Editor extends MissionEditor{
         <span class="muted">${description}</span></span>
       </button></div>`)
     const list=$('.ed-saves')
-    list.insertAdjacentHTML('beforeend',`<section><div class="cap">Environment packs</div>${rows.slice(8).join('')}</section>
+    list.insertAdjacentHTML('beforeend',`<section><div class="cap">Operations</div>${rows.at(-1)}</section>
+      <section><div class="cap">Environment packs</div>${rows.slice(8,-1).join('')}</section>
       <section><div class="cap">Practice &amp; editing examples</div>${rows.slice(0,8).join('')}</section>
       <p id="ed-no-maps" class="muted" hidden>No matching missions.</p>`)
     list.insertAdjacentHTML('beforebegin','<input type="search" id="ed-find-map" aria-label="Find a mission" placeholder="Search saved missions and examples" autocomplete="off">')
@@ -756,12 +799,17 @@ export class Editor extends MissionEditor{
     if(this.previewPanel){
       if(this.population&&id.startsWith('ed-pop-'))return this.population.action(id)
       if(this.missionPanel&&id.startsWith('ed-mission-'))return this.missionPanel.action(id,b)
+      if(this.operationPanel&&id.startsWith('ed-op-'))return this.operationPanel.action(id,b)
       if(!['ed-map','ed-3d','ed-guides','ed-north','ed-in','ed-out','ed-fit','ed-snap'].includes(id))return
     }
     if(id.startsWith('ed-performance-'))return this.performancePanel?.action(id,b)
     switch(id){
       case 'ed-performance':
         if(!this.modal&&!this.draft&&!this.drag)this.performancePanel=new PerformancePanel(this)
+        break
+      case 'ed-operations':
+        if(this.draft||this.drag){toast('Finish the current edit before configuring operations.');break}
+        new OperationPanel(this)
         break
       case 'ed-help':this.help();break
       case 'ed-asset-place':case 'ed-asset-paint':case 'ed-asset-erase':
@@ -851,6 +899,7 @@ export class Editor extends MissionEditor{
         this.openTemplate(this.app.original);break
       case 'ed-template':this.openTemplate(this.templates[Number(b.dataset.template)][0]);break
       case 'ed-locate':{
+        if(this.status.operation&&!this.draft&&!this.drag){new OperationPanel(this,true);break}
         const sel=this.status.marker
         if(!sel)return super.action(id,b)
         this.selectMarker(sel)
@@ -895,6 +944,11 @@ export class Editor extends MissionEditor{
     if(this.modal)return super.key(e)
     const ctrl=e.ctrlKey||e.metaKey
     if(this.previewPanel){
+      if(this.operationPanel&&ctrl&&['KeyZ','KeyY'].includes(e.code)){
+        e.preventDefault()
+        if(!e.repeat&&!this.drag)this.operationPanel.history(e.shiftKey||e.code==='KeyY')
+        return true
+      }
       if(!ctrl&&e.code==='KeyF'){e.preventDefault();this.previewPanel.frame();return true}
       const viewKeys=['Digit2','Digit3','Equal','Minus','Digit0','NumpadAdd','NumpadSubtract','KeyW','KeyA','KeyS','KeyD','KeyH']
       if(ctrl||!viewKeys.includes(e.code)){
