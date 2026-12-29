@@ -323,7 +323,7 @@ export class Editor{
     fieldName('props').innerHTML=`<div class="cap">${titleTag}</div>
       <h2 class="row">${glyph(k,24)}${title}</h2>
       ${coord?`<div class="mono">${coord}</div>`:''}
-      ${details?'<div id="ed-ground"></div>':''}
+      ${details?'<div id="ed-grounding"></div>':''}
       <p class="${selected&&prompt?'ed-detail':''}">${note}</p>${prompt?`<b class="orange">${prompt}</b>`:''}
       ${props?`<div class="ed-controls">${props}</div>`:''}`
     for(const el of $$('.ed-tool'))pressed(el,el.dataset.kind===this.tool)
@@ -380,6 +380,10 @@ export class Editor{
       this.draw(true)
     })
   }
+  groundInfo(o){
+    const info=fieldName('grounding')
+    if(info)groundInfo(info,this.kind,o,this.chart.terrain)
+  }
   draw(pointerOnly=false){
     if(this.pendingPaint!=null){cancelAnimationFrame(this.pendingPaint);this.pendingPaint=null}
     this.wheelRect=null
@@ -390,8 +394,7 @@ export class Editor{
     const preview=p&&!features[k]&&k!=='select'&&k!=='erase'?item(k,p.x,p.z,this.rotation,this.scale):null
     const ghost=preview||dragging&&o?.k&&!sel.end&&o
     const cursor=dragging?this.drag.to:p&&(preview||features[k]||this.app.pad)?p:null
-    const info=fieldName('ground')
-    if(info)groundInfo(info,this.kind,dragging?{...o,...cursor}:preview||o,this.chart.terrain)
+    this.groundInfo(dragging?{...o,...cursor}:preview||o)
     const q=dragging?cursor:p,readout=fieldName('pos')
     const text=q?`${gridName(q)}   ${format(q.x)} / ${format(q.z)} m   ↑ ${format(this.chart.terrain.height(q.x,q.z))} m`:'160 × 160 m'
     if(readout.textContent!==text)readout.textContent=text

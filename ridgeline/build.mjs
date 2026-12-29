@@ -4,6 +4,7 @@ import asc from 'assemblyscript/asc'
 import * as esbuild from 'esbuild'
 import {readFile,writeFile} from 'node:fs/promises'
 import {deflateRawSync} from 'node:zlib'
+import {resolve} from 'node:path'
 import {replacements} from './tools/equipment.mjs'
 const qa=process.argv.includes('--qa')
 const inspector=process.argv.includes('--inspector')
@@ -40,23 +41,37 @@ const pixelsPlugin={
     })
   }
 }
-const [markup,css,js]=await Promise.all([
+// Only the standalone build substitutes the editor imported by main.js.
+// Keep the game's entry point, assets, QA fixture and playable bundle intact.
+const studioEditor={
+  name:'ghost-studio',
+  setup(build){
+    build.onResolve({filter:/^\.\/editor\.js$/},args=>{
+      if(args.importer===resolve('src/main.js'))return {path:resolve('../ghost-studio/src/editor.js')}
+    })
+  }
+}
+const [markup,css]=await Promise.all([
   readFile(inspector?'tools/operator/inspect.html':'src/template.html','utf8'),
   esbuild.build({entryPoints:[inspector?'tools/operator/inspect.css':'src/style.css'],bundle:true,write:false,minify:true,loader:{'.webp':'dataurl','.woff2':'dataurl'}}),
-  esbuild.build({entryPoints:[inspector?'tools/operator/inspect.js':'src/main.js'],define,plugins:[pixelsPlugin,uniforms],format:'iife',platform:'browser',target:'es2020',bundle:true,minify:true,write:false,legalComments:'inline',loader:{'.webp':'dataurl','.mp3':'dataurl'}})
 ])
 const licenses=await Promise.all(['three','fflate','peerjs','@fontsource/anton','@fontsource/ibm-plex-mono','@fontsource/barlow-condensed','@fontsource/barlow','@msgpack/msgpack','eventemitter3','peerjs-js-binarypack','webrtc-adapter'].map(async name=>name+'\n'+await readFile('node_modules/'+name+'/LICENSE'+(name==='webrtc-adapter'?'.md':''),'utf8')))
 licenses.unshift(await readFile('assets/CREDITS.txt','utf8'))
 const page=siesta?markup.replace('<html lang="en">','<html lang="en" data-mission="siesta">')
   .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Siesta Village · Ghost Commander</title>'):markup
-const out=page.replace('/*STYLE*/',()=>css.outputFiles[0].text).replace('/*CODE*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')).replace('<!--NOTICES-->',()=>'<!--\n'+licenses.join('\n\n').replaceAll('--','—')+'\n-->')
-await writeFile(output,out)
-console.log('Built standalone '+output+'  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')
-// Ship the exact same editor, controls and offline playtest in both pages.
-if(output==='index.html'){
-  const studio=out.replace('<html lang="en">','<html lang="en" data-studio>')
-    .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Ghost Studio · Ghost Commander</title>')
-    .replace(/<meta name="description"[^>]*>/,'<meta name="description" content="Create, edit and playtest Ghost Commander missions.">')
-  await writeFile('../ghost-studio/index.html',studio)
-  console.log('Built standalone ../ghost-studio/index.html')
+async function bundle(filename,studio=false){
+  const js=await esbuild.build({entryPoints:[inspector?'tools/operator/inspect.js':'src/main.js'],define,plugins:[pixelsPlugin,uniforms,...(studio?[studioEditor]:[])],
+    nodePaths:studio?[resolve('node_modules')]:[],format:'iife',platform:'browser',target:'es2020',bundle:true,minify:true,write:false,legalComments:'inline',loader:{'.webp':'dataurl','.mp3':'dataurl'}})
+  let html=page,style=css.outputFiles[0].text
+  if(studio){
+    html=html.replace('<html lang="en">','<html lang="en" data-studio>')
+      .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Ghost Studio · Ghost Commander</title>')
+      .replace(/<meta name="description"[^>]*>/,'<meta name="description" content="Create, edit and playtest Ghost Commander missions.">')
+    style+=(await esbuild.transform(await readFile('../ghost-studio/src/studio.css','utf8'),{loader:'css',minify:true})).code
+  }
+  const out=html.replace('/*STYLE*/',()=>style).replace('/*CODE*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')).replace('<!--NOTICES-->',()=>'<!--\n'+licenses.join('\n\n').replaceAll('--','—')+'\n-->')
+  await writeFile(filename,out)
+  console.log('Built standalone '+filename+'  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')
 }
+if(output!=='index.html'||!process.argv.includes('--studio'))await bundle(output)
+if(output==='index.html')await bundle('../ghost-studio/index.html',true)
