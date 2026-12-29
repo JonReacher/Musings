@@ -2,6 +2,8 @@
 
 [Play Commander](https://jonragland.com/ridgeline/) · [Open Studio](https://jonragland.com/ghost-studio/) · [Controls](README.md) · [Mission format](../ghost-studio/docs/GHOST_COMMANDER_REFERENCE.md) · [Engine and editor](../ghost-studio/docs/ARCHITECTURE.md)
 
+[Combat PR 102](https://github.com/JonReacher/Musings/pull/102) · [Audio PR 104](https://github.com/JonReacher/Musings/pull/104) · [Part 2](PROJECT_INFERNO_PART2.md)
+
 ## Combat effects
 
 Try [Motor Pool](https://jonragland.com/ridgeline/?practice=kit) with an Engineer lead. Press X and fire at the truck. Compare the white core, expanding pressure ring, rolling smoke and sparks with a lighter grenade. Shoot at the ground and into a wall. Then try Cinder Lane in Studio with its authored night setting. Under **Settings → Display → Combat feedback**, Visual intensity controls flashes, transient particles, lens effects and impact marks. Camera shake controls camera motion independently. Both save locally from 0 to 100% in steps of 5%. Disabling head bob disables shake. **Input → Controller vibration** keeps Off, Light and Strong. Controller and browser motor support varies.
@@ -53,6 +55,42 @@ With the mixer unlocked and a live player, call `sound.battle.trigger(id, {x, y,
 
 See the separate [combined-arms handoff](PROJECT_INFERNO_PART2.md). Use `battle` notifications with a vehicle index, world origin and `vehicle.fire`, `vehicle.hit` or `vehicle.loss`. Tank fire receives the cannon layer. Preserve the existing weapon report in presentation. The mixer observes `sim.battlefield.vehicles` when present and tracks position changes across guest snapshots. A future dedicated mortar should provide a descending shell or call the whistle with time to impact. Avoid replaying old events on join. Keep all cue selection local to each listener.
 
+## Environmental effects
+
+In Motor Pool, watch the disabled truck through the first few seconds. The low cloud obscures the road, the fuel ignites again, then the vehicle remains blackened under a wind-driven plume. Change **Settings → Wind** to see the column bend. In night Cinder Lane, turn toward the damaged terrace north of Alpha and fire a rocket into the window beside the open garage. A shell can break nearby panes, ignite a facade and trip the street lighting. Try night vision, the flashlight and thermal vision. Existing authored fire sites still follow the theatre settings.
+
+### State and visibility
+
+[Mission](src/sim.js) owns [active sites](src/environment-sites.js). Blasts near the ground produce a short-lived dense core. Heavy impacts can ignite the nearest combustible facade. Disabled vehicles use their transformed bonnet position. At night an alarm or heavy blast can launch a flare, with a 65 s cooldown. Fire at a fuel tank or wreck can cause one secondary 1.35–2.31 s later. A secondary produces a sound, flash, blast wave, small camera response and debris. It cannot damage anyone, chain into another fuel source or change the outcome of a mission.
+
+[Smoke](src/environment-smoke.js) integrates density along the finite sight segment. It takes about 0.55 s to build and clears over the last 30% of its lifetime. An accumulated depth of 1.45 obscures AI sight and new tags. Sight within 3.5 m and between squad members is preserved. Projectiles, cover, hearing and navigation retain their original collision traces. Thermal attenuates the haze and retains known markers. A local sensor setting cannot grant new tags through smoke. Existing skyline smoke, authored fires and high wisps remain decorative.
+
+[EnvironmentEffects](src/environment-effects.js) handles view-local previews and dust. [Plumes](src/environment-plumes.js) balances distance, screen coverage and gameplay priority across 18 visible sources. The shared 768-particle batch reserves up to 180 for plumes and limits their projected area to three canvas equivalents. There are 12, 27 or 42 candidate particles per source. The brightest two continuous sources compete for unused slots in the four-light combat pass, with a cached sight check every 160 ms. Flash and blast lighting has priority. Keep the tactical cloud visible at 0% Visual intensity so all players have the same cover.
+
+[Damage](src/environment-damage.js) fits an instanced jagged rim and recess over existing glass panels and throws shards under gravity. The original panes still provide the same cover. Curved glass and distant hits can simplify to fragments. A circuit failure flickers twice, dims nearby emitters and their baked light, then restores power. The scalar, SIMD, worker and WebGL lighting paths share the same zones. A flashlight and fire still provide light during an outage. Brightness can bleed across thin walls. This is selective visual damage with fixed structural collision. There is no building collapse or simulated electrical network.
+
+### Effect identifiers
+
+Use `view.inferno.trigger(id, {x, y, z, ...options})` in a loaded view. For example, `view.inferno.trigger('environment.flare', {x:4,y:3,z:-12,duration:12})` launches a local preview from that position. Preview smoke has no authority to obstruct AI sight. Preview parameters use the same units as combat. Source scale is 0.1–2, radius 0.35–45 m and duration 0.5–240 s for timed sites. The following table lists defaults and exceptions.
+
+| ID | Parameters and budget |
+| --- | --- |
+| `environment.smoke` | 6 cores, radius 2.25 m, 5 s. Live radius is 1.48 + 1.1 × blast scale, life 2.8 + 2.4 × scale. |
+| `environment.structure` | 4 facade fires, 95 s, 6 m light radius. Supply an optional unit normal array. Hits within about 3 m extend an existing site. |
+| `environment.wreck` | 4 large vehicle plumes, 180 s, 5 m light radius. Original hull damage and smaller fire remain when a site ages out. |
+| `environment.flare` | 1 rising, drifting and descending source, 14 s, 31 m light radius. Peaks about 18 m above the launch point. |
+| `environment.dust` | 6 short clouds, 4 s. Scale sets spread. Bullet dust is throttled and lasts 1.95 s. |
+| `environment.secondary` | Local burst at scale 0.6. Live fuel events also notify the listener. |
+| `environment.power` | 4 circuits. Radius 1–32 m, default 11 × scale. Duration 0.4–300 s, default 32 s. Live blast trips last 54 s. |
+| `environment.glass` | Point within 0.3 m of a panel. Up to 32 visible damage overlays within 88 m. A blast can break five panes. |
+| `environment.sparks` | Arc with a short light pulse. Shares 64 falling particles with shards. Scale 0.2–2 for damage effects. |
+
+### Co-op and recovery
+
+The host selects sites without touching the simulation random stream. State rows carry kind, centimetre positions, age and duration in centiseconds, unique seed, scale in hundredths, radius in centimetres, static vehicle index and the outward X/Z normal. The [receiver](src/network.js) validates counts, bounds and duplicate seeds before applying a snapshot. The four shared kind indices are smoke 0, wreck 1, structure 2 and flare 3. No remote scripts, paths or effect identifiers execute. Replacement guests recover current positions and ages. Only the host schedules a secondary. Solo stage retry copies the sites and reconnects the sight list.
+
+The existing relay ceiling remains 15,900 characters. A crowded packet can drop decorative rows first, then the optional site block if even the smoke cannot fit. This can make guests briefly see less smoke. Older states without sites clear the guest list. Use matching releases for co-op. Local pane damage, temporary circuitry, dirt and decals are reconstructed from live events only, so a replacement guest can have intact windows and different lights. No changes to map files, saved loadouts, input bindings or operation save formats are required.
+
 ## Measurements and validation
 
 From `ridgeline/` use Node 24, `npm ci`, `npm test`, `npm run build:qa`, then the commands below. `npm run build` regenerates **both** standalone pages. Test the published pages after the merge using `node --use-env-proxy --use-system-ca tests/inferno-browser.mjs --live`. This compares both responses with the local release files before deploying and firing in Motor Pool.
@@ -65,6 +103,10 @@ node tests/radio-browser.mjs
 node tests/battle-voices-browser.mjs
 node tests/battle-audio-browser.mjs
 node tests/network-operations-browser.mjs
+node tests/inferno-environment-browser.mjs
+node tests/inferno-environment-browser.mjs --gpu
+node tests/inferno-coop-browser.mjs
+node tests/inferno-browser.mjs --release
 node tests/profile-battlefields.mjs --scenes town,fire,battle --assets high --frames 144 --warmup 24
 ```
 
@@ -75,6 +117,7 @@ Each cell gives average FPS and P95 frame time in ms. Chromium 156 used the High
 | Main `0d40f85` | 21.1 / 78.5 | 14.2 / 128.5 | 26.7 / 61.3 |
 | Combat | 27.3 / 67.8 | 12.4 / 172.3 | 19.1 / 79.0 |
 | Combat and audio | 26.6 / 54.0 | 13.9 / 113.3 | 22.7 / 72.1 |
+| All Part 1 effects | 23.2 / 85.7 | 15.4 / 98.3 | 25.1 / 70.1 |
 
 ### Combat validation
 
@@ -88,6 +131,15 @@ The second night trial ran at 13.6 FPS (116.5 ms P95) on main and 16.3 FPS (103.
 
 All 730 Node tests passed. Each route matched all 12 baseline simulation samples. The replay measures the render path. Audio was exercised separately in active gameplay and offline stereo renders. Chromium rendered the production graph with a shout, five weapon samples, all six new transient layers and a near blast. A 48 kHz trial measured first-second peaks of 0.10 left and 0.61 right with the source on the right. The separate 60-shot overload case held below 0.95. The blast filter reached 624 Hz at 210 ms and recovered to unity by 3.1 s. Moving through a doorway during a sound reduced exterior gain to 0.56, preserved interior brightness and restored gain on exit. Motor Pool started both engine slots, switched on wreck fire and rendered debris and artillery on the truck kill. Chromium decoded all eight new shouts and the original radio, interrupted speech for commands and retained captions while muted. Check final loudness on target speakers and headphones.
 
-### Next work
+### Environment validation
 
-Part 1 still needs interactive environmental effects. Later combined-arms simulation should supply real event positions, dimensions and velocities. Studio should preview the same runtime catalog without creating live ordnance or sending network events. No Effects Library UI or new scenario has been added.
+The three final routes matched all 36 baseline simulation samples. Day and burning night averages rose, while Crossfire fell by 1.6 FPS. The variation between trials is larger than the Crossfire difference. The burning night route remains CPU intensive.
+
+On Cinder Lane an Engineer rocket broke a pane, caused a local outage, lit a facade and sent a flare aloft. The same hit produced matching wind, smoke, fire and flare state, pane and circuit counts on two Chromium profiles using an ordered local channel. A disabled truck in Motor Pool produced one delayed secondary. Restart cleared dynamic state, while leaving the authored scene in place. Both CPU and SwiftShader exercised these scenes. At zero visual feedback the dense gameplay cloud remained and the flash lights went dark. Isolated tests cover late join, invalid packets, limits, two successive solo checkpoint restores, wind, host-only secondaries, hearing, visibility, shader paths and panel reuse.
+
+### Handoff to Parts 2 and 3
+
+- **Simulation and events.** Keep vehicle combat authoritative. The hooks expect `battle` events carrying `event`, `vehicle`, x, y and z, and optional `silent`. A vehicle lost to an existing player launcher can use the ordinary `blast` notification once. Report an airborne loss separately from the final ground hit. Use the contact point for ground smoke and the firing origin for cannon sound. Preserve smoke checks when adding AI vision. Physical rounds should continue to use the collision trace.
+- **Studio.** Read [the runtime catalog](src/effect-catalog.js). Use an isolated playtest view, a user-activated audio context and the two trigger methods above. Show the selected origin, radius, duration and wind with the preview. Clear the view and sound pools on stop. Keep authoring state separate from live mission state. If a later format supports placement, validate numeric bounds, IDs, supported surfaces, trigger conditions, repetition limits and counts before creating sites on the host. A shader change must cover software, worker and WebGL. Regenerate both HTML releases together.
+- **Scaling.** For the larger Cinder Lane, measure street-level, rooftop and long-lens views, joins at the busiest point, packet sizes and high-density simultaneous fires. Keep the limits per listener. Physical GPU throughput, controller strength and headphone mix still require hardware checks. Test real internet latency separately from the local relay. Monitor co-op packet headroom as more actors are added.
+- **Scope.** The runtime has no new map schema, Effects Library panel or expanded Cinder Lane map. Part 1 leaves authoring tools and the larger showcase to later work.

@@ -1,6 +1,7 @@
 import {up} from './combat.js'
 import {weaponFor} from './kits.js'
-import {combatCatalog,combatIDs,blastScale} from './effect-catalog.js'
+import {EnvironmentEffects} from './environment-effects.js'
+import {combatCatalog,combatIDs,blastScale,environmentCatalog} from './effect-catalog.js'
 import {CombatLights} from './combat-light.js'
 import {ImpactMarks} from './impact-marks.js'
 
@@ -13,13 +14,16 @@ export class Inferno {
     this.view=view
     this.lights=view.env.combatLights=new CombatLights()
     this.marks=new ImpactMarks(view.scene,view.env.mobile)
+    this.environment=view.effects.environment=new EnvironmentEffects(view,this.marks)
   }
   reset(){
     this.lights.reset()
     this.marks.reset()
+    this.environment.reset()
   }
-  dispose(){this.marks.dispose()}
+  dispose(){this.environment.dispose();this.marks.dispose()}
   event(e){
+    this.environment.event(e)
     if(!Object.hasOwn(combatIDs,e.type))return
     const owner=this.view.sim.units[e.id]
     if(!owner)return
@@ -40,6 +44,7 @@ export class Inferno {
   // Can be called directly for a preview. No hits, inventory changes,
   // network sends, simulation RNG or camera impulses originate here.
   trigger(id,e={},size=e.scale){
+    if(Object.hasOwn(environmentCatalog,id))return this.environment.trigger(id,e)
     if(!Object.hasOwn(combatCatalog,id))return false
     const {sim,clock,effects,side}=this.view
     const scale=Number.isFinite(size)?Math.max(.1,Math.min(2,size)):combatCatalog[id].scale
@@ -71,7 +76,9 @@ export class Inferno {
   update(){
     const {settings,sim,camera,clock}=this.view
     const intensity=settings.combatEffects??1
+    this.environment.update()
     this.lights.update(clock,camera,intensity,sim.world)
+    this.environment.light(this.lights,intensity)
     this.marks.update(camera,intensity)
   }
 }

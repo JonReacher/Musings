@@ -72,16 +72,30 @@ export function cacheBytes(renderer,data){
   }
   return renderer.cache.get(data)
 }
+// Zones contain world X,Z, inverse radius squared and the fraction lost.
+// Keep the daylight geometry cache and the baked, occluded field immutable.
+export function voltage(circuits,x,z){
+  let v=1
+  const a=circuits.zones
+  for(let i=0;i<circuits.count*4;i+=4){
+    const r=((x-a[i])**2+(z-a[i+1])**2)*a[i+2]
+    if(r<1)v=Math.min(v,1-a[i+3]*Math.min(1,2-2*r))
+  }
+  return v
+}
+
 // Shared argument layout for the local and worker light passes.
 export function moonArgs(field,f){
-  return [field.w,field.h,field.x0,field.z0,field.cell,f,field.torch,field.floorOrigin,field.floorUnit]
+  return [field.w,field.h,field.x0,field.z0,field.cell,f,field.torch,field.floorOrigin,field.floorUnit,field.circuits?.count??0]
 }
 export function moonlight(renderer,camera,field){
   const {w,h,rgb,depth,cx,cy}=renderer
+  const circuits=field.circuits?.count?field.circuits:null
   const f=cy*camera.projectionMatrix.elements[5],m=camera.matrixWorld.elements
   if(renderer.fast){
     const base=cacheBytes(renderer,field.data)
     renderer.matrices.set(m)
+    if(circuits)renderer.matrices.set(circuits.zones,16)
     renderer.fast.moonlight(base,...moonArgs(field,f))
     return
   }
@@ -93,12 +107,20 @@ export function moonlight(renderer,camera,field){
       const c=rgb[i],q=depth[i],r=c&255,g=c>>>8&255,b=c>>>16&255
       // Alpha 253 marks illuminated panes, 254 direct emitters. Red dots,
       // tracers and gas must also survive the very low ambient exposure.
-      if((c>>>24)===253){rgb[i]=rgba(r*1.5,g*1.5,b*1.5);continue}
-      if((c>>>24)===254||q&&r>=254&&r-b>88&&g<162||c===0xff98dcfe){rgb[i]=c|0xff000000;continue}
+      if((c>>>24)===253||(c>>>24)===254){
+        const d=q?1/q:0,base=(c>>>24)===253?1.5:1
+        const k=base*(circuits?Math.max(.042,voltage(circuits,m[12]+d*x,m[14]+d*z)):1)
+        rgb[i]=rgba(r*k,g*k,b*k);continue
+      }
+      if(q&&r>=254&&r-b>88&&g<162||c===0xff98dcfe){rgb[i]=c|0xff000000;continue}
       const l=(3*r+4*g+b)*.125
       if(!q){rgb[i]=sky(l,x,y,z);continue}
       const d=q>=64?.48:1/q
       let light=sampleLight(field,m[12]+d*x,m[13]+d*y,m[14]+d*z)
+      if(circuits&&light){
+        const v=voltage(circuits,m[12]+d*x,m[14]+d*z)
+        if(v<1)light=rgba((light&255)*v,(light>>8&255)*v,(light>>16&255)*v)
+      }
       if(field.torch&&q<64)light=flashlight(light,ax+col/f,ay,d)
       const base=.44*l+9
       rgb[i]=rgba(.084*l+.038*r+(base+.56*r)*(light&255)/128,
@@ -121,7 +143,8 @@ export function lampGlare(renderer,camera,field,air){
     const v=cy-f*(m[1]*x+m[5]*y+m[9]*z+m[13])/d
     if(u<0||u>=w||v<0||v>=h||depth[(v|0)*w+(u|0)]>1/(d-.21))continue
     const radius=Math.min(h*.235,4*bulb*f/d+.012*h)
-    const power=glare*Math.min(1,36/d)*lampGain(air,d)
+    const power=glare*Math.min(1,36/d)*lampGain(air,d)*(field.circuits?.count?voltage(field.circuits,x,z):1)
+    if(!power)continue
     const x0=Math.max(0,u-radius|0),x1=Math.min(w,u+radius+1|0)
     for(let j=Math.max(0,v-radius|0);j<h&&j<=v+radius;j++){
       const ry=(j+.5-v)/radius
