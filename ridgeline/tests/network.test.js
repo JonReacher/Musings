@@ -14,8 +14,8 @@ import {toolPreview} from '../src/equipment.js'
 const dt=1/30
 const app=()=>({
   screen:'online',input:{heading(){}},history:[],settings:{},choice:0,
-  start(map,side,coop,difficulty,squads){
-    this.side=side;this.sim=new Mission(checkMission(map),{coop,difficulty,squads});this.screen='game'
+  start(map,side,coop,difficulty,squads,night){
+    this.side=side;this.sim=new Mission(checkMission(map),{coop,difficulty,squads,night});this.screen='game'
   },
   show(name){this.screen=name},
   leave(){this.net.destroy();this.screen='menu';this.sim=null}
@@ -58,8 +58,9 @@ function join(t,host,name='Ash',squad){
   for(const flush of queue)flush()
   return guest
 }
-function deploy(t,map,alpha,bravo){
+function deploy(t,map,alpha,bravo,night=false){
   const host=create(t,'host','Birch',map,alpha),guest=join(t,host,'Ash',bravo)
+  host.night=night
   host.accept()
   guest.setReady()
   host.start()
@@ -111,15 +112,16 @@ test('co-op transfers a full-size painted and manually graded mission with room 
   }
 })
 
-test('both co-op commanders can deploy and mark the outer kilometre of a 2 km field',t=>{
+test('both co-op commanders can deploy at night and mark the outer kilometre of a 2 km field',t=>{
   const raw={...emptyMap(),version:2,landform:{size:2000,base:'flat',seed:123,relief:100,wallSmoothing:'off'},
     terrainPaint:[[1001**2-1,1,'c']]}
   Object.assign(at(raw,'bravo'),pos(998.25,-994.5))
-  const [host,guest]=deploy(t,checkMission(raw))
+  const [host,guest]=deploy(t,checkMission(raw),undefined,undefined,true)
   guest.command('order',[0,'rally',pos(953,-971)])
   host.sendState()
   for(const net of [host,guest]){
     const {world,players,pings}=net.app.sim
+    assert.equal(net.app.sim.night,true)
     assert.equal(world.bound,1000)
     assert.equal(players[1].x,998.25)
     assert.equal(players[1].z,-994.5)

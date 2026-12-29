@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import asc from 'assemblyscript/asc'
+import {Matrix4} from 'three'
+import {moonlight} from '../src/moonlight.js'
+import {Sensor,NIGHT,THERMAL} from '../src/vision.js'
 
 // The scalar build is also the reference for each SIMD path. Use dyadic
 // gradients here so stepping by four pixels is exact in single precision.
@@ -28,10 +31,69 @@ async function compile(simd){
 }
 const scalar=await compile(false),vector=await compile(true)
 const kernels=[scalar,vector]
+test('the vector sensor matches JS exactly, including odd row tails and cold sky',()=>{
+  const {wasm,rgb,depth,end}=vector,sensor=new Sensor(width,height)
+  for(let i=0;i<count;i++)depth[i]=i%3?i*.125:0
+  const saved=depth.slice()
+  for(const mode of [NIGHT,THERMAL])for(const world of [null,depth]){
+    for(let i=0;i<count;i++)rgb[i]=Math.imul(i+31,0x738bdd87)
+    const expected=rgb.slice()
+    sensor.apply(expected,mode,2.41,1.24,world)
+    sensor.apply(rgb,mode,2.41,1.24,world,wasm,end)
+    assert.deepEqual(rgb,expected)
+    assert.deepEqual(depth,saved)
+  }
+})
 function compare(){
   assert.deepEqual(vector.rgb,scalar.rgb)
   assert.deepEqual(vector.depth,scalar.depth)
 }
+
+test('night lamps, sky, hands and flashlights agree in JS and both Wasm kernels',()=>{
+  const field={x0:-12,z0:-12,cell:8,w:4,h:4,texels:new Uint32Array(4*4*5),floorOrigin:-48,floorUnit:1/3}
+  for(let i=0;i<5;i++)field.texels.fill(0x90576880-i*0x070605,i*16,i*16+16)
+  const camera={matrixWorld:new Matrix4().makeTranslation(0,1.5,0),projectionMatrix:new Matrix4()}
+  camera.projectionMatrix.elements[5]=2000/height
+  const input=new Uint32Array(count),depth=new Float32Array(count)
+  for(let i=0;i<count;i++){
+    input[i]=0xff603a20+i*0x010101
+    depth[i]=[0,.25,.25,.25,.25,.25,.125,64,128,256,512,1,.5,.25,.25][i%width]
+  }
+  input[13]=0xfe9bddff
+  input[14]=0xfd487bbb
+  for(const [floorOrigin,floorUnit] of [[-48,1/3],[-54,.5]])for(const torch of [true,false]){
+    Object.assign(field,{floorOrigin,floorUnit})
+    camera.matrixWorld.elements[13]=floorOrigin+144*floorUnit+1.5
+    field.torch=torch
+    const expected=input.slice()
+    moonlight({rgb:expected,depth,w:width,h:height,cx:width/2,cy:height/2},camera,field)
+    assert.equal(expected[13],0xff9bddff)
+    for(const k of kernels){
+      k.rgb.set(input);k.depth.set(depth)
+      new Float32Array(k.mem,4096,16).set(camera.matrixWorld.elements)
+      new Uint32Array(k.mem,k.end,field.texels.length).set(field.texels)
+      k.wasm.moonlight(k.end,4,4,-12,-12,8,1000,torch,floorOrigin,floorUnit)
+      assert.deepEqual(k.depth,depth)
+      for(let i=0;i<count;i++)for(const shift of [0,8,16,24]){
+        const actual=k.rgb[i]>>>shift&255,want=expected[i]>>>shift&255
+        assert(Math.abs(actual-want)<=2,`Pixel ${i}, channel ${shift} expected ${want}, got ${actual}`)
+      }
+    }
+  }
+})
+
+test('thermal silhouettes are antialiased even at equal visible brightness',()=>{
+  for(const {wasm,rgb,depth} of kernels){
+    const mid=count>>1
+    depth.fill(0);rgb.fill(blank);rgb[mid]=0x33112233
+    wasm.resolve(false)
+    assert.equal(rgb[mid],0x33112233)
+    wasm.resolve(true)
+    assert.equal(rgb[mid],0x99112233)
+    assert((rgb[mid-1]>>>24)<255)
+  }
+  compare()
+})
 
 test('edge resolve reads original neighbours, including odd row tails, and leaves depth alone',()=>{
   const dark=0xff101010,white=0xffffffff
@@ -464,6 +526,11 @@ test('glass preserves the sight line and depth while shading its rim and upper r
     assert(center>0&&center<=10)
     assert(dimming(14,3)>center)
     assert(dimming(7,5)>center)
+    // Colour changes through the coating, but the visible heat survives.
+    rgb.fill(0x50b0c8e0)
+    wasm.triangle(5,0,0,0,.5,0,0,32,0,.5,1,0,0,32,.5,0,2)
+    assert(rgb.every(c=>c>>>24===0x50))
+    assert(dimming(7,3)>0)
   }
   compare()
 })
@@ -659,6 +726,22 @@ test('operator batches interpolate vertex light with spare projection space and 
       assert((row[i]>>16&255)<(row[i-1]>>16&255))
     }
     assert(row.every(c=>(c&0xff00)===(row[0]&0xff00)))
+    // With a sensor attached, only the visible part of the mesh carries
+    // inverse heat in alpha, including the scalar tail after a SIMD group.
+    const copy=rgb.slice()
+    const heat=scratch+n*24+16
+    new Uint8Array(mem,heat,n).fill(143)
+    depth.fill(0)
+    for(let i=0;i<depth.length;i+=5)depth[i]=2
+    wasm.batch(0,1,end,n,9,scratch,.09,1,grain,0,heat)
+    for(let i=0;i<rgb.length;i++){
+      assert.equal(rgb[i]&0xffffff,copy[i]&0xffffff)
+      assert.equal(rgb[i]>>>24,i%5===0?255:112)
+    }
+    // A hot engine panel has no clothing atlas.
+    depth.fill(0)
+    wasm.batch(0,1,end,n,9,scratch,.09,1,0,0,heat)
+    assert(rgb.every(c=>c>>>24===112))
   }
   compare()
 })

@@ -11,6 +11,7 @@ import {positionWeapon,weapon} from './models.js'
 import {WeaponFeedback} from './weapon-feedback.js'
 import {scopeSight,reflex,crosshair,railLight} from './hud.js'
 import {sightFov} from './optic.js'
+import {NORMAL,NIGHT,THERMAL,darkGain,nextVision,visionNames} from './vision.js'
 import {RangeSession,stations,yardLines} from './range-session.js'
 import {RangeScene,card,steelFace} from './range-scene.js'
 import {esc,key,logo} from './ui.js'
@@ -66,6 +67,7 @@ const layout=(w,pending)=>`<header>
   ${action('crouch',w.slots.under==='bipod'?'Brace':'Crouch','C','LS')}
   ${w.sight.low?action('power','Power','N','View'):''}
   ${action('center','Center','H','RS')}
+  ${action('vision','Vision','O','↓')}
   <span class="range-help"></span>
 </footer>
 <div class="range-lobby" role="dialog" aria-modal="true" aria-label="Sierra Seca firing line" hidden></div>`
@@ -102,6 +104,7 @@ export class ArmoryRange{
     this.camera=new PerspectiveCamera()
     this.handcam=new PerspectiveCamera(53,1,.025,3)
     this.quality='high'
+    this.vision=NORMAL
     this.renderer=new Software(this.canvas)
     this.renderer.handSun=new Vector3(-.4,.88,.23).normalize()
     this.renderer.handShade=.76
@@ -157,9 +160,10 @@ export class ArmoryRange{
     const {app,sim,settings:s,root}=this
     this.feedback.reset()
     app.sound.ambience(desert)
+    sim.night=desert&&app.night
     sim.setRange(desert,this.practiceWind??windFor(s.windSpeed,+s.windDirection))
     root.classList.toggle('range-outdoor',desert)
-    this.el('.range-title span').textContent=desert?'Sierra Seca · Desert range':this.indoorLabel
+    if(!desert)this.el('.range-title span').textContent=this.indoorLabel
     const switcher=this.el('[data-range=level]')
     switcher.title=desert?'Switch to the indoor lane · 8–200 m':'Switch to Sierra Seca · 100–1,000 yd'
     switcher.lastChild.textContent=desert?' Switch range':' Go outdoors'
@@ -195,6 +199,7 @@ export class ArmoryRange{
   labels(){
     const {sim,spec:w,p}=this
     if(sim.desert){
+      this.el('.range-title span').textContent=sim.night?'Sierra Seca · Night range':'Sierra Seca · Desert range'
       this.el('.range-stations b').textContent=yardLines[sim.station]+' yd'
       const face=this.el('[data-range=face]')
       face.lastChild.textContent=sim.card.steel?' Steel':' Paper'
@@ -204,6 +209,10 @@ export class ArmoryRange{
     }else for(const [i,btn] of this.root.querySelectorAll('.range-stations button').entries())
       btn.setAttribute('aria-pressed',String(i===sim.station))
     this.el('[data-range=crouch]').setAttribute('aria-pressed',String(p.crouch))
+    const vision=this.el('[data-range=vision]')
+    vision.setAttribute('aria-pressed',String(this.vision!==NORMAL))
+    vision.lastChild.textContent=this.vision===NORMAL?'Vision':this.vision===NIGHT?'Night':'Thermal'
+    vision.title='Switch to '+visionNames[nextVision(this.vision)].toLowerCase()
     this.el('[data-zero]').textContent=p.dial?p.dial.zero+(sim.desert?' yd':' m'):w.zero+' m'
     this.el('[data-clicks]').textContent=windageLabel(p.dial)+' mil'
     this.el('[data-flight]').textContent=sim.center?Math.round(sim.center.time*1000)+' ms':'Out of range'
@@ -237,6 +246,10 @@ export class ArmoryRange{
     if(id==='reload')return this.sim.reload()
     if(id==='fire'){this.tap=true;return}
     if(id==='crouch'){this.p.crouch=!this.p.crouch;sim.revision++}
+    else if(id==='vision'){
+      this.vision=nextVision(this.vision)
+      this.app.sound.tick()
+    }
     else if(id==='power'&&this.spec.sight.low){
       this.low=!this.low
       this.feedback.optic(this.low)
@@ -309,7 +322,7 @@ export class ArmoryRange{
     else if(!e.repeat){
       if(code==='Space')this.space=this.tap=true
       const id={KeyR:'reload',KeyG:'clear',KeyC:'crouch',KeyN:'power',KeyA:'aim',KeyF:'face',KeyD:'level',
-        KeyH:'center',ArrowLeft:'prev',ArrowRight:'next'}[code]
+        KeyH:'center',KeyO:'vision',ArrowLeft:'prev',ArrowRight:'next'}[code]
       if(id)this.action(id)
       if(code==='KeyT')this.close()
       if(code==='Enter'||code==='NumpadEnter')e.target.closest('button')?.click()
@@ -334,6 +347,7 @@ export class ArmoryRange{
     if(dir){
       if(b[6]||this.right||this.latch)this.adjust(dir)
       else if(b[4])this.wind(dir)
+      else if(dir===13)this.action('vision')
       else if(dir===14||dir===15)this.action(dir===14?'prev':'next')
     }
     const gain=dt*this.settings.pad*.85/(this.aim>.5?this.power:1)
@@ -374,10 +388,20 @@ export class ArmoryRange{
     rig.cases.update(this.camera,rig,w,p.id,this.clock,motion&&!this.scoped)
     this.recoil=motion?this.kick:0
     this.kick*=Math.exp(-dt*19)
-    r.clear();r.clearDepth();r.bindCloth(this.cloth)
+    r.clear(this.vision);r.clearDepth();r.bindCloth(this.cloth)
     this.scene.draw(r,sim,fov)
     if(!this.scoped)r.weapon(this,'full')
-    r.finish()
+    const night=sim.night&&this.vision!==THERMAL
+    if(night&&!this.scoped){
+      // Only the weapon writes depth at the bench. Give it the warm
+      // task-light exposure without changing the paper or the sight dot.
+      const {rgb,depth}=r
+      for(let i=0;i<rgb.length;i++)if(depth[i]&&(rgb[i]&255)<250){
+        const c=rgb[i]
+        rgb[i]=0xff000000|((c&255)*119>>8)|((c&0xff00)*108>>>8&0xff00)|((c>>>16&255)*95>>8)<<16
+      }
+    }
+    r.finish(this.clock,night?darkGain:1)
     const c=r.ctx,x=this.w/2,y=this.h/2
     if(ready&&(w.light||w.laser))railLight(c,x,y,this,w,sim.distance)
     if(this.scoped)scopeSight(c,this.w,this.h,w,this,this.app.pad,sim.distance,Infinity)

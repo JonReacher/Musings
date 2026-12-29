@@ -14,6 +14,7 @@ import {padBindings} from './gamepad.js'
 import {holdOrder} from './commands.js'
 import {liveMask,guardMarker} from './sync.js'
 import {clockText} from './menu.js'
+import {visionNames,NIGHT,THERMAL} from './vision.js'
 const white='#f6f5ee',light='#c8d0cb',mint='#97f4c9',dark='rgba(7,16,16,.77)',amber='#ffb75d'
 const font=(size=14,mono=false)=>mono?size+'px Mono':('600 '+size+'px Condensed')
 function text(c,x,y,t,color=white,size=15,align='left',mono=false,shadow=false){
@@ -248,13 +249,15 @@ function sightDistance(s,p,input){
   return Math.min(1,contact(s.world,from,to,s.units,0,false,p).t)*limit
 }
 export function railLight(c,x,y,view,gun,distance){
-  if(distance>=60)return
-  if(gun.light&&distance<23){
+  if(distance>=60||view.vision===THERMAL)return
+  const night=view.vision===NIGHT
+  if(gun.light&&distance<23&&!view.env?.night){
     const reach=clamp(1-distance/23,0,1)
     const r=y*clamp(.53/Math.tan(view.camera.fov*PI/360),.55,2)
     const beam=c.createRadialGradient(x,y,0,x,y,r)
-    for(const [t,col] of [[0,'#fffbd6b0'],[.26,'#fffbd670'],[.37,'#fcf7d638'],[.57,'#e9eef31e'],[.94,'#f1f4ff08'],[1,'#f1f4ff00']])beam.addColorStop(t,col)
-    c.globalAlpha=.43*reach
+    for(const [t,col] of [[0,'#fffbd6b0'],[.26,'#fffbd670'],[.37,'#fcf7d638'],[.57,'#e9eef31e'],[.94,'#f1f4ff08'],[1,'#f1f4ff00']])
+      beam.addColorStop(t,night?'#aaff92'+col.slice(-2):col)
+    c.globalAlpha=(night?.78:.43)*reach
     rect(c,x-r,y-r,2*r,2*r,beam)
     c.globalAlpha=1
   }
@@ -262,8 +265,9 @@ export function railLight(c,x,y,view,gun,distance){
     const size=1.7+1.8*clamp(1-distance/20,0,1)
     c.save()
     c.globalAlpha=Math.min(1,(60-distance)/16)*(1-view.aim)
-    c.shadowBlur=8;c.shadowColor=gun.laser
-    dot(c,x,y,size*2,gun.laser+'74');dot(c,x,y,size,gun.laser)
+    const color=night?'#9fff83':gun.laser
+    c.shadowBlur=night?13:8;c.shadowColor=color
+    dot(c,x,y,size*2,color+'74');dot(c,x,y,size,color)
     dot(c,x,y,1.05,'#fffcd6')
     c.restore()
   }
@@ -309,7 +313,7 @@ export function crosshair(c,x,y,gun,p,view,laser){
   }
   c.lineWidth=3;c.strokeStyle='#07100e90';c.stroke()
   c.lineWidth=1.4;c.strokeStyle=white;c.stroke()
-  if(!laser)dot(c,0,0,1.4,white)
+  if(!laser||view.vision===THERMAL)dot(c,0,0,1.4,white)
   c.restore()
 }
 function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner){
@@ -525,15 +529,16 @@ function padOrders(c,app,mx,h,accent){
   const staged=sim.teams.reduce((n,team)=>n+team.filter(o=>o.staged).length,0)
   const aiming=input.aiming()
   // Show what a hold will do before it commits, without obscuring the sight.
-  const seconds=input.yHeld??input.upHeld??input.xHeld??input.clearHold
+  const seconds=input.yHeld??input.upHeld??input.downHeld??input.xHeld??input.clearHold
   if(seconds!=null&&seconds>=.08){
     const switching=input.yHeld!=null,optic=input.upHeld!=null
     const caption=input.xHeld!=null?'X   /   RELEASE TO RELOAD   ·   HOLD FOR KIT':
       switching?'Y   /   RELEASE TO SWITCH   ·   HOLD TO EXECUTE':
-      optic?'↑   /   RELEASE FOR FIRE RULE   ·   HOLD FOR OPTICS':'LS   /   HOLD TO CLEAR IDs'
+      optic?'↑   /   RELEASE FOR FIRE RULE   ·   HOLD FOR OPTICS':
+      input.downHeld!=null?'↓   /   TAP TO '+(holdOrder(sim,side,group)==='follow'?'REGROUP':'HOLD POSITION')+'   ·   HOLD FOR VISION':'LS   /   HOLD TO CLEAR IDs'
     tag(c,mx,h-83,caption,white,16)
     rect(c,mx-111,h-67,222,4,dark)
-    const duration=input.xHeld!=null?.45:switching||optic ? .5 : .55
+    const duration=input.xHeld!=null?.45:input.clearHold!=null?.55:.5
     rect(c,mx-111,h-67,222*clamp(seconds/duration,0,1),4,accent)
     return
   }
@@ -573,10 +578,14 @@ function padOrders(c,app,mx,h,accent){
   const hints=[['LB','Orders']]
   if(armed&&aiming)hints.push(['Hold LS','Clear IDs'])
   else if(!narrow)hints.push(['LT + LS','ID'])
-  if(!narrow&&mx>=565&&!aiming)hints.push([markKey,'Mark'],['Hold ↑','Optics'])
+  if(mx>=565&&!aiming)hints.push([markKey,'Mark'],['Hold ↑','Binos'])
+  if(mx>=650&&!aiming&&!staged)hints.push(['Hold ↓','Vision'])
   hints.push(['View','Map'])
   if(!aiming)hints.push(staged?['Hold Y','Execute · '+staged]:['Y','Switch'])
   if(narrow&&armed&&aiming)hints.shift()
+  fieldHints(c,mx,h,hints)
+}
+function fieldHints(c,mx,h,hints){
   let left=mx
   for(const [button,desc] of hints){
     c.font=font(12,true)
@@ -760,6 +769,7 @@ export class HUD {
       const d=clamp(s.danger,0,1)
       for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
       if(settings.fps)text(c,right,78,view.fps+' FPS   '+(view.renderer.software?'CPU  ':'WebGL 2  ')+view.renderer.domElement.width+' × '+view.renderer.domElement.height,white,12,'right',true,true)
+      if(view.vision)text(c,right,settings.fps?99:78,visionNames[view.vision].toUpperCase(),view.vision===NIGHT?'#b3ffb1':white,14,'right',true,true)
       if(p.hp&&!p.zoom&&s.sync[side].targets.length)syncBanner(c,s.sync[side],mx,pad,s.execution,tool)
       if(p.hp>0&&!tool&&!p.zoom&&!p.vault&&!p.melee){
         const interaction=s.nextInteraction(side)
@@ -826,10 +836,10 @@ export class HUD {
         const point=this.app.target()
         if(point.id!=null)idHint(c,mx,h-60,'Z',this.app,point.id)
       }else if(view.aim<.4){
-        let x=mx-(compact?184:266)
         const hints=[['Q','Orders'],['Tab','Map'],['RMB + Z','ID'],['Z','Switch']]
-        if(!compact)hints.push(['F','Mark'],['B','Optics'])
-        for(const [button,desc] of hints)x+=keyHint(c,x,h-42,button,desc)
+        if(!compact)hints.push(['F','Mark'],['B','Binos'])
+        if(w>=1170)hints.push(['O','Vision'])
+        fieldHints(c,mx,h,hints)
       }
     }
   }

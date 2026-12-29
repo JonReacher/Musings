@@ -1,6 +1,6 @@
 import {advanceSight,recoil} from './handling.js'
 import {windFor} from './scope.js'
-import {$,btn,head,esc,ico,toast,key} from './ui.js'
+import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
 import {Scenario,checkMission,clamp,diff,lerp,PI} from './world.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint,BURST_ROUNDS,BURST_RECOVERY} from './sim.js'
 import {actions,canStage,MAX_STOPS} from './orders.js'
@@ -493,7 +493,7 @@ export class Online {
     this.channels=new Set();this.expiry=new Map();this.denied=new WeakSet()
     this.peer=null;this.partner=null;this.pending=null
     this.generation=0;this.ready=false;this.revision=0;this.lastSeen=0
-    this.map=null;this.level='regular';this.lastError='';this.direct=false
+    this.map=null;this.level='regular';this.night=false;this.lastError='';this.direct=false
     this.invite='';this.requestedCode='';this.session=0;this.suspended=false
     this.squads=[normalizeSquad(app.squad),null];this.edits=[0,0];this.editing=false
     this.partnerSlot=-1
@@ -576,6 +576,7 @@ export class Online {
     this.localName=callSign(this.app.settings.callsign,host?'Alpha':'Bravo')
     this.direct=direct;this.map=host?selectedMap(this.app):null
     this.level=oneOf(this.app.settings.difficulty,LEVELS,'regular')
+    this.night=host&&this.app.night===true
     this.stage=direct?'exchange':'connecting'
     this.ticket=pad(crypto.getRandomValues(new Uint32Array(1))[0]%10000)
     this.render()
@@ -911,7 +912,7 @@ export class Online {
     }
     const text=JSON.stringify(village?SIESTA:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
     if(parts>mapChunks(landform)){this.fail('This mission is too large for co-op transfer.');return}
-    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,parts,landform,who:this.localName,
+    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,who:this.localName,
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
     for(let i=0;i<parts;i++)send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
   }
@@ -919,7 +920,8 @@ export class Online {
     const landform=p.landform===true
     if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=this.revision||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
-    this.transit={id:p.id,parts:p.parts,landform,index:0,who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:'',
+    this.transit={id:p.id,parts:p.parts,landform,night:p.night===true,index:0,
+      who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:'',
       alpha:p.alpha,locked:p.locked}
     this.ready=false
     this.arm(22000,'The mission transfer stopped. Ask the host to re-open the room.')
@@ -935,7 +937,7 @@ export class Online {
       if((raw?.version===2)!==t.landform)throw Error('Mission format mismatch.')
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
     }catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
-    this.opponent=t.who;this.level=t.level;this.revision=t.id
+    this.opponent=t.who;this.level=t.level;this.night=t.night;this.revision=t.id
     this.suspended=!!t.locked
     this.squads=[t.alpha,t.locked||this.squads[1]||normalizeSquad(this.app.squad)]
     this.edits=[0,this.suspended?0:1]
@@ -1010,7 +1012,7 @@ export class Online {
       // The first real click enters mouse look instead of firing a bullet.
       const wasUnlocked=a.input.unlocked
       if(side===1)a.input.unlocked=true
-      a.start(this.map,side,true,this.level,this.squads)
+      a.start(this.map,side,true,this.level,this.squads,this.night)
       a.input.unlocked=wasUnlocked
       if(!a.sim||a.sim===previous){this.fail('Could not start multiplayer. Check WebGL support and try again.');return}
     }
@@ -1353,10 +1355,11 @@ export class Online {
         <h2 class="hero${this.map.name.length>12?' net-long-title':''}">${esc(this.map.name)}</h2>
         ${this.suspended?'<p class="orange">The mission is paused. Both squads keep their field kits.</p>':''}
         ${invitation+issue}
-        ${host&&!this.suspended?`<div class="formRow">
+        ${host&&!this.suspended?`<div class="formRow mission-options">
           <label class="field grow">Mission<select id="net-map">${maps}</select></label>
           <label class="field">Difficulty<select id="net-level">${levels}</select></label>
-        </div>`:`<div class="cap muted">${intel?'Intel':'Rescue'} &nbsp; / &nbsp; ${LEVELS[this.level]}</div>`}
+          ${timeField(this.night,'net-time')}
+        </div>`:`<div class="cap muted">${intel?'Intel':'Rescue'} &nbsp; / &nbsp; ${LEVELS[this.level]} &nbsp; / &nbsp; ${this.night?'Night':'Day'}</div>`}
         <div class="net-lineup">${this.lobbyLineup()}</div>
         ${host&&full?btn('Remove guest','net-dismiss','close','slim danger net-remove'):''}
       </section>
@@ -1408,6 +1411,10 @@ export class Online {
       else{app.choice=map.value==='siesta'?'siesta':Number(map.value);this.map=selectedMap(app)}
       this.offerMap();this.render()
     }
+    $('#net-time')?.addEventListener('change',e=>{
+      app.night=this.night=e.target.value==='night'
+      this.offerMap();this.render()
+    })
     if(level)level.onchange=()=>{
       app.settings.difficulty=this.level=oneOf(level.value,LEVELS,'regular')
       app.persist();this.offerMap();this.render()
@@ -1416,7 +1423,7 @@ export class Online {
       new Chart($('#net-chart'),this.map).draw()
       app.setup.highlight(this)
     }
-    if(focus==='net-map'||focus==='net-level')document.getElementById(focus)?.focus({preventScroll:true})
+    if(focus==='net-map'||focus==='net-level'||focus==='net-time')document.getElementById(focus)?.focus({preventScroll:true})
     else if(app.pad){
       const active=action&&[...screen.querySelectorAll('button:not(:disabled)')].find(b=>b.dataset.do===action)
       const next=active||$('[data-do="net-deny"],#screen .primary:not(:disabled),[data-do="net-copy"],[data-do="net-ready"]')||$('[data-do="net-setup"]')

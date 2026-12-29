@@ -116,12 +116,26 @@ def check(browser):
     assert b.evaluate("testGame.net.level==='veteran'")
     press(b, "net-ready")
     flush(a, b)
+    assert launch.is_enabled()
+    a.select_option("#net-time", "night")
+    flush(a, b)
+    assert not launch.is_enabled()
+    assert b.evaluate("testGame.net.night&&!testGame.night")
+    assert "Night" in b.text_content(".brief-panel")
+    assert not b.locator("#net-time").count()
+    press(b, "net-ready")
+    flush(a, b)
     for page in (a, b):
         page.set_viewport_size({"width": 860, "height": 580})
     press(a, "net-launch")
     flush(a, b)
     for page in (a, b):
         assert page.evaluate("testGame.net.streaming&&testGame.screen==='game'")
+        assert page.evaluate("testGame.sim.night&&!!testGame.view.env.night")
+    # Each camera keeps its own vision while movement and orders replicate.
+    a.keyboard.press("o")
+    b.keyboard.press("o")
+    b.keyboard.press("o")
     b.evaluate("""()=>{
       const a=testGame
       a.setGroup(1);a.order('hold');a.order('silent');a.input.keys.add('KeyW')
@@ -135,6 +149,10 @@ def check(browser):
         assert page.evaluate("testGame.sim.teams[1][1].mode==='follow'")
         assert page.evaluate("testGame.sim.players[1].z<testGame.sim.players[1].home.z-1")
     assert b.evaluate("testGame.hud.log.some(m=>m.text.includes('Hold fire'))")
+    assert [page.evaluate("testGame.view.vision") for page in (a, b)] == [1, 2]
+    a.keyboard.press("o")
+    a.keyboard.press("o")
+    b.keyboard.press("o")
     b.evaluate("""()=>{
       const g=testGame
       g.input.keys.clear()

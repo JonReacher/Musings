@@ -12,6 +12,8 @@ import {meshGround,placement,localGround} from './grounding.js'
 
 export const BARK=0,ROCK=1,PLANK=2,PLASTER=3,STONE=4,TILE=5,SLATE=6
 export const FLAT=-1,GLASS=-2,LAMP=-3,STEEL=-4,BEAM=-5
+// Use the same UVs as LAMP, with a separate thermal response for the glass.
+export const LIT_GLASS=-3.25
 // Visual finishes only. Keep STEEL as the surface for impact sounds.
 export const CARGO=-6,FLAP=-7,TAILGATE=-8,LASHING=-9
 export const CARDON=-10
@@ -241,6 +243,7 @@ function building(b,k,r,lights,skirt=1.235){
   const stucco=[0xd1b891,0xc7baa4,0xb78f70,0xb3a489][Math.floor(r()*4)]
   const wall=church?0xd9c7aa:barn?0x77503b:stucco
   const wood=0x503b2f, dark=0x302c29,glaze=0x29393e
+  const litPane=b.night?LIT_GLASS:LAMP
   const tile=church?0x4c5659:[0x884d39,0x95523e,0x624c43,0x615554][Math.floor(r()*4)]
   // Keep the top course at its original height. Only the stone below the
   // floor grows, so windows, trim and the roof stay at their authored scale.
@@ -278,7 +281,8 @@ function building(b,k,r,lights,skirt=1.235){
       const y=church?2.39:1.88,sh=church?2.48:1.29
       b.box(s*(w*.5+.04),y,zz,.133,sh+.18,1.16,wood)
       const lit=r()<.19
-      b.use(lit?LAMP:GLASS).box(s*(w*.5+.11),y,zz,.09,sh,.98,lit?0xeaa860:glaze)
+      if(lit)b.night?.add(b,'window',s*(w*.5+.2),y,zz,s,0)
+      b.use(lit?litPane:GLASS).box(s*(w*.5+.11),y,zz,.09,sh,.98,lit?0xeaa860:glaze)
       b.use(PLANK)
       b.box(s*(w*.5+.165),y,zz,.04,sh,.067,wood)
       b.box(s*(w*.5+.175),y+.13,zz,.04,.05,1.04,wood)
@@ -288,7 +292,8 @@ function building(b,k,r,lights,skirt=1.235){
       const x=t*w*.31,z=s*(d*.5+.04),y=church?2.64:2.01
       b.box(x,y,z,1.34,1.69,.11,wood)
       const lit=r()<.27
-      b.use(lit?LAMP:GLASS).box(x,y,z+s*.071,1.12,1.42,.072,lit?0xf4ad66:glaze)
+      if(lit)b.night?.add(b,'window',x,y,z+s*.18,0,s)
+      b.use(lit?litPane:GLASS).box(x,y,z+s*.071,1.12,1.42,.072,lit?0xf4ad66:glaze)
       b.use(PLANK)
       b.box(x,y,z+s*.118,.075,1.43,.042,wood)
       b.box(x,y+.135,z+s*.119,1.19,.068,.04,wood)
@@ -314,6 +319,7 @@ function building(b,k,r,lights,skirt=1.235){
   for(let x=-dw/2+.14;x<dw/2;x+=.155)b.box(x,dh*.5,d*.5+.237,.014,dh,.02,0x342a22)
   for(const y of [.37,dh-.21])b.box(0,y,d*.5+.25,dw,.094,.051,dark)
   if(!church){
+    b.night?.porch(b,dh+.44,d*.5)
     b.use(STEEL).box(.425,1.13,d*.5+.276,.08,.23,.043,0x3f3830)
     b.box(.37,1.16,d*.5+.32,.17,.045,.071,0xb29461)
     b.use(PLANK).box(0,dh+.12,d*.5+.14,dw+.47,.146,.35,0x604939)
@@ -385,6 +391,7 @@ function chapelFront(b,z,lintel,lights){
   b.tube(lx,ly-.174,lz,.097,.105,iron,1.51,6)
   b.use(LAMP).tube(lx,ly-.011,lz,.123,.253,0xffb559,1,6)
   for(const j of [-1,1])b.use(STEEL).box(lx+j*.079,ly,lz+.096,.017,.263,.022,iron)
+  b.night?.add(b,'lantern',lx,ly,lz)
   lights.push(new T.Vector3(lx,ly,lz).applyMatrix4(b.location))
   b.use(ROCK).tube(0,4.59,z+.059,.743,.23,0xc8bca7,1,24,PI/2)
   b.use(GLASS).tube(0,4.59,z+.17,.625,.083,0x26373a,1,24,PI/2)

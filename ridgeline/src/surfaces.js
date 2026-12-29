@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch} from './mesh.js'
-import {BARK,ROCK,PLANK,TILE,SLATE,FLAT,LAMP,GLASS,STEEL,CARGO,FLAP,TAILGATE,LASHING,CARDON} from './scenery.js'
+import {BARK,ROCK,PLANK,TILE,SLATE,FLAT,LAMP,LIT_GLASS,GLASS,STEEL,CARGO,FLAP,TAILGATE,LASHING,CARDON} from './scenery.js'
 import {clamp} from './world.js'
 import photo from '../assets/surfaces.webp'
 import normal from '../assets/relief.webp'
@@ -94,7 +94,7 @@ export class Village extends Batch{
         this.grain.push(uv.getX(t),uv.getY(t),k)
         continue
       }
-      if(k===LAMP){
+      if(k===LAMP||k===LIT_GLASS){
         // Project onto the broad face so the narrow edges of a pane
         // remain in shade. The lantern has a continuous curved housing.
         const t=j/3-first,p=geometry.attributes.position

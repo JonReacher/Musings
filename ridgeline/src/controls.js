@@ -10,6 +10,7 @@ import {toolPreview} from './equipment.js'
 import {hints,padStatus} from './menu.js'
 import {readPad,dpadPress,padGroup,padBindings,pulse,advancePulse,stopPulse} from './gamepad.js'
 import {quickOrder} from './command-target.js'
+import {nextVision} from './vision.js'
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyQ','Tab','KeyM','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ControlLeft','ControlRight'])
 export class Controls{
   constructor(app){
@@ -59,7 +60,7 @@ export class Controls{
   }
   resetPad(){
     this.padSprint=false;this.sticks=[0,0,0,0];this.previousAxes=this.sticks;this.padButtons=[]
-    this.clearHold=null;this.yHeld=null;this.upHeld=null;this.xHeld=null
+    this.clearHold=null;this.yHeld=null;this.upHeld=null;this.downHeld=null;this.xHeld=null
     this.padWait=0;this.padDir=''
   }
   reset(){
@@ -107,7 +108,7 @@ export class Controls{
       if(!p?.hp||this.zoom||p.melee||p.vault||app.waiting||this.reviveId!=null)return
       if(!p.charges)return app.feedback(TOOLS[KITS[p.kit].tool].name+' empty')
     }
-    this.tool=ready;this.padSprint=false;this.clearHold=null
+    this.tool=ready;this.padSprint=false;this.clearHold=this.downHeld=null
     this.mouseFire=false;this.drag=null;this.keys.delete('Enter');app.tapFire=false
     if(this.padButtons[7])this.fireBlocked=true
     if(!used)app.weapons.ready(KITS[p.kit].tool,ready)
@@ -125,7 +126,7 @@ export class Controls{
   optics(on){
     const p=this.app.sim.players[this.app.side]
     if(on&&(p.hp<=0||p.vault||p.melee))return
-    this.tool=false;this.xHeld=null
+    this.tool=false;this.xHeld=this.downHeld=null
     this.zoom=on?OPTICS[0]:0;this.padSprint=false;this.clearHold=null
     this.keys.delete('Enter')
     this.mouseFire=false;this.mouseAim=false;this.app.tapFire=false;this.reviveId=null
@@ -137,6 +138,14 @@ export class Controls{
     const n=OPTICS.indexOf(this.zoom)
     this.zoom=OPTICS[direction==null?(n+1)%OPTICS.length:clamp(n+direction,0,OPTICS.length-1)]
     this.app.sound.tick()
+  }
+  cycleVision(){
+    const {sim,side,waiting,view,sound}=this.app
+    if(waiting||sim.status!=='live'||sim.players[side].hp<=0)return
+    // Keep the selection on this camera through pauses and soldier changes.
+    // No equipment use, shared marker or network input is involved.
+    view.vision=nextVision(view.vision)
+    sound.tick()
   }
   adjustScope(direction){
     const {sim,side,sound}=this.app,p=sim.players[side]
@@ -160,7 +169,7 @@ export class Controls{
     const app=this.app,p=app.sim.players[app.side]
     if(app.waiting||p.hp<=0||p.id!==this.actor||this.zoom||this.tool||p.melee||p.vault||this.reviveId!=null)return
     // Releasing LT before Y must never turn the draw into a soldier change.
-    this.xHeld=this.yHeld=this.upHeld=this.clearHold=null
+    this.xHeld=this.yHeld=this.upHeld=this.downHeld=this.clearHold=null
     this.mouseFire=false;this.drag=null;this.keys.delete('Enter');app.tapFire=false
     if(this.padButtons[7])this.fireBlocked=true
     app.command('swap')
@@ -289,6 +298,7 @@ export class Controls{
     if(code==='KeyX')this.setTool(!this.tool)
     if(code==='KeyY'&&!e.ctrlKey)this.swap()
     if(code==='KeyN')this.setPower()
+    if(code==='KeyO'&&!e.ctrlKey)this.cycleVision()
     if(code==='KeyR'&&!this.zoom){
       if(this.tool)this.setTool(false)
       app.command('reload')
@@ -502,10 +512,10 @@ export class Controls{
     if(b[6]&&!this.aimBlocked&&!this.zoom&&!this.tool&&app.sim.players[app.side].hp>0){
       if(press(3)){this.swap();return}
     }
-    // Capture the entire cross in ADS, even for open sights. Cancel a
-    // previous Up press so lowering the rifle never issues a fire rule.
+    // Capture the entire cross in ADS, even for open sights. Cancel
+    // pending presses so lowering the rifle never issues a squad order.
     if(this.aiming()){
-      this.upHeld=null
+      this.upHeld=this.downHeld=null
       if(direction){this.adjustScope(direction);this.clearHold=null}
       direction=0
     }else if(direction===14||direction===15)this.selectPair(direction)
@@ -517,6 +527,16 @@ export class Controls{
       if((this.yHeld+=dt)>=.5-1e-8){this.yHeld=null;app.order('go')}
     }
     if(app.sim.players[app.side].hp<=0)return
+    if(direction===13)this.downHeld=0
+    else if(this.downHeld!=null){
+      if(b[12]||b[14]||b[15])this.downHeld=null
+      else if(!b[13]){
+        this.downHeld=null
+        if(!this.zoom&&!this.tool)app.hold()
+      }else if((this.downHeld+=dt)>=.5-1e-8){
+        this.downHeld=null;this.cycleVision()
+      }
+    }
     if(direction===12)this.upHeld=0
     else if(this.upHeld!=null){
       if(b[13]||b[14]||b[15])this.upHeld=null
@@ -571,7 +591,7 @@ export class Controls{
       const order=this.quick()
       if(order.reason)app.feedback(order.reason)
       else app.command('quick',app.group,order.id,order.point)
-    }else if(direction===13)app.hold()
+    }
   }
   poll(dt){
     if(this.blurred||document.hidden)return
@@ -611,14 +631,14 @@ export class Controls{
     this.sticks=[this.moveBlocked?0:axes[0],this.moveBlocked?0:axes[1],this.lookBlocked?0:axes[2],this.lookBlocked?0:axes[3]]
     if(off(0)&&!this.keys.has('KeyE'))this.reviveId=null
     if(!inField)this.yHeld=null
-    if(!canAct){this.padSprint=false;this.clearHold=null;this.upHeld=null;this.xHeld=null}
+    if(!canAct){this.padSprint=false;this.clearHold=null;this.upHeld=this.downHeld=null;this.xHeld=null}
     if((live||map)&&press(9))app.pause()
     else if((live||map)&&app.waiting){if(app.radial.active)app.radial.close()}
     else if(app.radial?.active){
       if(app.pad)app.radial.pad(axes,press,off,direction,dt)
       else if(off(4))app.radial.release('pad')
     }else if(live||map){
-      if(press(8)&&live&&this.aiming()&&this.setPower())this.upHeld=null
+      if(press(8)&&live&&this.aiming()&&this.setPower())this.upHeld=this.downHeld=null
       else if(press(8)||map&&press(1))app.toggleMap()
       else if(map){
         if(direction===14||direction===15)this.selectPair(direction)

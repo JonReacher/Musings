@@ -94,6 +94,9 @@ test('projectiles, damage overlays and smoke use the same tilted pose as the sce
     vehicle.integrity=0
     fx.update({shells:[],mines:[],vehicles:[vehicle]},0)
     const wreck=fx.vehicles[k][0]
+    const {position,bodyHeat}=wreck.geometry.attributes
+    assert.equal(bodyHeat.count,position.count)
+    assert.ok(Math.max(...bodyHeat.array)>150&&Math.min(...bodyHeat.array)<60)
     const hood=new Vector3(0,k==='armor'?1.69:1.53,-2.86)
     const start=hood.clone().applyMatrix4(vehicle.matrix)
     assert.ok(hood.applyMatrix4(wreck.matrix).distanceTo(start)<.0001)

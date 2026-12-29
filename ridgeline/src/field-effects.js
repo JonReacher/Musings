@@ -5,39 +5,58 @@ import {itemModel} from './weapon-models.js'
 import {carrierHull} from './scenery.js'
 import {VEHICLES} from './kits.js'
 
+// The fire starts at the engine. Tag complete panels so a damaged vehicle
+// retains cooler metal away from the flames, including on a tilted hull.
+class Wreckage extends Batch{
+  heat=[]
+  mark(level){
+    while(this.heat.length*3<this.positions.length)this.heat.push(level)
+  }
+  geometry(){
+    return super.geometry().setAttribute('bodyHeat',new T.Uint8BufferAttribute(this.heat,1,true))
+  }
+}
+
 // Trucks stay solid scenery after a hit. Char the cab, bonnet and tarpaulin
 // in the same local coordinates as the original prop in scenery.js.
 function wreck(){
-  const b=new Batch()
+  const b=new Wreckage()
   b.box(0,1.49,-1.65,2.32,1.35,1.71,0x282622)
   b.box(0,1.68,-1.65,2.345,.65,1.77,0x14181a)
   b.box(0,2.09,-1.65,2.38,.13,1.84,0x302b27)
+  b.mark(83)
   b.box(0,1.25,-2.47,2.32,.55,.88,0x261f1b)
+  b.mark(191)
   b.box(0,1.59,1,2.34,1.85,3.63,0x393330)
   b.box(0,2.46,1,2.01,.35,3.62,0x453f38)
   b.box(0,1.03,2.85,2.32,.7,.11,0x282622)
+  b.mark(23)
   for(const s of [-1,1]){
     b.box(s*.77,1.23,-2.91,.35,.21,.08,0x211e1a)
     b.box(s*.71,1.55,-2.81,.48,.06,.53,0x372822,.25,s*.26)
     b.box(s*1.18,1.35,-1.65,.03,.08,1.44,0x452f26)
   }
+  b.mark(111)
   return b.geometry()
 }
 function carrierDamage(disabled){
-  const b=new Batch()
+  const b=new Wreckage()
   if(disabled){
     carrierHull(b,true)
     b.box(0,1.2,3.17,1.77,1.33,.103,0x292526)
+    b.mark(47)
   }
   for(const s of [-1,1]){
     b.box(s*1.584,1.323,-2.24,.104,.282,1.46,0x322e29)
     b.box(s*1.414,1.719,-1.02,.116,.504,1.18,0x383331,0,0,s*.637)
     b.box(s*.594,1.89,-2.36,.9,.08,.405,0x282629,-.36)
     b.box(s*1.08,1.32,-3.242,.423,.181,.046,0x312c26)
+    b.mark(disabled?166:82)
     if(disabled){
       b.box(s*1.584,1.335,.77,.104,.28,4.47,0x242326)
       b.box(s*1.414,1.719,1.405,.116,.504,2.96,0x312d2a,0,0,s*.637)
       b.box(s*.54,1.986,1.75,.88,.121,1.54,0x37322f)
+      b.mark(55)
     }
   }
   // Lift the charred plates just clear of the baked scenery.

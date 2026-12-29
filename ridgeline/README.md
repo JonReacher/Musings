@@ -4,6 +4,14 @@
 
 [Armory and weapon roster](ARMORY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
+## Deploy at night
+
+Choose **Night** under **Time of day** in the mission briefing. Day is the default. The choice carries over when you switch missions or restart, including on saved maps and editor playtests. In a co-op lobby, the host chooses the time for everyone. Each player controls their own optics.
+
+For a quick comparison, open [Four Pines at night](index.html?practice=1&time=night) and press **O** to cycle through green night vision, white-hot thermal and normal sight. Compare the sentry under the streetlamp with the sentries in shadow. On a controller, release LT and hold D-pad down for half a second.
+
+[First Light](index.html?time=night), [Siesta Village](index.html?mission=siesta&time=night), [Motor Pool](index.html?practice=kit&time=night) and [Sierra Seca](index.html?practice=range&time=night) also have night briefings. The desert range has illuminated targets. The indoor lane keeps its own overhead lighting. Night changes what you can see, while guard detection, weapon handling and objectives stay the same.
+
 ## Set up your squad
 
 Open **Squad & armory** on the title screen or **Squad setup** in a briefing, editor playtest or co-op lobby. Choose your lead or any of the four squad members. Every soldier can take any role. Each role offers **eight primary weapons** and all four share **six sidearms**. Every compatible fitting and finish is available immediately.
@@ -122,6 +130,8 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 
 **After contact.** Once the squad has a couple of quiet seconds, Riflemen use field dressings for wounds of 15 HP or more and Support brings ammunition to soldiers running low. Each pair staggers routine reloads. These actions use the soldiers’ own supplies. [Squad setup](SQUAD_SETUP.md#equipment-and-orders) covers treatment range and charges.
 
+**Vision.** Press **O** or release **LT** and hold **D-pad down** for half a second. Each press cycles from normal sight to green night vision, white-hot thermal and back to normal. Night vision brings out detail in shade. Thermal shows exposed people through gaps in cover. Friends, guards and the captive all give off heat. Switching vision never marks a target or changes your teammate’s view. The mode stays on when you switch soldiers and resets on deployment.
+
 **Marking guards.** Only a player's actions put enemy markers on the HUD and map. Use **F / RB** to mark a guard for both squads for 14 seconds, binoculars to tag for 25 seconds, or a manually operated Recon scope to scan for 18 seconds. A direct Focus order marks the target for 10 seconds. Numbered sync IDs belong to the leader who assigned them. Fire, injuries and threats to the captive never reveal a guard's position.
 
 **Stealth.** Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall or fence with room to land.
@@ -138,6 +148,7 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 | Swap primary and sidearm | Y | Hold LT and tap Y |
 | Adjust zero / windage in ADS | ↑ ↓ / ← → | LT + D-pad ↑ ↓ / ← → |
 | Switch variable optic power | N or scroll while aiming | Hold LT and tap View |
+| Night vision / thermal / normal | O | Release LT and hold D-pad down for half a second |
 | Brace a fitted bipod | Crouch and stop moving | Crouch and stop moving |
 | Crouch and sprint | C and Shift | B and click LS while moving forward without aiming |
 | ID a guard or remove their number | Hold right click and press Z | Hold LT and click LS on target |
@@ -158,7 +169,7 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 | Orders | Q | LB |
 | Pair 1 or Pair 2 | 2 or 3 | D-pad left or right |
 | All four | 1 | Repeat the selected direction |
-| Hold or follow | H | D-pad down |
+| Hold or follow | H | Release LT and tap D-pad down |
 | Change fire rule | T | Release LT and tap D-pad up in the field |
 | Mark | F | RB |
 | Map | Tab | View |

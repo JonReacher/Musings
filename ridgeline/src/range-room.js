@@ -1,5 +1,5 @@
 // One PeerJS host and up to three independent shooters. The host assigns
-// every seat and the wind. No mission squads, map edits or saves cross this
+// seats, time of day and wind. No mission squads, map edits or saves cross this
 // channel. Each client runs its own bench physics and reports impacts.
 import {callSign,cleanCode,inviteCode,letterCode,peerLib} from './network.js'
 import {decodeBuild,encodeBuild} from './arsenal.js'
@@ -57,13 +57,14 @@ export class RangeRoom{
     peer?.destroy()
     this.change()
   }
-  async open(profile,wind,code=null){
+  async open(profile,wind,code=null,night=false){
     if(this.active)return
     const host=this.host=code===null
     this.code=host?inviteCode():cleanCode(code)
     if(!this.code){this.status='Enter the eight characters of the range code.';this.change();return}
     const generation=++this.generation
     this.wind=wind
+    this.night=night
     this.profile=profile
     this.status=host?'Opening range…':'Requesting a bench…'
     this.change()
@@ -147,7 +148,7 @@ export class RangeRoom{
   publish(){
     this.status=''
     for(const [c,seat] of this.links)if(seat>=0)
-      send(c,{t:'state',seat,members:this.members,wind:[this.wind.mph,this.wind.heading]})
+      send(c,{t:'state',seat,members:this.members,night:this.night,wind:[this.wind.mph,this.wind.heading]})
     this.change()
   }
   receive(c,msg){
@@ -169,6 +170,7 @@ export class RangeRoom{
       this.links.set(c,msg.seat)
       this.seat=msg.seat
       this.members=members
+      this.night=msg.night===true
       this.wind=windFor(msg.wind?.[0],msg.wind?.[1])
       this.status='';this.ready=true;this.change()
     }else if(this.ready&&msg.seat!==this.seat&&index(msg.seat,benches)&&validEvent(msg)){
