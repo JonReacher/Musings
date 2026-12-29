@@ -70,6 +70,10 @@ async function observe(page,authority=true){
     for(const side of [4,2])assert.ok(await page.evaluate(side=>
       testGame.sim.battlefield.units.some(u=>u.side===side&&u.battle&&u.hp>0),side))
     await page.waitForFunction(()=>testGame.sim.battlefield.stats.shots.every(n=>n>0),null,{timeout:60000})
+    if(process.env.LONG_BATTLE)await page.waitForFunction(()=>{
+      const {vehicles}=testGame.sim.battlefield.stats
+      return vehicles.tank&&vehicles.mg&&vehicles.apc&&vehicles.heli&&vehicles.kills
+    },null,{timeout:150000})
     const result=await page.evaluate(()=>{
       const s=testGame.sim
       return {at:s.time,leaderShots:s.stats.shots,...s.battlefield.stats}

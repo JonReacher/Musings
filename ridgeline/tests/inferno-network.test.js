@@ -95,6 +95,8 @@ test('Bravo observes a live battle, recycled slots and all three points across r
     h.step(1/30,neutral())
   }
   assert(h.partner.packets.some(p=>p.event?.type==='shot'&&s.units[p.event.id]?.battle))
+  assert(h.partner.packets.some(p=>p.event?.type==='battle'&&p.event.event==='vehicle.fire'))
+  assert.deepEqual(snapshot(copy,0).motor,snapshot(s,0).motor)
   assert.equal(copy.stats.shots,0)
   assert.equal(copy.time,10)
   const u=units.find(u=>u.side===4)
@@ -209,6 +211,25 @@ test('only bounded live vehicle cues travel to Bravo, independently of authorita
   assert.equal(copy.events.length,27)
   for(let j=0;j<200;j++)g.receiveEvent(hit)
   assert.equal(copy.events.length,128)
+})
+
+test('battlefields preserve valid impact and blast normals and reject malformed ones',t=>{
+  const h=client(t),g=join(t,h)
+  h.setSquad(Array(5).fill('engineer'))
+  g.setReady();h.start()
+  const s=h.app.sim,copy=g.app.sim
+  const id=s.friendlies.find(u=>u.kit==='engineer').id
+  const at={x:-2,y:1,z:4},normal=[0,0,-1]
+  s.events.length=copy.events.length=0
+  for(const event of [
+    {type:'impact',id,start:{x:0,y:1,z:0},end:at,material:'metal'},
+    {type:'blast',id,kind:'armor',...at}
+  ]){
+    for(const bad of [[0,2,0],[1,0],{},[0,null,1]])s.events.push({...event,normal:bad})
+    s.events.push({...event,normal})
+  }
+  h.flushEvents()
+  assert.deepEqual(copy.events.map(e=>[e.type,e.normal]),[['impact',normal],['blast',normal]])
 })
 
 test('full battlefield, 30 mines, guard reports and 72 route pins still fit the relay',t=>{

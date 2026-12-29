@@ -212,7 +212,8 @@ function validMotor(sim,rows){
 }
 function readMotor(v,[x,z,y,yaw,turret,hp,flags]){
   v.x=x/100;v.z=z/100;v.y=y/100
-  v.yaw=yaw/1000;v.turret=turret/1000
+  // Rounding due south to 3142 mrad must not wrap to the opposite sign.
+  v.yaw=clamp(yaw/1000,-PI,PI);v.turret=clamp(turret/1000,-PI,PI)
   v.hp=v.integrity=hp;v.active=!!(flags&1);v.crashed=!!(flags&2)
 }
 // Live cues may precede a snapshot. Validate against the map, not transient

@@ -11,7 +11,7 @@ export const mobileLabel={tank:'tank',apc:'APC',mg:'machine gun',heli:'helicopte
 const grounded=v=>v.active&&(v.kind!=='heli'||v.crashed)
 export function hullContains(v,x,z,pad){
   const dx=x-v.x,dz=z-v.z
-  if(Math.abs(dx)>4+pad||Math.abs(dz)>4+pad)return false
+  if(Math.abs(dx)>4+pad*1.5||Math.abs(dz)>4+pad*1.5)return false
   const s=Math.sin(v.yaw),c=Math.cos(v.yaw),{w,d}=shapes[v.kind]
   return Math.abs(dx*c+dz*s)<w+pad&&Math.abs(dz*c-dx*s)<d+pad
 }
@@ -35,8 +35,9 @@ export function hullFace(v,u){
 // bullets and launches include altitude and compete with the static trace.
 export function traceMobiles(mobiles,a,b,ya,yb,pad,limit,surface,source,target){
   const dx=b.x-a.x,dz=b.z-a.z
-  const left=Math.min(a.x,b.x)-4-pad,right=Math.max(a.x,b.x)+4+pad
-  const top=Math.min(a.z,b.z)-4-pad,bottom=Math.max(a.z,b.z)+4+pad
+  const extent=4+pad*1.5
+  const left=Math.min(a.x,b.x)-extent,right=Math.max(a.x,b.x)+extent
+  const top=Math.min(a.z,b.z)-extent,bottom=Math.max(a.z,b.z)+extent
   for(const v of mobiles){
     if(v===source||v===target||!v.active||v.x<left||v.x>right||v.z<top||v.z>bottom)continue
     const air=v.kind==='heli'
@@ -45,17 +46,26 @@ export function traceMobiles(mobiles,a,b,ya,yb,pad,limit,surface,source,target){
     const s=Math.sin(v.yaw),c=Math.cos(v.yaw)
     const x=(a.x-v.x)*c+(a.z-v.z)*s,z=(a.z-v.z)*c-(a.x-v.x)*s
     const vx=dx*c+dz*s||1e-12,vz=dz*c-dx*s||1e-12
-    let near=Math.max(0,((vx>0?-1:1)*(w+pad)-x)/vx,((vz>0?-1:1)*(d+pad)-z)/vz)
+    const tx=((vx>0?-1:1)*(w+pad)-x)/vx,tz=((vz>0?-1:1)*(d+pad)-z)/vz
+    let near=Math.max(0,tx,tz)
     let far=Math.min(1,((vx>0?1:-1)*(w+pad)-x)/vx,((vz>0?1:-1)*(d+pad)-z)/vz)
     if(near>=limit||near>far)continue
+    let ty=-Infinity
     if(ya!==null){
       const y=v.y-(air?h*.5:0),vy=yb-ya||1e-12
-      near=Math.max(near,(y+(vy>0?0:h)-ya)/vy)
+      ty=(y+(vy>0?0:h)-ya)/vy
+      near=Math.max(near,ty)
       far=Math.min(far,(y+(vy>0?h:0)-ya)/vy)
       if(near>=limit||near>far)continue
     }
     limit=near
-    if(surface){surface.vehicle=null;surface.material='metal';surface.mobile=v}
+    if(surface){
+      surface.vehicle=null;surface.material='metal';surface.mobile=v
+      // Match the engine's world-space impact normals, including roof
+      // and belly hits from above or below a helicopter.
+      const right=tx===near?-Math.sign(vx):0,back=tz===near&&!right?-Math.sign(vz):0
+      surface.normal=right||back?[c*right-s*back,0,s*right+c*back]:ty===near?[0,ya>yb?1:-1,0]:null
+    }
   }
   return limit
 }

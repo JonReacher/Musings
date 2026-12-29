@@ -1,3 +1,4 @@
+import {presentBattle} from './inferno/presentation.js'
 import {roster,selectedMap} from './roster.js'
 import {windFor} from './scope.js'
 import {infernoMap} from './inferno/map.js'
@@ -428,6 +429,7 @@ class GhostCommander {
     const events=sim.events.splice(0)
     if(this.screen!=='game')this.hiddenCombat=true
     for(const e of events){
+      if(e.type==='battle')presentBattle(this.view,active&&!this.waiting?this.weapons:null,e)
       this.view.event(e)
       if(active&&!this.waiting)this.weapons.event(e)
       if(this.pad&&(e.side===this.side||e.side===-1)&&(e.type==='order'||e.type==='ping'))this.input.rumble(true)

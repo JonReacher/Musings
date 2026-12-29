@@ -12,7 +12,7 @@ export function startMotor(s){
   const b=s.battlefield
   b.vehicles=(b.config.vehicles||[]).map((entry,index)=>{
     const {kind,from,to}=entry,yaw=bearing(from,to)
-    return {...entry,index,k:kind==='mg'?'truck':'armor',...from,
+    return {...entry,index,kit:'support',k:kind==='mg'?'truck':'armor',...from,
       y:s.world.height(from.x,from.z)+(kind==='heli'?22:0),yaw,turret:yaw,hp:0,integrity:0,
       active:false,crashed:false,ready:entry.delay}
   })
@@ -139,7 +139,7 @@ function impact(s,{v,start,end,target,cannon}){
   const b=s.battlefield,surface={}
   const t=s.world.trace(start,end,start.y,end.y,0,false,false,surface,v)
   if(t<=1)for(const key of ['x','y','z'])end[key]=lerp(start[key],end[key],t)
-  const hull=surface.mobile||target.kind&&target.active&&target.hp&&dist2(end,target)<2.5&&target
+  const hull=surface.mobile||t>1&&target.kind&&target.active&&target.hp&&dist2(end,target)<2.5&&target
   if(cannon)report(s,v,'hit',end)
   if(hull&&hull.f!==v.f&&(cannon||b.random()<.09))hitVehicle(s,hull,1,v)
   if(hull)return

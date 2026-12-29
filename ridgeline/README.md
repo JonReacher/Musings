@@ -325,3 +325,5 @@ Choose **Ash Crossing · Inferno** in the solo briefing or co-op lobby, or [open
 Start on return fire. Send a pair forward or take a teammate to copy each case. Suppress defenders near the search area. Bring the files back to the southern extraction zone. Reinforcements can reopen a route or cut it off behind you. Restart to fight another battle on the same ground.
 
 [Project Inferno development notes and mission format](PROJECT_INFERNO_PART2.md)
+
+In Ash Crossing, teal stripes mark friendly vehicles and orange stripes mark hostiles. The west road carries tanks. Personnel carriers on the east road unload reinforcements and reverse to their bases. Watch the rooftops for helicopter passes and the approaches for machine guns. Use an Engineer’s launcher or mark a hostile vehicle for a squad Suppress order. A disabled hull remains cover until the replacement arrives.

@@ -841,7 +841,13 @@ function checkedWorld(map){
     }
   }
   if(m.battlefield){
-    const {points,bases}=m.battlefield
+    const {points,bases,vehicles=[]}=m.battlefield
+    for(const v of vehicles){
+      if(v.kind==='heli')continue
+      const mg=v.kind==='mg',margin=mg?1:2.1
+      if(w.blocked(v.from.x,v.from.z,margin)||!mg&&!w.clear(v.from,v.to,margin))
+        throw Error('A ground support route is blocked. Move both ends to a clear lane.')
+    }
     for(const p of [...points,...bases])if(w.blocked(p.x,p.z,.45)||!w.nav.reachable(at(m,'alpha'),p))
       throw Error('Each battlefield position and base needs a clear route from Alpha.')
   }

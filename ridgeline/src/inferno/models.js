@@ -30,7 +30,7 @@ function plates(b,sections){
     }
     row=next
   }
-  for(let i=0;i<8;i++)b.tri(0,row[i][1],0,...row[(i+1)%8],...row[i],sections.at(-1)[5])
+  for(let i=0;i<8;i++)b.tri(0,row[i][1],0,...row[(i+1)%8],...row[i],sections[sections.length-1][5])
 }
 function tank(b,{plate,edge,band},high){
   plates(b,[
@@ -121,7 +121,9 @@ function gun(b,{plate,edge,band}){
 function heli(b,{plate,edge,band},high){
   b.oval(0,0,-.44,1.23,1.215,3.18,plate,true)
   b.oval(0,.286,-1.955,1.094,.94,1.444,glass,true)
-  b.rod(0,1.18,-1.84,0,.005,-3.42,.064,edge)
+  b.rod(0,1.195,-1.91,0,1.029,-2.871,.061,edge)
+  b.rod(0,1.029,-2.871,0,.491,-3.369,.061,edge)
+  b.rod(0,.491,-3.369,0,.014,-3.399,.061,edge)
   b.rod(0,.15,1.45,0,.846,7.353,.71,plate,.269,10)
   b.box(0,1.29,7.118,.156,2.2,.846,edge,.38)
   b.box(0,.967,5.52,3.386,.102,.656,plate)
@@ -129,13 +131,15 @@ function heli(b,{plate,edge,band},high){
   b.tube(0,1.477,0,.137,.87,steel)
   b.oval(0,-.871,-2.12,.31,.321,.36,steel)
   for(const s of sides){
-    b.rod(s*.77,-.217,-2.64,s*.64,1,-1.79,.07,plate)
+    b.rod(s*.906,-.152,-2.639,s*.943,.65,-2.485,.057,plate)
+    b.rod(s*.943,.65,-2.485,s*.59,1.069,-2.087,.057,plate)
     b.rod(s*.621,.854,-.75,s*.621,.853,1.97,.393,edge,.94,9)
     b.rod(s*.62,.859,1.74,s*.62,.88,2.19,.297,rubber,.88,9)
-    b.box(s*1.064,.159,-.274,.205,.77,1.251,glass)
-    b.box(s*1.17,.112,-.239,.072,.968,.09,edge)
-    b.box(s*1.14,-.41,-.287,.084,.201,1.226,band)
+    b.box(s*1.125,.159,-.274,.258,.77,1.251,glass)
+    b.box(s*1.254,.112,-.239,.072,.968,.09,edge)
+    b.box(s*1.159,-.41,-.287,.184,.201,1.226,band)
     b.box(s*1.586,-.26,.886,1.777,.16,.971,plate,.03,0,-s*.09)
+    b.box(s*2.012,-.377,.906,.146,.31,.664,plate)
     b.rod(s*2.012,-.639,-.173,s*2.012,-.639,1.662,.26,steel,1,9)
     b.tube(s*2.012,-.639,.918,.273,.292,band,1,9,half)
     if(high)for(let i=0;i<6;i++){
@@ -172,4 +176,58 @@ function geometry(make,f,wreck,high){
   const g=b.geometry()
   const heat=new Uint8Array(g.attributes.position.count).fill(wreck?123:54)
   return g.setAttribute('bodyHeat',new Uint8BufferAttribute(heat,1,true))
+}
+
+// The same scene pool feeds the software foreground pass and the WebGL
+// scene. Resetting FieldEffects hides its old parts, including despawns.
+const fleets=new WeakMap(),frames=new WeakMap()
+function frame(v,ground){
+  let pose=frames.get(v)
+  if(!pose){pose={matrix:new Matrix4()};frames.set(v,pose)}
+  const {x,y,z,yaw}=v,m=pose.matrix
+  if(v.kind==='heli'){
+    m.makeRotationY(-yaw)
+    if(!v.hp)m.multiply(turn.makeRotationZ(v.crashed?1.17:.54))
+    return m.setPosition(x,y,z)
+  }
+  if(pose.x!==x||pose.z!==z||pose.yaw!==yaw){
+    pose.x=x;pose.z=z;pose.yaw=yaw
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    const slope=(dx,dz,d)=>(ground(x+dx*d,z+dz*d)-ground(x-dx*d,z-dz*d))/(2*d)
+    const dx=slope(c,s,v.kind==='mg'?.55:1.34),dz=slope(-s,c,v.kind==='mg'?.55:2.35)
+    m.copy(slopeMatrix({x,z,r:yaw/half,s:1},dx,dz))
+  }
+  return m.setPosition(x,y,z)
+}
+const turn=new Matrix4()
+export function updateVehicles(sim,effects,clock){
+  const vehicles=sim.battlefield?.vehicles
+  if(!vehicles?.length)return
+  let fleet=fleets.get(effects)
+  if(!fleet){fleet=new Map();fleets.set(effects,fleet)}
+  for(const variants of fleet.values())for(const pool of variants)if(pool)pool.used=0
+  for(const v of vehicles){
+    if(!v.active)continue
+    const {kind,f}=v,wreck=!v.hp
+    const chassis=frame(v,sim.world.height)
+    function part(build){
+      if(!fleet.has(build))fleet.set(build,[])
+      const pool=fleet.get(build)[f*2+Number(wreck)]??={used:0,parts:[],build:high=>geometry(build,f,wreck,high)}
+      const mesh=effects.part(pool.parts,pool.used++,pool.build)
+      mesh.matrixAutoUpdate=false
+      mesh.matrixWorldNeedsUpdate=true
+      return mesh.matrix.copy(chassis)
+    }
+    effects.solids.visible=true
+    part(body[kind])
+    if(kind==='heli'){
+      if(v.crashed)continue
+      part(rotor).multiply(turn.makeRotationY(clock*19.3).setPosition(0,1.924,0))
+      part(tail).multiply(turn.makeRotationX(clock*49).setPosition(.152,1.376,7.165))
+    }else{
+      const pivot=kind==='apc'?-.46:0
+      const top=part(mount[kind]).multiply(turn.makeRotationY(v.yaw-v.turret).setPosition(0,0,pivot))
+      if(wreck)top.multiply(turn.makeRotationX(kind==='mg'?-.54:-.15))
+    }
+  }
 }

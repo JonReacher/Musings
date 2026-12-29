@@ -21,6 +21,7 @@ import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
 import {sightFov} from './optic.js'
 import {Inferno} from './inferno.js'
+import {updateVehicles} from './inferno/models.js'
 import {FieldEffects} from './field-effects.js'
 import {CombatFeedback} from './combat-feedback.js'
 import {NORMAL,NIGHT,THERMAL,nightGain} from './vision.js'
@@ -348,6 +349,7 @@ export class View {
     poseActors(this,p,actorFrustum,dt,alpha,zoom||this.scoped)
     this.beacon.visible=sim.saved
     this.effects.update(sim,this.feedbackTime,cam,this.settings.combatEffects??1,this.canvas.height)
+    updateVehicles(sim,this.effects,this.clock)
     positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion,low,this.settings.combatEffects)
     this.gun.visible=alive&&!zoom&&!treating&&!this.scoped
     const rig=this.gun.userData
