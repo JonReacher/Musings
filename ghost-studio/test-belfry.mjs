@@ -30,6 +30,8 @@ for(const {file,building,path,rescue,always} of towns){
     if(always){
       const fire=createFire({map,world,night:false})
       assert.ok(fire.burning.size>=4)
+      const furnace=fire.sites.find(o=>world.roomAt(o.x,o.z)?.k==='factory')
+      assert.ok(furnace&&!world.blocked(furnace.x,furnace.z,.36),'Leave the factory fire clear of the chimney base')
       assert.ok(fire.sites.some(o=>o.s<.9&&map.items.some(car=>car.k==='wreck'&&dist(o,car)<1.9)))
       fire.dispose()
     }

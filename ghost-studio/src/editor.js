@@ -701,7 +701,7 @@ export class Editor extends MissionEditor{
         <p><b>Performance</b> below the view compares local density, shows overlapping placements and frames busy areas. Open it in 3D for measured scenery and particle counts. The review is optional before export.</p>
         <p><b>Warn at</b> sets a personal asset count warning. Use 0 to turn it off. It never stops placement.</p>
         <p><b>Terrain</b> sets the field size, base, seed and relief. In Paint, draw a Cliff or Canyon, then use Smooth to soften the ground or Flat to level a site at the starting height. Teal shows manual grades. Unpaint restores the base.</p>
-        <p><b>Packs</b> sets a region, asset detail, roads and fire. Preview the same town by day and night. In 3D, use <b>Play fire</b> to watch the embers and <b>Pause fire</b> to freeze the view. Pick a townhouse, shop, church, brick factory or warehouse on the map to switch damage. Place a Fire site near an exposed room. Use Mission for fog and lights.</p>
+        <p><b>Packs</b> sets a region, asset detail, roads and fire. Preview the same town by day and night. In 3D, use <b>Find fire</b> to cycle through local fires, <b>Play fire</b> to watch the embers and <b>Pause fire</b> to freeze the view. Pick a townhouse, shop, church, brick factory or warehouse on the map to switch damage. Place a Fire site near an exposed room. Use Mission for fog and lights.</p>
         <p><b>Populate</b> previews a biome in a circle or across the whole field. Click the map to move the circle or drag out its radius. Check the result in 3D before Apply. Undo the batch or select an unchanged plant and choose Remove batch. Edited plants stay.</p>
         <p><b>Walk-in buildings</b> show five-metre door approaches. Red marks overlaps or blocked entrances. Amber marks slopes over 25°. Select a fence, wall or roadblock and use Extend to add a matching span.</p>
         <p><b>Mission</b> sets objectives and initial fire orders. Collect intel uses the first three Intel cases. Press E with an ally for a three-second search at each, then reach extraction. Switching back to rescue keeps the cases. Use <b>3D</b> to preview lighting, sky and fog. Frame a marker, then choose Apply to return to editing. Use <kbd>V</kbd> to find guards and the two ends of each patrol.</p>
@@ -784,7 +784,7 @@ export class Editor extends MissionEditor{
       if(this.population&&id.startsWith('ed-pop-'))return this.population.action(id)
       if(this.missionPanel&&id.startsWith('ed-mission-'))return this.missionPanel.action(id,b)
       if(this.operationPanel&&id.startsWith('ed-op-'))return this.operationPanel.action(id,b)
-      if(!['ed-map','ed-3d','ed-guides','ed-north','ed-fire-preview','ed-in','ed-out','ed-fit','ed-snap'].includes(id))return
+      if(!['ed-map','ed-3d','ed-guides','ed-north','ed-fire-preview','ed-fire-frame','ed-in','ed-out','ed-fit','ed-snap'].includes(id))return
     }
     if(id.startsWith('ed-performance-'))return this.performancePanel?.action(id,b)
     switch(id){
@@ -853,6 +853,7 @@ export class Editor extends MissionEditor{
       case 'ed-map':this.switchView(false);break
       case 'ed-3d':this.switchView(true);break
       case 'ed-guides':this.view.toggleMarkers();break
+      case 'ed-fire-frame':this.view?.frameFire();break
       case 'ed-fire-preview':this.view?.setPlaying(!this.view.playing);break
       case 'ed-north':this.view.pose.yaw=0;this.view.update();break
       case 'ed-in':case 'ed-out':case 'ed-fit':

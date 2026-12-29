@@ -30,6 +30,7 @@ def exercise(browser):
     page.goto(url)
     find, key = page.locator, page.keyboard.press
     button = find('[data-do=ed-fire-preview]')
+    tour = find('[data-do=ed-fire-frame]')
     scene = find('#ed-scene')
 
     def click(action):
@@ -79,13 +80,19 @@ def exercise(browser):
     click('packs')
     click('mission-view')
     page.wait_for_selector('.ed-perspective[data-ready=true]')
-    assert button.is_hidden()
+    assert button.is_hidden() and tour.is_hidden()
     find('#ed-mission-time').select_option('night')
     button.wait_for()
     hold()
     assert '7 MPH W' in button.get_attribute('title')
     original = fingerprint()
-    assert draft() == data
+    tour.focus()
+    key('Enter')
+    hold()
+    assert tour.inner_text().strip().lower() == 'fire 1/16' and fingerprint() != original
+    click('fit')
+    hold()
+    assert fingerprint() == original and draft() == data
     playback()
     click('fire-preview')
     hold()
@@ -98,6 +105,7 @@ def exercise(browser):
     playback()
     find('#ed-mission-fire').select_option('off')
     button.wait_for(state='hidden')
+    assert tour.is_hidden()
     hold()
     assert draft() == data
     find('#ed-mission-fire').select_option('night')
@@ -122,10 +130,11 @@ def exercise(browser):
     for w,h in [(1024,600), (390,844), (1320,732)]:
         page.set_viewport_size(dict(width=w,height=h))
         frames()
-        assert button.evaluate("""b=>{
-          const r=b.getBoundingClientRect(),a=document.querySelector('#ed-scene').getBoundingClientRect()
-          return r.left>=a.left && r.top>=a.top && r.right<=a.right && r.bottom<=a.bottom
-        }"""), (w,h)
+        for control in (button, tour):
+            assert control.is_visible() and control.evaluate("""b=>{
+              const r=b.getBoundingClientRect(),a=document.querySelector('#ed-scene').getBoundingClientRect()
+              return r.left>=a.left && r.top>=a.top && r.right<=a.right && r.bottom<=a.bottom
+            }"""), (w,h)
     playback()
     click('map')
     hold()
@@ -137,6 +146,63 @@ def exercise(browser):
     assert draft() == data
     assert not errors, errors
     print('Compact layouts, Basic, blackout, map suspension and unchanged JSON passed.', flush=True)
+
+    # A distant skyline can animate but has no editable fire to frame.
+    click('map')
+    data['name'] = 'Skyline only'
+    data['items'] = [p for p in data['items'] if p['k'] != 'blaze']
+    find('#ed-file').set_input_files(dict(name='skyline.json', mimeType='application/json',
+                                          buffer=json.dumps(data).encode()))
+    page.wait_for_function("document.querySelector('#ed-name').value==='Skyline only'")
+    click('3d')
+    button.wait_for()
+    assert tour.is_hidden() and draft() == data
+    click('map')
+    click('open')
+    find('#ed-find-map').fill('Cinder Lane')
+    find('#ed-find-map').press('Enter')
+    page.wait_for_function("document.querySelector('#ed-name').value==='Cinder Lane'")
+    source = json.loads((ROOT/'examples/cinder-lane.json').read_text())
+    assert draft() == source
+
+    def lit():
+        return scene.evaluate("""e=>{
+          const a=e.getContext('2d').getImageData(0,0,e.width,e.height).data
+          let warm=0
+          for(let i=0;i<a.length;i+=4)if(a[i]>210 && a[i+1]>68 && a[i+2]<142)warm++
+          return warm
+        }""")
+
+    # Framing Alpha before the first 3D build used to leave the camera
+    # behind an opaque roof. The street must be visible through the scene.
+    find('[data-do=ed-jump][data-marker=alpha]').first.click()
+    click('3d')
+    tour.wait_for()
+    hold()
+    assert lit() > 60, 'The street is obstructed'
+    seen = []
+    for i in range(10):
+        click('fire-frame')
+        frames(2)
+        assert tour.inner_text().strip().lower() == f'fire {i%9+1}/9'
+        assert lit() > 60, f'Fire {i+1} is hidden'
+        seen.append(fingerprint())
+    assert seen[0] == seen[9] and len({shot[2] for shot in seen}) == 9
+    assert draft() == source
+    playback()
+    click('fire-frame')
+    assert 'pause' in button.inner_text().lower()
+    click('fire-preview')
+    hold()
+    assert draft() == source and not errors, errors
+    # Opening Cinder Lane was the last history entry. Visiting ten views
+    # must not insert an extra step or consume the previous draft.
+    click('map')
+    click('undo')
+    assert draft() == data
+    click('redo')
+    assert draft() == source
+    print('Skyline, Alpha sight line, nine distinct fires, wrap, playback and history passed.', flush=True)
     page.close()
 
 

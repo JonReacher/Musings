@@ -56,6 +56,8 @@ Ghost Studio is a standalone authoring page for Ghost Commander. It shares the g
 
 `Perspective.rebuild()` uses `cleanMap`, `planInteriors` and `World` so a blocked draft remains visible for repair. `environment` and `cullEnvironment` supply the same batched scenery and visibility logic as Commander. An empty `World` with the same terrain provides ground-only `trace` queries for placement beneath scenery. Pick rays also test individual prop silhouettes or larger handles for thin props and foliage. The playtest uses Commander's precise gameplay collision.
 
+`Perspective.framePoint` defers a marker sight check until the pick meshes exist. `frameFire` has a separate list of local sites because Commander sorts particle sources by depth every frame. The camera visits windows first, looks from inside a room toward an indoor source and cycles in author order within each group. `seekView` checks a short list of angles using the same terrain traces and pick geometry. It runs only on an explicit framing request. A manual pan releases the raised point of interest.
+
 The renderer updates on camera or document changes. Moving the pointer normally repaints only the guides. Orbit and pan use a lower pixel budget during the drag. Switching back to Map suspends one scene. Replacing the map or starting a playtest releases the cached scene. On return from playtest the editor restores the perspective pose.
 
 ## Population and individual asset brushes

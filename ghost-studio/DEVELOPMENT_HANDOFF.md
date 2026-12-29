@@ -39,9 +39,12 @@ Return to the editor, choose **Playtest** again and set **Time of day → Night*
 
 ### Watch the embers in Studio
 
-Open **Cinder Lane** for a shorter street that starts at night. Press **3** for the perspective view. Zoom toward the western end of the central road. Select **Play fire** to see the flicker in the ruined market and the hot fragments rising above its windows. **Pause fire** holds that instant so you can orbit and check the view behind cover. Switching back to Map stops playback. Opening **Packs → Preview in 3D** also works before you commit a change.
+1. Choose **Open → Cinder Lane**. Press **3** for the perspective view.
+2. Choose **Find fire → Play fire**. Watch hot fragments lift above the market windows. Use **H** to hide the markers.
+3. Select **Pause fire**. Orbit with the right mouse button or zoom with the wheel to inspect a trail against the smoke. The same moment stays frozen.
+4. Select the numbered fire button to move to the next blaze. On this map the sixth view faces the burning car and the eighth goes inside the factory. Press **0** to reset the camera. Switching to **Map** stops playback.
 
-The control appears only with an active fire or burning skyline. Hover over it to check the wind. Change **Wind speed** and **Blowing toward** in the game settings to compare directions. Calm air still lets sparks ride the updraft. These are player settings. Your exported map keeps the fire locations and conditions. The host supplies the wind in co-op.
+**Find fire** cycles through local fires, starting with buildings that have burning windows. It leaves the selected item and map unchanged. Use **Play fire** with any active fire or a burning skyline, including in **Packs → Preview in 3D** before you apply a change. Hover over the playback control to check the wind. Change **Wind speed** and **Blowing toward** in the game settings to compare directions. Calm air still lets sparks ride the updraft. These are player settings. Your exported map keeps the fire locations and conditions. The host supplies the wind in co-op.
 
 In **Playtest**, look slightly up and to the right from the starting point. Go east along the street past the smoking car. Stop just inside the freight shed by the prisoner, wait for a teammate and press **E**. After the release, continue east through the shed to the extraction circle. Try **Day** in the next briefing. Cinder Lane uses **Always** so the car still burns.
 
