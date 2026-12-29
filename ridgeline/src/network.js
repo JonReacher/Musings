@@ -34,11 +34,11 @@ const VERSION=10
 // clients from original missions or Siesta.
 const TERRAIN_REVISION=2
 const OPERATION_REVISION=1
-const INFERNO_REVISION=1
+const INFERNO_REVISION=2
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
-const ASH_CROSSING='ash-crossing-v1'
+const ASH_CROSSING='ash-crossing-v'+INFERNO_REVISION
 const MAX_PACKET=15900,CHUNK=5500,MAX_QUEUE=9,MAX_ACTIONS=20
 const MAX_BATTLE_STATE=32768
 // Keep the original allowance for v1 and Siesta. Terrain and environment
@@ -192,6 +192,53 @@ function validFront(battlefield,front){
   return Array.isArray(front)&&front.length===battlefield.points.length&&front.every(row=>
     Array.isArray(row)&&row.length===2&&[-1,0,1].includes(row[0])&&Number.isInteger(row[1])&&Math.abs(row[1])<=100)
 }
+// The map fixes slot order, models and allegiance. Only the host moves or
+// damages a platform. Keep the established static vehicle codec separate.
+function packMotor(v){
+  return [quant(v.x),quant(v.z),quant(v.y),quant(diff(v.yaw,0),1000),quant(diff(v.turret,0),1000),
+    v.hp,(v.active?1:0)|(v.crashed?2:0)]
+}
+function validMotor(sim,rows){
+  if(!sim.battlefield)return rows===undefined
+  const vehicles=sim.battlefield.vehicles??[],edge=sim.world.bound*100
+  return Array.isArray(rows)&&rows.length===vehicles.length&&vehicles.every((v,i)=>{
+    const row=rows[i]
+    if(!Array.isArray(row)||row.length!==7||!row.every(Number.isSafeInteger))return false
+    const [x,z,y,yaw,turret,hp,flags]=row
+    return Math.abs(x)<=edge&&Math.abs(z)<=edge&&Math.abs(y)<50000&&
+      Math.abs(yaw)<=3142&&Math.abs(turret)<=3142&&hp>=0&&hp<=2&&flags>=0&&flags<=3&&
+      (!(flags&2)||v.kind==='heli'&&hp===0)
+  })
+}
+function readMotor(v,[x,z,y,yaw,turret,hp,flags]){
+  v.x=x/100;v.z=z/100;v.y=y/100
+  v.yaw=yaw/1000;v.turret=turret/1000
+  v.hp=v.integrity=hp;v.active=!!(flags&1);v.crashed=!!(flags&2)
+}
+// Live cues may precede a snapshot. Validate against the map, not transient
+// health or activation. Each event family must explicitly copy its payload.
+function battleEvent(sim,e){
+  const {bound,sight}=sim.world
+  if(!sim.battlefield||!eventPoint(e,bound)||!Number.isFinite(e.time)||e.time<0||e.time>1e8)return
+  const {event,time,x,y,z}=e
+  const cue={type:'battle',event,time,x,y,z}
+  switch(event){
+    case 'vehicle.fire':case 'vehicle.hit':case 'vehicle.loss':{
+      const {vehicle,f,end,silent}=e
+      if(!Number.isSafeInteger(vehicle)||sim.battlefield.vehicles?.[vehicle]?.f!==f||![0,1].includes(f))return
+      cue.vehicle=vehicle;cue.f=f
+      if(end!==undefined||event==='vehicle.fire'){
+        if(!eventPoint(end,bound+sight))return
+        cue.end={x:end.x,y:end.y,z:end.z}
+      }
+      if(silent!==undefined){
+        if(event!=='vehicle.loss'||typeof silent!=='boolean')return
+        cue.silent=silent
+      }
+      return cue
+    }
+  }
+}
 // Operation names, goal positions and dependencies come from the validated
 // map and seed on both machines. Only replicate progress. Each goal uses
 // 4 flags, 2 bits for the interacting side, then the two centisecond clocks.
@@ -271,7 +318,8 @@ export function snapshot(sim,ack){
     vehicles:sim.operation||sim.battlefield?packVehicles(sim.vehicles):sim.vehicles.map(v=>v.integrity).join(''),
     teams:sim.intel||sim.operation||sim.battlefield?sim.teams.map(side=>side.map(packOrders)):sim.teams,intel:sim.intel?.map(packCase),
     ...(sim.operation?{operation:packOperation(sim.operation)}:{}),
-    ...(sim.battlefield?{front:sim.battlefield.points.map(p=>[p.owner,quant(p.pressure)])}:{}),
+    ...(sim.battlefield?{front:sim.battlefield.points.map(p=>[p.owner,quant(p.pressure)]),
+      motor:sim.battlefield.vehicles?.map(packMotor)??[]}:{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -456,7 +504,7 @@ export class Replica {
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
-    if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front))return false
+    if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false
     const vehicles=readVehicles(sim,data.vehicles)
     if(vehicles===null||sim.vehicles.some((v,i)=>Number(vehicles[i])>VEHICLES[v.k].integrity))return false
     for(let j=0;j<sim.units.length;j++){
@@ -610,6 +658,7 @@ export class Replica {
     sim.mines=readEquipment(sim,data.mines,true)
     sim.shells=readEquipment(sim,data.shells,false)
     sim.vehicles.forEach((v,i)=>v.integrity=Number(vehicles[i]))
+    sim.battlefield?.vehicles?.forEach((v,i)=>readMotor(v,data.motor[i]))
     this.initial=false
     return true
   }
@@ -1320,6 +1369,11 @@ export class Online {
   receiveEvent(e,ack){
     const sim=this.app.sim
     if(!sim||!e||typeof e.type!=='string')return
+    if(e.type==='battle'){
+      const cue=battleEvent(sim,e)
+      if(cue&&sim.events.length<128)sim.events.push(cue)
+      return
+    }
     const {bound,sight}=sim.world
     if(!['shot','impact','pass','damage','reload','swap','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed'].includes(e.type))return
     if(e.type==='rescue'&&!sim.prisoner)return
@@ -1353,11 +1407,18 @@ export class Online {
   }
   flushEvents(){
     if(!this.connected||!this.streaming||this.role!=='host')return
+    // Cues are expendable under backpressure. State updates remain authoritative.
+    let budget=24
     // A command can arrive between fixed ticks. Also flush just before the HUD
     // consumes events, marking each one once across catch-up and render frames.
     for(const event of this.app.sim.events){
       if(event.sent)continue
-      if(event.side!==0||['ping','rescue','tool','blast'].includes(event.type))send(this.partner,{t:'event',session:this.session,ack:this.ack,event})
+      if(event.type==='battle'){
+        if(budget&&(this.partner.dataChannel?.bufferedAmount||0)<32000){
+          const cue=battleEvent(this.app.sim,event)
+          if(cue){send(this.partner,{t:'event',session:this.session,ack:this.ack,event:cue});budget--}
+        }
+      }else if(event.side!==0||['ping','rescue','tool','blast'].includes(event.type))send(this.partner,{t:'event',session:this.session,ack:this.ack,event})
       event.sent=true
     }
   }

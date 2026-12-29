@@ -4,6 +4,7 @@ import {contact,GRAVITY} from './ballistics.js'
 import {KITS,TOOLS,VEHICLES,normalizeSquad,loadout,weaponFor} from './kits.js'
 
 import {issueGuard} from './arsenal.js'
+import {hullContains,hullAim,hullFace,mobileLabel} from './inferno/hulls.js'
 
 export const MEDICAL_HP=30,AMMO_MAGS=3,SCAN_SECONDS=18,ARM_SECONDS=1.5
 const speed={rocket:90,heavyrocket:78,grenade:32},step=1/30
@@ -54,7 +55,7 @@ function fly(sim,s,dt,moving){
   if(Math.max(Math.abs(s.x),Math.abs(s.z))>sim.world.bound)return {miss:true}
   if(t<=1){
     const damage=TOOLS[s.kind].vehicleDamage
-    const vehicle=!hit&&damage&&sim.vehicles[surface.vehicle]
+    const vehicle=!hit&&damage&&(surface.mobile||sim.vehicles[surface.vehicle])
     if(vehicle?.integrity>0)return {vehicle,remaining:Math.max(0,vehicle.integrity-damage)}
     return {}
   }
@@ -64,6 +65,7 @@ function fly(sim,s,dt,moving){
 // Intersect a vertical line with a horizontal slice in chassis coordinates.
 // The height of the hull can differ considerably at opposite ends on a hill.
 function hullHeight(hull,h,x=hull.x,z=hull.z){
+  if(hull.kind)return hullAim(hull)
   const e=hull.matrix?.elements
   if(!e)return hull.y+h*hull.s
   return e[13]+(h*hull.s**2-e[4]*(x-e[12])-e[6]*(z-e[14]))/e[5]
@@ -73,12 +75,12 @@ function hullHeight(hull,h,x=hull.x,z=hull.z){
 // visibility from the nearest exterior face so an intervening wall still
 // protects someone on the opposite side of the road.
 function exposure(sim,at,hull,u,radius){
-  const from=hull?{x:clamp(u.x,hull.left-.12,hull.right+.12),
+  const from=hull?.kind?hullFace(hull,u):hull?{x:clamp(u.x,hull.left-.12,hull.right+.12),
     z:clamp(u.z,hull.top-.12,hull.bottom+.12)}:at
-  if(hull)from.y=hullHeight(hull,1.25,from.x,from.z)
+  if(hull&&!hull.kind)from.y=hullHeight(hull,1.25,from.x,from.z)
   if(dist2(from,u)>=radius*radius)return 0
   const y=up(u)-.28,d=Math.hypot(dist(from,u),y-from.y)
-  if(d>=radius||sim.world.trace(from,u,from.y,y,0,false,true)<=1)return 0
+  if(d>=radius||sim.world.trace(from,u,from.y,y,0,false,true,null,hull)<=1)return 0
   return 1-d/radius
 }
 
@@ -89,8 +91,10 @@ function blast(sim,at,kind,{vehicle,remaining}={}){
   // impact point and the vehicle still shields the far side.
   const hull=remaining===0?vehicle:null
   if(vehicle){
-    vehicle.integrity=remaining
-    sim.message(owner.name+'  /  '+VEHICLES[vehicle.k].name+(hull?' disabled':' damaged'))
+    if(vehicle.kind)sim.battlefield.hitVehicle(vehicle,TOOLS[kind].vehicleDamage,owner)
+    else vehicle.integrity=remaining
+    const name=vehicle.kind?mobileLabel[vehicle.kind]:VEHICLES[vehicle.k].name
+    sim.message(owner.name+'  /  '+name+(hull?' disabled':' damaged'))
   }
   sim.emit('blast',{id:owner.id,kind:hull?.k||kind,x:at.x,y:at.y,z:at.z})
   sim.soundAt(at,40)
@@ -147,7 +151,8 @@ function problem(sim,u){
 function checkBlast(sim,u,plan,hull=null){
   const {preview:p,kind}=plan
   if(sim.prisoner&&exposure(sim,p,hull,sim.prisoner,p.radius))p.reason='Scout in blast area'
-  else if(sim.friendlies.some(v=>v.hp>0&&(kind!=='mine'||v!==u)&&exposure(sim,p,hull,v,p.radius)))
+  else if(sim.friendlies.some(v=>v.hp>0&&(kind!=='mine'||v!==u)&&exposure(sim,p,hull,v,p.radius))||
+    sim.battlefield?.teams[0].some(v=>v.hp>0&&exposure(sim,p,hull,v,p.radius)))
     p.warning='Friendly in blast area'
 }
 
@@ -190,7 +195,10 @@ function planTool(sim,u,yaw,pitch,draw=false){
       if(end.miss)p.reason='Aim inside mission area'
       else{
         plan.vehicle=end.vehicle
-        if(end.vehicle)p.label=(end.remaining?'Damage ':'Disable ')+end.vehicle.k
+        if(end.vehicle){
+          p.label=(end.remaining?'Damage ':'Disable ')+(mobileLabel[end.vehicle.kind]||end.vehicle.k)
+          if(end.vehicle.f===0)p.warning='Friendly vehicle'
+        }
         checkBlast(sim,u,plan,end.remaining===0?end.vehicle:null)
       }
       break
@@ -286,7 +294,8 @@ export function aidTeam(sim,u,o){
 }
 
 export function vehicleAt(sim,m){
-  return m&&sim.vehicles.find(t=>t.integrity>0&&m.x>=t.left-.35&&m.x<=t.right+.35&&m.z>=t.top-.35&&m.z<=t.bottom+.35)
+  return m&&(sim.world.mobiles?.find(v=>v.active&&v.hp>0&&v.f===1&&hullContains(v,m.x,m.z,.35))||
+    sim.vehicles.find(t=>t.integrity>0&&m.x>=t.left-.35&&m.x<=t.right+.35&&m.z>=t.top-.35&&m.z<=t.bottom+.35))
 }
 
 const vehicleDamage=u=>TOOLS[KITS[u.kit].tool].vehicleDamage

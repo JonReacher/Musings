@@ -1,3 +1,4 @@
+import {advanceMotor,startMotor} from './inferno/motor.js'
 import {startBattle,advanceBattle,faction,signal} from './inferno/front.js'
 import {advanceSight,resetSight} from './handling.js'
 import {dialFor} from './scope.js'
@@ -181,7 +182,10 @@ export class Mission {
     this.friendsWithVip=this.prisoner?[...this.friendlies,this.prisoner]:this.friendlies
     issueEquipment(this,plan?operationSquads(plan,squads):squads)
     if(plan)startOperation(this)
-    if(map.battlefield)startBattle(this,add,battleSeed??Math.floor(Math.random()*4294967296))
+    if(map.battlefield){
+      startBattle(this,add,battleSeed??Math.floor(Math.random()*4294967296))
+      startMotor(this)
+    }
     this.clock=0
     for(const a of this.friendlies)if(a.slot===0||a.slot===2)a.crouch=a.startLow=true
   }
@@ -932,7 +936,7 @@ export class Mission {
       this.guardAI(g,dt)
       this.danger=Math.max(this.danger,g.alert)
     }
-    if(this.battlefield)advanceBattle(this,dt)
+    if(this.battlefield){advanceBattle(this,dt);advanceMotor(this,dt)}
     advanceRounds(this,dt)
     if(this.status!=='live')return
     advanceEquipment(this,dt)
