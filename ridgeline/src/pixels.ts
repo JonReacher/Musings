@@ -1882,10 +1882,42 @@ function fireGlow(x:f32,y:f32,rx:f32,ry:f32,q:f32,softness:f32,mask:i32,
   return f32x4.add(f32x4.mul(unpackChannel4(c),through),f32x4.mul(f32x4.mul(texel,float4(gain)),factor))
 }
 
+// A streak uses the same instance buffer as the flame quads. Resolve
+// its narrow footprint analytically so diagonal lines stay smooth in
+// both kernels. All channels are additive, including through the optics.
+function fireStreak(p:i32,x:f32,y:f32,dx:f32,dy:f32,q:f32,mask:i32):void{
+  const radius=load<f32>(p+28)
+  const rx:f32=abs(dx)*.5+radius,ry:f32=abs(dy)*.5+radius
+  const x0=sampleFloor(Mathf.ceil(x-rx-.5)),x1=min(width,sampleFloor(Mathf.ceil(x+rx-.5)))
+  const y0=sampleFloor(Mathf.ceil(y-ry-.5)),y1=min(height,sampleFloor(Mathf.ceil(y+ry-.5)))
+  const rate:f32=1./(dx*dx+dy*dy+.000001),inv:f32=1./(radius*radius)
+  const power=load<f32>(p+24),r=load<f32>(p+32)*power,g=load<f32>(p+36)*power
+  const b=load<f32>(p+40)*power,soft=load<f32>(p+44)
+  for(let j=y0;j<y1;j++){
+    const v:f32=f32(j)+.5-y
+    for(let col=x0,k=j*width+x0;col<x1;col++,k++){
+      const z=load<f32>(DEPTH+k*4)
+      if(z>=q)continue
+      const u:f32=f32(col)+.5-x
+      const a=min<f32>(.5,max<f32>(-.5,(u*dx+v*dy)*rate))
+      const ex=u-a*dx,ey=v-a*dy,d=(ex*ex+ey*ey)*inv
+      if(d>=1.)continue
+      const edge=min<f32>(1.,(q-z)*soft)
+      const level:f32=(1.-d)*(1.-d)*(.63+.74*a)/(1.+21.*d)*edge*(mask?f32(load<u8>(mask+k)):255.)
+      const c=load<u32>(RGB+k*4)
+      store<u32>(RGB+k*4,exposed(f32(c&255)+level*r,f32((c>>8)&255)+level*g,f32((c>>16)&255)+level*b))
+    }
+  }
+}
+
 export function fireParticles(atlas:i32,instances:i32,count:i32,mask:i32,ranges:i32):void{
   for(let p=instances;p<instances+count*48;p+=48){
     const x=load<f32>(p),y=load<f32>(p+4),rx=load<f32>(p+8),ry=load<f32>(p+12)
     const q=load<f32>(p+16),id=rounded(load<f32>(p+20))
+    if(id==62){
+      fireStreak(p,x,y,rx,ry,q,mask)
+      continue
+    }
     const x0=sampleFloor(Mathf.ceil(x-rx-.5)),x1=min(width,sampleFloor(Mathf.ceil(x+rx-.5)))
     const y0=sampleFloor(Mathf.ceil(y-ry-.5)),y1=min(height,sampleFloor(Mathf.ceil(y+ry-.5)))
     const src=atlas+((id&7)<<9)+((id>>3)<<19),du:f32=63.5/rx,dv:f32=63.5/ry

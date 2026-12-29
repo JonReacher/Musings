@@ -119,7 +119,9 @@
 #ed-overlay[data-hover=move]{cursor:move}
 #ed-overlay.ed-panning{cursor:grabbing}
 .ed-view-controls{position:absolute;right:13px;top:13px;display:grid;gap:6px}
-.ed-view-controls button{background:#0c1818eb;border:1px solid #d0e6e361;display:grid;justify-items:center;place-content:center;min-width:38px;min-height:36px;border-radius:2px;color:var(--ink);padding:4px}
+.ed-view-controls button{background:#0c1818eb;border:1px solid #d0e6e361;display:grid;justify-items:center;place-content:center;min-width:38px;min-height:36px;border-radius:2px;color:var(--ink);padding:4px;justify-self:end}
+.ed-view-controls button[data-do=ed-fire-preview]:not([hidden]){display:flex;align-items:center;gap:6px;padding:5px 9px;color:var(--warm)}
+.ed-view-controls button[data-do=ed-fire-preview][hidden]{display:none}
 .ed-view-controls button:hover{background:#101917}
 .ed-view-controls span{font:600 .78rem var(--cond);color:var(--warm)}
 .ed-view-controls [aria-pressed=true]{color:var(--sea)}

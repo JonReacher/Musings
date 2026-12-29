@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import asc from 'assemblyscript/asc'
 import {Matrix4,PerspectiveCamera} from 'three'
 import {createFire} from '../src/fire.js'
+import {STREAK} from '../src/embers.js'
 import {fireLight,fireParticles} from '../src/fire-raster.js'
 import {moonlight} from '../src/moonlight.js'
 import {applyAir,cameraAir} from '../src/atmosphere.js'
@@ -59,6 +60,8 @@ test('fire light, smoke, flames and sensor masks agree in JS and both Wasm kerne
   })
   for(const vision of [0,NIGHT,THERMAL]){
     fire.prepare(camera,w,h,1.75,null,vision)
+    const trails=fire.particles.subarray(0,fire.count*12).some((v,i)=>i%12===5&&v===STREAK)
+    assert.equal(trails,vision!==THERMAL)
     const expected={...base,vision,rgb:input.slice(),depth:depth.slice()}
     for(const r of [expected,...paths]){
       r.vision=vision;r.rgb.set(input);r.depth.set(depth)
@@ -69,6 +72,25 @@ test('fire light, smoke, flames and sensor masks agree in JS and both Wasm kerne
       for(let i=0;i<n;i++)for(const shift of [0,8,16,24]){
         const actual=r.rgb[i]>>>shift&255,want=expected.rgb[i]>>>shift&255
         assert(Math.abs(actual-want)<=3,`Pixel ${i}, channel ${shift} expected ${want}, got ${actual}`)
+      }
+    }
+    assert.deepEqual(paths[0].rgb,paths[1].rgb)
+  }
+  // Include a subpixel streak, clipped viewport edges, every orientation
+  // and horizontal and vertical zero components in the two Wasm paths.
+  const vectors=[[0,0],[15,0],[0,-13],[-17,11],[10,-9],[-14,-9],[12,16]]
+  const p=Float32Array.from(vectors.flatMap(([dx,dy],i)=>[
+    2.43+12.79*i,20+i*3,.98*dx,dy,.22,STREAK,.68,2.35,1.7,1.1,.72,19]))
+  for(const vision of [0,NIGHT]){
+    const expected={...base,vision,rgb:input.slice(),depth:depth.slice()}
+    for(const r of [expected,...paths]){
+      r.vision=vision;r.rgb.set(input);r.depth.set(depth)
+      fireParticles(r,{particles:p,count:vectors.length})
+      assert.notDeepEqual(r.rgb,input)
+      assert.deepEqual(r.depth,depth)
+      for(let i=0;i<n;i++)for(const shift of [0,8,16]){
+        const actual=r.rgb[i]>>>shift&255,want=expected.rgb[i]>>>shift&255
+        assert(Math.abs(actual-want)<=1,'Streak mismatch at '+i+' '+shift)
       }
     }
     assert.deepEqual(paths[0].rgb,paths[1].rgb)

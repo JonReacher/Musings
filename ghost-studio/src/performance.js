@@ -8,6 +8,7 @@ import {Batch} from '../../ridgeline/src/mesh.js'
 import {populate} from '../../ridgeline/src/scenery.js'
 import {NightLights} from '../../ridgeline/src/night.js'
 import {firesEnabled} from '../../ridgeline/src/fire.js'
+import {particleLimit} from '../../ridgeline/src/embers.js'
 
 const half=27
 export const areaSide=half*2
@@ -134,10 +135,10 @@ export function performanceReview(map,focus={x:0,z:0}){
     }
     if(best)areas.push({key,area:best})
   }
-  // Fire.column emits up to 15 smoke puffs, five tongues, two glows and
-  // 22 sparks nearby in High, or 8 + 3 + 2 + 7 in Basic. Skyline is extra.
+  // Use the runtime ceiling, including ember trails and any sills.
+  // The distant skyline has a separate budget.
   return {bound,night,fixtures,active,skyline:active&&theater.skyline,
-    sprites:active?(theater.detail==='high'?44:20):0,all,areas,copies,overlaps}
+    sprites:active?particleLimit(theater.detail==='high'):0,all,areas,copies,overlaps}
 }
 
 // Read only a completed Studio frame. A pending redraw after undo or a

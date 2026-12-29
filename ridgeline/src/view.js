@@ -116,7 +116,7 @@ export class View {
     const visibility=operation?.visibility??map.environment?.visibility??0
     if(visibility===this.visibility)return
     this.visibility=visibility
-    this.env.air=cameraAir({...map.environment,visibility},night)
+    this.env.air=cameraAir({...map.environment,visibility},night,map.version>=4?map.theater:null)
   }
   resetActors(){
     for(const u of this.sim.units){

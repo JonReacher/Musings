@@ -4,6 +4,8 @@ import {rng,TAU} from './world.js'
 import {NightLights} from './night.js'
 import {skyRadius} from './atmosphere.js'
 import {NIGHT,THERMAL} from './vision.js'
+import {burningSills,windowFire} from './fire-windows.js'
+import {STREAK,carry,particleLimit} from './embers.js'
 import {FLAMES,SMOKE,HALO,SPARK,ROOFS} from './fire-art.js'
 
 export const firesEnabled=(map,night)=>map.version>=4&&
@@ -14,18 +16,38 @@ const clamp=x=>Math.max(0,Math.min(x,1))
 const stride=12
 const {sin,cos}=Math
 
+// An authored site on the bonnet of an abandoned car burns above the
+// engine. Intersect the vertical line through the site with the same
+// sloping transform used for its body. Sites outside the bonnet stay put.
+export function fuelHeight(world,x,z){
+  const grade=world.meshGround(x,z)
+  const cell=world.cells?.[world.grid.index(x,z)]
+  if(cell)for(const body of cell){
+    if(body.k!=='wreck'||!body.matrix)continue
+    const e=body.matrix.elements,h=.917
+    const a=x-body.x-e[4]*h,b=z-body.z-e[6]*h,d=e[0]*e[10]-e[2]*e[8]
+    const u=(a*e[10]-b*e[8])/d,v=(b*e[0]-a*e[2])/d
+    if(Math.abs(u)<.716&&v>=.65&&v<2.01){
+      return Math.max(grade,body.y+e[1]*u+e[5]*h+e[9]*v)
+    }
+  }
+  return grade
+}
+
 // Bake only the transfer of each light through doors, windows and between
 // structures. Three independent flicker signals drive this RGB volume in
 // place of colour channels. Cost at presentation is independent of site count.
 export function createFire({map,world,night},rim=world){
   if(!firesEnabled(map,night))return null
-  const sites=[],horizon=[]
+  const sites=[],horizon=[],burning=new Set()
   const field=new NightLights()
   for(const {k,x,z,s,r} of map.items){
     if(k!=='blaze')continue
     const random=rng(map.seed^Math.imul(Math.round(x*100),374761393)^Math.imul(Math.round(z*100),668265263))
-    const phase=random()*100,group=Math.floor(random()*3),y=world.meshGround(x,z)
-    sites.push({x,y,z,s,phase,group,angle:-r*Math.PI*.5})
+    const phase=random()*100,group=Math.floor(random()*3),y=fuelHeight(world,x,z)
+    const site={x,y,z,s,phase,group,angle:-r*Math.PI*.5}
+    if(map.theater.region==='europe')site.sills=burningSills(world,site,burning,field)
+    sites.push(site)
     field.lights.push({x,y:y+1.46*s,z,radius:6+7*s,power:45*s*s,
       r:+(group===0),g:+(group===1),b:+(group===2)})
   }
@@ -41,11 +63,15 @@ export function createFire({map,world,night},rim=world){
   }
   if(!sites.length&&!horizon.length)return null
   if(sites.length)field.bake(world,2.25)
-  return new Fire(sites,horizon,sites.length?field:null,night,map.theater.detail==='high',rim)
+  const fire=new Fire(sites,horizon,sites.length?field:null,night,map.theater.detail==='high',rim,map.theater.region==='europe')
+  fire.burning=burning
+  return fire
 }
 
 class Fire{
-  constructor(sites,horizon,field,night,high,rim){
+  constructor(sites,horizon,field,night,high,rim,europe){
+    this.town=europe&&night
+    this.europe=europe
     this.sites=sites
     this.horizon=horizon
     this.field=field
@@ -54,8 +80,8 @@ class Fire{
     this.height=rim.height
     this.limit=(rim.bound??80)+130
     this.pulses=new Float32Array(3)
-    // Per site at most 15 puffs, 5 tongues, 2 glows, 22 sparks.
-    this.particles=new Float32Array((sites.length*44+horizon.length*24)*stride)
+    // Allocate for even a close view of every source at once.
+    this.particles=new Float32Array((sites.length*particleLimit(high)+horizon.length*24)*stride)
   }
   dispose(){this.field?.texture.dispose()}
   prepare(camera,w,h,t,air,mode,wind){
@@ -70,8 +96,8 @@ class Fire{
     // Calm air still has a little convection. Strong winds bend older
     // portions of a plume farther downwind than the newly ignited base.
     const speed=Math.hypot(wind?.x||0,wind?.z||0)
-    this.wx=speed?wind.x/(1+.115*speed):.75
-    this.wz=speed?wind.z/(1+.115*speed):-.25
+    this.wx=speed?wind.x/(1+.115*speed):this.europe?-1.43:-1.64
+    this.wz=speed?wind.z/(1+.115*speed):this.europe?-1.29:-.49
     for(let i=0;i<3;i++){
       const a=t*(1+i*.09)+i*17.3
       this.pulses[i]=.96+.13*sin(a*8.2)+.073*sin(a*18+1)+.046*sin(a*31.9)
@@ -81,27 +107,51 @@ class Fire{
     if(mode!==THERMAL)for(const o of this.horizon)this.skyline(o,t)
     for(const o of this.sites)o.depth=this.distance(o.x,o.y+o.s,o.z)
     this.sites.sort((a,b)=>b.depth-a.depth||a.phase-b.phase)
-    for(const o of this.sites)this.column(o,t)
+    for(const o of this.sites){
+      if(o.depth < -24*o.s)continue
+      if(o.sills)for(const sill of o.sills)windowFire(this,sill,t)
+      this.column(o,t)
+      carry(this,o,t)
+    }
   }
   distance(x,y,z){
     const m=this.m
     return -(m[2]*x+m[6]*y+m[10]*z+m[14])
   }
   // Each particle has a world centre and dimensions in metres. Both
-  // backends take the same twelve floats per visible quad, in screen pixels.
-  emit(x,y,z,width,height,index,opacity,add,r,g,b,sky=false){
+  // backends take the same twelve floats per visible quad. For a streak,
+  // half-extents instead hold the signed path in pixels and the additive
+  // flag holds a radius. Streaks are always additive.
+  emit(x,y,z,width,height,index,opacity,add,r,g,b,sky=false,tx=0,ty=0,tz=0){
     const {m,w,h,f,air,mode}=this
     if(sky){x+=this.eye[12];y+=this.eye[13];z+=this.eye[14]}
     const d=this.distance(x,y,z)
     if(!sky&&d>.75*this.far)opacity*=clamp(4*(1-d/this.far))
     if(d<.17||opacity<.005)return
-    const k=f/d,rx=k*width*.5,ry=k*height*.5
-    const u=w*.5+k*(m[0]*x+m[4]*y+m[8]*z+m[12])
-    const v=h*.5-k*(m[1]*x+m[5]*y+m[9]*z+m[13])
+    const k=f/d
+    let rx=k*width*.5,ry=k*height*.5
+    const cx=m[0]*x+m[4]*y+m[8]*z+m[12],cy=m[1]*x+m[5]*y+m[9]*z+m[13]
+    const u=w*.5+k*cx,v=h*.5-k*cy
+    let dx=0,dy=0
+    if(index===STREAK){
+      // Project a short path through this lens. Include motion towards
+      // the camera, then limit the very nearest fragments at the lens.
+      opacity*=clamp((d-.42)*.92)
+      const rate=(m[2]*tx+m[6]*ty+m[10]*tz)/d
+      dx=k*(m[0]*tx+m[4]*ty+m[8]*tz+cx*rate)
+      dy=-k*(m[1]*tx+m[5]*ty+m[9]*tz+cy*rate)
+      const maxLength=h*.049,len2=dx*dx+dy*dy
+      if(len2>maxLength*maxLength){
+        const scale=maxLength/Math.sqrt(len2)
+        dx*=scale;dy*=scale
+      }
+      add=Math.min(1.3+h*.007,1.16+k*width)
+      rx=Math.abs(dx)*.5+add;ry=Math.abs(dy)*.5+add
+    }
     if(u+rx<0||u-rx>w||v+ry<0||v-ry>h||ry<.25)return
     const range=sky?skyRadius:d
     if(air){
-      const through=1/(1+air.density*range*range)
+      const through=1/(1+(sky?air.fog??air.density:air.density)*range*range)
       // The corona is scattered light. It lingers in haze after the
       // building silhouettes and the flames themselves are obscured.
       opacity*=sky&&index===HALO?through:through*through
@@ -113,7 +163,7 @@ class Fire{
     }
     const gain=air?.gain??1
     const p=this.particles,i=this.count++*stride
-    p[i]=u;p[i+1]=v;p[i+2]=rx;p[i+3]=ry
+    p[i]=u;p[i+1]=v;p[i+2]=index===STREAK?dx:rx;p[i+3]=index===STREAK?dy:ry
     p[i+4]=sky?0:1/d;p[i+5]=index;p[i+6]=opacity;p[i+7]=add
     p[i+8]=r*gain;p[i+9]=g*gain;p[i+10]=b*gain
     // Fade a particle into the nearest opaque surface over part of its
@@ -139,6 +189,14 @@ class Fire{
     const slope=this.horizonSlope(x/skyRadius,z/skyRadius)
     const a=t*.056+phase,base=skyRadius*slope+s*3.45
     const flare=.92+.08*sin(phase+t*4)
+    if(this.town){
+      // The upper, city-wide canopy of smoke drifts over the lower
+      // chimneys, behind buildings and the local columns.
+      const r=skyRadius,drift=.22*sin(a)
+      this.emit(x-z*drift,base+r*(.44+.12*cos(phase)),z+x*drift,1.35*r,1.26*r,SMOKE+(Math.floor(phase)&7),
+        .6+.17*cos(a),0,.46+.18*sin(a),.247+.06*sin(a),.17+.018*cos(phase),true)
+      this.emit(x,base+.25*r,z,.89*r,1.12*r,HALO,.14*glow,1,1,.47,.17,true)
+    }
     this.emit(x,base,z,47*s,32*s,HALO,glow*.81*flare,1,1,.245,.055,true)
     this.emit(x,base,z,28*s,8*s,HALO,glow*flare,1,1,.39,.09,true)
     const n=this.high?11:6
@@ -163,10 +221,10 @@ class Fire{
     this.emit(x,base+.4*s,z,19*s,6*s,HALO,.19*glow,1,flare,.37,.03,true)
   }
   column({x,y,z,s,phase,group,angle,depth},t){
-    if(depth < -24*s)return
     const near=this.f*s>depth*8,high=this.high&&near,thermal=this.mode===THERMAL
     const pulse=this.pulses[group],heat=this.night?1:.41
     const vertical=Math.max(.52,this.m[5])
+    const ash=this.europe&&!this.night?.119:0
     if(!thermal){
       // The puffs grow as they cool. Expose the undersides to the flame,
       // then fade into soot and a thin, dispersed upper trail.
@@ -177,12 +235,15 @@ class Fire{
         const radius=s*(1.4+5.4*age)*(.96+.16*sin(i*17.1))
         const px=x+this.wx*drift+sin(curve)*radius*.18
         const pz=z+this.wz*drift+cos(curve*.8)*radius*.18
-        const light=(1-age)**9*pulse
+        const light=this.town?(.016+(1-age)**3.9)*(.75+.25*pulse):(1-age)**9*pulse
         const alpha=clamp(age*22)*clamp((1-age)*3.7)
         this.emit(px,y+s*(2+age*15),pz,radius,radius*1.21,SMOKE+(i&7),alpha*(high?.74:.95),0,
-          .049+.86*light,.046+.215*light,.063+.038*light)
+          this.town?.115+.75*light:.049+ash+.86*light,this.town?.066+.264*light:.046+ash+.215*light,
+          this.town?.051+.053*light:.063+ash+.038*light)
       }
-      this.emit(x,y+1.8*s,z,8*s,8*s,HALO,heat*.56,1,pulse,.22*pulse,.026)
+      if(this.town){
+        this.emit(x,y+2.95*s,z,11.3*s,13*s,HALO,heat*.58,1,.62+.38*pulse,.43+.07*pulse,.075)
+      }else this.emit(x,y+1.8*s,z,8*s,8*s,HALO,heat*.56,1,pulse,.22*pulse,.026)
       this.emit(x,y+s,z,4*s,3*s,HALO,heat*.85,1,pulse,.41*pulse,.047)
     }
     // Asymmetric sub-fires around the charred boards give parallax. The

@@ -76,7 +76,7 @@ export function environment(scene,sim){
   const random=rng(sim.map.seed),{arid,bound,span}=sim.world.terrain
   const options=sim.map.version>=3?sim.map.environment:null
   const panorama=arid||options?.sky==='desert'?files.desertSky:files.sky,thermal={value:false}
-  const air=cameraAir(options,sim.night)
+  const air=cameraAir(options,sim.night,sim.map.version>=4?sim.map.theater:null)
   // Put the panorama on the sphere before interpolation. Its UVs already
   // encode azimuth and elevation, including the wrap at the back. Below
   // -22.5 degrees the terrain fills the view even at the map boundary.
@@ -116,6 +116,8 @@ export function environment(scene,sim){
   // A dark settlement still needs moonlight and the player's flashlight.
   const blackout=sim.night&&options?.fixtures===false
   const night=sim.night?new NightLights(blackout?[]:sim.map.items):null
+  const fire=createFire(sim,rim)
+  if(night)night.burning=fire?.burning
   const trees=[],bushes=[],tiles=new Map(),lights=[],blockers=new Occluders()
   function tile(x,z,kind){
     // Cull a room's contents independently of the streets and roof above.
@@ -151,7 +153,6 @@ export function environment(scene,sim){
     }
   }
   const cover=foliage(scene,trees,bushes,sim,uniform,random,options?.backdrop==='open'?authoredTrees:trees.length)
-  const fire=createFire(sim,rim)
   return {sky,air,night,fire,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){

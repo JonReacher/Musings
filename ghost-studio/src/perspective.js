@@ -6,6 +6,7 @@ import {environmentDefaults} from '../../ridgeline/src/environment.js'
 import {footprintRange,placement} from '../../ridgeline/src/grounding.js'
 import {disposeTree} from '../../ridgeline/src/mesh.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
+import {windFor,windLabel} from '../../ridgeline/src/scope.js'
 import {Software} from '../../ridgeline/src/software.js'
 import {cullEnvironment} from '../../ridgeline/src/visibility.js'
 import {hit,objectAt} from '../../ridgeline/src/editor-state.js'
@@ -22,7 +23,18 @@ class SceneryRenderer extends Software{
   foreground(view){
     const {env,camera}=view
     if(env.wires)this.cables(env.wires.geometry,camera.matrixWorldInverse)
+    if(view.playing){
+      this.baseColor.set(this.rgb)
+      this.baseDepth.set(this.depth)
+    }
     this.finishScene(view)
+  }
+  relight({env,camera,clock,sim}){
+    // Restore the last opaque scene in the game's existing buffers.
+    // A stationary preview needs no geometry, picking or guide pass.
+    this.rgb.set(this.baseColor)
+    this.depth.set(this.baseDepth)
+    this.finishScene({env,camera,clock,sim})
   }
 }
 
@@ -47,11 +59,18 @@ export class Perspective{
           <button data-do="ed-guides" title="Show or hide mission markers (H)" aria-label="Mission markers" aria-pressed="true">
             <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.25"/><path class="slash" d="M2 2 22 22"/></svg>
           </button>
+          <button data-do="ed-fire-preview" hidden title="Preview drifting embers and firelight">
+            <svg aria-hidden="true" width="13" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M2 1 13 7 2 13Z"/></svg>
+            <span>Play fire</span>
+          </button>
         </div>
       </div>`)
     this.element=this.frame.lastElementChild
     this.canvas=this.element.querySelector('#ed-overlay')
     this.ctx=this.canvas.getContext('2d')
+    this.fireButton=this.element.querySelector('[data-do="ed-fire-preview"]')
+    this.clock=1.75
+    this.playing=false
     this.overview=this.element.querySelector('.ed-overview')
     this.overview.onclick=e=>{
       if(editor.drag)return
@@ -82,6 +101,7 @@ export class Perspective{
     this.env=null
   }
   suspend(){
+    this.setPlaying(false)
     this.observer.disconnect()
     cancelAnimationFrame(this.pending)
     this.pending=null
@@ -93,6 +113,7 @@ export class Perspective{
     this.request()
   }
   dispose(){
+    this.setPlaying(false)
     this.observer.disconnect()
     cancelAnimationFrame(this.pending)
     this.disposed=true
@@ -121,7 +142,7 @@ export class Perspective{
       // Keep the terrain, light field, foliage and pick meshes intact.
       if(this.atmosphere===atmosphere)return false
       this.atmosphere=atmosphere
-      this.env.air=cameraAir(options,night)
+      this.env.air=cameraAir(options,night,map.version>=4?map.theater:null)
       return true
     }
     this.clear()
@@ -140,6 +161,11 @@ export class Perspective{
     // avoid raycasting every terrain triangle on every pointer sample.
     this.surface=new World({items:[],roads:[],terrain:world.terrain})
     this.env=environment(this.scene,{map:m,world,extract,night})
+    this.fireButton.hidden=!this.env.fire
+    if(!this.env.fire){
+      this.setPlaying(false)
+      this.clock=1.75
+    }
     this.lighting=lighting;this.atmosphere=atmosphere
     this.geometryKey=lastTerrain;this.seed=m.seed;this.extract=extract
     this.shapes=[]
@@ -176,16 +202,36 @@ export class Perspective{
     this.dirty=true
     this.request()
   }
-  request(){
+  setPlaying(on){
+    if(this.playing===on||this.disposed||on&&!this.env?.fire)return
+    this.playing=on
+    this.lastFire=performance.now()
+    this.fireButton.querySelector('span').textContent=on?'Pause fire':'Play fire'
+    this.fireButton.querySelector('path').setAttribute('d',on?'M2 1h4v12H2ZM8 1h4v12H8Z':'M2 1 13 7 2 13Z')
+    this.update()
+  }
+  request(tick=false){
+    if(!tick)this.redraw=true
     if(this.pending!=null||this.disposed)return
-    this.pending=requestAnimationFrame(()=>{
+    this.pending=requestAnimationFrame(now=>{
       this.pending=null
-      if(!this.element.isConnected)return
-      try{this.paint()}
-      catch(e){this.editor.fallback(e)}
+      if(!this.element.isConnected||this.disposed)return
+      try{
+        if(this.playing&&(document.hidden||!this.frame.clientWidth||!this.frame.clientHeight))this.setPlaying(false)
+        const advance=this.playing&&now-this.lastFire>=32
+        if(advance){
+          this.clock+=Math.min(.2,(now-this.lastFire)*.001)
+          this.lastFire=now
+        }
+        if(this.redraw){
+          this.redraw=false
+          this.paint(advance)
+        }else if(advance)this.renderer.relight(this)
+        if(this.playing)this.request(true)
+      }catch(e){this.editor.fallback(e)}
     })
   }
-  paint(){
+  paint(advance=false){
     const {canvas,ctx,renderer,camera}=this
     const w=this.frame.clientWidth,h=this.frame.clientHeight
     if(!w||!h)return
@@ -205,8 +251,16 @@ export class Perspective{
       if(renderer.w!==rw||renderer.h!==rh)renderer.setSize(rw,rh,false)
       this.frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       cullEnvironment(this.env,camera,this.frustum,28,rh)
+      if(this.env.fire){
+        // The briefing uses the same saved wind as solo play. Keep it
+        // outside the level and sample it again after returning to 3D.
+        const {windSpeed,windDirection}=this.editor.app.settings
+        this.sim={wind:windFor(windSpeed,+windDirection)}
+        const action=this.playing?'Pause at this moment':'Preview drifting embers and firelight'
+        this.fireButton.title=action+' · Wind '+windLabel(this.sim.wind)
+      }
       renderer.clear()
-      renderer.renderScene({env:this.env,camera,clock:1.75,beacon:hidden,gun:hidden})
+      renderer.renderScene({env:this.env,camera,clock:this.clock,playing:this.playing,sim:this.sim,beacon:hidden,gun:hidden})
       this.element.querySelector('[data-do="ed-north"] svg').style.transform='rotate('+this.pose.yaw+'rad)'
       this.editor.viewTools()
       // Textures are embedded, but an immediate switch at launch can beat
@@ -220,7 +274,7 @@ export class Perspective{
         })
       }
       this.element.dataset.ready='true'
-    }
+    }else if(advance)this.renderer.relight(this)
     if(this.markers&&this.overviewMap!==this.indexed){
       overview(this,this.overview.querySelector('canvas').getContext('2d'))
       this.overviewMap=this.indexed

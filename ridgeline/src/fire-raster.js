@@ -1,4 +1,5 @@
 import {sampleLight,cacheBytes} from './moonlight.js'
+import {STREAK} from './embers.js'
 import {fireAtlas,fireRanges,HALO} from './fire-art.js'
 
 const rgba=(r,g,b)=>0xff000000|Math.min(255,r+.5)|Math.min(255,g+.5)<<8|Math.min(255,b+.5)<<16
@@ -45,6 +46,32 @@ export function fireLight(renderer,camera,{field,pulses,night}){
   }
 }
 
+// Distance to the projected segment gives a round core, a narrow soft
+// edge and a tapered tail at any angle. Mirror pixels.ts and fire-gl.js.
+function streak(renderer,p,i,aperture){
+  const {rgb,depth,w,h}=renderer
+  const x=p[i],y=p[i+1],dx=p[i+2],dy=p[i+3],q=p[i+4]
+  const radius=p[i+7],rx=Math.abs(dx)*.5+radius,ry=Math.abs(dy)*.5+radius
+  const x0=Math.max(0,Math.ceil(x-rx-.5)),x1=Math.min(w,Math.ceil(x+rx-.5))
+  const y0=Math.max(0,Math.ceil(y-ry-.5)),y1=Math.min(h,Math.ceil(y+ry-.5))
+  const rate=1/(dx*dx+dy*dy+1e-6),inv=1/(radius*radius)
+  const r=p[i+8]*p[i+6],g=p[i+9]*p[i+6],b=p[i+10]*p[i+6],soft=p[i+11]
+  for(let j=y0;j<y1;j++){
+    const v=j+.5-y
+    for(let col=x0,k=j*w+x0;col<x1;col++,k++){
+      if(depth[k]>=q)continue
+      const u=col+.5-x
+      const a=Math.min(.5,Math.max(-.5,(u*dx+v*dy)*rate))
+      const ex=u-a*dx,ey=v-a*dy,d=(ex*ex+ey*ey)*inv
+      if(d>=1)continue
+      const edge=Math.min(1,(q-depth[k])*soft)
+      const level=(1-d)*(1-d)*(.63+.74*a)/(1+21*d)*edge*(aperture?aperture[k]:255)
+      const c=rgb[k]
+      rgb[k]=rgba((c&255)+level*r,(c>>8&255)+level*g,(c>>16&255)+level*b)
+    }
+  }
+}
+
 // Draw after the sensor so a flame seen against the cold sky stays hot.
 // The atlas is premultiplied. Additive glows and opaque soot share the same
 // depth-tested pass and never write into the reusable scenery buffers.
@@ -67,6 +94,10 @@ export function fireParticles(renderer,{particles:p,count}){
   const {w,h,rgb,depth}=renderer
   const texels=new Uint32Array(atlas.buffer)
   for(let i=0;i<count*12;i+=12){
+    if(p[i+5]===STREAK){
+      streak(renderer,p,i,aperture)
+      continue
+    }
     const x=p[i],y=p[i+1],rx=p[i+2],ry=p[i+3],q=p[i+4],id=p[i+5]
     const x0=Math.max(0,Math.ceil(x-rx-.5)),x1=Math.min(w,Math.ceil(x+rx-.5))
     const y0=Math.max(0,Math.ceil(y-ry-.5)),y1=Math.min(h,Math.ceil(y+ry-.5))

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 import {emptyMap,item} from '../src/world.js'
+import {STREAK} from '../src/embers.js'
 import {environmentDefaults} from '../src/environment.js'
 import {theaterDefaults} from '../src/theater.js'
 
@@ -37,7 +38,7 @@ try{
         g.input.yaw=0;g.input.pitch=.09;v.clock=1.75
       }
       window.draw=(parallel=false)=>v.render(0,g.input.sample(0),0,0,1,parallel)
-      window.sample=()=>{
+      window.sample=(image=false)=>{
         const r=v.renderer,{width:w,height:h}=v.canvas
         let pixels=r.rgb
         if(!r.software){
@@ -46,6 +47,7 @@ try{
           gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels.buffer))
           if(gl.getError())throw Error('WebGL error')
         }
+        if(image)return pixels.slice()
         let hash=0,warm=0,hot=0
         for(let i=0;i<pixels.length;i+=3){
           const c=pixels[i],red=c&255,green=c>>8&255,blue=c>>16&255
@@ -119,6 +121,36 @@ try{
       assert.equal(frame.quality,quality)
       assert(frame.warm>250)
     }
+    // Hold every other particle fixed and blank just the stroke gains.
+    // This catches a missing shader branch even if the flame is visible.
+    const trails=await page.evaluate(streak=>{
+      const fire=v.env.fire,prepare=fire.prepare
+      const pitch=g.input.pitch,original=v.vision
+      let mute=false,projected=0
+      fire.prepare=function(...args){
+        prepare.apply(this,args)
+        projected=0
+        for(let i=0;i<this.count*12;i+=12)if(this.particles[i+5]===streak){
+          projected++
+          if(mute)this.particles[i+6]=0
+        }
+      }
+      try{
+        g.input.pitch=.27
+        return [0,1,2].map(vision=>{
+          v.vision=vision
+          mute=false;draw();const on=sample(true)
+          mute=true;draw();const off=sample(true)
+          let light=0
+          for(let i=0;i<on.length;i++)if(on[i]!==off[i])light++
+          return [projected,light]
+        })
+      }finally{delete fire.prepare;g.input.pitch=pitch;v.vision=original}
+    },STREAK)
+    assert(trails[0][0]>10&&trails[0][1]>25,JSON.stringify(trails))
+    assert(trails[1][0]>10&&trails[1][1]>10,JSON.stringify(trails))
+    assert.deepEqual(trails[2],[0,0])
+    console.log(path,'ember strokes and changed pixels, normal / night vision / thermal',trails)
     const thermal=await run('v.vision=2;draw();sample()')
     assert.equal(thermal.warm,0)
     assert(thermal.hot>60,JSON.stringify(thermal))
