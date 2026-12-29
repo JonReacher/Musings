@@ -4,7 +4,7 @@ import {canopyRadius,Chart,FOE,GOLD} from './cartography.js'
 import {EXFIL} from './sim.js'
 import {isFoundation} from './foundations.js'
 import {meshGround,placement,footprintRange,hasSkirt} from './grounding.js'
-import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from './editor-state.js'
+import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,exportMission,fileLimit,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from './editor-state.js'
 
 const categories=[
   ['Mission',singles],
@@ -681,12 +681,22 @@ export class Editor{
     }
     return true
   }
+  export(){
+    this.rename()
+    if(!this.ready())return
+    const name=this.map.name.replace(/[^\w.-]+/g,'-').replace(/^[.-]+|[.-]+$/g,'').toLowerCase()||'mission'
+    try{download('ghost-commander-'+name+'.json',exportMission(this.map))}
+    catch(e){
+      this.dialog('Mission too large',`<p>${esc(e.message)}</p><p>Keep a complete backup for editing outside the editor. It will need to be smaller to import.</p>
+        ${btn('Download backup','ed-backup-map','download','slim wide')}`)
+    }
+  }
   async import(input){
     const file=input.files?.[0]
     if(!file)return
     input.value=''
     try{
-      if(file.size>512*1024)throw Error('This file is too large for a Ghost Commander map.')
+      if(file.size>fileLimit)throw Error('This file is too large for a Ghost Commander map.')
       const map=importMap(await file.text())
       if(!input.isConnected)return
       this.replace(map)
@@ -797,14 +807,8 @@ export class Editor{
         this.close();this.openList();this.snapshot();break
       }
       case 'ed-import':fieldName('file').click();break
-      case 'ed-export':{
-        this.rename()
-        if(this.ready()){
-          const name=this.map.name.replace(/[^\w.-]+/g,'-').replace(/^[.-]+|[.-]+$/g,'').toLowerCase()||'mission'
-          download('ghost-commander-'+name+'.json',editorJSON(this.map,2))
-        }
-        break
-      }
+      case 'ed-export':this.export();break
+      case 'ed-backup-map':download('mission-backup.json',editorJSON(this.map,2));break
       case 'ed-save':this.rename();this.save();break
       case 'ed-overwrite':this.close();this.save('replace');break
       case 'ed-save-copy':this.close();this.save('copy');break

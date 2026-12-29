@@ -1,8 +1,7 @@
-import {editableMap,editorJSON} from '../../ridgeline/src/editor-state.js'
+import {editableMap,editorJSON,fileLimit} from '../../ridgeline/src/editor-state.js'
 import {fieldTypes} from '../../ridgeline/src/world.js'
 
-export const fileLimit=512*1024
-const fits=text=>new Blob([text]).size<=fileLimit
+export {exportMission,fileLimit} from '../../ridgeline/src/editor-state.js'
 
 // Compare the significant digits and decimal point, allowing 1.20, 12e-1
 // and 1.2 to round-trip as the same value. Number() already keeps the sign.
@@ -43,7 +42,7 @@ function parse(text,maxDepth=64){
 
 export function readMission(text,{draft=false,onNormalize}={}){
   if(typeof text!=='string')throw Error('Choose a valid JSON mission file.')
-  if(!draft&&!fits(text))throw Error('Ghost Commander imports missions up to 512 KiB.')
+  if(!draft&&new Blob([text]).size>fileLimit)throw Error('Ghost Commander imports missions up to 512 KiB.')
   const raw=parse(text.replace(/^\uFEFF/,''))
   if(raw?.version!==1&&!(raw?.version===2&&raw.landform))
     throw Error('Choose a Ghost Commander version 1 mission or a version 2 mission with terrain settings.')
@@ -58,14 +57,6 @@ export function readMission(text,{draft=false,onNormalize}={}){
   const map=editableMap(raw)
   if(onNormalize&&!preserved(raw,JSON.parse(editorJSON(map))))onNormalize()
   return map
-}
-
-export function exportMission(map){
-  const pretty=editorJSON(map,2)
-  if(fits(pretty))return pretty
-  const compact=editorJSON(map)
-  if(fits(compact))return compact
-  throw Error('Mission exceeds 512 KiB even without formatting. Reduce its size before exporting to Ghost Commander.')
 }
 
 // Preserve every saved field, including metadata. Property order can change

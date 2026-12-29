@@ -7,7 +7,7 @@ import demo from '../examples/switchback.json'
 import hillside from '../examples/hillside-check.json'
 import rimrock from '../examples/rimrock-pass.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
-import {exportMission,fileLimit,protectedLibrary,readMission} from './files.js'
+import {fileLimit,protectedLibrary,readMission} from './files.js'
 import {Perspective} from './perspective.js'
 import {thumbnail} from './thumbnails.js'
 import {duplicate,normalize,toolKeywords} from './editing.js'
@@ -115,16 +115,6 @@ export class Editor extends MissionEditor{
     this.replace(map)
     const custom=editorJSON(map)!==JSON.stringify(map)
     toast(!this.status.ok?this.status.message:custom?'Imported. Extra fields stay in the file. Only supported mission features run in play.':'Imported. Save to add this map to your missions.',4500)
-  }
-  export(){
-    this.rename()
-    if(!this.ready())return
-    const name=this.map.name.replace(/[^\w.-]+/g,'-').replace(/^[.-]+|[.-]+$/g,'').toLowerCase()||'mission'
-    try{download('ghost-commander-'+name+'.json',exportMission(this.map))}
-    catch(e){
-      this.dialog('Mission too large',`<p>${esc(e.message)}</p><p>Keep a complete backup for editing outside Studio. It will need to be smaller to import.</p>
-        ${btn('Download backup','ed-backup-map','download','slim wide')}`)
-    }
   }
   reset(){
     super.reset()
@@ -488,7 +478,7 @@ export class Editor extends MissionEditor{
           <dt>Ctrl + S</dt><dd>Save to this browser</dd>
         </dl>
         <p><b>Terrain</b> sets the field size, base, seed and relief. In Paint, draw a Cliff or Canyon, then use Smooth to soften the ground or Flat to level a site at the starting height. Teal shows manual grades. Unpaint restores the base.</p>
-        <p><b>Try a mission</b> with Open → Switchback → Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
+        <p><b>Try a mission</b> with Open → Rimrock Pass for the 2 km canyon or Switchback for the alpine rescue. Choose Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
         <p><b>Play in Ghost Commander</b> with Save, then reload Commander on the same site and choose Solo mission. For a different device, Export here, then use Mission editor → Import → Save in Commander.</p>
       </div>`)
   }
@@ -527,9 +517,8 @@ export class Editor extends MissionEditor{
       }
       case 'ed-filter':$('#ed-search').value='';this.filterTools(b.dataset.filter);break
       case 'ed-open-copy':this.close();this.loadImport(this.pendingImport);this.pendingImport=null;break
-      case 'ed-export':this.export();break
       case 'ed-confirm-delete':if(this.canWrite())super.action(id,b);break
-      case 'ed-backup-working':case 'ed-backup-map':download('mission-backup.json',editorJSON(this.map,2));break
+      case 'ed-backup-working':download('mission-backup.json',editorJSON(this.map,2));break
       case 'ed-backup-draft':case 'ed-backup-library':{
         const k=id==='ed-backup-draft'?'editorDraft':'maps',raw=stored(k)
         if(raw!==null)download('ghost-commander-'+k+'-backup.json',raw)

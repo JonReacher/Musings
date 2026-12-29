@@ -177,6 +177,7 @@ test('shrinks refuse outlying objects, footprints, routes, features and manual e
   const shrink=m=>configureTerrain(m,recipe('flat',128))
   for(const setup of [
     s=>s.change(m=>move(m,{index:0},pos(64,0))),
+    s=>s.change(m=>move(m,{index:3},pos(60,0))), // extraction circle, radius 4.8 m
     s=>s.change(m=>place(m,'cabin',pos(62,0))),
     s=>s.change(m=>place(m,'patrol',pos(10,0),0,1,pos(0,70))),
     s=>s.change(m=>{m.roads=[[pos(5,6),pos(7,65)]]}),

@@ -1,5 +1,6 @@
 import {alpine,clamp,fieldTypes,mapBound,size} from '../../ridgeline/src/world.js'
 import {editorFields,terrainBrush} from '../../ridgeline/src/editor-state.js'
+import {EXFIL} from '../../ridgeline/src/sim.js'
 import {cleanLandform,encodePaint,maxGrade,minGrade,paintString} from '../../ridgeline/src/landform.js'
 
 export function terrainSettings(map){
@@ -44,7 +45,8 @@ function checkShrink(map,bound){
   const outside=({x,z},edge)=>Math.max(Math.abs(x),Math.abs(z))>edge
   for(const o of map.items){
     const {w,d}=size(o)
-    if(outside(o,bound-1)||Math.abs(o.x)+w/2>bound||Math.abs(o.z)+d/2>bound)
+    const crosses=o.k==='extract'?outside(o,bound-EXFIL):Math.abs(o.x)+w/2>bound||Math.abs(o.z)+d/2>bound
+    if(outside(o,bound-1)||crosses)
       throw Error(fieldTypes[o.k][0]+' at '+o.x+', '+o.z+' m would cross the edge. Move it first or choose a larger map.')
     if(o.to&&outside(o.to,bound-1))throw Error('A patrol endpoint would be outside the map. Move it first.')
   }

@@ -11,6 +11,7 @@
  * servers with synthetic clients. It does not exercise two separate home NATs.
  */
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {setTimeout as wait} from 'node:timers/promises'
 import {Online} from '../src/network.js'
@@ -130,6 +131,7 @@ async function direct(){
   const [h,g]=await connectDirect(map)
   await directOrders(h,g)
   await village()
+  await canyon()
 }
 async function connectDirect(map){
   const h=client('Birch',map),g=client('Ash')
@@ -142,6 +144,23 @@ async function connectDirect(map){
   await h.acceptExchange(g.invite)
   await deploy(h,g)
   return [h,g]
+}
+async function canyon(){
+  const example=new URL('../../ghost-studio/examples/rimrock-pass.json',import.meta.url)
+  const map=JSON.parse(await readFile(example,'utf8'))
+  const [host,guest]=await connectDirect(map)
+  const a=host.app.sim,b=guest.app.sim
+  assert.equal(b.world.bound,1000)
+  assert.deepEqual(b.map.landform,map.landform)
+  assert.deepEqual(b.map.terrainPaint,map.terrainPaint)
+  assert.equal(b.map.rooms.length,a.map.rooms.length)
+  for(const [x,z] of [[0,0],[12,-28],[42,-12],[-622,-548],[766,670],[930,860]])
+    assert.equal(b.world.height(x,z),a.world.height(x,z))
+  guest.command('order',[0,'rally',pos(930,860)])
+  await until(()=>a.pings[1]?.x===930)
+  host.sendState()
+  await until(()=>b.pings[1]?.z===860)
+  console.log('Rimrock Pass transferred over direct WebRTC with identical terrain and a distant Bravo marker.')
 }
 async function village(){
   const [h,g]=await connectDirect(siestaMap())

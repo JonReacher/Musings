@@ -23,6 +23,18 @@ export function editableMap(raw){
 export const editorFields=(_,v)=>extra.has(v)?{...extra.get(v),...v}:v
 export const editorJSON=(map,indent)=>JSON.stringify(map,editorFields,indent)
 
+// Both editors must be able to reimport their own downloads. Long runs
+// of height samples can exceed the file limit with indentation alone.
+export const fileLimit=512*1024
+const fits=text=>new Blob([text]).size<=fileLimit
+export function exportMission(map){
+  const pretty=editorJSON(map,2)
+  if(fits(pretty))return pretty
+  const compact=editorJSON(map)
+  if(fits(compact))return compact
+  throw Error('Mission exceeds 512 KiB even without formatting. Reduce its size before exporting to Ghost Commander.')
+}
+
 // A complete brush stroke or drag is a single, reversible edit. The live map
 // never sees a partial patrol or an unfinished trail with just one handle.
 export class MapEdits{

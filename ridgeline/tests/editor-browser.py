@@ -152,6 +152,24 @@ def exercise(tab):
     js("g.editor=null")
     act("editor")
     assert js("g.editor.map") == original
+    # This Studio file fits the portable limit only without indentation.
+    # Keep the height run and the author's note intact on a return trip.
+    graded = dict(original, name="Terraces", version=2, landform={
+        "size":512, "base":"rolling", "seed":19, "relief":90,
+        "edits":[[0]+[1234]*45000], "note":{"site":"west"}
+    })
+    file = json.dumps(graded, separators=(',', ':')).encode()
+    assert len(file) <= 512*1024 < len(json.dumps(graded, indent=2))
+    for _ in range(2):
+        act("ed-new")
+        tab.locator("#ed-file").set_input_files({
+            "name":"terraces.json", "mimeType":"application/json", "buffer":file
+        })
+        tab.wait_for_function("g.editor.map.name === 'Terraces'", polling=25)
+        with tab.expect_download() as export:
+            act("ed-export")
+        file = export.value.path().read_bytes()
+        assert len(file) <= 512*1024 and json.loads(file) == graded
     assert not errors, errors
 
 
