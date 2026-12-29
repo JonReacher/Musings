@@ -10,6 +10,7 @@ import {cables} from './cables.js'
 import {tufts,scrubMap,tuftData} from './undergrowth.js'
 import {atmosphere as fog,makeMaterial} from './light.js'
 import {NightLights} from './night.js'
+import {cameraAir,skyRadius} from './atmosphere.js'
 import {dressVillage} from './village.js'
 import {paintedAtlas} from './high/atlas.js'
 import {firCrown} from './high/botany.js'
@@ -25,13 +26,20 @@ export function preload(map,assetQuality){
   materials(high)
   const desert=!!map?.terrain?.arid
   const assets=desert?{desertSky,desertSoil}:{sky:skySrc,grass:grassSrc}
+  if(map?.version>=3&&map.environment.sky==='desert')assets.desertSky=desertSky
   if(!high)assets.pine=pineSrc
   for(const [name,src] of Object.entries(assets)){
     if(library[name])continue
     const sky=name==='sky'||name==='desertSky'
+    // A Studio sky or quality switch may be the first use of this
+    // panorama. Signal readiness only after the High finish is present.
+    let done
+    const ready=new Promise(resolve=>{done=()=>resolve()})
     const tex=library[name]=new T.TextureLoader().load(src,t=>{
-      if(high)t.image=landscapeImage(t.image,sky,desert,{horizon:sky})
-    })
+      if(high)t.image=landscapeImage(t.image,sky,name==='desertSky'||name==='desertSoil',{horizon:sky})
+      done()
+    },undefined,done)
+    tex.userData.loaded=ready
     if(sky)tex.wrapS=T.MirroredRepeatWrapping
     if(name==='grass'||name==='desertSoil'){tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;tex.anisotropy=2}
   }
@@ -43,24 +51,27 @@ export function preload(map,assetQuality){
 const TRIM=.1
 const distanceCuts={rock:.176,palm:.113,cactus:.124,agave:.124}
 class Scenery extends Village {
-  constructor(blockers,high,range,night){
+  constructor(blockers,high,range,night,blackout){
     super(high)
     this.blockers=blockers
     this.trim=new Village(high)
     this.range=range
-    this.night=this.trim.night=night
+    this.night=this.trim.night=blackout?null:night
+    this.blackout=this.trim.blackout=blackout
   }
   // A separate range for small High fittings. Allocate only for decorated
   // tiles, and inherit the full transform, including vehicle suspension.
   detail(){
     const close=this.close??=new Village(true)
     close.night=this.night
+    close.blackout=this.blackout
     close.location.copy(this.location)
     return close.use(this.layer,this.repeat)
   }
   distant(){
     if(!this.range)return null
     const far=this.far??=new Village(true)
+    far.blackout=this.blackout
     far.location.copy(this.location)
     return far.use(this.layer,this.repeat)
   }
@@ -87,11 +98,13 @@ export function environment(scene,sim,assetQuality='basic'){
   const library=preload(sim.map,assetQuality)
   const high=assetQuality==='high'
   const random=rng(sim.map.seed),{arid,bound,span,height}=sim.world.terrain
-  const panorama=arid?library.desertSky:library.sky,thermal={value:false}
+  const options=sim.map.version>=3?sim.map.environment:null
+  const panorama=arid||options?.sky==='desert'?library.desertSky:library.sky,thermal={value:false}
+  const air=cameraAir(options,sim.night)
   // Put the panorama on the sphere before interpolation. Its UVs already
   // encode azimuth and elevation, including the wrap at the back. Below
   // -22.5 degrees the terrain fills the view even at the map boundary.
-  const sky=new T.Mesh(new T.SphereGeometry(290,64,20,0,TAU,0,PI*.625),new T.ShaderMaterial({
+  const sky=new T.Mesh(new T.SphereGeometry(skyRadius,64,20,0,TAU,0,PI*.625),new T.ShaderMaterial({
     depthWrite:false,side:T.BackSide,uniforms:{skyMap:{value:panorama},thermal},
     vertexShader:`varying vec2 st;void main(){
       st=vec2(uv.x*2.+.02,(.5-(1.-uv.y)*.625)*3.361504+.114);
@@ -126,7 +139,9 @@ export function environment(scene,sim,assetQuality='basic'){
   mobile.userData.highAssets=gun.userData.highAssets=high
   const terrain=makeTerrain(uniform,arid?library.desertSoil:library.grass,sim.world.terrain)
   scene.add(terrain)
-  const night=sim.night?new NightLights(sim.map.items):null
+  // A dark settlement still needs moonlight and the player's flashlight.
+  const blackout=sim.night&&options?.fixtures===false
+  const night=sim.night?new NightLights(blackout?[]:sim.map.items):null
   const trees=[],bushes=[],tiles=new Map(),scenery=[],lights=[],blockers=new Occluders()
   function tile(x,z,kind){
     // Cull a room's contents independently of the streets and roof above.
@@ -138,7 +153,7 @@ export function environment(scene,sim,assetQuality='basic'){
     const cell=Math.floor(x/step)+Math.floor(z/step)*256
     const id=room?'room '+x+','+z:range?range+'/'+cell:cell
     if(!tiles.has(id)){
-      const batch=new Scenery(blockers,high,range,night)
+      const batch=new Scenery(blockers,high,range,night,blackout)
       batch.room=room
       batch.key=id
       batch.remaining=0
@@ -166,6 +181,8 @@ export function environment(scene,sim,assetQuality='basic'){
     },trees,bushes,lights)
     if(finished)pack(finished)
   }else populate(sim.map,random,tile,trees,bushes,lights)
+  if(blackout)lights.length=0
+  const authoredTrees=trees.length
   if(arid)dressVillage(sim,tile)
   else for(let j=0;j<670;j++){
     const outer=bound+52,x=random()*2*outer-outer,z=random()*2*outer-outer
@@ -199,8 +216,9 @@ export function environment(scene,sim,assetQuality='basic'){
     tiles.delete(main.key)
   }
   for(const batch of tiles.values())pack(batch)
-  const cover=foliage(scene,trees,bushes,sim,uniform,random,high)
-  return {assetQuality,sky,night,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  const treeCount=options?.backdrop==='open'?authoredTrees:trees.length
+  const cover=foliage(scene,trees,bushes,sim,uniform,random,high,treeCount)
+  return {assetQuality,sky,air,night,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
@@ -213,7 +231,7 @@ function grain(){
     ctx.putImageData(pix,0,0)
   },true)
 }
-function foliage(scene,trees,bushes,sim,uniforms,random,high){
+function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
   const {height,arid,bound,field,generated,span}=sim.world.terrain
   // Keep the existing grass budget on large maps without creating one
   // draw call per tuft. Root coordinates are packed as signed shorts.
@@ -414,11 +432,16 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high){
   }
   // A treeless map still needs a valid sampler for the empty draw in the
   // sun bake. Reuse an existing texture and skip building the canopy.
-  const crown=trees.length?(high?firCrown():files.pine):grassTex
+  const crown=treeCount?(high?firCrown():files.pine):grassTex
   const pines=layer(crown,false),meadows=new Map(),scrub=layer(scrubTex,false)
-  for(const o of trees){
+  // Consume exactly the same draws even when the exterior pines are
+  // hidden, keeping every authored tree, thicket and grass clump in place.
+  for(const [i,o] of trees.entries()){
     const h=o.s*(.86+random()*.33)*12.7,w=h*(.38+random()*.115)
-    for(let j=0;j<2;j++)pines.pine(o.x,o.y,o.z,w,h,o.angle+j*PI*.5,.9+random()*.25)
+    for(let j=0;j<2;j++){
+      const light=.9+random()*.25
+      if(i<treeCount)pines.pine(o.x,o.y,o.z,w,h,o.angle+j*PI*.5,light)
+    }
   }
   for(const o of bushes){
     for(let j=0;j<4;j++){

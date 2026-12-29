@@ -6,7 +6,7 @@ import {Batch} from '../src/mesh.js'
 import {rng,item,fieldTypes} from '../src/world.js'
 import {planInteriors} from '../src/rooms.js'
 import {populate} from '../src/scenery.js'
-import {art,region,PAINT,ILLUMINATED} from '../src/high/paint.js'
+import {art,region,panel,PAINT,ILLUMINATED} from '../src/high/paint.js'
 import {verge} from '../src/high/materials.js'
 import {itemModel,attachmentModel} from '../src/weapon-models.js'
 import {coatingMap} from '../src/weapons/coating.js'
@@ -97,6 +97,28 @@ test('every High asset adds detail on slopes without changing plans, occluders, 
     if(high.b.panels)painted++
   }
   assert(painted>=60)
+})
+
+test('a blackout turns lit curtains into dark glazing and leaves painted signs unlit',()=>{
+  function draw(cell,blackout){
+    const b=new Sample().at(0,0,0).use(3,.8)
+    b.blackout=blackout
+    let paint
+    b.put=g=>{paint={layer:b.layer,uv:[...g.attributes.uv.array]}}
+    panel(b,cell,0,0,0,1,1)
+    assert.equal(b.layer,3)
+    assert.equal(b.repeat,.8)
+    return paint
+  }
+  const glass=draw(art.window,false)
+  assert.equal(glass.layer,PAINT)
+  assert.equal(draw(art.amber,false).layer,ILLUMINATED)
+  assert.deepEqual(draw(art.amber,true),glass)
+  for(const cell of [art.rose,art.chart]){
+    const lit=draw(cell,false)
+    assert.equal(lit.layer,ILLUMINATED)
+    assert.deepEqual(draw(cell,true),{...lit,layer:PAINT})
+  }
 })
 
 test('High night fittings leave every light, orientation and budget unchanged',()=>{

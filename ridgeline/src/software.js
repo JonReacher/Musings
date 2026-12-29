@@ -16,6 +16,7 @@ import {ROCK,LAMP,LIT_GLASS,GLASS as PANE} from './scenery.js'
 import {PAINT,ILLUMINATED} from './high/paint.js'
 import {scopeRadius} from './kits.js'
 import {moonlight,lampGlare} from './moonlight.js'
+import {applyAir} from './atmosphere.js'
 import {Sensor,NIGHT,THERMAL,nightGain} from './vision.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
@@ -536,14 +537,19 @@ export class Software {
     for(const mesh of this.flashes)this.flash(mesh,inv)
     if(view.gun.visible){
       // Use the separate hand depth range even on the first still frame.
-      // Thermal and local lighting both need the remaining world depths.
-      if(!early&&(this.night||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
+      // Thermal, local lighting and fog need the remaining world depths.
+      if(!early&&(this.night||view.env.air?.density||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
     }
-    if(this.night&&this.vision!==THERMAL){
-      moonlight(this,view.camera,this.night)
-      lampGlare(this,view.camera,this.night)
+    this.finishScene(view)
+  }
+  finishScene(view){
+    if(this.vision!==THERMAL){
+      const {air}=view.env
+      if(this.night)moonlight(this,view.camera,this.night)
+      if(air)applyAir(this,air)
+      if(this.night)lampGlare(this,view.camera,this.night,air)
     }
     this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth)
   }

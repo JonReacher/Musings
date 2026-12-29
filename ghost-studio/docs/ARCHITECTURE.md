@@ -8,11 +8,20 @@ Ghost Studio is a standalone authoring page for Ghost Commander. It shares the g
 - [ridgeline/build.mjs](../../ridgeline/build.mjs) bundles the existing `src/main.js` entry twice. For Studio only, the esbuild `studioEditor` plugin resolves that entry’s `./editor.js` import to [Studio’s Editor](../src/editor.js), appends [studio.css](../src/studio.css) and sets `data-studio`. Both builds use Commander’s Three.js install, embedded artwork, fonts, renderer kernels, sound and licenses. QA and the game keep the original editor.
 - [GhostCommander](../../ridgeline/src/main.js) checks `data-studio` at startup. Studio opens the editor directly. Its `Editor` extends [the game editor](../../ridgeline/src/editor.js) and inherits action dispatch, input, placement, validation, library management and the briefing loop. This keeps changes to standalone controls out of gameplay.
 
+## Mission preview and deployment
+
+`MissionPanel` opens a temporary `editableMap` and calls `configureMission`. The panel checks a changed objective once and reuses that route result during lighting edits. Moving a case, changing its scale or rotating it rederives the search point on the next validated copy. The map and 3D guides reserve the active search areas. Preview builds no undo entries. Apply commits through `MapEdits.change`, including on incomplete but repairable drafts. Cancel and Esc restore the original view.
+
+`ridgeline/src/environment.js` validates the six portable controls and selects the authored deployment time. Returning from squad setup retains the player's choice. `landscape.js` chooses the backdrop and builds the existing fixtures. `Perspective` and `View` invalidate geometry and lighting when the map, objective, sky, horizon, fixtures or time change. Exposure and visibility use the current scene depth in `atmosphere.js`, `pixels.ts` and the GL resolve pass. No fog volume enters collision or AI.
+
+`world.js: cleanMap` derives case IDs and search points from ordinary desks. Only validated fields reach `sim.js: Mission`, which uses Commander's original search, release, escort and extraction code. The original village remains a trusted scenario. Editable intel missions retain their own terrain, ambience and map labels. See the [file contract](GHOST_COMMANDER_REFERENCE.md) before adding runtime fields.
+
 ## One document, two views
 
 | Studio module | Responsibility |
 | --- | --- |
 | [editor.js](../src/editor.js) | Toolbar, filters, templates, inspector, shortcuts, file protections and view lifecycle. Both views use the inherited `begin`, `follow`, `finish` and `change` methods. |
+| [mission-panel.js](../src/mission-panel.js) | Reversible objective, order and environment preview. Marker list, patrol endpoints, route reports and repair links. |
 | [editing.js](../src/editing.js) | Groups and search terms for 27 props and the trail tool. Clones keep metadata. A patrol copy translates both endpoints in a single edit. |
 | [asset-controls.js](../src/asset-controls.js), [asset-brush.js](../src/asset-brush.js) | Per-asset Place, Paint and Erase, ground-projected guides, centres swept by a stroke, and the personal asset warning. |
 | [population-panel.js](../src/population-panel.js), [population.js](../src/population.js) | Biomes, region selection, deterministic scattering, route validation, Apply, Cancel and batch cleanup. |
@@ -77,7 +86,7 @@ The chart uses centred differences for lighting and checks for actual contour cr
 
 ## File and game boundary
 
-The [Commander reference](GHOST_COMMANDER_REFERENCE.md) defines both schemas, limits and call sites. Use `editableMap` for working copies, `editorJSON` for comparisons and backups, and the `editorFields` replacer for storage. Commander’s WeakMap keeps unrecognized keys on their owning records, including the version 2 landform, across edits, reordering and undo. A version 1 author field called `landform` blocks upgrade with a warning. Deleting a record removes its attached data. Stamp creates a fresh object. Duplicate copies its fields.
+The [Commander reference](GHOST_COMMANDER_REFERENCE.md) defines the schemas, limits and call sites. Use `editableMap` for working copies, `editorJSON` for comparisons and backups, and the `editorFields` replacer for storage. Commander’s WeakMap keeps unrecognized keys on their owning records, including the landform and version 3 environment, across edits, reordering and undo. A version 1 author field called `landform` blocks upgrade with a warning. Deleting a record removes its attached data. Stamp creates a fresh object. Duplicate copies its fields.
 
 `readMission` rejects duplicate keys, unsafe numeric conversions, unsupported object kinds and unknown versions. Normalization of supplied names or coordinates requires confirmation. Studio checks the shared draft before writing, rechecks a named mission on overwrite and protects incompatible library entries. Both editors call [editor-state.js](../../ridgeline/src/editor-state.js) `exportMission` to write indented UTF-8 JSON, switching to complete compact JSON when indentation would exceed 512 KiB. A user-selected file over 512 KiB needs confirmation before reading. Storage quota failures leave the working draft available for download.
 

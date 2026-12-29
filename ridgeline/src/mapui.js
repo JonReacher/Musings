@@ -11,7 +11,7 @@ import {groupButtons,dial,selectSector} from './wheel.js'
 
 import {wheelDirection} from './gamepad.js'
 import {RECON_SECONDS} from './recon.js'
-import {SEARCH_SECONDS,intelCount,nearCase} from './intel.js'
+import {SEARCH_SECONDS,intelCount,intelExit,intelLabel,nearCase} from './intel.js'
 
 export const planPages=[
   {label:'Movement',ids:['route','recon','moveRoute','undoPoint']},
@@ -497,7 +497,7 @@ export class MapUI{
     this.html('summary',ordersPanel(sim,side,group))
     this.html('ally',partnerPanel(sim,side))
     const target=sim.objective(side)
-    const objective=sim.intel?sim.saved?'Extract north':intelCount(sim)+'/'+sim.intel.length+' · '+target.code+' '+target.name:
+    const objective=sim.intel?sim.saved?intelExit(sim):intelCount(sim)+'/'+sim.intel.length+' · '+intelLabel(sim,target):
       sim.release?sim.releaseLabel():!sim.saved?(sim.map.teamRescue?'Free the scout':'Free the prisoner'):sim.escort===null?'Collect prisoner':'Reach extraction'
     const distance=Math.round(dist(player,!sim.intel&&sim.saved&&sim.escort===null?sim.prisoner:target))
     const guards=sim.reports.filter(r=>r.kind==='guard').length

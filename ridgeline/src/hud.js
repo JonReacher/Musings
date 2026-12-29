@@ -1,5 +1,5 @@
 import {YARD,windLabel,windageLabel} from './scope.js'
-import {intelCount,searchLabel} from './intel.js'
+import {intelCount,intelExit,intelLabel,searchLabel} from './intel.js'
 import {dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
 import {sightAngles} from './handling.js'
 import {activeRule,leaders,modes,groups,eye,groupOf,aimRay,acquire} from './sim.js'
@@ -758,10 +758,10 @@ export class HUD {
     }
     if(!wheel){
       const objectiveTitle=s.intel?
-        (s.saved?'EXTRACT NORTH':objective.code+'  /  '+objective.name.toUpperCase()):s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
+        (s.saved?intelExit(s):intelLabel(s,objective,'  /  ')).toUpperCase():s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
       diamond(c,left+10,39,7,s.saved?ALPHA:GOLD)
       text(c,left+32,39,objectiveTitle,white,22,'left',false,true)
-      const status=(s.intel?intelCount(s)+'/'+s.intel.length+' INTEL   /   ':'')+clockText(s.time)+'   /   '+Math.round(distance)+' M'+(s.map.teamRescue&&!s.saved?'   /   2 NEEDED':'')
+      const status=(s.intel?intelCount(s)+'/'+s.intel.length+' INTEL   /   ':'')+clockText(s.time)+'   /   '+Math.round(distance)+' M'+(!s.intel&&s.map.teamRescue&&!s.saved?'   /   2 NEEDED':'')
       text(c,left+32,64,status,light,13,'left',true,true)
       if(objective.search&&distance>3.35)
         text(c,left+32,84,searchLabel(s,objective).toUpperCase(),GOLD,14,'left',false,true)

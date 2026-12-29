@@ -34,7 +34,11 @@ function decal(cell,round){
 // model's local frame, so signs also follow tilted and rotated objects.
 export function panel(b,cell,x,y,z,w,h,ry=0,col=0xffffff,rx=0,rz=0,round=0,orientation=null){
   const previous=b.layer,scale=b.repeat
-  const layer=cell===art.amber||cell===art.rose||cell===art.chart?ILLUMINATED:PAINT
+  // A blackout keeps the ornament and map printing, without their glow.
+  // Replace the bright curtains with glass reflecting the night sky.
+  if(b.blackout&&cell===art.amber)cell=art.window
+  const lit=cell===art.amber||cell===art.rose||cell===art.chart
+  const layer=lit&&!b.blackout?ILLUMINATED:PAINT
   b.use(layer).put(decal(cell,round),x,y,z,w,h,1,col,rx,ry,rz,orientation)
   b.use(previous,scale)
 }

@@ -6,7 +6,7 @@
 
 ## Deploy at night
 
-Choose **Night** under **Time of day** in the mission briefing. Day is the default. The choice carries over when you switch missions or restart, including on saved maps and editor playtests. In a co-op lobby, the host chooses the time for everyone. Each player controls their own optics.
+Choose **Night** under **Time of day** in the mission briefing. Older missions default to Day and share your choice. A mission configured in Ghost Studio starts with its own time when selected. You can override it in the briefing and keep your choice on restart. In a co-op lobby, the host chooses the time for everyone. Each player controls their own optics.
 
 For a quick comparison, open [Four Pines at night](index.html?practice=1&time=night) and press **O** to cycle through green night vision, white-hot thermal and normal sight. Compare the sentry under the streetlamp with the sentries in shadow. On a controller, release LT and hold D-pad down for half a second.
 
@@ -219,13 +219,15 @@ Open **Mission Editor**. Edit the alpine village or start a new map, place the s
 
 In [Ghost Studio](../ghost-studio/), choose **Terrain** to generate maps up to **2,000 × 2,000 m**. Paint hills, ridges, cliffs and canyons, smooth a slope or level a site for a town. Try **Open → Rimrock Pass**. Choose **Paint → Cliff → Wall smoothing** to adjust the shape of painted walls and generated canyon banks. **Natural** applies to existing terrain maps by default. **Off** restores the earlier heights. Use the matching Commander release to play generated missions. Both co-op partners need the same terrain update for version 2 maps. The [Studio guide](../ghost-studio/DEVELOPMENT_HANDOFF.md) explains sizes, brushes, transfer limits and import.
 
+In Studio, try **Open → Lantern Pass** for a night rescue or **Open → Relay Station** for intel. **Mission** sets the objective, initial fire orders, day or night, automatic lighting, exposure, fog, sky and distant trees. Fog changes normal sight and night vision. AI detection and thermal sight stay the same. Use matching builds for version 3 missions. For separate devices choose **Export** in Studio, then **Mission editor → Import → Save → Back → Solo mission** here.
+
 Try **Open → Pine Hollow** in Studio for a forest rescue. Choose an asset and use **Paint** or **Erase** in the right panel to brush just that type. **Populate** previews a seeded mix. Both editors now accept scenery beyond the old 640-object limit. **Warn at** in Studio sets a personal reminder. Larger local files prompt before opening. For co-op, use matching releases and check the transfer warning in Studio.
 
 Both editors fit objects to the ground automatically. Closed buildings use stone foundations, walkable buildings level the terrain around their entrances, and vehicles settle on their wheels. Moving or deleting a building restores the underlying paint. Select an object to check for a **Steep site** warning and inspect the result in Playtest.
 
 ## Asset quality
 
-Choose **Settings → Display → Asset quality** in Commander or **Asset quality** under **Populate** in [Ghost Studio](../ghost-studio/index.html). Both standalone pages include both sets. Pages served from the same origin read the same local preference when they open. Browsers can give downloaded HTML files separate storage, so select the level in each file if needed.
+Choose **Settings → Display → Asset quality** in Commander or **Asset quality** under **Mission** in [Ghost Studio](../ghost-studio/index.html). Both standalone pages include both sets. Pages served from the same origin read the same local preference when they open. Browsers can give downloaded HTML files separate storage, so select the level in each file if needed.
 
 | Setting | What you see |
 | --- | --- |

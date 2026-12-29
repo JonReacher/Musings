@@ -87,6 +87,7 @@ export function glarePoints(field,uniforms){
       attribute vec3 lightColor;
       uniform vec4 worldLens;
       uniform vec2 pixel;
+      uniform float airDensity,airGain;
       varying vec3 source,light;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
@@ -95,7 +96,8 @@ export function glarePoints(field,uniforms){
         gl_Position=projectionMatrix*p;
         gl_PointSize=min(.47/pixel.y,8.*lampShape.x*worldLens.w/d+.024/pixel.y);
         source=vec3(.5+.5*gl_Position.xy/gl_Position.w,worldLens.x+worldLens.y-worldLens.z/(d-.21));
-        light=lightColor*lampShape.y*min(1.,36./d)/255.;
+        float t=1.+airDensity*d*d;
+        light=lightColor*lampShape.y*min(1.,36./d)/255.*(airGain/(t*t));
       }`,
     fragmentShader:`
       uniform highp sampler2D sceneZ;

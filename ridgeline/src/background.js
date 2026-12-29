@@ -56,11 +56,16 @@ function backgroundThread(){
 
 export class Background {
   constructor(r){
-    const url=URL.createObjectURL(new Blob(['(',backgroundThread.toString(),')()'],{type:'text/javascript'}))
-    try{this.worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+    // WebKit may start reading a blob after the Worker constructor returns.
+    // Keep this URL until the raster worker acknowledges its textures.
+    this.url=URL.createObjectURL(new Blob(['(',backgroundThread.toString(),')()'],{type:'text/javascript'}))
+    try{this.worker=new Worker(this.url)}catch(e){this.releaseURL();throw e}
     this.share=.5;this.reset()
     this.worker.onmessage=({data})=>{
-      if(data===null)this.ready=true
+      if(data===null){
+        this.releaseURL()
+        this.ready=true
+      }
       else{
         this.packet=data.packet
         this.bytes=data.bytes
@@ -77,6 +82,10 @@ export class Background {
       this.worker.postMessage({module:r.module,textures,paint,span:r.span,arid:r.arid,generated:r.generated},
         paint?[textures.buffer,paint.buffer]:[textures.buffer])
     }catch{this.close()}
+  }
+  releaseURL(){
+    if(this.url)URL.revokeObjectURL(this.url)
+    this.url=null
   }
   reset(){
     this.count=this.cost=this.local=0
@@ -98,6 +107,7 @@ export class Background {
   }
   close(){
     this.worker.terminate()
+    this.releaseURL()
     this.ready=false
     this.bytes=0
     this.packet=null

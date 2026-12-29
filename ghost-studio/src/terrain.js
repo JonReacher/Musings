@@ -1,20 +1,20 @@
 import {alpine,clamp,fieldTypes,mapBound,size} from '../../ridgeline/src/world.js'
 import {editorFields,terrainBrush} from '../../ridgeline/src/editor-state.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
-import {cleanLandform,defaultWallSmoothing,encodePaint,maxGrade,minGrade,paintString} from '../../ridgeline/src/landform.js'
+import {cleanLandform,defaultWallSmoothing,encodePaint,hasLandform,maxGrade,minGrade,paintString} from '../../ridgeline/src/landform.js'
 
 export function terrainSettings(map){
-  const {base='alpine',size=160,seed=map.seed,relief=100,wallSmoothing}=map.version===2?map.landform:{}
+  const {base='alpine',size=160,seed=map.seed,relief=100,wallSmoothing}=hasLandform(map)?map.landform:{}
   return wallSmoothing?{size,base,seed,relief,wallSmoothing}:{size,base,seed,relief}
 }
 
 function upgrade(draft){
-  if(draft.version===2)return
+  if(hasLandform(draft))return
   // An old mission can already have a user-defined field with this name.
   if(Object.hasOwn(editorFields('',draft),'landform'))
     throw Error('This mission already has custom “landform” data. Rename that field in a copy before adding new terrain.')
   draft.landform=terrainSettings(draft)
-  draft.version=2
+  if(draft.version===1)draft.version=2
   encodePaint(draft,draft.terrainPaint)
 }
 
@@ -94,9 +94,9 @@ function soften(ground,x,z,radius){
 }
 
 export function sculptBrush(map,code,radius,start,step=1){
-  if(map.version===1&&'.hrv'.includes(code))return terrainBrush(map,code,radius,start)
+  if(!hasLandform(map)&&'.hrv'.includes(code))return terrainBrush(map,code,radius,start)
   const manual='fs+-'.includes(code)
-  if(map.version===2&&!manual&&!map.landform.edits)return terrainBrush(map,code,radius,start)
+  if(hasLandform(map)&&!manual&&!map.landform.edits)return terrainBrush(map,code,radius,start)
   const terrain=map.terrain??alpine,bound=terrain.bound,width=bound+1
   // Store the closest pass in a stroke. Slow drags and coalesced events
   // have the same effect as a single fast sweep along that path.

@@ -1,6 +1,6 @@
 // Siesta's floor plans. A positive quarter turn faces west, as on the map.
 // Positions, widths and depths stay in building-local metres until placement.
-import {fieldTypes,isMission} from './world.js'
+import {fieldTypes,isMission,Scenario} from './world.js'
 import {isFoundation} from './foundations.js'
 
 const dimensions={
@@ -157,7 +157,9 @@ export function planInteriors(map){
   const enumerable=!isMission(map)
   Object.defineProperty(map,'rooms',{value:rooms,enumerable})
   for(const [i,o] of rooms.entries()){
-    const site=map.intel?.find(a=>a.x===o.x&&Math.abs(a.z-o.z)<1.1)?.code
+    // Only Siesta's built-in sites change the room layout. Moving an
+    // editable desk through a room must not move doors or furniture.
+    const site=map instanceof Scenario?map.intel?.find(a=>a.x===o.x&&Math.abs(a.z-o.z)<1.1)?.code:undefined
     Object.defineProperty(o,'plan',{value:planRoom(o,site,(i*3+1)%8),enumerable})
   }
   // Count northward on either side of Calle Real. A co-op callout like
