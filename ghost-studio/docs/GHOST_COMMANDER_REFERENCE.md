@@ -1,0 +1,67 @@
+# Ghost Commander reference
+
+Source paths refer to [`ridgeline/src/`](../../ridgeline/src/). The standalone build substitutes [`ghost-studio/src/editor.js`](../src/editor.js), a subclass of Commander’s editor. See [Architecture](ARCHITECTURE.md) for Studio controls and rendering.
+
+## From draft to playable mission
+
+- `main.js` starts `GhostCommander`. The `data-studio` page opens the editor directly. Commander exposes **Mission editor** from its menu. `GhostCommander.reloadMaps()` prepends the built-in **First Light** to the validated local library. `menu.js` supplies `briefing()`, `mapOptions()` and `drawBrief()`.
+- `editor.js` owns the shared `Editor` palette, inspector, input and file actions. `controls.js` forwards keys and gamepad input. `cartography.js` draws the 960 px overhead `Chart`. `Chart.fromEvent()` uses the transformed canvas rectangle for picking. The editor supports 1–3× zoom, right or middle drag to pan, 1 m snapping, arrow nudges, rotation and resizing.
+- `editor-state.js` implements `hit`, `place`, `move`, `remove`, `addTrail` and `insertBend`. Required markers move in place. `MapEdits.change()` validates a working copy and records up to 50 undo steps. A drag or brush stroke commits once. `mapStatus()` reports route errors with a point when available. Finish pending trails and patrols before saving, exporting or testing.
+- `ui.js` uses origin-local browser storage. `ridgeline.editorDraft` holds one working map and `ridgeline.maps` holds the saved array. Another tab can change these keys. Across origins, export JSON and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Reload an already-open Commander tab to refresh the library.
+- Playtest passes the draft to the normal briefing. `GhostCommander.start()` calls `checkMission()`, constructs `Mission` and loads `View`. `leave()` returns to the editor. The simulation runs at 30 Hz independently of drawing.
+
+## Portable JSON contract
+
+[`world.js`](../../ridgeline/src/world.js) defines `emptyMap()`, `defaultMap()`, `cleanMap()` and `checkMission()`. Commander accepts files up to 512 KiB.
+
+| Field | Version 1 behavior |
+| --- | --- |
+| `version`, `items`, `roads` | Numeric `1` and two arrays are required. Maximum 640 items including markers and 20 enemies total. |
+| `name`, `seed` | Name is trimmed to 32 characters, defaulting to `New operation`. Seed is coerced to unsigned 32 bits. Missing seed becomes 0. New maps use 443. |
+| Item `{k,x,z,r,s}` | Known kind, coordinates in metres within ±79, integer quarter turns 0–3, uniform scale 0.5–2. Coordinates and scale round to hundredths. X increases east, Z south. Y comes from terrain. |
+| Markers | Exactly one each of `alpha`, `bravo`, `prisoner`, `extract`. Optional `guard` and `patrol`. Each patrol requires `to: {x,z}` within ±79. |
+| `roads` | Up to 46 polylines of two or more `{x,z}` points, 240 points total. Imported points may extend to ±96. `road` is a tool, never an item. |
+| Optional gameplay fields | `teamRescue: true` requires a helper for the two-second release. `initialRoe: "return"` starts squads on return fire. |
+| Optional terrain | `terrainPaint` encodes the existing brush mask described below. |
+
+Use `editableMap()` for editing, `editorJSON()` for files and the `editorFields` replacer for storage. A WeakMap preserves extra fields on the map, items, patrol destinations and trail points. Mutate the matching draft object to keep its metadata. Plain JSON serialization of a cleaned map omits these extras. Author fields such as `terrain`, `intel` and `plan` cannot supply executable terrain, objectives or collision. Unknown item kinds and versions fail validation.
+
+## Terrain, collision and routes
+
+- `world.js` defines a fixed 160 × 160 m alpine field (`BOUND = 80`, texture span 196 m). `height(x,z)` is analytic and independent of the scenery seed. `ground.js: makeTerrain()` samples it on a 2 m Three.js plane grid and stretches the outer skirt beyond ±82 m. Unpainted walking uses analytic heights, while shot tests use the mesh triangles.
+- Studio’s existing `terrainBrush()` writes an 81 × 81 grid of 6,561 characters from the northwest corner, X increasing fastest. Each 2 m vertex is original (`.`), hill (`h`, +4 m), ridge (`r`, +7 m) or valley (`v`, −5 m). These are maximum offsets. `paintedTerrain()` blends over 12 m and adds alpine heights. Marks replace each other. Clearing the last mark removes the field. `cleanMap()` exposes derived terrain through a non-enumerable getter. Preserve this math for existing saves.
+- `gridHeight()` follows the mesh diagonal, as does `collision.js: groundHit()`. `World.height` feeds scenery, movement and `combat.js: base()`. `heightRows()` speeds up contours. `cartography.js: contours()` and `ground.js: slopeLight()` cache by terrain identity. `Editor.refresh()` and `View.load()` include the paint string in their cache keys.
+- `World.blocked()` checks padded horizontal footprints in 8 m spatial cells. `World.move()` slides by axis in steps up to 0.25 m. Pine trunks block movement. Thickets provide concealment. `vaultPath()` checks low walls and fences. Slopes alone never block movement. Large structures can intersect steep banks.
+- `Navigation` uses a 1 m grid with 0.4 m obstacle padding, connected regions, eight-way A* without diagonal corner cutting, and `roomLink()` for narrow interiors. `checkMission()` validates open markers, patrol paths and routes from both starts and extraction to the prisoner. Trails have no special path cost.
+- For sight and bullets, `World.trace()` with heights calls `collision.js: surfaceTrace()`. `makeSurfaces()` replays seeded `populate()` to capture boxes and triangles. Preserve item order and random consumption so rocks, buildings and vehicles match rendered geometry.
+
+## Scenery and environment
+
+`world.js: fieldTypes` defines labels and dimensions. `size()` scales and swaps width and depth on odd turns. These are the 27 placeable environmental kinds.
+
+| Source | Kinds |
+| --- | --- |
+| `scenery.js: populate()` | `cabin`, `barn`, `chapel`, `shed`, `wall`, `fence`, `crate`, `truck`, `armor`, `fir`, `rock`, `bush` |
+| `village.js: villageProp()` | `casa`, `posada`, `bodega`, `iglesia`, `tent`, `kiosk`, `fountain`, `mast`, `kiln`, `barrier`, `desk`, `cactus`, `palm`, `adobe`, `sign` |
+
+`rooms.js: planInteriors()` derives doors, furniture and collision for the first five village kinds. `interiors.js` renders the fittings. Alpine buildings are solid. Signs default to ALTO. Intel cases are decorative in rescues. Grass, poles, cables, lamps and furnishings belong to scenery or parent objects.
+
+- [`ridgeline/build.mjs`](../../ridgeline/build.mjs) embeds code, media and notices. [Asset credits](../../ridgeline/assets/CREDITS.txt) identify the sources. `landscape.js: preload()` loads `alps.webp`, `fir.webp`, `grass.webp` and arid variants. `surfaces.js: materials()` unpacks `surfaces.webp` and `relief.webp` into texture arrays. `groundMask()` bakes trail coverage, shading and contact occlusion at 1024².
+- `landscape.js: environment()` batches procedural geometry through `mesh.js: Batch` and `surfaces.js: Village` in 27 m tiles with separate trim and room meshes. `foliage()` uses crossed cards and 20 m meadow batches. `visibility.js` handles occlusion, card ordering, distance culling and software terrain indexing. `field-actors.js: createShadows()` uses instancing for soldiers’ shadows.
+- `sun.js: bakeSun()` caches a fixed sunrise shadow map. `light.js` shades lit windows, the first chapel lantern and distance haze. The sky is a camera-centered panorama with terrain and pines beyond play. `software.js` provides CPU rendering, including its own sky and haze. Briefing times are labels. Version 1 has no day cycle, precipitation or water simulation. Fountain water is static geometry.
+- `sound.js: Sound.ambience()` crossfades forest and Siesta loops with shelter filtering in Siesta. Host wind settings feed `scope.js: windFor()` and projectile flight separately from map JSON.
+
+## Mission boundaries
+
+`sim.js: Mission` spawns Alpha in solo and adds Bravo in co-op. Each leader faces the prisoner and gets four allies around the start using `World.safe()`. Guards face `r × 90°` clockwise from north. Patrols initially face their destination. To win a rescue, keep a live leader and the freed prisoner within 4.8 m of extraction for 1.5 seconds. **First Light** enables team rescue. `practice.js` derives **Four Pines** and **Motor Pool** from it. **Sierra Seca** uses the Armory range.
+
+`siesta.js: siestaMap()` builds a trusted 672 m square `Scenario` with graded foundations in `prepareTerrain()` and three objectives in `intel.js`. It cannot be imported as version 1. `network.js: Online.receiveMap()` rebuilds Siesta by versioned key and checks ordinary maps. The co-op manifest accepts up to 12 chunks of 5,500 UTF-16 code units (the ceiling of `MAP_LIMIT / CHUNK`, with `MAP_LIMIT = 65000`). Keep this separate transport limit in mind before enlarging runtime terrain data.
+
+For larger maps, audit the fixed 88 × 88 spatial cells in `world.js`, the ±79 placement clamp in `editor-state.js: cursorAt()`, the 20 m sectors in `gridName()` and the 6 px/m conversion in `editor.js: pixel()`. The shared chart derives its scale from `terrain.bound`. The editor overlay assumes an alpine field. Check `ghost-studio/src/perspective.js` and `guides.js` for the 3D boundary and camera clamps too.
+
+## Optional resources for later milestones
+
+Neither library is needed or integrated. Prefer the existing grid and collision code.
+
+- [FastNoise Lite](https://github.com/Auburn/FastNoiseLite) ([MIT](https://github.com/Auburn/FastNoiseLite/blob/master/LICENSE)) offers JS/TS 2D noise and fractal sampling. Consider only if later presets need more variation. It supplies samples, leaving blending, serialization and playback compatibility to the game.
+- [THREE.Terrain](https://github.com/IceCreamYou/THREE.Terrain) ([MIT](https://github.com/IceCreamYou/THREE.Terrain/blob/gh-pages/LICENSE.txt)) offers seeded generators, smoothing and mesh creation. Its Three.js r160+ requirement includes Commander’s r180. Use as a reference. A separate terrain mesh would bypass Commander’s materials, triangle tests and software path.
