@@ -219,6 +219,8 @@ Open **Mission Editor**. Edit the alpine village or start a new map, place the s
 
 In [Ghost Studio](../ghost-studio/), choose **Terrain** to generate maps up to **2,000 × 2,000 m**. Paint hills, ridges, cliffs and canyons, smooth a slope or level a site for a town. Try **Open → Rimrock Pass**. Choose **Paint → Cliff → Wall smoothing** to adjust the shape of painted walls and generated canyon banks. **Natural** applies to existing terrain maps by default. **Off** restores the earlier heights. Use the matching Commander release to play generated missions. Both co-op partners need the same terrain update for version 2 maps. The [Studio guide](../ghost-studio/DEVELOPMENT_HANDOFF.md) explains sizes, brushes, transfer limits and import.
 
+Try **Open → Pine Hollow** in Studio for a forest rescue. Choose an asset and use **Paint** or **Erase** in the right panel to brush just that type. **Populate** previews a seeded mix. Both editors now accept scenery beyond the old 640-object limit. **Warn at** in Studio sets a personal reminder. Larger local files prompt before opening. For co-op, use matching releases and check the transfer warning in Studio.
+
 Both editors fit objects to the ground automatically. Closed buildings use stone foundations, walkable buildings level the terrain around their entrances, and vehicles settle on their wheels. Moving or deleting a building restores the underlying paint. Select an object to check for a **Steep site** warning and inspect the result in Playtest.
 
 ## Graphics

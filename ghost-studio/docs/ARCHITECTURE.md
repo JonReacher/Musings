@@ -13,20 +13,33 @@ Ghost Studio is a standalone authoring page for Ghost Commander. It shares the g
 | Studio module | Responsibility |
 | --- | --- |
 | [editor.js](../src/editor.js) | Toolbar, filters, templates, inspector, shortcuts, file protections and view lifecycle. Both views use the inherited `begin`, `follow`, `finish` and `change` methods. |
-| [editing.js](../src/editing.js) | Search normalization and duplication. Clones keep metadata. A patrol copy translates both endpoints in a single edit. |
+| [editing.js](../src/editing.js) | Groups and search terms for 27 props and the trail tool. Clones keep metadata. A patrol copy translates both endpoints in a single edit. |
+| [asset-controls.js](../src/asset-controls.js), [asset-brush.js](../src/asset-brush.js) | Per-asset Place, Paint and Erase, ground-projected guides, centres swept by a stroke, and the personal asset warning. |
+| [population-panel.js](../src/population-panel.js), [population.js](../src/population.js) | Biomes, region selection, deterministic scattering, route validation, Apply, Cancel and batch cleanup. |
+| [sites.js](../src/sites.js), [site-guides.js](../src/site-guides.js) | Shared spatial index, graded surface, slope and doorway checks, aligned spans and inspector feedback in both views. |
 | [terrain-panel.js](../src/terrain-panel.js) | Studio-only tool registration, terrain dialog, live base preview, colour legend and radius and step controls. |
 | [terrain.js](../src/terrain.js) | Version upgrade, bounds checks, lossless resize and swept manual grading. |
 | [perspective.js](../src/perspective.js) | Three.js camera, terrain intersection and object picking. A small `Software` subclass draws Commander’s landscape on demand with no live combat simulation. |
 | [guides.js](../src/guides.js) | Projects markers, paths, bounds, selection and previews on a second canvas. The north-up overview uses `Chart.base` and estimates the view on a plane at the focus height. |
 | [thumbnails.js](../src/thumbnails.js) | Replays Commander’s `populate` with a `Batch` and its inspection rasterizer. Previews share representative geometry with 3D picking. Pine and thicket reuse existing foliage artwork. |
 | [files.js](../src/files.js) | Strict JSON and size checks, plus comparisons that protect stored records. |
-| [Rimrock Pass](../examples/rimrock-pass.json), [Switchback](../examples/switchback.json), [Hillside Check](../examples/hillside-check.json) | Portable missions bundled as Open templates. They cover generated terrain, legacy paint and automatic grounding. |
+| [Pine Hollow](../examples/pine-hollow.json), [Rimrock Pass](../examples/rimrock-pass.json), [Switchback](../examples/switchback.json), [Hillside Check](../examples/hillside-check.json) | Portable Open templates for a populated forest, generated canyon, legacy paint and automatic grounding. |
 
 [MapEdits](../../ridgeline/src/editor-state.js) owns the document and history. Both views use metre coordinates, quarter turns and uniform scale, and share patrol and trail points. `Chart` provides the overhead map, contour cache and existing brush interaction. The camera pose, selected tool, object handles and thumbnails never enter a mission file.
 
 `Perspective.rebuild()` uses `cleanMap`, `planInteriors` and `World` so a blocked draft remains visible for repair. `environment` and `cullEnvironment` supply the same batched scenery and visibility logic as Commander. An empty `World` with the same terrain provides ground-only `trace` queries for placement beneath scenery. Pick rays also test individual prop silhouettes or larger handles for thin props and foliage. The playtest uses Commander's precise gameplay collision.
 
 The renderer updates on camera or document changes. Moving the pointer normally repaints only the guides. Orbit and pan use a lower pixel budget during the drag. Switching back to Map suspends one scene. Replacing the map or starting a playtest releases the cached scene. On return from playtest the editor restores the perspective pose.
+
+## Population and individual asset brushes
+
+1. `sitePlan(map)` caches only the latest immutable document's derived terrain, room plans and 10 m spatial cells. Build from a clean copy so room ordinals, variant doors and blended foundations match play. Index real footprints, reserved space and door approaches. During a stroke or preview, a second grid tracks additions. The next document gets a fresh plan.
+2. `plantingSites` checks spacing, field edges, scaled footprints, routes used by patrols, trails, doors and markers. Scatter also checks the steepest overlapping 2 m triangle and can protect every cell touched by manual grades. The brush allows deliberate planting on a grade. Neither tool edits terrain data. A new walkable structure still causes Commander to recompute its derived pad.
+3. `PopulationPanel` owns the uncommitted selection and settings. `populationSteps` samples a circle or field using a private `rng`, appends ordinary props in sampling order and checks the resulting mission. It yields every 512 attempts so the panel can process Cancel or changed settings. `previewPopulation` runs the same iterator synchronously for scripted authoring. Attempts depend on the target and usable area. Sparse or steep regions can yield fewer plants. The map draws proposed centres and `Perspective` displays the full proposed scene. Input invalidates Apply immediately. Requests above 5,000 wait for **Generate preview**. Cancel discards the proposal. Apply goes through one `MapEdits.change`.
+4. `assetStroke` samples paint dabs at distance intervals, keeping the preview and click identical. Erase sweeps every segment against matching centres, deduplicates indices and filters the working copy. Paint rechecks routes before changing a valid mission. A blocked draft stays editable. Both views commit once on release. No generated point enters autosave during a drag.
+5. `inspectSite` shows footprint and approach issues during hand placement. `extendSpan` rejects obstructed or off-map additions to a wall, Adobe wall, fence or roadblock. Manual placement remains available for intentional overlaps. `checkMission` is authoritative for deployment.
+
+Asset counts exclude gameplay markers and trails. `ridgeline.studioAssetWarning` stores a browser preference, initially 640 and disabled at zero. Large documents cost memory during history, validation and rendering. Keep previews and indices out of the file. The [Commander reference](GHOST_COMMANDER_REFERENCE.md) explains removable batches and compatibility with previous readers.
 
 ## Assisted terrain
 
@@ -58,6 +71,8 @@ The chart uses centred differences for lighting and checks for actual contour cr
 
 The [Commander reference](GHOST_COMMANDER_REFERENCE.md) defines both schemas, limits and call sites. Use `editableMap` for working copies, `editorJSON` for comparisons and backups, and the `editorFields` replacer for storage. Commander’s WeakMap keeps unrecognized keys on their owning records, including the version 2 landform, across edits, reordering and undo. A version 1 author field called `landform` blocks upgrade with a warning. Deleting a record removes its attached data. Stamp creates a fresh object. Duplicate copies its fields.
 
-`readMission` rejects duplicate keys, unsafe numeric conversions, unsupported object kinds and unknown versions. Normalization of supplied names or coordinates requires confirmation. Studio checks the shared draft before writing, rechecks a named mission on overwrite and protects incompatible library entries. Both editors call [editor-state.js](../../ridgeline/src/editor-state.js) `exportMission` to write indented UTF-8 JSON, falling back to compact JSON to fit 512 KiB. An oversized working backup may require external reduction before Commander can import it.
+`readMission` rejects duplicate keys, unsafe numeric conversions, unsupported object kinds and unknown versions. Normalization of supplied names or coordinates requires confirmation. Studio checks the shared draft before writing, rechecks a named mission on overwrite and protects incompatible library entries. Both editors call [editor-state.js](../../ridgeline/src/editor-state.js) `exportMission` to write indented UTF-8 JSON, switching to complete compact JSON when indentation would exceed 512 KiB. A user-selected file over 512 KiB needs confirmation before reading. Storage quota failures leave the working draft available for download.
+
+The shared editor and `world.js` accept any scenery count so both pages can open and play dense maps. `network.js` checks the guest's scenery capability before sending more than 640 items. Co-op retains its existing packet budgets. Studio-specific UI, generation and author annotations stay out of the game runtime.
 
 `Playtest` checks routes, passes the draft to the regular briefing and calls `GhostCommander.start()`. The game validates and extracts runtime fields again. `leave()` returns to Studio. Saved missions are also available through Commander’s normal menu on the same origin. Cross-origin transfers use JSON. No special loader, executable mission data or Ghost Engine component is involved.

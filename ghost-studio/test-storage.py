@@ -49,11 +49,18 @@ def exercise(browser):
 
     # Import must be atomic, including invalid encodings and duplicate names.
     for file, message in [(b'{"x":"\xff"}', 'UTF-8'), ('{}', 'version 1'),
-                          ('{"a":1,"a":2}', 'Duplicate'), (original.replace('"seed":443', '"seed":1e309'), 'precision'),
-                          (' '*(LIMIT+1), '512 KiB')]:
+                          ('{"a":1,"a":2}', 'Duplicate'), (original.replace('"seed":443', '"seed":1e309'), 'precision')]:
         upload(file)
         tab.wait_for_function("m=>document.querySelector('#notice.show')?.textContent.includes(m)",arg=message)
         assert read() == original
+    upload(' '*(LIMIT+1))
+    assert '512 KiB' in find('#ed-modal').text_content()
+    click('close')
+    assert read() == original
+    upload(' '*(LIMIT+1))
+    click('import-large')
+    tab.wait_for_function("document.querySelector('#notice.show')?.textContent.includes('valid JSON')")
+    assert read() == original
     raw['items'][0]['x'] = 1.23456
     upload(json.dumps(raw))
     find('[data-do=ed-open-copy]').wait_for()
@@ -75,8 +82,8 @@ def exercise(browser):
     assert find('#ed-wall-brush').input_value() == 'natural'
     assert json.loads(read()) == legacy
 
-    # A legal compact JSON file can exceed Commander's import limit with
-    # indentation. Keep all the data and ensure a reimportable download.
+    # Stay within the original reader's threshold when possible, then
+    # confirm a larger file and preserve every field across the boundary.
     raw.update(name='Big', metadata={'note':'é'*250000})
     raw['items'][0]['x'] = 1.23
     encode = lambda: json.dumps(raw, separators=(',', ':'), ensure_ascii=False).encode()
@@ -86,10 +93,13 @@ def exercise(browser):
     file = download('export')
     assert len(file)==LIMIT and json.loads(file)==raw
     find('#ed-name').fill('Big changes')
-    click('export')
-    assert find('#ed-title').text_content() == 'Mission too large'
-    assert json.loads(download('backup-map')) == dict(raw,name='Big changes')
-    click('close')
+    larger = download('export')
+    assert len(larger)>LIMIT and json.loads(larger) == dict(raw,name='Big changes')
+    click('new')
+    upload(larger)
+    click('import-large')
+    tab.wait_for_function("document.querySelector('#ed-name').value==='Big changes'")
+    assert download('export') == larger
 
     # Manual grades count towards co-op transfer. An author's notes only
     # count towards the file size. Keep both through save, undo and export.

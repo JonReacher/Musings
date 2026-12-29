@@ -4,7 +4,9 @@ import json
 import os
 from playwright.sync_api import sync_playwright
 
-game = Path(__file__).resolve().parents[1] / 'index.html'
+# Serve the embedded page as text, as in diagnostic-scene-browser.py. A
+# path makes Playwright base64-encode the whole bundle again on each reload.
+game = (Path(__file__).resolve().parents[1] / 'index.html').read_text(encoding='utf-8')
 url = 'https://ridgeline.test/'
 options = '{"backend":"gpu","adaptive":false,"quality":"high","mute":true}'
 with sync_playwright() as p:
@@ -12,11 +14,14 @@ with sync_playwright() as p:
                                 args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
     tab = browser.new_page(viewport={'width':1366, 'height':720}, accept_downloads=True)
     tab.set_default_timeout(10000)
+    # Keep Playwright's standard navigation budget for the 13 MiB offline
+    # page. The shorter control waits and the game's own watchdog still apply.
+    tab.set_default_navigation_timeout(30000)
     errors = []
     requests = []
     tab.on('pageerror', lambda e: errors.append(str(e)))
     tab.on('request', lambda r: requests.append(r.url) if r.url.startswith('http') else None)
-    tab.route(url+'**', lambda r: r.fulfill(path=game,content_type='text/html; charset=utf-8'))
+    tab.route(url+'**', lambda r: r.fulfill(body=game,content_type='text/html; charset=utf-8'))
     tab.add_init_script(r"""
       window.contexts=0
       window.mode='denied'

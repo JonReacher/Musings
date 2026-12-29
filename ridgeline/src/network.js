@@ -1,7 +1,7 @@
 import {advanceSight,recoil} from './handling.js'
 import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
-import {Scenario,checkMission,clamp,diff,lerp,PI} from './world.js'
+import {Scenario,checkMission,clamp,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint,BURST_ROUNDS,BURST_RECOVERY} from './sim.js'
 import {actions,canStage,MAX_STOPS} from './orders.js'
 import {applyCommand,commandTypes} from './commands.js'
@@ -700,7 +700,7 @@ export class Online {
         this.partner=channel
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
-        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION})
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1})
       }
     }
     channel.on('data',raw=>{
@@ -756,6 +756,7 @@ export class Online {
       if(p.v!==VERSION||typeof p.ticket!=='string'||!/^\d{4}$/.test(p.ticket)){this.decline(channel,'version');return}
       clearTimeout(this.timeout)
       channel.landform=p.landform===TERRAIN_REVISION
+      channel.population=p.population===1
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)
@@ -907,6 +908,11 @@ export class Online {
     const landform=this.map.version===2
     if(landform&&!this.partner.landform){
       notice('Your partner needs the terrain update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
+    if(!village&&this.map.items.length>LEGACY_ITEMS&&!this.partner.population){
+      notice('Your partner needs the scenery update for this many objects.')
       this.decline(this.partner,'version')
       return
     }

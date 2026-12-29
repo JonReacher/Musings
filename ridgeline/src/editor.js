@@ -1,10 +1,10 @@
 import {$,$$,btn,download,esc,head,ico,iconBtn,key,read,toast,write} from './ui.js'
-import {actors,clamp,dist,emptyMap,fieldTypes,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,types} from './world.js'
+import {actors,clamp,dist,emptyMap,fieldTypes,item,MAX_GUARDS,pos,round,singles,size,types} from './world.js'
 import {canopyRadius,Chart,FOE,GOLD} from './cartography.js'
 import {EXFIL} from './sim.js'
 import {isFoundation} from './foundations.js'
 import {meshGround,placement,footprintRange,hasSkirt} from './grounding.js'
-import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,exportMission,fileLimit,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from './editor-state.js'
+import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,exportMission,fileWarning,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from './editor-state.js'
 
 const categories=[
   ['Mission',singles],
@@ -295,7 +295,7 @@ export class Editor{
     this.breakpoint=this.status.point||null
     fieldName('name').value=this.map.name
     button('redo').disabled=!this.state.future.length
-    fieldName('count').textContent=`${this.map.items.length} / ${MAX_ITEMS} objects`
+    fieldName('count').textContent=`${this.map.items.length} objects`
     fieldName('enemies').textContent=`${this.map.items.filter(o=>actors.includes(o.k)).length} / ${MAX_GUARDS}`
     const {ok,message,point}=this.status
     const check=fieldName('check')
@@ -457,7 +457,7 @@ export class Editor{
     const raw=this.cursor,k=this.tool
     const p=raw&&k!=='select'&&k!=='erase'?this.snapPoint(raw):raw
     const dragging=this.drag?.type==='move'&&this.drag.moved
-    const preview=p&&!features[k]&&k!=='select'&&k!=='erase'?item(k,p.x,p.z,this.rotation,this.scale):null
+    const preview=p&&!features[k]&&!this.assetBrush&&k!=='select'&&k!=='erase'?item(k,p.x,p.z,this.rotation,this.scale):null
     const ghost=preview||dragging&&o?.k&&!sel.end&&o
     const cursor=dragging?this.drag.to:p&&(preview||features[k]||this.app.pad)?p:null
     this.groundInfo(dragging?{...o,...cursor}:preview||o)
@@ -609,7 +609,7 @@ export class Editor{
       return
     }
     const r=this.canvas.getBoundingClientRect()
-    if(d?.type==='brush'&&e.getCoalescedEvents){
+    if((d?.type==='brush'||d?.stroke)&&e.getCoalescedEvents){
       for(const sample of e.getCoalescedEvents())this.follow(this.chart.fromEvent(sample,r))
     }
     this.follow(this.chart.fromEvent(e,r))
@@ -625,7 +625,7 @@ export class Editor{
     if(d?.type==='brush'){
       if(d.cells){d.stroke(this.snapPoint(p));return}
       const q=this.snapPoint(p),spacing=(this.tool==='fir'?3.5:2.4)*this.scale
-      if(d.points.length+this.map.items.length<MAX_ITEMS&&d.points.every(o=>dist(o,q)>=spacing))d.points.push(q)
+      if(d.points.every(o=>dist(o,q)>=spacing))d.points.push(q)
     }
   }
   up(e){
@@ -689,20 +689,27 @@ export class Editor{
     this.rename()
     if(!this.ready())return
     const name=this.map.name.replace(/[^\w.-]+/g,'-').replace(/^[.-]+|[.-]+$/g,'').toLowerCase()||'mission'
-    try{download('ghost-commander-'+name+'.json',exportMission(this.map))}
-    catch(e){
-      this.dialog('Mission too large',`<p>${esc(e.message)}</p><p>Keep a complete backup for editing outside the editor. It will need to be smaller to import.</p>
-        ${btn('Download backup','ed-backup-map','download','slim wide')}`)
-    }
+    const text=exportMission(this.map)
+    download('ghost-commander-'+name+'.json',text)
+    if(new Blob([text]).size>fileWarning)toast('Large JSON exported. Use an updated editor to open it.',5000)
   }
-  async import(input){
+  import(input){
     const file=input.files?.[0]
     if(!file)return
     input.value=''
+    if(file.size<=fileWarning)return this.readFile(file,input)
+    // Only a local file chosen by the author can take this path. Ask
+    // before reading any bytes. Co-op still has its own bounded manifest.
+    this.pendingFile={file,input}
+    this.dialog('Open large mission?',`
+      <p>This file is ${Math.ceil(file.size/1024)} KiB. Files over 512 KiB may take time to load or exceed browser memory and storage. Keep the original file.</p>
+      <div class="row wrap">${btn('Cancel','ed-close')+btn('Open file','ed-import-large','upload','primary')}</div>`)
+  }
+  async readFile(file,input){
+    const before=this.map
     try{
-      if(file.size>fileLimit)throw Error('This file is too large for a Ghost Commander map.')
       const map=importMap(await file.text())
-      if(!input.isConnected)return
+      if(!input.isConnected||this.map!==before)return
       this.replace(map)
       toast(this.status.ok?'Imported. Save to add this map to your missions.':this.status.message)
     }catch(err){toast(err.message)}
@@ -721,6 +728,7 @@ export class Editor{
     if(this.app.pad)modal.querySelector('button').classList.add('nav')
   }
   close(){
+    this.pendingFile=null
     const modal=fieldName('modal')
     this.modal=false;modal.hidden=true;modal.innerHTML=''
     for(const el of $('#screen').children)el.inert=false
@@ -811,8 +819,14 @@ export class Editor{
         this.close();this.openList();this.snapshot();break
       }
       case 'ed-import':fieldName('file').click();break
+      case 'ed-import-large':{
+        if(!this.pendingFile)return
+        const {file,input}=this.pendingFile
+        this.close()
+        this.readFile(file,input,true)
+        break
+      }
       case 'ed-export':this.export();break
-      case 'ed-backup-map':download('mission-backup.json',editorJSON(this.map,2));break
       case 'ed-save':this.rename();this.save();break
       case 'ed-overwrite':this.close();this.save('replace');break
       case 'ed-save-copy':this.close();this.save('copy');break

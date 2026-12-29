@@ -1,4 +1,4 @@
-// Replay both samples using only normal movement, team orders and interaction.
+// Replay the samples using only normal movement, team orders and interaction.
 // A passable route alone does not establish that the prisoner can follow it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -16,6 +16,11 @@ playtest('rimrock-pass',[
   [[-6,46],[-5,37],...pass],
   [[-2,43],[-3,35],...pass]
 ],[[4,-28],[3,-46],[3,-61],[4,-76],[4,-95],[-1,-105]])
+
+playtest('pine-hollow',[
+  [[0,32],[0,-4]],
+  [[-7,40],[0,32],[0,-4]]
+],[[0,-13],[0,-56]])
 
 function playtest(file,approaches,escape){
   const map=checkMission(JSON.parse(readFileSync(new URL('./examples/'+file+'.json',import.meta.url),'utf8')))
