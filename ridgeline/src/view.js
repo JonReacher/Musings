@@ -19,6 +19,7 @@ import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
 import {sightFov} from './optic.js'
 import {FieldEffects} from './field-effects.js'
+import {NORMAL,NIGHT,THERMAL,nightGain} from './vision.js'
 
 const screenVec=new T.Vector3()
 // Frame sizes refer to a 16:9 canvas. The HUD is always a separate full-DPI canvas.
@@ -75,6 +76,7 @@ export class View {
       sim.world.prepareSurfaces()
     }
     this.sim=sim;this.side=side;this.settings=settings
+    this.vision=NORMAL
     this.recoil=0;this.power=weaponFor(sim.players[side]).power;this.drawn=sim.players[side].drawn
     this.scoped=false;this.observer=-1;this.opticKey=null
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
@@ -215,7 +217,7 @@ export class View {
       this.renderer.background=undefined
     }
     this.quality=k;this.scale=scale;this.w=w;this.h=h
-    if(!this.renderer.software&&this.env)configureMaterials(this.env,k)
+    if(!this.renderer.software&&this.env)configureMaterials(this.env,k,this.vision===THERMAL)
     try{
       const enhanced=k==='enhanced'
       if(this.resolve&&(k==='low'||this.resolve.enhanced!==enhanced)){
@@ -360,14 +362,24 @@ export class View {
       }
     }
     if(this.renderer.software){
-      this.renderer.clear()
+      this.renderer.clear(this.vision)
       const job=this.renderer.renderScene(this,parallel&&this.quality==='native'&&navigator.hardwareConcurrency>=4)
       if(job)return job.then(()=>{if(this.sim===sim)this.drawMs=performance.now()-started})
     }
     this.drawMs=performance.now()-started
   }
   drawWebGL(alive){
-    const cam=this.camera
+    const cam=this.camera,uniforms=this.env.uniforms,thermal=this.vision===THERMAL
+    if(uniforms.thermal.value!==thermal){
+      uniforms.thermal.value=thermal
+      configureMaterials(this.env,this.quality,thermal)
+    }
+    // Low normally draws directly to the canvas. Only allocate a full
+    // screen target for it while one of the sensors is in use.
+    if(this.quality==='low'){
+      if(this.vision)this.resolve??=createResolve()
+      else if(this.resolve){this.resolve.dispose();this.resolve=null}
+    }
     this.renderer.info.reset()
     drawActorShadows(this)
     this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height,cam,alive?this.handcam:null,this.env)
@@ -390,7 +402,7 @@ export class View {
         gl.depthRange(0,1)
       }
     }else this.renderer.render(this.scene,cam)
-    this.resolve?.draw(this.renderer)
+    this.resolve?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(uniforms):1)
     // ANGLE can fail when it first compiles a vertex-input variant at
     // draw time, even after a successful link. Only check new programs.
     const count=this.renderer.info.programs.length

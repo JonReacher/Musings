@@ -129,10 +129,13 @@ export function composite(source:i32,count:i32,first:i32):void{
 // Smooth high-contrast steps after all opaque and transparent fragments.
 // Two rows of original pixels fit in the sky scratch space (width < 6900).
 // The still cache, inverse depth and full-resolution HUD stay untouched.
-export function resolve():void{
+export function resolve(thermal:bool):void{
   resetTiles()
   if(width<3||height<3)return
   const stride=width*4
+  // A warm silhouette can have exactly the same visible luminance as
+  // its backdrop. Also resolve its edge when heat changes by 16 levels.
+  const channels=thermal?0xf000ff00:0xff00
   let up=SCRATCH,mid=up+stride
   memory.copy(up,RGB,stride)
   for(let y=1;y<height-1;y++){
@@ -148,7 +151,7 @@ export function resolve():void{
         // Green dominates perceived brightness. Testing just that byte
         // gives all four lanes an edge decision without unpacking RGB.
         const delta=i8x16.sub(i8x16.max_u(c,mean),i8x16.min_u(c,mean))
-        const edge=i32x4.gt_u(v128.and(delta,int4(0xff00)),int4(5<<8))
+        const edge=i32x4.gt_u(v128.and(delta,int4(channels)),int4(5<<8))
         v128.store(row+x,v128.bitselect(i8x16.avgr_u(mean,c),c,edge))
       }
     }
@@ -157,11 +160,83 @@ export function resolve():void{
       const h=average(load<u32>(mid+x-4),load<u32>(mid+x+4))
       const v=average(load<u32>(up+x),load<u32>(row+stride+x))
       const mean=average(h,v)
-      if(abs(i32(c&0xff00)-i32(mean&0xff00))>(5<<8))store<u32>(row+x,average(mean,c))
+      if(abs(i32(c&0xff00)-i32(mean&0xff00))>(5<<8)||thermal&&abs(i32(c>>24)-i32(mean>>24))>=16)
+        store<u32>(row+x,average(mean,c))
     }
     const saved=up;up=mid;mid=saved
   }
 }
+// Four pixels at a time. The two lookup tables, aperture and sparse
+// highlights are generated once per frame by the same code as the JS
+// fallback. Pack the tables into the scratch area after the last draw.
+@inline function grain4(i:i32,seed:i32):v128{
+  const index=i32x4.add(int4(i),i32x4(0,1,2,3))
+  const a=i32x4.mul(v128.xor(index,int4(seed)),int4(0x9e3779b9))
+  const n=i32x4.mul(v128.xor(a,i32x4.shr_u(a,16)),int4(0x85ebca6b))
+  return i32x4.sub(i32x4.add(i32x4.shr_u(n,24),v128.and(n,int4(255))),int4(255))
+}
+@inline function read4(table:i32,index:v128):v128{
+  return sample4(i32x4.add(int4(table),i32x4.shl(index,2)))
+}
+@inline function expose(i:i32,mask:i32,seed:i32,hot:bool,sky:bool,glow:v128):v128{
+  const p=v128.load(RGB+(i<<2)),noise=grain4(i,seed)
+  const red=v128.and(p,int4(255)),green=v128.and(i32x4.shr_u(p,8),int4(255))
+  const blue=v128.and(i32x4.shr_u(p,16),int4(255))
+  const light=i32x4.add(i32x4.shl(green,2),i32x4.add(i32x4.mul(red,int4(3)),blue))
+  let level:v128
+  if(hot){
+    const warm=i32x4.sub(red,blue)
+    const fire=i32x4.mul(i32x4.max_s(int4(0),i32x4.sub(warm,int4(98))),i32x4.max_s(int4(0),i32x4.sub(red,int4(212))))
+    const ambient=i32x4.add(int4(14),i32x4.add(i32x4.shr_u(light,4),i32x4.shr_s(warm,3)))
+    level=i32x4.add(ambient,i32x4.shr_u(fire,5))
+    if(sky)level=v128.bitselect(i32x4.sub(int4(57),i32x4.shr_u(light,5)),level,i32x4.eq(v128.load(DEPTH+(i<<2)),int4(0)))
+    const heat=i32x4.sub(int4(255),i32x4.shr_u(p,24))
+    level=i32x4.add(level,i32x4.add(heat,i32x4.shr_s(noise,7)))
+  }else{
+    const signal=read4(mask-1024,i32x4.shr_u(light,3))
+    const grain=i32x4.shr_s(i32x4.mul(noise,i32x4.sub(int4(480),signal)),13)
+    level=i32x4.add(signal,i32x4.add(glow,grain))
+  }
+  const m=v128.load32_zero(mask+i)
+  const aperture=i8x16.shuffle(m,m,0,4,4,4,1,4,4,4,2,4,4,4,3,4,4,4)
+  const out=i32x4.shr_u(i32x4.add(i32x4.mul(bounded4(level,255),aperture),int4(128)),8)
+  return hot?v128.or(int4(0xff000000),i32x4.mul(out,int4(0x010101))):read4(mask-2048,out)
+}
+@inline function put4(i:i32,rgba:v128,remaining:i32):void{
+  const p=RGB+(i<<2)
+  if(remaining>=4)v128.store(p,rgba)
+  else{
+    v128.store32_lane(p,rgba,0)
+    if(remaining>1)v128.store32_lane(p+4,rgba,1)
+    if(remaining>2)v128.store32_lane(p+8,rgba,2)
+  }
+}
+export function whiteHot(mask:i32,seed:i32,sky:bool):void{
+  if(!ASC_FEATURE_SIMD)return
+  const end=width*height
+  for(let i=0;i<end;i+=4)put4(i,expose(i,mask,seed,true,sky,int4(0)),end-i)
+}
+export function intensify(mask:i32,seed:i32,shift:i32,cols:i32):void{
+  if(!ASC_FEATURE_SIMD)return
+  const step=1<<shift,grid=mask+width*height
+  for(let y=0;y<height;y++){
+    const row=grid+(y>>shift)*cols,t=y&(step-1)
+    let right=i32(load<u8>(row))*(step-t)+i32(load<u8>(row+cols))*t
+    let j=row+1
+    for(let x=0;x<width;x+=step,j++){
+      const left=right
+      right=i32(load<u8>(j))*(step-t)+i32(load<u8>(j+cols))*t
+      const delta=right-left
+      let glow=i32x4.add(int4(left<<shift),i32x4.mul(i32x4(0,1,2,3),int4(delta)))
+      const end=min(width-x,step),start=y*width+x
+      for(let k=0;k<end;k+=4){
+        put4(start+k,expose(start+k,mask,seed,false,false,i32x4.shr_u(glow,2*shift)),end-k)
+        glow=i32x4.add(glow,int4(delta<<2))
+      }
+    }
+  }
+}
+
 @inline function mix(a:u32,b:u32,t:u32):u32{
   // Distribute the 256 term so each packed channel pair needs one multiply.
   const rb=a&0xff00ff,g=a&0xff00
@@ -211,7 +286,7 @@ export function handFinish(f:f32,early:bool):void{
       let col=mix(m,0xff0a0906,u32(shadow))
       const lift=min<f32>(.96,rim)*(18+38*wear)+wear*9
       col=mix(col,0xffe9e1d9,u32(lift))
-      store<u32>(RGB+i,col)
+      store<u32>(RGB+i,(col&0xffffff)|(m&0xff000000))
     }
   }
 }
@@ -640,7 +715,7 @@ function roadSample(k:u32,x:i32,z:i32):u32{
 
 @inline function dressed(layer:i32,ca:u32,cb:u32,cc:u32,
     ax:f32,ay:f32,az:f32,au:f32,av:f32,bx:f32,by:f32,bz:f32,bu:f32,bv:f32,
-    cx:f32,cy:f32,cz:f32,cu:f32,cv:f32,area:f32,fog:u32):void{
+    cx:f32,cy:f32,cz:f32,cu:f32,cv:f32,area:f32,fog:u32,heat:u32=0):void{
   const iy=rounded(ay),jy=rounded(by),ky=rounded(cy)
   const y0=max(firstRow,min(iy,min(jy,ky))),y1=min(endRow,max(iy,max(jy,ky)))
   if(y0>=y1)return
@@ -702,7 +777,7 @@ function roadSample(k:u32,x:i32,z:i32):u32{
         let color=illuminate4(tex,column0(b0,b1,b2,b3),column1(b0,b1,b2,b3),column2(b0,b1,b2,b3))
         if(fog)color=mix4(color,int4(haze),int4(fog))
         v128.store(DEPTH+i,v128.bitselect(zz,previous,pass))
-        v128.store(RGB+i,v128.bitselect(color,v128.load(RGB+i),pass))
+        v128.store(RGB+i,v128.bitselect(v128.xor(color,int4(heat)),v128.load(RGB+i),pass))
       }
       z=f32x4.extract_lane(coord,0);u=f32x4.extract_lane(coord,1);v=f32x4.extract_lane(coord,2)
       r=f32x4.extract_lane(light,0);g=f32x4.extract_lane(light,1);blue=f32x4.extract_lane(light,2)
@@ -716,7 +791,7 @@ function roadSample(k:u32,x:i32,z:i32):u32{
       }
       const color=illuminate(swatch,r,g,blue)
       store<f32>(DEPTH+i,z)
-      store<u32>(RGB+i,fog?mix(color,haze,fog):color)
+      store<u32>(RGB+i,(fog?mix(color,haze,fog):color)^heat)
     }
   }
 }
@@ -744,7 +819,8 @@ class Overlay{}
   const rim=max<f32>(0.,x*x+y*y-.38)
   const band=max<f32>(0.,1.-Mathf.abs(y-.26*x-.48)*2.7)
   const sky=mix(0xff281b0c,0xffa89556,u32(v*255.))
-  return mix(base,sky,11+u32(min<f32>(68.,rim*62.+band*27.)))
+  // The coated sight transmits the scene's thermal signal as well as RGB.
+  return (mix(base,sky,11+u32(min<f32>(68.,rim*62.+band*27.)))&0xffffff)|(base&0xff000000)
 }
 export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32):void{
   if(mode==1)return raster<Ground>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
@@ -766,7 +842,7 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
   if(mode>=16){
     // Only near-plane clipped triangles enter here from the JS wrapper.
     const tint=(color&0xfefefe)>>1
-    dressed(mode-17,tint,tint,tint,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv,area,0)
+    dressed(mode-17,tint,tint,tint,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv,area,0,(~color)&0xff000000)
     return
   }
   const inv:f32=1./area
@@ -1079,7 +1155,13 @@ function tileDepth(x:i32,y:i32):i32{
   return true
 }
 
-export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,near:f32,f:f32,grain:i32,lighting:i32):i32{
+// The high byte is inverse heat until the final opaque resolve. Garment
+// and engine panel boundaries split vertices, so one value covers a face.
+@inline function heatAt(source:i32,vertex:i32,fog:i32):u32{
+  return source?((u32(load<u8>(source+vertex))*(256-(fog>>1)))>>8)<<24:0
+}
+
+export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,near:f32,f:f32,grain:i32,lighting:i32,bodyHeat:i32):i32{
   focal=f
   const uv:i32=start+n*12,indices:i32=uv+((mode==2||mode==3||mode==15)?n*8:0)
   const colors:i32=indices+length*4,clip:i32=scratch+n*24
@@ -1203,13 +1285,14 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
         dressed(i32(load<f32>(va+8)),load<u32>(lights+vid*4),load<u32>(lights+ib*4),load<u32>(lights+ic*4),
           x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
           x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+4)*z2,
-          x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+4)*z3,area,fog)
+          x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+4)*z3,area,fog,heatAt(bodyHeat,vid,fog))
         continue
       }
       shade=kind?surfaceColor(kind,colors+12*vid,colors+12*(n+vid)):load<u32>(colors+(j/3)*4)
       if(kind!=2){
         const d:f32=3./(z1+z2+z3)
-        shade=mix(shade,haze,min<u32>(158,u32(max<f32>(0,(d-2.)*.87))))
+        const fog=min<u32>(158,u32(max<f32>(0,(d-2.)*.87)))
+        shade=mix(shade,haze,fog)^heatAt(bodyHeat,vid,fog)
         if(grain&&ready&&(d<30.||(area< -16.&&max<f32>(z1,max<f32>(z2,z3))>.024))){
           const va=grain+12*vid
           const layer=<i32>load<f32>(va+8)

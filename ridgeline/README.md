@@ -116,6 +116,8 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 
 **After contact.** Once the squad has a couple of quiet seconds, Riflemen use field dressings for wounds of 15 HP or more and Support brings ammunition to soldiers running low. Each pair staggers routine reloads. These actions use the soldiers’ own supplies. [Squad setup](SQUAD_SETUP.md#equipment-and-orders) covers treatment range and charges.
 
+**Vision.** Press **O** or release **LT** and hold **D-pad down** for half a second. Each press cycles from normal sight to green night vision, white-hot thermal and back to normal. Night vision brings out detail in shade. Thermal shows exposed people through gaps in cover. Friends, guards and the captive all give off heat. Switching vision never marks a target or changes your teammate’s view. The mode stays on when you switch soldiers and resets on deployment.
+
 **Marking guards.** Only a player's actions put enemy markers on the HUD and map. Use **F / RB** to mark a guard for both squads for 14 seconds, binoculars to tag for 25 seconds, or a manually operated Recon scope to scan for 18 seconds. A direct Focus order marks the target for 10 seconds. Numbered sync IDs belong to the leader who assigned them. Fire, injuries and threats to the captive never reveal a guard's position.
 
 **Stealth.** Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall or fence with room to land.
@@ -132,6 +134,7 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 | Swap primary and sidearm | Y | Hold LT and tap Y |
 | Adjust zero / windage in ADS | ↑ ↓ / ← → | LT + D-pad ↑ ↓ / ← → |
 | Switch variable optic power | N or scroll while aiming | Hold LT and tap View |
+| Night vision / thermal / normal | O | Release LT and hold D-pad down for half a second |
 | Brace a fitted bipod | Crouch and stop moving | Crouch and stop moving |
 | Crouch and sprint | C and Shift | B and click LS while moving forward without aiming |
 | ID a guard or remove their number | Hold right click and press Z | Hold LT and click LS on target |
@@ -152,7 +155,7 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 | Orders | Q | LB |
 | Pair 1 or Pair 2 | 2 or 3 | D-pad left or right |
 | All four | 1 | Repeat the selected direction |
-| Hold or follow | H | D-pad down |
+| Hold or follow | H | Release LT and tap D-pad down |
 | Change fire rule | T | Release LT and tap D-pad up in the field |
 | Mark | F | RB |
 | Map | Tab | View |

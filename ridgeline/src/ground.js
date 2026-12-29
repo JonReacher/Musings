@@ -311,7 +311,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         // Terrain already carries baked contact occlusion in the ground mask.
         // Tag it in the resolve target so nearby foliage cannot outline a
         // transparent tuft on the ground and the depth kernel can skip it.
-        gl_FragColor=vec4(aerial(finish(light),d,v),.5);
+        gl_FragColor=vec4(aerial(finish(light),d,v),thermal?1.:.5);
         #else
         gl_FragColor=vec4(aerial(finish(light),d,v),1.);
         #endif

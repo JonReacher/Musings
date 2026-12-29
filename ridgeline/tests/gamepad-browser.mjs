@@ -158,6 +158,14 @@ async function squadChecks(js){
   assert.deepEqual(await js(`poll([12]);poll([6]);poll()
     for(const n of [12,13,14,15]){poll([6,n]);poll([n]);poll()}
     [g.group,orders(),team[0].roe,team[0].mode,i.zoom]`),[0,0,'free','follow',0])
+  // Down is still Hold/Follow on a tap. A long press changes the camera
+  // once, consumes the release and is cancelled by raising the weapon.
+  assert.deepEqual(await js('hold490(13);[g.view.vision,orders()]'),[0,0])
+  assert.deepEqual(await js('poll([13],undefined,.01);poll([13],undefined,.6);poll();[g.view.vision,orders()]'),[1,0])
+  assert.deepEqual(await js('hold490(13);poll([13,6]);poll([13]);poll();[g.view.vision,orders()]'),[1,0])
+  for(const mode of [2,0]){
+    assert.deepEqual(await js('hold490(13);poll([13]);poll();[g.view.vision,orders(),team[0].mode]'),[mode,0,'follow'])
+  }
   assert.deepEqual(await js('[push(14),g.group,push(15),g.group,push(15),g.group].filter(Number.isInteger)'),[1,2,0])
   assert.deepEqual(await js(`poll([12,14]);poll([12]);poll();[g.group,team[0].roe,orders()]`),[1,'free',0])
   await js('g.settings.cyclePairs=true;push(15)')
@@ -226,7 +234,8 @@ async function squadChecks(js){
   assert.equal(await js('team[1].mode'),'hold')
   await js(`push(1);g.layout.main[0]='move'
     poll([3]);poll([3,8]);poll([3]);poll([3,1]);poll()
-    poll([12]);poll([12,4]);poll([12,1]);poll()`)
+    poll([12]);poll([12,4]);poll([12,1]);poll()
+    poll([13]);poll([13,4]);poll([13,1]);poll()`)
   assert.deepEqual(await js('[g.screen,r.active,g.sim.players[0]===commander,team[1].roe,i.zoom,orders()]'),
     ['game',false,true,'hold',0,6],'Opening the map or wheel must cancel pending field taps')
   await js('hold490(3)')

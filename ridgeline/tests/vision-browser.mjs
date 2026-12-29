@@ -1,0 +1,120 @@
+// Sample the game canvas before the independent HUD. Keep the poses and
+// light fixed so even a single stale, heat-tagged frame can be detected.
+import assert from 'node:assert/strict'
+import {fileURLToPath} from 'node:url'
+import {chromium} from 'playwright'
+import {defaultMap,item} from '../src/world.js'
+import {practiceMap} from '../src/practice.js'
+import {NORMAL,NIGHT,THERMAL} from '../src/vision.js'
+
+const map=practiceMap(defaultMap())
+map.items.push(item('shed',0,18)) // Occlude just the two middle guards.
+const fixture=fileURLToPath(new URL('./fixture.html',import.meta.url))
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',
+  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+try{
+  for(const path of ['cpu','js','gpu']){
+    const page=await browser.newPage({viewport:{width:800,height:450}})
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    await page.addInitScript(path=>{
+      window.requestAnimationFrame=()=>0
+      Object.defineProperty(navigator,'hardwareConcurrency',{value:8})
+      if(path==='js')window.WebAssembly=undefined
+    },path)
+    await page.route('https://game.test/',r=>r.fulfill({path:fixture,contentType:'text/html'}))
+    await page.goto('https://game.test/')
+    const js=code=>page.evaluate(code),key=button=>page.keyboard.press(button)
+    await page.evaluate(({path,map})=>{
+      window.g=testGame;g.input.unlocked=true
+      const quality={cpu:'native',js:'low',gpu:'enhanced'}[path]
+      Object.assign(g.settings,{backend:path==='gpu'?'gpu':'cpu',quality,mute:true,adaptive:false,motion:false})
+      g.start(map)
+      window.v=g.view
+      g.input.yaw=0;g.input.pitch=-.1
+      window.draw=()=>v.render(0,g.input.sample(0))
+      window.sample=(redraw=true)=>{
+        if(redraw)draw()
+        const {width:w,height:h}=v.canvas,r=v.renderer
+        let pixels=r.rgb
+        if(!r.software){
+          const gl=r.getContext()
+          pixels=new Uint32Array(w*h)
+          gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels.buffer))
+        }
+        let green=0,grey=0,opaque=0,hash=0
+        for(let i=0;i<pixels.length;i+=11){
+          const c=pixels[i],red=c&255,g=c>>8&255,b=c>>16&255
+          if(g>red+10&&g>b+10)green++
+          if(red===g&&g===b)grey++
+          if(c>>>24===255)opaque++
+          hash=(Math.imul(hash,31)+c)|0
+        }
+        const hot=g.sim.guards.map(o=>{
+          const p=v.project(o.x,g.sim.world.height(o.x,o.z)+1,o.z)
+          const x=Math.round(p.x*w/v.w),y=Math.round(p.y*h/v.h)
+          let count=0
+          for(let j=y-10;j<=y+10;j++)for(let i=x-7;i<=x+7;i++)
+            if((pixels[(r.software?j:h-1-j)*w+i]&255)>168)count++
+          return count
+        })
+        const n=Math.ceil(w*h/11)
+        return {mode:v.vision,cpu:!!r.software,green:green/n,grey:grey/n,opaque:opaque/n,hot,hash}
+      }
+    },{path,map})
+    await page.waitForFunction('v.env.surface.userData.ready && v.env.cover.pines.material.uniforms.map.value.image?.width && v.env.sky.material.uniforms.skyMap.value.image?.width && v.env.uniforms.fieldAtlas.value.userData.ready',null,{polling:100})
+    assert.deepEqual(errors,[])
+    const plain=await js('draw();sample()')
+    assert.equal(plain.cpu,path!=='gpu')
+    assert.equal(plain.mode,NORMAL)
+    if(path!=='gpu')assert.equal(await js('!!v.renderer.fast'),path==='cpu')
+    await page.keyboard.down('o')
+    await page.keyboard.down('o')
+    await page.keyboard.up('o')
+    const night=await js('sample()')
+    assert.equal(night.mode,NIGHT)
+    assert(night.green>.88&&night.opaque===1,JSON.stringify(night))
+    await js('g.pause()');await key('o')
+    assert.deepEqual(await js('[g.screen,v.vision]'),['pause',NIGHT])
+    await js('g.resume()')
+    await key('Tab');await key('o');await key('Tab')
+    assert.deepEqual(await js('[g.screen,v.vision]'),['game',NIGHT])
+    await key('o')
+    const thermal=await js('sample()')
+    const check=frame=>{
+      assert.equal(frame.mode,THERMAL)
+      assert.equal(frame.grey,1)
+      assert.equal(frame.opaque,1)
+      assert.deepEqual(frame.hot.map(n=>n>10),[true,false,false,true],JSON.stringify(frame))
+    }
+    check(thermal)
+    assert.deepEqual(await js('[g.sim.sync[0].targets.length,g.sim.stats.commands]'),[0,0])
+    await key('o')
+    assert.deepEqual(await js('sample()'),plain)
+    await key('o');await key('o')
+    if(path==='gpu'){
+      check(await js("g.settings.quality='low';sample()"))
+      assert(!await js('v.renderer.software'))
+      await key('o')
+      assert(await js('draw();!v.resolve'),'Normal low quality should draw straight to the canvas')
+      await key('o');await key('o')
+      await js("v.canvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true}))")
+      const recovered=await js('sample()')
+      check(recovered)
+      assert(recovered.cpu)
+    }else if(path==='cpu'){
+      await js('window.turn=()=>v.render(0,g.input.sample(0),0,0,1,true);turn()')
+      await page.waitForFunction('v.renderer.background?.ready',null,{polling:100})
+      await js('g.input.yaw=.01;turn()')
+      assert(await js('v.renderer.parallelFrame'))
+      check(await js('sample(false)'))
+      check(await js('g.input.yaw=0;sample()'))
+    }
+    await js('g.restart()')
+    assert.equal(await js('g.view.vision'),NORMAL)
+    assert.deepEqual(errors,[])
+    console.log('Vision',path,'passed. Visible heat samples',thermal.hot)
+    await page.close()
+  }
+}finally{await browser.close()}

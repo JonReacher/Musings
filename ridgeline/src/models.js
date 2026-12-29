@@ -321,10 +321,22 @@ function fit(hand,anchor,centre){
   hand.position.fromArray(anchor)
   if(centre)hand.position.sub(offset.copy(centre).applyQuaternion(hand.quaternion))
 }
+// The sleeve and glove retain some body heat. Leave the watch, hardware
+// and anything held in the hand at the temperature of the environment.
+function handMesh(parts,mat){
+  const mesh=parts.mesh(mat),fabric=mesh.geometry.attributes.grain
+  const heat=new Uint8Array(fabric.count)
+  for(let i=0;i<heat.length;i++){
+    const layer=fabric.getZ(i)
+    heat[i]=layer===5?97:layer===0||layer===1?116:0
+  }
+  mesh.geometry.setAttribute('bodyHeat',new T.BufferAttribute(heat,1,true))
+  return mesh
+}
 function combatKnife(mat,side){
   const knife=itemModel('knife',mat),b=new Hardware()
   grip(b,side,true)
-  const hand=b.mesh(mat)
+  const hand=handMesh(b,mat)
   fit(hand,knife.userData.grips.GripRight)
   knife.add(hand)
   return knife
@@ -336,7 +348,7 @@ function combatKnife(mat,side){
 export function weapon(mat,side=0,id='carbine'){
   const group=new T.Group(),rifle=new T.Group(),gear=new T.Group(),support=new Hardware(),right=new Hardware()
   glove(support,side);grip(right,side)
-  const hand=support.mesh(mat),trigger=right.mesh(mat)
+  const hand=handMesh(support,mat),trigger=handMesh(right,mat)
   const round=glass(),rearLens=round.clone(),panel=glass(true),red=emitter()
   rearLens.scale.setScalar(26/35)
   const flare=muzzleFlash()
@@ -403,11 +415,11 @@ function equip(g,item){
     // renderers expect positive winding, including the reflected glove.
     const right=new Hardware()
     glove(right,state.side,false)
-    const geometry=right.geometry().scale(-1,1,1),idx=geometry.index.array
+    state.other=handMesh(right,state.hand.material)
+    const geometry=state.other.geometry.scale(-1,1,1),idx=geometry.index.array
     for(let i=0;i<idx.length;i+=3){
       const previous=idx[i];idx[i]=idx[i+1];idx[i+1]=previous
     }
-    state.other=new T.Mesh(geometry,state.hand.material)
     state.rifle.add(state.other)
   }
   fit(state.hand,grips.GripLeft,foreEnd)

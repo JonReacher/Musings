@@ -122,6 +122,10 @@ def check(browser):
     flush(a, b)
     for page in (a, b):
         assert page.evaluate("testGame.net.streaming&&testGame.screen==='game'")
+    # Each camera keeps its own vision while movement and orders replicate.
+    a.keyboard.press("o")
+    b.keyboard.press("o")
+    b.keyboard.press("o")
     b.evaluate("""()=>{
       const a=testGame
       a.setGroup(1);a.order('hold');a.order('silent');a.input.keys.add('KeyW')
@@ -135,6 +139,10 @@ def check(browser):
         assert page.evaluate("testGame.sim.teams[1][1].mode==='follow'")
         assert page.evaluate("testGame.sim.players[1].z<testGame.sim.players[1].home.z-1")
     assert b.evaluate("testGame.hud.log.some(m=>m.text.includes('Hold fire'))")
+    assert [page.evaluate("testGame.view.vision") for page in (a, b)] == [1, 2]
+    a.keyboard.press("o")
+    a.keyboard.press("o")
+    b.keyboard.press("o")
     b.evaluate("""()=>{
       const g=testGame
       g.input.keys.clear()

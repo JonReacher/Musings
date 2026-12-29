@@ -29,7 +29,7 @@ function backgroundThread(){
     kernel.tint(haze)
     kernel.rows(0,rows)
     for(let i=0;i<commands.length;i+=6){
-      kernel.batch(commands[i],0,commands[i+1],commands[i+2],commands[i+3],arena,.09,sky[1],commands[i+4],commands[i+5])
+      kernel.batch(commands[i],0,commands[i+1],commands[i+2],commands[i+3],arena,.09,sky[1],commands[i+4],commands[i+5],0)
     }
     kernel.backdrop(...sky)
     const n=rows*w

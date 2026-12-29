@@ -40,10 +40,14 @@ Use **LB / RB** to move between **Primary**, **Sidearm**, **Gear** and **Enemy i
 | Change power on a variable sight | Hold LT and tap View |
 | Change fire rule | Release LT and tap D-pad up |
 | Raise binoculars | Release LT and hold D-pad up for half a second |
+| Night vision / white-hot thermal / normal | Release LT and hold D-pad down for half a second |
+| Hold position or regroup | Release LT and tap D-pad down |
 | Brace a fitted bipod | Crouch with B and stop moving |
 | Reload | Tap X |
 | Ready equipment | Hold X for 0.45 seconds |
 | Use or stow equipment | RT to use, B or X to stow |
+
+In the field, holding D-pad down changes only your view. At the Armory firing ranges, release LT and LB and tap D-pad down to cycle vision. With LT held, D-pad down still adjusts the zero on a scoped weapon.
 
 The weapon display shows both firearms and their separate ammunition. A swap interrupts a reload. A scope power change stays with that soldier during the mission. On the map, **X** adds a waypoint. On the open field wheel, **X** edits the layout.
 

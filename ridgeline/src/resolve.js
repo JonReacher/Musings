@@ -1,5 +1,46 @@
 import * as T from 'three'
 import {optics,rayVertex,lensFragment} from './optics.js'
+import {NORMAL,NIGHT,THERMAL,sensorSeed} from './vision.js'
+
+// Match the software sensor in the existing full-screen pass. The HUD is
+// drawn separately, after the final opaque image reaches the canvas.
+const sensor=`
+  uniform int vision;
+  uniform uint seed;
+  uniform float gain;
+  float aperture(){
+    vec2 corner=min(st,1.-st)/pixel*max(pixel.x,pixel.y);
+    float r=length(max(vec2(.25)-corner,vec2(0.)));
+    vec2 v=st*2.-1.;
+    return (1.-dot(vec2(.075,.055),v*v))*(1.-.28*smoothstep(.15,.29,r))*(1.-.98*smoothstep(.263,.283,r));
+  }
+  float grain(){
+    uint i=uint(gl_FragCoord.y)*uint(1./pixel.x+.5)+uint(gl_FragCoord.x);
+    uint a=(i^seed)*0x9e3779b9u;
+    uint n=(a^(a>>16u))*0x85ebca6bu;
+    return float((n>>24u)+(n&255u))-255.;
+  }
+  float luminanceOf(vec3 c){return dot(c,vec3(.375,.5,.125));}
+  float temperature(vec4 p){
+    float fire=max(0.,p.r-p.b-.384)*max(0.,p.r-.831)*7.97;
+    float ambient=.055+.5*luminanceOf(p.rgb)+.125*(p.r-p.b);
+    return clamp(ambient+(1.-p.a)+fire,0.,1.);
+  }
+  float bright(vec2 d){
+    return max(0.,dot(sampleAt(d),vec3(.5,.375,.125))-.58);
+  }
+  vec3 intensify(vec3 c){
+    float x=luminanceOf(c)*gain;
+    float level=6.+438.*x/(1.+.95*x);
+    vec2 d=vec2(.0063/pixel.y,0.);
+    float sum=bright(d)+bright(-d)+bright(d.yx)+bright(-d.yx);
+    d=vec2(.0045/pixel.y);
+    sum+=bright(d)+bright(-d)+bright(vec2(d.x,-d.y))+bright(vec2(-d.x,d.y));
+    float glow=sum*15.9375;
+    float green=aperture()*clamp(level+glow+grain()*(480.-level)/8192.,0.,255.)/255.;
+    float top=green*green*green*green;
+    return vec3((3.+36.*green+149.*top)/255.,green,(2.+45.*green+109.*top)/255.);
+  }`
 
 // At contrast edges only, estimate coverage from the length of the
 // stair step on each side. No previous frame or depth reads.
@@ -59,7 +100,8 @@ export function createResolve(enhanced=false){
   geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
   const material=new T.ShaderMaterial({
     depthTest:false,depthWrite:false,
-    uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms},
+    uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,
+      vision:{value:NORMAL},seed:{value:0},gain:{value:1}},
     vertexShader:`varying vec2 st;
       ${enhanced?rayVertex:''}
       void main(){
@@ -73,11 +115,19 @@ export function createResolve(enhanced=false){
       float toneOf(vec3 c){return dot(c,vec3(.264,.659,.077));}
       vec4 rgbaAt(vec2 d){return textureLod(frame,st+pixel*d,0.);}
       vec3 sampleAt(vec2 d){return rgbaAt(d).rgb;}
+      ${sensor}
       ${enhanced?lensFragment:''}
       void main(){
         vec4 raw=texelFetch(frame,ivec2(gl_FragCoord.xy),0);
         vec4 left=rgbaAt(vec2(-1.,0.)),right=rgbaAt(vec2(1.,0.)),
              down=rgbaAt(vec2(0.,-1.)),up=rgbaAt(vec2(0.,1.));
+        if(vision==${THERMAL}){
+          // A slightly softer detector footprint, including at silhouettes.
+          float around=temperature(left)+temperature(right)+temperature(down)+temperature(up);
+          float level=.72*temperature(raw)+.07*around+grain()/32640.;
+          gl_FragColor=vec4(vec3(clamp(level,0.,1.)*aperture()),1.);
+          return;
+        }
         vec3 base=raw.rgb,a=left.rgb,b=right.rgb,c=down.rgb,d=up.rgb;
         ${enhanced?'float surface=min(raw.a,min(min(left.a,right.a),min(down.a,up.a)));':''}
         float A=toneOf(a),B=toneOf(b),C=toneOf(c),D=toneOf(d),E=toneOf(base);
@@ -91,7 +141,11 @@ export function createResolve(enhanced=false){
         float weight=min(.61,.26+(.36*residual+.20*corner)/max(span,threshold));
         weight*=clamp((span-threshold)/threshold,0.,1.);
         base=mix(base,(a+b+c+d)*.25,weight);`}
-        // Fixed optical falloff. No exposure variation or temporal grain.
+        if(vision==${NIGHT}){
+          gl_FragColor=vec4(intensify(base),1.);
+          return;
+        }
+        // Fixed optical falloff in ordinary daylight.
         vec2 v=(st-.5)*vec2(1.1,1.);
         float vignette=1.-.30*dot(v,v);
         ${enhanced?'base=develop(base,surface);':'base=base*1.04-vec3(.014,.013,.012);'}
@@ -108,13 +162,16 @@ export function createResolve(enhanced=false){
       lens?.prepare(h,cam,hand,env)
       renderer.setRenderTarget(target)
     },
-    draw(renderer){
+    draw(renderer,vision=NORMAL,clock=0,gain=1){
       // The other presets only need colour. Drop their transient depth
       // before switching framebuffers on a tile renderer.
       if(!enhanced){
         const gl=renderer.getContext()
         gl.invalidateFramebuffer(gl.FRAMEBUFFER,transientDepth??=[gl.DEPTH_ATTACHMENT])
       }
+      material.uniforms.vision.value=vision
+      material.uniforms.seed.value=sensorSeed(clock)>>>0
+      material.uniforms.gain.value=gain
       renderer.setRenderTarget(null)
       renderer.render(tri,camera)
     },

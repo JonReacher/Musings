@@ -139,6 +139,7 @@ function bindings(settings){
   ['','Vault low wall or fence','Space','A near wall'],
   ['Combat','Fire','Left click / Enter','RT'],['','Aim down sight','Right click','LT'],['','Reload','R','Tap X'],['','Interact','E','A'],
   ['','Swap primary and sidearm','Y','LT + Y'],['','Change scope power','N / Scroll while aiming','LT + View'],
+  ['','Night vision / thermal / normal','O','Hold ↓ without LT'],
   ['','ADS · Zero / windage','↑ ↓ / ← →','D-pad ↑ ↓ / ← →'],
   ['','Revive for 5 seconds','Hold E','Hold A'],['','Knife takedown','V','Press RS at prompt'],
   ['Equipment','Ready role equipment','X','Hold X'],['','Use or launch','Left click / Enter','RT'],['','Stow equipment','X / Esc','X / B'],
@@ -155,7 +156,7 @@ function bindings(settings){
   ['Squad','Switch soldier','Z without aim / 4–7','Tap Y without LT'],['','Quick order','—',quickKey],['','Command wheel','Q','LB'],
   ['','Pair 1 / Pair 2','2 / 3',settings.cyclePairs?'Cycle ← / →':'D-pad ← / →'],['','All four','1',settings.cyclePairs?'Cycle to All':'Same side again'],
   ['','ID or remove a guard','Right click + Z','Hold LT + press LS'],['','Clear IDs off target','Backspace','Hold LT + hold LS'],['','Release sync shots','Fire','RT'],
-  ['','Mark guard or location','F / Middle click',markKey],['','Toggle hold and follow','H','D-pad ↓'],['','Cycle fire rule','T','Tap ↑ without LT'],['','Tactical map','Tab / M','View'],['','Execute staged orders','G','Hold Y without LT'],
+  ['','Mark guard or location','F / Middle click',markKey],['','Toggle hold and follow','H','Tap ↓ without LT'],['','Cycle fire rule','T','Tap ↑ without LT'],['','Tactical map','Tab / M','View'],['','Execute staged orders','G','Hold Y without LT'],
   ['Wheel','Choose order','Mouse','LS or D-pad ↑ ↓'],['','Confirm',settings.toggle?'Click / Enter':'Release Q / Click',settings.toggle?'A / LB':'Release LB / A'],
   ['','Pair 1 / All / Pair 2','Scroll','D-pad ← →'],['','Stage highlighted order','Stand by first','RB'],['','Change page','R','Y'],['','Back or cancel','Right click','B'],['','Edit wheel','V','X'],
   ['Map','Move cursor','Mouse','RS · LT for fine'],['','Zoom in or out','Z','RT'],['','Select squad','1 / 2 / 3','D-pad ← →'],
@@ -178,6 +179,7 @@ export function settings(app,controls=false){
       <span class="hint pad-key">${key('RS')} Scroll</span></div>
     ${controls?`<div class="keyGrid enters">
       <section class="pane stack"><h2>Leading the squad</h2>
+      <p><b>Vision.</b> Use ${key('O','Hold ↓ without LT')} to cycle through green night vision, white-hot thermal and normal sight. Thermal shows heat from friends and enemies alike. Use binoculars to identify and tag a guard.</p>
       ${app.map?.intel?`<p><b>Siesta Village.</b> Use ${key('Z','RT')} on the map to zoom in on doorways. With the default squad, ${key('6','Tap Y to cycle')} switches to Sato with the Mk 13 Mod 7.</p>
       <p><b>Copy intel.</b> Enter the room with a teammate, press ${key('E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover a pair.</b> On the map, select <b>Recon point</b> in Movement. Place the last stop on a gold case and send the pair with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}

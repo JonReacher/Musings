@@ -59,22 +59,24 @@ class Scenery extends Village {
 export function environment(scene,sim){
   preload(sim.map)
   const random=rng(sim.map.seed),{arid,span,height}=sim.world.terrain
-  const panorama=arid?files.desertSky:files.sky
+  const panorama=arid?files.desertSky:files.sky,thermal={value:false}
   // Put the panorama on the sphere before interpolation. Its UVs already
   // encode azimuth and elevation, including the wrap at the back. Below
   // -22.5 degrees the terrain fills the view even at the map boundary.
   const sky=new T.Mesh(new T.SphereGeometry(290,64,20,0,TAU,0,PI*.625),new T.ShaderMaterial({
-    depthWrite:false,side:T.BackSide,uniforms:{skyMap:{value:panorama}},
+    depthWrite:false,side:T.BackSide,uniforms:{skyMap:{value:panorama},thermal},
     vertexShader:`varying vec2 st;void main(){
       st=vec2(uv.x*2.+.02,(.5-(1.-uv.y)*.625)*3.361504+.114);
       gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
     }`,
-    fragmentShader:`varying vec2 st;uniform sampler2D skyMap;
+    fragmentShader:`varying vec2 st;uniform sampler2D skyMap;uniform bool thermal;
       void main(){
         float v=st.y;
         vec3 col=texture2D(skyMap,vec2(st.x,clamp(v,.002,.999))).rgb;
         col=mix(col,vec3(.52,.61,.65),smoothstep(.86,1.48,v)*.52);
         col=mix(col,vec3(.725,.722,.66),(1.-smoothstep(-.06,.325,v))*.65);
+        // A clear sky is cold even when the visible panorama is bright.
+        if(thermal)col=vec3(max(0.,.34-.5*dot(col,vec3(.375,.5,.125))));
         gl_FragColor=vec4(col,1.);
       }`}))
   sky.renderOrder=6
@@ -88,7 +90,7 @@ export function environment(scene,sim){
   // across drafts just like the artwork, even when GPU resources are freed.
   const detail=files.grain??=grain()
   const {surface,relief}=materials()
-  const uniform={...sunUniforms(),groundSpan:{value:span},shadowTex:{value:shadows},grainTex:{value:detail},
+  const uniform={...sunUniforms(),thermal,groundSpan:{value:span},shadowTex:{value:shadows},grainTex:{value:detail},
     uPhoto:{value:surface},relief:{value:relief},panorama:{value:panorama},lantern:{value:new T.Vector3(0,-500,0)}}
   const material=makeMaterial(uniform,'static'),mobile=makeMaterial(uniform,'mobile'),gun=makeMaterial(uniform,'gun')
   const terrain=makeTerrain(uniform,arid?files.desertSoil:files.grass,sim.world.terrain)
