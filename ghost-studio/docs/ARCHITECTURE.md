@@ -40,7 +40,7 @@ The renderer updates on camera or document changes. Moving the pointer normally 
 
 [Cartography](../../ridgeline/src/cartography.js) keeps a 960 px overview. At 512 m and up, the editor and tactical map reuse that relief during motion, then resample the visible square when settled. A chart viewport supplies the same transform for overlays and input. `World` sizes its spatial index to the map, labels connected regions by horizontal spans and allocates A* working arrays on demand.
 
-[Ground](../../ridgeline/src/ground.js) splits large generated surfaces into 128 m tiles with shared edge heights and normals. Both raster paths cull tiles. Rock uses the existing boulder photograph projected up steep faces. The software renderer filters the fixed 1024² lighting and trail mask on large maps and keeps surface grain at its original world scale. Terrain size and the arid appearance of Siesta are independent.
+[Ground](../../ridgeline/src/ground.js) splits large generated surfaces into 128 m tiles with shared edge heights and normals. Both raster paths cull tiles. Rock uses the existing boulder photograph projected up steep faces. On large maps, `pixels.ts` in WebAssembly and `software.js` in the JavaScript fallback filter the fixed 1024² lighting and trail mask while keeping the surface grain at its original world scale. Terrain size and the arid appearance of Siesta are independent.
 
 ## Grounding
 

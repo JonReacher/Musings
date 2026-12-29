@@ -11,6 +11,8 @@ Download the Studio HTML from this branch and open it in a desktop browser. It i
 3. Press **2** to return to the map. Choose **V → Prisoner** in the right panel for a close look at the camp. Press **0** to see the whole field again. Right-drag pans a zoomed map.
 4. Choose **Playtest → Deploy squad**. Follow the trail north between the rock walls. Free the prisoner between the tents with **E** and continue north past the checkpoint to extraction around the bend. Use **Esc → Back to editor** to return.
 
+To see how much the site work changed the land, open **Terrain**, leave the settings alone and check **Clear paint and manual heights**. Choose **Generate** to inspect the original canyon with the same buildings. **Ctrl+Z** restores the graded sites. The town has a level 22 × 26 m area on a hillside that originally varied by over 12 m. The camp has a level 8 × 14 m area. Individual buildings still fit their own foundations in both versions.
+
 ## Make a map
 
 **New** starts a 160 × 160 m rescue. Choose **Terrain** to set a square side of **128, 160, 192, 224, 512, 1,000, 1,500 or 2,000 metres**. The largest playable area is 4 km². Objects, trails and edits keep their world positions. If anything would be cut off, Studio explains what to move or clear. Resizing adds or removes ground around the centre.

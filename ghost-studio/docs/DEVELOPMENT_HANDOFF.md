@@ -33,13 +33,14 @@ npm test
 node --test ../ghost-studio/test-*.mjs
 for test in ../ghost-studio/test-*.py; do python3 "$test" || exit 1; done
 python3 tests/browser.py
+python3 tests/software-browser.py
 python3 tests/editor-browser.py
 python3 tests/editor-performance.py --frames 20
 python3 tests/siesta-browser.py
 python3 tests/network-browser.py
 ```
 
-Use `node build.mjs --studio` for Studio-only iteration. Commit both generated pages when changing shared code. Keep the QA fixture and local reports out of commits. For the optional native WebRTC test, run the following in `ridgeline/`. This uses local peers and an isolated test install.
+Use `node build.mjs --studio` for Studio-only iteration. Commit both generated pages when changing shared code. Keep the QA fixture and local reports out of commits. Run `npm run test:browser` in `ridgeline/` for Commander's complete browser suite. For the optional native WebRTC test, run the following in that directory. This uses local peers and an isolated test install.
 
 ```sh
 npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0
@@ -48,12 +49,13 @@ node tests/network-live.mjs --direct
 
 ## Verification record
 
-- Node 24.22.3 passed 520 Commander tests and 29 Studio tests. Coverage includes version 1 height fixtures, malformed recipes, all eight sizes, seeded regeneration, both triangle halves, edits at the edge, failed reductions and preservation of nested author data. A squad completed a 1,980 m crossing on generated hills, rescuing and escorting the prisoner. Both starts completed Switchback and Rimrock Pass on Regular with zero shots and alarms.
+- Node 24.22.3 passed 520 Commander tests and 30 Studio tests. Coverage includes version 1 height fixtures, malformed recipes, all eight sizes, seeded regeneration, both triangle halves, edits at the edge, failed reductions and preservation of nested author data. A squad completed a 1,980 m crossing on generated hills, rescuing and escorting the prisoner. Both starts completed Switchback and Rimrock Pass on Regular with zero shots and alarms.
+- `test-terrain.mjs` checks that grading levels the 8 × 14 m camp and 22 × 26 m village sites in Rimrock Pass while preserving a 15 m rise over 2 m near the approach. An extra round-trip check sampled 4,040 points across all 40 size and base combinations. Reloaded heights were identical and the maximum difference between walking and mesh heights was below 0.00001 m.
 - Chromium 156 exercised all six Studio browser suites. `test-terrain.py` generated terrain, mixed and erased features, graded a site, blocked an invalid shrink, saved, reopened and edited a mission. It deployed the shared save in the release game. Fresh Commander QA profiles imported exports, checked mesh heights, sight, ground and wall impacts, and reached **Extracted** by keyboard on 224 m and 2,000 m maps. The second operation started at X 930, Z 860.
-- Separate checks covered all 27 prop previews, 3D placement, templates, protected saves, author fields, First Light, the original Commander editor, a 640-item stress map, Siesta objectives and co-op controls. Commander re-exported a 45,000-sample grade twice within 512 KiB. With external requests disabled, the two release pages opened, transferred and deployed Rimrock Pass on independent local test origins.
+- All 32 scripts in Commander's browser suite passed. Browser coverage across both apps included all 27 prop previews, 3D placement, templates, protected saves, author fields, First Light, the original Commander editor, a 640-item stress map, Siesta objectives and co-op controls. Commander re-exported a 45,000-sample grade twice within 512 KiB. With external requests disabled, the two release pages opened, transferred and deployed Rimrock Pass on independent local test origins.
 - Direct native WebRTC transferred Rimrock Pass, reproduced sampled heights at both peers and synchronized a distant Bravo order. The two-tab UI test used an ordered queue. Managed Chromium offered no local WebRTC route and blocked direct `file://` navigation. Public matchmaking, separate home networks, physical controllers and physical GPU performance were outside these checks.
 - A headless Chromium run opened a 513-item, 2 km canyon in 3D in 2.14 s. Median orbit input to next frame was 33 ms across 12 samples. A 2 km Highlands stress test with 640 items and 16 strokes opened in 3.11 s with a 54 ms median orbit over 24 samples. Median time from brush release to the next frame ranged from 229 to 309 ms across Cliff, Canyon, Smooth and Flat. Timings vary by host.
-- A separate SwiftShader check rendered native, high and enhanced WebGL views of a 2 km canyon, including a far-edge view, without GL errors.
+- A separate SwiftShader check rendered native, high and enhanced WebGL views of a 2 km canyon, including a far-edge view, without GL errors. With WebGL, WebAssembly and workers disabled, Studio and Commander rendered Rimrock Pass offline. The fallback renderer test checks smooth shading between adjacent light samples on a 2 km map.
 
 ## Limits and next steps
 

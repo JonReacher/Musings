@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {MapEdits,editorJSON,importMap,move,place} from '../ridgeline/src/editor-state.js'
 import {mapSizes,paintString,terrainBases} from '../ridgeline/src/landform.js'
 import {checkMission,cleanMap,emptyMap,height,item,pos,World} from '../ridgeline/src/world.js'
@@ -105,6 +106,30 @@ test('flat grading holds a common elevation, feathering into the original hillsi
   assert.equal(editorJSON(state.map),saved)
   const reopened=checkMission(readMission(saved))
   assert.equal(reopened.terrain.height(3,15),after.height(3,15))
+})
+
+test('Rimrock Pass keeps a steep canyon beside a level camp and hill town',()=>{
+  const raw=JSON.parse(readFileSync(new URL('./examples/rimrock-pass.json',import.meta.url),'utf8'))
+  const map=checkMission(raw)
+  assert.equal(map.terrain.bound,1000)
+  // Compare the same painted hillside before grading, after the author's
+  // strokes and after buildings apply their automatic entrance pads.
+  const landform={...raw.landform}
+  delete landform.edits
+  const uneven=cleanMap({...emptyMap(),version:2,landform,terrainPaint:raw.terrainPaint}).terrain
+  for(const [site,x0,z0,x1,z1,rise] of [['camp',8,-36,16,-22,3],['town',32,-24,54,2,12]]){
+    const before=[],level=map.terrain.height(x0,z0)
+    for(let z=z0;z<=z1;z+=2)for(let x=x0;x<=x1;x+=2){
+      before.push(uneven.height(x,z))
+      close(map.terrain.base.height(x,z),level)
+      close(map.terrain.height(x,z),level)
+    }
+    assert.ok(Math.max(...before)-Math.min(...before)>rise,site)
+  }
+  // The wall above the approach still rises over 15 m in a single 2 m cell.
+  const {height}=map.terrain
+  assert.ok(height(8,50)-height(6,50)>15)
+  for(const x of [6,8])close(height(x,50),uneven.height(x,50))
 })
 
 test('features replace one another, smooth eases a rock face and unpaint removes both layers',()=>{
