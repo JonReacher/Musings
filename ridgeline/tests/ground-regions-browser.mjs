@@ -32,7 +32,8 @@ try{
       const g=window.g=testGame
       g.input.unlocked=true
       Object.assign(g.settings,{backend:path==='gpu'?'gpu':'cpu',quality:'native',adaptive:false,motion:false,mute:true})
-      window.load=({legacy,earth,shore,grove,region='classic',street,detail='high',sky='alpine',backdrop='open'})=>{
+      window.load=({legacy,earth,shore,grove,region='classic',street,detail='high',assetQuality='high',sky='alpine',backdrop='open'})=>{
+        g.settings.assetQuality=assetQuality
         const raw={...structuredClone(map),roads:street?roads:[]}
         raw.environment={...map.environment,sky,backdrop}
         raw.theater={...map.theater,region,roads:street||'trail',detail}
@@ -106,10 +107,23 @@ try{
     assert.ok(local.forest.grass>local.snow.grass&&local.tropical.grass>local.desert.grass)
     const basic=await frame({region:'tropical',detail:'basic'})
     assert.ok(basic.grass<local.tropical.grass&&basic.solids===local.tropical.solids)
-    // Odd hedge counts must not overrun the brush index buffer during culling.
-    const grove=await frame({region:'country',grove:true})
-    assert.ok(grove.solids>local.country.solids)
-    assert.equal(await js('v.env.cover.scrub.geometry.index.count'),6*(4+12+24+24))
+    // One bush, an odd hedge count, an oak and a poplar. Keep the map
+    // decoration fixed across the two card sets and check culled indices.
+    const groves=[]
+    for(const [assetQuality,cards] of [['basic',4+12+24+24],['high',4+20+32+32]]){
+      const grove=await frame({region:'country',grove:true,assetQuality})
+      assert.equal(await js('v.env.assetQuality'),assetQuality)
+      assert.ok(grove.solids>local.country.solids)
+      const buffer=await js('v.env.cover.scrub.geometry.index.count')
+      assert.equal(buffer,6*cards)
+      assert.ok(await js(`(()=>{
+        const {index,attributes,drawRange}=v.env.cover.scrub.geometry
+        return drawRange.count<=index.count&&index.array.every(i=>i<attributes.position.count)
+      })()`))
+      groves.push(grove)
+    }
+    assert.equal(groves[0].solids,groves[1].solids)
+    assert.deepEqual(groves[0].ground,groves[1].ground)
     const coast=await frame({region:'coast',shore:true,backdrop:'pines',sky:'desert'})
     assert.ok(coast.blue>640,JSON.stringify(coast))
     assert.ok(coast.trees>original.trees)
