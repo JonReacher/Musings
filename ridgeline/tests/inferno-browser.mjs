@@ -104,8 +104,10 @@ try{
       assert(await page.evaluate(z=>g.sim.players[0].z!==z&&g.sim.night&&g.sim.stats.shots>1,before))
       await page.keyboard.press('Tab')
       assert.equal(await page.evaluate(()=>g.screen),'map')
+      await tick(3)
       await page.keyboard.press('Tab')
       assert.equal(await page.evaluate(()=>g.screen),'game')
+      assert.equal(await page.evaluate(()=>g.view.effects.rounds.count+g.view.inferno.lights.count),0)
       console.log('Cinder Lane movement, shooting, tactical map and resume passed')
     }
   }
