@@ -158,6 +158,7 @@ export class Editor extends MissionEditor{
         view.update()
       }catch(e){this.fallback(e);return}
     }else this.releaseView()
+    button('fit').title=on?'Reset 3D view (0)':'Fit map (0)'
     button('map').setAttribute('aria-pressed',String(!on))
     button('3d').setAttribute('aria-pressed',String(on))
     for(const b of $$('.ed-library [data-group=Paint] button'))b.title=on?'Switch to the map to paint terrain':b.dataset.tip
@@ -260,8 +261,11 @@ export class Editor extends MissionEditor{
     button('out').disabled=this.view.pose.distance>=260
   }
   locate(p,zoom){
-    if(this.view)this.view.framePoint(p)
-    else super.locate(p,zoom)
+    if(!this.view)return super.locate(p,zoom)
+    // Only explicit focus requests should change the perspective distance.
+    // The base class can also call locate when p leaves the hidden 2D map.
+    if(zoom!==undefined)this.view.framePoint(p)
+    else this.view.reveal(p)
   }
   hints(){
     if(!this.view||this.app.pad){super.hints();return}
@@ -437,7 +441,7 @@ export class Editor extends MissionEditor{
         <p>Choose a tool and click the ground to place it. Use <kbd>V</kbd> to select, drag to move, or type an exact X and Z. Press <kbd>Esc</kbd> to cancel. Each drag is one undo step.</p>
         <dl>
           <dt>Map · 2</dt><dd>Scroll to zoom. Right-drag to pan. Painting tools switch here.</dd>
-          <dt>3D · 3</dt><dd>Right-drag to orbit. Middle-drag or use WASD to pan. H toggles markers.</dd>
+          <dt>3D · 3</dt><dd>Right-drag to orbit. Middle-drag or use WASD to pan. Click the small map to jump. H toggles guides.</dd>
           <dt>F · 0</dt><dd>Frame selection · reset view</dd>
           <dt>R · [ ]</dt><dd>Rotate · resize</dd>
           <dt>/ · X</dt><dd>Search tools · erase</dd>
@@ -516,6 +520,7 @@ export class Editor extends MissionEditor{
       case 'ed-deselect':this.choose('select');break
       case 'ed-focus':this.focusSelection();break
       case 'ed-jump':
+        this.view?.toggleMarkers(true)
         this.choose('select',{index:this.map.items.findIndex(o=>o.k===b.dataset.marker)})
         this.focusSelection();break
       case 'ed-duplicate':{
@@ -523,7 +528,8 @@ export class Editor extends MissionEditor{
         if(!o?.k||singles.includes(o.k))return
         if(this.change(m=>duplicate(m,this.sel.index))){
           this.choose('select',{index:this.map.items.length-1})
-          if(this.zoom>1)this.locate(this.selectedPoint())
+          if(this.view)this.view.reveal(this.selectedPoint(),true)
+          else if(this.zoom>1)this.locate(this.selectedPoint())
           focusCanvas()
         }
         break
@@ -563,6 +569,8 @@ export class Editor extends MissionEditor{
       }
       return true
     }
-    return super.key(e)
+    const handled=super.key(e)
+    if(handled&&this.view&&e.code.startsWith('Arrow'))this.view.reveal(this.selectedPoint())
+    return handled
   }
 }

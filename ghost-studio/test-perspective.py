@@ -67,10 +67,23 @@ def exercise(browser):
     show_3d()
     village = scene()
     assert len(set(village)) > 35
+    # The steeple extends well above the nominal collision footprint.
+    mouse.click(*point(-34, -138))
+    assert find('#ed-props h2').text_content() == 'Chapel'
+    assert find('#ed-x').input_value() == '-7'
+    key('v')
+    overview = find('.ed-overview')
+    assert overview.is_visible()
+    overview.click(position={'x':24, 'y':29})
+    assert scene() != village and draft() == before
+    click('ed-fit')
+    assert scene() == village
     click('ed-guides')
+    assert not overview.is_visible()
     assert find('[data-do="ed-guides"]').get_attribute('aria-pressed') == 'false'
     key('h')
     assert find('[data-do="ed-guides"]').get_attribute('aria-pressed') == 'true'
+    assert overview.is_visible()
     drag(point(), point(105, 39), 'right')
     turned = scene()
     assert turned != village and draft() == before
@@ -106,8 +119,14 @@ def exercise(browser):
     assert find('#ed-x').input_value() == str(moved['x'])
     key('r')
     key(']')
+    key('f')
+    for _ in range(6):
+        key('=')
+    paint()
     key('Control+d')
     paint()
+    # At this zoom the duplicate is outside the frame, so locate the copy.
+    assert int(find('[data-do=ed-fit]').text_content().strip('%')) < 500
     assert len(draft()['items']) == 6
     assert draft()['items'][-1]['s'] == 1.1 and draft()['items'][-1]['r'] == 1
     key('Delete')
@@ -116,6 +135,8 @@ def exercise(browser):
     assert len(draft()['items']) == 6
     key('Control+Shift+z')
     assert len(draft()['items']) == 5
+    click('ed-fit')
+    paint()
     tool('road')
     mouse.click(*point(-120,-25))
     mouse.click(*point(-100,83))
@@ -146,7 +167,9 @@ def exercise(browser):
     assert scene() == hills
     # Mark an invalid start, frame the obstruction and recover with undo.
     tool('select')
+    key('h')
     click('ed-jump')
+    assert overview.is_visible()
     key('f')
     paint()
     field = find('#ed-x')
@@ -178,6 +201,19 @@ def exercise(browser):
     with tab.expect_download() as download:
         click('ed-export')
     assert json.loads(download.value.path().read_text()) == mission
+    # Hidden overhead zoom must never move the 3D camera on a small nudge.
+    click('ed-open')
+    find('[data-do=ed-template]', has_text='Switchback').click()
+    click('ed-jump')
+    key('v')
+    show_3d()
+    mouse.click(*point())
+    assert find('#ed-props h2').text_content()=='Chalet'
+    old_x = float(find('#ed-x').input_value())
+    key('ArrowRight')
+    paint()
+    assert float(find('#ed-x').input_value())==old_x+1
+    assert find('[data-do=ed-fit]').text_content()=='100%'
     assert not errors, errors
     tab.close()
 

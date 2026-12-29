@@ -199,3 +199,9 @@
   .ed-asset-name :is(canvas,img){width:44px;height:30px}
   .ed-library [data-group=Assets] .ed-tool{height:65px}
 }
+.ed-overview{
+  position:absolute;left:13px;bottom:13px;width:clamp(82px,16.5%,145px);aspect-ratio:1;
+  border:1px solid #c5d6c7a3;border-radius:2px;box-shadow:0 2px 9px #0007;cursor:crosshair
+}
+.ed-overview:hover{border-color:var(--warm)}
+@media(max-width:700px){.ed-overview{width:66px;left:8px;bottom:8px}}

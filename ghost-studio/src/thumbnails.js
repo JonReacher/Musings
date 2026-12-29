@@ -1,5 +1,6 @@
 // Build small catalog cutouts from the game's existing batches, using its
 // depth-buffered inspection rasterizer. No separate model or image library.
+import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshBasicMaterial} from 'three'
 import {item,rng} from '../../ridgeline/src/world.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
 import {Batch} from '../../ridgeline/src/mesh.js'
@@ -14,6 +15,37 @@ class Sample extends Batch{
   solid(...args){this.box(...args)}
 }
 
+// The game batches scenery by tile. Keep one shared copy of the detailed
+// silhouettes so an editor ray can still identify a roof or a steeple.
+// Use generous handles on foliage, thin fence rails and distant posts.
+const shapes=new Map()
+const handles=new Set(['fir','bush','rock','palm','cactus','sign','mast','fence'])
+const material=new MeshBasicMaterial({side:DoubleSide})
+function model(k,rotation){
+  const batch=new Sample(),map={version:1,items:[item(k,0,0,rotation)],terrain:{height:()=>0}}
+  planInteriors(map)
+  populate(map,rng(443),()=>batch)
+  if(!rotation&&!handles.has(k)&&!shapes.has(k)){
+    const g=new BufferGeometry()
+    g.setIndex(batch.indices)
+    g.setAttribute('position',new Float32BufferAttribute(batch.positions,3))
+    g.computeBoundingBox()
+    shapes.set(k,g)
+  }
+  return batch
+}
+
+export function pickMesh(o,y){
+  if(handles.has(o.k))return null
+  if(!shapes.has(o.k))model(o.k,0)
+  const mesh=new Mesh(shapes.get(o.k),material)
+  mesh.position.set(o.x,y,o.z)
+  mesh.rotation.y=-Math.PI*o.r/2
+  mesh.scale.setScalar(o.s)
+  mesh.updateMatrixWorld()
+  return mesh
+}
+
 const images=new Map()
 function sample(k,rotation){
   const canvas=document.createElement('canvas'),w=224,h=152
@@ -23,10 +55,7 @@ function sample(k,rotation){
     ctx.drawImage(scrubMap().image,21,0,w-42,h)
     return canvas
   }
-  const batch=new Sample(),map={version:1,items:[item(k,0,0,rotation)]}
-  planInteriors(map)
-  populate(map,rng(443),()=>batch)
-  const {indices,positions,colors,normals}=batch
+  const {indices,positions,colors,normals}=model(k,rotation)
   const angle=(k==='truck'||k==='armor'?2.15:.61),tilt=.42
   const sa=Math.sin(angle),ca=Math.cos(angle),st=Math.sin(tilt),ct=Math.cos(tilt)
   const x=[],y=[],z=[],lit=[]

@@ -156,3 +156,34 @@ export function guides(view,ed){
   if(ed.breakpoint)dot(view.project(ed.breakpoint),FOE,14,'#ef563639')
   c.restore()
 }
+
+// North-up overview reuses the Chart's landscape. The outline estimates the
+// visible area by intersecting the camera corners with the focus plane.
+export function overview(view,c){
+  const {camera,editor,pose,ray}=view
+  c.save()
+  const scale=c.canvas.width/(2*BOUND)
+  c.scale(scale,scale);c.translate(BOUND,BOUND)
+  c.drawImage(editor.chart.base,-BOUND,-BOUND,BOUND*2,BOUND*2)
+  c.beginPath()
+  const y=view.height(pose.x,pose.z)-camera.position.y
+  for(const [x,v] of loop){
+    ray.setFromCamera({x,y:v},camera)
+    const d=ray.ray.direction,t=d.y<0?Math.min(y/d.y,800):800
+    c.lineTo(camera.position.x+t*d.x,camera.position.z+t*d.z)
+  }
+  c.closePath()
+  c.fillStyle='#ffcc7040';c.fill()
+  c.strokeStyle='#ffce86';c.lineWidth=1.65;c.stroke()
+  function point(x,z,color,r){
+    c.beginPath();c.arc(x,z,r,0,TAU)
+    c.fillStyle=color;c.fill()
+    c.lineWidth=1.8;c.strokeStyle=ink;c.stroke()
+  }
+  for(const o of editor.map.items)if(singles.includes(o.k))point(o.x,o.z,colors[o.k],3.5)
+  c.translate(pose.x,pose.z);c.rotate(-pose.yaw)
+  c.beginPath();c.moveTo(0,-11);c.lineTo(7,6);c.lineTo(0,3);c.lineTo(-7,6);c.closePath()
+  c.lineJoin='round';c.lineWidth=4;c.stroke()
+  c.fillStyle='#fff6df';c.fill()
+  c.restore()
+}
