@@ -130,7 +130,7 @@ function sendMedic(sim,side,group,p){
   }
   rescuer.rescue=casualty.id;rescuer.routeTime=0;rescuer.shelter=null
   sim.message(rescuer.name+' moving to revive '+casualty.name,side)
-  sim.emit('order',{side,cmd:'help',group:groupOf(rescuer)+1})
+  sim.emit('order',{side,cmd:'help',group:groupOf(rescuer)+1,actor:rescuer.id})
   sim.stats.commands++
   return true
 }
@@ -214,6 +214,7 @@ export function issue(sim,side,group,cmd,p=null,queue=false,intent='order'){
   if(cmd==='help')return sendMedic(sim,side,group,p)
   if(cmd==='go'){
     let count=0
+    const executed=[0,0]
     const blocked=[]
     for(const leader of sim.players)for(const [k,t] of sim.teams[leader.side].entries()){
       const order=t.staged
@@ -221,6 +222,7 @@ export function issue(sim,side,group,cmd,p=null,queue=false,intent='order'){
       const result=leader.hp>0?applyOrder(sim,leader.side,k+1,order.cmd,order.p,{executing:order,quick:order.quick}):{text:groups[k+1]+' · Leader down'}
       if(result.voice){
         t.staged=null;t.ready=false;count++
+        executed[leader.side]|=1<<k
       }else blocked.push(leaders[leader.side]+' '+result.text)
     }
     if(!count&&!blocked.length){
@@ -233,10 +235,10 @@ export function issue(sim,side,group,cmd,p=null,queue=false,intent='order'){
     const status=count?leaders[side]+'  /  Execute · '+count+(count===1?' pair':' pairs'):'Cannot execute'
     sim.message(status+(blocked.length?'  /  '+blocked[0]+(blocked.length>1?' +'+(blocked.length-1):''):''))
     if(!count)return false
-    sim.emit('order',{side:-1,cmd:'go',group:0});return true
+    sim.emit('order',{side:-1,cmd:'go',group:0,executed});return true
   }
   const result=applyOrder(sim,side,group,cmd,loc,{standby:intent==='standby',quick:intent==='quick'})
-  if(result.voice)sim.emit('order',{side,group:result.recipient,cmd:result.voice})
+  if(result.voice)sim.emit('order',{side,group:result.recipient,requested:group,cmd:result.voice})
   sim.message(result.text,side)
   return !!result.voice
 }
@@ -337,7 +339,8 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
   // standby orders together, prioritizing the immediate action on the radio.
   const changed=results.filter(r=>r.voice)
   const voice=(changed.find(r=>r.voice!=='stage')||changed[0])?.voice
-  const recipient=changed.length===1?changed[0].k+1:group
+  const answering=changed.filter(r=>r.voice===voice)
+  const recipient=answering.length===1?answering[0].k+1:group
   const text=results.every(r=>r.label===results[0].label)?
     (group?groups[group]:'Squad')+'  /  '+results[0].label:
     results.map(r=>groups[r.k+1]+' · '+r.label).join('  /  ')

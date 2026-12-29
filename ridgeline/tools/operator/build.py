@@ -24,8 +24,9 @@ from uniform import build_uniform
 
 HERE = Path(__file__).resolve().parent
 
-# Source proportions and weapon cradle retained from the game's field rig.
-# Joints are in parent-first order, positions in object space, in metres.
+# Object-space metres, parent first. The humerus and forearm measure 310
+# and 272 mm on both sides. Keep the wrist and carbine frames together:
+# the glove patterns and the interchangeable weapon grips use that space.
 SKELETON = [
     ('Hips', -1, 0, .9934768, -.0071040),
     ('Spine', 0, 0, 1.0850312, .0266557),
@@ -33,20 +34,20 @@ SKELETON = [
     ('Spine2', 2, 0, 1.2194651, .0263480),
     ('Neck', 3, 0, 1.5835924, -.0157960),
     ('Head', 4, 0, 1.6856184, -.0495191),
-    ('LeftShoulder', 3, -.0249267, 1.5044377, -.0286244),
-    ('LeftArm', 6, -.2114396, 1.4739330, -.0225213),
-    ('LeftForeArm', 7, -.2046894, 1.3402816, -.2557412),
+    ('LeftShoulder', 3, -.025, 1.512, -.028),
+    ('LeftArm', 6, -.200, 1.493, -.022),
+    ('LeftForeArm', 7, -.2110390, 1.3198141, -.2788751),
     ('LeftHand', 8, -.0198712, 1.3760995, -.4639989),
-    ('RightShoulder', 3, .0249267, 1.5044377, -.0286244),
-    ('RightArm', 10, .2114396, 1.4739330, -.0225213),
-    ('RightForeArm', 11, .3097561, 1.2416164, -.1155947),
+    ('RightShoulder', 3, .025, 1.512, -.028),
+    ('RightArm', 10, .200, 1.493, -.022),
+    ('RightForeArm', 11, .3083028, 1.2271976, -.1391306),
     ('RightHand', 12, .1503138, 1.3734871, -.3053319),
-    ('LeftUpLeg', 0, -.1155289, .9875395, .0040430),
-    ('LeftLeg', 14, -.1581749, .5421374, -.0323546),
+    ('LeftUpLeg', 0, -.109, .9875395, .0040430),
+    ('LeftLeg', 14, -.157, .516, -.032),
     ('LeftFoot', 15, -.2093618, .0760677, -.0196222),
     ('LeftToeBase', 16, -.2129634, .0085797, -.1545121),
-    ('RightUpLeg', 0, .1155289, .9875395, .0040430),
-    ('RightLeg', 18, .1581748, .5421374, -.0323546),
+    ('RightUpLeg', 0, .109, .9875395, .0040430),
+    ('RightLeg', 18, .157, .516, -.032),
     ('RightFoot', 19, .2093618, .0760677, -.0196222),
     ('RightToeBase', 20, .2129634, .0085797, -.1545121),
     ('Carbine', 3, .126, 1.505, -.115),
@@ -98,9 +99,9 @@ def distance_head(mesh):
     t = np.arange(8)*np.pi/4
     for field in (True,False):
         mesh.outfit = 'kit' if field else 'scout'
-        cut = 1727+25*np.cos(t) if field else 1746+11*np.cos(t)
-        width, depth = (107,134) if field else (93,126)
-        height = 1868 if field else 1856
+        cut = 1709+43*np.cos(t) if field else 1746+11*np.cos(t)
+        width, depth = (111,134) if field else (93,126)
+        height = 1860 if field else 1856
         rows = [(cut,1.), (cut+14,1.02), (np.full(8,1814),.95), (np.full(8,height),.59)]
         q = np.array([np.stack((width*r*np.sin(t), y, -54-depth*r*np.cos(t)), axis=1)
                       for y,r in rows])*.001
@@ -109,7 +110,7 @@ def distance_head(mesh):
         mesh.grid(q,5,'camo' if field else 'cloth',tint,wrap=True,caps=True)
         if field:
             for side in (-1,1):
-                mesh.loft([0,1.696,-.041],[(.063,.074,.058),(.115,.055,.042)],5,
+                mesh.loft([0,1.707,-.041],[(.063,.065,.056),(.117,.049,.041)],5,
                           'pad',basis=frame(side*X,Y),sides=4,turn=.78)
 
 

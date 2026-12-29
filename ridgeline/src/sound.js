@@ -9,9 +9,18 @@ import valley from '../assets/valley.mp3'
 import clips from '../assets/weapon-cues.json'
 import foot from '../assets/foot.mp3'
 import radio from '../assets/radio.mp3'
+import transmissions from '../assets/radio-cues.json'
+import {SquadRadio} from './radio.js'
 import {bearing,clamp} from './world.js'
-const radioLines={move:0,moveRoute:0,slip:0,push:0,hold:1,follow:2,arrive:3,free:4,silent:5,return:6,sync:7,watch:8,suppress:9,flankL:10,flankR:11,sneak:12,stage:13,go:14,cover:16,help:17,focus:18,rescue:19,alarm:20,revive:21}
-const offsets=[.02,.23,.19,.13,.12,.19,.16,.21,.14,.51,.34,.36,.07,.18,.18,.6,.46,.19,.31,.41,.66,.42]
+
+// The headset rolls off above 4 kHz. Keep its long mono bank at the encoded
+// rate even on 48/96 kHz devices. Web Audio resamples each short transmission.
+function decode(ctx,name,data){
+  if(name==='radio'&&window.OfflineAudioContext){
+    try{return new OfflineAudioContext(1,1,16000).decodeAudioData(data)}catch{}
+  }
+  return ctx.decodeAudioData(data)
+}
 // Preserve ordinary transients and leave headroom for a simultaneous squad
 // volley. One soft ceiling on the complete mix adds no look-ahead latency.
 function mixBus(ctx,master){
@@ -77,7 +86,7 @@ export class Sound {
     for(const [name,url] of Object.entries({rifle,arms,reload,crack,ordnance,valley,forest,siesta,foot,radio})){
       const raw=atob(url.split(',')[1]),data=new Uint8Array(raw.length)
       for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i)
-      ctx.decodeAudioData(data.buffer).then(buffer=>{
+      decode(ctx,name,data.buffer).then(buffer=>{
         this.buffers[name]=buffer
         if(name==='forest'||name==='siesta')this.ambience(this.arid,this.shelter)
       }).catch(()=>{})
@@ -111,16 +120,12 @@ export class Sound {
   set(){
     const s=this.app.settings
     const level=s.mute||document.hidden?0:clamp(s.volume/100,0,1)
+    if(document.hidden||!s.voice||!level||s.radioVolume===0)this.resetRadio()
     if(!this.ctx)return
     const now=this.ctx.currentTime
     this.master.gain.setTargetAtTime(level,now,.015)
     this.effects.gain.setTargetAtTime(clamp(s.weaponVolume/100,0,1),now,.015)
     if(!level||!s.weaponVolume)this.stopWeapons()
-    if(this.speaker&&(!level||!s.voice)){
-      this.speaker.stop();this.speaker=null;this.voicing=0
-      this.presence.gain.cancelScheduledValues(now)
-      this.presence.gain.setTargetAtTime(0,now,.02)
-    }
   }
   get audible(){
     const s=this.app.settings
@@ -185,7 +190,7 @@ export class Sound {
           pool.push(strip)
         }else strip.output.disconnect()
       }
-    }
+    }else source.onended=()=>{source.disconnect();strip.output.disconnect()}
     if(duration)source.start(when,offset,duration)
     else source.start(when,offset)
     return source
@@ -215,24 +220,62 @@ export class Sound {
     g.gain.setValueAtTime(.025,now);g.gain.exponentialRampToValueAtTime(.0001,now+(big?.125:.047))
     osc.connect(g);g.connect(this.bus);osc.start(now);osc.stop(now+.14)
   }
-  voice(id){
-    if(!this.audible||!this.app.settings.voice||!this.buffers.radio)return
-    const n=radioLines[id]??15,now=this.ctx.currentTime
-    if(now<this.voicing&&(id==='arrive'||id==='revive'||n===15))return
-    if(this.speaker){try{this.speaker.stop()}catch{}}
-    this.speaker=this.play('radio',.91,1.09,0,n*2+offsets[n],1.63-offsets[n])
-    const gain=this.presence.gain
-    gain.cancelScheduledValues(now)
-    gain.setTargetAtTime(-7.5,now,.012)
-    gain.setTargetAtTime(0,now+(1.4-offsets[n])/1.09,.092)
-    this.voicing=now+1.34
+  releaseMic(){
+    if(this.speaker){
+      this.speaker.stop();this.speaker=null
+      const now=this.ctx.currentTime,gain=this.presence.gain
+      gain.cancelScheduledValues(now);gain.setTargetAtTime(0,now,.018)
+    }
+    if(this.caption)this.caption.hidden=true
+    this.currentCall=null;this.voicing=0
+  }
+  resetRadio(){
+    this.releaseMic()
+    this.radio=null
+  }
+  updateRadio(events,now=performance.now()/1000){
+    const {sim,side,settings:s}=this.app
+    for(const e of events)if(e.type==='order'||e.type==='ping')this.event(e)
+    const audible=this.audible&&s.radioVolume>0&&this.buffers.radio
+    if(!sim||sim.status!=='live'||!s.voice||document.hidden||!audible&&!s.radioCaptions){
+      if(this.radio)this.resetRadio()
+      return
+    }
+    if(this.radio?.sim!==sim||this.radio.side!==side){
+      this.resetRadio()
+      this.radio=new SquadRadio(sim,side)
+    }
+    const current=this.currentCall
+    // A medic can be interrupted mid-name. Finish a report already on air
+    // unless the speaker himself falls. Queued reports must still be current.
+    if(current&&current.actor.hp<=0)this.releaseMic()
+    if(this.caption&&now>=this.captionEnd)this.caption.hidden=true
+    const call=this.radio.step(events,now,now>=this.voicing&&!this.speaker,s.radioBrief)
+    if(!call)return
+    const {key,actor,kind}=call,bank=transmissions[actor.name]
+    const cue=(call.hot&&bank?.[key+'Hot'])||bank?.[key]
+    if(!cue)return
+    const [offset,length,words]=cue,duration=length/1000
+    this.voicing=now+duration+.19
+    this.currentCall=call
+    if(s.radioCaptions){
+      const caption=this.caption??=document.getElementById('radio-caption')
+      caption.firstElementChild.textContent=actor.name
+      caption.lastElementChild.textContent=words
+      caption.classList.toggle('urgent',kind==='danger'||kind==='down')
+      caption.hidden=false
+      this.captionEnd=now+Math.max(1.45,duration+.4)
+    }
+    if(!audible)return
+    const source=this.speaker=this.play('radio',1.35*clamp(s.radioVolume/100,0,1),1,0,offset/1000,duration)
+    source.addEventListener('ended',()=>{if(this.speaker===source)this.speaker=null},{once:true})
+    const gain=this.presence.gain,t=this.ctx.currentTime
+    gain.cancelScheduledValues(t)
+    gain.setTargetAtTime(-7.5,t,.012)
+    gain.setTargetAtTime(0,t+duration,.092)
   }
   event(e){
-    const {side}=this.app
-    if(e.side!=null&&e.side!==-1&&e.side!==side&&e.type!=='ping'&&e.type!=='rescue')return
-    if(e.type==='order'){this.tick(true);if(!e.silent&&!['route','recon','undoPoint','clearDraft','pauseRoute'].includes(e.cmd))this.voice(e.cmd);return}
-    if(e.type==='ping')this.tick(true)
-    if(['arrive','rescue','revive','alarm'].includes(e.type))this.voice(e.type)
+    if(e.type==='ping'||e.type==='order'&&(e.side===this.app.side||e.side===-1))this.tick(true)
   }
   frame(p,dt){
     if(!this.audible)return
