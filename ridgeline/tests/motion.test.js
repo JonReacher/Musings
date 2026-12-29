@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group,Matrix4,Vector3} from 'three'
-import {decodeUniform} from '../src/rig.js'
+import {Box3,Group,Matrix4,Vector3} from 'three'
+import {decodeUniform,skin as deform} from '../src/rig.js'
 import {resetMotion,advanceMotion,solvePose} from '../src/motion.js'
 import {advanceVault,eye,KNIFE_TIME,RELOAD,VAULT_TIME} from '../src/combat.js'
 import {defaultMap,height,World} from '../src/world.js'
@@ -40,6 +40,49 @@ function sole(a,i,z=0){
   const p=bind(i)
   return joint(a,i,p.set(p.x,0,p.z+z))
 }
+
+test('the asymmetric rifle hold preserves paired upper and lower limb lengths',()=>{
+  const length=i=>bind(i).distanceTo(bind(i+1))
+  for(const i of [7,8,14,15])assert(Math.abs(length(i)-length(i+4))<.0005)
+  assert(length(7)>length(8)&&length(14)>length(15))
+})
+
+test('standing proportions hold from the close mesh to the distant silhouette',()=>{
+  // Front view, looking down eight degrees. Average the two sole heights
+  // so the staggered boots do not change the scale of the figure.
+  const a=pose(),view=new Matrix4().makeRotationX(-8*Math.PI/180)
+  for(const [level,mesh] of rig.lods.entries()){
+    const p=new Float32Array(mesh.position.length),v=new Vector3()
+    deform(mesh,a.palette,p,new Float32Array(p.length))
+    const helmet=new Box3(),arms=new Box3(),belt=new Box3(),seam=new Box3()
+    const feet=[new Box3(),new Box3()],legs=[new Box3(),new Box3()]
+    for(let i=0;i<p.length/3;i++){
+      const b=mesh.bones[i*4],dye=rig.channels[mesh.dyes[i*4]],x=mesh.position[i*3]
+      v.fromArray(p,i*3).applyMatrix4(view)
+      if(b===5&&dye==='camo')helmet.expandByPoint(v)
+      if((b>=6&&b<=13)||b===26||b===27)arms.expandByPoint(v)
+      if(b===0&&dye==='harness')belt.expandByPoint(v)
+      if(b===16||b===20)feet[b===16?0:1].expandByPoint(v)
+      if(dye==='trousers'){
+        legs[x<0?0:1].expandByPoint(v)
+        if(Math.abs(x)<.002)seam.expandByPoint(v)
+      }
+    }
+    const crown=helmet.max.y,height=crown-(feet[0].min.y+feet[1].min.y)/2
+    const check=(part,size,target,tolerance=.015)=>{
+      const ratio=size/height
+      assert(Math.abs(ratio-target)<tolerance,part+' at level '+level+' measured '+ratio)
+    }
+    check('helmet width',helmet.getSize(v).x,.125,.01)
+    check('elbow span',arms.getSize(v).x,.39,.02)
+    check('waist width',belt.getSize(v).x,.19)
+    check('crown to inseam',crown-seam.min.y,.555)
+    for(const i of [0,1]){
+      check('crown to knee',crown-joint(a,15+4*i).applyMatrix4(view).y,.725)
+      check('exposed boot',legs[i].min.y-feet[i].min.y,.14)
+    }
+  }
+})
 
 test('the diagonal resting carry rises quickly on a surprise shot without releasing either grip',()=>{
   const a=pose()

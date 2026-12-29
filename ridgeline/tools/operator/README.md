@@ -49,14 +49,24 @@ npm run test:browser
 
 The capture tool stops the game clock, poses one unit, checks its bounds and saves individual PNGs, a contact sheet and a JSON summary in the selected folder. Omit `--field` for a neutral backdrop. Use `--phase` from 0 to 1 to inspect stride or action progress, and `--lod 1` or `--lod 2` to inspect the reduced meshes. The inspection lens is independent of the gameplay field of view. Measure frame rates on the packaged route described in [the performance audit](../../PERFORMANCE.md).
 
+### Check the standing proportions
+
+Choose **Ready** in the inspector. To compare the front, profile and back at the same elevation, run the following after `npm run build:qa`.
+
+```sh
+python3 tests/character-browser.py --backend gpu --poses idle --angles 0,90,180 --elevation 8 --width 720 --height 1380
+```
+
+The front-view check in `tests/motion.test.js` measures from the helmet crown to the average of both soles. The helmet spans about 12% of this height, the elbows 39% and the belt 19%. The inseam starts about 55% down the figure, the knees sit around 72% and the exposed boots account for about 14%. The check uses the posed vertices at all three detail levels and excludes the weapon from the arm span.
+
 ## Asset and renderer contract
 
 - `uniform.py`, `head.py`, `equipment.py`, `carbine.py` and `props.py` build the geometry. `mesh.py` assigns material channels, generates normals, shades edges and packs at most two normalized byte weights per vertex. Rigid vertices use a fast path in `src/rig.js`.
-- The first 22 bones preserve the field character's bind pivots. The weapon, removable magazine, two kneecaps and two elbow pads follow. The hinge helpers use the midpoint of the adjacent joint rotations, so a hard guard retains its shape on a bent limb.
+- The first 22 bones follow the field rig's joint order. The left and right upper arms measure 310 mm, the forearms 272 mm, the thighs 475 mm and the shins 443 mm. The wrist, eye and foot anchors stay aligned with the grips, sights and ground contacts. The weapon, removable magazine, two kneecaps and two elbow pads follow. The hinge helpers use the midpoint of the adjacent joint rotations, so a hard guard retains its shape on a bent limb.
 - `textiles.py` packs a 1024 × 1024 JPEG into four tiles for camouflage, portrait, insignia and canvas. The game splits the tiles and creates two additional camouflage dyes. This gives each page its own mip chain. Each triangle uses one page in both renderers.
 - Every detail level has adjacent body and equipment primitives. They share one index buffer after decoding. The first six meshes are the operator and scout levels in order. Named rigid accessories follow. `_KIT` stores the dye channel, a spare exposure byte, roughness, and a final byte combining three page bits with five metalness bits. The build's second lighting pass writes the exposure byte in place.
 - `motion.mjs` samples `src/motion.js` and `build.py` converts the resulting skin matrices into parent-local glTF tracks. `pack-uniform.mjs` leaves those clips in the downloadable asset and drops them from the embedded copy. The game poses each character directly. The packer uses Meshoptimizer to create a second close-range index stream for software rendering. It retains the original bind positions and protects eyes, patch edges and garment boundaries.
-- WebGL uses 42,908 / 5,443 / 1,014 triangles for the equipped body and 25,120 / 3,599 / 718 for the scout. The software renderer uses 16,348 and 10,048 triangles for the respective near meshes. Separate handheld props and effects add draws as needed. If Automatic switches from WebGL to software mid-mission, it exchanges the near buffers and keeps each actor's pose, equipment and stride.
+- WebGL uses 42,598 / 5,460 / 1,096 triangles for the equipped body and 25,120 / 3,594 / 740 for the scout. The software renderer uses 16,158 and 9,922 triangles for the respective near meshes. Separate handheld props and effects add draws as needed. If Automatic switches from WebGL to software mid-mission, it exchanges the near buffers and keeps each actor's pose, equipment and stride.
 - Before compression the build separates geometry streams into byte planes and stores the difference between adjacent entries. This reversible step applies only to the embedded game and inspector. Browsers with raw deflate support can unpack the model and prepare the texture pages in the menu. Immediate deployment and older browsers use the bundled decoder.
 - WebGL renders the nearest characters into a directional depth map. Above the Performance preset, WebAssembly projects each nearby actor’s smallest mesh into a 64 × 128 shadow mask. A small grid follows the slope, and the silhouette fades to the ordinary contact shadow at nine metres. Both renderers place a separate contact patch under the supporting part of each boot.
 - When the renderer selects a detail level, it considers vertical resolution, lens angle, preset and the previous level. Aiming through optics restores detail at range. Positions and normals are writable per actor. Shared geometry data, dyes and texture pages are reused across the roster. Facial variations and blink state follow the unit ID.

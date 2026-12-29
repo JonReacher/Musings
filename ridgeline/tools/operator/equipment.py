@@ -29,10 +29,17 @@ def pouch(m, center, size, bone, basis=I, fabric='rig', flap='strap'):
 
 def shoulders(m, side):
     # Shoulder yoke, contoured over the clavicle and into the back panel.
-    track = np.array([[.121,1.367,-.164],[.121,1.45,-.153],[.127,1.52,-.112],
-                      [.132,1.553,-.074],[.135,1.565,-.021],[.135,1.555,.041],
-                      [.129,1.514,.105],[.121,1.46,.132],[.117,1.389,.156]])
+    track = np.array([[.119,1.371,-.17],[.119,1.457,-.16],[.124,1.52,-.114],
+                      [.129,1.554,-.074],[.131,1.571,-.021],[.131,1.562,.041],
+                      [.127,1.521,.105],[.12,1.462,.132],[.117,1.389,.156]])
     track[:,0] *= side
+    if m.lod == 2:
+        # Keep the same arch between the two plates in the shadow mesh.
+        arc = track[1::2].copy()
+        arc[:,1] -= .01
+        arc[:,2] *= .88
+        m.grid(np.stack((arc-.035*X,arc+.035*X),axis=1),3,'rig')
+        return
     forward = unit(np.gradient(track,axis=0))
     n = np.cross(forward,X)
     # The tangent crossed with X points up and outwards over the yoke.
@@ -52,60 +59,62 @@ def shoulders(m, side):
 
 
 def belt(m):
-    anchor = np.array([0,1.044,0.])
+    anchor = np.array([0,1.049,0.])
     n = 24 if not m.lod else 12
-    m.loft(anchor, [(-.042,.19,.14),(-.03,.197,.147),(.032,.195,.144),(.04,.191,.14)],
+    m.loft(anchor, [(-.033,.175,.13),(-.027,.181,.135),(.026,.18,.134),(.031,.176,.129)],
            0,'dark',sides=n,caps=False)
-    m.loft(anchor,[(-.024,.2,.15),(.022,.198,.148)],0,'harness',sides=n,caps=False)
-    m.block([0,1.044,-.153],[.081,.054,.016],0,'iron',0x54574c)
-    m.block([0,1.044,-.163],[.054,.039,.007],0,'rubber')
+    m.loft(anchor,[(-.019,.184,.138),(.018,.183,.137)],0,'harness',sides=n,caps=False)
+    m.block([0,1.049,-.141],[.074,.047,.015],0,'iron',0x54574c)
+    m.block([0,1.049,-.15],[.049,.033,.007],0,'rubber')
     if not m.lod:
         for x in [-.068,.068]:
-            m.block([x,1.044,-.141],[.019,.064,.014],0,'strap',basis=rot(0,-x*4,0))
+            m.block([x,1.049,-.129],[.018,.053,.014],0,'strap',basis=rot(0,-x*4,0))
         for i in range(3):
-            m.block([0,1.034+i*.01,-.168],[.032,.003,.003],0,'iron',radius=0)
-    for s in [-1,1]:
-        pouch(m, np.array([.177*s,1.045,.046]), [.096,.103,.072],0,rot(0,s*1.18),'pad')
-    pouch(m,np.array([.03,1.038,.159]),[.157,.108,.071],0,rot(0,.12),'harness','rig')
-    m.panel(np.array([.035,1.025,.2]),.049*X,.049*Y,0,'decal',uv=badge('aid'))
+            m.block([0,1.04+i*.009,-.155],[.03,.003,.003],0,'iron',radius=0)
 
 
 def back(m):
     # Hydration carrier follows the thoracic plate. Each webbing run is
     # tensioned against the pack, with small bartacks between the loops.
-    center = np.array([.014,1.311,.201])
-    sections = [(-.201,.091,.042),(-.177,.112,.066),(-.101,.119,.073),
-                (.082,.119,.068),(.159,.109,.059),(.189,.089,.044)]
+    center = np.array([.01,1.35,.193])
+    sections = [(-.21,.069,.044),(-.186,.083,.066),(-.101,.088,.072),
+                (.093,.088,.068),(.166,.082,.059),(.195,.069,.044)]
     m.loft(center, sections,3,'rig',basis=I,sides=14 if not m.lod else 8,power=.57)
-    m.block([.018,1.311,.26],[.178,.321,.037],3,'harness',radius=.017)
+    m.block(center+[0,0,.057],[.142,.347,.035],3,'harness',radius=.016)
     for i in range(6 if not m.lod else 3):
-        h = 1.184 + i*(.041 if not m.lod else .082)
-        m.block([.018,h,.277],[.172,.023,.011],3,'strap',radius=.002)
+        h = center[1]-.146 + i*(.046 if not m.lod else .092)
+        m.block([.01,h,.267],[.14,.025,.011],3,'strap',radius=.002)
         if m.lod:
             continue
-        for x in [-.046,-.014,.018,.05,.082]:
-            m.panel(np.array([x,h,.2835]),.0025*X,.022*Y,3,'seam')
-    m.block([.017,1.449,.276],[.183,.042,.013],3,'dark')
-    m.panel(np.array([.017,1.449,.283]),.167*X,.028*Y,3,'decal',uv=badge('name'))
+        for x in [-.044,-.017,.01,.037,.064]:
+            m.panel(np.array([x,h,.2735]),.0025*X,.024*Y,3,'seam')
+    m.block(center+[0,.151,.073],[.149,.041,.013],3,'dark')
+    m.panel(center+[0,.151,.08],.14*X,.026*Y,3,'decal',uv=badge('name'))
     # IFF strip below the tape, visible to the other players at a glance.
-    m.block([.017,1.417,.281],[.097,.012,.008],3,'id',radius=.001)
+    m.block(center+[0,.116,.076],[.09,.012,.008],3,'id',radius=.001)
     if not m.lod:
-        for x in [-.078,.108]:
-            seam = [[x,1.151,.25],[x,1.205,.264],[x,1.38,.264],[x,1.455,.247],[x,1.485,.218]]
+        for x in [-.061,.081]:
+            seam = [[x,1.18,.24],[x,1.23,.25],[x,1.41,.248],[x,1.493,.231],[x,1.524,.214]]
             m.pipe(seam,.0041,3,'rim',sides=5)
-        m.pipe([[-.035,1.486,.238],[-.023,1.518,.197],[.047,1.518,.197],[.066,1.486,.238]],
+        m.pipe([[-.035,1.517,.23],[-.023,1.562,.19],[.043,1.562,.19],[.055,1.517,.23]],
                .008,3,'strap',sides=7)
-    pouch(m,np.array([.15,1.221,.168]),[.1,.152,.109],3,rot(0,.55))
+    # Pack the bulk above the narrow belt so the entire load follows the
+    # ribcage. The low transverse first aid pocket caps the hydration bag.
+    for s in [-1,1]:
+        pouch(m,np.array([.186*s,1.211,.016]),[.122,.139,.069],3,rot(0,s*1.48),'pad')
+    pouch(m,np.array([.145,1.246,.16]),[.109,.145,.096],3,rot(0,.55))
+    pouch(m,np.array([.0,1.116,.166]),[.272,.097,.089],3,I,'harness','rig')
+    m.panel(np.array([.075,1.107,.214]),.043*X,.043*Y,3,'decal',uv=badge('aid'))
     # Radio, short whip, push-to-talk switch and the cable over the yoke.
-    radio = np.array([-.134,1.355,.184])
+    radio = np.array([-.131,1.369,.174])
     m.block(radio,[.09,.23,.093],3,'dark',radius=.015)
     m.block(radio+[0,-.036,.009],[.105,.174,.111],3,'pad',radius=.013)
     m.block(radio+[0,.01,.063],[.105,.038,.009],3,'strap',radius=.003)
     m.block(radio+[0,.095,.046],[.069,.023,.008],3,'rubber')
-    m.pipe([[-.155,1.441,.19],[-.156,1.524,.19],[-.168,1.647,.196],[-.182,1.752,.218]],
-           [.011,.007,.0048,.004],3,'rubber',sides=7)
+    m.pipe([[-.15,1.462,.184],[-.151,1.524,.185],[-.154,1.674,.192]],
+           [.01,.006,.004],3,'rubber',sides=7)
     if not m.lod:
-        m.pipe([[-.182,1.743,.217],[-.183,1.76,.22]],.005,3,'gun')
+        m.pipe([[-.154,1.668,.192],[-.154,1.682,.192]],.005,3,'gun')
         m.pipe([[-.113,1.462,.199],[-.113,1.495,.199]],.013,3,'rail',sides=9)
         m.pipe([[-.119,1.474,.185],[-.137,1.527,.12],[-.146,1.568,.048],
                 [-.144,1.577,-.025],[-.153,1.551,-.098],[-.164,1.456,-.154],
@@ -118,8 +127,8 @@ def back(m):
 def front(m):
     # Segmented plate and tension bands, with the top clipped for the arms.
     c = np.array([0,1.314,-.133])
-    p = [(-.185,.148,.035),(-.148,.168,.049),(-.02,.167,.056),
-         (.075,.152,.056),(.153,.112,.039),(.169,.094,.021)]
+    p = [(-.21,.146,.035),(-.166,.169,.049),(-.02,.171,.056),
+         (.085,.156,.056),(.166,.123,.04),(.194,.102,.021)]
     m.loft(c,p,3,'rig',sides=12 if not m.lod else 8,power=.47)
     m.block([0,1.322,-.187],[.271,.165,.016],3,'harness',radius=.007)
     if not m.lod:
@@ -133,10 +142,10 @@ def front(m):
         m.panel(np.array([-.066,1.392,-.201]),-.064*X,.02*Y,3,'decal',uv=badge('serial'))
     # Pleated ammunition pouches follow a shallow arc across the chest.
     for i in [-1.5,-.5,.5,1.5]:
-        x = .073*i
-        p = np.array([x,1.245,-.209+.011*i*i])
+        x = .076*i
+        p = np.array([x,1.228,-.209+.011*i*i])
         basis = rot(0,pi-.171*i)
-        pouch(m,p,[.072,.173,.081],3,basis,'pad','rig')
+        pouch(m,p,[.075,.19,.081],3,basis,'pad','rig')
         if not m.lod:
             m.block(p + basis@[0,.062,.05],[.027,.049,.006],3,'strap',basis=basis,radius=.002)
             m.block(p + basis@[0,.022,.048],[.014,.016,.008],3,'dark',basis=basis,radius=.003)
@@ -145,21 +154,24 @@ def front(m):
 def build_kit(m):
     m.outfit = 'kit'
     n = [22,12,7][m.lod]
-    rows = [(1.105,.166,.127),(1.14,.189,.154),(1.231,.197,.157),
-            (1.36,.206,.155),(1.421,.188,.142),(1.462,.142,.13)]
+    rows = [(1.082,.164,.124),(1.135,.184,.15),(1.231,.199,.157),
+            (1.36,.205,.155),(1.428,.189,.142),(1.479,.149,.122)]
     if m.lod == 2:
         rows = rows[::2]
     m.loft([0,0,0],rows,3,'harness',sides=n,power=.8)
-    if m.lod == 2:
-        m.loft([0,1.304,.178],[(-.2,.141,.073),(.01,.157,.092),(.182,.129,.066)],
-               3,'rig',sides=6,power=.57)
-        m.panel(np.array([0,1.35,.275]),.116*X,.034*Y,3,'id')
-        return
     for side in [-1,1]:
         shoulders(m,side)
         if not m.lod:
-            for y in [1.188,1.243,1.302]:
+            for y in [1.266,1.31,1.354]:
                 m.block([.191*side,y,.003],[.022,.031,.16],3,'strap',radius=.005)
+    if m.lod == 2:
+        m.loft([0,1.307,-.12],[(-.195,.135,.088),(-.06,.158,.112),(.18,.104,.048)],
+               3,'rig',sides=6,power=.48)
+        m.loft([0,1.33,.178],[(-.26,.136,.067),(.01,.151,.092),(.206,.112,.062)],
+               3,'rig',sides=6,power=.57)
+        m.panel(np.array([0,1.386,.275]),.116*X,.034*Y,3,'id')
+        m.loft([0,1.049,0],[(-.032,.185,.139),(.031,.184,.138)],0,'harness',sides=8,caps=False)
+        return
     front(m)
     back(m)
     belt(m)

@@ -10,9 +10,13 @@ import {Parts} from './weapons/parts.js'
 import {okc,patrolBlade} from './weapons/special.js'
 
 const axisY=new Vector3(0,1,0)
-const holster=new Matrix4().makeRotationX(-1.51).setPosition(-.269,.918,-.034)
+// The shell, stowed pistol and the pistol hand-off share the same seat
+// between the two thigh straps, including when the leg swings forward.
+const thighMount=new Matrix4().makeRotationZ(-.101).multiply(new Matrix4().makeRotationX(.061))
+  .setPosition(-.244,.847,-.034)
+const holster=thighMount.clone().multiply(new Matrix4().makeRotationX(-Math.PI/2))
 const pack=new Matrix4().makeBasis(new Vector3(0,0,-1),new Vector3(-.94,.34,0).normalize(),
-  new Vector3(.34,.94,0).normalize()).setPosition(.12,1.58,.313)
+  new Vector3(.34,.94,0).normalize()).setPosition(.12,1.58,.303)
 
 // Reuse the bind-space gun frame for all three meshes. These are the
 // original glove centres on the handguard and on the trigger grip. The
@@ -66,16 +70,16 @@ function carrier(full){
   // A drop-leg shell hugs the outside of the cargo pocket. The pistol
   // grip, sight and slide remain visible above the retention clip.
   const b=new Batch()
-  b.box(-.228,.849,-.008,.049,.144,.091,0x333930,0,0,-.09)
-  b.box(-.295,.835,-.021,.011,.117,.094,0x222a28,-.06,0,-.09)
-  for(const z of [-.069,.026])b.box(-.271,.835,z,.054,.117,.01,0x272c28,-.06)
-  b.box(-.296,.885,-.021,.014,.024,.109,0x56573d,-.06)
-  b.box(-.27,.802,-.021,.069,.026,.11,0x41493a,-.06)
+  b.box(.041,-.069,.026,.049,.144,.091,0x333930)
+  b.box(-.026,-.083,.013,.011,.117,.094,0x222a28)
+  for(const z of [-.035,.06])b.box(-.002,-.083,z,.054,.117,.01,0x272c28)
+  b.box(-.027,-.033,.013,.014,.024,.109,0x56573d)
+  b.box(-.001,-.116,.013,.069,.026,.11,0x41493a)
   if(full){
-    b.box(-.303,.887,.005,.009,.032,.025,0x272c26)
-    b.box(-.3,.832,-.045,.008,.088,.018,0x333b36)
-    b.box(-.301,.836,.018,.008,.093,.013,0x313934)
-    b.tube(-.309,.886,.005,.006,.005,0x939480,1,7,0,0,Math.PI/2)
+    b.box(-.034,-.031,.039,.009,.032,.025,0x272c26)
+    b.box(-.031,-.086,-.011,.008,.088,.018,0x333b36)
+    b.box(-.032,-.082,.052,.008,.093,.013,0x313934)
+    b.tube(-.04,-.032,.039,.006,.005,0x939480,1,7,0,0,Math.PI/2)
   }
   return b.mesh(null)
 }
@@ -198,7 +202,7 @@ function armed(body,rig,frame,level){
   rig.fit??=fitting(rig,frame,active)
   add(active,rig.fit.mount,gun)
   if(stowed&&level<2){
-    add(carrier(!level),new Matrix4(),14)
+    add(carrier(!level),thighMount,14)
     const other=itemModel(stowed,null,level+3)
     const {grips,muzzleHeight}=other.userData
     const scale=stowed.pistol?.87:.78
