@@ -148,7 +148,9 @@ function dial(b,y,z,lit,high,broken){
   b.use(lit&&b.night?LIT_GLASS:FLAT).tube(0,y,z+.158,.939,.067,0xffecc0,1,20,pi/2)
   if(lit)b.night?.add(b,'window',0,y,z+.228,0,1)
   const f=b.fine().use(FLAT)
-  if(b.high)panel(f,art.clock,0,y,z+.201,1.956,1.956,0,lit&&b.night?0xffe1a5:0xffffff,0,0,24)
+  // The face replaces the hands, so it must stay with the tower when
+  // narrow fittings drop out. Only the pane with a working lamp transmits.
+  if(b.high)panel(b,art.clock,0,y,z+.201,1.956,1.956,0,0xffffff,0,0,24,null,lit&&!!b.night)
   else{
     for(let i=0;i<12;i++){
       const a=i*pi/6,r=i%3?.829:.786

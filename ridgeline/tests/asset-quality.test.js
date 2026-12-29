@@ -6,6 +6,7 @@ import {Batch} from '../src/mesh.js'
 import {rng,item,fieldTypes} from '../src/world.js'
 import {planInteriors} from '../src/rooms.js'
 import {populate} from '../src/scenery.js'
+import {europeBuilding} from '../src/europe.js'
 import {art,region,panel,PAINT,ILLUMINATED} from '../src/high/paint.js'
 import {verge} from '../src/high/materials.js'
 import {itemModel,attachmentModel} from '../src/weapon-models.js'
@@ -183,6 +184,42 @@ test('a blackout turns lit curtains into dark glazing and leaves painted signs u
     const lit=draw(cell,false)
     assert.equal(lit.layer,ILLUMINATED)
     assert.deepEqual(draw(cell,true),{...lit,layer:PAINT})
+  }
+})
+
+test('distant High belfries retain their dials, stained glass and the original single clock lamp',()=>{
+  class Facade extends Sample{
+    trim=new Sample()
+    dials=[]
+    glass=[]
+    fine(){
+      this.trim.location.copy(this.location)
+      return this.trim.use(this.layer,this.repeat)
+    }
+    detail(){return this.fine()}
+    put(g,...args){
+      if(this.layer===PAINT||this.layer===ILLUMINATED){
+        const [u,v]=g.attributes.uv.array
+        for(const [id,list] of [[art.clock,this.dials],[art.rose,this.glass]]){
+          const [x,y,side]=region(id)
+          if(u*1024>=x&&u*1024<x+side&&v*1024>=y&&v*1024<y+side)list.push(this.layer)
+        }
+      }
+      super.put(g,...args)
+    }
+  }
+  for(const k of ['church','churchHit','churchRuin'])for(const decorated of [false,true]){
+    for(const time of ['day','night','blackout']){
+      const b=new Facade().at(0,0,0)
+      b.high=true
+      b.blackout=time==='blackout'
+      if(time==='night')b.night=new NightLights()
+      assert(europeBuilding(b,item(k,0,0),decorated))
+      assert.equal(b.dials.length,decorated?4:2)
+      assert.equal(b.dials.filter(layer=>layer===ILLUMINATED).length,time==='night'&&k!=='churchRuin'?1:0)
+      if(k!=='churchRuin')assert(b.glass.length>1)
+      assert(b.glass.every(layer=>layer===(b.blackout?PAINT:ILLUMINATED)))
+    }
   }
 })
 

@@ -23,7 +23,7 @@ export function streetFace(b,plan,face,colors,decorated){
       const lit=r<=1&&hall&&x<0&&!damage&&!!b.night
       const motif=church?art.rose:lit?art.amber:hall?art.transom:art.cab
       for(const s of sides){
-        panel(f,motif,x,(hi+cut)/2,mid+s*(church?.045:.038),w-.102,hi-cut-.023,s<0?pi:0)
+        panel(church?b:f,motif,x,(hi+cut)/2,mid+s*(church?.045:.038),w-.102,hi-cut-.023,s<0?pi:0)
       }
     }
     if(church){
@@ -121,7 +121,7 @@ export function townFront(b,plan,colors){
     }
   }
   if(family==='church'){
-    if(damage!==2)circle(f,art.rose,0,5.11,z+.219,1.48)
+    if(damage!==2)circle(b,art.rose,0,5.11,z+.219,1.48)
     const height=damage===2?8.87:11.67
     for(const s of sides){
       f.use(STONE).box(-3.16+s*1.19,height-1.601,z+.389,.122,2.444,.133,ivory)
