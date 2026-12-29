@@ -38,12 +38,17 @@ def exercise(browser, name, east=False):
     click('ed-save')
     click('back')
     default = mission['environment']['time']
+    # A fresh briefing uses the authored time. Returning to the same map
+    # keeps the player's override without changing the saved mission.
+    selected = default
     for time in ['day', 'night']:
         burning = time == 'night' or east
         click('solo')
         assert find('#maps option:checked').inner_text() == mission['name']
-        assert find('#time-of-day').input_value() == default
+        assert tab.evaluate('testGame.map.environment.time') == default
+        assert find('#time-of-day').input_value() == selected
         find('#time-of-day').select_option(time)
+        selected = time
         click('deploy')
         tab.wait_for_function('testGame.sim?.time>.2')
         assert tab.evaluate('testGame.sim.night') == (time == 'night')
