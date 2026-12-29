@@ -10,7 +10,7 @@ Choose **Asset quality** separately from **Render quality**. On a laptop, start 
 
 High shares one 1024 × 1024 sheet for glass, painted trim, plants, signs, fabric and vehicle fittings. The six software mip levels together use about 5.33 MiB. The scenery worker uses spare space in its existing memory. Basic leaves the sheet out of the scene.
 
-Fine trim drops out as its projected size falls. Rocks, cacti, palms, banana groves and reed beds switch to simpler meshes at a distance. Magnification brings detail back. Nearby soldiers carry extra fittings on their existing joints. The two more distant rigs keep the original triangle counts. On a trail, High smooths the light and wheel tracks while keeping the grain of the ground texture.
+Fine trim drops out as its projected size falls. Rocks, cacti, palms, banana groves and reed beds switch to simpler meshes at a distance. High draws fir trunks in 54 m groups so a busy forest needs fewer draw calls. Roots and low branches stay in 13.5 m groups for close views. Magnification brings detail back. Nearby soldiers carry extra fittings on their existing joints. The two more distant rigs keep the original triangle counts. On a trail, High smooths the light and wheel tracks while keeping the grain of the ground texture.
 
 For repeatable runs, use the same build, alternate the order and close other busy tabs. The second command fixes the pixel count so that adaptation cannot conceal the difference in work per frame. Repeat each with `--assets high`. The JSON includes the selected assets, render preset, actual resolutions, timing windows, scene buffer estimates and mission result. When comparing a Studio mission, keep its **Pack decoration**, time and weather fixed.
 
@@ -21,7 +21,7 @@ npm run benchmark -- --backend cpu --quality native --assets basic --lock --widt
 
 ### Moving squads
 
-Use Node 24 and Chromium from the `ridgeline` directory. Set `CHROMIUM` to the browser executable if needed. The [paired replay](tests/compare-asset-motion.mjs) uses the same [scenarios and commands](tests/battlefield-scenarios.mjs) as the fixed-resolution tests. Omit `--scenes` for all four missions. Each pair starts a fresh browser for each asset set. The next pair runs in reverse order.
+Use Node 24 and Chromium from the `ridgeline` directory. Set `CHROMIUM` to the browser executable if needed. The [paired replay](tests/compare-asset-motion.mjs) uses the same [scenarios and commands](tests/battlefield-scenarios.mjs) as the fixed-resolution tests. Use `--scenes ledger,blackout,forest,town,fire,battle` to include both Iron Junction routes. Each pair starts a fresh browser for each asset set. The next pair runs in reverse order.
 
 ```sh
 npm run build:qa

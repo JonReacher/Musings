@@ -60,7 +60,9 @@ The renderer updates on camera or document changes. Moving the pointer normally 
 
 [`asset-quality.js`](../../ridgeline/src/asset-quality.js) normalizes the `ridgeline.options.assetQuality` value to `high` or `basic`. Invalid or missing values use High. The URL parameter `?assets=basic` or `?assets=high` overrides the value for a visit. Each player and editor owns its display settings.
 
-Version 4 stores `theater.detail` as **Pack decoration** in the mission. It selects regional population density and architectural trim. Keep that value independent of `assetQuality` for all previews, imports and co-op sessions.
+The two pages can be open at the same time. Saving asset quality preserves the latest options from the other tab. Saving controls or rendering preferences preserves the last explicit asset choice. A change in another tab takes effect on reload, so a live match keeps its current visuals. **Reset settings** restores High.
+
+Versions 4 and 5 store `theater.detail` as **Pack decoration** in the mission. It selects regional population density and architectural trim. Keep that value independent of `assetQuality` for all previews, imports and co-op sessions.
 
 The library, inspector, perspective and playtest pass the level into the common scenery builders. [`thumbnails.js`](../src/thumbnails.js) keeps separate preview and picking geometry for each level. The 3D environment key includes asset quality even when the draft, terrain and current population preview are unchanged. Changing quality rebuilds the view and queues thumbnails through the existing preview loop. It leaves `MapEdits`, export, brush seeds, grouping, validation, collision and co-op packets untouched.
 

@@ -231,7 +231,7 @@ Both editors fit objects to the ground automatically. Closed buildings use stone
 
 ## Asset quality
 
-Choose **Settings → Display → Asset quality** in Commander or **Asset quality** below **Operations** in [Ghost Studio](../ghost-studio/index.html). Both standalone pages include both sets. Pages served from the same origin read the same local preference when they open. Browsers can give downloaded HTML files separate storage, so select the level in each file if needed.
+Choose **Settings → Display → Asset quality** in Commander or **Asset quality** below **Operations** in [Ghost Studio](../ghost-studio/index.html). Both standalone pages include both sets. Pages served from the same origin read the same local preference when they open. An already open tab keeps its current view. Browsers can give downloaded HTML files separate storage, so select the level in each file if needed.
 
 | Setting | What you see |
 | --- | --- |

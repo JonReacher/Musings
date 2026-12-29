@@ -1,5 +1,7 @@
 # Battlefield performance checks
 
+For the current [Basic and High asset comparison](../../ridgeline/PERFORMANCE.md#basic-and-high-assets), see the Commander audit. It covers adaptive play, fixed-resolution runs, regional scenery and WebGL draw counts. The results below document the earlier performance work and the original mission layouts used as references.
+
 ## Baseline and targets
 
 The starting point is the Milestone 5 merge `ce92591d790be66b1a86fb6069b55bf249281d43`. Both standalone pages were verified against the live site. The QA fixture rebuilt in a detached checkout was byte-identical to the one used for regression tests. No gameplay or renderer changes preceded the baseline.
