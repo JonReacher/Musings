@@ -6,14 +6,34 @@ The built-in v0.7 benchmark runs the same First Light rescue with five M4A1s on 
 
 Choose **Asset quality** separately from **Render quality**. On a laptop, start with High assets, High · Fast rendering and adaptive resolution. Use **Settings → Camera views → Assets** to compare the models from a fixed pose. Run **60 s benchmark** with each set to compare motion. If turns feel slow or adaptive resolution is losing too much detail, try Basic. The same maps and saves work in both modes.
 
-High shares a single 1024 × 1024 sheet for glass, painted trim, plants, signs, fabric and vehicle fittings. The six software mip levels together use about 5.33 MiB. The scenery worker uses spare space in its existing memory. Basic leaves the sheet out of the scene. Fine trim drops out as its projected size falls, with separate distant meshes for rocks and desert plants. Magnification brings detail back. Nearby soldiers carry additional fittings on their existing joints. The two more distant rigs keep the original triangle counts.
+High shares one 1024 × 1024 sheet for glass, painted trim, plants, signs, fabric and vehicle fittings. The six software mip levels together use about 5.33 MiB. The scenery worker uses spare space in its existing memory. Basic leaves the sheet out of the scene.
 
-For repeatable runs, use the same build, alternate the order and close other busy tabs. The second command fixes the pixel count so that adaptation cannot conceal the difference in work per frame. Repeat each with `--assets high`. The JSON includes the selected assets, render preset, actual resolutions, timing windows, scene buffer estimates and mission result.
+Fine trim drops out as its projected size falls. Rocks, cacti, palms, banana groves and reed beds switch to simpler meshes at a distance. Magnification brings detail back. Nearby soldiers carry extra fittings on their existing joints. The two more distant rigs keep the original triangle counts. On a trail, High smooths the light and wheel tracks while keeping the grain of the ground texture.
+
+For repeatable runs, use the same build, alternate the order and close other busy tabs. The second command fixes the pixel count so that adaptation cannot conceal the difference in work per frame. Repeat each with `--assets high`. The JSON includes the selected assets, render preset, actual resolutions, timing windows, scene buffer estimates and mission result. When comparing a Studio mission, keep its **Pack decoration**, time and weather fixed.
 
 ```sh
 npm run benchmark -- --backend cpu --quality native --assets basic
 npm run benchmark -- --backend cpu --quality native --assets basic --lock --width 960 --height 540
 ```
+
+### Regional scenery
+
+These measurements isolate scenery cost on the nine [Studio starters](../ghost-studio/examples/). In each mission the camera followed the same sweep on both tiers, with **Pack decoration** set to High. Chromium 156 ran the High · Fast software renderer at 960 × 540 on a shared Linux host with a four-core CPU quota. The simulation was paused and the first-person weapon hidden. Each tier drew 12 warm-up frames and 84 timed frames per view, alternating in groups of six. All timed draws used the worker. Times exclude simulation and display.
+
+| Mission | Objects | Basic median | High median | Basic P95 | High P95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Belfry Crossing | 550 | 19.00 ms | 20.35 ms | 36.9 ms | 34.0 ms |
+| Fallow Mill | 314 | 14.55 ms | 17.60 ms | 18.6 ms | 22.0 ms |
+| Last Tram | 297 | 26.25 ms | 24.15 ms | 56.3 ms | 38.3 ms |
+| Foundry Row | 259 | 12.45 ms | 13.25 ms | 16.9 ms | 18.7 ms |
+| Timber Line | 3,057 | 20.80 ms | 21.60 ms | 29.5 ms | 33.4 ms |
+| Green Hollow | 674 | 24.90 ms | 20.40 ms | 30.4 ms | 26.0 ms |
+| North Quay | 185 | 8.65 ms | 8.60 ms | 11.5 ms | 12.5 ms |
+| High Divide | 577 | 12.60 ms | 13.25 ms | 16.8 ms | 17.4 ms |
+| Salt Yard | 388 | 9.70 ms | 11.90 ms | 13.1 ms | 14.0 ms |
+
+The median of the nine paired differences was 0.8 ms more per draw on High. The starting view in Green Hollow drew 155,632 triangles on High and 329,196 on Basic. The cost of extra materials and smaller groups varies with the view. Fallow Mill drew fewer triangles on High and still took about 3 ms longer.
 
 ## Enhanced at 1080p
 
@@ -104,7 +124,9 @@ The regular game link defaults to **High · Fast**, **Software**, **Adaptive res
 
 The reference laptop's Automatic run switched to WebAssembly 3.05 seconds into the timed route. It averaged 32.81 FPS, with 21.11 FPS in the slowest ten seconds and two gaps of at least one second. Its 451,584 median pixels equal 896 × 504 at 16:9. The last frame was 819 × 461. The new adaptive software preset starts at that median area and changes it in small steps based on redraws. It ignores cached scenery when deciding how much detail to add. It normally protects 832 × 468 pixels and allows a lower emergency budget under sustained overload. Dimensions here assume a 16:9 viewport large enough for the chosen budget.
 
-High · Fast uses one extra worker on browsers with WebAssembly SIMD and at least four reported logical processors. Each frame uses one camera pose. The worker draws upper scenery rows while the main thread draws the lower rows and foreground. A depth comparison combines those parts before the existing edge filter and HUD. The split adjusts to the measured cost of each part. The worker keeps its own texture and mesh data. If the browser blocks workers or a reply times out, the same renderer can draw the entire image locally. If WebAssembly itself is unavailable, adaptive JavaScript rendering starts at 512 × 288.
+High · Fast uses one extra worker on browsers with WebAssembly SIMD and at least four reported logical processors. Each frame uses one camera pose. The worker draws upper scenery rows while the main thread draws the lower rows and foreground. A depth comparison combines those parts before the existing edge filter and HUD. The split adjusts to the measured cost of each part. The worker keeps its own texture and mesh data.
+
+If the browser blocks workers or a reply takes longer than 250 ms, the main thread draws the whole frame. A worker that replies within the next second can rejoin on a subsequent frame. The renderer discards the late image. If the worker stays silent or misses a second deadline, the renderer terminates it and continues on the main thread. If WebAssembly itself is unavailable, adaptive JavaScript rendering starts at 512 × 288.
 
 ### High · Fast measurements
 
