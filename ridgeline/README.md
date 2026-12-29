@@ -244,6 +244,8 @@ Studio’s **Packs → Pack decoration** controls the density of regional scener
 
 To compare a scene, open **Settings → Camera views** and toggle **Assets**. The camera and render preset stay fixed. This comparison leaves the saved preference alone. You can also open [Basic](index.html?assets=basic) or [High](index.html?assets=high) for one visit.
 
+For a moving comparison on your own computer, run **60 s benchmark** with each setting. From a development checkout you can also [replay the same squad inputs](PERFORMANCE.md#moving-squads) on both asset sets with adaptive resolution.
+
 ## Graphics
 
 **Render quality** controls shading and resolution independently of the assets. For a laptop, start with High assets and leave adaptive resolution on. Try Basic on the same camera if turns feel slow.

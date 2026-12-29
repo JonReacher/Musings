@@ -19,6 +19,28 @@ npm run benchmark -- --backend cpu --quality native --assets basic
 npm run benchmark -- --backend cpu --quality native --assets basic --lock --width 960 --height 540
 ```
 
+### Moving squads
+
+Use Node 24 and Chromium from the `ridgeline` directory. Set `CHROMIUM` to the browser executable if needed. The [paired replay](tests/compare-asset-motion.mjs) uses the same [scenarios and commands](tests/battlefield-scenarios.mjs) as the fixed-resolution tests. Omit `--scenes` for all four missions. Each pair starts a fresh browser for each asset set. The next pair runs in reverse order.
+
+```sh
+npm run build:qa
+npm run benchmark:assets -- --scenes town,fire --repeat 2
+```
+
+The reports in `reports/asset-motion/` include frame intervals, internal resolution, worker use and the final simulation state. The replay checks that the state matches across both tiers and every repetition. Rebuild the QA page after changing the game.
+
+In the table below the normal browser frame loop runs a ten-second route with High · Fast and adaptive resolution. Chromium 156 used WebAssembly SIMD, a scenery worker and a 1920 × 1080 window. The browser reported four cores on a shared Linux host with a four-core quota. After 40 warm-up frames each mission restarted at 896 × 504. Both tiers received identical commands for 300 simulation ticks, even when multiple ticks shared a frame.
+
+| Mission | Basic FPS | High FPS | Basic P95 | High P95 |
+| --- | ---: | ---: | ---: | ---: |
+| Timber Line | 37.1 | 35.1 | 48.4 ms | 51.1 ms |
+| Belfry Crossing, day | 36.4 | 30.7 | 45.3 ms | 57.7 ms |
+| Belfry Crossing, night | 26.1 | 24.0 | 59.7 ms | 65.2 ms |
+| Crossfire | 34.4 | 29.3 | 45.7 ms | 55.1 ms |
+
+Each value averages six runs per setting. P95 is the interval within which 95% of frames finished. Host load varied considerably. For example, Basic ranged from 25.9 to 45.9 FPS on Timber Line. Night fires were the heaviest workload. Even with adaptive resolution, both settings averaged below 30 FPS there. These numbers describe this test host. Use the in-game benchmark on your own laptop before choosing a preset.
+
 ### Regional scenery
 
 These measurements isolate scenery cost on the nine [Studio starters](../ghost-studio/examples/). In each mission the camera followed the same sweep on both tiers, with **Pack decoration** set to High. Chromium 156 ran the High · Fast software renderer at 960 × 540 on a shared Linux host with a four-core CPU quota. The simulation was paused and the first-person weapon hidden. Each tier drew 12 warm-up frames and 84 timed frames per view, alternating in groups of six. All timed draws used the worker. Times exclude simulation and display.
@@ -36,6 +58,21 @@ These measurements isolate scenery cost on the nine [Studio starters](../ghost-s
 | Salt Yard | 388 | 9.70 ms | 11.90 ms | 13.1 ms | 14.0 ms |
 
 The median of the nine paired differences was 0.8 ms more per draw on High. The starting view in Green Hollow drew 155,632 triangles on High and 329,196 on Basic. The cost of extra materials and smaller groups varies with the view. Fallow Mill drew fewer triangles on High and still took about 3 ms longer.
+
+### WebGL scene complexity
+
+The [battlefield replay](../ghost-studio/docs/PERFORMANCE.md#reproduce-the-runs) counted WebGL work at 960 × 540 on High · Fast. Each route used 12 warm-ups and 120 frames with fixed inputs. Counts include the passes submitted by the renderer. Chromium used SwiftShader for visual verification. A physical GPU is needed to measure hardware frame rates.
+
+| Mission | Basic draws per frame | High draws per frame | Basic triangles per frame | High triangles per frame |
+| --- | ---: | ---: | ---: | ---: |
+| Timber Line | 198 | 465 | 265,343 | 244,558 |
+| Belfry Crossing, day | 96 | 150 | 280,959 | 254,033 |
+| Belfry Crossing, night | 98 | 152 | 283,318 | 256,846 |
+| Crossfire | 220 | 383 | 419,712 | 396,394 |
+
+High used one additional texture per scene. Separate batches let the renderer drop fine fittings and substitute simpler plant shapes at a distance. These routes submitted fewer triangles and more draw calls with High. Draw overhead can still cost time, particularly in a forest. The tower clock and stained glass stay in the main building mesh so they remain visible from the far side of a street.
+
+The 40 sampled Basic frames matched the colour checksums and actor states from Milestone 6 (`d21b238`). High changed the images and kept the same simulation results. All 12 full PNG pairs from frames 12, 60 and 120 were also compared against the earlier build.
 
 ## Enhanced at 1080p
 

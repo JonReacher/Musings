@@ -13,6 +13,7 @@
     "build:qa": "node build.mjs --qa",
     "build:inspector": "node build.mjs --inspector",
     "benchmark": "python3 tests/run-benchmark.py",
+    "benchmark:assets": "node tests/compare-asset-motion.mjs",
     "test:browser": "python3 tests/check-browser.py"
   },
   "dependencies": {
