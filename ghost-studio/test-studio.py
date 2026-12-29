@@ -101,13 +101,15 @@ def exercise(browser):
     key('/')
     key('Escape')
     assert search.input_value() == ''
-    for name in ['Motor Pool', 'Four Pines', 'Hillside Check', 'Rimrock Pass', 'Switchback']:
+    for name in ['Motor Pool', 'Four Pines', 'Hillside Check', 'Pine Hollow', 'Rimrock Pass', 'Switchback']:
         click('open')
         find('[data-do="ed-template"]', has_text=name).click()
         assert draft()['name'] == name
         assert find('#ed-check.valid').count() == 1
         if name == 'Rimrock Pass':
             assert draft() == json.loads((ROOT/'examples/rimrock-pass.json').read_text())
+        if name == 'Pine Hollow':
+            assert draft() == json.loads((ROOT/'examples/pine-hollow.json').read_text())
     assert draft() == json.loads((ROOT/'examples/switchback.json').read_text())
     assert not errors, errors
     tab.close()

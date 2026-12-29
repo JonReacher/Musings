@@ -8,10 +8,11 @@ import {exportMission,protectedLibrary,readMission} from './src/files.js'
 
 const source=value=>'{"metadata":'+value+','+JSON.stringify(emptyMap()).slice(1)
 
-test('all four Studio templates pass Commander’s mission checks after a JSON round trip',()=>{
+test('all Studio templates pass Commander’s mission checks after a JSON round trip',()=>{
   const original=defaultMap()
-  const demo=JSON.parse(readFileSync(new URL('./examples/switchback.json',import.meta.url),'utf8'))
-  for(const raw of [original,practiceMap(original),depotMap(original),demo]){
+  const demos=['switchback','rimrock-pass','hillside-check','pine-hollow'].map(name=>
+    JSON.parse(readFileSync(new URL('./examples/'+name+'.json',import.meta.url),'utf8')))
+  for(const raw of [original,practiceMap(original),depotMap(original),...demos]){
     const file=exportMission(readMission(JSON.stringify(raw)))
     assert.deepEqual(JSON.parse(file),raw)
     assert.equal(checkMission(importMap(file)).name,raw.name)
@@ -77,7 +78,7 @@ test('reject duplicate keys and excessive nesting, ignoring punctuation in strin
   assert.deepEqual(JSON.parse(exportMission(map)),JSON.parse(harmless))
 })
 
-test('export fits Commander’s exact UTF-8 limit or refuses without dropping metadata',()=>{
+test('export keeps every field past the legacy UTF-8 boundary and import requires confirmation',()=>{
   const max=512*1024
   const raw={...emptyMap(),note:'😀'.repeat(120000)}
   raw.note+='a'.repeat(max-Buffer.byteLength(JSON.stringify(raw)))
@@ -89,7 +90,11 @@ test('export fits Commander’s exact UTF-8 limit or refuses without dropping me
   const over=JSON.stringify(raw)
   assert.throws(()=>readMission(over),/512 KiB/)
   const draft=readMission(over,{draft:true})
-  assert.throws(()=>exportMission(draft),/512 KiB/)
+  const complete=exportMission(draft)
+  assert.equal(Buffer.byteLength(complete),max+1)
+  assert.deepEqual(JSON.parse(complete),raw)
+  assert.equal(editorJSON(readMission(over,{confirmedLarge:true})),complete)
+  assert.throws(()=>readMission(over.replace('"seed":443','"seed":1e309'),{confirmedLarge:true}),/precision/)
   assert.deepEqual(JSON.parse(editorJSON(draft)),raw)
 })
 

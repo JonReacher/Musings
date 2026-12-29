@@ -125,7 +125,7 @@ def exercise(browser):
         tool.click()
         x, z = -60 + (i % 7)*20, -60 + (i // 7)*20
         tab.mouse.click(*point(x, z))
-    assert tab.locator('#ed-count').text_content().startswith('31 /')
+    assert tab.locator('#ed-count').text_content() == '27 assets'
     assert tab.locator('#ed-check.valid').count() == 1
     click('ed-3d')
     tab.wait_for_selector('.ed-perspective[data-ready=true]')

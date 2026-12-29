@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Raycaster,Vector3} from 'three'
 import {MapEdits,addTrail,cursorAt,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from '../src/editor-state.js'
-import {at,checkMission,clone,defaultMap,emptyMap,fieldTypes,height,item,MAX_GUARDS,MAX_ITEMS,pos,singles,types} from '../src/world.js'
+import {at,checkMission,clone,defaultMap,emptyMap,fieldTypes,height,item,MAX_GUARDS,LEGACY_ITEMS,pos,singles,types} from '../src/world.js'
 import {Mission,movePlayer} from '../src/sim.js'
 import {base} from '../src/combat.js'
 import {makeTerrain} from '../src/ground.js'
@@ -216,7 +216,7 @@ test('village props use the existing geometry and local room plans on a rescue m
   for(const o of map.rooms)assert.equal(sim.world.roomAt(o.x,o.z),o)
   assert.ok(sim.prisoner)
 })
-test('invalid imports and object budgets do not damage the draft',()=>{
+test('invalid imports and excess guards are rejected while scenery can pass the old count',()=>{
   assert.throws(()=>importMap('not JSON'),/valid JSON/)
   const state=new MapEdits(emptyMap())
   assert.throws(()=>state.change(m=>{m.items.push(item('unknown',1,2))}),/Invalid/)
@@ -225,11 +225,11 @@ test('invalid imports and object budgets do not damage the draft',()=>{
   assert.equal(state.past.length,0)
   for(let i=0;i<MAX_GUARDS;i++)place(state.map,'guard',pos(-20+i,2))
   assert.throws(()=>place(state.map,'patrol',pos(1,12),0,1,pos(1,15)),/guards/)
-  while(state.map.items.length<MAX_ITEMS)place(state.map,'bush',pos(20,24))
-  assert.throws(()=>place(state.map,'fir',pos(-12,30)),/limit/)
+  while(state.map.items.length<LEGACY_ITEMS)place(state.map,'bush',pos(20,24))
+  place(state.map,'fir',pos(-12,30))
   place(state.map,'bravo',pos(-12,30))
   assert.equal(at(state.map,'bravo').x,-12)
-  assert.equal(state.map.items.length,MAX_ITEMS)
+  assert.equal(importMap(editorJSON(state.map)).items.length,LEGACY_ITEMS+1)
   assert.throws(()=>place(emptyMap(),'patrol',pos(0,1),0,1,pos(0,1)),/at least 1 m/)
 })
 test('name copies and the grid respect length and map bounds',()=>{
