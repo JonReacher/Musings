@@ -77,6 +77,17 @@ function roadProfile(mask,x,z){
   const bottom=(mask[i+1024]&255)*(1-a)+(mask[i+1025]&255)*a
   return top*(1-b)+bottom*b
 }
+// Each mask texel spans nearly two metres at maximum size. Blend the
+// trails, shadows and rock exposure without blurring the surface texture.
+function largeFieldMask(mask,x,z){
+  const u=clamp(x-.5,0,1023),v=clamp(z-.5,0,1023)
+  const i=Math.min(1022,u|0),j=Math.min(1022,v|0),k=i+j*1024
+  const a=mask[k],b=mask[k+1],c=mask[k+1024],d=mask[k+1025]
+  const s=u-i,t=v-j
+  const color=mix(mix(a,b,s*256),mix(c,d,s*256),t*256)
+  const top=(a>>>24)*(1-s)+(b>>>24)*s,bottom=(c>>>24)*(1-s)+(d>>>24)*s
+  return (color&0xffffff)|(Math.round(top*(1-t)+bottom*t)<<24)
+}
 function shade(colors,normals,i,m,kind,illumination=1,sun=SUN,gain=255){
   const a=normals[i],b=normals[i+1],c=normals[i+2]
   const nx=m[0]*a+m[4]*b+m[8]*c,ny=m[1]*a+m[5]*b+m[9]*c,nz=m[2]*a+m[6]*b+m[10]*c
@@ -858,16 +869,18 @@ export class Software {
           depth[i]=z;buf[i]=fog?mix(src,shade,fog):src
         }
       }else if(mode===TERRAIN){
+        const wide=this.generated&&this.span>260
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue
           const d=1/z,x=u*d,t=v*d
           const sx=(x*86.016)&1023,sz=(t*86.016)&1023
           const index=((sz>511?1023-sz:sz)<<9)+(sx>511?1023-sx:sx)
           const texel=turf[index]
-          const k=mask[(clamp((512+t*this.maskScale)|0,0,1023)<<10)+clamp((512+x*this.maskScale)|0,0,1023)]
+          const mx=512+x*this.maskScale,mz=512+t*this.maskScale
+          const k=wide?largeFieldMask(mask,mx,mz):mask[(clamp(mz|0,0,1023)<<10)+clamp(mx|0,0,1023)]
           let brightness=110+(k>>8&255)*.45,road=k&255
           if(this.arid&&road){
-            const profile=roadProfile(mask,512+x*this.maskScale,512+t*this.maskScale)
+            const profile=roadProfile(mask,mx,mz)
             const offset=Math.abs(profile-187)
             brightness*=1-clamp((26-offset)*.008,0,.17)
             road=clamp((profile-52)*3,0,255)
