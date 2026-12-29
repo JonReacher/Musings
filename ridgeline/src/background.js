@@ -137,14 +137,14 @@ export class Background {
       if(!length)return
       let d=r.cache.get(g)
       // A freshly exposed strip of trim can be coplanar with its wall.
-      // Stage new High batches before dispatch so both halves resolve
+      // Stage new batches before dispatch so both halves resolve
       // equal depths in the same order, even on the first frame.
-      if(!d?.start&&r.paint){
+      if(!d?.start){
         r.raster(obj,null,mode,0,obj.matrixWorld,index)
         d=r.cache.get(g)
       }
       if(!d?.start)return
-      if(r.paint&&g.boundingBox&&(mode===0||mode===1)){
+      if(g.boundingBox&&(mode===0||mode===1)){
         const side=sliceSide(g.boundingBox,x,y,z,planeW)
         if(side<0)return
         // The worker emits whole triangles. Faces crossing the near

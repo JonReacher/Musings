@@ -424,10 +424,12 @@ export class Software {
           this.info.render.triangles+=Math.min(index.count,obj.geometry.drawRange.count)/3
           return
         }
-        const upload=task&&!this.cache.has(obj.geometry)
-        if(upload){this.split=0;this.fast.rows(0,this.h)}
+        // submit() stages every indexed batch first. Only a mesh that
+        // could not be batched needs its full height drawn locally.
+        const local=task&&!this.cache.get(obj.geometry)?.start
+        if(local){this.split=0;this.fast.rows(0,this.h)}
         this.raster(obj,inv,mode,0,obj.matrixWorld,index)
-        if(upload){this.split=rows;this.fast.rows(rows,this.h)}
+        if(local){this.split=rows;this.fast.rows(rows,this.h)}
       })
       if(this.sky)this.skybox(view.camera)
       if(task){
