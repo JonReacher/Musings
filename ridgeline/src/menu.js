@@ -118,7 +118,8 @@ export function briefing(app){
         <div id="brief-time" class="eyebrow row">${briefTime(app)}</div>
         <h2 class="hero">${esc(map.name)}</h2>
         ${operationFields(source,app.selection)}
-        <p class="brief-desc${app.practice?' practice':''}">${op?operationBrief(map):range?
+        <p class="brief-desc${app.practice?' practice':''}">${op?operationBrief(map):map.battlefield?
+          'Rangers are fighting for three crossings. Watch from the ridge or join their advance. Your squad starts on return fire.':range?
           'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel&&!map.collectIntel?
           'Break through either camp, then push into Siesta. Watch for patrols in the agave field and the east wash.':depot?
           'Set up an Engineer. Try Anti-vehicle on the truck or Anti-armor on the carrier to its right. Equip with '+key('X','Hold X')+' and fire with '+key('Click','RT')+'.':
@@ -135,6 +136,7 @@ export function briefing(app){
         <div class="formRow mission-options">
           ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}
             ${rosterOptions(app,!app.practice)}<option value="siesta" ${!app.practice&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>
+            <option value="inferno" ${!app.practice&&app.choice==='inferno'?'selected':''}>Ash Crossing · Inferno</option>
             <option value="practice" ${app.practice&&!depot&&!range?'selected':''}>${practiceName} · Practice</option>
             <option value="kit" ${depot?'selected':''}>${depotName} · Kit practice</option>
             <option value="range" ${range?'selected':''}>Sierra Seca · Desert range</option>

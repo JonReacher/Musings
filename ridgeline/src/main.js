@@ -1,5 +1,7 @@
 import {roster,selectedMap} from './roster.js'
 import {windFor} from './scope.js'
+import {infernoMap} from './inferno/map.js'
+import {showFront} from './inferno/strip.js'
 import {siestaMap} from './siesta.js'
 import {Editor} from './editor.js'
 import {editableMap} from './editor-state.js'
@@ -112,6 +114,9 @@ class GhostCommander {
     else if((params.get('mission')??document.documentElement.dataset.mission)==='siesta'&&!params.has('practice')){
       this.choice='siesta';this.visit('brief')
     }
+    else if(params.get('mission')==='inferno'&&!this.studio&&!params.has('practice')){
+      this.choice='inferno';this.visit('brief')
+    }
     else if(params.has('practice')){
       this.practice=params.get('practice')==='range'?desertRange:params.get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
       this.visit('brief')
@@ -121,6 +126,7 @@ class GhostCommander {
       toast('Software protection active. Open Settings to allow WebGL again.',6500)
     requestAnimationFrame(t=>this.loop(t))
   }
+  get inferno(){return this.crossing??=infernoMap()}
   get siesta(){return this.village??=siestaMap()}
   get map(){
     return this.sim?.map||this.playtest&&this.editor?.map||this.practice||
@@ -445,6 +451,7 @@ class GhostCommander {
       const finish=()=>{
         if(this.sim!==sim||this.screen!=='game')return
         this.hud.draw(dt)
+        showFront(sim,$('#battle-line'))
         this.bench.rendered()
       }
       if(job)job=job.then(finish)

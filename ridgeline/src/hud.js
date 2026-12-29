@@ -834,6 +834,11 @@ export class HUD {
         }
         c.globalAlpha=1
       }
+      if(s.battlefield&&!view.scoped)for(const u of s.battlefield.teams[0]){
+        if(!u.hp||dist2(u,p)>80**2)continue
+        const a=project(u,eye(u)+.35)
+        if(a&&a.y>50&&a.y<h-60&&s.world.visible(p,u,eye(p),eye(u)))chevron(c,a.x,a.y,4,ALPHA)
+      }
       drawGuardIDs(c,s,side,project,w,h)
       for(const mine of s.mines){
         if(dist2(p,mine)>20**2)continue

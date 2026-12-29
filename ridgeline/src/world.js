@@ -1,3 +1,4 @@
+import {cleanBattlefield} from './inferno/config.js'
 import {makeSurfaces,surfaceTrace} from './collision.js'
 import {VEHICLES} from './kits.js'
 import {planInteriors} from './rooms.js'
@@ -260,6 +261,7 @@ export function cleanMap(raw){
   if(m.version===5)Object.assign(m,cleanOperations(raw,bound))
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
   const xy=(o,max=bound-1)=>pos(number(o?.x,max),number(o?.z,max))
+  if(m.version===4&&Object.hasOwn(raw,'battlefield'))m.battlefield=cleanBattlefield(raw.battlefield,xy)
   if(Object.hasOwn(raw,'terrainPaint')){
     const paint=raw.terrainPaint
     if(m.landform)m.terrainPaint=cleanPaint(paint,(bound+1)**2)
@@ -829,6 +831,11 @@ function checkedWorld(map){
       if(!w.nav.reachable(start,target))invalid('No route from '+types[k][0]+' to '+(target.name??'the prisoner')+
         (desk?'. Move the case or clear a path.':'.'),desk??start)
     }
+  }
+  if(m.battlefield){
+    const {points,bases}=m.battlefield
+    for(const p of [...points,...bases])if(w.blocked(p.x,p.z,.45)||!w.nav.reachable(at(m,'alpha'),p))
+      throw Error('Each battlefield position and base needs a clear route from Alpha.')
   }
   if(m.version===5)checkOperations(w)
   return w
