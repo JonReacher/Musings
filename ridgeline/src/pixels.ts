@@ -1937,6 +1937,31 @@ export function atmosphere(density:f32,gain:f32,sky:f32,r:f32,g:f32,b:f32):void{
   }
 }
 
+// Projected flash volume in camera metres. Most receivers of a rifle
+// flash are beyond its reach. Reject entire spans on inverse depth alone.
+export function combatLight(x0:i32,x1:i32,y0:i32,y1:i32,near:f32,far:f32,f:f32,
+    u:f32,v:f32,d:f32,inv:f32,power:f32):void{
+  const ax:f32=.5-f32(width)*.5,ay:f32=.5-f32(height)*.5
+  for(let y=y0;y<y1;y++){
+    const slope:f32=(f32(y)+ay)/f
+    for(let x=x0,k=4*(width*y+x0);x<x1;x++,k+=4){
+      if(ASC_FEATURE_SIMD&&!(x&15)&&x+16<=x1){
+        const a=f32x4.max(v128.load(DEPTH+k),v128.load(DEPTH+k,16))
+        const b=f32x4.max(v128.load(DEPTH+k,32),v128.load(DEPTH+k,48))
+        if(!v128.any_true(f32x4.ge(f32x4.max(a,b),float4(far)))){x+=15;k+=60;continue}
+      }
+      const q=load<f32>(DEPTH+k)
+      if(q<far||q>near&&q<64.)continue
+      const z:f32=q>=64.?.48:1./q,dx:f32=(f32(x)+ax)/f*z-u,dy=slope*z-v,dz=z-d
+      const t:f32=(dx*dx+dy*dy+dz*dz)*inv
+      if(t>=1.)continue
+      const a:f32=power*(1.-t)*(1.-t)/(1.+4.*t)*(q>=64.?.56:1.)
+      const c=load<u32>(RGB+k),r=f32(c&255),g=f32((c>>8)&255),b=f32((c>>16)&255)
+      store<u32>(RGB+k,exposed(r+a*(255.-r),g+a*.58*(255.-g),b+a*.21*(255.-b)))
+    }
+  }
+}
+
 // Shared fire transfer field. Scale vertical coordinates to lampField's
 // 1.5-metre slices. Larger intervals carry the warmth up a damaged facade.
 @inline function firePower(l:u32,a:f32,b:f32,c:f32):f32{

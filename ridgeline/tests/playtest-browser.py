@@ -99,7 +99,7 @@ with sync_playwright() as p:
       g.restart()
       report.restartMs=performance.now()-t
       report.reusedRestart=v.env===env&&v.gun===gun&&v.sim!==sim&&v.sim.time===0&&!v.sim.saved
-        &&v.tracer.drawRange.count===0&&!v.particles.length&&v.people.every(p=>p.level===-1)
+        &&v.effects.traces.geometry.instanceCount===0&&!v.effects.cloud.visible&&v.people.every(p=>p.level===-1)
       g.update(.034,.034)
       g.leave()
       if(g.screen!=='editor'||g.sim)throw Error('Failed to return to draft')

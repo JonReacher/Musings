@@ -14,7 +14,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(()=>{
     window.requestAnimationFrame=()=>0
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',volume:100,rumble:'strong'}))
+    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',volume:100,rumble:'strong',shake:10,combatEffects:'invalid'}))
     window.effects=[]
     const draw=CanvasRenderingContext2D.prototype.fillText
     window.labels=[];window.widths=[]
@@ -159,6 +159,29 @@ try{
     return result
   })
   assert.deepEqual(levels,[[0,1],[0,1],[1,0]])
+  assert.deepEqual(await page.evaluate(async map=>{
+    g.start(map)
+    await tick()
+    const v=g.view,p=g.sim.players[0]
+    const crack=()=>g.sim.emit('pass',{id:p.id,side:0,x:p.x+.5*Math.cos(p.yaw),z:p.z+.5*Math.sin(p.yaw),y:v.camera.position.y})
+    crack();await tick()
+    const shaken=v.camera.rotation.z>0&&v.feedback.suppression>0
+    g.pause();g.visit('settings')
+    const option=(key,value)=>{
+      const el=document.querySelector('[data-opt="'+key+'"]')
+      const initial=el.parentElement.querySelector('output').textContent
+      el.value=value;el.dispatchEvent(new Event('input'))
+      return [initial,el.parentElement.querySelector('output').textContent]
+    }
+    const visual=option('combatEffects',.45),shake=option('shake',0)
+    const stored=JSON.parse(localStorage.getItem('ridgeline.options'))
+    g.resume()
+    const clear=!v.feedback.suppression
+    crack();await tick()
+    const steady=v.camera.rotation.z===0&&v.feedback.suppression>0
+    g.pause();g.visit('settings');option('combatEffects',1);option('shake',1);g.resume()
+    return [shaken,visual,shake,stored.combatEffects,stored.shake,clear,steady]
+  },emptyMap()),[true,['100%','45%'],['100%','0%'],.45,0,true,true])
   const sidearm=configure('g19',{muzzle:'omega',rail:'x400'})
   const squad=['scar','m16','m7','mk20','sniper'].map(id=>seat(KITS[ARMORY[id].role],
     id==='scar'?configure(id,{rail:'mawl'}):ARMORY[id],sidearm))

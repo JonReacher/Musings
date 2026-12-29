@@ -7,7 +7,7 @@ import {height} from './world.js'
 import {populateIdentity} from './identity.js'
 import {fieldAtlas} from './field-atlas.js'
 import {tailor} from './high/gear.js'
-import {muzzleFlash} from './flash.js'
+import {muzzleFlash,shapeFlash} from './flash.js'
 import {weaponFor} from './kits.js'
 import {fieldRigs,fieldBlade} from './field-weapons.js'
 import {heatOf} from './vision.js'
@@ -236,7 +236,7 @@ export function resetActor(actor,id){
   resetMotion(actor,id)
   if(actor.sim)equip(actor,actor.sim.units[id])
 }
-export function animate(actor,u,dt,time,level,x=u.x,z=u.z,motion=true){
+export function animate(actor,u,dt,time,level,x=u.x,z=u.z,motion=true,visuals=1){
   equip(actor,u)
   const {root,muzzle,rig,palette}=actor
   const culled=actor.lastTime<0||time-actor.lastTime>Math.max(.24,dt*2)
@@ -274,7 +274,7 @@ export function animate(actor,u,dt,time,level,x=u.x,z=u.z,motion=true){
       carrier.matrixWorldNeedsUpdate=true
     }
   }
-  muzzle.visible=live&&actor.flare>.003
+  muzzle.visible=live&&actor.flare>.003&&visuals>0
   if(muzzle.visible){
     const [x,y,z]=rig.muzzle,m=palette,b=rig.gun*12
     muzzle.position.set(
@@ -285,8 +285,7 @@ export function animate(actor,u,dt,time,level,x=u.x,z=u.z,motion=true){
     direction.set(m[b]*a+m[b+1]*c+m[b+2]*d,m[b+4]*a+m[b+5]*c+m[b+6]*d,
       m[b+8]*a+m[b+9]*c+m[b+10]*d).normalize()
     muzzle.quaternion.setFromUnitVectors(bore,direction)
-    muzzle.rotateZ(actor.flare*57+u.id)
     const flare=Math.min(1,actor.flare*19)*(rig.weapon?.flash??1)
-    muzzle.scale.set(flare,flare,flare*(.92+.16*Math.sin(time*97)))
+    shapeFlash(muzzle,rig.weapon,flare*visuals,time*97+u.id)
   }
 }

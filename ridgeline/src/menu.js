@@ -19,7 +19,7 @@ import {setupButton,kitDebrief} from './setup.js'
 import {recoveryPanel} from './diagnostics.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
 export const defaults={...defaultGraphics,assetQuality:defaultAssets,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,
-  voice:true,radioVolume:85,radioBrief:false,radioCaptions:false,
+  voice:true,radioVolume:85,radioBrief:false,radioCaptions:false,shake:1,combatEffects:1,
   sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
   if(app.padUnavailable)return 'Controller access unavailable'
@@ -231,10 +231,14 @@ function bindings(settings){
   ['General','Pause or resume','Esc','Menu'],['','Navigate menus','↑ ↓ / Enter','D-pad / A'],['','Scroll menus','Mouse wheel','Right stick'],['','Go back','Esc','B']
   ]
 }
+function rangeText(key,value){
+  if(key==='shake'||key==='combatEffects')return Math.round(value*100)+'%'
+  return value+({volume:'%',weaponVolume:'%',radioVolume:'%',deadzone:'%',fov:'°',windSpeed:' mph'}[key]||'')
+}
 export function settings(app,controls=false){
   const s=app.settings
   const choice=(id,label,values)=>`<label class="pref"><span>${label}</span><select data-opt="${id}">${Object.entries(values).map(([value,text])=>`<option value="${value}" ${s[id]===value?'selected':''}>${text}</option>`).join('')}</select></label>`
-  const range=(key,label,min,max,step,unit='')=>`<label class="pref"><span>${label}</span><div class="row"><input type="range" data-opt="${key}" min="${min}" max="${max}" step="${step}" value="${s[key]}"><output>${s[key]}${unit}</output></div></label>`
+  const range=(key,label,min,max,step)=>`<label class="pref"><span>${label}</span><div class="row"><input type="range" data-opt="${key}" min="${min}" max="${max}" step="${step}" value="${s[key]}"><output>${rangeText(key,s[key])}</output></div></label>`
   const toggle=(key,label)=>`<label class="pref"><span>${label}</span><input data-opt="${key}" type="checkbox" ${s[key]?'checked':''}></label>`
   return `${head(controls?'Controls':'Settings','Preferences',btn('Edit wheel','layout','wheel','slim'))}
     <div class="page settings-page">
@@ -276,20 +280,23 @@ export function settings(app,controls=false){
         ${toggle('adaptive','Adaptive resolution')}
         <p class="muted small">Enhanced uses WebGL 2 for finer materials, lighting and smoother edges up to 1080p. Software uses High · Fast instead. Turn off adaptation for fixed resolution. Renderer changes apply on deployment.</p>
         ${recoveryPanel(app)}
-        ${range('fov','Field of view',56,85,1,'°')+toggle('motion','Head bob and weapon animation')+toggle('fps','Show performance')}
+        ${range('fov','Field of view',56,85,1)+toggle('motion','Head bob and weapon animation')+toggle('fps','Show performance')}
+        <div class="eyebrow gap">Combat feedback</div>
+        ${range('combatEffects','Visual intensity',0,1,.05)+range('shake','Camera shake',0,1,.05)}
+        <p class="muted small">Adjust flashes, dust and near misses separately from camera shake. Disabling head bob also disables shake. Weapon accuracy stays the same.</p>
         <div class="eyebrow gap">Wind</div>
-        ${range('windSpeed','Wind speed',0,30,1,' mph')+choice('windDirection','Blowing toward',{0:'↑ North',1:'↗ Northeast',2:'→ East',3:'↘ Southeast',4:'↓ South',5:'↙ Southwest',6:'← West',7:'↖ Northwest'})}
+        ${range('windSpeed','Wind speed',0,30,1)+choice('windDirection','Blowing toward',{0:'↑ North',1:'↗ Northeast',2:'→ East',3:'↘ Southeast',4:'↓ South',5:'↙ Southwest',6:'← West',7:'↖ Northwest'})}
         <p class="muted small">Wind affects bullets outdoors. The host sets co-op weather. Scope arrows show wind relative to your aim.</p>
         <div class="eyebrow gap">Sound</div>
-        ${range('volume','Master volume',0,100,1,'%')+range('weaponVolume','Weapon volume',0,100,1,'%')}
+        ${range('volume','Master volume',0,100,1)+range('weaponVolume','Weapon volume',0,100,1)}
         ${toggle('mute','Mute audio')}
         <div class="eyebrow gap">Squad radio</div>
-        ${toggle('voice','Squad radio')+range('radioVolume','Radio volume',0,100,1,'%')}
+        ${toggle('voice','Squad radio')+range('radioVolume','Radio volume',0,100,1)}
         ${toggle('radioBrief','Urgent calls only')+toggle('radioCaptions','Radio captions')}
         <p class="muted small">Urgent calls keep danger warnings, casualties and revives. Directions follow your view. Captions work with audio muted.</p>
       </section>
       <section class="pane stack"><div class="eyebrow">Input</div>
-        ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+range('deadzone','Stick dead zone',5,40,1,'%')+toggle('invert','Invert look Y')}
+        ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+range('deadzone','Stick dead zone',5,40,1)+toggle('invert','Invert look Y')}
         ${choice('rumble','Controller vibration',{off:'Off',light:'Light',strong:'Strong'})}
         <p class="muted small">Feel recoil, reloads, weapon swaps, scope changes, hits, blasts and orders on supported controllers. Vibration works with audio muted.</p>
         <div class="eyebrow gap">Squad orders</div>
@@ -310,7 +317,7 @@ export function bindPreferences(app){
   for(const elem of $$('[data-opt]'))elem.oninput=()=>{
     const k=elem.dataset.opt
     let value=elem.type==='checkbox'?elem.checked:elem.type==='range'?+elem.value:elem.value
-    if(elem.type==='range')elem.parentElement.querySelector('output').textContent=value+({volume:'%',weaponVolume:'%',radioVolume:'%',deadzone:'%',fov:'°',windSpeed:' mph'}[k]||'')
+    if(elem.type==='range')elem.parentElement.querySelector('output').textContent=rangeText(k,value)
     if(k==='quality'&&value==='enhanced'&&app.settings.backend==='cpu'){
       app.settings.backend=$('[data-opt=backend]').value='gpu'
       app.persist('backend')
