@@ -2,7 +2,7 @@
 // ordered in-memory transport. network-live.mjs checks real WebRTC separately.
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {fileURLToPath} from 'node:url'
+import {lobbyPeers} from './lobby-peers.mjs'
 import {chromium} from 'playwright'
 import {cooperativeMap} from './network-operation.mjs'
 
@@ -10,47 +10,7 @@ const output=process.env.NET_OUTPUT||'reports/network-operations'
 await mkdir(output,{recursive:true})
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',
   args:['--disable-dev-shm-usage']})
-const fixture=fileURLToPath(new URL('./fixture.html',import.meta.url))
-const errors=[]
-const wait=(page,fn)=>page.waitForFunction(fn,null,{polling:30})
-const button=(page,id)=>page.locator('[data-do="'+id+'"]').first().click()
-async function peer(host){
-  const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
-  page.setDefaultTimeout(30000)
-  page.on('pageerror',error=>errors.push(error.message))
-  await page.route('https://ridgeline.test/',r=>r.fulfill({path:fixture,contentType:'text/html'}))
-  await page.addInitScript(m=>{
-    // Keep both clocks under test control, including the background tab.
-    window.requestAnimationFrame=()=>0
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true,
-      assetQuality:m?'high':'basic',callsign:m?'Birch':'Ash'}))
-    if(m)localStorage.setItem('ridgeline.maps',JSON.stringify([m]))
-  },host?cooperativeMap():null)
-  await page.goto('https://ridgeline.test/')
-  await page.evaluate(()=>{window.game=testGame;game.input.unlocked=true;return document.fonts.ready})
-  await button(page,'online')
-  await page.evaluate(host=>{
-    const net=game.net
-    Object.assign(net,{role:host?'host':'guest',code:'P7NTJ9M8',ticket:'2842',localName:host?'Birch':'Ash',
-      stage:host?'lobby':'joining',peer:{destroy(){}},map:host?game.original:null})
-    net.render()
-  },host)
-  return page
-}
-async function exchange(a,b){
-  for(const [from,to,bridge] of [[a,b,'deliver'+browser.contexts().indexOf(b.context())],[b,a,'deliver']]){
-    await from.exposeFunction(bridge,packet=>to.isClosed()?null:to.evaluate(raw=>endpoint.accept(raw),packet))
-    await from.evaluate(bridge=>{
-      const handlers={}
-      let queue=Promise.resolve()
-      window.endpoint={open:true,on(key,fn){handlers[key]=fn},accept(packet){if(this.open)handlers.data(packet)},
-        close(){this.open=false;handlers.close()},send(packet){queue=queue.then(()=>this.open&&window[bridge](packet))}}
-      game.net.bind(endpoint)
-    },bridge)
-  }
-  await button(a,'net-accept')
-  await wait(b,()=>!!game.net.map)
-}
+const {peer,exchange,launch,button,wait,errors}=lobbyPeers(browser,cooperativeMap())
 async function inspect(page,name,width,height){
   await page.setViewportSize({width,height})
   const metrics=await page.evaluate(()=>{
@@ -74,12 +34,6 @@ async function inspect(page,name,width,height){
     ['grenadier','support','rifleman','engineer'],['engineer','rifleman','support','recon']])
   assert.match(metrics.tasks,/Search the post.*Disable the truck/)
   assert.match(metrics.tasks,/Second pair in stage 2/)
-}
-async function launch(a,b){
-  await button(b,'net-ready')
-  await wait(a,()=>game.net.ready)
-  await button(a,'net-launch')
-  for(const p of [a,b])await wait(p,()=>game.screen==='game'&&game.net.streaming)
 }
 try{
   const [a,b]=await Promise.all([peer(true),peer(false)])

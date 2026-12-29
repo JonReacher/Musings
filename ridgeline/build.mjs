@@ -2,7 +2,7 @@ import {bakeUniform} from './bake-uniform.mjs'
 import {packUniform,filterUniform} from './pack-uniform.mjs'
 import asc from 'assemblyscript/asc'
 import * as esbuild from 'esbuild'
-import {readFile,writeFile} from 'node:fs/promises'
+import {readFile,writeFile,readdir} from 'node:fs/promises'
 import {deflateRawSync} from 'node:zlib'
 import {resolve} from 'node:path'
 import {replacements} from './tools/equipment.mjs'
@@ -59,7 +59,17 @@ const licenses=await Promise.all(['three','fflate','peerjs','@fontsource/anton',
 licenses.unshift(await readFile('assets/CREDITS.txt','utf8'))
 const page=siesta?markup.replace('<html lang="en">','<html lang="en" data-mission="siesta">')
   .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Siesta Village · Ghost Commander</title>'):markup
+async function campaigns(){
+  const names=(await readdir('missions')).filter(name=>name.endsWith('.json')).sort()
+  if(!names.length)return []
+  const {checkMission}=await import('./src/world.js')
+  return Promise.all(names.map(async name=>{
+    try{return checkMission(JSON.parse(await readFile(resolve('missions',name),'utf8')))}
+    catch(e){throw Error('missions/'+name+' · '+e.message)}
+  }))
+}
 async function bundle(filename,studio=false){
+  define.__CAMPAIGNS__=JSON.stringify(studio||inspector?[]:await campaigns())
   const js=await esbuild.build({entryPoints:[inspector?'tools/operator/inspect.js':'src/main.js'],define,plugins:[pixelsPlugin,uniforms,...(studio?[studioEditor]:[])],
     nodePaths:studio?[resolve('node_modules')]:[],format:'iife',platform:'browser',target:'es2020',bundle:true,minify:true,write:false,legalComments:'inline',loader:{'.webp':'dataurl','.mp3':'dataurl'}})
   let html=page,style=css.outputFiles[0].text
@@ -74,4 +84,4 @@ async function bundle(filename,studio=false){
   console.log('Built standalone '+filename+'  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')
 }
 if(output!=='index.html'||!process.argv.includes('--studio'))await bundle(output)
-if(output==='index.html')await bundle('../ghost-studio/index.html',true)
+if(output==='index.html'&&!process.argv.includes('--commander'))await bundle('../ghost-studio/index.html',true)

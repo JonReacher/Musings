@@ -32,7 +32,7 @@ export function populationSettings(map){
   return {biome:region&&Object.hasOwn(biomes,region)?region:'pine',seed:map.seed,whole:false,x:0,z:0,radius:32,density:18,spacing:4,slope:28,
     cover:true,keepGrades:true,count:null}
 }
-function validate(s,bound){
+export function validatePopulation(s,bound){
   if(typeof s.biome!=='string'||!Object.hasOwn(biomes,s.biome))throw Error('Choose a biome.')
   function range(n,low,high,label,integer=false){
     if(!Number.isFinite(n)||n<low||n>high||integer&&!Number.isInteger(n))
@@ -177,9 +177,11 @@ export function previewPopulation(map,settings){
   return step.value
 }
 
-export function* populationSteps(map,settings){
+// Recipe batches consume exactly the editor's candidate stream and defer
+// file tagging and route validation until the whole operation is assembled.
+export function* populationItems(map,settings){
   const bound=mapBound(map)
-  validate(settings,bound)
+  validatePopulation(settings,bound)
   const area=populationArea(settings,bound)
   const target=settings.count??Math.round(area*settings.density/1000)
   const items=target?yield* scatter(map,settings,target,area):[]
@@ -187,9 +189,14 @@ export function* populationSteps(map,settings){
   if(!items.length){
     result.error=!target?'Increase the density or area to place at least one object.':
       'No suitable sites. Try a larger area, closer spacing or a higher slope limit.'
-    return result
   }
+  return result
+}
 
+export function* populationSteps(map,settings){
+  const result=yield* populationItems(map,settings)
+  const {items}=result
+  if(result.error)return result
   const used=new Set(map.items.map(o=>editorFields('',o).studioScatter?.batch))
   let batch=1
   while(used.has(batch))batch++

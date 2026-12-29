@@ -1,7 +1,7 @@
 import {alpine,cleanMap,fieldTypes,item,makeShape,mapBound,round,size} from '../../ridgeline/src/world.js'
 import {canopyRadius} from '../../ridgeline/src/cartography.js'
 import {place} from '../../ridgeline/src/editor-state.js'
-import {fitsSlope,meshGround,placement} from '../../ridgeline/src/grounding.js'
+import {fitsSlope,footprintRange,hasSkirt,meshGround,placement} from '../../ridgeline/src/grounding.js'
 import {passable} from '../../ridgeline/src/theater.js'
 import {foundationLevel,isFoundation} from '../../ridgeline/src/foundations.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
@@ -23,6 +23,19 @@ export function footprint(o,ground){
 }
 export const overlaps=(p,q,gap=0)=>Math.abs(p.x-q.x)<p.a+q.a+gap-1e-7&&Math.abs(p.z-q.z)<p.b+q.b+gap-1e-7
 export const outside=(p,bound)=>Math.max(Math.abs(p.x)+p.a,Math.abs(p.z)+p.b)>bound+1e-7
+
+// Both production placement and validation reuse the renderer’s terrain
+// fit. A rigid, upright base has neither suspension nor a foundation skirt.
+// Its enclosing rectangle is conservative for round or open shapes.
+export function groundRisk(o,ground){
+  if((fitsSlope(o.k)||hasSkirt(o.k))&&placement(o,ground).steep)
+    return 'The renderer reports extreme tilt, suspension, base gap or foundation depth.'
+  if(o.k==='tank'||o.k==='hedgehog'){
+    const {min,max}=footprintRange(o,ground),y=ground(o.x,o.z)
+    if(Math.max(y-min,max-y)>.35*o.s)
+      return 'Ground spans '+round(min-y)+' to '+round(max-y)+' m from the base. Check for gaps or burial.'
+  }
+}
 
 // The ground under a tree is smaller than the clearance needed for its
 // crown. Use the larger radius around roads, doors and existing objects.
@@ -91,7 +104,7 @@ export function slopeDegrees({x,z,a,b},ground){
 
 // The same five-metre approaches guide hand placement and protect doors
 // during population. Keep 40 cm clear at either jamb for a walking squad.
-function approaches(o){
+export function approaches(o){
   return o.plan.doors.map(({x,z,dx,dz,w})=>{
     const half=w/2+.4
     return {x:x+dx*2.5,z:z+dz*2.5,a:dx?2.5:half,b:dz?2.5:half,dx,dz}

@@ -40,3 +40,10 @@
 
 - [Iron Junction](../examples/iron-junction.json) shares one street plan across five operations and a classic rescue. Six templates, constrained spawn regions, reproducible seeds, conditional stages, paced arrivals and shared objectives are available on other playable maps.
 - [Authoring and play](../DEVELOPMENT_HANDOFF.md) cover editing, both previews, loadouts, the solo retry point, host selection and returning to Classic. See the [handoff](DEVELOPMENT_HANDOFF.md) and [maintenance prompt](NEXT_SESSION_PROMPT.md) for verification and follow-up.
+
+## Milestone 8 — AI-assisted level production · Implemented
+
+- [Level CLI](../AGENTS.md) provides seeded recipes, relative references, shared Studio terrain and scatter, graded connections, fourteen configurable [site recipes](sites.md), classic missions and version 5 operations.
+- [Batch and incremental authoring](production.md) tracks generated groups, detects hand edits, handles manual imports and protects existing outputs. Requested releases get an independent Commander picker entry.
+- [Validation](validation.md) covers authoring, geometry, routes, solo and co-op starts, cost budgets and a targeted marker repair. Controlled walks and [real Chromium checks](browser.md) separately exercise the simulation, editor and renderer.
+- [Acceptance missions](../examples/production/README.md) include recipes, editable exports, captured views, timings and limitations. Their layouts remain examples. Future performance comparisons should include a target-device pass and combat under representative network conditions.

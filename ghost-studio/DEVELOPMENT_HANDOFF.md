@@ -6,6 +6,10 @@ Download the Studio HTML and open it in a desktop browser. It includes the edito
 
 If your browser blocks local HTML, run `python3 -m http.server 8000 --bind 127.0.0.1` from the folder containing both apps. Open [Studio](http://127.0.0.1:8000/ghost-studio/) and [Commander](http://127.0.0.1:8000/ridgeline/) on that computer. For an offline download, extract the entire ZIP first.
 
+## Create or revise a mission from a recipe
+
+See the [Level CLI quick start](AGENTS.md) and [three production examples](examples/production/README.md). Open the **mission** JSON in Studio. Use the editor normally and export a separate copy after changes. Level CLI can update unaffected groups on that copy. Keep the authoring file and recipe together. A runtime-only export loses the tracking data.
+
 ## Play five operations in Iron Junction
 
 Choose **Open**, type **Iron Junction**, press **Enter** and choose **Playtest**. In the briefing, select a scenario, enter a mission seed and press **Enter** to preview it. **Roll** chooses a new seed. Both choices are for this deployment. Set a permanent default in **Operations**.

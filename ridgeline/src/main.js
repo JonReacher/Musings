@@ -1,3 +1,4 @@
+import {roster,selectedMap} from './roster.js'
 import {windFor} from './scope.js'
 import {infernoMap} from './inferno/map.js'
 import {showFront} from './inferno/strip.js'
@@ -58,6 +59,7 @@ class GhostCommander {
     const squad=read('squad',null)
     this.squad=validSquad(squad)?squad:DEFAULT_SQUAD.slice()
     this.setup=new SquadSetup(this)
+    this.roster=roster(__CAMPAIGNS__)
     this.original=defaultMap();this.choice=0;this.group=0;this.side=0
     this.selected=0;this.pad=false;this.playtest=false;this.history=[]
     this.sound=new Sound(this);this.input=new Controls(this)
@@ -124,7 +126,7 @@ class GhostCommander {
   get siesta(){return this.village??=siestaMap()}
   get map(){
     return this.sim?.map||this.playtest&&this.editor?.map||this.practice||
-      (this.choice==='siesta'?this.siesta:this.choice==='inferno'?this.inferno:this.library[this.choice])||this.original
+      selectedMap(this)||this.original
   }
   persist(changed){
     if(this.beforeTrial&&changed)delete this.beforeTrial[changed]

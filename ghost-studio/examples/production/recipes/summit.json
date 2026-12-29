@@ -1,0 +1,35 @@
+{
+  "name":"Kestrel Gap","seed":914,"size":224,"pack":"alpine",
+  "description":"A radio station controls the only switchback through the pass. Climb past the cabins, take the relay and get out before the fog closes in.",
+  "terrain":{"base":"highlands","relief":104,"wallSmoothing":"natural","range":[-4,55]},
+  "landmarks":{"gate":[-26,62],"summit":[32,-55],"bend":[-49,-9]},
+  "regions":{
+    "scarp":{"brush":"cliff","path":[[-102,75],[-91,-52],[-87,-94]],"radius":27},
+    "wall":{"brush":"cliff","path":[[87,95],[86,3],[97,-82]],"radius":21},
+    "col":{"brush":"flat","at":"summit","radius":59,"elevation":30},
+    "saddle":{"brush":"flat","path":[[-47,11],[38,11]],"elevation":15,"radius":38},
+    "west":{"brush":"flat","path":[[-52,-82],[-20,-51]],"elevation":26,"radius":34},
+    "scramble":{"brush":"smooth","path":[[4,-6],[13,-22]],"radius":26},
+    "hollow":{"brush":"flat","at":"gate","radius":54,"elevation":7}
+  },
+  "roads":{
+    "switchback":{"path":[[-26,109],"gate",[-17,34],[23,27],[34,15],[26,6],[-34,4],"bend",[-43,-25],[2,-42],"summit",[56,-60],[62,-101]],
+      "grade":12,"heights":[6,7,10,13,14,15,17,20,22,27,30,30,32]},
+    "ridge":{"path":[[-56,-88],[-22,-71],[32,-71],"summit"],"grade":14,"heights":[23,27,30,30]}
+  },
+  "sites":{
+    "relay":{"type":"pass","at":"summit","width":72,"depth":68,"density":1.6},
+    "timber":{"type":"alpine","at":"gate","width":68,"depth":72,"turn":1,"density":1.5}
+  },
+  "props":{"antenna":{"k":"mast","at":{"from":"summit","offset":[-8,-5]}}},
+  "scatter":{"scree":{"biome":"alpine","whole":true,"density":13,"slope":30,"spacing":3}},
+  "environment":{"visibility":290},
+  "mission":{"alpha":[-28,94],"bravo":[-24,94],"prisoner":"summit","extract":[-40,-79],"initialRoe":"return",
+    "enemies":[[-26,54],{"at":[25,6],"to":[-28,4]},"bend",[22,-54],[34,-68],[54,-60]]},
+  "operations":[{"name":"Dead Air","template":"raid","time":"day","mist":-1,"stages":[
+    {"name":"The tollhouse","goals":[{"kind":"search","name":"Steal access codes","at":"gate"}]},
+    {"name":"The relay","goals":[{"kind":"hold","at":"summit","name":"Jam the signal","seconds":12}]},
+    {"name":"Ridgeline","visibility":115,"goals":[{"kind":"extract","name":"Descend the west ridge"}]}
+  ]}],
+  "budget":{"assets":1200,"triangles":1250000,"coop":true}
+}

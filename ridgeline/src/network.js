@@ -1,4 +1,5 @@
 import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate'
+import {missionChoice,rosterOptions,selectedMap} from './roster.js'
 import {advanceSight,recoil} from './handling.js'
 import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
@@ -38,7 +39,6 @@ export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
 const ASH_CROSSING='ash-crossing-v1'
-const selectedMap=app=>app.choice==='siesta'?app.siesta:app.choice==='inferno'?app.inferno:app.library[app.choice]
 const MAX_PACKET=15900,CHUNK=5500,MAX_QUEUE=9,MAX_ACTIONS=20
 const MAX_BATTLE_STATE=32768
 // Keep the original allowance for v1 and Siesta. Terrain and environment
@@ -1622,6 +1622,7 @@ export class Online {
     </div>`:''
     const issue=this.signallerDown&&host&&!full?`<div class="net-alert row wrap">Lobby service interrupted. ${btn('Reconnect','net-reconnect','radio','slim')}</div>`:''
     const maps=app.library.map((m,i)=>`<option value="${i}" ${!this.depot&&i===app.choice?'selected':''}>${esc(m.name)}${i?'':' · Original'}</option>`).join('')+
+      rosterOptions(app,!this.depot)+
       `<option value="siesta" ${!this.depot&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>`+
       `<option value="inferno" ${!this.depot&&app.choice==='inferno'?'selected':''}>Ash Crossing · Inferno</option>`+
       `<option value="kit" ${this.depot?'selected':''}>${depotName} · Kit practice</option>`
@@ -1698,7 +1699,7 @@ export class Online {
       const previous=this.map,choice=app.choice,depot=this.depot
       this.depot=map.value==='kit'
       if(this.depot)this.map=depotMap(app.original)
-      else{app.choice=['siesta','inferno'].includes(map.value)?map.value:Number(map.value);this.map=selectedMap(app)}
+      else{app.choice=missionChoice(map.value);this.map=selectedMap(app)}
       try{this.selectTime()}
       catch(e){
         this.map=previous;app.choice=choice;this.depot=depot

@@ -1,0 +1,112 @@
+{
+  "ok": true,
+  "mission": "Kestrel Gap",
+  "studio": "edit-undo-export",
+  "coop": false,
+  "runs": [
+    {
+      "time": "day",
+      "operation": {
+        "name": "Dead Air",
+        "seed": 914,
+        "stages": 3
+      },
+      "guards": 6,
+      "friendlies": 5,
+      "lights": 0,
+      "renderer": "SIMD",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "spawnTriangles": {
+        "terrain": 33696,
+        "scenery": 197078
+      },
+      "deployMs": 2897,
+      "readyMs": 5139.2,
+      "frames": 8,
+      "meanMs": 152.07,
+      "p95Ms": 312,
+      "meanTriangles": 301262,
+      "meanCalls": 270,
+      "wasmMiB": 87.06,
+      "override": false,
+      "views": [
+        {
+          "name": "map",
+          "file": "day-map.png"
+        },
+        {
+          "name": "aerial",
+          "pose": [
+            -22.3,
+            45.88,
+            38,
+            3,
+            0,
+            3.5
+          ],
+          "file": "day-aerial.png"
+        },
+        {
+          "name": "spawn",
+          "file": "day-spawn.png"
+        },
+        {
+          "name": "objective-1",
+          "pose": [
+            -26.69,
+            1.75,
+            72.98,
+            -26,
+            1.25,
+            62
+          ],
+          "file": "day-objective-1.png"
+        },
+        {
+          "name": "objective-2",
+          "pose": [
+            27.89,
+            1.75,
+            -44.8,
+            32,
+            1.25,
+            -55
+          ],
+          "file": "day-objective-2.png"
+        },
+        {
+          "name": "objective-3",
+          "pose": [
+            -39.24,
+            1.75,
+            -68.03,
+            -40,
+            1.25,
+            -79
+          ],
+          "file": "day-objective-3.png"
+        },
+        {
+          "name": "street",
+          "pose": [
+            32,
+            1.75,
+            -71,
+            25.25,
+            1.25,
+            -71
+          ],
+          "file": "day-street.png"
+        }
+      ],
+      "interaction": {
+        "kind": "search",
+        "positioned": true,
+        "state": "triggered"
+      }
+    }
+  ]
+}

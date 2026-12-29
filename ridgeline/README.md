@@ -320,4 +320,4 @@ Choose **Ash Crossing · Inferno** in the solo briefing or co-op lobby, or [open
 
 Start on return fire. Send a pair forward or take a teammate to copy each case. Suppress defenders near the search area. Bring the files back to the southern extraction zone. Reinforcements can reopen a route or cut it off behind you. Restart to fight another battle on the same ground.
 
-[Project Inferno development notes and mission format](PROJECT_INFERNO.md)
+[Project Inferno development notes and mission format](PROJECT_INFERNO_PART2.md)

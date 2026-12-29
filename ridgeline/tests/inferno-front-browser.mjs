@@ -1,4 +1,4 @@
-// After npm run build:qa, run node tests/inferno-browser.mjs.
+// After npm run build:qa, run node tests/inferno-front-browser.mjs.
 // Supply "release" for index.html, or a game URL to check the deployed bundle.
 // Add --coop to exercise two profiles through the game's relay client.
 // Use DIRECT_RTC=1 with --coop for native WebRTC on a machine allowing UDP.

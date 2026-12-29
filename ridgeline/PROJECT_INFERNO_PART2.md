@@ -37,7 +37,7 @@ Battle units have fixed IDs, `battle:true` and side 4 (Ranger) or 2 (hostile). O
 
 ### Validation and performance
 
-From `ridgeline/`, run `npm ci`, `npm test`, `npm run build:qa`, `npm run build`, `node tests/inferno-browser.mjs` and `node tests/inferno-browser.mjs release`. The build regenerates both release pages. The browser script also accepts the deployed URL, checks the exact response bytes and runs that response in Chromium. Use `node tests/inferno-profile.mjs` for three 120-second hands-off rounds at each of two infantry budgets. Measure rendering separately on target devices.
+From `ridgeline/`, run `npm ci`, `npm test`, `npm run build:qa`, `npm run build`, `node tests/inferno-front-browser.mjs` and `node tests/inferno-front-browser.mjs release`. The build regenerates both release pages. The browser script also accepts the deployed URL, checks the exact response bytes and runs that response in Chromium. Use `node tests/inferno-profile.mjs` for three 120-second hands-off rounds at each of two infantry budgets. Measure rendering separately on target devices.
 
 The 30 Hz engine retains normal ballistics. Five perception decisions, three navigation requests from movement and one shelter search can start per tick. A sparse 48 m cell index limits target searches. Distant squads sample less often. Pairs alternate movement and cover fire. Defense, retreat, replenishment and regrouping depend on contacts, suppression, ammunition and local strength. Projectile storage already compacts in place. Profile before adding a pool for short-lived rifle rounds.
 

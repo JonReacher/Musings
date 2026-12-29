@@ -1,0 +1,124 @@
+{
+  "ok": true,
+  "mission": "Freight Lock",
+  "studio": "edit-undo-export",
+  "coop": false,
+  "runs": [
+    {
+      "time": "night",
+      "operation": {
+        "name": "Last Shift",
+        "seed": 4330,
+        "stages": 3
+      },
+      "guards": 9,
+      "friendlies": 5,
+      "lights": 176,
+      "renderer": "SIMD",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "spawnTriangles": {
+        "terrain": 24192,
+        "scenery": 261750
+      },
+      "deployMs": 14282.3,
+      "readyMs": 17396.9,
+      "frames": 8,
+      "meanMs": 225.36,
+      "p95Ms": 505,
+      "meanTriangles": 363727,
+      "meanCalls": 235,
+      "wasmMiB": 115.38,
+      "override": false,
+      "views": [
+        {
+          "name": "map",
+          "file": "night-map.png"
+        },
+        {
+          "name": "aerial",
+          "pose": [
+            -22.77,
+            36.12,
+            30.83,
+            0.33,
+            0,
+            -0.67
+          ],
+          "file": "night-aerial.png"
+        },
+        {
+          "name": "spawn",
+          "file": "night-spawn.png"
+        },
+        {
+          "name": "objective-1",
+          "pose": [
+            -45.44,
+            1.75,
+            60.91,
+            -54,
+            1.25,
+            54
+          ],
+          "file": "night-objective-1.png"
+        },
+        {
+          "name": "objective-2",
+          "pose": [
+            49.25,
+            1.75,
+            12.38,
+            55,
+            1.25,
+            3
+          ],
+          "file": "night-objective-2.png"
+        },
+        {
+          "name": "objective-3",
+          "pose": [
+            -0.14,
+            1.75,
+            -48,
+            0,
+            1.25,
+            -59
+          ],
+          "file": "night-objective-3.png"
+        },
+        {
+          "name": "objective-4",
+          "pose": [
+            -0.12,
+            1.75,
+            -83,
+            0,
+            1.25,
+            -94
+          ],
+          "file": "night-objective-4.png"
+        },
+        {
+          "name": "street",
+          "pose": [
+            41.8,
+            1.75,
+            96,
+            22.8,
+            1.25,
+            96
+          ],
+          "file": "night-street.png"
+        }
+      ],
+      "interaction": {
+        "kind": "search",
+        "positioned": true,
+        "state": "triggered"
+      }
+    }
+  ]
+}
