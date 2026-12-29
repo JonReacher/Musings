@@ -1,0 +1,42 @@
+{
+  "friendly.engage": [
+    0.0,
+    1.0,
+    "Engaging!"
+  ],
+  "friendly.suppress": [
+    1.11,
+    1.03,
+    "Suppressing!"
+  ],
+  "friendly.incoming": [
+    2.25,
+    1.14,
+    "Taking fire!"
+  ],
+  "friendly.reload": [
+    3.5,
+    0.87,
+    "Reloading!"
+  ],
+  "enemy.engage": [
+    4.48,
+    1.0,
+    "There they are!"
+  ],
+  "enemy.suppress": [
+    5.59,
+    0.69,
+    "Fire!"
+  ],
+  "enemy.incoming": [
+    6.39,
+    1.03,
+    "Get down!"
+  ],
+  "enemy.reload": [
+    7.53,
+    1.02,
+    "Cover me!"
+  ]
+}

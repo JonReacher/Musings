@@ -40,3 +40,6 @@ Original Sound effects were edited, layered and mastered at 48 kHz for Ghost Com
 
 Sierra Seca
 The mountain panorama and transparent shooting bench textures were generated with OpenAI ImageGen for this game.
+
+Battlefield audio
+Two fictional combat voices created for Ghost Commander with OpenAI Sound. Eight original takes were edited, normalized and encoded as a mono MP3 with timed captions. The additional ordnance and machinery effects are original procedural sounds synthesized in the game.
