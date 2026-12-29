@@ -56,6 +56,8 @@ npm run build
 npm run build:qa
 npm test
 node --test ../ghost-studio/test-*.mjs
+node ../ghost-studio/check-regions.mjs
+node ../ghost-studio/check-operations.mjs
 for test in ../ghost-studio/test-*.py; do python3 "$test" || exit 1; done
 npm run test:browser
 ```
@@ -64,14 +66,21 @@ Use `node build.mjs --studio` for Studio-only iteration. Commit matching release
 
 ```sh
 npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0
-node tests/network-live.mjs --direct
+node tests/network-live.mjs --direct --play
 ```
+
+Pass `--direct` alone for a shorter lobby and replay check. Adding `--play` steers both squads with ordinary commands through each Iron Junction objective. This test uses local peers. It does not measure latency, NAT traversal or a public matchmaking service.
 
 ## Verification record
 
+- The Milestone 7 candidate `13888d2` passed 654 Commander and 121 Studio model tests, all 15 Studio and 42 Commander browser scripts and the direct WebRTC suite with `--play`. The legacy editor test exceeded its five-second fixture load deadline on the first pass. It passed unchanged in isolation and the remaining nine scripts passed on resumption.
+- The region sweep passed 369 terrain and pack combinations, 9,225 generated objects and 36,900 ground and collision checks. The mission sweep passed 96 map and template pairs, 1,568 deployments and 81,902 route checks, including 128 seeds per Iron Junction scenario. Each scenario produced 128 distinct post and arrival layouts.
+- Both Iron Junction and Belfry Crossing exported unchanged, imported into a clean Commander profile, deployed at night and paused. The five scenarios were selectable after import. Firefox 153 and WebKit 26.5 opened the extracted files directly. Managed Chromium 156 blocks local files here, so it used the same bytes on an isolated test origin. External page requests were blocked.
 - Milestone 7 added `ridgeline/tests/operation.test.js`, `operation-ui.test.js` and the matching browser scripts. Checks include interrupted searches, two independent actions, timed defense and defeat, alternate victories, checkpoints with active projectiles, reserve units, weather changes, actor handoff, keyboard movement, same-seed replay and narrow displays. Studio’s `test-operations.mjs` and `test-operations.py` check editing, map and 3D placement, metadata, transfer and play.
-- A separate simulation exercise supplied ordinary movement, interaction and soldier-switch inputs on Iron Junction. Both direct Paper Trail approaches, six bonus routes and eight alternate Last Freight exits succeeded. Nineteen of twenty two-squad attempts finished. One lost the team in Veteran combat. The exercise checked routes with fixed commands. The results cannot predict player win rates.
-- Native local WebRTC covered a simultaneous search and vehicle sabotage, co-op reinforcement, handoff, disconnect, replacement, shared extraction and same-seed restart. Separate sessions transferred and started all five Iron Junction operations, exchanged controls and replayed them. Browser tests use an ordered local transport. The large snapshot test used 10,644 of the 15,900 permitted characters.
+- A separate simulation exercise supplied ordinary movement, interaction and soldier-switch inputs on Iron Junction. Both direct Paper Trail approaches, six bonus routes and eight alternate Last Freight exits succeeded. Six of ten solo template runs and nineteen of twenty two-squad attempts finished. Combat eliminated the team in the remaining five, including one Veteran co-op run. The exercise checked routes with fixed commands. The results cannot predict player win rates.
+- Native local WebRTC covered a simultaneous search and vehicle sabotage, co-op reinforcement, handoff, disconnect, replacement, shared extraction and same-seed restart. Separate sessions exchanged controls, reached victory on both peers and replayed the same seed in all five Iron Junction operations. They took 40, 69, 59, 93 and 95 seconds of simulation time in menu order. Browser tests use an ordered local transport. The large snapshot test used 10,644 of the 15,900 permitted characters.
+- A generated narrow-alley case could leave a random start separated from a stage by a corner without a navigation cell. `operation-layout.js` now tests the start against every candidate destination and the patrol against its endpoint. A timed route can budget a walk back through its starting junction. The regression preserves the failing seeds in `tests/operation.test.js`.
+- [Performance checks](PERFORMANCE.md#milestone-7-regression-check) include the four existing routes and two new Paper Trail deployments. Use the same renderer throughout a comparison.
 
 - Milestone 6 passed 625 Commander and 112 Studio model checks, 39 Commander and 14 Studio browser scripts and the direct WebRTC suite. `test-performance.mjs` and `test-performance.py` cover the optional review, including the camera, overlapping placements, undo and export. In a separate replay, 17 scenarios matched all 300 simulation steps and 42,500 sight and impact queries against Milestone 5. Another 5,000 navigation routes matched exactly, including 3,900 detours.
 - A separate 120-frame WebGL submission check measured index data at the API. Over the whole route Timber Line fell from 18.61 to 6.91 MB, both town runs from 2.43 to 0.97 MB and Crossfire from 29.32 to 5.67 MB. See [WebGL submissions](PERFORMANCE.md#webgl-submissions) for vertex data, draws and how to interpret the results.
