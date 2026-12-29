@@ -2,7 +2,7 @@ import {advanceSight,resetSight} from './handling.js'
 import {rng,lerp,clamp} from './world.js'
 import {flight,trajectoryAt,MAX_FLIGHT} from './trajectory.js'
 import {windFor,dialFor,adjustDial,YARD,CLICK} from './scope.js'
-import {countdown,beginReload,advanceReload,shouldFire,discharge} from './firing.js'
+import {tickCooldown,beginReload,advanceReload,shouldFire,discharge} from './firing.js'
 
 export const stations=[8,25,75,100,200]
 export const paper=.72,plate=.45,benchSpacing=2.48,benches=4
@@ -150,7 +150,7 @@ export class RangeSession{
   }
   step(input,dt){
     const p=this.p
-    p.cool=countdown(p.cool,dt)
+    tickCooldown(p,dt)
     p.flash=Math.max(0,p.flash-dt)
     this.hitTime=Math.max(0,this.hitTime-dt)
     if(p.reload)advanceReload(this,p,dt)

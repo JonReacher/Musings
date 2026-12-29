@@ -41,10 +41,12 @@ export class ArmoryStage {
       if(pointers.delete(e.pointerId)&&!pointers.size)this.draw()
     }
     canvas.ondblclick=()=>this.reset()
-    canvas.addEventListener('wheel',e=>{
-      e.preventDefault()
-      this.move({zoom:Math.exp(-e.deltaY*(e.deltaMode?.045:.0014)),anchor:point(e)})
-    },{passive:false})
+  }
+  scroll(inward,e){
+    const step=e?.deltaMode?.045:.0014
+    const amount=Math.abs(e?.deltaY||e?.deltaX||100)
+    const anchor=e?.clientX==null?null:{x:e.clientX,y:e.clientY}
+    this.move({zoom:Math.exp((inward?1:-1)*amount*step),anchor})
   }
   set(gun){
     if(this.gun?.key===gun.key)return

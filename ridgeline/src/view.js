@@ -300,6 +300,12 @@ export class View {
     const started=performance.now()
     this.resize()
     const alive=p.hp>0,motion=this.settings.motion?1:0
+    // Apply to the world only in both renderers. Keep HUD text and
+    // sight markings readable even when suppressed inside a scope.
+    const blur=alive?Math.round((p.suppression||0)*50)/50:0
+    if(blur||this.canvas.style.filter){
+      this.canvas.style.filter=blur?'blur('+(blur*2.65).toFixed(2)+'px) saturate('+(1-.52*blur).toFixed(2)+')':''
+    }
     const zoom=alive?p.zoom:0
     const treating=sim.friendlies.some(u=>u.reviver===p.id)
     const spec=weaponFor(p),tool=input.tool&&!!p.kit

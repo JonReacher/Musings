@@ -2,7 +2,19 @@
 
 [Play Ghost Commander v0.9.0](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline solo play and mission editing, download [index.html](index.html).
 
-[Armory and weapon roster](ARMORY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
+[Armory and weapon roster](ARMORY.md) · [Gunplay and suppression](GUNPLAY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
+
+## Customize your game
+
+Open **Settings** from the title screen or the field menu. Preferences save on this device when browser storage is available.
+
+- **Suppression** sets **Human players** and **AI soldiers** separately to **Full** (default), **½** or **Off**. Hostile rounds passing within 2 feet of the face have full weight. Passes out to 6 feet have half weight. Repeated near misses build up sight movement, blur and muffled sound for players and reduce AI precision. The host sets both strengths in co-op.
+- **HUD** offers **Full** (default), **Simple**, **Off** and **Custom**. Set each of 25 components independently to Full, Simple or Off. Changing a component copies the current layout into Custom. Switching presets preserves that mix. Hold **J** to check the full display temporarily. Sights, lenses and suppression still work with the HUD off.
+- **Bindings** lets you search by action or key and set primary and alternate inputs for mouse and keyboard or Xbox. Select a slot, press the input and choose **Apply**. You can combine keys with Ctrl, Alt or Shift, use mouse buttons and scroll directions, or hold controller buttons together. Choose **Swap** or **Replace** for conflicts. **Unbind**, reset one action or restore the defaults. The same button can perform separate actions on **Tap** and **Hold**. **Esc** always cancels or releases the pointer. Use **Controls** to review the current layout.
+
+The **Mission editor** and **Ghost Studio** categories also control editing shortcuts. When both apps share browser storage, reload Studio to pick up changes. For a separate Studio download, use **Playtest → Pause → Settings → Bindings**. The browser or operating system may reserve some shortcuts.
+
+Try a ten-round burst on the Armory’s indoor 25 m target. The sight climbs a little with every follow-up shot. Compare an MP5A5 and M240B, then crouch with the M240B’s bipod fitted. See [weapon profiles and sources](GUNPLAY.md).
 
 ## Deploy at night
 
@@ -61,7 +73,7 @@ Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s qu
 
 ## Play with one partner
 
-1. Both leaders should load the same build. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
+1. Both leaders should load the same build. This update uses co-op protocol 11. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
@@ -140,6 +152,8 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 
 ### Controls
 
+These are the defaults. Use **Settings → Bindings** to customize them.
+
 | Action | Mouse and keyboard | Xbox |
 |---|---|---|
 | Move and look | WASD and mouse | Left and right sticks |
@@ -175,6 +189,7 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 | Map | Tab | View |
 | Stage highlighted order | Choose Stand by first | RB on the wheel |
 | Execute staged orders | G | Release LT and hold Y in the field |
+| Check full HUD | Hold J | Assign in Bindings |
 | Pause or field menu | Esc or P | Menu |
 
 ### Command wheel

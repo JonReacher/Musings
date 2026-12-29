@@ -1,9 +1,10 @@
+import {keyHint} from './control-hints.js'
 import {RangeRoom,benchProfile,benchTint} from './range-room.js'
 import {ALPHABET,formatCode} from './network.js'
 import {decodeBuild} from './arsenal.js'
 import {plateEcho,benchSpacing,yardLines} from './range-session.js'
 import {landscapeReady,firingLine} from './mesa.js'
-import {esc,key} from './ui.js'
+import {esc} from './ui.js'
 
 const number=i=>'0'+(i+1)
 const nameOf=(member,i)=>member?.name||'Shooter '+(i+1)
@@ -33,7 +34,7 @@ export class RangeLobby{
       </div>
       <p class="code-hint">← → Change character &nbsp; ↑ ↓ Move between slots &nbsp; A Join</p>
       <p role="status"></p>
-      <button data-range="resume">${key('Esc','B')} Return to bench</button>
+      <button data-range="resume">${keyHint(range.settings,'back','Esc','B')} Return to bench</button>
     </div>`
     this.name=range.el('.range-name')
     this.name.value=range.settings.callsign||''
@@ -102,8 +103,8 @@ export class RangeLobby{
     this.lastMembers=room.members.slice()
     for(const el of r.root.querySelectorAll('.range-wind button'))el.disabled=shared
     r.el('[data-range=level]').disabled=room.active
-    r.el('.range-wind label span').innerHTML=shared?'Host':key('[ ]  , .','LB + D-pad')
-    this.badge.innerHTML=key('P','Menu')+'Bench '+number(sim.bench)+' · '+(room.ready?room.members.filter(Boolean).length+' / 4':'Co-op')
+    r.el('.range-wind label span').innerHTML=shared?'Host':keyHint(r.settings,'windDown windUp windLeft windRight','[ ]  , .','LB + D-pad')
+    this.badge.innerHTML=keyHint(r.settings,'rangeLobby','P','Menu')+'Bench '+number(sim.bench)+' · '+(room.ready?room.members.filter(Boolean).length+' / 4':'Co-op')
     r.el('.range-entry').hidden=room.active
     r.el('.range-invite').hidden=!room.active
     r.el('.range-invite b').textContent=formatCode(room.code)

@@ -123,13 +123,14 @@ test('kit, tool charges, cooldown and reserve stay with the person during handof
   assert.equal(s.players[1],partner)
 })
 
-test('a support gun suppresses a wider lane than the carbine at the same distance',()=>{
-  for(const kit of ['support','rifleman']){
-    const s=field(kit,[item('guard',3.8,0)]),p=s.players[0]
-    launch(s,p,0,-.05)
+test('support and carbine rounds use the same two face distances',()=>{
+  for(const kit of ['support','rifleman'])for(const [offset,weight] of [[.5,1],[1.5,.5],[1.9,0],[3.8,0]]){
+    const s=field(kit,[item('guard',offset,0)]),p=s.players[0],g=s.guards[0]
+    launch(s,p,0,Math.atan2(up(g)-up(p),10))
     advanceRounds(s,dt)
-    assert.equal(s.guards[0].stress>0,kit==='support')
-    assert.equal(s.guards[0].hp,60)
+    assert.equal(g.suppression,weight/3)
+    assert.equal(g.stress>0,weight>0)
+    assert.equal(g.hp,60)
   }
 })
 

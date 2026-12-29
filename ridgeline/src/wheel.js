@@ -1,3 +1,4 @@
+import {padLayout,promptFor} from './bindings.js'
 import {$,$$,key,head,btn,ico,write,toast,esc} from './ui.js'
 import {actions,pages,presets,defaults,validLayout,assign,sector,canStage} from './orders.js'
 import {wheelDirection} from './gamepad.js'
@@ -105,7 +106,8 @@ export function groupButtons(app,prefix){
   return `<div class="rw-pairs" role="group" aria-label="Recipients">
     ${(direct?[1,0,2]:[0,1,2]).map(i=>{
       const active=app.group===i
-      const shortcut=!app.pad?key(i+1):direct&&directions[i]?key(directions[i]):''
+      const id=i?'pair'+i:'all'
+      const shortcut=!app.pad?key(app.input.label(id)):direct&&directions[i]?key(app.input.label(id)):''
       return `<button data-do="${prefix}-group" data-group="${i}" class="rw-pair ${active?'chosen':''}" aria-pressed="${active}">${shortcut}<span>${groupLabel(app,i)}</span></button>`
     }).join('')}
     </div>`
@@ -166,7 +168,8 @@ export class Radial {
     this.timer=0;this.clearInput()
     // A stride already in progress must never become an order.
     this.waitCentered=source==='pad'&&Math.hypot(prior[0],prior[1])>.2
-    app.input.mouseFire=false;app.input.mouseAim=false;app.input.padSprint=false
+    app.input.mouseFire=false;app.input.padSprint=false
+    if(source!=='pad')app.input.mouseAim=false
     app.input.drag=null;app.input.reviveId=null;app.tapFire=false
     this.root.classList.add('on');this.paint();app.sound.tick()
   }
@@ -187,10 +190,6 @@ export class Radial {
     this.latched=true;this.instructions();this.describe()
   }
   close(){
-    if(this.active){
-      this.app.input.keys.delete('Space')
-      this.app.input.keys.delete('Enter')
-    }
     this.active=false;this.held=false;this.stack=[]
     this.root.classList.remove('on');this.root.replaceChildren()
     this.clearInput()
@@ -236,7 +235,7 @@ export class Radial {
     if(this.index===-1){this.close();return}
     const app=this.app,cmd=app.layout[this.page][this.index]
     if(cmd.startsWith('@')){this.openPage(cmd.slice(1));return}
-    const queue=cmd==='move'&&(app.input.keys.has('ShiftLeft')||app.input.keys.has('ShiftRight'))
+    const queue=cmd==='move'&&app.input.queueing()
     const why=this.problem(queue?'route':cmd)
     if(why){
       if(standby||this.latched){this.latch();return}
@@ -273,23 +272,24 @@ export class Radial {
       if(direction===14||direction===15)this.app.input.selectPair(direction)
       // Digital alternative to pointing at an octant. A latched choice has
       // no time limit, including the trip from the stick to the A button.
-      if(direction===12||direction===13){
-        const step=direction===12?-1:1
-        this.hover(this.index<0?0:(this.index+step+8)%8)
-        this.waitCentered||=this.lastStick>=0;this.lastStick=-1;this.rest=0
-      }
-      const cmd=this.app.layout[this.page][this.index]
-      if(press(5)){
-        if(canStage(cmd))this.choose(true)
-        // A failed attempt to stage must never turn into a live action on
-        // LB release, even if both bumpers change in the same sample.
-        else{this.stageBlocked=true;this.latch()}
-      }
+      if(direction===12||direction===13)this.cycle(direction===12?-1:1)
+      if(press(5))this.stage()
       else if(press(0)||press(4))this.choose()
     }
     // Page changes and recipient changes can coincide with the release.
     // Never leave an open wheel expecting a second release of the same LB.
     if(off(4))this.release('pad')
+  }
+  cycle(step){
+    this.hover(this.index<0?0:(this.index+step+8)%8)
+    this.waitCentered||=this.lastStick>=0;this.lastStick=-1;this.rest=0
+  }
+  stage(){
+    const cmd=this.app.layout[this.page][this.index]
+    if(canStage(cmd))this.choose(true)
+    // A failed attempt to stage must never turn into a live action on
+    // release, even if both bumpers change in the same sample.
+    else{this.stageBlocked=true;this.latch()}
   }
   aimSticks([h,v]){
     if(!this.active)return
@@ -336,11 +336,11 @@ export class Radial {
     this.root.innerHTML=`<section class="rw-layer" aria-label="Command wheel">
       <div class="rw-dock">
         <div class="rw-bar">
-          <span class="rw-switch">${key(app.pad?'← →':'Scroll')} <span>${app.pad&&app.settings.cyclePairs?'Cycle':'Squad'}</span></span>
+          <span class="rw-switch">${key(promptFor(app.settings,app.pad?'pair1 pair2':'wheelPrevPair wheelNextPair',app.pad,app.pad?'← →':'Scroll'))} <span>${app.pad&&app.settings.cyclePairs?'Cycle':'Squad'}</span></span>
           ${groupButtons(app,'rw')}
           <span class="rw-speed ${this.slow?'slow':''}">${this.slow?'25% speed':'Live'}</span>
         </div>
-        <div class="rw-pages">${app.pad?key('Y'):''}${pageNames.map(id=>`<button class="${this.page===id?'current':''}" data-do="rw-page" data-page="${id}" aria-pressed="${this.page===id}">${pages[id]}</button>`).join('')}</div>
+        <div class="rw-pages">${app.pad?key(app.input.label('wheelNext')):''}${pageNames.map(id=>`<button class="${this.page===id?'current':''}" data-do="rw-page" data-page="${id}" aria-pressed="${this.page===id}">${pages[id]}</button>`).join('')}</div>
       </div>
       ${dial(app.layout[this.page],{selection:this.index})}
       <div class="rw-help">
@@ -357,36 +357,38 @@ export class Radial {
     this.status();this.instructions();this.describe()
   }
   instructions(){
-    const pad=this.app.pad
+    const {pad,settings}=this.app
+    const hint=(id,original)=>key(promptFor(settings,id,pad,original))
     if(pad){
-      this.hints.innerHTML=`<span>${key('LS')} Point</span><span>${key('↑ ↓')} Step</span>
-        <span class="rw-send${this.latched?' confirm':''}">${this.latched?key('A'):'Release '+key('LB')} Select</span>
-        <span class="rw-stage">${key('RB')} Stage</span>
-        <button data-do="rw-setup">${key('X')} Edit</button>
-        <button data-do="rw-back">${key('B')} ${this.stack.length?'Back':'Cancel'}</button>`
+      this.hints.innerHTML=`<span>${key(padLayout(settings).move)} Point</span><span>${hint('wheelPrevItem wheelNextItem','↑ ↓')} Step</span>
+        <span class="rw-send${this.latched?' confirm':''}">${this.latched?hint('wheelConfirm','A'):'Release '+hint('wheel','LB')} Select</span>
+        <span class="rw-stage">${hint('wheelStage','RB')} Stage</span>
+        <button data-do="rw-setup">${hint('wheelEdit','X')} Edit</button>
+        <button data-do="rw-back">${hint('wheelBack','B')} ${this.stack.length?'Back':'Cancel'}</button>`
       this.stageHint=this.hints.querySelector('.rw-stage')
       this.stageHint.hidden=true
       return
     }
     this.stageHint=null
-    this.hints.innerHTML=`<span>${key('Mouse')} Point</span><span>${this.latched?key('Click'):'Release '+key('Q')} Select</span>
-      <span>${key('R')} Page</span><button data-do="rw-setup">${key('V')} Edit wheel</button>
-      <button data-do="rw-back">${key('RMB')} ${this.stack.length?'Back':'Cancel'}</button>`
+    this.hints.innerHTML=`<span>${key('Mouse')} Point</span><span>${this.latched?hint('wheelConfirm','Click'):'Release '+hint('wheel','Q')} Select</span>
+      <span>${hint('wheelNext','R')} Page</span><button data-do="rw-setup">${hint('wheelEdit','V')} Edit wheel</button>
+      <button data-do="rw-back">${hint('wheelBack','RMB')} ${this.stack.length?'Back':'Cancel'}</button>`
   }
   describe(){
     const app=this.app
     const id=app.layout[this.page][this.index]
     if(this.stageBlocked){
-      this.info.innerHTML='<span class="rw-order-title">Cannot stage</span><span>Point to an order with a Stage prompt and press RB.</span>'
+      this.info.innerHTML='<span class="rw-order-title">Cannot stage</span><span>Point to an order with a Stage prompt and use '+app.input.label('wheelStage',app.pad,true)+'.</span>'
       return
     }
     if(!id){
       if(this.stageHint)this.stageHint.hidden=true
       const hasMenu=app.layout[this.page].some(cmd=>cmd.startsWith('@'))
-      const help=app.pad&&this.waitCentered?'Center the left stick to select a new order.':
-        app.pad&&this.latched?'Point with LS or step with D-pad up and down.':
-        app.pad&&hasMenu?'Flick LS out and back on a category to open it.':
-        app.pad?'Point with LS and release LB to give an order.':
+      const stick=padLayout(app.settings).move
+      const help=app.pad&&this.waitCentered?'Center the '+(stick==='LS'?'left':'right')+' stick to select a new order.':
+        app.pad&&this.latched?'Point with '+stick+' or step with '+promptFor(app.settings,'wheelPrevItem wheelNextItem',true,'D-pad up and down')+'.':
+        app.pad&&hasMenu?'Flick '+stick+' out and back on a category to open it.':
+        app.pad?'Point with '+stick+' and release '+app.input.label('wheel')+' to give an order.':
         hasMenu?'Point at an order or open a submenu with three dots.':'Point at an order to see its effect.'
       this.info.innerHTML=`<span class="rw-order-title">${pages[this.page]}</span> <span>${help}</span>`
       return
@@ -396,7 +398,7 @@ export class Radial {
     const name=id==='pauseRoute'&&pairs.some(o=>o.paused)?'Resume route':
       id==='help'&&this.casualty?this.casualty.label:label
     const sub=id.startsWith('@')
-    const queue=id==='move'&&(app.input.keys.has('ShiftLeft')||app.input.keys.has('ShiftRight'))
+    const queue=id==='move'&&app.input.queueing()
     const why=this.problem(queue?'route':id)
     const help=sub?app.layout[id.slice(1)].slice(0,3).map(k=>actions[k][0]).join(' · ')+' and more':
       queue?actions.route[2]:specialistHint(app.sim,app.side,app.group,id,this.target)||hint
@@ -499,10 +501,11 @@ export class WheelEditor {
   }
   hints(){
     this.usingPad=this.app.pad
-    $('.wh-intro').textContent=this.usingPad?'Pick a slot with the left stick. Choose an order with the D-pad and A.':'Pick a wheel slot, then choose an order below. Drag two slots to swap them.'
-    $('.wh-help').innerHTML=`<span class="hint">${this.usingPad?key('LB')+key('RB')+' Category':key('Q')+' Open in mission'}</span>
-      <span class="hint">${key(this.usingPad?'Y':'R')} Cycle pages</span>
-      ${this.usingPad?'<span class="hint">'+key('X')+' Undo</span>':''}
+    const hint=id=>key(this.app.input.label(id))
+    $('.wh-intro').textContent=this.usingPad?'Pick a slot with '+padLayout(this.app.settings).menu+'. Choose an order with '+promptFor(this.app.settings,'navUp navDown navLeft navRight',true,'the D-pad')+' and '+this.app.input.label('confirm')+'.':'Pick a wheel slot, then choose an order below. Drag two slots to swap them.'
+    $('.wh-help').innerHTML=`<span class="hint">${this.usingPad?hint('layoutPrev')+hint('layoutNext')+' Category':hint('wheel')+' Open in mission'}</span>
+      <span class="hint">${hint('layoutPage')} Cycle pages</span>
+      ${this.usingPad?'<span class="hint">'+hint('layoutUndo')+' Undo</span>':''}
       <span class="wh-tip">Assigning a command already on this page swaps its position.</span>`
   }
   get current(){return this.app.layout[this.page]}
@@ -590,12 +593,7 @@ export class WheelEditor {
     if(!document.activeElement?.matches('button:enabled'))this.followFocus($('.wh-choice.assigned')||$('.wh-choice'))
     if(press(3)){this.selectPage(pagesAfter(this.page));this.followFocus('.wh-choice.assigned');return true}
     if(press(2)){this.undo();this.followFocus('.wh-choice.assigned');return true}
-    if(press(4)||press(5)){
-      const keys=Object.keys(filters),index=keys.indexOf(this.filter)
-      this.filter=keys[(index+(press(5)?1:-1)+keys.length)%keys.length]
-      this.drawCatalog();this.followFocus('.wh-choice:first-child')
-      return true
-    }
+    if(press(4)||press(5)){this.stepFilter(press(5)?1:-1);return true}
     if(Math.hypot(axes[0],axes[1])>.5)this.padPick(sector(axes[0],axes[1]))
     if(press(0))return false
     this.padWait=Math.max(0,(this.padWait||0)-dt)
@@ -606,6 +604,11 @@ export class WheelEditor {
     }
     this.padDir=dir
     return true
+  }
+  stepFilter(step){
+    const keys=Object.keys(filters),index=keys.indexOf(this.filter)
+    this.filter=keys[(index+step+keys.length)%keys.length]
+    this.drawCatalog();this.followFocus('.wh-choice:first-child')
   }
   padPick(slot){
     if(slot===this.slot||slot===-1)return

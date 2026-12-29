@@ -117,7 +117,7 @@ const stats={
   brace:['Braced',g=>g.brace,-1.2,'×','Extra spread multiplier when crouched and still, lower is better'],
   ads:['Aim spread',g=>g.ads*1000,-4,'','Aimed spread in milliradians, lower is better'],
   speed:['Velocity',g=>g.speed,950,'m/s','Muzzle velocity'],
-  suppress:['Suppress',g=>g.suppression,6,'m','Near-miss suppression radius']
+  suppress:['Suppress',()=>6,6,'ft','Full effect within 2 ft of the face, half within 6 ft']
 }
 const groups={
   weapon:['near','far','mag','reload','handling','noise'],

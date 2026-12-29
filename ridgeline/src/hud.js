@@ -1,3 +1,4 @@
+import {hudLevels} from './hud-settings.js'
 import {YARD,windLabel,windageLabel} from './scope.js'
 import {intelCount,intelExit,intelLabel,searchLabel} from './intel.js'
 import {dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
@@ -12,6 +13,7 @@ import {ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
 import {currentStage,available,atGoal,goalStatus,goalTask,operationClock,reserveLabel,stageRule,placeLabel} from './operation-ui.js'
 import {stagedLabel,fieldPins} from './orders.js'
 import {padBindings} from './gamepad.js'
+import {aimedLabel,buttonLabel,codeName,promptFor} from './bindings.js'
 import {holdOrder} from './commands.js'
 import {liveMask,guardMarker} from './sync.js'
 import {clockText} from './menu.js'
@@ -55,11 +57,11 @@ function reviveBar(c,x,y,patient,label){
   rect(c,x-120,y+12,240*t,6,mint)
   for(let j=1;j<REVIVE_TIME;j++)rect(c,x-120+240*j/REVIVE_TIME,y+12,2,6,'#071613')
 }
-function binoculars(c,w,h,s,p,input,pad){
+function binoculars(c,w,h,s,p,input,pad,levels){
   const x=w/2,y=h/2,r=Math.min(w*.309,h*.43),dx=.54*r,a=Math.acos(dx/r)
   const target=acquire(s,p,input.yaw,input.pitch,.12)
   const range=target?.d??aimRay(s.world,p,input.yaw,input.pitch).range
-  const marked=target&&guardMarker(s,p.side,target.hit)
+  const marked=levels.enemies&&target&&guardMarker(s,p.side,target.hit)
   const tint=marked?amber:'#bef4d6'
   c.save()
   const lens=()=>{
@@ -87,10 +89,15 @@ function binoculars(c,w,h,s,p,input,pad){
     }
   }
   dot(c,x,y,2.3,'#091817');dot(c,x,y,1.35,tint)
-  tag(c,x,y+r*.29,p.zoom+'×    /    '+Math.round(range)+' M',tint,18)
-  if(marked)tag(c,x,y-r*.36,(target.hit.tagged?'TAGGED':'GUARD')+'  /  '+weaponFor(target.hit).name.toUpperCase(),amber,16)
+  if(levels.optics==='full')tag(c,x,y+r*.29,p.zoom+'×    /    '+Math.round(range)+' M',tint,18)
+  else if(levels.optics)text(c,x,y+r*.29,Math.round(range)+' M',tint,14,'center',true,true)
+  if(marked&&levels.enemies==='full')tag(c,x,y-r*.36,(target.hit.tagged?'TAGGED':'GUARD')+'  /  '+weaponFor(target.hit).name.toUpperCase(),amber,16)
   c.restore()
-  tag(c,x,h-43,pad?'[LT]  ZOOM     [RT]  TAG     [B]  STOW':'[WHEEL]  ZOOM     [CLICK]  TAG     [B]  STOW',mint,16)
+  if(levels.hints==='full'){
+    const hint=(id,original)=>promptFor(input.app.settings,id,pad,original).toUpperCase()
+    const keys=hint(pad?'binZoom':'binIn binOut',pad?'LT':'WHEEL')+']  ZOOM     ['+hint('binTag',pad?'RT':'CLICK')+']  TAG     ['+hint('binStow','B')
+    tag(c,x,h-43,'['+keys+']  STOW',mint,16)
+  }
 }
 // All reticles share the sight line. Recoil changes eye relief at
 // the edge of the glass, never the placement of the illuminated aiming mark.
@@ -202,7 +209,7 @@ function etched(c,gun,r,blend,mil){
     emitter(c,elcan?2.54:precision?1.76:2.1)
   }
 }
-export function scopeSight(c,w,h,gun,view,pad,distance,limit=145){
+export function scopeSight(c,w,h,gun,view,pad,distance,limit=145,mode='full',hints=true,settings=null){
   const x=w/2,y=h/2,r=scopeRadius(w,h),kick=view.recoil||0
   const glass=r*(.984-.019*kick)
   c.save();c.translate(x,y)
@@ -220,19 +227,34 @@ export function scopeSight(c,w,h,gun,view,pad,distance,limit=145){
   c.beginPath();c.arc(0,0,glass-5,1.14*PI,1.69*PI);c.strokeStyle='#bbfaff24';c.lineWidth=1.5;c.stroke()
   if(gun.sight.flip)reflex(c,0,0,h,gun,true)
   else etched(c,gun,r,view.powerBlend,h*.0005/Math.tan(view.camera.fov*PI/360))
+  if(!mode){c.restore();return}
   const sim=view.sim,p=view.p??sim?.players[view.side],d=p?.dial
   const yards=sim?.desert,unit=yards?' YD':' M'
   const yRead=r*(pad&&h<610?-.61:.61)
   const range=distance>=limit?limit+'+ M':Math.round(distance/(yards?YARD:1))+unit
-  const power=(gun.sight.flip?gun.power:view.power)+'×',hint=gun.sight.low?(pad?'LT + VIEW':r<240?'N':'N / WHEEL'):''
+  const power=(gun.sight.flip?gun.power:view.power)+'×'
+  const bench=!sim?.players
+  const shortcut=pad?bench?'VIEW':'LT + VIEW':r<240?'N':'N / WHEEL'
+  let hint=hints&&gun.sight.low?shortcut:''
+  if(hint&&settings){
+    hint=bench?promptFor(settings,'rangePower',pad,shortcut):
+      pad?aimedLabel(settings,'power',pad):promptFor(settings,'power powerHigh powerLow',pad,shortcut)
+    hint=hint.toUpperCase()
+  }
   const sz=clamp(r/15,10,15)
   const label=power+'   /   '+range
+  if(mode==='simple'){
+    text(c,0,yRead,label,mint,sz,'center',true,true)
+    c.restore();return
+  }
   const turret='ZERO '+(d?.zero??gun.zero)+unit+'  /  '+windageLabel(d)+' MIL'
   const dialSize=Math.min(sz-1,r*.089)
   text(c,0,-yRead,turret,white,dialSize,'center',true,true)
   if(sim?.wind?.mph)text(c,0,-yRead+Math.sign(yRead)*dialSize*1.55,'WIND '+windLabel(sim.wind,p.yaw),mint,dialSize,'center',true,true)
   c.font=font(sz,true)
-  const labelW=c.measureText(label).width+20,keyW=hint?c.measureText(hint).width+15:0,start=-(labelW+keyW)/2
+  const labelW=c.measureText(label).width+20
+  if(c.measureText(hint).width+labelW+15>r*1.46)hint=''
+  const keyW=hint?c.measureText(hint).width+15:0,start=-(labelW+keyW)/2
   rect(c,start,yRead-13,labelW,26,'#061411ed')
   text(c,start+labelW/2,yRead,label,mint,sz,'center',true)
   if(hint){
@@ -317,7 +339,9 @@ export function crosshair(c,x,y,gun,p,view,laser){
   if(!laser||view.vision===THERMAL)dot(c,0,0,1.4,white)
   c.restore()
 }
-function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner){
+function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels,timers){
+  const settings=timers.app.settings
+  const button=(id,fallback)=>promptFor(settings,id,pad,fallback).toUpperCase()
   const width=compact?218:248,l=right-width,r=right-12,x=l+12
   // Compensate for the extra scale applied to fit both cards in portrait.
   const body=corner<.9?16:14
@@ -325,55 +349,91 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner){
   const ink='#b0bbb658',ammo=low?FOE:white
   const base=c.createLinearGradient(l,0,right,0)
   base.addColorStop(0,'#0d1918c7');base.addColorStop(1,'#06110fdb')
-  rect(c,l,h-201,width,134,base)
-  rect(c,l,h-201,3,62,col)
   const fit=(left,y,str,color,size,space)=>{
     c.fillStyle=color;c.font=font(size);c.textBaseline='middle';c.textAlign='left'
     c.fillText(str,left,y,space)
   }
-  const role=compact?kitCode(p):ROLES[kit.role].name.toUpperCase()
-  const mode=gun.mode.toUpperCase()+' · '+gun.caliber.toUpperCase()
-  const suppressed=gun.suppressed?'SUPPRESSED':''
-  text(c,r,h-186,suppressed,light,body-1,'right')
-  const headerSpace=r-x-c.measureText(suppressed).width-6,header=role+' / '+mode
-  c.font=font(body)
-  fit(x,h-186,c.measureText(header).width>headerSpace?mode:header,col,body,headerSpace)
-  const reserve='/ '+p.reserve
-  text(c,r,h-154,reserve,light,18,'right')
-  const magX=r-c.measureText(reserve).width-5
-  const count=String(p.ammo).padStart(2,'0')
-  text(c,magX,h-161,count,ammo,39,'right')
-  fit(x,h-162,gun.name.toUpperCase(),white,22,magX-x-c.measureText(count).width-9)
-  rect(c,x,h-142,r-x,2,ink)
-  const progress=p.reload?1-p.reload/gun.reload:p.ammo/gun.mag
-  rect(c,x,h-142,(r-x)*clamp(progress,0,1),2,p.reload?GOLD:low?FOE:col)
-  const accessory=braced(gun,p)<1?'BRACED':gun.light&&gun.laser?'LIGHT + LASER':gun.laser?'LASER':gun.light?'LIGHT':''
-  text(c,r,h-129,accessory,mint,body-1,'right')
-  const room=r-x-c.measureText(accessory).width-6
-  const power=gun.power>1?' · '+view.power+'×':''
-  const hint=gun.sight.flip&&!pad&&!view.scoped&&view.aim>.95?' [N]':''
-  const sight=gun.sight.name.toUpperCase()+power+hint
-  c.font=font(body)
-  const status=p.reload?'RELOADING':low&&!tool?p.reserve?'RELOAD  ['+(pad?'X':'R')+']':'NO RESERVE':
-    c.measureText(sight).width>room?sight.slice(sight.indexOf(' ')+1):sight
-  fit(x,h-129,status,p.reload?GOLD:low&&!tool?FOE:light,body,room)
-  rect(c,l,h-117,width,50,'#14282491')
+  const long=levels.weapon==='full',swap=levels.secondary==='full',gear=levels.kit==='full'
+  const fullHealth=levels.health==='full',health=levels.health==='simple'&&p.hp<MAX_HP
+  if(long||swap||gear){
+    const start=long?201:swap?117:92,end=gear?67:swap?92:117
+    if(!swap&&long&&gear){
+      rect(c,l,h-201,width,84,base)
+      rect(c,l,h-92,width,25,base)
+    }else rect(c,l,h-start,width,start-end,base)
+  }
+  if(long){
+    rect(c,l,h-201,3,62,col)
+    const role=compact?kitCode(p):ROLES[kit.role].name.toUpperCase()
+    const mode=gun.mode.toUpperCase()+' · '+gun.caliber.toUpperCase()
+    const suppressed=gun.suppressed?'SUPPRESSED':''
+    text(c,r,h-186,suppressed,light,body-1,'right')
+    const headerSpace=r-x-c.measureText(suppressed).width-6,header=role+' / '+mode
+    c.font=font(body)
+    fit(x,h-186,c.measureText(header).width>headerSpace?mode:header,col,body,headerSpace)
+    const reserve='/ '+p.reserve
+    text(c,r,h-154,reserve,light,18,'right')
+    const magX=r-c.measureText(reserve).width-5
+    const count=String(p.ammo).padStart(2,'0')
+    text(c,magX,h-161,count,ammo,39,'right')
+    fit(x,h-162,gun.name.toUpperCase(),white,22,magX-x-c.measureText(count).width-9)
+    rect(c,x,h-142,r-x,2,ink)
+    const progress=p.reload?1-p.reload/gun.reload:p.ammo/gun.mag
+    rect(c,x,h-142,(r-x)*clamp(progress,0,1),2,p.reload?GOLD:low?FOE:col)
+    const accessory=braced(gun,p)<1?'BRACED':gun.light&&gun.laser?'LIGHT + LASER':gun.laser?'LASER':gun.light?'LIGHT':''
+    text(c,r,h-129,accessory,mint,body-1,'right')
+    const room=r-x-c.measureText(accessory).width-6
+    const power=gun.power>1?' · '+view.power+'×':''
+    const hint=gun.sight.flip&&!pad&&!view.scoped&&view.aim>.95?' ['+button('power','N')+']':''
+    const sight=gun.sight.name.toUpperCase()+power+hint
+    c.font=font(body)
+    const status=p.reload?'RELOADING':low&&!tool?p.reserve?'RELOAD  ['+button('reload',pad?'X':'R')+']':'NO RESERVE':
+      c.measureText(sight).width>room?sight.slice(sight.indexOf(' ')+1):sight
+    fit(x,h-129,status,p.reload?GOLD:low&&!tool?FOE:light,body,room)
+  }
   const row=(y,key,label,value,color)=>{
-    const keyW=pad?46:23
+    c.font=font(corner<.9?15:12,corner>=.9)
+    const keyW=Math.max(pad?46:23,Math.min(79,c.measureText(key).width+5))
     rect(c,x,y-8,keyW,16,'#a6c5b626')
-    text(c,x+keyW/2,y,key,white,corner<.9?15:12,'center',corner>=.9)
+    c.fillStyle=white;c.textAlign='center';c.textBaseline='middle';c.fillText(key,x+keyW/2,y,keyW-3)
     text(c,r,y,value,color,compact?body:13,'right',!compact)
     fit(x+keyW+7,y,label,color,body,r-x-keyW-13-c.measureText(value).width)
   }
-  row(h-104,tool?'—':pad?'LT + Y':'Y',(tool?'':compact?'SWAP ':'SWAP   ')+other.name.toUpperCase(),
-    p.stowed+'/'+p.spare,tool?light:p.stowed||p.spare?white:FOE)
-  row(h-80,tool?pad?'B':'X':pad?'HOLD X':'X',TOOLS[kit.tool].name.toUpperCase(),
-    (p.toolCool>0?p.toolCool.toFixed(1)+'s  ':'')+'×'+p.charges,tool?GOLD:p.charges?col:light)
-  const stance=p.vault?'VAULT':p.melee?'KNIFE':p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND'
-  text(c,right,h-51,stance+'  ·  '+Math.round(p.hp)+' HP',p.hp>20?white:FOE,16,'right',false,true)
-  for(let j=0;j<10;j++)rect(c,right-141+j*14.4,h-35,12.5,4,p.hp>j*MAX_HP/10?p.hp>20?col:FOE:ink)
+  if(swap){
+    rect(c,l,h-117,width,25,'#14282491')
+    row(h-104,tool?'—':pad?aimedLabel(settings,'swap',true).toUpperCase():button('swap','Y'),(tool?'':compact?'SWAP ':'SWAP   ')+other.name.toUpperCase(),
+      p.stowed+'/'+p.spare,tool?light:p.stowed||p.spare?white:FOE)
+  }
+  if(gear){
+    rect(c,l,h-92,width,25,'#14282491')
+    row(h-80,tool?button('kitStow',pad?'B':'X'):button('kit',pad?'HOLD X':'X'),TOOLS[kit.tool].name.toUpperCase(),
+      (p.toolCool>0?p.toolCool.toFixed(1)+'s  ':'')+'×'+p.charges,tool?GOLD:p.charges?col:light)
+  }
+  if(fullHealth){
+    const stance=p.vault?'VAULT':p.melee?'KNIFE':p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND'
+    text(c,right,h-51,stance+'  ·  '+Math.round(p.hp)+' HP',p.hp>20?white:FOE,16,'right',false,true)
+    for(let j=0;j<10;j++)rect(c,right-141+j*14.4,h-35,12.5,4,p.hp>j*MAX_HP/10?p.hp>20?col:FOE:ink)
+  }else if(health){
+    rect(c,right-89,h-30,89,4,dark)
+    rect(c,right-89,h-30,89*p.hp/MAX_HP,4,p.hp>20?col:FOE)
+  }
+  // A short, contextual column can coexist with any combination of cards.
+  let y=h-(long?221:swap?138:gear?113:fullHealth?80:health?54:38)
+  if(levels.weapon==='simple'&&(timers.ammoTime||p.reload||low)){
+    c.globalAlpha=low||p.reload?1:Math.min(1,timers.ammoTime*3)
+    const count=p.reload?'RELOADING':String(p.ammo).padStart(2,'0')+' / '+p.reserve
+    text(c,right,y,count,p.reload?GOLD:ammo,20,'right',true,true)
+    if(p.reload)rect(c,right-100,y+15,100*clamp(1-p.reload/gun.reload,0,1),2,GOLD)
+    c.globalAlpha=1;y-=26
+  }
+  if(levels.secondary==='simple'&&timers.swapTime){
+    text(c,right,y,other.name.toUpperCase()+'  '+p.stowed+'/'+p.spare,light,15,'right',false,true)
+    y-=21
+  }
+  if(levels.kit==='simple'&&(tool||p.toolCool>0))
+    text(c,right,y,TOOLS[kit.tool].name.toUpperCase()+'  ×'+p.charges+(p.toolCool?'   '+p.toolCool.toFixed(1)+'s':''),tool?GOLD:col,16,'right',false,true)
 }
-function toolSight(c,app,p,mx,my,h,scale){
+function toolSight(c,app,p,mx,my,h,scale,levels){
   const {view,sim,input,pad}=app,kit=KITS[p.kit]
   const preview=toolPreview(sim,p,input.yaw,input.pitch)
   const {path,reason,warning,label,range}=preview
@@ -382,7 +442,7 @@ function toolSight(c,app,p,mx,my,h,scale){
     const v=view.project(q.x,q.y,q.z)
     return v&&{x:v.x/scale,y:v.y/scale}
   }
-  if(path){
+  if(path&&levels.tool==='full'){
     let last=null
     c.save();c.setLineDash([4,5])
     for(const q of path){
@@ -395,6 +455,11 @@ function toolSight(c,app,p,mx,my,h,scale){
   if((path||kit.tool==='mine')&&range){
     const impact=project(preview)
     if(impact)diamond(c,impact.x,impact.y,7,accent)
+  }
+  if(levels.tool==='simple'){
+    dot(c,mx,my,2,accent)
+    if(reason||warning)tag(c,mx,my+60,(reason||warning).toUpperCase(),warning?FOE:accent,15)
+    return
   }
   for(const sign of [-1,1])for(const [t,size] of [['#051111b8',3.5],[accent,1.5]]){
     line(c,mx+sign*10,my,mx+sign*19,my,t,size)
@@ -411,7 +476,10 @@ function toolSight(c,app,p,mx,my,h,scale){
     const names=list.slice(0,4).join(' · ')+(list.length>4?'  +'+(list.length-4):'')
     tag(c,mx,my+92,names.toUpperCase(),white,16)
   }
-  tag(c,mx,h-47,pad?'[ RT ]  USE    [ B ]  STOW':'[ CLICK ]  USE    [ X ]  STOW',white,16)
+  if(levels.hints==='full'){
+    const use=promptFor(app.settings,'kitUse',pad,pad?'RT':'CLICK').toUpperCase()
+    tag(c,mx,h-47,'[ '+use+' ]  USE    [ '+input.label('kitStow',pad).toUpperCase()+' ]  STOW',white,16)
+  }
 }
 function stroke(c,x,y,r){
   c.lineWidth=1.2;c.strokeStyle=white;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke()
@@ -452,7 +520,7 @@ function idBadge(c,x,y,number,r,ready=true){
   if(!ready)c.setLineDash([])
   text(c,x,y+.4,String(number),redID,Math.round(r*1.94),'center')
 }
-function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments,op){
+function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,shortcut,assignments,op){
   const w=compact?212:254
   const active=o.paused?'PAUSED':o.mode==='recon'&&o.reconUntil?'RECON · '+Math.ceil(o.reconUntil-time)+' S':
     o.assault&&o.mode==='move'?'ASSAULT':o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
@@ -461,7 +529,9 @@ function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments,o
     o.mode==='focus'?'TARGET ONLY':activeRule(o).toUpperCase()
   rect(c,x,y,w,58,focused?'#0c1919c9':'#0b1513a3')
   rect(c,x,y,3,58,focused?accent:'#a3b0a96d')
-  text(c,x+14,y+13,(direct?(j?'→ ':'← '):'')+'0'+(j+1),focused?accent:light,12,'left',true)
+  const pairNumber='0'+(j+1)
+  const prefix=shortcut&&shortcut.length<=7?shortcut+' ':''
+  text(c,x+14,y+13,prefix+pairNumber,focused?accent:light,12,'left',true)
   if(a.waiting&&b.waiting){
     text(c,x+w-10,y+13,reserveLabel(op).toUpperCase(),light,14,'right')
     const role=u=>u.name.toUpperCase()+' · '+kitCode(u)
@@ -474,7 +544,7 @@ function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments,o
     const col=u.hp>0?u.hp>25?accent:GOLD:FOE
     const call=u.name.toUpperCase()+(u.dead?' ×':!u.hp?' '+secondsLeft(u)+'s':'')
     text(c,xx,y+29,call,u.dead?'#95a19d':u.hp?white:FOE,!u.hp||compact?12:15)
-    if(u.hp&&assignments[u.slot])idBadge(c,xx+cols-(compact?17:21),y+28,assignments[u.slot],compact?7:8)
+    if(u.hp&&assignments?.[u.slot])idBadge(c,xx+cols-(compact?17:21),y+28,assignments[u.slot],compact?7:8)
     text(c,xx,y+43,kitCode(u)+(u.hp?' '+u.charges:''),u.hp&&u.charges?accent:light,11,'left',true)
     rect(c,xx,y+52,cols-12,2,'#acb1aa53');rect(c,xx,y+52,(cols-12)*u.hp/MAX_HP,2,col)
     if(u.revive>0)rect(c,xx,y+52,(cols-12)*u.revive/REVIVE_TIME,2,mint)
@@ -485,7 +555,7 @@ function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments,o
 
 // Keep every digit clear of the head and reticle. Offset overlapping tags
 // up the screen, with a short leader line back to the actual target.
-function drawGuardIDs(c,s,side,project,w,h){
+function drawGuardIDs(c,s,side,project,w,h,simple){
   const used=[]
   for(const u of s.guards){
     const id=guardMarker(s,side,u)
@@ -493,6 +563,11 @@ function drawGuardIDs(c,s,side,project,w,h){
     const danger=s.execution?.id===u.id
     const v=project(u,eye(u)+.46)
     if(!v||v.x<0||v.x>w||v.y<0||v.y>h)continue
+    if(simple){
+      if(id.number)text(c,v.x,v.y-4,id.number,redID,16,'center',true,true)
+      else diamond(c,v.x,v.y,3.6,FOE,false)
+      continue
+    }
     if(!id.number){
       c.globalAlpha=clamp(u.known,.25,1);diamond(c,v.x,v.y,5,FOE,false);c.globalAlpha=1
       if(danger)tag(c,v.x,v.y-23,'STOP GUARD',FOE)
@@ -510,9 +585,13 @@ function drawGuardIDs(c,s,side,project,w,h){
     if(danger)tag(c,x,y-28,'STOP GUARD',FOE)
   }
 }
-function syncBanner(c,plan,mx,pad,danger,tool){
+function syncBanner(c,plan,mx,pad,danger,tool,simple,settings){
   const ready=plan.assignments.filter(Boolean),count=new Set(ready).size
-  const action=tool?'STOW EQUIPMENT FOR SYNC SHOT':(pad?'[ RT ]':'[ LMB ]')+'   ON MY SHOT'
+  if(simple){
+    tag(c,mx,(mx>400?63:50)+(danger?40:0),'SYNC  '+ready.length+'  ·  '+count+'/'+plan.targets.length,count<plan.targets.length?GOLD:white,14)
+    return
+  }
+  const action=tool?'STOW EQUIPMENT FOR SYNC SHOT':'[ '+buttonLabel(settings,'fire',pad).toUpperCase()+' ]   ON MY SHOT'
   const text=ready.length?action+'   /   '+ready.length+' READY   /   '+count+' OF '+plan.targets.length+' COVERED':
     'ON MY SHOT   /   NO CLEAR SHOT'
   tag(c,mx,(mx>400?88:53)+(danger?32:0),text,count<plan.targets.length?GOLD:white,mx>400?17:14)
@@ -532,21 +611,21 @@ function idHint(c,mx,y,button,app,guardId){
 // closer to the reticle, where a change of verb matters before committing.
 function padOrders(c,app,mx,h,accent){
   const {sim,side,group,input,settings,view}=app
-  const {quickKey,markKey}=padBindings(settings)
+  const key=(id,original)=>promptFor(settings,id,true,original)
+  const defaults=padBindings(settings),quickKey=key('quick',defaults.quickKey),markKey=key('mark',defaults.markKey)
   const staged=sim.teams.reduce((n,team)=>n+team.filter(o=>o.staged).length,0)
   const aiming=input.aiming()
   // Show what a hold will do before it commits, without obscuring the sight.
-  const seconds=input.yHeld??input.upHeld??input.downHeld??input.xHeld??input.clearHold
-  if(seconds!=null&&seconds>=.08){
-    const switching=input.yHeld!=null,optic=input.upHeld!=null
-    const caption=input.xHeld!=null?'X   /   RELEASE TO RELOAD   ·   HOLD FOR KIT':
-      switching?'Y   /   RELEASE TO SWITCH   ·   HOLD TO EXECUTE':
-      optic?'↑   /   RELEASE FOR FIRE RULE   ·   HOLD FOR OPTICS':
-      input.downHeld!=null?'↓   /   TAP TO '+(holdOrder(sim,side,group)==='follow'?'REGROUP':'HOLD POSITION')+'   ·   HOLD FOR VISION':'LS   /   HOLD TO CLEAR IDs'
+  const pending=input.router.pending
+  if(pending){
+    const {time,hold,tap}=pending
+    const verbs={kit:'USE KIT',execute:'EXECUTE',binos:'USE OPTICS',vision:'CHANGE VISION',clear:'CLEAR IDs',
+      reload:'RELOAD',switch:'SWITCH',roe:'CYCLE FIRE RULE',hold:holdOrder(sim,side,group)==='follow'?'REGROUP':'HOLD POSITION'}
+    const verb=item=>verbs[item.action.id]||item.action.name.toUpperCase()
+    const caption=codeName(hold.code)+'   /   '+(tap?'RELEASE TO '+verb(tap)+'   ·   ':'')+'HOLD TO '+verb(hold)
     tag(c,mx,h-83,caption,white,16)
     rect(c,mx-111,h-67,222,4,dark)
-    const duration=input.xHeld!=null?.45:input.clearHold!=null?.55:.5
-    rect(c,mx-111,h-67,222*clamp(seconds/duration,0,1),4,accent)
+    rect(c,mx-111,h-67,222*clamp(time/(hold.action.delay??.5),0,1),4,accent)
     return
   }
   const order=input.quick()
@@ -576,19 +655,19 @@ function padOrders(c,app,mx,h,accent){
   text(c,x+keyW+whoW+20,y,action,order.reason?light:white,19)
   if(range)text(c,x+width-11,y,range,tint,13,'right',true)
   if(identified){
-    idHint(c,mx,y+35,aiming?'PRESS LS':'HOLD LT + LS',app,order.point.id)
-    if(staged&&y<h-115)tag(c,mx,h-42,'[ HOLD Y ]   EXECUTE · '+staged,GOLD)
+    idHint(c,mx,y+35,aiming?key('identify','PRESS LS'):'HOLD '+aimedLabel(settings,'identify',true),app,order.point.id)
+    if(staged&&y<h-115)tag(c,mx,h-42,'[ '+key('execute','HOLD Y')+' ]   EXECUTE · '+staged,GOLD)
     return
   }
   const armed=sim.sync[side].targets.some(t=>t.mask&(group||3))
   if(view.aim>.55&&!staged&&!armed)return
-  const hints=[['LB','Orders']]
-  if(armed&&aiming)hints.push(['Hold LS','Clear IDs'])
-  else if(!narrow)hints.push(['LT + LS','ID'])
-  if(mx>=565&&!aiming)hints.push([markKey,'Mark'],['Hold ↑','Binos'])
-  if(mx>=650&&!aiming&&!staged)hints.push(['Hold ↓','Vision'])
-  hints.push(['View','Map'])
-  if(!aiming)hints.push(staged?['Hold Y','Execute · '+staged]:['Y','Switch'])
+  const hints=[[key('wheel','LB'),'Orders']]
+  if(armed&&aiming)hints.push([key('clear','Hold LS'),'Clear IDs'])
+  else if(!narrow)hints.push([aimedLabel(settings,'identify',true),'ID'])
+  if(mx>=565&&!aiming)hints.push([markKey,'Mark'],[key('binos','Hold ↑'),'Binos'])
+  if(mx>=650&&!aiming&&!staged)hints.push([key('vision','Hold ↓'),'Vision'])
+  hints.push([key('map','View'),'Map'])
+  if(!aiming)hints.push(staged?[key('execute','Hold Y'),'Execute · '+staged]:[key('switch','Y'),'Switch'])
   if(narrow&&armed&&aiming)hints.shift()
   fieldHints(c,mx,h,hints)
 }
@@ -600,6 +679,7 @@ function fieldHints(c,mx,h,hints){
     c.font=font(15)
     left-=(keyW+24+c.measureText(desc.toUpperCase()).width)/2
   }
+  if(left<Math.min(245,mx*.45)&&hints.length>1)return fieldHints(c,mx,h,hints.slice(0,-1))
   for(const [button,desc] of hints)left+=keyHint(c,left+8,h-42,button,desc)
 }
 function arcAlert(c,x,y,direction,r,alpha){
@@ -607,12 +687,21 @@ function arcAlert(c,x,y,direction,r,alpha){
   c.strokeStyle=FOE;c.lineWidth=4;c.beginPath();c.arc(0,0,r,-PI*.64,-PI*.36);c.stroke()
   c.restore()
 }
-function drawWaypoints(c,sim,project,side,group,w,h){
+function drawWaypoints(c,sim,project,side,group,w,h,simple){
   const used=[]
   for(const {side:i} of sim.players)for(const track of fieldPins(sim.teams[i])){
     const {kind,points,first,pair,order}=track
     const col=i?BRAVO:ALPHA,draft=kind==='draft'||kind==='staged'
     const chosen=i===side&&(!pair||!group||pair===group)
+    if(simple){
+      if(!chosen||!points.length)continue
+      const v=project(points[0],.28)
+      if(v&&v.x>12&&v.x<w-12&&v.y>66&&v.y<h-56){
+        diamond(c,v.x,v.y,4.5,draft?GOLD:col,false)
+        used.push({x:v.x,y:v.y,half:8})
+      }
+      continue
+    }
     c.save()
     c.globalAlpha=chosen?.96:.62
     const id=(i?'B':'A')+(pair||'')
@@ -670,7 +759,7 @@ function operationBox(sim,w,h,left){
   const row=h<535?26:h<640?35:40
   return {left,top:16,width,row,height:51+row*currentStage(sim.operation).goals.length}
 }
-function operationReadout(c,sim,side,pad,box){
+function operationReadout(c,sim,side,pad,box,interact){
   const {left,top,width,row,height}=box,right=left+width-10
   const op=sim.operation,stage=currentStage(op),p=sim.players[side]
   const urgent=op.limit&&op.limit-sim.time<=30
@@ -690,7 +779,7 @@ function operationReadout(c,sim,side,pad,box){
     text(c,right,nameY,state,color,15,'right')
     fitTitle(c,left+40,nameY,g.name,width-58-c.measureText(state).width,available(g)?white:light,row===40?17:15)
     if(row!==26){
-      const action=(g.optional?'BONUS   /   ':'')+goalTask(g,sim,side,pad).toUpperCase()
+      const action=(g.optional?'BONUS   /   ':'')+goalTask(g,sim,side,pad,interact).toUpperCase()
       const distance=g.kind==='survive'||g.done?'':Math.round(dist(p,g))+' M'
       text(c,right,y+row*.72,distance,light,12,'right',true)
       fitTitle(c,left+40,y+row*.72,action,width-55-c.measureText(distance).width,color,14)
@@ -754,9 +843,17 @@ function operationPins(c,sim,p,input,view,project,w,h,box,waypoints){
 }
 export class HUD {
   constructor(app,canvas){this.app=app;this.canvas=canvas;this.ctx=canvas.getContext('2d');this.reset()}
-  reset(){this.hit=0;this.kill=false;this.alert=0;this.log=[];this.contextTimer=0}
+  reset(){
+    this.hit=this.swapTime=this.ammoTime=this.orderTime=0
+    this.kill=false;this.log=[];this.lastGroup=null
+  }
   event(e){
     const {sim,side}=this.app
+    if(e.id===sim.players[side].id){
+      if(e.type==='shot'||e.type==='reload'||e.type==='swap')this.ammoTime=2.1
+      if(e.type==='swap')this.swapTime=2.1
+    }
+    if(e.type==='order'&&(e.side===-1||e.side===side))this.orderTime=3
     if(e.type==='damage'&&e.by===sim.players[side].id){this.hit=.32;this.kill=e.down}
     if(e.type==='msg'&&(e.side===-1||e.side===side)){
       if(e.topic==='sync')this.log=this.log.filter(m=>m.topic!=='sync')
@@ -766,6 +863,9 @@ export class HUD {
   }
   advance(dt){
     this.hit=Math.max(0,this.hit-dt)
+    this.ammoTime=Math.max(0,this.ammoTime-dt)
+    this.swapTime=Math.max(0,this.swapTime-dt)
+    this.orderTime=Math.max(0,this.orderTime-dt)
     this.log=this.log.filter(m=>(m.life-=dt)>0)
   }
   draw(dt){
@@ -780,12 +880,27 @@ export class HUD {
     if(canvas.width!==Math.round(W*pr)||canvas.height!==Math.round(H*pr)){canvas.width=Math.round(W*pr);canvas.height=Math.round(H*pr)}
     c.setTransform(scale*pr,0,0,scale*pr,0,0);c.clearRect(0,0,w,h)
     this.advance(dt)
+    if(group!==this.lastGroup){this.lastGroup=group;this.orderTime=2.5}
+    if(p.reload)this.ammoTime=1.65
+    const levels=hudLevels(settings,input.reveal)
+    const key=(id,original)=>promptFor(settings,id,pad,original).toUpperCase()
+    if(p.suppression>0&&p.hp>0){
+      const edge=c.createRadialGradient(mx,my,my*.28,mx,my,Math.hypot(mx,my))
+      edge.addColorStop(0,'transparent')
+      edge.addColorStop(.7,'rgba(20,22,21,'+(.38*p.suppression)+')')
+      edge.addColorStop(1,'rgba(4,7,8,'+(.81*p.suppression)+')')
+      rect(c,0,0,w,h,edge)
+    }
     // Vignettes keep fine white marks readable against the sky.
-    const fade=c.createLinearGradient(0,0,0,115)
-    fade.addColorStop(0,'#050c0c8e');fade.addColorStop(1,'#050c0c00');rect(c,0,0,w,115,fade)
-    const lower=c.createLinearGradient(0,h,0,h-165)
-    lower.addColorStop(0,'#070e0da3');lower.addColorStop(1,'#070e0d00');rect(c,0,h-165,w,165,lower)
-    if(p.hit>.01||p.hp<=20){
+    if([levels.compass,levels.objective,levels.stealth].includes('full')){
+      const fade=c.createLinearGradient(0,0,0,115)
+      fade.addColorStop(0,'#050c0c8e');fade.addColorStop(1,'#050c0c00');rect(c,0,0,w,115,fade)
+    }
+    if([levels.squad,levels.weapon,levels.hints].includes('full')){
+      const lower=c.createLinearGradient(0,h,0,h-165)
+      lower.addColorStop(0,'#070e0da3');lower.addColorStop(1,'#070e0d00');rect(c,0,h-165,w,165,lower)
+    }
+    if(levels.damage==='full'&&(p.hit>.01||p.hp<=20)){
       const edge=c.createRadialGradient(mx,my,my*.4,mx,my,w*.55)
       edge.addColorStop(0,'transparent');edge.addColorStop(1,`rgba(165,31,13,${Math.min(.87,p.hit*1.3+(p.hp<=20?.32:0))})`)
       rect(c,0,0,w,h,edge)
@@ -796,13 +911,15 @@ export class HUD {
     const project=(o,offset)=>{const q=view.project(o.x,s.world.height(o.x,o.z)+offset,o.z);return q&&{x:q.x/scale,y:q.y/scale}}
     const objective=s.objective(side),distance=dist(p,objective)
     const dir=diff(bearing(p,objective),input.yaw)
-    const mark=(o,caption,colour,top=2.15,offscreen=false)=>{
+    const mark=(o,caption,colour,top=2.15,offscreen=false,mode=levels.goals)=>{
+      if(!mode)return
       const v=project(o,top),dd=diff(bearing(p,o),input.yaw)
       if(!v&&!offscreen)return
       let x=clamp(v?v.x:dd>0?w:0,60,w-60),y=clamp(v?v.y:my,105,h-140)
       if(!offscreen&&(!v||v.x!==x||v.y!==y))return
       if(view.aim>.7&&Math.hypot(x-mx,y-my)<145)return
       if(Math.abs(x-mx)<30&&Math.abs(y-my)<50)y=my-63
+      if(mode==='simple'){diamond(c,x,y,4.3,colour,false);return}
       diamond(c,x,y,7,colour);text(c,x,y-21,caption,colour,15,'center',false,true)
     }
     if(!wheel){
@@ -810,16 +927,26 @@ export class HUD {
       const rail=raised&&(gun.light||gun.laser)
       const range=rail||view.scoped?sightDistance(s,p,sightAngles(p,input)):s.world.sight
       if(rail)railLight(c,mx,my,view,gun,range)
-      const waypoints=view.aim<.55&&!tool?drawWaypoints(c,s,project,side,group,w,h):null
-      if(box)operationPins(c,s,p,input,view,project,w,h,box,waypoints)
+      const waypoints=levels.routes&&view.aim<.55&&!tool?drawWaypoints(c,s,project,side,group,w,h,levels.routes==='simple'):null
+      if(box){
+        if(levels.goals==='full')operationPins(c,s,p,input,view,project,w,h,box,waypoints)
+        else if(levels.goals&&!view.scoped&&!p.zoom)for(const g of currentStage(s.operation).goals){
+          if(available(g)&&g.kind!=='survive'&&!atGoal(s,g,p))mark(g,'',goalColor(g),dist2(p,g)<144?1.66:3.1,true)
+        }
+      }
       else if(distance>3.35)mark(objective,(objective.code?objective.code+'  ·  ':'')+Math.round(distance)+' M',
         s.saved?ALPHA:GOLD,s.saved?2.35:s.intel&&distance<14?1.73:3.4,true)
       if(s.prisoner&&s.saved&&dist2(p,s.prisoner)>16)mark(s.prisoner,s.escort==null?'WAITING':'ESCORT',GOLD,2.4,true)
-      for(const u of s.friendlies){
+      if(levels.allies)for(const u of s.friendlies){
         if(u===p||u.dead||dist2(p,u)>86**2)continue
         const a=project(u,u.hp?eye(u)+.5:.87)
         if(!a||a.y<38||a.y>h-38||a.x<4||a.x>w-4)continue
         const d=dist(p,u),accent=u.side===0?ALPHA:BRAVO
+        if(levels.allies==='simple'){
+          if(!u.hp)text(c,a.x,a.y,'+ '+secondsLeft(u),FOE,14,'center',true,true)
+          else if(view.aim<.5||Math.hypot(a.x-mx,a.y-my)>92)chevron(c,a.x,a.y,u.role==='leader'?6:4,accent)
+          continue
+        }
         if(u.hp<=0){tag(c,a.x,a.y,'+  '+secondsLeft(u)+'s  ·  '+Math.round(d)+' M',FOE,15,w);continue}
         if(view.aim>.5&&Math.hypot(a.x-mx,a.y-my)<92)continue
         c.globalAlpha=u.side!==side||group===0||groupOf(u)===group-1?1:.54
@@ -833,27 +960,35 @@ export class HUD {
         }
         c.globalAlpha=1
       }
-      drawGuardIDs(c,s,side,project,w,h)
-      for(const mine of s.mines){
+      if(levels.enemies)drawGuardIDs(c,s,side,project,w,h,levels.enemies==='simple')
+      if(levels.pings)for(const mine of s.mines){
         if(dist2(p,mine)>20**2)continue
         const q=project(mine,.44)
         if(!q||q.y<72||q.y>h-145||Math.abs(q.x-mx)<50&&Math.abs(q.y-my)<50)continue
         const color=dist2(p,mine)<TOOLS.mine.radius**2?FOE:GOLD
         diamond(c,q.x,q.y,5,color)
-        if(dist2(p,mine)<8**2)tag(c,q.x,q.y-19,mine.arm?'ARMING':'MINE',color,13,w)
+        if(levels.pings==='full'&&dist2(p,mine)<8**2)tag(c,q.x,q.y-19,mine.arm?'ARMING':'MINE',color,13,w)
       }
-      for(const [j,ping] of s.pings.entries())if(ping&&ping.id===null)mark(ping,leaders[j].toUpperCase()+' · '+ping.kind.toUpperCase(),ping.kind==='danger'?FOE:j===0?ALPHA:BRAVO,1.65,true)
+      for(const [j,ping] of s.pings.entries())if(ping&&ping.id===null)mark(ping,leaders[j].toUpperCase()+' · '+ping.kind.toUpperCase(),ping.kind==='danger'?FOE:j===0?ALPHA:BRAVO,1.65,true,levels.pings)
       if(s.prisoner&&!s.saved&&s.time<1.7&&distance<=3.35)mark(s.prisoner,'PRISONER',GOLD)
-      if(p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
-      if(p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped)
-        crosshair(c,mx,my,gun,p,view,raised&&gun.laser&&range<54)
-      if(view.scoped)scopeSight(c,w,h,gun,view,pad,range,s.world.sight)
+      if(levels.damage&&p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
+      if(levels.reticle&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped){
+        const laser=raised&&gun.laser&&range<54
+        if(levels.reticle==='full')crosshair(c,mx,my,gun,p,view,laser)
+        else if(!laser||view.vision===THERMAL){
+          c.globalAlpha=1-view.aim
+          dot(c,mx,my,2.4,'#07100e99');dot(c,mx,my,1.45,white)
+          c.globalAlpha=1
+        }
+      }
+      if(view.scoped)scopeSight(c,w,h,gun,view,pad,range,s.world.sight,levels.optics,levels.hints==='full',settings)
       else if(raised&&view.aim>.95&&view.gun.userData.red?.visible)reflex(c,mx,my,h,gun)
-      if(p.zoom)binoculars(c,w,h,s,p,input,pad)
-      if(tool)toolSight(c,this.app,p,mx,my,h,scale)
-      if(this.hit>0&&!p.zoom){
+      if(p.zoom)binoculars(c,w,h,s,p,input,pad,levels)
+      if(tool&&levels.tool)toolSight(c,this.app,p,mx,my,h,scale,levels)
+      if(levels.hits&&this.hit>0&&!p.zoom){
         c.globalAlpha=clamp(this.hit*5,0,1)
-        for(const x of [-1,1])for(const y of [-1,1])line(c,mx+x*6,my+y*6,mx+x*12,my+y*12,this.kill?FOE:white,2.5)
+        if(levels.hits==='simple')dot(c,mx,my,2.8,this.kill?FOE:amber)
+        else for(const x of [-1,1])for(const y of [-1,1])line(c,mx+x*6,my+y*6,mx+x*12,my+y*12,this.kill?FOE:white,2.5)
         c.globalAlpha=1
       }
     }
@@ -861,16 +996,38 @@ export class HUD {
     const alerted=s.alertUntil>s.time
     const obs=alerted?'IN CONTACT':s.danger>.12?'SUSPICIOUS':p.hidden?'CONCEALED':s.seen?'ALL CLEAR':'UNDETECTED'
     const tint=alerted?FOE:s.danger>.12?GOLD:mint
-    if(!wheel&&w>800)compass(c,mx,34,input.yaw,clamp(w-685,190,485))
-    if(!wheel&&w>800&&Math.abs(dir)<.95&&objective.kind!=='survive')
+    if(!wheel&&w>800&&levels.compass){
+      if(levels.compass==='full')compass(c,mx,34,input.yaw,clamp(w-685,190,485))
+      else{
+        const degrees=(Math.round(input.yaw*180/PI)%360+360)%360
+        text(c,mx,32,wind[Math.round(degrees/45)%8]+'  '+String(degrees).padStart(3,'0')+'°',white,14,'center',true,true)
+      }
+    }
+    if(!wheel&&levels.compass==='full'&&levels.goals&&w>800&&Math.abs(dir)<.95&&objective.kind!=='survive')
       diamond(c,mx+dir*180/PI*3.8,59,4.2,box?goalColor(objective):s.saved?ALPHA:GOLD)
-    if(!wheel&&s.execution){
+    if(!wheel&&s.execution&&levels.interact){
       const {pinned,remaining}=s.execution
-      const label=pinned?'GUARD PINNED   /   COUNTDOWN PAUSED':'PRISONER IN DANGER'
+      const label=levels.interact==='simple'?pinned?'PINNED':'DANGER':pinned?'GUARD PINNED   /   COUNTDOWN PAUSED':'PRISONER IN DANGER'
       tag(c,mx,w>800?88:53,label+'   /   '+Math.ceil(remaining-1e-8)+' s',pinned?GOLD:FOE,21)
     }
-    if(!wheel&&box)operationReadout(c,s,side,pad,box)
-    if(!wheel&&!box){
+    if(!wheel&&levels.objective==='simple'){
+      const collect=!box&&!s.intel&&s.saved&&s.escort===null
+      const goal=box?objective.name:s.intel?s.saved?intelExit(s):intelLabel(s,objective,' / '):
+        collect?'RETURN TO ESCORT':s.saved?'EXTRACT':s.map.teamRescue?'FREE SCOUT':'FREE PRISONER'
+      // A survival objective has its own timer even in an untimed stage.
+      // Keep it distinct from the deadline for the operation as a whole.
+      const timed=box&&(objective.kind==='survive'||objective.breach>0||objective.contested)
+      const detail=timed?goalStatus(objective,s,side).toUpperCase():Math.round(collect?dist(p,s.prisoner):distance)+' M'
+      const information=detail+(box&&s.operation.limit?'   '+operationClock(s):'')
+      const color=box?goalColor(objective):s.saved?ALPHA:GOLD
+      diamond(c,left+5,32,4.5,color,false)
+      c.save();c.shadowColor='#000';c.shadowBlur=4
+      fitTitle(c,left+19,32,(goal||'OBJECTIVE').toUpperCase(),Math.min(257,w*.4),white,16)
+      text(c,left+19,52,information,color,12,'left',true,true)
+      c.restore()
+    }
+    if(!wheel&&levels.objective==='full'&&box)operationReadout(c,s,side,pad,box,key('interact'))
+    if(!wheel&&levels.objective==='full'&&!box){
       const objectiveTitle=s.intel?
         (s.saved?intelExit(s):intelLabel(s,objective,'  /  ')).toUpperCase():s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
       diamond(c,left+10,39,7,s.saved?ALPHA:GOLD)
@@ -881,35 +1038,54 @@ export class HUD {
         text(c,left+32,84,searchLabel(s,objective).toUpperCase(),GOLD,14,'left',false,true)
     }
     if(!wheel){
-      text(c,right,36,obs,tint,20,'right',false,true)
-      const d=clamp(s.danger,0,1)
-      for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
-      if(settings.fps)text(c,right,78,view.fps+' FPS   '+(view.renderer.software?'CPU  ':'WebGL 2  ')+view.renderer.domElement.width+' × '+view.renderer.domElement.height,white,12,'right',true,true)
-      if(view.vision)text(c,right,settings.fps?99:78,visionNames[view.vision].toUpperCase(),view.vision===NIGHT?'#b3ffb1':white,14,'right',true,true)
-      if(p.hp&&!p.zoom&&s.sync[side].targets.length)syncBanner(c,s.sync[side],mx,pad,s.execution,tool)
-      if(p.hp>0&&!tool&&!p.zoom&&!p.vault&&!p.melee){
+      if(levels.stealth==='full'){
+        text(c,right,36,obs,tint,20,'right',false,true)
+        const d=clamp(s.danger,0,1)
+        for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
+      }else if(levels.stealth&&(alerted||s.danger>.12))
+        text(c,right,32,obs,tint,15,'right',false,true)
+      if(levels.fps){
+        const detail=levels.fps==='full'?'   '+(view.renderer.software?'CPU  ':'WebGL 2  ')+view.renderer.domElement.width+' × '+view.renderer.domElement.height:''
+        text(c,right,78,view.fps+' FPS'+detail,white,12,'right',true,true)
+      }
+      if(view.vision&&levels.optics==='full')text(c,right,levels.fps?99:78,visionNames[view.vision].toUpperCase(),view.vision===NIGHT?'#b3ffb1':white,14,'right',true,true)
+      if(p.hp&&!p.zoom&&s.sync[side].targets.length&&levels.sync)syncBanner(c,s.sync[side],mx,pad,s.execution,tool,levels.sync==='simple',settings)
+      if(levels.interact&&p.hp>0&&!tool&&!p.zoom&&!p.vault&&!p.melee){
         const interaction=s.nextInteraction(side)
         const zone=box&&currentStage(s.operation).goals.find(g=>available(g)&&atGoal(s,g,p))
-        const command=['busy','needHelp'].includes(interaction?.action)?'':pad?'[A]  ':'[E]  '
-        if(treating)reviveBar(c,mx,my+87,treating,'REVIVING '+treating.name.toUpperCase())
-        else if(knife)tag(c,mx,my+81,(pad?'[ PRESS RS ]':'[V]')+'  SILENT TAKEDOWN',mint,20)
+        const command=['busy','needHelp'].includes(interaction?.action)?'':'['+key('interact')+']  '
+        if(levels.interact==='simple'){
+          const instruction=treating?'REVIVING  '+Math.floor(100*treating.revive/REVIVE_TIME)+'%':
+            knife?('['+key('knife')+']')+'  TAKEDOWN':interaction?command+interaction.label.toUpperCase():
+            zone?zone.code+'  '+goalStatus(zone,s,side).toUpperCase():
+            !box&&s.progress>0?'EXTRACTING  '+Math.min(100,Math.floor(s.progress*66.67))+'%':
+            s.prisoner&&s.saved&&s.escort===null?'PRISONER WAITING':
+            s.world.vaultPath(p,input.yaw)?('['+key('vault')+']')+'  VAULT':''
+          if(instruction)text(c,mx,my+75,instruction,mint,16,'center',false,true)
+        }
+        else if(treating)reviveBar(c,mx,my+87,treating,'REVIVING '+treating.name.toUpperCase())
+        else if(knife)tag(c,mx,my+81,(pad?'[ '+key('knife','PRESS RS')+' ]':'['+key('knife')+']')+'  SILENT TAKEDOWN',mint,20)
         else if(interaction?.action==='revive')tag(c,mx,my+81,'HOLD '+command+interaction.label.toUpperCase()+'  ·  '+REVIVE_TIME+' s',GOLD,19)
         else if(interaction)tag(c,mx,my+81,command+interaction.label.toUpperCase(),GOLD,21)
-        else if(s.world.vaultPath(p,input.yaw))tag(c,mx,my+81,(pad?'[A]':'[SPACE]')+'  VAULT',white,18)
+        else if(s.world.vaultPath(p,input.yaw))tag(c,mx,my+81,('['+key('vault')+']')+'  VAULT',white,18)
         else if(zone)tag(c,mx,my+81,zone.code+'  /  '+goalStatus(zone,s,side).toUpperCase(),goalColor(zone),18)
         else if(!box&&s.progress>0)tag(c,mx,my+81,'EXTRACTING  '+Math.min(100,Math.round(s.progress*66.67))+'%',mint,21)
         else if(s.prisoner&&s.saved&&distance<5)tag(c,mx,my+81,'WAIT FOR PRISONER',GOLD,18)
         else if(s.prisoner&&s.saved&&s.escort===null)tag(c,mx,my+81,'PRISONER WAITING  /  RETURN TO ESCORT',GOLD,17)
         else if(Math.max(Math.abs(p.x),Math.abs(p.z))>s.world.bound-3)tag(c,mx,my+81,'EDGE OF OPERATION AREA',GOLD)
       }
-      if(this.app.waiting)tag(c,mx,my-87,'WAITING FOR '+leaders[1-side].toUpperCase(),GOLD,20)
-      else if(!input.locked&&!input.unlocked&&!pad)tag(c,mx,my+129,'CLICK TO ENABLE MOUSE LOOK',white,16)
-      if(p.hp===0){
+      if(levels.interact&&this.app.waiting)tag(c,mx,my-87,'WAITING FOR '+leaders[1-side].toUpperCase(),GOLD,20)
+      else if(levels.hints&&!input.locked&&!input.unlocked&&!pad)tag(c,mx,my+129,'CLICK TO ENABLE MOUSE LOOK',white,16)
+      if(p.hp===0&&levels.health==='simple'){
+        const status=p.dead?'KIA':p.revive?'REVIVE '+Math.floor(100*p.revive/REVIVE_TIME)+'%':'DOWN  '+secondsLeft(p)+' s'
+        tag(c,mx,my-30,status,FOE,19)
+      }
+      if(p.hp===0&&levels.health==='full'){
         rect(c,0,0,w,h,'#32121073')
         tag(c,mx,my-39,p.dead?'KILLED IN ACTION':'DOWNED   /   '+secondsLeft(p)+' s',FOE,35)
         if(p.revive>0)reviveBar(c,mx,my+12,p,'BEING REVIVED')
         else tag(c,mx,my+12,p.dead?(s.squads[side].some(a=>!a.dead)?'SQUAD NEEDS A MEDIC':'SQUAD ELIMINATED'):'AWAITING REVIVE',white,18)
-        if(s.squads[side].some(a=>a.hp>0))tag(c,mx,my+70,(pad?'[Y]':'[Z]')+'  SWITCH SOLDIER',mint,19)
+        if(s.squads[side].some(a=>a.hp>0))tag(c,mx,my+70,('['+key('switch',pad?'Y':'Z')+']')+'  SWITCH SOLDIER',mint,19)
       }
     }
     // Keep both corner readouts separated on narrow portrait displays.
@@ -917,49 +1093,80 @@ export class HUD {
     if(!wheel||w>1220){
       c.save();c.translate(left*(1-corner),h*(1-corner));c.scale(corner,corner)
       const squad=s.squads[side],orders=s.teams[side]
-      const commands=pad&&!wheel&&!tool&&!p.zoom&&p.hp>0&&!this.app.waiting&&!input.aiming()
-      const title=!group&&s.operation&&squad.some(u=>u.waiting)?'All active':groups[group]
-      const heading=(commands&&compact?'':p.name.toUpperCase()+' / ')+title.toUpperCase()
-      text(c,left,h-167,heading,col,18,'left',false,true)
-      if(commands){
-        const verb=holdOrder(s,side,group)==='follow'?'REGROUP':'HOLD'
-        const up='↑ FIRE RULE'
-        text(c,left+(compact?212:254),h-167,up+'   ↓ '+verb,white,compact?13:14,'right',false,true)
-        const select=settings.cyclePairs?'← →   CYCLE PAIRS':group?'SAME SIDE AGAIN FOR ALL':'← →   SELECT PAIR'
-        text(c,left+3,h-15,select,light,13,'left',true,true)
+      if(levels.squad==='full'){
+        const commands=levels.hints==='full'&&pad&&!wheel&&!tool&&!p.zoom&&p.hp>0&&!this.app.waiting&&!input.aiming()
+        const title=!group&&s.operation&&squad.some(u=>u.waiting)?'All active':groups[group]
+        const heading=(commands&&compact?'':p.name.toUpperCase()+' / ')+title.toUpperCase()
+        text(c,left,h-167,heading,col,18,'left',false,true)
+        if(commands){
+          const verb=holdOrder(s,side,group)==='follow'?'REGROUP':'HOLD'
+          const up=key('roe','↑')+' FIRE RULE'
+          text(c,left+(compact?212:254),h-167,up+'   '+key('hold','↓')+' '+verb,white,compact?13:14,'right',false,true)
+          const select=group&&!settings.cyclePairs?'SAME SIDE AGAIN FOR ALL':key('pair1 pair2','← →')+(settings.cyclePairs?'   CYCLE PAIRS':'   SELECT PAIR')
+          text(c,left+3,h-15,select,light,13,'left',true,true)
+        }
+        for(let j=0;j<2;j++){
+          const shortcut=commands&&!settings.cyclePairs&&key('pair'+(j+1),j?'→':'←')
+          pairCard(c,left,h-150+j*62,j,orders[j],squad[2*j],squad[2*j+1],group===0||group===j+1,col,compact,
+            s.time,shortcut,levels.sync&&s.sync[side].assignments,s.operation)
+        }
+      }else if(levels.squad){
+        for(let j=0;j<2;j++){
+          const pair=squad.slice(2*j,2*j+2),down=pair.find(u=>!u.hp&&!u.dead)
+          if(!this.orderTime&&!down)continue
+          const cmd=orders[j].staged?'STAGED':(modes[orders[j].mode]||'').toUpperCase()
+          const label=down?'+ '+secondsLeft(down)+'s':cmd
+          const y=h-67+24*j,accent=down?FOE:group&&group!==j+1?light:col
+          text(c,left,y,'0'+(j+1),accent,13,'left',true,true)
+          for(let k=0;k<2;k++)dot(c,left+28+k*10,y,3,pair[k].hp?accent:pair[k].dead?light:FOE)
+          text(c,left+52,y,label,down?FOE:white,15,'left',false,true)
+        }
       }
-      if(!tool&&!wheel&&input.aiming()&&gun.power>1){
-        const legend=view.scoped?'↑ ↓ ZERO   ← → WINDAGE':(p.dial?.zero??gun.zero)+' M   '+windageLabel(p.dial)+' MIL'
+      if(levels.optics==='full'&&!tool&&!wheel&&input.aiming()&&gun.power>1){
+        const legend=view.scoped&&levels.hints==='full'?key('dialUp dialDown','↑ ↓')+' ZERO   '+key('dialLeft dialRight','← →')+' WINDAGE':(p.dial?.zero??gun.zero)+' M   '+windageLabel(p.dial)+' MIL'
         text(c,left+3,h-15,legend,light,13,'left',true,true)
       }
-      for(let j=0;j<2;j++)pairCard(c,left,h-150+j*62,j,orders[j],squad[2*j],squad[2*j+1],group===0||group===j+1,col,compact,s.time,commands&&!settings.cyclePairs,s.sync[side].assignments,s.operation)
-      if(net?.connected){
+      let bottom=levels.squad==='full'?194:levels.squad?97:42
+      if(net?.connected&&levels.partner){
         const other=s.players[1-side]
         const state=other.dead?'KIA':other.hp>0?Math.round(dist(p,other))+' M':'DOWN '+secondsLeft(other)+'s'
-        text(c,left,h-194,leaders[1-side].toUpperCase()+' · '+kitCode(other)+' · '+state+(net.latency?'   '+net.latency+' MS':''),other.hp?side?ALPHA:BRAVO:FOE,14,'left',true,true)
+        const info=levels.partner==='simple'?state:kitCode(other)+' · '+state+(net.latency?'   '+net.latency+' MS':'')
+        text(c,left,h-bottom,leaders[1-side].toUpperCase()+' · '+info,other.hp?side?ALPHA:BRAVO:FOE,14,'left',true,true)
+        bottom+=30
       }
-      this.log.forEach((entry,j)=>{
-        const y=h-(net?.connected?224:196)-(this.log.length-1-j)*23
-        if(box&&y<box.top+box.height+12)return
-        c.globalAlpha=clamp(entry.life*2,0,1)
-        text(c,left,y,entry.text,white,18,'left',false,true)
-      })
+      if(levels.log){
+        const simple=levels.log==='simple'
+        this.log.forEach((entry,j)=>{
+          if(simple&&j!==this.log.length-1)return
+          const y=h-bottom-(this.log.length-1-j)*23
+          if(box&&levels.objective==='full'&&y<box.top+box.height+12)return
+          c.globalAlpha=clamp(entry.life*2,0,1)
+          text(c,left,y,entry.text,white,simple?15:18,'left',false,true)
+        })
+      }
       c.restore()
     }
     if(wheel||p.zoom||p.hp<=0)return
     c.save();c.translate(right*(1-corner),h*(1-corner));c.scale(corner,corner)
-    weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner)
+    weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels,this)
     c.restore()
-    if(tool)return
+    if(tool||!levels.hints)return
+    if(levels.hints==='simple'){
+      if(input.aiming()){
+        const id=this.app.target().id
+        if(id!=null)idHint(c,mx,h-50,key('identify'),this.app,id)
+      }
+      return
+    }
     if(pad&&w>680&&!knife&&!p.melee&&!p.vault&&!treating&&!this.app.waiting)padOrders(c,this.app,mx,h,col)
     else if(!pad&&w>835){
       if(input.aiming()){
         const point=this.app.target()
-        if(point.id!=null)idHint(c,mx,h-60,'Z',this.app,point.id)
+        if(point.id!=null)idHint(c,mx,h-60,key('identify'),this.app,point.id)
       }else if(view.aim<.4){
-        const hints=[['Q','Orders'],['Tab','Map'],['RMB + Z','ID'],['Z','Switch']]
-        if(!compact)hints.push(['F','Mark'],['B','Binos'])
-        if(w>=1170)hints.push(['O','Vision'])
+        const hints=[[key('wheel'),'Orders'],[key('map'),'Map'],[aimedLabel(settings,'identify',false),'ID'],[key('switch'),'Switch']]
+        if(!compact)hints.push([key('mark'),'Mark'],[key('binos'),'Binos'])
+        if(w>=1170)hints.push([key('vision'),'Vision'])
         fieldHints(c,mx,h,hints)
       }
     }

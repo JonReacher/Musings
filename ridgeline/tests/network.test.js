@@ -7,6 +7,8 @@ import {configureOperations,editableMap,environmentDefaults} from '../src/editor
 import {createOperation,createGoal,createPost,createStage,zone} from '../src/operation-plan.js'
 import {theaterDefaults} from '../src/theater.js'
 import {Mission,neutral,up} from '../src/sim.js'
+import {setSuppression,suppressPasses} from '../src/suppression.js'
+import {sightAngles} from '../src/handling.js'
 import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS,LEGACY_ITEMS} from '../src/world.js'
 import {MAX_STOPS} from '../src/orders.js'
 import {KITS,weaponFor,seat} from '../src/kits.js'
@@ -259,7 +261,7 @@ test('scenery beyond 640 requires a capable guest and travels in normal mission 
 
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
-  for(const v of [3,4,5,6,7,8,9]){
+  for(const v of [3,4,5,6,7,8,9,10]){
     const previous=new EventEmitter(),packets=[]
     Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
     h.bind(previous)
@@ -506,8 +508,9 @@ test('every guest primary uses the same cooldown and magazine on both peers, inc
     const leader=h.app.sim.players[1],gun=weaponFor(leader)
     const period=Math.ceil(gun.cool/dt)
     // Press three times, including the earliest legal second and third shots.
-    const frames=2*period+2
+    const frames=(gun.automatic?Math.ceil(2*gun.cool/dt-1e-8):2*period)+1
     ticks(h,g,frames,{...neutral(),fire:true,pitch:.55})
+    h.sendState()
     for(const n of [h,g]){
       const s=n.app.sim,p=s.players[1]
       assert.equal(p.kit,kit)
@@ -1021,7 +1024,7 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,10)
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,11)
   const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
@@ -1122,7 +1125,7 @@ test('compressed movement between legal guest shots cannot swallow a numbered vo
       if(sim.stats.shots>frames.length)frames.push(i)
     }
     assert.equal(frames.length,2)
-    assert(frames[1]-frames[0]>=4,'Host cooldown must still apply')
+    assert(frames[1]-frames[0]>=Math.ceil(ARMORY.carbine.cool/dt),'Host cooldown must still apply')
     for(const s of [sim,g.app.sim]){
       assert.equal(s.sync[1].targets.length,0)
       assert.equal(s.events.filter(e=>e.type==='shot'&&s.units[e.id].side===1).length,4)
@@ -1695,6 +1698,37 @@ test('an interrupted host keeps the mission and can approve a fresh rejoin',t=>{
   assert(h.streaming&&rejoin.streaming)
 })
 
+test('a new Bravo connection picks up the host suppression rules, exposure and burst in progress',t=>{
+  const [host,guest]=deploy(t,emptyMap())
+  const s=host.app.sim,p=s.players[1]
+  setSuppression(s,'half','off')
+  ticks(host,guest,15,{...neutral(),aim:true,fire:true,pitch:.45})
+  const from={x:p.x+.5,y:up(p),z:p.z-3}
+  for(let i=0;i<3;i++)suppressPasses(s,[p],{start:from,shooter:{side:2}},from,{...from,z:p.z+3},null)
+  assert.equal(p.suppression,.5)
+  assert(p.climb>0&&p.follow>0)
+  host.sendState()
+  function verify(client){
+    const sim=client.app.sim,q=sim.players[1]
+    assert.equal(sim.humanSuppression,'half')
+    assert.equal(sim.aiSuppression,'off')
+    assert.equal(q.suppression,p.suppression)
+    assert(Math.abs(q.climb-p.climb)<1e-6)
+    assert(Math.abs(q.follow-p.follow)<1e-6)
+    assert(Math.abs(sightAngles(q).pitch-sightAngles(p).pitch)<.00051)
+  }
+  verify(guest)
+  guest.destroy()
+  const fresh=join(t,host)
+  host.accept();fresh.setReady();host.start()
+  verify(fresh)
+  setSuppression(s,'off','full')
+  host.sendState()
+  assert.equal(fresh.app.sim.players[1].suppression,0)
+  assert.equal(fresh.app.sim.humanSuppression,'off')
+  assert.equal(fresh.app.sim.aiSuppression,'full')
+})
+
 test('guest motion is reconciled by replaying only unacknowledged inputs',()=>{
   const server=new Mission(emptyMap(),{coop:true})
   const local=new Mission(emptyMap(),{coop:true}),replica=new Replica(local)
@@ -2195,4 +2229,22 @@ test('the site relay replaces partially transferred operations and delivers the 
   assert.equal(g.app.sim.operation.bonus,1)
   assert.equal(g.app.sim.time,1.33)
   assert(Math.max(...bytes)<=104000)
+})
+
+test('held fire preserves fractional cadence, shot sounds and Bravo sight correction on all automatic primaries',t=>{
+  for(const gun of Object.values(ARMORY).filter(w=>w.automatic&&w.role!=='guard')){
+    const [h,g]=deploy(t,emptyMap(),undefined,five(seat(KITS[gun.role],gun,ARMORY.m17)))
+    const p=h.app.sim.players[1],q=g.app.sim.players[1]
+    for(let i=0;i<32;i++){
+      const fire={...neutral(),fire:true,aim:true,pitch:.45}
+      g.step(dt,fire)
+      h.step(dt,neutral())
+      const spent=Math.floor(i*gun.automatic.rpm/1800+1e-8)+1
+      assert.equal(gun.mag-p.ammo,spent,gun.name+' on tick '+i)
+      assert(Math.abs((q.climb||0)-(p.climb||0))<.000003,gun.name)
+      assert(Math.abs(q.rise-p.rise)<.000003,gun.name)
+      assert.equal(g.app.sim.events.filter(e=>e.type==='shot'&&e.id===p.id).length,spent)
+    }
+    assert(g.app.sim.events.filter(e=>e.type==='shot'&&e.id===p.id).every(e=>e.predicted),gun.name)
+  }
 })

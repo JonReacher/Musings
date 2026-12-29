@@ -55,7 +55,7 @@ try{
   const js=code=>page.evaluate(code)
   await js('window.g=testGame;tick();tap(12);tap(0)')
   assert.equal(await js('g.screen'),'settings')
-  await js(`for(let i=0;i<25&&document.activeElement.dataset.opt!=='deadzone';i++)tap(13)`)
+  await js(`for(let i=0;i<45&&document.activeElement.dataset.opt!=='deadzone';i++)tap(13)`)
   assert.equal(await js('document.activeElement.dataset.opt'),'deadzone')
   assert.equal(await js('tap(15);JSON.parse(localStorage.getItem("ridgeline.options")).deadzone'),18)
   await js('tap(1);tap(13);tap(3)')

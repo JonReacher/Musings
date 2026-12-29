@@ -1,3 +1,5 @@
+import {keyHint} from './control-hints.js'
+import {padLayout,promptFor} from './bindings.js'
 import {$,$$,esc,ico,key,logo} from './ui.js'
 import {loadout,seat,kitName,ROLES} from './kits.js'
 import {ARMORY,SLOTS,partLabel,platformsFor} from './arsenal.js'
@@ -13,18 +15,18 @@ const number=n=>String(n).padStart(2,'0')
 // Keep the magnifier's model number together on a narrow rack.
 const rackName=name=>esc(name).replace(/ (\+ .+)$/,' <span>$1</span>')
 const control=(action,icon,title)=>`<button data-do="sq-arm-${action}" title="${title}" aria-label="${title}">${ico(icon,18)}</button>`
-const layout=(name,kit)=>`<header class="arm-head">
+const layout=(name,kit,s)=>`<header class="arm-head">
   <div class="arm-id">${logo}<h1 id="arm-title">Armory</h1><div><b>${esc(name)}</b><span>${kitName(kit)}</span></div></div>
-  <nav aria-label="Armory collections">${key('Q','LB')}
+  <nav aria-label="Armory collections">${keyHint(s,'armPrev','Q','LB')}
     ${Object.entries(tabs).map(([tab,title])=>`<button data-do="sq-arm-tab" data-tab="${tab}">${title}</button>`).join('')}
-    ${key('E','RB')}</nav>
+    ${keyHint(s,'armNext','E','RB')}</nav>
   <div class="arm-inspection-actions" hidden>
-    <button data-do="sq-arm-part" class="arm-part" hidden>${key('V','<i>D-pad&nbsp;</i>↓')}${ico('cube',18)}<b>View part</b></button>
-    <button data-do="sq-arm-power" class="arm-power" hidden>${key('N','<i>D-pad&nbsp;</i>↑')}<b>Flip<i> magnifier</i></b>
+    <button data-do="sq-arm-part" class="arm-part" hidden>${keyHint(s,'armPart','V','<i>D-pad&nbsp;</i>↓')}${ico('cube',18)}<b>View part</b></button>
+    <button data-do="sq-arm-power" class="arm-power" hidden>${keyHint(s,'armPower','N','<i>D-pad&nbsp;</i>↑')}<b>Flip<i> magnifier</i></b>
       <span>1×</span>${ico('switch',16)}<span>3×</span></button>
-    <button data-do="sq-arm-brace" class="arm-brace" hidden>${key('B','LS<i>&nbsp;click</i>')}<b>Deploy bipod</b></button>
+    <button data-do="sq-arm-brace" class="arm-brace" hidden>${keyHint(s,'armBipod','B','LS<i>&nbsp;click</i>')}<b>Deploy bipod</b></button>
   </div>
-  <button data-do="sq-arm-back" class="btn slim back">${key('Esc','B')} Back</button>
+  <button data-do="sq-arm-back" class="btn slim back">${keyHint(s,'back','Esc','B')} Back</button>
 </header>
 <div class="arm-workspace">
   <div class="arm-scene">
@@ -32,18 +34,18 @@ const layout=(name,kit)=>`<header class="arm-head">
       <div class="arm-identity"><span class="arm-type"></span><h2></h2>
         <div class="arm-spec"></div>
       </div>
-      <button data-do="sq-arm-inspect">${ico('full',17)}<span>Inspect</span>${key('F','X')}</button>
+      <button data-do="sq-arm-inspect">${ico('full',17)}<span>Inspect</span>${keyHint(s,'inspect','F','X')}</button>
     </div>
     <div class="arm-bench">
       <div class="arm-floor"></div><div class="arm-shadow"></div>
       <canvas class="arm-view" aria-label="Weapon preview"></canvas>
     </div>
     <div class="arm-camera">
-      <span class="keyboard-key">${ico('mouse',18)} Drag to rotate <span>· Shift to pan · Scroll to zoom</span></span>
-      <span class="pad-key">${key('RS')} Rotate <span>${key('LT RT')} Zoom</span></span>
+      <span class="keyboard-key">${ico('mouse',18)} Drag to rotate <span>· Shift to pan · ${promptFor(s,'armScrollIn armScrollOut',false,'Scroll')} to zoom</span></span>
+      <span class="pad-key">${key(padLayout(s).scroll)} Rotate <span>${key(promptFor(s,'armOut armIn',true,'LT RT'))} Zoom</span></span>
       <span class="arm-current"></span>
       <div>${control('out','minus','Zoom out')}<b class="arm-zoom">100%</b>${control('in','plus','Zoom in')}
-        ${control('home','rotate','Reset view (R)')}</div>
+        ${control('home','rotate','Reset view ('+promptFor(s,'armReset',false,'R')+')')}</div>
     </div>
     <div class="arm-performance">
       <div class="arm-caption"><b></b><span></span></div>
@@ -55,26 +57,26 @@ const layout=(name,kit)=>`<header class="arm-head">
     <div class="arm-rack-head"><h2 id="arm-rack-title"></h2><div class="arm-browse">
       ${control('prev','expand','Previous item')}<span></span>${control('next','expand','Next item')}</div></div>
     <div class="arm-saves" hidden>
-      <button data-do="sq-arm-save">${key('S','LS')}<b>Save equipped</b></button>
+      <button data-do="sq-arm-save">${keyHint(s,'armSave','S','LS')}<b>Save equipped</b></button>
       <span role="status"></span>
-      <button data-do="sq-arm-remove" hidden>${key('Del','View')}<b>Remove</b></button>
+      <button data-do="sq-arm-remove" hidden>${keyHint(s,'armDelete','Del','View')}<b>Remove</b></button>
     </div>
     <div class="arm-list" role="group" aria-labelledby="arm-rack-title"></div>
     <div class="arm-equip">
-      <button data-do="sq-arm-equip" class="btn primary">${key('Enter','A')} Equip ${ico('check',20)}</button>
+      <button data-do="sq-arm-equip" class="btn primary">${keyHint(s,'armEquip','Enter','A')} Equip ${ico('check',20)}</button>
       <span role="status"></span>
     </div>
   </aside>
 </div>
 <footer class="arm-footer">
-  <button data-do="sq-arm-undo">${ico('undo',16)} Undo ${key('Ctrl+Z','Y')}</button>
-  <button data-do="sq-arm-range">${key('T','A')} Test fire</button>
-  <div class="arm-shortcuts"><span class="arm-slot-hint">${key('← →','<span>D-pad&nbsp;</span>↔')} Slot</span>
-    <span>${key('↑ ↓','<span>D-pad&nbsp;</span>↕')} Browse</span>
+  <button data-do="sq-arm-undo">${ico('undo',16)} Undo ${keyHint(s,'armUndo','Ctrl+Z','Y')}</button>
+  <button data-do="sq-arm-range">${keyHint(s,'test','T','A')} Test fire</button>
+  <div class="arm-shortcuts"><span class="arm-slot-hint">${keyHint(s,'armLeft armRight','← →','<span>D-pad&nbsp;</span>↔')} Slot</span>
+    <span>${keyHint(s,'armUp armDown','↑ ↓','<span>D-pad&nbsp;</span>↕')} Browse</span>
     <span class="arm-click keyboard-key">${ico('mouse',18)} Click to equip</span></div>
-  <div class="arm-inspect-hint">${key('← ↑ ↓ →','RS')} Rotate
-    <span>${key('Shift + arrows','LS')} Pan</span>
-    ${key('− +','LT RT')} Zoom ${key('R','RS click')} Reset</div>
+  <div class="arm-inspect-hint">${key(promptFor(s,'rotateLeft rotateUp rotateDown rotateRight',false,'← ↑ ↓ →'),padLayout(s).scroll)} Rotate
+    <span>${key(promptFor(s,'panUp panDown panLeft panRight',false,'Shift + arrows'),padLayout(s).menu)} Pan</span>
+    ${keyHint(s,'armOut armIn','− +','LT RT')} Zoom ${keyHint(s,'armReset','R','RS click')} Reset</div>
   <div class="arm-touch-hint">Pinch to zoom · Slide two fingers to pan</div>
   <span class="arm-status" role="status"></span>
 </footer>`
@@ -117,7 +119,7 @@ export class ArmoryUI {
     root.setAttribute('aria-modal','true')
     root.setAttribute('aria-labelledby','arm-title')
     root.tabIndex=-1
-    root.innerHTML=layout(name,this.seat.kit)
+    root.innerHTML=layout(name,this.seat.kit,this.setup.app.settings)
     root.onpointerdown=e=>{root.classList.toggle('arm-touch',e.pointerType==='touch')}
     for(const child of $('#screen').children)child.inert=true
     $('#screen').append(root)
@@ -198,7 +200,7 @@ export class ArmoryUI {
     }else if(this.tab==='gear'){
       $('.arm-spec').textContent=gun.detail
     }else{
-      $('.arm-spec').innerHTML=`<b>${gun.caliber}</b><span>${modeName[gun.mode]}</span><span>${trait(gun)}</span>`
+      $('.arm-spec').innerHTML=`<b>${gun.caliber}</b><span>${gun.automatic?'Auto · '+gun.automatic.rpm+' RPM':modeName[gun.mode]}</span><span>${trait(gun)}</span>`
     }
     const button=$('[data-do="sq-arm-inspect"]')
     button.querySelector('span').textContent=this.inspect?'Exit inspection':gun.sight?.flip?'Inspect & flip':'Inspect'
@@ -438,8 +440,8 @@ export class ArmoryUI {
     $('.arm-intel span').textContent=note
     $('.arm-caption b').textContent=kit?'Role equipment':id==='knife'?'Silent takedown':'Enemy intel'
     const action=kit?.specialty?'Choose specialty in Squad':'Choose role in Squad'
-    $('.arm-caption span').innerHTML=kit?issued?key('X','Hold X')+' Equip in field':action:
-      id==='knife'?key('V','RS')+' On prompt':'Patrol issue'
+    $('.arm-caption span').innerHTML=kit?issued?keyHint(this.setup.app.settings,'kit','X','Hold X')+' Equip in field':action:
+      id==='knife'?keyHint(this.setup.app.settings,'knife','V','RS')+' On prompt':'Patrol issue'
     $('.arm-stats').innerHTML=gearStats(kit)
     status.innerHTML=issued?ico('check',19)+' Issued':ico('eye',19)+' Inspect only'
   }

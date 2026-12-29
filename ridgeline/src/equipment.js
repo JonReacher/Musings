@@ -285,8 +285,8 @@ export function aidTeam(sim,u,o){
   return target
 }
 
-export function vehicleAt(sim,m){
-  return m&&sim.vehicles.find(t=>t.integrity>0&&m.x>=t.left-.35&&m.x<=t.right+.35&&m.z>=t.top-.35&&m.z<=t.bottom+.35)
+export function vehicleAt(sim,m,wrecks=false){
+  return m&&sim.vehicles.find(t=>(wrecks||t.integrity>0)&&m.x>=t.left-.35&&m.x<=t.right+.35&&m.z>=t.top-.35&&m.z<=t.bottom+.35)
 }
 
 const vehicleDamage=u=>TOOLS[KITS[u.kit].tool].vehicleDamage

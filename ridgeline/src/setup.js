@@ -1,3 +1,5 @@
+import {keyHint} from './control-hints.js'
+import {promptFor} from './bindings.js'
 import {$,$$,esc,head,ico,key,write} from './ui.js'
 import {leaders,names} from './sim.js'
 import {KITS,ROLES,TOOLS,DEFAULT_SQUAD,validSquad,kitName,loadout,seat} from './kits.js'
@@ -101,7 +103,7 @@ export class SquadSetup {
     this.slot=0;this.undo=[];this.resetNavigation()
     const subtitle=net?net.map.name:fromBrief?app.map.name:'Pre-deployment'
     const extra=`<span class="sq-save mono" role="status"></span>`
-    const option=(id,label,icon,shortcut)=>`<button data-do="sq-${id}" class="btn slim">${ico(icon,16)}${label}<span class="pad-key">${key(shortcut)}</span></button>`
+    const option=(id,label,icon,shortcut)=>`<button data-do="sq-${id}" class="btn slim">${ico(icon,16)}${label}<span class="pad-key">${key(promptFor(app.settings,{all:'setupAll',default:'setupReset',undo:'setupUndo'}[id],true,shortcut))}</span></button>`
     $('#screen').innerHTML=head('Squad setup',subtitle,extra)+`
       <div id="squad-setup" class="${net?'sq-coop':''} enters">
         <div class="sq-board">
@@ -119,8 +121,8 @@ export class SquadSetup {
           ${option('all','Apply to all','group','LB')}
           ${option('default','Reset squad','rotate','RB')}
           ${option('undo','Undo','undo','Y')}
-          <span class="sq-command">${key('↑ ↓','D-pad ↕')} Soldier ${key('← →','↔')} Role</span>
-          <button data-do="sq-done" class="btn primary">${key('Esc','A')} Done ${ico('check',18)}</button>
+          <span class="sq-command">${keyHint(this.app.settings,'setupUp setupDown','↑ ↓','D-pad ↕')} Soldier ${keyHint(this.app.settings,'setupLeft setupRight','← →','↔')} Role</span>
+          <button data-do="sq-done" class="btn primary">${keyHint(this.app.settings,'setupDone','Esc','A')} Done ${ico('check',18)}</button>
         </div>
       </div>`
     this.paint()
@@ -188,7 +190,7 @@ export class SquadSetup {
     $('[data-do="sq-all"]').disabled=squad.every(id=>id===value)
     $('[data-do="sq-default"]').disabled=same(squad,DEFAULT_SQUAD)
     const options=kit.specialty?`<div class="sq-special" role="group" aria-label="Engineer equipment">
-      ${key('E','X')}${engineers.map(k=>`<button data-do="sq-gear" data-id="${k.id}" aria-pressed="${k===kit}">${k.specialty}</button>`).join('')}
+      ${keyHint(this.app.settings,'specialty','E','X')}${engineers.map(k=>`<button data-do="sq-gear" data-id="${k.id}" aria-pressed="${k===kit}">${k.specialty}</button>`).join('')}
     </div>`:''
     const detail=$('.sq-details')
     if(detail.dataset.loadout===value)return
@@ -199,7 +201,7 @@ export class SquadSetup {
     detail.dataset.loadout=value
     detail.innerHTML=`<div class="sq-primary">
       <div class="sq-weapon-title"><div><span class="mono">${gun.type}</span><h3>${esc(gun.name)}</h3></div>
-        <button data-do="sq-armory" class="btn sq-open-armory">${key('W','RT')}<span>Armory<small>Weapons &amp; attachments</small></span>${ico('right',18)}</button></div>
+        <button data-do="sq-armory" class="btn sq-open-armory">${keyHint(this.app.settings,'armory','W','RT')}<span>Armory<small>Weapons &amp; attachments</small></span>${ico('right',18)}</button></div>
       <canvas data-do="sq-inspect" data-model="${gun.id}" aria-label="${esc(gun.name)}"></canvas>
       <div class="sq-stats">${[[gun.belt?'Belt':'Magazine',gun.mag+' / '+gun.reserve],
         ['DMG 10 / 100 m',gun.near*(gun.pellets||1)+' → '+gun.far*(gun.pellets||1)],
@@ -209,7 +211,7 @@ export class SquadSetup {
     ${options}
     <div class="sq-equipment"><button data-do="sq-equipment" title="Inspect field gear" aria-label="Inspect ${tool.name} in Armory">
       <canvas data-model="${kit.tool}" aria-label="${tool.name}"></canvas>${ico('full',15)}</button>
-      <div><h3>${tool.name} <span>×${kit.charges}</span><small>${key('X','Hold X')} Equip</small></h3><p>${roleText[kit.id]}</p></div>
+      <div><h3>${tool.name} <span>×${kit.charges}</span><small>${keyHint(this.app.settings,'kit','X','Hold X')} Equip</small></h3><p>${roleText[kit.id]}</p></div>
     </div>`
     if(focus&&kit.specialty)$('.sq-special [aria-pressed=true]').focus({preventScroll:true})
     if(!this.armory.active)this.draw()

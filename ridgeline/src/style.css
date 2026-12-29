@@ -1,3 +1,5 @@
+@import './hud-menu.css';
+@import './binding-menu.css';
 @import './mapui.css';
 @import './benchmark.css';
 @import './diagnostics.css';

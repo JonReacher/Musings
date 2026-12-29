@@ -88,7 +88,9 @@ SCRIPT = """async ({frames,baseline}) => {
   // Six wheel ticks each way keep the scale changing between frames.
   let zoomed=false
   await run('zoom',(_,sample)=>{
-    e.canvas.onwheel({...event(.4,.45),deltaY:sample%12<6?-1:1})
+    e.canvas.dispatchEvent(new WheelEvent('wheel',{
+      ...event(.4,.45),deltaY:sample%12<6?-1:1,bubbles:true,cancelable:true
+    }))
     if(e.zoom>1)zoomed=true
   })
   assert(zoomed&&e.cursor.x===-16&&e.cursor.z===-8,'zoom anchor drifted')

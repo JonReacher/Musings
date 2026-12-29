@@ -2,6 +2,8 @@
 
 [Quick start](README.md#play-with-an-xbox-controller) · [Weapon roster](ARMORY.md#weapon-roster) · [Squad field guide](SQUAD_SETUP.md) · [Route planning](README.md#plan-a-route)
 
+This guide lists the default layout. Use **Settings → Bindings → Xbox** for primary and alternate buttons, combinations, Tap and Hold actions, and stick swaps for the field, map and menus. **Controls** shows the active layout. Assign **Show full HUD** for a quick look at all panels when using Simple or Off.
+
 ## Squad and Armory
 
 Choose **Squad & armory** from the title screen. Use the D-pad or left stick to choose a soldier with up/down and a role with left/right. **X** cycles Engineer specialties. **RT** opens the selected soldier’s Armory.

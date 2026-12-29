@@ -1,4 +1,5 @@
-import {advanceSight,resetSight} from './handling.js'
+import {recoverPressure,clearPressure,setSuppression,transferPressure} from './suppression.js'
+import {advanceSight,resetSight,recoil} from './handling.js'
 import {dialFor} from './scope.js'
 import {World, deploymentWorld, BOUND, at, actors, clamp, lerp, pos, round, point, bearing, dist, dist2, diff, rng, PI} from './world.js'
 import {beginSearch,intelInteraction,interruptSearch,objectiveSite,reconArrival,updateIntel} from './intel.js'
@@ -10,9 +11,9 @@ import {beginRecon,updateRecon,reconHeading,reconTarget,recordIncoming,expireRep
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
 import {aimPitch} from './trajectory.js'
 import {braced} from './arsenal.js'
-import {BURST_ROUNDS,beginReload,countdown,advanceReload,shouldFire,discharge} from './firing.js'
+import {BURST_ROUNDS,beginReload,countdown,tickCooldown,startCycle,advanceReload,shouldFire,discharge} from './firing.js'
 import {WEAPONS,weaponFor} from './kits.js'
-import {issueEquipment,advanceEquipment,aidTeam,supportFire,vehicleTarget,useTool} from './equipment.js'
+import {issueEquipment,advanceEquipment,aidTeam,supportFire,vehicleAt,vehicleTarget,useTool} from './equipment.js'
 import {coverSpot,peekSpot} from './tactics.js'
 import {autoRescues,MAX_HP,BLEED_OUT,REVIVE_TIME,RELOAD,KNIFE_TIME,OPTICS,TAG_TIME,downed,
   takedownTarget,canTreat,advanceVault,interruptVault,clearShot,searchFor} from './combat.js'
@@ -47,7 +48,8 @@ function unit(id,role,side,slot,p,yaw){
     knife:role!=='vip',melee:0,zoom:0,vault:null,lift:0,dead:false,reviver:null,treatedAt:-1,
     rescue:null,attending:null,aid:null,
     reload:0,cool:0,flash:0,hit:0,hurtAngle:0,crouch:false,moving:0,aim:false,sprinting:false,down:0,revive:0,
-    alert:0,stress:0,noticed:0,known:0,tagged:0,firedUntil:0,target:null,phase:'idle',last:null,home:pos(p.x,p.z),heading:yaw,patrol:p.to||null,patrolOut:true,
+    alert:0,stress:0,injuryTime:0,suppression:0,pressureHold:0,pressureTime:0,pinTime:0,
+    noticed:0,known:0,tagged:0,firedUntil:0,target:null,phase:'idle',last:null,home:pos(p.x,p.z),heading:yaw,patrol:p.to||null,patrolOut:true,
     path:[],routeTime:0,look:0,focus:0,wait:0,step:0,aimTarget:null,settle:0,
     shelter:null,coverAfter:0,threat:null,sighted:false}
 }
@@ -120,7 +122,7 @@ function indoorSlot(world,p,j){
 }
 
 export class Mission {
-  constructor(map,{world,coop=false,difficulty,squads,night,selection}={}){
+  constructor(map,{world,coop=false,difficulty,squads,night,selection,humanSuppression,aiSuppression}={}){
     if(map.version===5){
       world=deploymentWorld(map,selection,coop)
       map=world.map
@@ -177,6 +179,7 @@ export class Mission {
     this.friendlies=this.units.filter(u=>u.side<2)
     this.rosters=this.players.map(p=>this.friendlies.filter(u=>u.side===p.side))
     this.combatants=[...this.friendlies,...this.guards]
+    setSuppression(this,humanSuppression,aiSuppression)
     this.friendsWithVip=this.prisoner?[...this.friendlies,this.prisoner]:this.friendlies
     issueEquipment(this,plan?operationSquads(plan,squads):squads)
     if(plan)startOperation(this)
@@ -216,6 +219,7 @@ export class Mission {
     p.coverOrder=next.coverOrder;next.coverOrder=null
     this.squads[side][slot]=p;this.players[side]=next
     p.role='ally';p.slot=slot;next.role='leader';next.slot=-1
+    transferPressure(this,p,true);transferPressure(this,next,false)
     for(const u of [p,next]){
       interruptVault(u)
       resetSight(u);lowerRifle(u);u.zoom=0;u.sprinting=false;u.startLow=false;u.burst=0;u.trigger=false
@@ -395,13 +399,13 @@ export class Mission {
     u.hp=Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
     if(u.side===2&&u.hp>0)this.alarm(u,from)
     if(u.role!=='leader'){
-      u.threat=pos(from.x,from.z);u.stress=1.6
+      u.threat=pos(from.x,from.z);u.stress=u.injuryTime=1.6
     }
     this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head,cause,angle:u.hurtAngle})
     if(u.hp===0){
       interruptVault(u)
       u.moving=0;u.path=[];u.target=null;u.reload=0;u.sprinting=false;u.flash=0;u.burst=0;u.trigger=false
-      resetSight(u);lowerRifle(u);u.melee=0;u.zoom=0;u.rescue=null;u.attending=null;u.aid=null;u.down=0
+      clearPressure(u);resetSight(u);lowerRifle(u);u.melee=0;u.zoom=0;u.rescue=null;u.attending=null;u.aid=null;u.down=0
       u.shelter=null;u.threat=null
       u.dead=u.side>=2
       if(u.role==='vip'){
@@ -450,7 +454,7 @@ export class Mission {
       }
     }
   }
-  fireAI(u,v,pointTarget=null,syncAim=null){
+  fireAI(u,v,pointTarget=null,syncAim=null,covering=false){
     const guard=u.side===2,w=weaponFor(u)
     if(!guard&&u.cool>0||u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
     if(!u.ammo){
@@ -466,17 +470,33 @@ export class Mission {
     // shot, then the same physics as the leader's rifle decides what it hits.
     // Residual sway prevents point-perfect tracking even at close range.
     const spread=syncAim?Math.min(.0015,w.ads*1.2):(guard?(w.aiSpread*(u.lookout?.5:1)+Math.atan2(.16,d))/this.dials[1]:w.aiSpread)*
-      (u.moving>.35?1.55:1)*(u.stress>0?2.4:1)*braced(w,u)
-    const error=v?spread:Math.atan2(1.8,d)
-    const yaw=bearing(u,mark)+(this.random()*2-1)*error
-    const pitch=aimPitch(w,d,targetHeight-up(u))+(this.random()*2-1)*error*.74
+      (u.moving>.35?1.55:1)*braced(w,u)
+    // Preserve the brief flinch from an actual wound. A nearby miss can
+    // never multiply that penalty a second time.
+    const flinch=v&&!syncAim&&u.injuryTime>0
+    const error=(v?spread:Math.atan2(1.8,d))*(flinch?2.4:1+u.suppression*1.4)
+    const automatic=covering&&w.automatic&&!syncAim
+    const yaw=bearing(u,mark)+(this.random()*2-1)*error+(automatic&&u.burst?u.drift||0:0)
+    const pitch=aimPitch(w,d,targetHeight-up(u))+(this.random()*2-1)*error*.74+
+      (automatic&&u.burst?(u.rise||0)+(u.climb||0):0)
     u.cool=guard?Math.max(w.cool,(.45+this.random()*.48)*w.aiCool/(.49*this.dials[1])):Math.max(w.cool,w.aiCool*(1+this.random()*6/7))
     // A coordinated volley is a single shot. Otherwise a burst rifle
     // continues only while its target and firing lane stay clear.
-    if(w.mode==='burst'&&!syncAim){
+    if(automatic){
+      // A support gun earns its advantage through volume, not a larger
+      // distance threshold. Recheck the firing lane before every round.
+      if(!u.burst){
+        resetSight(u)
+        u.burst=Math.min(w.role==='support'?5:3,u.ammo)
+      }
+      if(--u.burst){
+        startCycle(u,w)
+        recoil(u,w,u.ammo-1)
+      }else resetSight(u)
+    }else if(w.mode==='burst'&&!syncAim){
       u.burst=(u.burst||Math.min(BURST_ROUNDS,u.ammo))-1
       if(u.burst)u.cool=w.cool
-    }
+    }else u.burst=0
     u.flash=.085;u.ammo--
     launch(this,u,yaw,pitch)
     if(!guard)this.quietAt[u.side]=this.time+AFTER_CONTACT
@@ -528,7 +548,7 @@ export class Mission {
     }
     g.sighted=!!who
     if(who){
-      g.alert=clamp(g.alert+dt*best*this.dials[0]*(g.stress>0?.55:1),0,1)
+      g.alert=clamp(g.alert+dt*best*this.dials[0]*(g.injuryTime>0?.55:1-.45*g.suppression),0,1)
       g.noticed=.23
       if(g.alert>=1||dist2(g,who)<2.8**2||g.phase==='engage')this.alarm(g,who)
       else if(g.alert>.4)g.interest=bearing(g,who)
@@ -558,8 +578,13 @@ export class Mission {
       u.settle=u.side===2?(.55+this.random()*.35)/this.dials[1]:
         (prepared||v?.firedUntil>this.time) ? .14+this.random()*.09 : .24+this.random()*.13
     }
-    u.settle=Math.max(0,u.settle-dt*(u.stress>0?(u.side===2?.63:.84):1))
-    if(!u.settle&&!u.cool&&!supportFire(this,u,order,v))this.fireAI(u,v,mark)
+    const steady=u.injuryTime>0?(u.side===2?.63:.84):1
+    u.settle=Math.max(0,u.settle-dt*Math.min(steady,1-.42*u.suppression))
+    if(!u.settle&&!u.cool&&!supportFire(this,u,order,v)){
+      // Crews covering a vehicle leave a firing window for the launcher.
+      const covering=order?.mode==='suppress'&&!vehicleAt(this,order.mark,true)
+      if(!this.fireAI(u,v,mark,null,covering))u.burst=0
+    }
     return true
   }
   // Reserve a protected position only briefly. Reconsider when the angle
@@ -864,7 +889,8 @@ export class Mission {
       u.previous.x=u.x;u.previous.z=u.z;u.previous.lift=u.lift
       u.moving=0
       // Direct fields avoid dynamic property lookups across every unit at 30 Hz.
-      if(u.cool>0)u.cool=countdown(u.cool,dt)
+      if(u.cool>0||u.carry)tickCooldown(u,dt)
+      if(u.role!=='leader'&&u.follow)advanceSight(u,{fire:!!u.burst},dt)
       if(u.toolCool>0)u.toolCool=countdown(u.toolCool,dt)
       if(u.hit>0)u.hit=Math.max(0,u.hit-dt)
       if(u.flash>0)u.flash=Math.max(0,u.flash-dt)
@@ -872,6 +898,8 @@ export class Mission {
       if(u.look>0)u.look=Math.max(0,u.look-dt)
       if(u.noticed>0)u.noticed=Math.max(0,u.noticed-dt)
       if(u.stress>0)u.stress=Math.max(0,u.stress-dt)
+      if(u.injuryTime>0)u.injuryTime=Math.max(0,u.injuryTime-dt)
+      if(u.suppression||u.pinTime)recoverPressure(this,u,dt)
       if(u.known>0)u.known=Math.max(0,u.known-dt)
       if(u.tagged>0)u.tagged=Math.max(0,u.tagged-dt)
       if(u.routeTime>0)u.routeTime=Math.max(0,u.routeTime-dt)

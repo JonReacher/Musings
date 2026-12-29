@@ -1,3 +1,4 @@
+import {hudLevels} from './hud-settings.js'
 import forest from '../assets/forest.mp3'
 import siesta from '../assets/siesta-morning.mp3'
 import rifle from '../assets/rifle.mp3'
@@ -57,7 +58,7 @@ export class Sound {
   constructor(app){
     this.app=app;this.buffers={};this.walk=0;this.voicing=0
     this.voices=new Set();this.last={}
-    this.direct=[];this.filtered=[]
+    this.direct=[];this.filtered=[];this.passes=[]
   }
   resume(){
     const ctx=this.ctx
@@ -76,13 +77,23 @@ export class Sound {
     this.master=ctx.createGain();this.master.connect(ctx.destination)
     this.master.gain.value=0
     this.bus=mixBus(ctx,this.master)
+    // Crossfade the outdoor bed, reports and footfalls into a muffled mix.
+    // The dry path is untouched at rest. Radio, UI and the directional
+    // crack of the round passing the listener stay clear above that mix.
+    this.fieldBus=ctx.createGain();this.dry=ctx.createGain()
+    this.lowpass=ctx.createBiquadFilter();this.wet=ctx.createGain()
+    this.lowpass.type='lowpass';this.lowpass.Q.value=-3
+    this.lowpass.frequency.value=1450;this.wet.gain.value=0
+    this.fieldBus.connect(this.dry);this.dry.connect(this.bus)
+    this.fieldBus.connect(this.lowpass);this.lowpass.connect(this.wet);this.wet.connect(this.bus)
+    this.cracks=ctx.createGain();this.cracks.connect(this.bus)
     // Give the radio a little space around consonants while a line plays.
     // Keep the low end of gunfire intact and ambience at its usual level.
     this.effects=ctx.createGain()
     this.presence=ctx.createBiquadFilter()
     this.presence.type='peaking';this.presence.frequency.value=2150
     this.presence.Q.value=.62;this.presence.gain.value=0
-    this.effects.connect(this.presence);this.presence.connect(this.bus)
+    this.effects.connect(this.presence);this.presence.connect(this.fieldBus)
     this.set()
     for(const [name,url] of Object.entries({rifle,arms,reload,crack,ordnance,valley,forest,siesta,foot,radio})){
       const raw=atob(url.split(',')[1]),data=new Uint8Array(raw.length)
@@ -113,7 +124,7 @@ export class Sound {
     if(!ctx)return
     const theater=this.field?.map.theater
     if(theater?.ambience&&!this.fieldAudio&&this.audible)
-      this.fieldAudio=new FieldAudio(ctx,this.bus,this.field.map,this.field.night)
+      this.fieldAudio=new FieldAudio(ctx,this.fieldBus,this.field.map,this.field.night)
     if(!buffer){
       this.air?.input.gain.setTargetAtTime(0,ctx.currentTime,.085)
       this.shelter=null
@@ -125,7 +136,7 @@ export class Sound {
         this.air.input.gain.setTargetAtTime(0,now,.085)
         this.loop.stop(now+.58)
       }
-      const source=this.loop=ctx.createBufferSource(),air=this.air=channel(ctx,this.bus,true,false)
+      const source=this.loop=ctx.createBufferSource(),air=this.air=channel(ctx,this.fieldBus,true,false)
       source.buffer=buffer;source.loop=true
       air.input.gain.value=0;air.frequency.value=19000
       source.connect(air.input)
@@ -147,7 +158,16 @@ export class Sound {
     const now=this.ctx.currentTime
     this.master.gain.setTargetAtTime(level,now,.015)
     this.effects.gain.setTargetAtTime(clamp(s.weaponVolume/100,0,1),now,.015)
+    this.cracks.gain.setTargetAtTime(clamp(s.weaponVolume/100,0,1),now,.015)
     if(!level||!s.weaponVolume)this.stopWeapons()
+  }
+  pressure(amount=0){
+    if(!this.ctx||amount===this.pressureLevel)return
+    const now=this.ctx.currentTime,t=amount>(this.pressureLevel||0)?.035:.085
+    this.pressureLevel=amount
+    this.dry.gain.setTargetAtTime(1-.96*amount,now,t)
+    this.wet.gain.setTargetAtTime(.76*amount,now,t)
+    this.lowpass.frequency.setTargetAtTime(3600-2400*amount,now,t)
   }
   get audible(){
     const s=this.app.settings
@@ -184,15 +204,16 @@ export class Sound {
     const i=last==null?Math.floor(Math.random()*count):(last+1+Math.floor(Math.random()*(count-1)))%count
     this.last[name]=i
     const offset=(first+i*(length+gap))/1000
-    return this.play(bank,gain,options.rate??1,options.pan??0,offset,length/1000,false,options)
+    return this.play(bank,gain,options.rate??1,options.pan??0,offset,length/1000,false,name==='pass'?{...options,pass:true,cutoff:0}:options)
   }
   play(name,gain,rate=1,pan=0,offset=0,duration=null,loop=false,options=null){
     const ctx=this.ctx,buf=this.buffers[name]
     if(!buf||!ctx)return
     const source=ctx.createBufferSource(),when=ctx.currentTime+(options?.delay||0)
     const filtered=options?.cutoff&&options.cutoff<ctx.sampleRate*.45
-    const pool=options&&(filtered?this.filtered:this.direct)
-    const strip=pool?.pop()??channel(ctx,pool?this.effects:this.bus,filtered,options||pan)
+    const pool=options&&(options.pass?this.passes:filtered?this.filtered:this.direct)
+    const target=pool===this.passes?this.cracks:pool?this.effects:name==='foot'?this.fieldBus:this.bus
+    const strip=pool?.pop()??channel(ctx,target,filtered,options||pan)
     const {input,pan:balance,frequency}=strip
     input.gain.value=gain
     if(frequency)frequency.value=options.cutoff
@@ -257,9 +278,10 @@ export class Sound {
   }
   updateRadio(events,now=performance.now()/1000){
     const {sim,side,settings:s}=this.app
+    const captions=hudLevels(s,this.app.input?.reveal).captions
     for(const e of events)if(e.type==='order'||e.type==='ping')this.event(e)
     const audible=this.audible&&s.radioVolume>0&&this.buffers.radio
-    if(!sim||sim.status!=='live'||!s.voice||document.hidden||!audible&&!s.radioCaptions){
+    if(!sim||sim.status!=='live'||!s.voice||document.hidden||!audible&&!captions){
       if(this.radio)this.resetRadio()
       return
     }
@@ -271,7 +293,10 @@ export class Sound {
     // A medic can be interrupted mid-name. Finish a report already on air
     // unless the speaker himself falls. Queued reports must still be current.
     if(current&&current.actor.hp<=0)this.releaseMic()
-    if(this.caption&&now>=this.captionEnd)this.caption.hidden=true
+    if(this.caption){
+      this.caption.hidden=!captions||now>=this.captionEnd
+      this.caption.classList.toggle('simple',captions==='simple')
+    }
     const call=this.radio.step(events,now,now>=this.voicing&&!this.speaker,s.radioBrief)
     if(!call)return
     const {key,actor,kind}=call,bank=transmissions[actor.name]
@@ -280,8 +305,9 @@ export class Sound {
     const [offset,length,words]=cue,duration=length/1000
     this.voicing=now+duration+.19
     this.currentCall=call
-    if(s.radioCaptions){
+    if(captions){
       const caption=this.caption??=document.getElementById('radio-caption')
+      caption.classList.toggle('simple',captions==='simple')
       caption.firstElementChild.textContent=actor.name
       caption.lastElementChild.textContent=words
       caption.classList.toggle('urgent',kind==='danger'||kind==='down')
@@ -300,6 +326,7 @@ export class Sound {
     if(e.type==='ping'||e.type==='order'&&(e.side===this.app.side||e.side===-1))this.tick(true)
   }
   frame(p,dt){
+    this.pressure(p.suppression)
     if(!this.audible)return
     if(this.arid||this.field){
       const room=this.app.sim.world.roomAt(p.x,p.z)

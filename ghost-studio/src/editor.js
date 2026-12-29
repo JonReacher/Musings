@@ -1,3 +1,4 @@
+import {promptFor} from '../../ridgeline/src/bindings.js'
 import {Editor as MissionEditor} from '../../ridgeline/src/editor.js'
 import {editableMap,editorJSON,gridName,MapEdits,move,objectAt,uniqueName} from '../../ridgeline/src/editor-state.js'
 import {actors,fieldTypes,pos,singles} from '../../ridgeline/src/world.js'
@@ -157,16 +158,19 @@ export class Editor extends MissionEditor{
     this.view?.reset()
     this.cache?.dispose();this.cache=null
   }
+  shortcut(id,original){
+    return promptFor(this.app.settings,id,false,original)
+  }
   show(){
     super.show()
     warningControl(this)
     performanceButton()
     this.libraryTools()
-    button('new').insertAdjacentHTML('beforebegin',iconBtn('key','ed-help','Controls and play guide (?)'))
+    button('new').insertAdjacentHTML('beforebegin',iconBtn('key','ed-help','Controls and play guide ('+this.shortcut('help','?')+')'))
     $('.ed-map-tools .row').insertAdjacentHTML('afterend',`
       <div class="ed-modes" role="group" aria-label="Editing view">
-        <button data-do="ed-map" aria-label="Overhead map" aria-pressed="true" title="Overhead map (2)">${ico('map',17)} Map</button>
-        <button data-do="ed-3d" aria-label="3D view" aria-pressed="false" title="Edit in perspective (3)">${ico('cube',18)} 3D</button>
+        <button data-do="ed-map" aria-label="Overhead map" aria-pressed="true" title="Overhead map (${esc(this.shortcut('top','2'))})">${ico('map',17)} Map</button>
+        <button data-do="ed-3d" aria-label="3D view" aria-pressed="false" title="Edit in perspective (${esc(this.shortcut('orbit','3'))})">${ico('cube',18)} 3D</button>
       </div>`)
     this.canvas.ondblclick=()=>{
       if(this.operationPanel)this.operationPanel.frame()
@@ -210,7 +214,7 @@ export class Editor extends MissionEditor{
       }catch(e){this.fallback(e);return}
     }else this.releaseView()
     this.population?.updateArea()
-    button('fit').title=on?'Reset 3D view (0)':'Fit map (0)'
+    button('fit').title=(on?'Reset 3D view':'Fit map')+' ('+this.shortcut('fit','0')+')'
     button('map').setAttribute('aria-pressed',String(!on))
     button('3d').setAttribute('aria-pressed',String(on))
     for(const b of $$('.ed-library [data-group=Paint] button'))b.title=on?'Switch to the map to paint terrain':b.dataset.tip
@@ -294,11 +298,12 @@ export class Editor extends MissionEditor{
       if(this.operationPanel)this.operationPanel.frame()
       else if(this.tool==='select')this.focusSelection()
     }
-    canvas.onwheel=e=>{
-      if(e.ctrlKey)return
-      e.preventDefault()
-      if(!this.drag){this.cursor=null;view.zoom(e.deltaY>0?.82:1/.82,e)}
-    }
+  }
+  scroll(inward,e){
+    if(!this.view)return super.scroll(inward,e)
+    if(this.drag||this.modal)return
+    this.cursor=null
+    this.view.zoom(inward?1/.82:.82,e?.clientX==null?null:e)
   }
   abortDrag(){
     if(this.drag?.type==='camera')this.view.update()
@@ -428,23 +433,28 @@ export class Editor extends MissionEditor{
     else this.view.reveal(p)
   }
   hints(){
+    const h=(id,old)=>esc(this.shortcut(id,old))
+    const zoom=h('editScrollIn editScrollOut','Wheel')
     if(this.assetBrush&&!this.app.pad){
       const action=this.brushMode==='erase'?'Paint':'Erase'
-      $('#ed-hints').innerHTML=[['V','Select'],['X',action+' this type'],['[ ]','Radius'],['Wheel','Zoom'],['Esc','Cancel stroke'],['Ctrl + Z','Undo']]
+      $('#ed-hints').innerHTML=[[h('select','V'),'Select'],[h('erase','X'),action+' this type'],
+        [h('smaller larger','[ ]'),'Radius'],[zoom,'Zoom'],['Esc','Cancel stroke'],[h('undo','Ctrl + Z'),'Undo']]
         .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
       this.hadPad=false
       return
     }
     if(this.previewPanel){
       const pan=this.view?'Orbit':'Pan'
-      $('#ed-hints').innerHTML=[['2','Map'],['3','3D'],['F',this.population?'Frame area':'Frame marker'],['Wheel','Zoom'],['Right drag',pan],['Esc','Cancel']]
+      $('#ed-hints').innerHTML=[[h('top','2'),'Map'],[h('orbit','3'),'3D'],[h('frame','F'),this.population?'Frame area':'Frame marker'],
+        [zoom,'Zoom'],['Right drag',pan],['Esc','Cancel']]
         .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
       return
     }
     if(!this.view||this.app.pad){super.hints();return}
     if(this.hadPad===false)return
     this.hadPad=false
-    $('#ed-hints').innerHTML=[['V','Select'],['Right drag','Orbit'],['WASD','Pan'],['Wheel','Zoom'],['F','Frame'],['R','Rotate'],['[ ]','Resize']]
+    $('#ed-hints').innerHTML=[[h('select','V'),'Select'],['Right drag','Orbit'],[h('studioUp studioLeft studioDown studioRight','WASD'),'Pan'],
+      [zoom,'Zoom'],[h('frame','F'),'Frame'],[h('rotate','R'),'Rotate'],[h('smaller larger','[ ]'),'Resize']]
       .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
   }
   pad(axes,b,press,off,dt){
@@ -595,7 +605,7 @@ export class Editor extends MissionEditor{
       this.numberField($('#ed-seed'),()=>this.map.seed,(m,n)=>{m.seed=n})
       return
     }
-    panel.querySelector('.cap').insertAdjacentHTML('beforeend',iconBtn('close','ed-deselect','Return to Select (V)'))
+    panel.querySelector('.cap').insertAdjacentHTML('beforeend',iconBtn('close','ed-deselect','Return to Select ('+this.shortcut('select','V')+')'))
     if(fieldTypes[this.kind]?.[3]){
       const title=panel.querySelector('h2')
       title.classList.add('ed-asset-name')
@@ -626,7 +636,7 @@ export class Editor extends MissionEditor{
       panel.querySelector('.mono').outerHTML=`<div class="ed-transform">
         <div class="ed-position">
           ${['x','z'].map(axis=>`<label>${axis.toUpperCase()}<input id="ed-${axis}" aria-label="${axis.toUpperCase()} position in metres" type="number" required step="0.01" min="-${bound}" max="${bound}"></label>`).join('')}
-          ${iconBtn('target','ed-focus','Frame selection (F)')}
+          ${iconBtn('target','ed-focus','Frame selection ('+this.shortcut('frame','F')+')')}
         </div>
         <div id="ed-ground" class="mono"></div>
       </div>`
@@ -649,7 +659,7 @@ export class Editor extends MissionEditor{
       const copy=button('copy')
       copy.title='Use this type, size and rotation for more placements'
       copy.querySelector('span').textContent='Stamp'
-      copy.parentNode.insertAdjacentHTML('beforebegin',btn('Duplicate','ed-duplicate','copy','slim wide','title="Duplicate selection (Ctrl + D)"'))
+      copy.parentNode.insertAdjacentHTML('beforebegin',btn('Duplicate','ed-duplicate','copy','slim wide','title="Duplicate selection ('+esc(this.shortcut('duplicate','Ctrl + D'))+')"'))
       if(extendable(o.k)){
         const [a,b]=o.r%2?['North','South']:['West','East']
         panel.querySelector('.ed-controls').insertAdjacentHTML('beforeend',`<div class="ed-extend"><span>Extend</span>
@@ -702,27 +712,29 @@ export class Editor extends MissionEditor{
     this.cursor=null;this.draw();focusCanvas()
   }
   help(){
+    const h=(id,old)=>esc(this.shortcut(id,old))
     this.dialog('Studio controls',`
       <div class="ed-help">
-        <p>Choose a tool and click the ground to place it. Use <kbd>V</kbd> to select, drag to move, or type an exact X and Z. Press <kbd>Esc</kbd> to cancel. Each drag is one undo step.</p>
+        <p>Choose a tool and click the ground to place it. Use <kbd>${h('select','V')}</kbd> to select, drag to move, or type an exact X and Z. Press <kbd>Esc</kbd> to cancel. Each drag is one undo step.</p>
         <dl>
-          <dt>Map · 2</dt><dd>Scroll to zoom. Right-drag to pan. Terrain brushes switch here.</dd>
-          <dt>3D · 3</dt><dd>Right-drag to orbit. Middle-drag or use WASD to pan. Click the small map to jump. H toggles guides.</dd>
-          <dt>F · 0</dt><dd>Frame selection · reset view</dd>
-          <dt>R · [ ]</dt><dd>Rotate · resize</dd>
-          <dt>/ · X</dt><dd>Search tools · erase one object</dd>
-          <dt>Ctrl + D</dt><dd>Duplicate selection</dd>
-          <dt>Ctrl + Z</dt><dd>Undo · add Shift to redo</dd>
-          <dt>Ctrl + S</dt><dd>Save to this browser</dd>
+          <dt>Map · ${h('top','2')}</dt><dd>${h('editScrollIn editScrollOut','Scroll')} to zoom. Right-drag to pan. Terrain brushes switch here.</dd>
+          <dt>3D · ${h('orbit','3')}</dt><dd>Right-drag to orbit. Middle-drag or use ${h('studioUp studioLeft studioDown studioRight','WASD')} to pan. Click the small map to jump. ${h('markers','H')} toggles guides.</dd>
+          <dt>${h('frame','F')} · ${h('fit','0')}</dt><dd>Frame selection · reset view</dd>
+          <dt>${h('rotate','R')} · ${h('smaller larger','[ ]')}</dt><dd>Rotate · resize</dd>
+          <dt>${h('search','/')} · ${h('erase','X')}</dt><dd>Search tools · erase one object</dd>
+          <dt>${h('duplicate','Ctrl + D')}</dt><dd>Duplicate selection</dd>
+          <dt>${h('undo','Ctrl + Z')}</dt><dd>Undo</dd>
+          <dt>${h('redo','Ctrl + Shift + Z')}</dt><dd>Redo</dd>
+          <dt>${h('save','Ctrl + S')}</dt><dd>Save to this browser</dd>
         </dl>
-        <p><b>Asset brush</b> works in both views. Pick an asset and choose Paint or Erase in its inspector. Use <kbd>X</kbd> to swap modes and <kbd>[ ]</kbd> to change radius. Green dots preview additions and red crosses mark matching centres. Erase affects all scales of that type. Release to commit or press Esc to discard the stroke.</p>
+        <p><b>Asset brush</b> works in both views. Pick an asset and choose Paint or Erase in its inspector. Use <kbd>${h('erase','X')}</kbd> to swap modes and <kbd>${h('smaller larger','[ ]')}</kbd> to change radius. Green dots preview additions and red crosses mark matching centres. Erase affects all scales of that type. Release to commit or press Esc to discard the stroke.</p>
         <p><b>Performance</b> below the view compares local density, shows overlapping placements and frames busy areas. Open it in 3D for measured scenery and particle counts. The review is optional before export.</p>
         <p><b>Warn at</b> sets a personal asset count warning. Use 0 to turn it off. It never stops placement.</p>
         <p><b>Terrain</b> sets the field size, base, seed and relief. In Paint, draw a Cliff or Canyon, then use Smooth to soften the ground or Flat to level a site at the starting height. Teal shows manual grades. Unpaint restores the base.</p>
         <p><b>Packs</b> sets a region, pack decoration, roads and fire. Preview the same town by day and night. In 3D, use <b>Find fire</b> to cycle through local fires, <b>Play fire</b> to watch the embers and <b>Pause fire</b> to freeze the view. Pick a townhouse, shop, church, brick factory or warehouse on the map to switch damage. Place a Fire site near an exposed room. Use Mission for fog and lights.</p>
         <p><b>Populate</b> previews a biome in a circle or across the whole field. Click the map to move the circle or drag out its radius. Check the result in 3D before Apply. Undo the batch or select an unchanged plant and choose Remove batch. Edited plants stay.</p>
         <p><b>Walk-in buildings</b> show five-metre door approaches. Red marks overlaps or blocked entrances. Amber marks slopes over 25°. Select a fence, wall or roadblock and use Extend to add a matching span.</p>
-        <p><b>Mission</b> sets objectives and initial fire orders. Collect intel uses the first three Intel cases. Press E with an ally for a three-second search at each, then reach extraction. Switching back to rescue keeps the cases. Use <b>3D</b> to preview lighting, sky and fog. Frame a marker, then choose Apply to return to editing. Use <kbd>V</kbd> to find guards and the two ends of each patrol.</p>
+        <p><b>Mission</b> sets objectives and initial fire orders. Collect intel uses the first three Intel cases. Press ${h('interact','E')} with an ally for a three-second search at each, then reach extraction. Switching back to rescue keeps the cases. Use <b>3D</b> to preview lighting, sky and fog. Frame a marker, then choose Apply to return to editing. Use <kbd>${h('select','V')}</kbd> to find guards and the two ends of each patrol.</p>
         <p><b>Operations</b> adds up to eight missions on the same map. Select a template, then Add. Choose a start, enemy or objective. Drag its marker or choose Place and drag out a radius. Open a stage to edit its tasks. Compare <b>This seed</b> in solo and co-op. Apply sets the selected mission for Playtest. The original mission remains available as Classic.</p>
         <p><b>Try a mission</b> with Open → Cinder Lane for a burning street, Iron Junction for five operations, Relay Station for intel, Lantern Pass for a night rescue, Pine Hollow for the forest rescue, Rimrock Pass for the 2 km canyon or Switchback for the alpine rescue. Choose Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
         <p><b>Play in Ghost Commander</b> with Save, then reload Commander on the same site and choose Solo mission. For a different device, Export here, then use Mission editor → Import → Save in Commander.</p>

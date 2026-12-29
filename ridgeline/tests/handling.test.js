@@ -139,7 +139,73 @@ test('at 100 m rapid follow-ups climb while paced shots return to zero',()=>{
   const paced=group(ARMORY.carbine,18)
   assert(paced.every(y=>Math.abs(y)<.02))
   for(const weapon of [ARMORY.carbine,ARMORY.m16]){
-    const [first,second,third]=group(weapon,4)
+    const [first,second,third]=group(weapon,3)
     assert(Math.abs(first)<.02&&second>first+.1&&third>second&&third<.3)
   }
+})
+
+test('all automatics follow the cyclic rate, accumulate bounded climb, and settle above the original aim',()=>{
+  const automatics=Object.values(ARMORY).filter(w=>w.mode==='auto'&&w.role!=='guard')
+  assert.equal(automatics.length,22)
+  for(const gun of automatics){
+    const s=new RangeSession(gun),p=s.p,pattern=[]
+    s.newCard(1)
+    for(let frame=0;frame<300&&s.stats.shots<gun.mag;frame++){
+      const before=s.stats.shots
+      s.step({...aim,fire:true},dt)
+      if(s.stats.shots===before)continue
+      assert.equal(frame,Math.max(0,Math.ceil(1800*before/gun.automatic.rpm-1e-8)),gun.name)
+      pattern.push(p.climb)
+      assert(p.climb<=gun.kick*gun.automatic.ceiling)
+    }
+    assert.equal(pattern.length,gun.mag)
+    assert.equal(pattern[0],0)
+    assert(pattern[9]>pattern[4]&&pattern[4]>pattern[1]&&pattern[1]>0,gun.name)
+    const peak=p.climb
+    for(let i=0;i<30;i++)s.step({...aim,fire:false},dt)
+    assert(p.climb>0&&p.climb<peak*.2,gun.name)
+    assert.equal(p.pitch,0)
+    s.newCard()
+    assert.equal(p.climb,0)
+    assert.equal(p.restPitch,0)
+  }
+})
+
+test('individual profiles, stance and attachments affect a held burst, isolated taps keep the original aim',()=>{
+  function string(gun,crouch=false,tap=false){
+    const s=new RangeSession(gun)
+    s.p.crouch=crouch
+    for(let i=0;s.stats.shots<10&&i<200;i++)s.step({aim:true,fire:!tap||i%18===0},dt)
+    assert.equal(s.stats.shots,10)
+    return s.p.climb
+  }
+  assert.equal(string(ARMORY.carbine,false,true),0)
+  assert(string(ARMORY.mp5)<string(ARMORY.carbine))
+  assert(string(ARMORY.carbine)<string(ARMORY.scar))
+  assert(string(ARMORY.m240,true)<string(ARMORY.m240)*.5)
+  assert(string(configure('carbine',{under:'vertical',muzzle:'brake'}))<string(ARMORY.carbine))
+})
+
+test('an undisturbed 25 m string rises on the actual target with the issued build',()=>{
+  function climb(gun,crouch){
+    const bench=new RangeSession(gun)
+    bench.newCard(1)
+    assert.equal(bench.distance,25)
+    bench.p.crouch=crouch
+    // Rest on the sights, then hold for exactly ten shots. Preserve
+    // breathing, the physical projectile and normal stance modifiers.
+    bench.random=()=>.5
+    for(let t=-100;t<100;t++)bench.step({aim:true,fire:t>=0&&bench.stats.shots<10},dt)
+    assert.equal(bench.holes.length,10)
+    return (bench.holes[0].y-bench.holes[9].y)*100
+  }
+  for(const gun of Object.values(ARMORY).filter(w=>w.automatic&&w.role!=='guard')){
+    const standing=climb(gun,false),low=climb(gun,true)
+    assert(standing>5&&standing<40,gun.name)
+    assert(low<standing*(gun.brace<1?.5:.85),gun.name)
+  }
+  close(climb(ARMORY.mp5,false),9.1,.1)
+  close(climb(ARMORY.carbine,false),18.6,.1)
+  close(climb(ARMORY.m240,false),35.6,.1)
+  close(climb(ARMORY.m240,true),16.5,.1)
 })

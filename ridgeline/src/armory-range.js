@@ -1,3 +1,5 @@
+import {keyHint} from './control-hints.js'
+import {padLayout,promptFor} from './bindings.js'
 import {RangeLobby} from './range-lobby.js'
 import {dpadPress} from './gamepad.js'
 import {compass,arrows,windageLabel,windFor} from './scope.js'
@@ -14,17 +16,17 @@ import {sightFov} from './optic.js'
 import {NORMAL,NIGHT,THERMAL,darkGain,nextVision,visionNames} from './vision.js'
 import {RangeSession,stations,yardLines} from './range-session.js'
 import {RangeScene,card,steelFace} from './range-scene.js'
-import {esc,key,logo} from './ui.js'
+import {esc,logo} from './ui.js'
 
 const pad2=x=>String(x).padStart(2,'0')
-const action=(name,label,k,p)=>`<button data-range="${name}">${key(k,p)}${label}</button>`
-const layout=(w,pending)=>`<header>
+const action=(s,name,label,k,p)=>`<button data-range="${name}">${keyHint(s,name==='back'?'back':'range'+name[0].toUpperCase()+name.slice(1),k,p)}${label}</button>`
+const layout=(s,w,pending)=>`<header>
   <div class="range-title">${logo}<div><span>Indoor · ${pending?'Preview':'Equipped'}</span><h2>${esc(w.name)}</h2></div></div>
   <div class="range-selector">
-    ${action('level','Switch range','D','RB')}
+    ${action(s,'level','Switch range','D','RB')}
     <div class="range-stations" role="group" aria-label="Target distance"></div>
   </div>
-  ${action('back','Back','Esc','B')}
+  ${action(s,'back','Back','Esc','B')}
 </header>
 <div class="range-space">
   <button class="range-party" data-range="party"></button>
@@ -34,7 +36,7 @@ const layout=(w,pending)=>`<header>
     <canvas width="330" height="330" aria-label="Latest group on target"></canvas>
     <div><small>On paper</small><strong></strong></div>
     <output data-findings></output>
-    ${action('clear','New card','G','Y')}
+    ${action(s,'clear','New card','G','Y')}
   </aside>
   <div class="range-readout">
     <span></span><div><b></b><em></em></div>
@@ -48,7 +50,7 @@ const layout=(w,pending)=>`<header>
       <dt class="range-indoor">Impact</dt><dd data-impact></dd>
     </dl>
     <section class="range-wind" aria-label="Practice wind">
-      <label>Wind toward <span>${key('[ ]  , .','LB + D-pad')}</span></label>
+      <label>Wind toward <span>${keyHint(s,'windDown windUp windLeft windRight','[ ]  , .','LB + D-pad')}</span></label>
       <div><button data-range="wind13" aria-label="Reduce wind">−</button><b data-speed></b><button data-range="wind12" aria-label="Increase wind">+</button></div>
       <div><button data-range="wind14" aria-label="Rotate wind left">‹</button><b data-direction></b><button data-range="wind15" aria-label="Rotate wind right">›</button></div>
     </section>
@@ -61,13 +63,13 @@ const layout=(w,pending)=>`<header>
   </div>
 </div>
 <footer>
-  ${action('fire','Fire','Click','RT')}
-  ${action('aim','Aim','RMB','LT')}
-  ${action('reload','Reload','R','X')}
-  ${action('crouch',w.slots.under==='bipod'?'Brace':'Crouch','C','LS')}
-  ${w.sight.low?action('power','Power','N','View'):''}
-  ${action('center','Center','H','RS')}
-  ${action('vision','Vision','O','↓')}
+  ${action(s,'fire','Fire','Click','RT')}
+  ${action(s,'aim','Aim','RMB','LT')}
+  ${action(s,'reload','Reload','R','X')}
+  ${action(s,'crouch',w.slots.under==='bipod'?'Brace':'Crouch','C','LS')}
+  ${w.sight.low?action(s,'power','Power','N','View'):''}
+  ${action(s,'center','Center','H','RS')}
+  ${action(s,'vision','Vision','O','↓')}
   <span class="range-help"></span>
 </footer>
 <div class="range-lobby" role="dialog" aria-modal="true" aria-label="Sierra Seca firing line" hidden></div>`
@@ -84,7 +86,7 @@ export class ArmoryRange{
     root.className='arm-range'
     root.tabIndex=-1
     root.setAttribute('aria-label','Test fire')
-    root.innerHTML=layout(this.spec,owner.equipped.key!==this.spec.key)
+    root.innerHTML=layout(this.settings,this.spec,owner.equipped.key!==this.spec.key)
     for(const child of owner.root.children)child.inert=true
     owner.root.append(root)
     this.el=query=>root.querySelector(query)
@@ -170,8 +172,8 @@ export class ArmoryRange{
     switcher.title=desert?'Switch to the indoor lane · 8–200 m':'Switch to Sierra Seca · 100–1,000 yd'
     switcher.lastChild.textContent=desert?' Switch range':' Go outdoors'
     this.el('.range-stations').innerHTML=desert?
-      '<button data-range="prev" aria-label="Previous distance">‹</button><b></b><button data-range="next" aria-label="Next distance">›</button>'+action('face','Paper','F','A'):
-      key('←','D-pad ←')+stations.map((n,i)=>`<button data-range="${i}">${n} m</button>`).join('')+key('→','→')
+      '<button data-range="prev" aria-label="Previous distance">‹</button><b></b><button data-range="next" aria-label="Next distance">›</button>'+action(s,'face','Paper','F','A'):
+      keyHint(s,'rangePrev','←','D-pad ←')+stations.map((n,i)=>`<button data-range="${i}">${n} m</button>`).join('')+keyHint(s,'rangeNext','→','→')
     this.canvas.setAttribute('aria-label',desert?'Sierra Seca desert range, paper and steel, 100 to 1,000 yards':'Fixed aim on a paper target')
     this.labels()
   }
@@ -269,13 +271,7 @@ export class ArmoryRange{
     }
     window.addEventListener('blur',reset,{signal})
     document.addEventListener('visibilitychange',reset,{signal})
-    window.addEventListener('keyup',e=>{if(e.code==='Space')this.space=false},{signal})
     root.oncontextmenu=e=>e.preventDefault()
-    root.onwheel=e=>{
-      if(this.lobby.visible)return
-      e.preventDefault()
-      if(e.deltaY&&this.spec.sight.low&&this.low!==(e.deltaY>0))this.action('power')
-    }
     root.onclick=e=>{
       const id=e.target.closest('[data-range]')?.dataset.range
       if(id&&(id!=='fire'||!e.detail))this.action(id)
@@ -293,21 +289,24 @@ export class ArmoryRange{
       if(!(e.buttons&1))this.held=false
       if(!(e.buttons&2))this.right=false
     }
-    for(const el of [this.canvas,this.el('[data-range=fire]')]){
+    for(const el of [this.el('[data-range=fire]')]){
       el.onpointerdown=start
       el.onpointerup=el.onpointercancel=el.onlostpointercapture=end
     }
-    // A mouse sends no second pointerdown while another button is held.
+    // The canvas uses remappable mouse actions. The dedicated on-screen
+    // trigger above also works with touch and keyboard activation.
+    this.canvas.onpointerdown=e=>{
+      if(e.pointerType==='touch'){this.tap=this.held=true;this.canvas.setPointerCapture(e.pointerId)}
+    }
+    this.canvas.onpointerup=this.canvas.onpointercancel=e=>{
+      if(e.pointerType==='touch')this.held=false
+    }
     this.canvas.onpointermove=e=>{
-      if(!this.right||!(e.buttons&2))return
+      if(!this.right)return
       const gain=.0011*this.settings.sens/Math.max(1,this.power)
       this.sim.look(e.movementX*gain,e.movementY*gain*(this.settings.invert?1:-1))
     }
-    this.canvas.onmousedown=e=>{
-      if(e.button===0)this.tap=this.held=true
-      if(e.button===2)this.right=true
-    }
-    window.addEventListener('mouseup',end,{signal})
+    window.addEventListener('mouseup',()=>{this.held=false},{signal})
   }
   key(e){
     const code=e.code
@@ -406,7 +405,7 @@ export class ArmoryRange{
     r.finish(this.clock,night?darkGain:1)
     const c=r.ctx,x=this.w/2,y=this.h/2
     if(ready&&(w.light||w.laser))railLight(c,x,y,this,w,sim.distance)
-    if(this.scoped)scopeSight(c,this.w,this.h,w,this,this.app.pad,sim.distance,Infinity)
+    if(this.scoped)scopeSight(c,this.w,this.h,w,this,this.app.pad,sim.distance,Infinity,'full',true,this.settings)
     else if(ready&&this.aim>.95&&rig.red.visible)reflex(c,x,y,this.h,w)
     else if(this.aim<.9)crosshair(c,x,y,w,p,this,ready&&w.laser&&sim.distance<54)
     this.status(aim)
@@ -439,8 +438,11 @@ export class ArmoryRange{
     if(this.aiming!==aim||this.padHint!==this.app.pad){
       this.padHint=this.app.pad
       this.aiming=aim
-      text(this.el('.range-help'),aim&&w.power>1?'← → Windage  ·  ↑ ↓ Zero':
-        sim.desert?'← → Distance  ·  '+(this.app.pad?'RS':'RMB drag')+' to aim':'Fixed aim · Unlimited reserve')
+      const hint=(id,label)=>promptFor(this.settings,id,this.app.pad,label)
+      const turn=this.app.pad?padLayout(this.settings).scroll:hint('rangeAim','RMB')+' drag'
+      text(this.el('.range-help'),aim&&w.power>1?
+        hint('rangeDialLeft rangeDialRight','← →')+' Windage  ·  '+hint('rangeDialUp rangeDialDown','↑ ↓')+' Zero':
+        sim.desert?hint('rangePrev rangeNext','← →')+' Distance  ·  '+turn+' to aim':'Fixed aim · Unlimited reserve')
       this.el('[data-range=aim]').setAttribute('aria-pressed',String(aim))
     }
   }

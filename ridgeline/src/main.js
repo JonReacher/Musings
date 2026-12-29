@@ -1,3 +1,4 @@
+import {setSuppression,strengthName} from './suppression.js'
 import {windFor} from './scope.js'
 import {siestaMap} from './siesta.js'
 import {Editor} from './editor.js'
@@ -8,6 +9,9 @@ import {retryStage} from './checkpoint.js'
 import {Online} from './network.js'
 import {MapUI} from './mapui.js'
 import {Radial,WheelEditor} from './wheel.js'
+import {BindingEditor} from './binding-menu.js'
+import {cleanBindings} from './bindings.js'
+import {cleanHudParts,validHudMode} from './hud-settings.js'
 import {HUD} from './hud.js'
 import {$,$$,read,write,ico,btn,head,logo,esc,toast} from './ui.js'
 import {defaultMap,checkMission,deploymentWorld,clone} from './world.js'
@@ -33,6 +37,10 @@ class GhostCommander {
   constructor(){
     this.settings={...defaults,...read('options',{})}
     this.settings.assetQuality=assetQuality(this.settings.assetQuality)
+    this.settings.bindings=cleanBindings(this.settings.bindings)
+    this.settings.hudMode=validHudMode(this.settings.hudMode)
+    this.settings.hudParts=cleanHudParts(this.settings.hudParts)
+    for(const k of ['humanSuppression','aiSuppression'])this.settings[k]=strengthName(this.settings[k])
     if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality=defaults.quality
     // Trial links leave saved display preferences alone, even if the
     // player changes unrelated options during a test.
@@ -59,6 +67,7 @@ class GhostCommander {
     this.original=defaultMap();this.choice=0;this.group=0;this.side=0
     this.selected=0;this.pad=false;this.playtest=false;this.history=[]
     this.sound=new Sound(this);this.input=new Controls(this)
+    this.bindingEditor=new BindingEditor(this)
     this.weapons=new WeaponFeedback(this)
     this.hud=new HUD(this,$('#hud'))
     this.last=performance.now();this.acc=0
@@ -122,7 +131,11 @@ class GhostCommander {
   }
   persist(changed){
     if(this.beforeTrial&&changed)delete this.beforeTrial[changed]
-    if(this.sim&&!this.side)this.sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
+    if(changed==='bindings')this.input.backHint()
+    if(this.sim&&!this.side){
+      this.sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
+      setSuppression(this.sim,this.settings.humanSuppression,this.settings.aiSuppression)
+    }
     // Studio and Commander may be open side by side. A quality change
     // must preserve the other tab's controls, and vice versa. Keep the
     // current scene and any temporary comparison local to this tab.
@@ -149,6 +162,11 @@ class GhostCommander {
     this.sound.scene(this.sim,intel)
   }
   show(screen){
+    if(this.bindingEditor.active)this.bindingEditor.close()
+    if(screen!=='game'){
+      this.sound.pressure(0)
+      if(this.view?.canvas)this.view.canvas.style.filter=''
+    }
     if(screen!=='game'&&screen!=='map')this.sound.resetRadio()
     // Let the final report die away naturally under the after-action screen.
     if(screen!=='game'&&screen!=='map'&&screen!=='debrief')this.weapons.reset()
@@ -169,7 +187,7 @@ class GhostCommander {
         this.deploymentMap=this.map
         layer.innerHTML=briefing(this);drawBrief(this);preload(this.briefMap,this.settings.assetQuality);break
       case 'setup':this.setup.show();break
-      case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
+      case 'settings':case 'controls':case 'hud':case 'bindings':layer.innerHTML=settings(this,screen);bindPreferences(this);break
       case 'diagnostics':this.gpu.show();break
       case 'layout':this.wheelEditor.show();break
       case 'online':(this.net??=new Online(this)).show();break
@@ -179,6 +197,7 @@ class GhostCommander {
       case 'debrief':layer.innerHTML=debrief(this);break
       case 'game':this.input.keys.clear();this.view?.budget.resetClock();this.bench.resetInterval();this.input.lock();break
     }
+    if(screen!=='game')this.input.backHint()
   }
   visit(screen){if(screen!==this.screen)this.history.push(this.screen);this.show(screen)}
   action(id,b){
@@ -227,8 +246,8 @@ class GhostCommander {
           this.show('brief')
         }
         break
-      case 'settings':case 'controls':
-        if(['settings','controls'].includes(this.screen))this.show(id)
+      case 'settings':case 'controls':case 'hud':case 'bindings':
+        if(['settings','controls','hud','bindings'].includes(this.screen))this.show(id)
         else this.visit(id)
         break
       case 'mute':this.settings.mute=!this.settings.mute;this.persist();this.show('menu');break
@@ -241,6 +260,7 @@ class GhostCommander {
     }
   }
   back(){
+    if(this.bindingEditor.active)return this.bindingEditor.close()
     if(this.gpu.active){this.gpu.active.stop();return}
     if(this.bench.active){this.bench.stop();return}
     if(this.radial?.active){this.radial.back();return}
@@ -333,6 +353,7 @@ class GhostCommander {
     }catch(e){console.error(e);toast(e.message.includes('WebGL')?'WebGL 2 is unavailable. Enable hardware acceleration and reopen the game.':e.message,7500)}
   }
   enterGame(sim,side){
+    if(!side)setSuppression(sim,this.settings.humanSuppression,this.settings.aiSuppression)
     this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
     this.sound.resetRadio()
     this.weapons.reset()
