@@ -25,7 +25,10 @@ Roof Slates 02 by Rob Tuytel · https://polyhaven.com/a/roof_slates_02
 Rocky Trail 02 by Amal Kumar · https://polyhaven.com/a/rocky_trail_02
 Stony Dirt Path by eye-candy.xyz · https://polyhaven.com/a/stony_dirt_path
 
-The title illustration, sky, ground and pine artwork were made for this game with OpenAI image generation. The environment audio, radio acknowledgements and effects were created for this game with Sound. Scenery, weapon and terrain meshes were authored for Ghost Commander.
+The title illustration, sky, ground and pine artwork were made for this game with OpenAI image generation. The environment audio and effects were created for this game with Sound. Scenery, weapon and terrain meshes were authored for Ghost Commander.
+
+Squad radio
+The ten fictional squad voices and headset effects were created for Ghost Commander with OpenAI Sound. The recordings were edited, compressed, filtered and mixed with a push-to-talk switch and a short squelch. The mono MP3 bank and timed captions are embedded in the game.
 
 Siesta Village
 The Sonoran sky and soil were created for Ghost Commander with OpenAI image generation. The briefing background is an in-game view from the southern ridge. The buildings, furnishings and desert plants are original procedural meshes.

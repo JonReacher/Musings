@@ -41,6 +41,12 @@ You can switch between controller and keyboard during a mission. If the active p
 
 Use **Settings → Sound → Weapon volume** to balance gunfire, impacts and handling against radio calls and the forest. **Master volume** controls the whole mix. If the browser starts silent with a gamepad, click the game or press a key once to enable audio.
 
+**Settings → Squad radio** controls the squad's voices and their volume. Turn on **Radio captions** to identify the speaker and read his call, even with audio muted. **Urgent calls only** keeps danger warnings, downed soldiers and the start of treatment. Turn off **Squad radio** to silence both voices and captions. These settings apply to your device.
+
+One soldier answers an accepted order for the selected pair or squad. Draft waypoints, repeated target IDs and map pings get no spoken reply. Calls use a single channel. Danger and casualties take priority, and a late reply expires. A nearby soldier needs a sightline to report a direction, relative to where you're facing. A soldier taking fire without a sightline can still warn you. Radio calls never tag an enemy or alert a patrol.
+
+If Pike falls, a standing teammate calls “Pike is down!” Sending a medic can get a short acknowledgment. “Reviving Pike” means treatment has started. In co-op, orders stay with the squad that received them. When one squad treats the other's casualty, both hear the medic. Each voice follows its soldier through changes of command. The recordings are embedded for offline play.
+
 In **Settings → Input → Controller vibration**, select **Off**, **Light** (default) or **Strong**. Changing strength with the controller previews a carbine pulse. Vibration works with audio muted. Support for grip and trigger motors depends on the controller, connection and browser.
 
 Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s quick pulses, the M249 Para’s belt feed and the Mk 13 Mod 7’s bolt between shots. Turn as someone else fires to hear their position. Incoming rounds can crack past either ear before the distant report arrives. Glass, metal, wood, stone and dirt have different impact sounds. A nearby explosion can shake your controller even when a teammate fired the launcher.

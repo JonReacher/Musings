@@ -128,6 +128,7 @@ class GhostCommander {
     this.sound.ambience(!!intel,this.sim&&intel?this.sound.shelter:0)
   }
   show(screen){
+    if(screen!=='game'&&screen!=='map')this.sound.resetRadio()
     // Let the final report die away naturally under the after-action screen.
     if(screen!=='game'&&screen!=='map'&&screen!=='debrief')this.weapons.reset()
     this.screen=screen;$('#app').dataset.screen=screen
@@ -276,6 +277,7 @@ class GhostCommander {
       if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)
       this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
+      this.sound.resetRadio()
       this.weapons.reset()
       this.hud.reset();this.input.heading(sim.players[side])
       this.history=[];this.show('game');this.last=performance.now()
@@ -338,13 +340,16 @@ class GhostCommander {
     this.net?.flushEvents?.()
     const events=sim.events.splice(0)
     for(const e of events){
-      this.view.event(e);this.sound.event(e)
+      this.view.event(e)
       if(active&&!this.waiting)this.weapons.event(e)
       if(this.pad&&(e.side===this.side||e.side===-1)&&(e.type==='order'||e.type==='ping'))this.input.rumble(true)
       this.hud.event(e)
       if(this.screen==='map'&&e.type==='msg'&&(e.side===-1||e.side===this.side))this.mapUI.feedback(e.text)
     }
-    if(active&&!this.waiting)this.weapons.frame(sim.players[this.side],this.radial.slow?dt*.25:dt)
+    if(active&&!this.waiting){
+      this.sound.updateRadio(events)
+      this.weapons.frame(sim.players[this.side],this.radial.slow?dt*.25:dt)
+    }else this.sound.resetRadio()
     if(this.screen==='map')this.mapUI.frame(dt)
     let job
     if(this.screen==='game'){

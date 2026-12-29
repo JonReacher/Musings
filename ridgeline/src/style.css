@@ -48,6 +48,14 @@ b,strong{font-weight:600}
 #world,#hud,#wheel{display:none}
 #world{background:#101613;touch-action:none}
 #hud{pointer-events:none}
+#radio-caption{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);pointer-events:none;
+  padding:.36rem .72rem;max-width:92vw;width:max-content;background:#061312ed;color:#f4f4ea;
+  font:600 clamp(15px,1.35vw,21px)/1.32 var(--body);border-left:3px solid var(--sea)}
+#radio-caption b{color:var(--sea);font:500 .78em var(--mono);letter-spacing:.075em;text-transform:uppercase;margin-right:.72em}
+#radio-caption.urgent{border-color:var(--warm)}
+#radio-caption.urgent b{color:var(--warm)}
+#app[data-screen=map] #radio-caption{bottom:10%}
+@media(max-width:740px){#app[data-screen=game] #radio-caption{bottom:auto;top:21%}}
 #app:is([data-screen=game],[data-screen=map],[data-screen=pause],[data-screen=debrief]) #world{display:block}
 #app[data-screen=game] :is(#art,#backdrop,#screen){display:none}
 #app[data-screen=game] #hud,#wheel.on{display:block}
