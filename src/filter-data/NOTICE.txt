@@ -1,0 +1,15 @@
+EasyList domain rules
+
+Source: The EasyList authors (https://easylist.to/)
+https://easylist.to/easylist/easylist.txt
+
+The bundled domains.txt and updates are adapted from EasyList, under the
+Creative Commons Attribution-ShareAlike 3.0 Unported license, which also
+applies to these adapted lists.
+https://creativecommons.org/licenses/by-sa/3.0/
+https://easylist.to/pages/licence.html
+
+Only plain hostname rules of the form ||host.example^ are retained. Their
+markers are stripped and the results are sorted and deduplicated. No other
+EasyList rules, including exception rules, are implemented by this subset.
+The license above covers the data, separate from the application code.

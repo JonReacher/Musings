@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'"
+    />
+    <title>Starfall</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main aria-label="Starfall space shooter">
+      <canvas aria-hidden="true"></canvas>
+      <section id="hud" hidden aria-label="Game status">
+        <span>Score <b id="score">000000</b></span>
+        <span>Wave <b id="wave">01</b></span>
+        <span>Hull <b id="lives">♥♥♥</b></span>
+        <span id="power" hidden>Spread <b id="timer"></b></span>
+        <button id="pause" aria-label="Pause" title="Pause (P)">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M4 3H8V17H4ZM12 3H16V17H12Z" />
+          </svg>
+        </button>
+      </section>
+      <section id="menu" aria-labelledby="title">
+        <h1 id="title" aria-live="polite">Starfall</h1>
+        <div class="numbers">
+          <span id="result"></span>
+          <span id="record">Best 000000</span>
+        </div>
+        <div class="actions">
+          <button id="go">Launch</button>
+          <button id="reset" hidden>New run</button>
+        </div>
+        <div id="controls">
+          <span><kbd>WASD</kbd> / <kbd>↑←↓→</kbd> Move</span>
+          <span><kbd>Space</kbd> Fire</span>
+          <span><kbd>P</kbd> Pause</span>
+        </div>
+        <small id="save">Progress saves automatically on this device</small>
+      </section>
+    </main>
+  </body>
+</html>
