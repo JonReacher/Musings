@@ -10,8 +10,24 @@ export const plume=[
   [.009,.022,-.033,.018,.41,.18,.047],
   [-.018,-.012,-.029,.016,.38,.17,.039],
   [.013,-.018,-.023,.013,.51,.21,.058],
-  [0,0,-.029,.079,.17,.068,.017]
+  [0,0,-.029,.093,.22,.083,.017],
+  [0,0,-.092,.032,.61,.22,.026],
+  [0,0,-.119,.026,.39,.125,.016],
+  [.036,-.016,-.041,.027,.8,.345,.047],
+  [-.036,.016,-.041,.027,.8,.345,.047],
+  [.055,-.024,-.055,.018,.48,.186,.024],
+  [-.055,.024,-.055,.018,.48,.186,.024]
 ]
+
+// The brake vents laterally while a belt-fed gun throws a longer jet.
+// Preserve the fitted suppressor's small residual flash.
+export function shapeFlash(mesh,weapon,scale,phase){
+  const brake=weapon?.slots?.muzzle
+  const length=weapon?.suppressed?.69:brake==='tank'||brake==='brake'?.8:
+    weapon?.pistol?.64:weapon?.voice==='lmg'?1.42:weapon?.voice==='sniper'?1.57:1
+  mesh.scale.set(scale,scale,scale*length*(1+.14*Math.sin(phase)))
+  mesh.rotateZ(phase*.39)
+}
 
 export function muzzleFlash(){
   const g=new T.BufferGeometry()
@@ -29,7 +45,7 @@ export function muzzleFlash(){
   g.setAttribute('corner',new T.Float32BufferAttribute(corner,3))
   g.setAttribute('heat',new T.Float32BufferAttribute(tint,3))
   g.setIndex(index)
-  g.boundingSphere=new T.Sphere(new T.Vector3(0,0,-.03),.08)
+  g.boundingSphere=new T.Sphere(new T.Vector3(0,0,-.055),.13)
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`

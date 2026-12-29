@@ -56,8 +56,8 @@ function fly(sim,s,dt,moving){
   if(t<=1){
     const damage=TOOLS[s.kind].vehicleDamage
     const vehicle=!hit&&damage&&(surface.mobile||sim.vehicles[surface.vehicle])
-    if(vehicle?.integrity>0)return {vehicle,remaining:Math.max(0,vehicle.integrity-damage)}
-    return {}
+    if(vehicle?.integrity>0)return {vehicle,remaining:Math.max(0,vehicle.integrity-damage),normal:surface.normal}
+    return {normal:hit?null:surface.normal}
   }
   if(s.age>=4)return {miss:true}
 }
@@ -84,7 +84,7 @@ function exposure(sim,at,hull,u,radius){
   return 1-d/radius
 }
 
-function blast(sim,at,kind,{vehicle,remaining}={}){
+function blast(sim,at,kind,{vehicle,remaining,normal=null}={}){
   const owner=sim.units[at.owner],radius=TOOLS[kind].radius
   const source={id:owner.id,side:owner.side,x:at.x,z:at.z}
   // Only a disabling hit ignites the hull. Partial hits explode at the
@@ -96,7 +96,7 @@ function blast(sim,at,kind,{vehicle,remaining}={}){
     const name=vehicle.kind?mobileLabel[vehicle.kind]:VEHICLES[vehicle.k].name
     sim.message(owner.name+'  /  '+name+(hull?' disabled':' damaged'))
   }
-  sim.emit('blast',{id:owner.id,kind:hull?.k||kind,x:at.x,y:at.y,z:at.z})
+  sim.emit('blast',{id:owner.id,kind:hull?.k||kind,normal,x:at.x,y:at.y,z:at.z})
   sim.soundAt(at,40)
   // Use the same friendly-fire policy as bullets even if control switched
   // while a round was airborne. Only guards can kill the captive.

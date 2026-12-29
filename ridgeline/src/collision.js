@@ -84,7 +84,18 @@ class SurfaceGroup {
       if(t>limit||t>=nearest)continue
       if(part.start==null){
         nearest=t
-        if(surface)surface.material=part.material
+        if(surface){
+          surface.material=part.material
+          // Retain the entry face for decals. enter() uses shared scratch
+          // coordinates, so reconstruct the contact before the next query.
+          const {min,max}=part.bounds
+          ray.at(t,p)
+          if(Math.abs(p.x-min.x)<1e-5)face.set(-1,0,0)
+          else if(Math.abs(p.x-max.x)<1e-5)face.set(1,0,0)
+          else if(Math.abs(p.y-min.y)<1e-5)face.set(0,-1,0)
+          else if(Math.abs(p.y-max.y)<1e-5)face.set(0,1,0)
+          else face.set(0,0,p.z<=(min.z+max.z)/2?-1:1)
+        }
       }
       else for(let i=part.start;i<part.end;i+=3){
         a.fromArray(this.positions,this.indices[i]*3)
@@ -94,7 +105,11 @@ class SurfaceGroup {
         const u=p.sub(ray.origin).dot(ray.direction)*invLength2
         if(u<=limit&&u<nearest){
           nearest=u
-          if(surface)surface.material=part.material
+          if(surface){
+            surface.material=part.material
+            T.Triangle.getNormal(a,b,c,face)
+            if(face.dot(ray.direction)>0)face.negate()
+          }
         }
         if(anyHit&&nearest<=limit)return nearest
       }
@@ -105,6 +120,7 @@ class SurfaceGroup {
 }
 
 const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),p=new T.Vector3(),ray=new T.Ray()
+const face=new T.Vector3()
 let invLength2
 function enter(box){
   if(box.containsPoint(ray.origin))return 0
@@ -184,5 +200,6 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
   }
   const terrain=groundHit(world,from.x,from.z,y,dx,dz,dy,Math.min(nearest,1))
   if(surface&&terrain<nearest){surface.vehicle=null;surface.material='dirt'}
+  if(surface)surface.normal=nearest<=1&&nearest<=terrain?face.toArray():null
   return Math.min(nearest,terrain)
 }

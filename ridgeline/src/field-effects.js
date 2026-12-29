@@ -5,6 +5,9 @@ import {itemModel} from './weapon-models.js'
 import {carrierHull} from './scenery.js'
 import {scorchedTruck,scorchedCarrier} from './high/vehicles.js'
 import {VEHICLES} from './kits.js'
+import {budgets,blastScale} from './effect-catalog.js'
+import {tracerMesh,projectTracer} from './tracers.js'
+import {Emitters,ShellTrails,impactCloud,blastCloud} from './combat-particles.js'
 
 // The fire starts at the engine. Tag complete panels so a damaged vehicle
 // retains cooler metal away from the flames, including on a tilted hull.
@@ -69,7 +72,7 @@ const damageModels={truck:wreck,armor:high=>carrierDamage(true,high),damaged:hig
 
 // One depth-tested draw for all smoke, sparks, beacons and projectiles. Both
 // renderers consume the same positions, radii, tints and alpha falloff.
-const capacity=512
+const capacity=budgets.particles
 function billboards(){
   const g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(2,2))
   g.instanceCount=0
@@ -105,11 +108,21 @@ export class FieldEffects {
     this.material=material
     this.cloud=billboards()
     this.solids=new T.Group()
-    this.mines=[];this.vehicles={truck:[],armor:[],damaged:[]};this.bursts=[]
+    this.mines=[];this.vehicles={truck:[],armor:[],damaged:[]}
+    this.traces=tracerMesh()
+    this.cloud.add(this.traces)
+    this.bursts=new Emitters(budgets.blasts,2.45)
+    this.rounds=new Emitters(budgets.traces,.115)
+    this.hits=new Emitters(budgets.impacts,.84)
+    this.trails=new ShellTrails()
     this.reset()
   }
   reset(){
-    this.bursts.length=0
+    this.bursts.reset();this.rounds.reset();this.hits.reset();this.trails.reset()
+    this.traces.geometry.instanceCount=0
+    this.traces.visible=false
+    this.gain=1
+    this.camera=null
     for(const part of this.solids.children)part.visible=false
     this.cloud.geometry.instanceCount=0
     this.cloud.visible=this.solids.visible=false
@@ -126,28 +139,43 @@ export class FieldEffects {
   }
   puff(x,y,z,r,c,opacity=1){
     const g=this.cloud.geometry
-    if(g.instanceCount>=capacity||opacity<=0)return
+    opacity*=this.gain
+    if(g.instanceCount>=capacity||opacity<.01)return
+    // Bound particle fill even if a blast or the rocket wake crosses the lens.
+    if(this.camera){
+      const m=this.camera.matrixWorldInverse.elements
+      const d=-(x*m[2]+y*m[6]+z*m[10]+m[14])
+      if(d<.21||d>this.camera.far)return
+      const k=d/this.camera.projectionMatrix.elements[5]
+      r=Math.min(r,k*.72)
+      if(Math.abs(x*m[0]+y*m[4]+z*m[8]+m[12])>k*this.camera.aspect+r||
+        Math.abs(x*m[1]+y*m[5]+z*m[9]+m[13])>k+r)return
+    }
     const i=g.instanceCount++
     g.attributes.centerSize.setXYZW(i,x,y,z,r)
     g.attributes.tone.setXYZW(i,(c>>16)/255,((c>>8)&255)/255,(c&255)/255,opacity)
   }
-  blast({x,y,z,kind},time){
-    if(this.bursts.length>=12)this.bursts.shift()
-    this.bursts.push({x,y,z,time,s:VEHICLES[kind]?1.5:kind==='mine'?.8:1})
+  launch(e,time,owner){this.trails.launch(e,time,owner)}
+  blast(e,time,s=blastScale(e.kind)){
+    const {x,y,z,id}=e
+    Object.assign(this.bursts.add(time),{x,y,z,s})
+    this.trails.advance(e,id,time,true)
   }
-  burst({x,y,z,s},t){
-    const flash=1-t*2.75
-    for(let i=0;i<8;i++){
-      const a=i*2.4
-      const d=s*(.12+t*.7)*(1+.25*Math.sin(i))
-      const u=x+Math.sin(a)*d,v=y+t*(1.1+i*.24),w=z+Math.cos(a)*d
-      this.puff(u,v,w,d*1.86+.4,i%2?0x564d44:0x393735,.63*(1-t*.8))
-      if(flash>0)this.puff(u,v,w,d*3+.28,0xff6620,flash)
-      if(t<.55)this.puff(x+8*t*Math.sin(a),y+t*(3+i-7*t),z+8*t*Math.cos(a),.12,0xffbc52,1-t*1.8)
-    }
-    this.puff(x,y+.3,z,(.38+t*5.5)*s,0xfff6c9,flash)
+  impact({start,end,id,material,normal,solid},time,local,s=1){
+    const prior=this.rounds.get(0,time)
+    // A shotgun dispatches one impact per pellet, sharing one visible wake.
+    if(s>.5||prior?.time!==time||prior.id!==id)
+      Object.assign(this.rounds.add(time),{start,end,local,id,s})
+    if(solid)Object.assign(this.hits.add(time),{start,end,material,normal,s})
   }
-  update(sim,time){
+  detail({x,y,z},scale){
+    if(!this.camera)return 2
+    const p=this.camera.position,k=this.camera.projectionMatrix.elements[5]*scale
+    const d2=((p.x-x)**2+(p.y-y)**2+(p.z-z)**2)/(k*k)
+    return d2<20**2?2:d2<60**2?1:0
+  }
+  update(sim,time,camera,gain=1,h=540){
+    this.camera=camera
     const g=this.cloud.geometry
     g.instanceCount=0
     for(const part of this.solids.children)part.visible=false
@@ -156,11 +184,6 @@ export class FieldEffects {
       this.puff(x,y,z,r*2.6,kind==='grenade'?0xffbc32:0xff682c,.69)
       this.puff(x,y,z,r,0xfff7d0)
     }
-    for(let i=this.bursts.length-1;i>=0;i--){
-      const b=this.bursts[i],t=time-b.time
-      if(t>=1.25)this.bursts.splice(i,1)
-      else this.burst(b,t)
-    }
     for(const [i,mine] of sim.mines.entries()){
       const part=this.part(this.mines,i,()=>itemModel('mine',this.material).geometry)
       const {x,z,arm}=mine,y=(sim.world?.height??height)(x,z)
@@ -168,6 +191,21 @@ export class FieldEffects {
       part.position.set(x,y+.064,z)
       this.puff(x,y+.19,z,.066,arm?0xffb049:0x8bffcd,arm?.67+.33*Math.sin(time*16):1)
     }
+    const lines=this.traces.geometry
+    lines.instanceCount=0
+    this.gain=gain
+    if(gain){
+      if(camera)for(let i=0,p;(p=this.rounds.get(i,time));i++)
+        projectTracer(this.traces,p,camera,h,time-p.time,gain)
+      for(let i=0,p;(p=this.bursts.get(i,time));i++)
+        blastCloud(this,p,time-p.time,this.detail(p,2*p.s),sim.wind)
+      for(let i=0,p;(p=this.hits.get(i,time));i++)
+        impactCloud(this,p,time-p.time,this.detail(p.end,p.s))
+      this.trails.draw(this,sim,time)
+    }
+    this.gain=1
+    this.traces.visible=lines.instanceCount>0
+    if(this.traces.visible)lines.attributes.path.needsUpdate=lines.attributes.profile.needsUpdate=true
     const counts={truck:0,armor:0,damaged:0}
     for(const {k,x,y,z,r,s,integrity,matrix} of sim.vehicles){
       const armored=k==='armor'
@@ -210,7 +248,7 @@ export class FieldEffects {
       }
     }
     this.solids.visible=!!(counts.truck||counts.armor||counts.damaged||sim.mines.length)
-    this.cloud.visible=g.instanceCount>0
+    this.cloud.visible=g.instanceCount>0||this.traces.visible
     if(this.cloud.visible)g.attributes.centerSize.needsUpdate=g.attributes.tone.needsUpdate=true
   }
 }
