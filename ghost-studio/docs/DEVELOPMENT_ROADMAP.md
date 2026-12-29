@@ -19,6 +19,20 @@
 - Paint and erase one selected asset type at a time in either view. Set a personal warning in place of a scenery count limit. Matching Commander builds can import large local files with confirmation.
 - [Pine Hollow](../examples/pine-hollow.json) demonstrates a rescue through a forest camp. The [quick start](../DEVELOPMENT_HANDOFF.md) covers the controls, sharing and storage considerations.
 
-## Milestone 4 — Environment and mission configuration · Next
+## Milestone 4 — Environment and mission configuration · Complete
 
-Expose further supported mission types and markers, environmental lighting, day and night settings, automatic artificial lighting where supported, fog by visibility distance, existing skyboxes and distant scenery. Refine validation and usability. Start with the [session brief](NEXT_SESSION_PROMPT.md).
+- Solo and team release, three intel cases, initial fire orders, marker and patrol navigation, live route checks and repair links.
+- Default time of day, automatic night fixtures, exposure, visibility in metres and independent sky and horizon. Preview, apply, reset and undo. Version 3 preserves both previous terrain formats and the co-op host override.
+- Play [Lantern Pass](../examples/lantern-pass.json) for a night rescue and [Relay Station](../examples/relay-station.json) for team searches and extraction.
+
+## Milestone 5 — Expanded biomes and environmental library · Next
+
+Build the reusable European town kit first. Verify the same streets in daylight and burning at night, then add rural, forest, alpine, snow, desert, industrial, tropical and coastal environments. See the [session prompt](NEXT_SESSION_PROMPT.md).
+
+## Milestone 6 — High-density performance
+
+Benchmark forest, town, burning night and active battles before changing code. Optimize measured costs while keeping the same visible detail and gameplay. Give authors practical performance guidance.
+
+## Milestone 7 — Dynamic missions
+
+Support multiple scenarios per map, constrained seeds, objective progression, paced reinforcements and cooperative play. Verify three distinct missions on one map and replay varied encounters.

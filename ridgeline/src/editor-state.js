@@ -1,5 +1,8 @@
 import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,mapBound,MAX_GUARDS,pos,round,singles,size,fieldTypes} from './world.js'
 import {encodePaint,paintString} from './landform.js'
+import {cleanEnvironment,environmentDefaults} from './environment.js'
+
+export {environmentDefaults}
 
 // Keep authoring data on the corresponding object through moves, splices and
 // undo. Only editor files and browser storage see it, never the live mission.
@@ -12,7 +15,8 @@ export function editableMap(raw){
     if(Object.keys(fields).length)extra.set(dest,fields)
   }
   keep(raw,map)
-  if(map.version===2)keep(raw.landform,map.landform)
+  if(map.landform)keep(raw.landform,map.landform)
+  if(map.environment)keep(raw.environment,map.environment)
   map.items.forEach((o,i)=>{
     keep(raw.items[i],o)
     if(o.to)keep(raw.items[i].to,o.to)
@@ -22,6 +26,43 @@ export function editableMap(raw){
 }
 export const editorFields=(_,v)=>extra.has(v)?{...extra.get(v),...v}:v
 export const editorJSON=(map,indent)=>JSON.stringify(map,editorFields,indent)
+
+// Check every conflict before mutating a working copy. Rescue options can
+// stay on v1/v2. Appearance changes and the three-case mission require v3,
+// leaving the existing terrain representation and sampled heights intact.
+export function configureMission(draft,{teamRescue,initialRoe,environment,collectIntel}){
+  const fields=editorFields('',draft)
+  const conflict=key=>{
+    throw Error('This mission has custom “'+key+'” data. Rename that field in a copy before changing this setting.')
+  }
+  if(teamRescue!==undefined&&typeof teamRescue!=='boolean')throw Error('Choose a solo or team release.')
+  if(collectIntel!==undefined&&typeof collectIntel!=='boolean')throw Error('Choose a rescue or intel mission.')
+  if(initialRoe!==undefined&&initialRoe!=='free'&&initialRoe!=='return')throw Error('Choose an initial fire order.')
+  const release=teamRescue!==undefined&&teamRescue!==(draft.teamRescue===true)
+  const order=initialRoe!==undefined&&initialRoe!==(draft.initialRoe==='return'?'return':'free')
+  if(release&&Object.hasOwn(fields,'teamRescue')&&typeof fields.teamRescue!=='boolean')conflict('teamRescue')
+  if(order&&Object.hasOwn(fields,'initialRoe')&&!['free','return'].includes(fields.initialRoe))conflict('initialRoe')
+  const clean=environment===undefined?null:cleanEnvironment(environment)
+  if(draft.version===3){
+    if(clean)Object.assign(draft.environment,clean)
+    if(collectIntel!==undefined&&collectIntel!==!!draft.collectIntel)draft.collectIntel=collectIntel
+  }else if(collectIntel||clean&&Object.keys(clean).some(key=>clean[key]!==environmentDefaults[key])){
+    if(Object.hasOwn(fields,'environment'))conflict('environment')
+    if(Object.hasOwn(fields,'collectIntel'))conflict('collectIntel')
+    if(draft.version===1&&Object.hasOwn(fields,'landform'))conflict('landform')
+    draft.version=3
+    draft.environment=clean??{...environmentDefaults}
+    if(collectIntel)draft.collectIntel=true
+  }
+  if(release){
+    if(teamRescue)draft.teamRescue=true
+    else delete draft.teamRescue
+  }
+  if(order){
+    if(initialRoe==='return')draft.initialRoe='return'
+    else delete draft.initialRoe
+  }
+}
 
 // Preserve the previous reader's 512 KiB interoperability threshold.
 // Large local missions use compact JSON, with every author field intact.
@@ -123,7 +164,10 @@ export function uniqueName(name,maps){
   }
 }
 export function mapStatus(map){
-  try{checkMission(map);return {ok:true,message:'Both squads can reach the prisoner and extraction.'}}
+  try{
+    const m=checkMission(map)
+    return {ok:true,message:m.intel?'Both squads can reach all three cases and extraction.':'Both squads can reach the prisoner and extraction.'}
+  }
   catch(e){
     const problem={ok:false,message:e.message}
     if(e.point)problem.point=e.point

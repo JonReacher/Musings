@@ -5,6 +5,8 @@ import {eye} from './combat.js'
 // may work different sites at once. Handoffs and deaths cannot duplicate it.
 export const SEARCH_SECONDS=3
 export const intelCount=s=>s.intel.filter(site=>site.done).length
+export const intelExit=s=>s.map.collectIntel?'Reach extraction':'Extract north'
+export const intelLabel=(s,site,separator=' ')=>site.code+separator+(s.map.collectIntel?site.file:site.name)
 export const nearCase=(s,p,r=3.35)=>s.intel?.find(site=>!site.done&&dist2(site,p)<r*r)
 export function objectiveSite(s,side){
   const p=s.players[side]
@@ -107,7 +109,7 @@ export function updateIntel(s,dt,radius){
     const count=intelCount(s)
     s.saved=count===s.intel.length
     s.emit('ping',{side:-1})
-    s.message(site.file+' copied  /  '+count+' of '+s.intel.length+(s.saved?' · Extract north':''))
+    s.message(site.file+' copied  /  '+count+' of '+s.intel.length+(s.saved?' · '+intelExit(s):''))
   }
   if(!s.saved)return
   const inZone=s.players.some(p=>p.hp>0&&dist2(p,s.extract)<radius**2)

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot,transferLimit} from '../src/network.js'
+import {editableMap,environmentDefaults} from '../src/editor-state.js'
 import {Mission,neutral,up} from '../src/sim.js'
 import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS,LEGACY_ITEMS} from '../src/world.js'
 import {MAX_STOPS} from '../src/orders.js'
@@ -161,6 +162,70 @@ test('co-op reserves the larger manifest for terrain missions and rejects incomp
   join(t,hugeHost)
   hugeHost.accept()
   assert.match(hugeHost.lastError,/too large for co-op/)
+})
+
+test('v3 co-op transmits authored settings, separates the host time override and omits author notes',t=>{
+  const environment={...environmentDefaults,time:'night',sky:'desert',visibility:83,fixtures:false}
+  for(const terrain of [{},{landform:{size:192,base:'flat',seed:9,relief:100}}]){
+    const map=editableMap({...emptyMap(),version:3,...terrain,environment:{...environment,notes:'a'.repeat(170000)}})
+    while(map.items.length<2000)map.items.push(item('bush',-73+map.items.length%145,72))
+    assert.equal(transferLimit(map),165000)
+    const host=create(t,'host','Birch',map),guest=join(t,host)
+    host.selectTime()
+    assert.equal(host.night,true)
+    host.accept()
+    assert.equal(guest.night,true)
+    assert.deepEqual(guest.map.environment,environment)
+    const manifest=host.partner.packets.find(p=>p.t==='manifest')
+    assert.equal(manifest.environment,true)
+    assert.equal(manifest.landform,!!terrain.landform)
+    assert(manifest.parts>12&&manifest.parts<=30)
+    host.app.night=false
+    host.selectTime()
+    host.offerMap()
+    assert.equal(guest.night,false)
+    guest.setReady()
+    host.start()
+    for(const n of [host,guest]){
+      assert.equal(n.app.sim.night,false)
+      assert.deepEqual(n.app.sim.map.environment,environment)
+      assert.equal(n.app.sim.world.bound,terrain.landform?96:80)
+    }
+  }
+})
+
+test('environment and terrain capabilities are independent and must agree with the payload',t=>{
+  const v3={...emptyMap(),version:3,environment:environmentDefaults}
+  const generated={...v3,landform:{size:160,base:'flat',seed:9,relief:100}}
+  const host=create(t,'host','Birch',v3),guest=join(t,host)
+  const request=guest.partner.packets.find(p=>p.t==='ask')
+  assert.equal(request.environment,1)
+  host.accept()
+  const manifest=host.partner.packets.find(p=>p.t==='manifest')
+  for(const [map,capability,allowed] of [
+    [emptyMap(),{environment:undefined},true],
+    [{...generated,version:2},{environment:undefined},true],
+    [v3,{environment:undefined},false],[v3,{environment:true},false],
+    [v3,{landform:undefined},true],[generated,{landform:undefined},false]
+  ]){
+    const h=create(t,'host','Birch',checkMission(map)),channel=new EventEmitter(),packets=[]
+    Object.assign(channel,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
+    h.bind(channel)
+    channel.emit('data',JSON.stringify({...request,...capability}))
+    h.accept()
+    if(allowed)assert.equal(packets[0].t,'manifest')
+    else assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  }
+  for(const [environment,payload] of [[true,emptyMap()],[false,v3],[true,generated],
+    [true,{...v3,environment:{...environmentDefaults,visibility:-1}}]]){
+    const g=create(t,'guest','Ash')
+    g.manifest({...manifest,parts:31})
+    assert(!g.transit)
+    g.manifest({...manifest,environment})
+    g.receiveMap({id:manifest.id,i:0,data:JSON.stringify(payload)})
+    assert.match(g.lastError,/invalid mission/)
+    assert.equal(g.map,null)
+  }
 })
 
 test('scenery beyond 640 requires a capable guest and travels in normal mission chunks',t=>{

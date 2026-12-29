@@ -1,6 +1,7 @@
 // The opaque depth and colour caches stay in daylight. Reconstruct the
 // visible surface from inverse depth after the worker, actors and rifle
 // are composited, and before AA and the image intensifier.
+import {lampGain} from './atmosphere.js'
 const rgba=(r,g,b)=>0xff000000|Math.min(255,r+.5)|Math.min(255,g+.5)<<8|Math.min(255,b+.5)<<16
 
 function sky(l,x,y,z){
@@ -102,7 +103,7 @@ export function moonlight(renderer,camera,field){
 
 // Small angular glare from the fixture itself. Test its core against the
 // combined depth, so a wall, a passing soldier or the rifle can hide it.
-export function lampGlare(renderer,camera,field){
+export function lampGlare(renderer,camera,field,air){
   const {w,h,cx,cy,rgb,depth}=renderer
   const f=cy*camera.projectionMatrix.elements[5],m=camera.matrixWorldInverse.elements
   for(const l of field.lights){
@@ -113,7 +114,7 @@ export function lampGlare(renderer,camera,field){
     const v=cy-f*(m[1]*x+m[5]*y+m[9]*z+m[13])/d
     if(u<0||u>=w||v<0||v>=h||depth[(v|0)*w+(u|0)]>1/(d-.21))continue
     const radius=Math.min(h*.235,4*bulb*f/d+.012*h)
-    const power=glare*Math.min(1,36/d)
+    const power=glare*Math.min(1,36/d)*lampGain(air,d)
     const x0=Math.max(0,u-radius|0),x1=Math.min(w,u+radius+1|0)
     for(let j=Math.max(0,v-radius|0);j<h&&j<=v+radius;j++){
       const ry=(j+.5-v)/radius

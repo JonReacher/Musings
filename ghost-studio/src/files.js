@@ -1,5 +1,5 @@
 import {editableMap,editorJSON,fileWarning} from '../../ridgeline/src/editor-state.js'
-import {fieldTypes,LEGACY_ITEMS} from '../../ridgeline/src/world.js'
+import {fieldTypes,isMission,LEGACY_ITEMS} from '../../ridgeline/src/world.js'
 import {transferLimit} from '../../ridgeline/src/network.js'
 
 export {exportMission} from '../../ridgeline/src/editor-state.js'
@@ -56,8 +56,8 @@ export function readMission(text,{draft=false,confirmedLarge=false,onNormalize}=
   if(typeof text!=='string')throw Error('Choose a valid JSON mission file.')
   if(!draft&&!confirmedLarge&&new Blob([text]).size>fileWarning)throw Error('Confirm before opening a mission over 512 KiB.')
   const raw=parse(text.replace(/^\uFEFF/,''))
-  if(raw?.version!==1&&!(raw?.version===2&&raw.landform))
-    throw Error('Choose a Ghost Commander version 1 mission or a version 2 mission with terrain settings.')
+  if(!isMission(raw)||raw.version===2&&!raw.landform)
+    throw Error('Choose a Ghost Commander version 1 mission, version 2 with terrain, or version 3 with environment settings.')
   if(!Array.isArray(raw.items)||!Array.isArray(raw.roads))throw Error('A mission needs items and roads arrays.')
   if(Object.hasOwn(raw,'name')&&typeof raw.name!=='string')throw Error('Mission name must be text.')
   if(Object.hasOwn(raw,'seed')&&(!Number.isInteger(raw.seed)||raw.seed<0||raw.seed>4294967295))

@@ -1,0 +1,261 @@
+import {$,$$,btn,esc,ico,timeField,toast} from '../../ridgeline/src/ui.js'
+import {configureMission,editableMap,environmentDefaults,gridName,mapStatus} from '../../ridgeline/src/editor-state.js'
+import {actors,fieldTypes,MAX_GUARDS,singles} from '../../ridgeline/src/world.js'
+import {EXFIL} from '../../ridgeline/src/sim.js'
+import {SEARCH_SECONDS} from '../../ridgeline/src/intel.js'
+
+const field=k=>$('#ed-mission-'+k)
+const control=k=>$('[data-do="ed-mission-'+k+'"]')
+const direction=['North','East','South','West']
+
+export function missionButton(){
+  return `<button class="ed-terrain ed-mission" data-do="ed-mission" title="Set objectives, fire orders, lighting, fog and distant scenery">
+    ${ico('flag',24)}<b>Mission</b><span></span>${ico('sliders',17)}</button>`
+}
+export function missionSummary(map){
+  const summary=$('.ed-mission span')
+  if(summary)summary.textContent=(map.collectIntel?'Intel':map.teamRescue?'Team':'Solo')+' · '+(map.environment?.time==='night'?'Night':'Day')
+}
+
+export function markerList(map,bound,preview=false){
+  const marker=(k,site)=>{
+    const i=site?.index??map.items.findIndex(o=>o.k===k)
+    const inactive=k==='prisoner'&&map.collectIntel
+    const glyph=site?ico('flag',17):$('[data-kind="'+k+'"] svg').outerHTML
+    const name=site?site.name+' · '+site.file:fieldTypes[k][0]+(inactive?' · rescue only':'')
+    return `<button class="${inactive?'ed-inactive':site?'ed-case':''}" data-do="${preview?'ed-mission-frame':'ed-jump'}" data-index="${i}"
+      data-marker="${k}" title="${preview?'Frame':'Select'} ${esc(name)}">
+      ${glyph}<span>${esc(name)}</span><span class="mono">${gridName(site??map.items[i],bound)}</span>${ico('target',16)}</button>`
+  }
+  const rows=map.collectIntel?
+    [marker('alpha'),marker('bravo'),...map.intel.map(site=>marker('desk',site)),marker('extract'),marker('prisoner')]:
+    singles.map(k=>marker(k))
+  return `<div class="ed-jump">
+    <div class="cap">${preview?'Frame a marker':'Mission markers'}</div>${rows.join('')}
+  </div>`
+}
+
+export function objectiveInfo(editor,object,panel){
+  if(!editor.map.collectIntel||!['desk','prisoner'].includes(editor.kind))return
+  const text=panel.querySelector('p')
+  text.className='ed-objective-note'
+  if(editor.kind==='prisoner'){
+    text.textContent='Rescue only. This marker stays in the file and is inactive during intel missions.'
+    return
+  }
+  const site=editor.map.intel.find(q=>q.index===editor.sel?.index)
+  if(site)panel.querySelector('h2').lastChild.textContent=site.name+' · '+site.file
+  text.textContent=site?'Leave 1.5 m clear in front. Rotate the case to move its search point.':
+    object||editor.map.intel.length===3?'Decorative case. Only the first three cases are objectives.':
+    'Place an intel case on open ground. Leave room for two soldiers in front.'
+}
+
+// The same jump list works during preview and in the normal inspector.
+// Use item indices, not proximity. An endpoint may share a grid square
+// (or even its exact position) with another enemy.
+export function enemyList(map,bound,preview=false){
+  const rows=[]
+  let guards=0,patrols=0
+  for(const [i,o] of map.items.entries()){
+    if(!actors.includes(o.k))continue
+    const label=o.to?'Patrol '+(++patrols):'Guard '+(++guards)
+    const button=(text,end=false)=>`<button data-do="${preview?'ed-mission-frame':'ed-enemy'}" data-index="${i}" data-end="${end}"
+      title="${preview?'Frame':'Select'} ${text}" aria-label="${text} at ${gridName(end?o.to:o,bound)}">
+      ${ico(end?'route':'target',16)}${text}<span class="mono">${gridName(end?o.to:o,bound)}</span></button>`
+    rows.push(o.to?button(label+' · Start')+button(label+' · End',true):button(label+' · '+direction[o.r]))
+  }
+  if(!rows.length)return ''
+  return `<details class="ed-enemies"><summary>Guards &amp; patrols · ${rows.length} / ${MAX_GUARDS}</summary>
+    <div class="ed-jump">${rows.join('')}</div></details>`
+}
+
+// A rename or a trail edit can reuse the route result with a newer copy of
+// the same objects. Capture its index before that happens so Locate still
+// selects the right case or patrol even when two markers overlap exactly.
+export function routeWithMarker(map,status){
+  if(!status.point||status.marker)return status
+  const end=!status.point.k
+  const index=map.items.findIndex(o=>(end?o.to:o)===status.point)
+  return index<0?status:{...status,marker:{index,end}}
+}
+
+function settings(){
+  return `<div class="ed-mission-settings">
+    <h2 class="row">${ico('flag')}Mission</h2>
+    <label class="field">Objective<select id="ed-mission-release">
+      <option value="solo">Rescue · Solo release</option><option value="team">Rescue · Team release</option>
+      <option value="intel">Collect intel</option>
+    </select></label>
+    <label class="field">Initial fire orders<select id="ed-mission-roe">
+      <option value="free">Weapons free</option><option value="return">Return fire</option>
+    </select></label>
+    <div class="row between ed-light-heading"><h3>Environment</h3>
+      ${btn('Reset','ed-mission-reset','undo','slim','title="Reset the environment only"')}</div>
+    ${timeField(false,'ed-mission-time')}
+    <label class="row ed-lamps"><input id="ed-mission-fixtures" type="checkbox">Automatic night lights</label>
+    <label class="field"><span class="row between">Exposure<output id="ed-mission-percent" for="ed-mission-exposure"></output></span>
+      <input id="ed-mission-exposure" type="range" min="60" max="140" step="1"></label>
+    <div class="ed-fog">
+      <label class="ed-seed">Visibility (m)<input id="ed-mission-visibility" type="number" min="0" max="500" step="1" required aria-describedby="ed-fog-note"></label>
+      <small class="muted" id="ed-fog-note">0 keeps normal haze. Set 25–500 m for 95% contrast loss at that depth. AI and thermal sight stay unchanged.</small>
+    </div>
+    <div class="ed-horizon">
+      <label class="field">Sky<select id="ed-mission-sky" aria-label="Sky panorama">
+        <option value="alpine">Alpine</option><option value="desert">Desert</option>
+      </select></label>
+      <label class="field">Horizon<select id="ed-mission-backdrop" aria-label="Scenery outside the map">
+        <option value="pines">Pines</option><option value="open">Open</option>
+      </select></label>
+    </div>
+    ${btn('Preview in 3D','ed-mission-view','cube','slim wide')}
+    <small class="muted" id="ed-mission-camera">Zoom in or frame a marker to see through thick fog.</small>
+  </div>`
+}
+
+function briefing(map,bound,status){
+  const intel=map.collectIntel
+  const task=intel?'The first three Intel cases become A, B and C. Leave 1.5 m clear in front. Press E with an ally to search each for '+SEARCH_SECONDS+' s.':
+    map.teamRescue?'Press E with an ally. Both must keep the prisoner in sight and within 3.35 m for 2 s.':
+    'A leader can free the prisoner alone. Get within 3.35 m, keep the prisoner in sight and press E.'
+  return `<h3 class="row ${status.ok?'sea':'red'}">${ico(status.ok?'check':'alert',19)}${status.ok?'Routes clear':'Route blocked'}</h3>
+    <p>${esc(status.message)}</p>
+    ${status.point?btn('Locate · '+gridName(status.point,bound),'ed-mission-locate','pin','slim wide'):''}
+    ${markerList(map,bound,true)}
+    ${enemyList(map,bound,true)}
+    <p class="muted">${intel?'Apply to place or move cases.':'Apply, then drag a marker to move it.'}</p>
+    <div class="ed-orders">
+      <div class="cap">${intel?'Intel':'Rescue'} briefing</div>
+      <p class="ed-briefing-start">Alpha starts solo. Bravo joins in co-op. Players can change the time of day.</p>
+      <p id="ed-mission-task">${task}</p>
+      <p>Keep ${intel?'a living leader':'the freed prisoner and a living leader'} within ${EXFIL} m of extraction for 1.5 s.</p>
+    </div>`
+}
+
+// Keep the mission and its history untouched until Apply. The perspective
+// renderer reads only the validated working copy. Map and marker navigation
+// still use the original document, whose positions cannot change here.
+export class MissionPanel{
+  constructor(editor){
+    const map=this.original=editor.map
+    this.editor=editor
+    editor.choose('select',editor.sel)
+    editor.cursor=null
+    this.locked=$$('#screen .bar button:enabled,[data-do=ed-undo]:enabled,[data-do=ed-redo]:enabled')
+    for(const b of this.locked)b.disabled=true
+    $('.ed-palette').insertAdjacentHTML('beforeend',settings())
+    $('.ed-inspector').insertAdjacentHTML('beforeend',`
+      <div class="ed-mission-review">
+        <div class="ed-mission-summary"></div>
+        <div class="ed-mission-actions">
+          <small id="ed-mission-status" role="status"></small>
+          <div class="ed-io">${btn('Cancel','ed-mission-cancel','','slim')+btn('Apply','ed-mission-apply','check','primary slim')}</div>
+        </div>
+      </div>`)
+    $('.ed-body').classList.add('ed-configuring')
+    const panel=$('.ed-mission-settings')
+    panel.parentNode.scrollTop=$('.ed-inspector').scrollTop=0
+    field('release').value=map.collectIntel?'intel':map.teamRescue?'team':'solo'
+    field('roe').value=map.initialRoe??'free'
+    this.setEnvironment(map.environment??environmentDefaults)
+    panel.oninput=()=>this.read()
+    panel.onkeydown=e=>{
+      if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();editor.canvas.focus({preventScroll:true})}
+    }
+    editor.missionPanel=this
+    editor.hadPad=null
+    // Lighting and fire orders never change reachability. Compute at most
+    // one additional route check for the alternate objective on this map.
+    this.routes=new Map([[!!map.collectIntel,editor.status]])
+    this.read()
+    editor.inspect()
+    editor.canvas.focus({preventScroll:true})
+  }
+  setEnvironment(environment){
+    for(const k of ['time','visibility','exposure','sky','backdrop'])field(k).value=environment[k]
+    field('fixtures').checked=environment.fixtures
+  }
+  read(){
+    const ed=this.editor,visibility=field('visibility').valueAsNumber
+    const mode=field('release').value,initialRoe=field('roe').value,collectIntel=mode==='intel'
+    const environment={time:field('time').value,fixtures:field('fixtures').checked,visibility,
+      exposure:field('exposure').valueAsNumber,sky:field('sky').value,backdrop:field('backdrop').value}
+    field('percent').textContent=environment.exposure+'%'
+    const status=field('status'),apply=control('apply')
+    const valid=field('visibility').checkValidity()&&(visibility===0||visibility>=25)
+    field('visibility').setAttribute('aria-invalid',String(!valid))
+    try{
+      if(!valid)throw Error('Use 0 for standard haze or a whole distance from 25 to 500 m.')
+      // Reuse a validated preview while scrubbing exposure or fog. Rebuild
+      // from the original for a rule change or a return to legacy settings.
+      const custom=Object.keys(environmentDefaults).some(k=>environment[k]!==environmentDefaults[k])
+      const key=[mode,initialRoe,custom].join('/')
+      let next=key===this.key?this.preview:editableMap(this.original)
+      configureMission(next,{teamRescue:collectIntel?undefined:mode==='team',initialRoe,collectIntel,environment})
+      if(key!==this.key&&collectIntel!==!!this.original.collectIntel)next=editableMap(next)
+      if(mode!==this.mode){
+        if(!this.routes.has(collectIntel))this.routes.set(collectIntel,routeWithMarker(next,mapStatus(next)))
+        this.route=this.routes.get(collectIntel)
+        $('.ed-mission-summary').innerHTML=briefing(next,ed.chart.bound,this.route)
+        ed.breakpoint=this.route.point
+        ed.chart.map=next
+        this.mode=mode
+        this.updateView()
+        ed.draw()
+      }
+      this.preview=next
+      this.key=key
+      apply.disabled=false
+      const upgrade=next.version!==this.original.version
+      status.className=upgrade?'orange':'muted'
+      status.textContent=upgrade?'Apply upgrades to version 3. Use the matching Commander. Undo restores the draft.':
+        next.version===3?'Version 3 · Use the matching Commander.':'Version '+next.version+' · Apply in one undo step.'
+      ed.view?.update()
+    }catch(e){
+      apply.disabled=true
+      status.className='red'
+      status.textContent='Preview paused. '+e.message
+    }
+  }
+  updateView(){
+    control('view').hidden=!!this.editor.view
+    field('camera').hidden=!this.editor.view
+    for(const b of $$('[data-do=ed-mission-frame]')){
+      const sel=this.editor.sel
+      b.setAttribute('aria-pressed',String(sel?.index===Number(b.dataset.index)&&!!sel.end===(b.dataset.end==='true')))
+    }
+  }
+  frame(sel){
+    const ed=this.editor
+    if(sel)ed.selectMarker(sel)
+    else ed.focusSelection()
+  }
+  action(id,b){
+    const ed=this.editor
+    switch(id){
+      case 'ed-mission-reset':this.setEnvironment(environmentDefaults);this.read();break
+      case 'ed-mission-view':ed.switchView(true);break
+      case 'ed-mission-locate':this.frame(this.route.marker);break
+      case 'ed-mission-frame':this.frame({index:Number(b.dataset.index),end:b.dataset.end==='true'});break
+      case 'ed-mission-cancel':this.close();break
+      case 'ed-mission-apply':
+        if(control('apply').disabled||!this.preview||ed.map!==this.original||ed.drag)return
+        this.close()
+        if(ed.change(()=>this.preview,true))toast('Mission settings applied. Undo restores the previous settings.')
+        break
+    }
+  }
+  close(){
+    const ed=this.editor
+    ed.missionPanel=null
+    ed.chart.map=ed.map
+    ed.breakpoint=ed.status.point
+    for(const b of this.locked)b.disabled=false
+    $('.ed-mission-settings').remove();$('.ed-mission-review').remove()
+    $('.ed-body').classList.remove('ed-configuring')
+    ed.cursor=null
+    ed.hadPad=null
+    ed.choose('select',ed.sel)
+    ed.view?.update()
+    ed.canvas.focus({preventScroll:true})
+  }
+}

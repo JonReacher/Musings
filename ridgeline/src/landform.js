@@ -15,6 +15,9 @@ const profiles={
 }
 export const wallSmoothingLevels=Object.keys(profiles)
 export const minGrade=-5000,maxGrade=7000 // centimetres
+// Version 3 can use either the original 160 m terrain or a v2 recipe.
+// A v1 author's field with this name never requests generated terrain.
+export const hasLandform=map=>map?.version===2||map?.version===3&&Object.hasOwn(map,'landform')
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 
 export function cleanLandform(raw){
@@ -74,11 +77,11 @@ function expand(runs,count){
   return parts.join('')
 }
 export function paintString(map){
-  return map.version===1?map.terrainPaint:expand(map.terrainPaint,(map.landform.size/2+1)**2)
+  return hasLandform(map)?expand(map.terrainPaint,(map.landform.size/2+1)**2):map.terrainPaint
 }
 export function encodePaint(draft,paint){
   if(!paint||!/[^.]/.test(paint)){delete draft.terrainPaint;return}
-  if(draft.version===1){draft.terrainPaint=paint;return}
+  if(!hasLandform(draft)){draft.terrainPaint=paint;return}
   const runs=[]
   for(let i=0;i<paint.length;i++)if(paint[i]!=='.'){
     const start=i

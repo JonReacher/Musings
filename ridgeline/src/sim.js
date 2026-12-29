@@ -119,13 +119,13 @@ function indoorSlot(world,p,j){
 }
 
 export class Mission {
-  constructor(map,{coop=false,difficulty='regular',squads,night=false}={}){
+  constructor(map,{coop=false,difficulty='regular',squads,night=map.version>=3&&map.environment?.time==='night'}={}){
     this.night=night===true
     this.world=new World(map);this.map=map;this.coop=coop;this.difficulty=Object.hasOwn(LEVELS,difficulty)?difficulty:'regular'
     this.dials=VITALS[this.difficulty]
     this.time=0;this.status='live';this.random=rng(map.seed+713)
     this.players=[];this.squads=[[],[]];this.guards=[];this.units=[]
-    // The two training scenarios leave their sentries intact for drills.
+    // Practice drills and authored missions can start on return fire.
     const roe=map.initialRoe==='return'?'return':'free'
     this.teams=[[orders(roe),orders(roe)],[orders(roe),orders(roe)]]
     this.inputs=[neutral(),neutral()];this.pings=[null,null];this.lastFire=[-100,-100];this.quietAt=[0,0]
@@ -143,7 +143,8 @@ export class Mission {
     }
     for(let side=0;side<(coop?2:1);side++){
       const start=at(map,side===0?'alpha':'bravo')
-      const leader=add('leader',side,-1,start,start.heading??bearing(start,at(map,'prisoner')))
+      const goal=map.collectIntel?map.intel[0]:at(map,'prisoner')
+      const leader=add('leader',side,-1,start,start.heading??bearing(start,goal))
       this.inputs[side].yaw=leader.yaw;this.inputs[side].pitch=-.115;leader.pitch=-.115
       this.players.push(leader)
       for(let j=0;j<4;j++){

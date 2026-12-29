@@ -2,6 +2,7 @@ import {windFor} from './scope.js'
 import {siestaMap} from './siesta.js'
 import {Editor} from './editor.js'
 import {editableMap} from './editor-state.js'
+import {deploymentNight} from './environment.js'
 import {Online} from './network.js'
 import {MapUI} from './mapui.js'
 import {Radial,WheelEditor} from './wheel.js'
@@ -134,13 +135,19 @@ class GhostCommander {
     // Let the final report die away naturally under the after-action screen.
     if(screen!=='game'&&screen!=='map'&&screen!=='debrief')this.weapons.reset()
     this.screen=screen;$('#app').dataset.screen=screen
-    this.operation(this.sim?.intel||screen==='brief'&&(this.map.intel||this.map.range))
+    const map=this.sim?.map??(screen==='brief'?this.map:null)
+    this.operation(map?.range||map?.intel&&!map.collectIntel)
     const layer=$('#screen');layer.innerHTML='';layer.scrollTop=0
     if(this.radial.active)this.radial.close()
     if(screen!=='game'){this.input.unlock();this.tapFire=false}
     switch(screen){
       case 'menu':this.view?.clear();this.history=[];this.playtest=false;this.practice=null;this.side=0;layer.innerHTML=home(this);break
-      case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload(this.map);break
+      case 'brief':
+        // Switching maps picks up the author's default. Returning from
+        // Controls or Squad setup keeps the player's explicit choice.
+        this.night=deploymentNight(this.map,this.deploymentMap,this.night)
+        this.deploymentMap=this.map
+        layer.innerHTML=briefing(this);drawBrief(this);preload(this.map);break
       case 'setup':this.setup.show();break
       case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
       case 'diagnostics':this.gpu.show();break
@@ -266,7 +273,7 @@ class GhostCommander {
     previous.replaceWith(previous.cloneNode(false))
     this.view=null
   }
-  start(map,side=0,coop=false,difficulty=this.settings.difficulty,squads=[this.squad],night=this.night){
+  start(map,side=0,coop=false,difficulty=this.settings.difficulty,squads=[this.squad],night=deploymentNight(map,this.deploymentMap,this.night)){
     this.bench.deployStart()
     try{
       map=checkMission(map)

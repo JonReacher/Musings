@@ -106,6 +106,13 @@ export function sitePlan(map){
   const sites=m.items.map((o,index)=>{
     const box=footprint(o,ground),space=reserve(o,box)
     const site={o,index,box,space,doors:o.plan?approaches(o):[]}
+    // Leave enough space in front of an active case for two searchers.
+    const search=o.k==='desk'&&m.intel?.find(s=>s.index===index)
+    if(search){
+      // Keep this a single entry, including when the desk is moved.
+      space.a=Math.max(space.a,Math.abs(search.x-o.x)+2)
+      space.b=Math.max(space.b,Math.abs(search.z-o.z)+2)
+    }
     if(o.plan)rooms.push(site)
     if(o.to)patrols.push(o)
     grid.add(space,site)

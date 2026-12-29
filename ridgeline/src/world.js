@@ -4,7 +4,8 @@ import {planInteriors} from './rooms.js'
 import {foundationTerrain,isFoundation} from './foundations.js'
 import {meshGround,placement} from './grounding.js'
 import {crossingHeight} from './wall-ground.js'
-import {cleanLandform,cleanPaint,generatedTerrain,paintOffsets} from './landform.js'
+import {cleanLandform,cleanPaint,generatedTerrain,hasLandform,paintOffsets} from './landform.js'
+import {cleanEnvironment} from './environment.js'
 
 // Ground coordinates are metres. North is -Z, headings increase clockwise.
 export const BOUND = 80, GRID = 160, PI = Math.PI, TAU = 2*PI
@@ -89,8 +90,8 @@ export const fieldTypes={...types,
 }
 // Only trusted, authored scenarios can supply their own terrain code and objectives.
 // Untrusted maps always take the bounded mission validation path.
-export const isMission=map=>map?.version===1||map?.version===2
-export const mapBound=m=>m.version===2?m.landform.size/2:BOUND
+export const isMission=map=>map?.version===1||map?.version===2||map?.version===3
+export const mapBound=m=>hasLandform(m)?m.landform.size/2:BOUND
 export class Scenario {
   constructor(name,seed,terrain){
     this.name=name;this.seed=seed;this.terrain=terrain
@@ -225,10 +226,28 @@ export function defaultMap(){
     [-4.8,57.4,1.17],[13.5,56.6,1.13],[9,56.4,.67],[6.7,57.3,1.24],[19,57.6,1.16]])
   return m
 }
+// The desk is already solid. Place the interaction point 1.5 m in
+// front of its scaled edge. A positive quarter turn sends +Z west.
+function caseSite(desk,index,ordinal){
+  const code='ABC'[ordinal],offset=fieldTypes.desk[2]*.5*desk.s+1.5
+  const x=round(desk.x+[0,-1,0,1][desk.r]*offset)
+  const z=round(desk.z+[1,0,-1,0][desk.r]*offset)
+  Object.defineProperty(desk,'code',{value:code})
+  return {id:-2-ordinal,code,name:'Case '+code,file:['Ledger','Manifest','Codes'][ordinal],x,z,index}
+}
 export function cleanMap(raw){
   if(!isMission(raw)||!Array.isArray(raw.items)||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
   const m={version:raw.version,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
-  if(m.version===2)m.landform=cleanLandform(raw.landform)
+  if(hasLandform(raw))m.landform=cleanLandform(raw.landform)
+  if(m.version===3){
+    m.environment=cleanEnvironment(raw.environment)
+    if(Object.hasOwn(raw,'collectIntel')){
+      if(typeof raw.collectIntel!=='boolean')throw Error('Set collectIntel to true for three cases or false for rescue.')
+      m.collectIntel=raw.collectIntel
+      // Incomplete sets stay editable. Only checkMission requires all three.
+      if(m.collectIntel)Object.defineProperty(m,'intel',{value:[]})
+    }
+  }
   const bound=mapBound(m)
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
   const xy=(o,max=bound-1)=>pos(number(o?.x,max),number(o?.z,max))
@@ -246,6 +265,7 @@ export function cleanMap(raw){
     if(!o||typeof o.k!=='string'||!Object.hasOwn(fieldTypes,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')
     let v={k:o.k,...xy(o),r:o.r,s:round(o.s)}
     if(o.k==='patrol')v.to=xy(o.to)
+    if(m.collectIntel&&v.k==='desk'&&m.intel.length<3)m.intel.push(caseSite(v,m.items.length,m.intel.length))
     m.items.push(v)
   }
   // Only validated terrain inputs and items travel in files and co-op packets.
@@ -708,15 +728,39 @@ export function checkMission(map){
   }
   for(const o of m.items){
     if(!singles.includes(o.k)&&!actors.includes(o.k))continue
+    if(m.collectIntel&&o.k==='prisoner')continue
     const blocked=w.blocked(o.x,o.z,.4)
     if(blocked||o.to&&w.blocked(o.to.x,o.to.z,.4))invalid(types[o.k][0]+' is blocked. Move it onto open ground.',o,!blocked)
     if(o.to&&!w.nav.reachable(o,o.to))invalid('A patrol cannot reach its endpoint.',o,true)
   }
+  if(m.collectIntel&&m.intel.length<3)
+    throw Error('Place three Intel cases from the asset library. '+m.intel.length+' of 3 placed.')
   for(const target of m.intel??[at(m,'prisoner')]){
-    if(w.blocked(target.x,target.z,.4))throw Error('Intel location is blocked.')
+    const desk=m.collectIntel?m.items[target.index]:null
+    if(desk){
+      // The two 3.35 m search circles must not overlap. Validate the
+      // open metre in front of the case as well as the point itself.
+      for(const other of m.intel){
+        if(other===target)break
+        if(dist(target,other)<=6.7+1e-9)
+          invalid('Move or rotate '+target.name+'. Its search point must be more than 6.7 m from '+other.name+'.',desk)
+      }
+      const approach=point(target,bearing(target,desk),1)
+      if(Math.max(Math.abs(target.x),Math.abs(target.z))>w.bound-.4)
+        invalid(target.name+' search point is blocked by the map edge. Rotate the case inward or move it away from the boundary.',desk)
+      if(w.blocked(target.x,target.z,.4)||!w.clear(target,approach,.35)){
+        // On steep ground the tilted lid can project into its own search
+        // lane. Clearing nearby props would not fix this placement.
+        const shape=makeShape(desk,w.height,placement(desk,w.meshGround))
+        if(hitBox(target,approach.x-target.x||1e-8,approach.z-target.z||1e-8,shape,.35)<=1)
+          invalid(target.name+' search point is blocked by the tilt of the case. Rotate it, move to flatter ground or level the site.',desk)
+        invalid(target.name+' search point is blocked. Move or rotate the case to leave 1.5 m clear in front.',desk)
+      }
+    }else if(w.blocked(target.x,target.z,.4))throw Error('Intel location is blocked.')
     for(const k of ['alpha','bravo','extract']){
       const start=at(m,k)
-      if(!w.nav.reachable(start,target))invalid('No route from '+types[k][0]+' to '+(target.name??'the prisoner')+'.',start)
+      if(!w.nav.reachable(start,target))invalid('No route from '+types[k][0]+' to '+(target.name??'the prisoner')+
+        (desk?'. Move the case or clear a path.':'.'),desk??start)
     }
   }
   return m

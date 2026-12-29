@@ -6,7 +6,7 @@
 
 ## Deploy at night
 
-Choose **Night** under **Time of day** in the mission briefing. Day is the default. The choice carries over when you switch missions or restart, including on saved maps and editor playtests. In a co-op lobby, the host chooses the time for everyone. Each player controls their own optics.
+Choose **Night** under **Time of day** in the mission briefing. Older missions default to Day and share your choice. A mission configured in Ghost Studio starts with its own time when selected. You can override it in the briefing and keep your choice on restart. In a co-op lobby, the host chooses the time for everyone. Each player controls their own optics.
 
 For a quick comparison, open [Four Pines at night](index.html?practice=1&time=night) and press **O** to cycle through green night vision, white-hot thermal and normal sight. Compare the sentry under the streetlamp with the sentries in shadow. On a controller, release LT and hold D-pad down for half a second.
 
@@ -218,6 +218,8 @@ While aiming, click **LS** on a numbered guard to remove that assignment for the
 Open **Mission Editor**. Edit the alpine village or start a new map, place the start markers, prisoner and extraction, then add cover, patrols and trails. Playtest and return to the editor through the field menu. Save locally to make a mission available in the solo and host selectors. Export JSON to back up or share it. A new rescue defaults to a 160 m square. Siesta Village is a built-in scenario with its own terrain and objectives.
 
 In [Ghost Studio](../ghost-studio/), choose **Terrain** to generate maps up to **2,000 × 2,000 m**. Paint hills, ridges, cliffs and canyons, smooth a slope or level a site for a town. Try **Open → Rimrock Pass**. Choose **Paint → Cliff → Wall smoothing** to adjust the shape of painted walls and generated canyon banks. **Natural** applies to existing terrain maps by default. **Off** restores the earlier heights. Use the matching Commander release to play generated missions. Both co-op partners need the same terrain update for version 2 maps. The [Studio guide](../ghost-studio/DEVELOPMENT_HANDOFF.md) explains sizes, brushes, transfer limits and import.
+
+In Studio, try **Open → Lantern Pass** for a night rescue or **Open → Relay Station** for intel. **Mission** sets the objective, initial fire orders, day or night, automatic lighting, exposure, fog, sky and distant trees. Fog changes normal sight and night vision. AI detection and thermal sight stay the same. Use matching builds for version 3 missions. For separate devices choose **Export** in Studio, then **Mission editor → Import → Save → Back → Solo mission** here.
 
 Try **Open → Pine Hollow** in Studio for a forest rescue. Choose an asset and use **Paint** or **Erase** in the right panel to brush just that type. **Populate** previews a seeded mix. Both editors now accept scenery beyond the old 640-object limit. **Warn at** in Studio sets a personal reminder. Larger local files prompt before opening. For co-op, use matching releases and check the transfer warning in Studio.
 

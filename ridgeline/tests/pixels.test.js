@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import asc from 'assemblyscript/asc'
 import {Matrix4} from 'three'
 import {moonlight} from '../src/moonlight.js'
+import {applyAir,cameraAir} from '../src/atmosphere.js'
 import {Sensor,NIGHT,THERMAL} from '../src/vision.js'
 
 // The scalar build is also the reference for each SIMD path. Use dyadic
@@ -31,6 +32,29 @@ async function compile(simd){
 }
 const scalar=await compile(false),vector=await compile(true)
 const kernels=[scalar,vector]
+test('fog and exposure match the JS renderer in both Wasm kernels, including sky, hands and odd widths',()=>{
+  const input=new Uint32Array(count),depth=new Float32Array(count)
+  for(const visibility of [0,25,142,500])for(const exposure of [60,101,140])for(const night of [false,true]){
+    const air=cameraAir({visibility,exposure},night)
+    for(let i=0;i<count;i++){
+      input[i]=0xff000000|Math.imul(i+4,0x273afb)
+      depth[i]=[0,64,128,1/290,1/25,1/500,.0625,1/(i+1),1/(visibility||1)][i%9]
+    }
+    const expected=input.slice()
+    applyAir({rgb:expected,depth},air)
+    for(const k of kernels){
+      k.rgb.set(input);k.depth.set(depth)
+      applyAir({rgb:k.rgb,depth:k.depth,fast:k.wasm},air)
+      assert.deepEqual(k.depth,depth)
+      for(let i=0;i<count;i++)for(const shift of [0,8,16,24]){
+        const actual=k.rgb[i]>>>shift&255,want=expected[i]>>>shift&255
+        assert(Math.abs(actual-want)<=1,`Pixel ${i}, channel ${shift} expected ${want}, got ${actual}`)
+      }
+    }
+    compare()
+  }
+})
+
 test('the vector sensor matches JS exactly, including odd row tails and cold sky',()=>{
   const {wasm,rgb,depth,end}=vector,sensor=new Sensor(width,height)
   for(let i=0;i<count;i++)depth[i]=i%3?i*.125:0
