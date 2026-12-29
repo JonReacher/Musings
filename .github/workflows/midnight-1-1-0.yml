@@ -1,0 +1,48 @@
+name: Midnight 1.1.0 Windows release
+
+# Only this release tag can start this build. Never deploy a Pages site.
+on:
+  push:
+    tags: [midnight-v1.1.0]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    if: github.repository == 'JonReacher/Musings'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PACKAGE: Midnight-1.1.0-Windows-x64.zip
+      EXPECTED: 56cba12cb3aa10b370a788adc9171321fbdc17bfb97f021380f5ae3c868b34f1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Test and package the Windows application
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          mkdir -p build
+          runtime=electron-v45.8.2-win32-x64.zip
+          curl -fsSL --retry 3 "https://github.com/electron/electron/releases/download/v45.8.2/$runtime" -o "build/$runtime"
+          echo "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3  build/$runtime" | sha256sum --check
+          npm run build
+      - name: Compare the entire ZIP with the tested Windows package
+        working-directory: dist
+        run: |
+          echo "$EXPECTED  $PACKAGE" > Midnight-1.1.0-SHA256SUMS.txt
+          sha256sum --check Midnight-1.1.0-SHA256SUMS.txt
+          unzip -tq "$PACKAGE"
+      - name: Attach the verified files to the existing draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: dist
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/501874132" | jq -e '.draft and .tag_name == "midnight-v1.1.0"'
+          gh release upload midnight-v1.1.0 "$PACKAGE" Midnight-1.1.0-SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
