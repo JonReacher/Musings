@@ -4,6 +4,7 @@ const fs = require('node:fs'),
   path = require('node:path');
 const { promisify } = require('node:util');
 const decompress = promisify(require('node:zlib').gunzip);
+const { validChoice } = require('./graphics.cjs');
 const localGame = 'orbit-game://starfall/index.html';
 const base = 'https://jonragland.com/';
 const defaults = {
@@ -12,12 +13,13 @@ const defaults = {
   focus: true,
   awake: false,
   gpu: true,
+  gpuChoice: 'amd',
   metrics: true,
   ads: true,
   auto: true,
   interval: 2,
   retention: 5,
-  ghostGraphics: 'default',
+  ghostGraphics: 'high',
   layout: 'grid',
   accent: 'midnight',
   autoDiscover: true,
@@ -35,6 +37,7 @@ const valid = {
   accent: ['midnight', 'lime', 'aqua', 'violet', 'orange'],
 };
 function checkSetting(key, value) {
+  if (key === 'gpuChoice') return validChoice(value);
   return (
     Object.hasOwn(defaults, key) && (valid[key] ? valid[key].includes(value) : typeof value === 'boolean')
   );
@@ -175,7 +178,13 @@ class Library {
       } catch {
         throw Error('Cannot load library.json. Your original file has been preserved.');
       }
-      Object.assign(this.data, data, { settings: { ...defaults, ...data.settings } });
+      const settings = { ...defaults, ...data.settings };
+      // 1.1 delegated to Ghost Commander's CPU default. Upgrade that initial
+      // profile once, retaining explicit presets and acceleration opt-outs.
+      if (data.settings?.gpuChoice === undefined && settings.gpu && settings.ghostGraphics === 'default')
+        settings.ghostGraphics = 'high';
+      if (!validChoice(settings.gpuChoice)) settings.gpuChoice = defaults.gpuChoice;
+      Object.assign(this.data, data, { settings });
     } else this.save();
   }
   save() {

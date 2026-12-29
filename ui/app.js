@@ -189,7 +189,7 @@ function chrome() {
   patch(
     $('#toolbar-tools'),
     (s.settings.metrics
-      ? `<button class="stats" title="Midnight CPU and memory usage. FPS estimates page refresh callbacks." data-cmd="performance">${tab.page ? '' : meter('fps', 'FPS', 'Activity')}${meter('cpu', '', 'Cpu')}${meter('mem', '', 'MemoryStick')}</button>`
+      ? `<button class="stats" title="Midnight CPU and memory usage. FPS estimates page refresh callbacks." data-cmd="performance">${gpuBadge()}${tab.page ? '' : meter('fps', 'FPS', 'Activity')}${meter('cpu', '', 'Cpu')}${meter('mem', '', 'MemoryStick')}</button>`
       : '') +
       (!tab.page
         ? btn('mute', tab.muted ? 'VolumeX' : 'Volume2', tab.muted ? 'Unmute tab' : 'Mute tab')
@@ -321,9 +321,9 @@ const modes = [
 ];
 const quality = [
   ['default', 'Use game settings'],
-  ['laptop', 'Laptop'],
-  ['high', 'High'],
-  ['enhanced', 'Enhanced'],
+  ['laptop', 'Laptop · CPU'],
+  ['high', 'High · WebGL 2'],
+  ['enhanced', 'Enhanced · WebGL 2'],
   ['native', 'Native resolution'],
 ];
 function row(title, desc, control) {
@@ -343,25 +343,208 @@ const select = (k, title, text, list) =>
   );
 const panel = (title, contents) =>
   `<section class="panel"><h3>${esc(title)}</h3><div class="panel-body">${contents}</div></section>`;
-function performancePage() {
-  return `<h1>Performance</h1><p>Live usage across Midnight processes</p>
-    <div class="metrics"><div>${ico('Cpu', 20)} CPU <strong data-meter="cpu"></strong></div><div>${ico('MemoryStick', 20)} Memory <strong data-meter="mem"></strong></div>
-    <div>${ico('Monitor', 20)} WebGL 2 <strong>${esc((s.gpuStatus || 'Checking').replaceAll('_', ' '))}</strong></div></div>
-    ${performanceControls()}
-    ${panel(
-      'Open games',
-      s.tabs
-        .filter((t) => t.game)
-        .map((t) =>
-          row(
-            t.title,
-            profile(t.profile).name + ' · ' + (t.frozen ? 'Paused' : t.loading ? 'Loading' : 'Open'),
-            `<button class="secondary" data-cmd="activate" data-id="${t.id}">Switch to tab</button>`
-          )
-        )
-        .join('') || row('No games open', 'Launch a game from your library to see it here.', '')
-    )}`;
+function readingLabel(r) {
+  if (!r) return '…';
+  if (r.kind === 'gl') return r.vendor;
+  return (
+    { software: 'Software', cpu: 'CPU', menu: 'Waiting', off: 'Off', lost: 'Lost', unavailable: 'Off' }[
+      r.kind
+    ] || 'Unknown'
+  );
 }
+function readingClass(r) {
+  if (!r || r.kind === 'menu') return 'neutral';
+  if (r.kind === 'gl' && r.vendor === 'AMD') {
+    const expected = Number(s.graphics.choice.split(':')[1]);
+    return expected && r.id && expected !== r.id ? 'warning' : 'confirmed';
+  }
+  return r.kind === 'gl' && !s.graphics.choice.startsWith('amd') ? 'neutral' : 'warning';
+}
+function gpuBadge() {
+  const r = tab.renderer || s.graphics.renderer;
+  const source = tab.renderer ? 'Game' : 'WebGL';
+  const hint =
+    (tab.renderer ? tab.title + ' · ' : 'Browser WebGL 2 test · ') +
+    (r?.raw || r?.name || 'Checking GPU') +
+    ' · Open Performance';
+  return (
+    '<span class="gpu-badge ' +
+    readingClass(r) +
+    '" title="' +
+    esc(hint) +
+    '">' +
+    ico('Gpu', 16) +
+    source +
+    ' <strong>' +
+    esc(readingLabel(r)) +
+    '</strong></span>'
+  );
+}
+function prefOptions() {
+  const list = [
+    ['amd', 'Prefer AMD'],
+    ['high', 'High performance'],
+    ['system', 'Windows default'],
+  ];
+  const ids = new Set();
+  for (const d of s.graphics.devices) {
+    if (d.vendor !== 'AMD' || !d.id || d.id > 65535 || ids.has(d.id)) continue;
+    ids.add(d.id);
+    list.push(['amd:' + d.id, d.name + ' · ' + d.ids.split(':')[1]]);
+  }
+  for (const saved of [s.graphics.choice, s.settings.gpuChoice]) {
+    if (saved.startsWith('amd:') && !list.some(([id]) => id === saved))
+      list.push([
+        saved,
+        'AMD device ' + Number(saved.slice(4)).toString(16).toUpperCase() + ' · unavailable',
+      ]);
+  }
+  return list;
+}
+function preference() {
+  const g = s.graphics;
+  const pending = g.enabled !== s.settings.gpu || g.choice !== s.settings.gpuChoice;
+  const help = pending
+    ? 'Close all Midnight windows and reopen the browser to apply this change.'
+    : !g.enabled
+      ? 'Enable hardware acceleration and restart to use the GPU.'
+      : 'Prefer AMD requests a Radeon adapter for WebGL. Windows default follows your system setting. Changes require a restart.';
+  return select('gpuChoice', 'Preferred GPU', help, prefOptions());
+}
+function gameGpu(t) {
+  const last = t.renderer?.kind === 'menu' && t.lastRenderer;
+  const r = last || t.renderer;
+  if (!r) return t.game === 'ghost' ? 'Checking the game renderer…' : 'No game renderer reading';
+  const at = new Date(r.at).toLocaleTimeString();
+  const how =
+    r.kind === 'cpu'
+      ? 'CPU renderer · Choose High and reopen the game. If recovery is active, check Ghost Commander’s GPU diagnostics.'
+      : r.kind === 'menu'
+        ? 'Start a mission or benchmark to verify the game GPU.'
+        : r.kind === 'gl'
+          ? 'WebGL 2 · ' + r.name
+          : r.name;
+  return (last ? 'Last mission · ' : '') + how + ' · ' + at;
+}
+function gpuReport() {
+  const g = s.graphics,
+    r = g.renderer;
+  const chip = readingClass(r);
+  const at = g.checked ? new Date(g.checked).toLocaleTimeString() : '';
+  const label = g.checking || !r ? 'Checking…' : r.kind === 'gl' ? r.vendor + ' detected' : readingLabel(r);
+  const onAMD = g.enabled && g.choice.startsWith('amd');
+  const mismatch = onAMD && r?.kind === 'gl' && r.vendor !== 'AMD';
+  const selected = Number(g.choice.split(':')[1]);
+  const pciMismatch = onAMD && selected > 0 && r?.id && r.id !== selected;
+  const pending = g.enabled !== s.settings.gpu || g.choice !== s.settings.gpuChoice;
+  const pid = g.pids.length ? 'GPU process PID ' + g.pids.join(', ') : 'No GPU process reported';
+  const details = [g.chromium && 'Chromium · ' + g.chromium, pid].filter(Boolean);
+  const model = r?.name || 'Reading graphics information…';
+  const description =
+    r?.kind === 'off'
+      ? 'Turn hardware acceleration on and restart to test WebGL.'
+      : ['software', 'unavailable', 'lost'].includes(r?.kind)
+        ? 'Hardware WebGL 2 could not be confirmed. Check the graphics driver and Windows graphics preference.'
+        : mismatch || pciMismatch
+          ? 'Your preferred adapter does not match this reading. Check the Windows graphics preference for this copy of Midnight.exe.'
+          : '';
+  const info =
+    '<div class="gpu-summary">' +
+    '<div class="gpu-title">' +
+    ico('Gpu', 29) +
+    '<div><span>Browser WebGL 2 test' +
+    (at ? ' · ' + esc(at) : '') +
+    '</span><h3>' +
+    esc(model) +
+    '</h3></div>' +
+    '<b class="gpu-tag ' +
+    chip +
+    '">' +
+    esc(label) +
+    '</b></div>' +
+    '<p class="gpu-meta">' +
+    esc(details.join('   ·   ')) +
+    '</p>' +
+    (description ? '<p class="gpu-alert">' + esc(description) + '</p>' : '') +
+    (pending ? '<p class="gpu-alert">Restart required to apply your new graphics settings.</p>' : '') +
+    '</div>';
+  const games = s.tabs.filter((t) => t.game);
+  const inventory = g.devices
+    .map(
+      (d) =>
+        '<li><b>' +
+        esc(d.name) +
+        '</b> ' +
+        esc([d.ids, d.role, d.driver && 'Driver ' + d.driver].filter(Boolean).join(' · ')) +
+        '</li>'
+    )
+    .join('');
+  const more =
+    '<details class="gpu-more"><summary>Adapter details and Windows verification</summary>' +
+    (r?.raw ? '<p>WebGL renderer · ' + esc(r.raw) + '</p>' : '') +
+    '<p>Compositing · ' +
+    esc((g.compositing || 'Unknown').replaceAll('_', ' ')) +
+    '</p>' +
+    (g.webgl ? '<p>Chromium WebGL status · ' + esc(g.webgl.replaceAll('_', ' ')) + '</p>' : '') +
+    (inventory ? '<ul>' + inventory + '</ul>' : '<p>No additional adapter information reported.</p>') +
+    (g.executable ? '<p>Running copy · <code>' + esc(g.executable) + '</code></p>' : '') +
+    '<p>In Task Manager → Details, show PID and GPU engine. While playing, match Midnight’s GPU process to the GPU number under Performance. Windows graphics preferences apply to the exact path of Midnight.exe.</p></details>';
+  return (
+    '<section class="panel graphics"><div class="topline"><h3>Graphics</h3><button class="secondary" data-cmd="graphics-check" ' +
+    (g.checking ? 'disabled' : '') +
+    '>' +
+    ico('RefreshCw', 15) +
+    (g.checking ? 'Checking…' : 'Check GPU') +
+    '</button></div><div class="panel-body">' +
+    info +
+    preference() +
+    more +
+    '</div></section>' +
+    panel(
+      'Game renderers',
+      games
+        .map(
+          (t) =>
+            '<div class="setting game-renderer"><div><b>' +
+            esc(t.title) +
+            ' · ' +
+            esc(profile(t.profile).name) +
+            (t.frozen ? ' · Paused' : '') +
+            '</b><p class="' +
+            readingClass(t.renderer) +
+            '" title="' +
+            esc(t.renderer?.raw || t.lastRenderer?.raw) +
+            '">' +
+            esc(gameGpu(t)) +
+            '</p></div><button class="secondary" data-cmd="activate" data-id="' +
+            t.id +
+            '">Switch to tab</button></div>'
+        )
+        .join('') ||
+        row(
+          'No games open',
+          'Start a Ghost Commander mission, then return here to see its last renderer reading.',
+          ''
+        )
+    )
+  );
+}
+function performancePage() {
+  const feature =
+    {
+      gl: 'Hardware',
+      software: 'Software',
+      unknown: 'Unknown',
+      off: 'Disabled',
+      unavailable: 'Unavailable',
+      lost: 'Context lost',
+    }[s.graphics.renderer?.kind] || 'Checking';
+  return `<h1>Performance</h1>
+    <div class="metrics"><div>${ico('Cpu', 20)} CPU <strong data-meter="cpu"></strong></div><div>${ico('MemoryStick', 20)} Memory <strong data-meter="mem"></strong></div>
+    <div>${ico('Monitor', 20)} WebGL 2 <strong>${esc(feature)}</strong></div></div>
+    ${gpuReport()}${performanceControls()}`;
+}
+
 function performanceControls() {
   return panel(
     'Gameplay',
@@ -389,15 +572,16 @@ function performanceControls() {
           ? 'Restart Midnight to apply this change.'
           : 'Let Chromium use your GPU where supported. Changes require a restart.'
       ) +
+      (tab.page === 'settings' ? preference() : '') +
       toggle(
         'metrics',
         'Show performance in the toolbar',
-        'Display CPU, memory and an estimate of the active page’s refresh rate.'
+        'Show GPU, CPU, memory and estimated FPS. Click the readout for adapter details.'
       ) +
       select(
         'ghostGraphics',
         'Ghost Commander graphics',
-        'Use the game’s own preset on the next launch. High and Enhanced require WebGL 2.',
+        'High and Enhanced request WebGL 2. Laptop uses the CPU. Reopen the game from your library after changing this.',
         quality
       )
   );
@@ -631,12 +815,14 @@ function render(next, force = false) {
     s.records,
     s.last,
     s.filter,
-    s.gpuStatus,
+    s.graphics,
     s.trustedOrigins,
     s.catalog,
     s.discovery,
     s.exceptions,
-    s.tabs.filter((t) => t.game).map((t) => [t.id, t.game, t.frozen, t.profile, t.loading]),
+    s.tabs
+      .filter((t) => t.game)
+      .map((t) => [t.id, t.game, t.frozen, t.profile, t.loading, t.renderer?.kind, t.renderer?.raw]),
     saveGame,
   ]);
   if (!force && mainKey === key) return;
@@ -653,8 +839,10 @@ function render(next, force = false) {
     saves: savePage,
     performance: performancePage,
   }[tab.page];
+  const keepDetails = !changed && main.querySelector('.gpu-more')?.open;
   main.innerHTML = '<div class="content ' + tab.page + '">' + page() + '</div>';
   if (isLibrary) cards();
+  if (keepDetails && main.querySelector('.gpu-more')) main.querySelector('.gpu-more').open = true;
   if (focus && $('.search input')) {
     $('.search input').focus();
     $('.search input').setSelectionRange(position, position);
@@ -761,6 +949,9 @@ function click(button) {
     case 'list-backups':
       saveGame = id;
       render(s, true);
+      break;
+    case 'graphics-check':
+      cmd('graphics-check');
       break;
     case 'discover':
       cmd('discover');

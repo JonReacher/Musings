@@ -1,7 +1,7 @@
 {
   "name": "midnight-browser",
   "productName": "Midnight",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Midnight gaming browser with automatic game discovery and local save backups",
   "private": true,
   "main": "src/main.cjs",

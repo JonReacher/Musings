@@ -1,4 +1,4 @@
-# Midnight 1.1
+# Midnight 1.2
 
 A desktop browser for playing several games, controlling background activity and keeping local saves together. The launcher includes Ghost Commander, By The Sword, Ghostkey, Earthshift, La Bella Finca and Brutal Tour from jonragland.com. Starfall works offline.
 
@@ -7,6 +7,19 @@ A desktop browser for playing several games, controlling background activity and
 1. Right-click the Windows ZIP and choose **Extract All**. Keep the extracted files together, in a new folder.
 2. Open the **Midnight** folder and run **Midnight.exe**, marked with a black star. Windows may show an unknown publisher warning because this personal build is unsigned. You do not need administrator access, an installer or Node.js.
 3. Select **Play game** for Ghost Commander. Use **Add game** for another game's final web address. Selecting the same game again returns you to its tab.
+
+### Keeping your Windows graphics preference
+
+Close Midnight before upgrading. Windows saves graphics settings by the full path of the executable. If you already selected AMD, extract the new ZIP and put the entire new Midnight folder where the old one was, keeping the previous copy elsewhere. In a different location, add the new `Midnight.exe` under **Windows Settings → System → Display → Graphics settings** and select the option that names your Radeon. Player data and backups live outside the program folder.
+
+## Verify your GPU
+
+1. Open **Performance → Graphics**. **Prefer AMD** is the Windows default in Midnight. Select a specific detected AMD model if you have multiple Radeon adapters. **High performance** requests Windows’ performance GPU regardless of brand. **Windows default** delegates selection to the OS and Chromium. Keep hardware acceleration enabled. Restart after changing those controls.
+2. Click **Check GPU** to run a small, local WebGL 2 test. The name comes from the renderer. **Adapter details and Windows verification** also shows available adapters, driver information, the raw WebGL result and the running executable’s path. The hardware list alone cannot tell you which card is drawing a game.
+3. Launch **Ghost Commander** from the library and enter a mission. Wait a few seconds for **Game AMD** in the toolbar. Click the readout or open **Performance → Game renderers** to see the actual renderer name and sample time. The last reading remains visible when the game is paused. **Game CPU** means the game chose its CPU renderer. **Software** indicates software WebGL. **Waiting** means a mission has not started yet. An unknown result means there was insufficient information to identify the renderer.
+4. For an independent check, enable the **PID** and **GPU engine** columns in Windows Task Manager → Details. While playing, locate Midnight’s GPU process using the PID shown on the Performance page. Match the GPU number under Task Manager → Performance to the model. The engine column can be blank when idle or paused.
+
+The AMD request uses the Windows ANGLE D3D11 backend in this build. The graphics driver, Windows, device availability and the game can affect the result. If two GPUs share the same PCI device ID, their individual instances cannot be distinguished by the preference control. The browser check measures the browser’s own WebGL 2 context. Midnight also reads existing game contexts in supported Ghost Commander, Earthshift and Brutal Tour screens. Other games and WebGPU workloads may use a different renderer.
 
 ### Upgrading from Orbit Arcade
 
@@ -40,7 +53,7 @@ For a games-only setup, open **Safety** and enable both switches. Both are optio
 - **Pause** asks Chromium to freeze scripts and timers in that tab. A game can also have its own pause behavior or advance according to wall-clock time. Server timers and other players continue. For co-op choose **Keep running** and keep the host tab active.
 - **Reduce activity** uses Chromium's normal background limits. **Keep running** turns off browser throttling for that game, which can increase CPU use. Background games are muted by default.
 - **Game mode** suspends silent regular web tabs while playing. Tabs already playing audible media are left alone. **Keep the screen awake** is optional. Changing hardware acceleration takes effect on restart.
-- **Ghost Commander graphics** uses the game's own launch profiles. Close its tab and relaunch to apply. Start with the game's settings, try **Laptop** on a slower machine, or try **High** or **Enhanced** on a machine with hardware WebGL 2. Use Ghost Commander's built-in benchmark to compare the same scene.
+- **Ghost Commander graphics** starts on High in new profiles and upgrades from the previous “Use game settings” default with acceleration enabled. High and Enhanced request WebGL 2 without overwriting the game’s saved settings. Laptop uses the CPU. Existing explicit presets and acceleration opt-outs are preserved. If the game reports software protection after a prior failure, check the in-game graphics diagnostics before retrying WebGL. Reopen the game from the library after changing presets.
 - The toolbar shows combined Midnight CPU and working-set memory, including shared pages. FPS estimates the page's animation callback rate. The game's own frame counter is more precise. Performance depends on the website, drivers and hardware.
 - Use the profile button at bottom left to create another player. This permits two sessions of the same game. Profiles separate game data and logins. They share settings and the launcher and have no password barrier.
 
@@ -81,15 +94,17 @@ Midnight uses a local domain list, additional YouTube request rules, promoted-it
 
 Use Node.js 24 with the included lockfile. Run `npm ci`, then `npm start`. To create a Windows ZIP in `dist`, run `npm run build`. The packager verifies the pinned Electron archive, includes only runtime files, applies the Windows icon and version metadata, restricts Electron runtime options and reads back every ZIP entry.
 
-- `npm test` checks discovery, address handling, trust rules, filters, backup retention, profile selection and file binding.
+- `npm test` checks AMD selection, renderer classification, discovery, address handling, trust rules, filters, backup retention, profile selection and file binding.
 - `npm run test:app` checks tab behavior, fullscreen, backups, restore, persistence, isolated profiles and same-site games.
+- `node tests/graphics-app.cjs` checks graphics preferences, the toolbar, the game context and the Performance page. Pass the owner's local `ridgeline/index.html` to exercise the real benchmark. The Linux test fixture uses a software WebGL driver.
+- On a Windows CI runner run `./tests/windows-gpu.ps1 ./dist/Midnight-1.2.0-Windows-x64.zip` in PowerShell 7 to check startup and the GPU process arguments when available.
 - `node tests/interface.cjs` checks the UI with local fixtures. Set `LIVE_CATALOG=1` for an additional check against the public gallery.
 - Run `npx --no-install electron tests/catalog.electron.cjs` for simulated publication, manual refresh, offline behavior, blocked navigation, download controls and saves for a new game.
 - Run `npx --no-install electron tests/upgrade.electron.cjs` to check the previous profile and backup format.
 - Run `npx --no-install electron tests/saves.electron.cjs` and `npx --no-install electron tests/filters.electron.cjs` for the storage engine and synthetic YouTube player.
 - `node tests/ghost.cjs path/to/ridgeline/index.html` checks the real game using the owner's local copy. The game itself is not redistributed.
 
-The app was exercised in Linux Electron using isolated profiles and a virtual display. The Windows package was cross-built and checked for x64 format and contents. Windows hardware, live YouTube ad inventory and online multiplayer were not tested. The Linux test switch used for the virtual display is absent from the Windows application.
+The app was exercised in Linux Electron using isolated profiles and a virtual display. The Windows package was cross-built and checked for x64 format and contents. Physical Radeon hardware, live YouTube ad inventory and online multiplayer require separate verification. The Linux test switch used for the virtual display is absent from the Windows application.
 
 ## Credits
 

@@ -1,0 +1,74 @@
+name: Midnight 1.2.0 Windows release
+
+# Only this release tag can start this build. Never deploy a Pages site.
+on:
+  push:
+    tags: [midnight-v1.2.0]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    if: github.repository == 'JonReacher/Musings'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PACKAGE: Midnight-1.2.0-Windows-x64.zip
+      EXPECTED: 37a8e694d03c4665ef89e1d49a13246f6e6ed99e6995efc6bfd81b05f7fb2ee3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Test and package the Windows application
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          mkdir -p build
+          runtime=electron-v45.8.2-win32-x64.zip
+          curl -fsSL --retry 3 "https://github.com/electron/electron/releases/download/v45.8.2/$runtime" -o "build/$runtime"
+          echo "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3  build/$runtime" | sha256sum --check
+          npm run build
+      - name: Compare the entire ZIP with the tested Windows package
+        working-directory: dist
+        run: |
+          echo "$EXPECTED  $PACKAGE" > Midnight-1.2.0-SHA256SUMS.txt
+          sha256sum --check Midnight-1.2.0-SHA256SUMS.txt
+          unzip -tq "$PACKAGE"
+      - name: Attach the verified files to the existing draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: dist
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/501897513" | jq -e '.draft and .tag_name == "midnight-v1.2.0"'
+          gh release upload midnight-v1.2.0 "$PACKAGE" Midnight-1.2.0-SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+
+  windows:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download and verify the draft asset
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $name = "Midnight-1.2.0-Windows-x64.zip"
+          $draft = gh api "repos/$env:GITHUB_REPOSITORY/releases/501897513" | ConvertFrom-Json
+          if (!$draft.draft -or $draft.tag_name -ne 'midnight-v1.2.0') { throw 'Draft not found' }
+          $asset = $draft.assets | Where-Object { $_.name -eq $name }
+          if (!$asset.id) { throw 'No Windows package' }
+          New-Item -ItemType Directory -Path ./dist -Force | Out-Null
+          curl.exe --fail --silent --show-error --location --retry 3 -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset.id)" -o "./dist/$name"
+          if ($LASTEXITCODE -ne 0) { throw "Draft download failed" }
+          if ((Get-FileHash "./dist/$name" -Algorithm SHA256).Hash -ne '37a8e694d03c4665ef89e1d49a13246f6e6ed99e6995efc6bfd81b05f7fb2ee3') { throw 'Unexpected package' }
+      - name: Launch Midnight and verify GPU selection arguments
+        shell: pwsh
+        run: ./tests/windows-gpu.ps1 ./dist/Midnight-1.2.0-Windows-x64.zip

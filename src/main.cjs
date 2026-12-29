@@ -32,7 +32,11 @@ const lib = new Library(dir),
   data = lib.data,
   cfg = data.settings;
 const startingGPU = cfg.gpu;
-if (!startingGPU) app.disableHardwareAcceleration();
+const graphics = require('./graphics.cjs');
+const startingChoice = graphics.configure(app, cfg);
+const gpuMonitor = graphics.monitor(app, startingChoice, startingGPU, () => {
+  if (!closing) refresh();
+});
 filters.loadLists(dir);
 const pages = {
   library: 'Game library',
@@ -155,6 +159,8 @@ function snapshot() {
       blocked: t.blocked,
       protected: adEnabled(t.url),
       frozen: t.frozen,
+      renderer: t.renderer,
+      lastRenderer: t.renderer?.kind === 'menu' ? t.lastRenderer : undefined,
     });
   }
   return {
@@ -165,7 +171,7 @@ function snapshot() {
     immersive,
     max: win.isMaximized(),
     startingGPU,
-    gpuStatus: app.getGPUFeatureStatus().webgl2,
+    graphics: gpuMonitor.report,
     filter: filters.listStatus(),
     engine: process.versions.chrome,
     version: app.getVersion(),
@@ -374,6 +380,7 @@ function internal(page, create = false, gid = null) {
   t.placeholder = create;
   t.title = pages[page];
   selectedGame = gid;
+  if (page === 'performance') gpuMonitor.updatePids();
   select(t);
 }
 function setFull(on) {
@@ -449,6 +456,7 @@ function registerGuest(t) {
       t.error = null;
       t.blocked = 0;
       t.fps = 0;
+      clearReading(t);
       place();
       refresh();
     }
@@ -486,6 +494,7 @@ function registerGuest(t) {
     }
   });
   wc.on('render-process-gone', () => {
+    clearReading(t);
     t.ready = false;
     t.error = 'The page stopped responding. Reload to try again.';
     place();
@@ -725,7 +734,10 @@ function changeSettings(key, value) {
   if (key === 'awake') syncPower();
   if (key === 'background' || key === 'mute' || key === 'focus') for (const t of tabs.values()) syncTab(t);
   if (key === 'ads') status('Reload open websites to apply the new page filters.');
-  if (key === 'gpu' && startingGPU !== value) status('Restart Midnight to change graphics acceleration.');
+  if ((key === 'gpu' && startingGPU !== value) || (key === 'gpuChoice' && startingChoice !== value))
+    status('Close and reopen Midnight to apply your graphics preference.');
+  if (key === 'ghostGraphics' && [...tabs.values()].some((t) => t.gameId === 'ghost'))
+    status('Reopen Ghost Commander from the library to apply this preset.');
   refresh();
 }
 function addGame(opts) {
@@ -829,6 +841,9 @@ async function doAction(name, a = {}) {
         syncTab(t);
         refresh();
       }
+      break;
+    case 'graphics-check':
+      if (t?.page === 'performance') await gpuMonitor.check(win.webContents);
       break;
     case 'discover':
       await startDiscovery(true);
@@ -998,6 +1013,44 @@ function tick() {
       }
   }
 }
+function clearReading(t) {
+  t.gpuEpoch = (t.gpuEpoch || 0) + 1;
+  t.renderer = undefined;
+  t.lastRenderer = undefined;
+  t.probing = false;
+}
+function sampleGame() {
+  const t = current();
+  if (
+    closing ||
+    !alive(t) ||
+    !t.ready ||
+    t.frozen ||
+    t.error ||
+    t.probing ||
+    !graphics.gameTargets.includes(t.gameId) ||
+    win.isMinimized()
+  )
+    return;
+  const epoch = t.gpuEpoch;
+  t.probing = true;
+  graphics
+    .probe(t.wc, t.gameId)
+    .then((reading) => {
+      if (!alive(t) || t.gpuEpoch !== epoch || !reading || closing || !tabs.has(t.id)) return;
+      const changed =
+        t.renderer?.kind !== reading.kind ||
+        t.renderer?.raw !== reading.raw ||
+        t.renderer?.vendor !== reading.vendor;
+      t.renderer = { ...reading, at: Date.now() };
+      if (['cpu', 'gl', 'software', 'lost'].includes(reading.kind)) t.lastRenderer = t.renderer;
+      if (changed) refresh();
+    })
+    .catch(() => {})
+    .finally(() => {
+      if (epoch === t.gpuEpoch) t.probing = false;
+    });
+}
 function measure() {
   const t = current();
   if (!t || win.isDestroyed() || (!cfg.metrics && t.page !== 'performance')) return;
@@ -1049,7 +1102,19 @@ app.whenReady().then(() => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.on('before-input-event', keys);
-  win.webContents.once('did-finish-load', () => startDiscovery());
+  win.webContents.once('did-finish-load', () => {
+    startDiscovery();
+    gpuMonitor.check(win.webContents).catch(() => {});
+  });
+  // A restarted GPU may be a different adapter or a software fallback.
+  app.on('child-process-gone', (_event, details) => {
+    if (details.type !== 'GPU' || closing || win.isDestroyed()) return;
+    for (const t of tabs.values()) clearReading(t);
+    gpuMonitor.invalidate();
+    setTimeout(() => {
+      if (!closing && !win.isDestroyed()) gpuMonitor.check(win.webContents).catch(() => {});
+    }, 1800);
+  });
   win.on('resize', place);
   win.on('minimize', syncPower);
   win.on('restore', syncPower);
@@ -1084,6 +1149,7 @@ app.whenReady().then(() => {
   win.loadFile(path.join(root, 'ui', 'index.html'));
   setInterval(tick, 15000);
   setInterval(measure, 1500);
+  setInterval(sampleGame, 1800);
   if (cfg.autoLists && Date.now() - filters.listStatus().updatedAt > 7 * 86400000)
     filters
       .updateLists(dir)
