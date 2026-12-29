@@ -47,3 +47,9 @@ Each cell gives average FPS and P95 frame time in ms. Chromium 156 used the High
 The day, night and Crossfire replays matched all 12 samples of actors, rounds, status and statistics per route. Cinder Lane passed walking, sustained fire and tactical map resume. Motor Pool passed an Engineer launch and truck kill on both renderers. Inspect `reports/inferno` after the browser runs. Chromium also exercised the two-player operation picker, deployment, handoff and replacement guest with a local transport. The audio and vibration checks use real Web Audio and a simulated controller. Physical rumble strength still needs a hardware check.
 
 For an interleaved comparison, keep a copy of the original QA build and run `node tests/inferno-paired.mjs /absolute/path/to/baseline.html`. It alternates 12-tick blocks, checks both battles for matching game state and prints timing for each build. Keep the hardware, viewport and browser fixed across builds.
+
+The second night trial ran at 13.6 FPS (116.5 ms P95) on main and 16.3 FPS (103.6 ms) with combat effects. Interleaved Crossfire measured 18.6 FPS (99.3 ms) on main and 22.6 FPS (71.0 ms) with effects. The ordering reversed between runs. These samples show substantial host variability and do not establish a speedup. Keep adaptive resolution on for play and recheck dense night scenes on target hardware.
+
+### Next work
+
+Part 1 still needs the battlefield sound layers and interactive environmental effects. Later combined-arms simulation should supply real event positions, dimensions and velocities. Studio should preview the same runtime catalog without creating live ordnance or sending network events. No Effects Library UI or new scenario has been added.
