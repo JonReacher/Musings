@@ -1,21 +1,24 @@
 import * as T from 'three'
 import {optics,rayVertex,lensFragment} from './optics.js'
 import {nightFragment,nightUniforms,glarePoints} from './night-gl.js'
+import {fireFragment,fireUniforms,fireSprites} from './fire-gl.js'
 import {skyRadius} from './atmosphere.js'
 import {NORMAL,NIGHT,THERMAL,sensorSeed} from './vision.js'
 
 // Match the software sensor in the existing full-screen pass. The HUD is
 // drawn separately, after the final opaque image reaches the canvas.
-const sensor=`
-  uniform int vision;
-  uniform uint seed;
-  uniform float gain;
+const aperture=`
   float aperture(){
     vec2 corner=min(st,1.-st)/pixel*max(pixel.x,pixel.y);
     float r=length(max(vec2(.25)-corner,vec2(0.)));
     vec2 v=st*2.-1.;
     return (1.-dot(vec2(.075,.055),v*v))*(1.-.28*smoothstep(.15,.29,r))*(1.-.98*smoothstep(.263,.283,r));
-  }
+  }`
+const sensor=`
+  uniform int vision;
+  uniform uint seed;
+  uniform float gain;
+  ${aperture}
   float grain(){
     uint i=uint(gl_FragCoord.y)*uint(1./pixel.x+.5)+uint(gl_FragCoord.x);
     uint a=(i^seed)*0x9e3779b9u;
@@ -97,10 +100,10 @@ const edgeResolve=`
           base=mix(base,filtered,clamp((span-threshold)/threshold,0.,1.));
         }`
 
-export function createResolve(enhanced=false,night=null,air=null){
+export function createResolve(enhanced=false,night=null,air=null,fire=null){
   // Only Enhanced samples between pixels when tracing an edge.
   const filter=enhanced?T.LinearFilter:T.NearestFilter
-  const lens=enhanced||night||air?.density?optics():null
+  const lens=enhanced||night||air?.density||fire?optics():null
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false,
     depthTexture:lens?.uniforms.sceneZ.value??null,minFilter:filter,magFilter:filter})
   const step=new T.Vector2()
@@ -110,6 +113,7 @@ export function createResolve(enhanced=false,night=null,air=null){
   const material=new T.ShaderMaterial({
     depthTest:false,depthWrite:false,defines:night?{AFTER_DARK:1}:{},
     uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,...(night?nightUniforms(night):{}),
+      ...(fire?.field?fireUniforms(fire):{}),
       airDensity:{value:air?.density??0},airGain:{value:air?.gain??1},
       airColor:{value:air?new T.Vector3(...air.color).multiplyScalar(1/255):null},
       vision:{value:NORMAL},seed:{value:0},gain:{value:1}},
@@ -130,7 +134,9 @@ export function createResolve(enhanced=false,night=null,air=null){
       vec3 sampleAt(vec2 d){return rgbaAt(d).rgb;}
       ${sensor}
       ${lens?lensFragment:''}
+      ${night||fire?.field?'uniform mat4 cameraWorld;':''}
       ${night?nightFragment:''}
+      ${fire?.field?fireFragment:''}
       void main(){
         vec4 raw=texelFetch(frame,ivec2(gl_FragCoord.xy),0);
         vec4 left=rgbaAt(vec2(-1.,0.)),right=rgbaAt(vec2(1.,0.)),
@@ -156,6 +162,7 @@ export function createResolve(enhanced=false,night=null,air=null){
         weight*=clamp((span-threshold)/threshold,0.,1.);
         base=mix(base,(a+b+c+d)*.25,weight);`}
         ${night?'base=moonlight(raw,base);':`if(vision!=${NIGHT})${enhanced?'base=develop(base,surface);':'base=base*1.04-vec3(.014,.013,.012);'}`}
+        ${fire?.field?'base=fireLight(base);':''}
         float transmission=1.;
         ${air?.density?`
         // Reconstruct camera metres from the same split depth as moonlight.
@@ -179,6 +186,7 @@ export function createResolve(enhanced=false,night=null,air=null){
   const tri=new T.Mesh(geometry,material),camera=new T.Camera()
   tri.frustumCulled=false
   const halos=night?glarePoints(night,material.uniforms):null
+  const flames=fire?fireSprites(fire,material.uniforms,aperture):null
   let sceneCamera
   return {
     target,enhanced,
@@ -190,7 +198,7 @@ export function createResolve(enhanced=false,night=null,air=null){
       lens?.prepare(h,cam,hand,env)
       renderer.setRenderTarget(target)
     },
-    draw(renderer,vision=NORMAL,clock=0,gain=1){
+    draw(renderer,vision=NORMAL,clock=0,gain=1,wind=null){
       // Passes without a lens only need colour. Drop transient depth
       // before switching framebuffers on a tile renderer.
       if(!lens){
@@ -200,10 +208,12 @@ export function createResolve(enhanced=false,night=null,air=null){
       material.uniforms.vision.value=vision
       material.uniforms.seed.value=sensorSeed(clock)>>>0
       material.uniforms.gain.value=gain
+      fire?.prepare(sceneCamera,target.width,target.height,clock,air,vision,wind)
       renderer.setRenderTarget(null)
       renderer.render(tri,camera)
       halos?.draw(renderer,sceneCamera,vision)
+      flames?.draw(renderer,sceneCamera)
     },
-    dispose(){halos?.dispose();target.dispose();geometry.dispose();material.dispose()}
+    dispose(){flames?.dispose();halos?.dispose();target.dispose();geometry.dispose();material.dispose()}
   }
 }

@@ -1,4 +1,4 @@
-// Only version 3 gives these fields meaning. Earlier files may already
+// Only version 3 and above gives these fields meaning. Earlier files may already
 // contain an author's unrelated "environment" object.
 export const environmentDefaults=Object.freeze({
   time:'day',fixtures:true,visibility:0,sky:'alpine',backdrop:'pines',exposure:100
@@ -23,6 +23,6 @@ export function cleanEnvironment(raw){
 // Switching away from an authored night must not darken a legacy mission.
 export function deploymentNight(map,previousMap,currentNight){
   if(map===previousMap&&typeof currentNight==='boolean')return currentNight
-  if(map?.version===3)return map.environment.time==='night'
-  return previousMap?.version!==3&&currentNight===true
+  if(map?.version>=3)return map.environment.time==='night'
+  return !(previousMap?.version>=3)&&currentNight===true
 }

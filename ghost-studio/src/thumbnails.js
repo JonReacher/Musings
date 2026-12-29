@@ -47,7 +47,7 @@ class DetailedSample extends Sample{
 // silhouettes so an editor ray can still identify a roof or a steeple.
 // Use generous handles on foliage, thin fence rails and distant posts.
 const shapes=new Map()
-const handles=new Set(['fir','bush','rock','palm','cactus','sign','mast','fence'])
+const handles=new Set(['fir','bush','rock','palm','cactus','sign','mast','fence','oak','poplar','lampPost','wire','blaze','crater','redoubt','reeds','hedge','banana'])
 const material=new MeshBasicMaterial({side:DoubleSide})
 function pickGeometry(batch){
   const g=new BufferGeometry()
@@ -59,6 +59,7 @@ function pickGeometry(batch){
 const key=(k,high)=>high?'high-'+k:k
 function model(k,rotation,high){
   const batch=high?new DetailedSample():new Sample(),map={version:1,items:[item(k,0,0,rotation)],terrain:{height:()=>0}}
+  batch.catalog=true
   planInteriors(map)
   populate(map,rng(443),()=>batch)
   const id=key(k,high)
@@ -94,7 +95,7 @@ function sample(k,rotation,high){
   canvas.width=w;canvas.height=h
   const ctx=canvas.getContext('2d')
   if(k==='bush'){
-    ctx.drawImage(scrubMap(high).image,21,0,w-42,h)
+    ctx.drawImage(scrubMap('classic',high).image,21,0,w-42,h)
     return canvas
   }
   if(k==='fir'){

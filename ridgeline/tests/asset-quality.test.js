@@ -13,6 +13,11 @@ import {coatingMap} from '../src/weapons/coating.js'
 import {ARMORY,configure} from '../src/arsenal.js'
 import {TOOLS} from '../src/kits.js'
 import {NightLights} from '../src/night.js'
+import {theaterDefaults} from '../src/theater.js'
+import {packCards} from '../src/undergrowth.js'
+import {crownCards} from '../src/high/canopy.js'
+import {fireAtlas,ROOFS} from '../src/fire-art.js'
+import {pavingTile} from '../src/paving.js'
 
 test('asset quality defaults to High independently of display presets and malformed options',()=>{
   assert.equal(assetQuality('basic'),'basic')
@@ -24,7 +29,7 @@ test('large motifs and small labels partition the same 1024px atlas without gaps
   const used=new Set()
   for(const id of Object.values(art)){
     const [x,y,size]=region(id)
-    assert.equal(size,x>=512&&y>=768?128:256)
+    assert.equal(size,y>=768||x>=512&&y>=512?128:256)
     assert(!(x%size||y%size))
     assert(x>=0&&x+size<=1024&&y>=0&&y+size<=1024)
     for(let j=y;j<y+size;j+=128)for(let i=x;i<x+size;i+=128){
@@ -75,7 +80,7 @@ function validate(b,k){
 }
 test('every High asset adds detail on slopes without changing plans, occluders, lights, foliage placement or subsequent rolls',()=>{
   const scenery=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3])
-  assert.equal(scenery.length,27)
+  assert.equal(scenery.length,64)
   let painted=0
   for(const k of scenery)for(const r of [0,1,2,3]){
     const map={version:1,items:[item(k,-7,9,r,[.5,1,1.35,2][r])],
@@ -86,7 +91,11 @@ test('every High asset adds detail on slopes without changing plans, occluders, 
     assert.deepEqual(high.scene,basic.scene,k)
     assert.equal(basic.b.panels,0)
     assert(!basic.b.far)
-    assert(high.b.indices.length>basic.b.indices.length,k)
+    if(['oak','poplar','hedge'].includes(k)){
+      // Painted cores and leafy cutouts replace dense opaque meshes.
+      assert(high.b.panels>0,k)
+      assert(high.b.indices.length<basic.b.indices.length,k)
+    }else assert(high.b.indices.length>basic.b.indices.length,k)
     // Includes all the furniture inside the largest village building.
     assert(high.b.indices.length<3*16000,k)
     validate(high.b,k)
@@ -97,6 +106,61 @@ test('every High asset adds detail on slopes without changing plans, occluders, 
     if(high.b.panels)painted++
   }
   assert(painted>=60)
+})
+
+test('local quality is independent of pack decoration and weather on all 64 placements',()=>{
+  const items=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3]).map((k,i)=>
+    item(k,(i%8-4)*19,((i>>3)-4)*21,i%4,.94))
+  for(const [detail,region] of [['basic','coast'],['high','snow']]){
+    const map={version:4,seed:786,items:items.map(o=>({...o})),
+      theater:{...theaterDefaults,detail,region},terrain:{height:(x,z)=>.024*x-.031*z}}
+    planInteriors(map)
+    const before=JSON.stringify(map),basic=draw(map,false),high=draw(map,true)
+    assert.equal(JSON.stringify(map),before)
+    assert.deepEqual(high.scene,basic.scene)
+    assert.equal(basic.b.panels,0)
+    assert(high.b.panels>100)
+    validate(high.b,region)
+    assert(high.b.indices.length<basic.b.indices.length*2)
+  }
+})
+
+test('broadleaf cutouts fit the existing card sorter, even for one rotated hedge',()=>{
+  for(const k of ['hedge','oak','poplar'])for(let rotation=0;rotation<4;rotation++){
+    const tree=item(k,5,4,rotation,1.23),ground=(x,z)=>.03*x-.09*z
+    const counts=[]
+    for(const draw of [packCards,crownCards]){
+      let cards=0
+      draw(tree,ground,(x,y,z,w,h,yaw,light,u,v,base)=>{
+        assert([x,y,z,w,h,yaw,light,u,v,base].every(Number.isFinite))
+        assert(w>0&&h>0&&light>0&&u===1&&v<base)
+        if(k==='hedge')assert(Math.abs(y-ground(x,z))<.36)
+        cards++
+      })
+      assert(cards>0&&cards%4===0)
+      counts.push(cards)
+    }
+    assert(counts[1]<=counts[0]+8)
+  }
+})
+
+test('both road and fire textures retain their dimensions, damage masks and original seeds',()=>{
+  for(const road of ['paved','broken','cobbles']){
+    const basic=pavingTile(road),high=pavingTile(road,true)
+    assert.equal(basic.length,512*512*4)
+    assert.equal(high.length,basic.length)
+    assert(high.some((n,i)=>basic[i]!==n))
+    assert(high.every((n,i)=>i%4!==3||basic[i]===n))
+    assert.equal(pavingTile(road),basic)
+  }
+  const old=fireAtlas(),high=fireAtlas(true)
+  assert.equal(old.length,1024*1024*4)
+  assert.equal(high.length,old.length)
+  assert(high.some((n,i)=>n!==old[i]))
+  const start=(ROOFS>>3)*128*1024*4+(ROOFS&7)*128*4
+  assert.deepEqual(high.subarray(start),old.subarray(start))
+  assert.equal(fireAtlas(true),high)
+  assert.deepEqual(fireAtlas(false),old)
 })
 
 test('a blackout turns lit curtains into dark glazing and leaves painted signs unlit',()=>{

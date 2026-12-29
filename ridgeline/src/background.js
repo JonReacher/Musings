@@ -16,7 +16,7 @@ function backgroundThread(){
     if(data.module){
       kernel=new WebAssembly.Instance(data.module).exports
       kernel.init(1,1)
-      kernel.terrainSpan(data.span,data.arid,data.generated)
+      kernel.terrainSpan(data.span,data.arid,data.generated,data.fieldMode)
       new Uint8Array(kernel.memory.buffer,65536,data.textures.byteLength).set(data.textures)
       if(data.paint){
         new Uint32Array(kernel.memory.buffer,kernel.fieldAddress(),data.paint.length).set(data.paint)
@@ -79,7 +79,7 @@ export class Background {
       // The worker only shades scenery. Character maps stay on the main thread.
       const textures=new Uint8Array(r.fast.memory.buffer,65536,r.fast.fieldAddress()-65536).slice()
       const paint=r.paint?.slice()
-      this.worker.postMessage({module:r.module,textures,paint,span:r.span,arid:r.arid,generated:r.generated},
+      this.worker.postMessage({module:r.module,textures,paint,span:r.span,arid:r.arid,generated:r.generated,fieldMode:r.fieldMode},
         paint?[textures.buffer,paint.buffer]:[textures.buffer])
     }catch{this.close()}
   }

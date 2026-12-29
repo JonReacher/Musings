@@ -12,6 +12,7 @@ import radio from '../assets/radio.mp3'
 import transmissions from '../assets/radio-cues.json'
 import {SquadRadio} from './radio.js'
 import {bearing,clamp} from './world.js'
+import {FieldAudio,bedGain} from './ambience.js'
 
 // The headset rolls off above 4 kHz. Keep its long mono bank at the encoded
 // rate even on 48/96 kHz devices. Web Audio resamples each short transmission.
@@ -92,12 +93,32 @@ export class Sound {
       }).catch(()=>{})
     }
   }
+  scene(sim,intel){
+    const current=sim?.map.version>=4?sim:null
+    if(current!==this.field||current?.night!==this.fieldNight){
+      this.fieldAudio?.stop()
+      this.fieldAudio=null
+      this.field=current
+      this.fieldNight=current?.night
+      this.shelter=null
+    }
+    const arid=current?['desert','tropical','coast'].includes(current.map.theater.region):!!intel
+    this.ambience(arid,sim&&(arid||current)?this.shelter??0:0)
+  }
   // Crossfade on mission changes. Keep the outdoor recording separate from
   // weapon channels, and let a canvas roof admit more sound than masonry.
   ambience(arid=false,shelter=0){
     this.arid=arid
     const ctx=this.ctx,buffer=this.buffers[arid?'siesta':'forest']
-    if(!ctx||!buffer)return
+    if(!ctx)return
+    const theater=this.field?.map.theater
+    if(theater?.ambience&&!this.fieldAudio&&this.audible)
+      this.fieldAudio=new FieldAudio(ctx,this.bus,this.field.map,this.field.night)
+    if(!buffer){
+      this.air?.input.gain.setTargetAtTime(0,ctx.currentTime,.085)
+      this.shelter=null
+      return
+    }
     const now=ctx.currentTime
     if(this.loop?.buffer!==buffer){
       if(this.loop){
@@ -114,7 +135,8 @@ export class Sound {
     }
     if(this.shelter===shelter)return
     this.shelter=shelter
-    this.air.input.gain.setTargetAtTime(arid?[.52,.34,.19][shelter]:.39,now,.12)
+    const gain=theater?bedGain(theater,this.field.night,shelter):arid?[.52,.34,.19][shelter]:.39
+    this.air.input.gain.setTargetAtTime(gain,now,.12)
     this.air.frequency.setTargetAtTime([19000,6700,2400][shelter],now,.11)
   }
   set(){
@@ -279,9 +301,11 @@ export class Sound {
   }
   frame(p,dt){
     if(!this.audible)return
-    if(this.arid){
+    if(this.arid||this.field){
       const room=this.app.sim.world.roomAt(p.x,p.z)
-      this.ambience(true,!room?0:room.k==='tent'?1:2)
+      const shelter=!room?0:room.k==='tent'?1:2
+      this.ambience(this.arid,shelter)
+      this.fieldAudio?.frame(p,shelter)
     }
     // Delayed reports and long decays stay fixed in the world as you turn.
     for(const v of this.voices)if(v.at&&v.pan){

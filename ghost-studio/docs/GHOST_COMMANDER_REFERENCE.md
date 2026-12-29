@@ -24,7 +24,23 @@ Source paths refer to [`ridgeline/src/`](../../ridgeline/src/). The standalone b
 | Optional gameplay fields | `teamRescue: true` requires a helper for the two-second release. `initialRoe: "return"` starts squads on return fire. |
 | Optional terrain | `terrainPaint` encodes the existing brush mask described below. |
 
-Use `editableMap()` for editing, `exportMission()` for portable files, `editorJSON()` for full backups and the `editorFields` replacer for storage. A WeakMap preserves extra fields on the map, landform, version 3 environment, items, patrol destinations and trail points. Mutate the matching draft object to keep its metadata. Plain JSON serialization of a cleaned map omits these extras. Author fields such as `terrain`, `intel` and `plan` cannot supply executable terrain, objectives or collision. Unknown item kinds and versions fail validation.
+Use `editableMap()` for editing, `exportMission()` for portable files, `editorJSON()` for full backups and the `editorFields` replacer for storage. A WeakMap preserves extra fields on the map, landform, environment, theater, items, patrol destinations and trail points. Mutate the matching draft object to keep its metadata. Plain JSON serialization of a cleaned map omits these extras. Author fields such as `terrain`, `intel` and `plan` cannot supply executable terrain, objectives or collision. Unknown item kinds and versions fail validation.
+
+### Version 4 regional missions
+
+[Example file](../examples/belfry-crossing.json) · [Shared definitions](../../ridgeline/src/theater.js)
+
+Version 4 inherits version 3, including the required environment and optional terrain, and requires a `theater` record. Earlier versions ignore author metadata of this name during play. `editor-state.js: configureTheater` checks for collisions before upgrading the working copy. Adding a new prop without selecting a pack chooses the original valley, High detail, dirt trails, night fires, no distant fires and ambient sound enabled.
+
+| Serialized key | Options |
+| --- | --- |
+| `region` | `classic`, `europe`, `country`, `forest`, `alpine`, `snow`, `desert`, `industry`, `tropical`, `coast` |
+| `detail` | `basic` or `high`, independent of display resolution and the player's graphics settings |
+| `roads` | `trail`, `cobbles`, `broken`, `paved`. Paved and stone surfaces use a 5.6 m carriageway and 1.2 m each side. |
+| `fire` | `off`, `night` or `always`, evaluated against the actual deployment time |
+| `skyline`, `ambience` | Booleans for distant burning buildings and environmental sound |
+
+`fire.js`, `fire-art.js`, `fire-raster.js`, `fire-gl.js` and `pixels.ts` share site data and the procedurally painted atlas. Fire is cosmetic, with flickering local light and sound. Electrical fixtures use the existing `night.js` path. The original recordings crossfade with region-dependent gains and shelter filters. Wind, sea and fire noise enter the same master bus.
 
 ### Version 3 mission and environment
 
@@ -67,14 +83,19 @@ Version 1 missions remain in their original format when using assets, Populate, 
 
 ## Scenery and environment
 
-`world.js: fieldTypes` defines labels and dimensions. `size()` scales and swaps width and depth on odd turns. These are the 27 placeable environmental kinds.
+`world.js: fieldTypes` defines labels and dimensions. `size()` scales and swaps width and depth on odd turns. The library has 64 placeable environmental kinds. The first two rows also work on versions 1–3.
 
 | Source | Kinds |
 | --- | --- |
 | `scenery.js: populate()` | `cabin`, `barn`, `chapel`, `shed`, `wall`, `fence`, `crate`, `truck`, `armor`, `fir`, `rock`, `bush` |
 | `village.js: villageProp()` | `casa`, `posada`, `bodega`, `iglesia`, `tent`, `kiosk`, `fountain`, `mast`, `kiln`, `barrier`, `desk`, `cactus`, `palm`, `adobe`, `sign` |
+| `europe.js: europeBuilding()` | `terrace`, `shop`, `church`, `factory`, `warehouse` each use the suffixes `Hit` and `Ruin` for damage. All fifteen are walk-in ground floors. |
+| `street-props.js: streetProp()` | `sandbags`, `rubble`, `wreck`, `hedgehog`, `wire`, `lampPost`, `crater`, `redoubt`, `blaze` |
+| `regional-props.js: regionalProp()` | `poplar`, `oak`, `logPile`, `hay`, `hedge`, `scree`, `gabion`, `tank`, `cargo`, `banana`, `reeds`, `boat`, `bollard` |
 
-`rooms.js: planInteriors()` derives doors, furniture and collision for the first five village kinds. `interiors.js` renders the fittings. Alpine buildings are solid. Signs default to ALTO. Intel cases are decorative in rescues. Grass, poles, cables, lamps and furnishings belong to scenery or parent objects.
+`finish.js` supplies High finishes for original placements on v4. Basic retains the original kit. New props use the original metre scale, quarter turns and 0.5–2 scaling. Trunks and cover are solid. Reeds, banana groves and hedges use their rotated footprint for crouch concealment. Earthworks change actual walkable ground. A fire site does not stop movement or fire. Boats and civilian wrecks are static cover. The original truck and carrier keep their damage rules.
+
+`rooms.js: planInteriors()` derives doors, furniture and collision for the first five village kinds and all European building variants. `interiors.js` renders the fittings. Alpine buildings are solid. Signs default to ALTO. Intel cases are decorative in rescues. Grass, automatic road poles, cables, automatic lights and furnishings belong to scenery or parent objects.
 
 - [`ridgeline/build.mjs`](../../ridgeline/build.mjs) embeds code, media and notices. [Asset credits](../../ridgeline/assets/CREDITS.txt) identify the sources. `landscape.js: preload()` loads `alps.webp`, `fir.webp`, `grass.webp` and arid variants. `surfaces.js: materials()` unpacks `surfaces.webp` and `relief.webp` into texture arrays. `groundMask()` bakes trail coverage, shading and contact occlusion at 1024².
 - `landscape.js: environment()` groups the Basic meshes into 27 m tiles. High uses 13.5 m street groups and 27 m groups for objects with simpler distant meshes. Room meshes and fine trim are culled separately. `src/high/` supplies the visual detail through the same placement functions. See [Shared asset quality](ARCHITECTURE.md#shared-asset-quality).
@@ -86,9 +107,9 @@ Version 1 missions remain in their original format when using assets, Populate, 
 
 ### Environmental population in Studio
 
-- [`population.js`](../src/population.js) uses a separate `rng` for five presets. It appends ordinary `fir`, `bush`, `rock`, `palm` and `cactus` records. A low thicket is a `bush` at scale 0.50–0.67, with a manual shortcut for 0.55. It still supplies concealment. Ambient grass remains part of `foliage()`. Append order preserves earlier seeded variants. As with hand edits, removing an earlier prop can change the visual variation of later props.
+- [`population.js`](../src/population.js) uses a separate `rng` for five original mixes, nine regional mixes and a walk-in block. It appends ordinary scenery records. A low thicket is a `bush` at scale 0.50–0.67, with a manual shortcut for 0.55. It still supplies concealment. Ambient grass remains part of `foliage()`. Append order preserves earlier seeded variants. As with hand edits, removing an earlier prop can change the visual variation of later props.
 - `sitePlan` in [`sites.js`](../src/sites.js) derives the actual door variants in file order. Clearance includes crowns, tilted cargo and vehicle extents, a 3 m foundation margin and a 5 m outward lane with 0.4 m on either side of a doorway. A proposed walkable building in a brush reserves 5 m on every side. Hand placement guides show approaches steeper than 25°. `slopeDegrees` tests the two triangles of each intersected cell independently.
-- `plantingSites` checks minimum centre distance and a 0.4 m gap between reserved rectangles. Half-widths around starts, prisoner, extraction and enemies are 7, 3, 5.5 and 2 m respectively. Patrol and trail segments keep a further 2 and 2.2 m from the candidate radius. The final map must pass `mapStatus` to apply a scatter. Paint preserves valid routes. A type-specific erase uses `edgeDist` against centres along the stroke, independent of rotation or scale.
+- `plantingSites` checks minimum centre distance and a 0.4 m gap between reserved rectangles. Half-widths around starts, prisoner, extraction and enemies are 7, 3, 5.5 and 2 m respectively. Patrols keep a further 2 m from the candidate radius. Dirt paths keep 2.2 m and surfaced roads keep 4.2 m. The final map must pass `mapStatus` to apply a scatter. Paint preserves valid routes. A type-specific erase uses `edgeDist` against centres along the stroke, independent of rotation or scale.
 - The editor stores `studioScatter: {v:1, batch, biome, placed:[k,x,z,r,s]}` only on new scatter items, via `editorFields`. The first unused positive batch number distinguishes passes. `populationBatch` requires a recognized biome, exact tag shape and original transform with no other author fields. A moved, turned, resized or annotated member stays during batch cleanup. Restoring the exact original record makes it eligible again. The editor shows a count before removal. The tag carries no privileges and is absent from gameplay and co-op JSON. The seed and panel settings are unnecessary to reproduce the saved placement.
 
 ## Mission boundaries
@@ -97,9 +118,16 @@ Version 1 missions remain in their original format when using assets, Populate, 
 
 `siesta.js: siestaMap()` builds a trusted 672 m square `Scenario` with graded foundations in `prepareTerrain()` and three objectives in `intel.js`. Only trusted code can provide a Scenario. No JSON format grants those privileges. `practice.js` builds editable Four Pines and Motor Pool missions from the original. The shooting range depends on trusted Armory code.
 
-`network.js` sends `landform: 2`, `population: 1` and `environment: 1` in the guest handshake. Hosts require the matching terrain revision for generated maps, environment support for version 3 and scenery capability above `LEGACY_ITEMS` (640 total items, including markers). This avoids sending an older reader a map it would reject. `Online.receiveMap()` rebuilds Siesta by versioned key and validates ordinary maps.
+`network.js` sends `landform: 2`, `population: 1`, `environment: 1` and `theater: 1` in the guest handshake. Hosts require the matching terrain revision for generated maps, environment support from version 3, theater support from version 4 and scenery capability above `LEGACY_ITEMS` (640 total items, including markers). This avoids sending an older reader a map it would reject. `Online.receiveMap()` rebuilds Siesta by versioned key and validates ordinary maps.
 
-Version 1 and Siesta retain 12 chunks of 5,500 UTF-16 code units each. Versions 2 and 3 permit 30 chunks (165,000 units). The receiver requires a matching manifest and mission version. `ghost-studio/src/files.js: sharingNotice` checks compact gameplay JSON, excluding all extra author fields. This co-op allowance is independent of the personal asset warning, local file confirmation and browser storage quota.
+Version 1 and Siesta retain 12 chunks of 5,500 UTF-16 code units each. Versions 2–4 permit 30 chunks (165,000 units). The receiver requires a matching manifest and mission version. `ghost-studio/src/files.js: sharingNotice` checks compact gameplay JSON, excluding all extra author fields. This co-op allowance is independent of the personal asset warning, local file confirmation and browser storage quota.
+
+## Environmental art review
+
+The upstream baseline included night support in `3c1915d`, the alpine and Siesta kits and the shared `Village` material atlas. No separate expanded environment library or image references were present in the available material. The original geometry supplied Basic proportions. High uses existing close-up details and the built-in materials.
+
+- [Khronos glTF Lantern](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern) has a verified CC0 dedication and is useful as a portable prop reference. A glTF mesh would still need conversion to the shared surface, impact, lighting and software-rendering paths. The existing lantern fittings already support these paths.
+- [Sponza](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Sponza) demonstrates a textured masonry interior and lighting. It is a fixed architectural scene under the CryEngine Limited License Agreement. It lacks Commander's editable building plans. No files were imported from either resource. Use the existing batched parts and authored room plans.
 
 ## Optional resources for later milestones
 

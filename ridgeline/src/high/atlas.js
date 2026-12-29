@@ -4,6 +4,7 @@
 import {makeTexture} from '../mesh.js'
 import {rng,TAU} from '../world.js'
 import {art,region} from './paint.js'
+import {regionalArt} from './regional-art.js'
 
 let sheet
 export function paintedAtlas(){
@@ -334,6 +335,7 @@ function draw(c,width,height){
     line(4,'#45503e89',x-7,y+5,x+7,y-5)
     line(2,'#aaa87bb2',x-7,y+7,x+7,y-3)
   }
+  regionalArt(c,{cell,rect,vertical,frame,radial,ring,disc,line,text,stud})
   c.restore()
   for(let j=0;j<2;j++){
     const x=j*256

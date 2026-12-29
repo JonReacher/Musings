@@ -5,6 +5,8 @@ import {foundationTerrain,isFoundation} from './foundations.js'
 import {meshGround,placement} from './grounding.js'
 import {crossingHeight} from './wall-ground.js'
 import {cleanLandform,cleanPaint,generatedTerrain,hasLandform,paintOffsets} from './landform.js'
+import {cleanTheater,coverPlant,isTheaterProp,passable,theaterTypes} from './theater.js'
+import {earthworks,reshapesGround} from './earthworks.js'
 import {cleanEnvironment} from './environment.js'
 
 // Ground coordinates are metres. North is -Z, headings increase clockwise.
@@ -86,11 +88,12 @@ export const fieldTypes={...types,
   fountain:['Fountain',4,4,2.2],tent:['Canvas tent',5,4,2.85],
   mast:['Radio tower',3.6,3.6,21],kiln:['Chimney',2.8,2.8,13],
   barrier:['Roadblock',4,.73,1.1],desk:['Intel case',2,1.1,1.3],
-  cactus:['Cardón',.53,.53,5],palm:['Palm',.58,.58,9],adobe:['Adobe wall',7,.63,2.55],sign:['Signpost',.22,.22,2.95]
+  cactus:['Cardón',.53,.53,5],palm:['Palm',.58,.58,9],adobe:['Adobe wall',7,.63,2.55],sign:['Signpost',.22,.22,2.95],
+  ...theaterTypes
 }
 // Only trusted, authored scenarios can supply their own terrain code and objectives.
 // Untrusted maps always take the bounded mission validation path.
-export const isMission=map=>map?.version===1||map?.version===2||map?.version===3
+export const isMission=map=>map?.version===1||map?.version===2||map?.version===3||map?.version===4
 export const mapBound=m=>hasLandform(m)?m.landform.size/2:BOUND
 export class Scenario {
   constructor(name,seed,terrain){
@@ -128,7 +131,7 @@ function paintedTerrain(paint){
 }
 export const singles=['alpha','bravo','prisoner','extract']
 export const actors=['guard','patrol']
-export const isSolid=k=>!!fieldTypes[k]?.[3]&&k!=='bush'
+export const isSolid=k=>!!fieldTypes[k]?.[3]&&k!=='bush'&&!passable(k)
 export const item=(k,x,z,r=0,s=1)=>({k,x,z,r,s})
 export function size(o) {
   const [,w,d,h]=fieldTypes[o.k], rot=o.r%2===1, s=o.s||1
@@ -239,7 +242,8 @@ export function cleanMap(raw){
   if(!isMission(raw)||!Array.isArray(raw.items)||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
   const m={version:raw.version,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
   if(hasLandform(raw))m.landform=cleanLandform(raw.landform)
-  if(m.version===3){
+  if(m.version===4)m.theater=cleanTheater(raw.theater)
+  if(m.version>=3){
     m.environment=cleanEnvironment(raw.environment)
     if(Object.hasOwn(raw,'collectIntel')){
       if(typeof raw.collectIntel!=='boolean')throw Error('Set collectIntel to true for three cases or false for rescue.')
@@ -263,6 +267,7 @@ export function cleanMap(raw){
   if(raw.teamRescue===true)m.teamRescue=true
   for(const o of raw.items) {
     if(!o||typeof o.k!=='string'||!Object.hasOwn(fieldTypes,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')
+    if(m.version<4&&isTheaterProp(o.k))throw Error('This object needs a version 4 mission. Choose a pack in Studio.')
     let v={k:o.k,...xy(o),r:o.r,s:round(o.s)}
     if(o.k==='patrol')v.to=xy(o.to)
     if(m.collectIntel&&v.k==='desk'&&m.intel.length<3)m.intel.push(caseSite(v,m.items.length,m.intel.length))
@@ -270,9 +275,11 @@ export function cleanMap(raw){
   }
   // Only validated terrain inputs and items travel in files and co-op packets.
   // Derive on demand so undo history doesn't retain old contour canvases.
-  if(m.landform||m.terrainPaint||m.items.some(o=>isFoundation(o.k))){
-    Object.defineProperty(m,'terrain',{get:()=>foundationTerrain(
-      m.landform?generatedTerrain(m.landform,m.terrainPaint):m.terrainPaint?paintedTerrain(m.terrainPaint):alpine,m.items)})
+  if(m.landform||m.terrainPaint||m.items.some(o=>isFoundation(o.k)||reshapesGround(o.k))){
+    Object.defineProperty(m,'terrain',{get:()=>{
+      const base=m.landform?generatedTerrain(m.landform,m.terrainPaint):m.terrainPaint?paintedTerrain(m.terrainPaint):alpine
+      return foundationTerrain(m.theater?earthworks(base,m.items):base,m.items)
+    }})
   }
   for(const k of singles)if(m.items.filter(o=>o.k===k).length!==1)throw Error('Place exactly one '+types[k][0].toLowerCase()+'.')
   if(m.items.filter(o=>actors.includes(o.k)).length>MAX_GUARDS)throw Error('Limit each map to 20 guards.')
@@ -373,13 +380,13 @@ export class World {
       }
     }
     this.trees=this.solids.filter(o=>o.k==='fir')
-    this.bushes=map.items.filter(o=>o.k==='bush')
+    this.bushes=map.items.filter(o=>coverPlant(o.k))
     this.cells=new Array(grid.width**2)
     for(const s of this.solids)addToCells(grid,this.cells,s,s.left-1,s.right+1,s.top-1,s.bottom+1)
     this.brushCells=new Array(grid.width**2)
     for(const b of this.bushes){
-      const r=1.55*b.s
-      addToCells(grid,this.brushCells,b,b.x-r,b.x+r,b.z-r,b.z+r)
+      const {w,d}=size(b),rx=b.k==='bush'?1.55*b.s:w/2,rz=b.k==='bush'?rx:d/2
+      addToCells(grid,this.brushCells,b,b.x-rx,b.x+rx,b.z-rz,b.z+rz)
     }
     this.seq=1
     this.nav=new Navigation(this)
@@ -401,7 +408,14 @@ export class World {
   }
   brush(a){
     const q=this.brushCells[this.grid.index(a.x,a.z)]
-    if(q)for(const b of q)if(dist2(a,b)<(1.55*b.s)**2)return true
+    if(q)for(const b of q){
+      if(b.k==='bush'){
+        if(dist2(a,b)<(1.55*b.s)**2)return true
+      }else{
+        const {w,d}=size(b)
+        if(Math.abs(a.x-b.x)<w/2&&Math.abs(a.z-b.z)<d/2)return true
+      }
+    }
     return false
   }
   // Grass only needs the nearest trail up to 4.6 m. Defer the index until

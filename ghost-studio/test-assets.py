@@ -32,7 +32,7 @@ def exercise(browser):
 
     def previews():
         selector = '.ed-library [data-group=Assets] :is(canvas,img)'
-        tab.wait_for_function("s=>document.querySelectorAll(s).length===27", arg=selector)
+        tab.wait_for_function("s=>document.querySelectorAll(s).length===64", arg=selector)
         # Last icon is replaced on a later animation frame than the first.
         tab.wait_for_function("()=>window.icons?.every(i=>!i.isConnected)??true")
         return tab.evaluate("""s=>{
@@ -111,4 +111,4 @@ if __name__ == '__main__':
                                     args=['--disable-dev-shm-usage'])
         exercise(browser)
         browser.close()
-    print('27 previews, 3D view, history, shared settings and temporary comparisons pass')
+    print('64 previews, 3D view, history, shared settings and temporary comparisons pass')

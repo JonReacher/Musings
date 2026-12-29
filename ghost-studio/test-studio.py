@@ -13,6 +13,7 @@ def exercise(browser):
     tab = browser.new_page(viewport={'width': 1366, 'height': 768})
     errors = []
     tab.set_default_timeout(10000)
+    tab.set_default_navigation_timeout(45000)  # Fulfil the full, self-contained HTML through Playwright.
     tab.on('pageerror', lambda error: errors.append(str(error)))
     tab.on('console', lambda msg: errors.append(msg.text[:400]) if msg.type == 'error' else None)
     tab.route(URL, lambda route: route.fulfill(path=ROOT/'index.html', content_type='text/html'))
@@ -38,7 +39,7 @@ def exercise(browser):
     icons = find('.ed-library [data-group=Assets] :is(canvas,img)')
     tab.wait_for_function("""() => {
         const icons=document.querySelectorAll('.ed-library [data-group=Assets] :is(canvas,img)')
-        return icons.length===27 && [...icons].every(el=>el.tagName!='IMG'||el.naturalWidth>0)
+        return icons.length===64 && [...icons].every(el=>el.tagName!='IMG'||el.naturalWidth>0)
     }""")
     assert icons.evaluate_all("""els=>els.every(el=>{
         if(el.tagName==='IMG')return el.naturalWidth>0
@@ -47,7 +48,7 @@ def exercise(browser):
         for(let i=3;i<data.length;i+=4)if(data[i])n++
         return n>100 && n<el.width*el.height
     })""")
-    for group, count in [('Markers',6), ('Paint',11), ('Assets',28), ('All',45)]:
+    for group, count in [('Markers',6), ('Paint',11), ('Assets',65), ('All',82)]:
         find(f'[data-filter={group}]').click()
         assert find('.ed-library button:visible').count()==count, group
     for w, h in [(1920, 1080), (1366, 768), (1280, 720), (1024, 600), (390, 844)]:

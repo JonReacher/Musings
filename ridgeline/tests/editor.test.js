@@ -1,3 +1,4 @@
+import {isTheaterProp} from '../src/theater.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Raycaster,Vector3} from 'three'
@@ -206,7 +207,8 @@ test('an exported ridge carries props, players and shots on the rendered triangl
 })
 test('village props use the existing geometry and local room plans on a rescue map',()=>{
   const raw=emptyMap()
-  const props=Object.keys(fieldTypes).filter(k=>!Object.hasOwn(types,k))
+  const props=Object.keys(fieldTypes).filter(k=>!Object.hasOwn(types,k)&&!isTheaterProp(k))
+  assert.equal(props.length,15)
   props.forEach((k,i)=>place(raw,k,pos(-40.5+20*(i%5),-60+20*Math.floor(i/5)),i%4))
   const map=checkMission(importMap(JSON.stringify(raw)))
   assert.deepEqual(clone(map),raw)

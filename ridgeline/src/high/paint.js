@@ -1,19 +1,23 @@
-// Artwork is laid out in 256 px squares. The last two squares hold
-// eight 128 px labels. Keep this cut in sync with pixels.ts and light.js.
+// Ten 256 px paintings and twenty-four 128 px motifs share one sheet.
+// Keep the small-cell boundary in sync with pixels.ts and light.js.
 import {PlaneGeometry,CircleGeometry} from 'three'
 
 export const PAINT=7,ILLUMINATED=8
 export const art={
-  window:0,amber:1,clock:2,shutter:3,
+  window:0,amber:1,clock:2,rug:3,
   wheel:4,cab:5,canvas:6,gate:7,
-  stencil:8,grille:9,rug:10,chart:11,
-  tile:12,rose:13,
+  chart:8,rose:9,
+  tile:10,grille:11,shutter:12,stencil:13,
   hazard:14,cardon:15,plate:16,stop:17,
-  pinna:18,deck:19,steel:20,scuffed:21
+  pinna:18,deck:19,steel:20,scuffed:21,
+  brick:22,transom:23,poster:24,gauge:25,net:26,rings:27,
+  straw:28,sack:29,freight:30,iron:31,medallion:32,leaves:33
 }
 export function region(id){
-  const index=id-art.hazard
-  return index<0?[id%4*256,(id>>2)*256,256]:[512+128*(index&3),768+128*(index>>2),128]
+  const index=id-art.tile
+  if(index<0)return [id%4*256,(id>>2)*256,256]
+  if(index<8)return [512+128*(index&3),512+128*(index>>2),128]
+  return [128*(index&7),768+128*((index-8)>>3),128]
 }
 const shapes=new Map()
 function decal(cell,round){

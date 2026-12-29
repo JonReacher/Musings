@@ -1,12 +1,43 @@
 # Ghost Studio
 
-[Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Lantern Pass](examples/lantern-pass.json) · [Relay Station](examples/relay-station.json) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
+[Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Belfry Crossing](examples/belfry-crossing.json) · [Lantern Pass](examples/lantern-pass.json) · [Relay Station](examples/relay-station.json) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
 
-Download the Studio HTML and open it in a desktop browser. It includes the editor, game and assets. Use the matching Commander build for environment settings, intel missions, generated terrain, missions with more than 640 objects or files over 512 KiB.
+Download the Studio HTML and open it in a desktop browser. It includes the editor, game and assets. Use the matching Commander build for scenery packs, environment settings, intel missions, generated terrain, missions with more than 640 objects or files over 512 KiB.
 
 If your browser blocks local HTML, run `python3 -m http.server 8000 --bind 127.0.0.1` from the folder containing both apps. Open [Studio](http://127.0.0.1:8000/ghost-studio/) and [Commander](http://127.0.0.1:8000/ridgeline/) on that computer. For an offline download, extract the entire ZIP first.
 
-## Play the new missions
+## Play one town by day and night
+
+Choose **Open**, type **Belfry** and press **Enter**. Select **Playtest → Deploy squad**. Move north with **W** past the abandoned car. Follow the street through the main doors of the church. Wait for a teammate beside the prisoner, press **E** and cover the release for two seconds. Continue through the rear door and stay with the prisoner in the green extraction circle for 1.5 seconds.
+
+Return to the editor, choose **Playtest** again and set **Time of day → Night** in the briefing. The same streets now have burning ruins, glowing interiors, moving embers and a lit skyline. This override leaves the authored daylight default intact. To make night the default, change the time in **Mission** or **Packs** and press **Apply**.
+
+## Build with the environment packs
+
+1. Choose **Packs**. A region suggests ground colours, vegetation, distant scenery, roads, fog and ambient sounds. Choose **Basic** or **High** under **Pack decoration**. This controls the regional trim and vegetation density saved in the mission. Try **Preview in 3D** and frame a marker to get closer. **Cancel** discards the preview. **Apply** changes the look without adding objects or replacing your terrain. Use **Mission** to adjust fog, sky, automatic lights or exposure.
+2. Draw a **Trail** to lay out the streets. The selected road surface applies to every trail. For a block with sidewalks, allow 4 m on each side of the centre line plus space for awnings and door approaches.
+3. Under **Assets**, search **European** to find walk-in townhouses, shops, churches, brick factories, warehouses and street props. Place a building and press **V** to select it. **Condition** switches between intact, damaged and ruined at the same position. Arrows show the doorways. Test the floor plan and cover in play. Only ground floors are walkable.
+4. Place **Fire site** in a roof opening, behind rubble or alongside a wall. Scale it to adjust the flames. Set it to burn at night, always or never in **Packs**. **Distant fires** uses the same switch. **Automatic night lights** operates separately. Ambient sound includes the regional background and fire. Sparks and smoke affect the view. They do not hurt units or block AI sight.
+5. Use **Shell crater** to lower ground, **Raised firing step** to gain elevation and **Sandbag wall** for cover. Move or delete the step or crater to expose the original ground. Building pads take priority. Crouch in hedges, banana groves or reeds to conceal the squad.
+6. Open **Populate**. Pick a recipe independently of the region. For a second layout, start a 224 m flat map, draw two intersecting streets and choose **Walk-in town block → Whole map → Target count 10**. Try different seeds. Apply a second pass of **European street debris** in one neighbourhood. Use **3** to inspect sites and hand-place fires. **Ctrl+Z** reverts one batch.
+
+### Editable examples
+
+Every row is a complete mission. Search by name or region in **Open**. The links download individual mission files for import.
+
+| Map | What to try |
+| --- | --- |
+| [Belfry Crossing](examples/belfry-crossing.json) | Cross a damaged European town. Try a side entrance with a partner. |
+| [Fallow Mill](examples/fallow-mill.json) | Pass through the orchard and approach a farmyard along a hedge. |
+| [Timber Line](examples/timber-line.json) | Cross a 512 m forest with 20 sentries and patrols. Allow extra time to load. |
+| [High Divide](examples/high-divide.json) | Use the rocks to cover a mountain camp rescue. |
+| [Last Tram](examples/last-tram.json) | Follow cobbles through the snow. Switch to night to see the burning townhouse. |
+| [Salt Yard](examples/salt-yard.json) | Search three cases on the northbound track through an arid post. Step just past each case so a teammate can approach. |
+| [Foundry Row](examples/foundry-row.json) | Rescue a prisoner inside the central factory and leave through the loading bay. |
+| [Green Hollow](examples/green-hollow.json) | Use the palms and banana groves around the tropical camp. |
+| [North Quay](examples/north-quay.json) | Reach the beached boats and look north across the water. The water is scenery beyond the boundary. |
+
+## Play the mission tutorials
 
 **Open → Lantern Pass → Playtest → Deploy squad** starts a night rescue. Follow the lit path north. Wait for one of your soldiers beside the scout, then press **E** and stay near the scout for two seconds. Lead the scout north and stay together in the green circle for 1.5 seconds. **O** cycles through night vision, thermal and normal sight. **Esc → Back to editor** returns to the draft.
 
@@ -28,7 +59,7 @@ If a case tilts into its own approach on a hill, try rotating it. If that fails,
 
 Choose **Asset quality** below **Mission**. **High** is the default and includes detailed buildings, interiors, vehicles, plants, props and surface finishes. **Basic** keeps the original assets and uses less memory on dense maps.
 
-Switch levels with **3D** open to compare the same view. All 27 library thumbnails update, and the next playtest uses that level. Camera position, selection, undo history and mission data stay intact. The 2D plan uses the same symbols and footprints for both levels.
+Each player can choose their own quality level for the same pack. Switch levels with **3D** open to compare the same view. All 64 library thumbnails update, and the next playtest uses that level. Camera position, selection, undo history and mission data stay intact. The 2D plan uses the same symbols and footprints for both levels.
 
 Commander uses **Settings → Display → Asset quality**. Both pages read the preference on startup when served from the same origin. With downloaded files, browser storage can be separate. For a temporary comparison, use [Basic](index.html?assets=basic) or [High](index.html?assets=high).
 
@@ -38,7 +69,7 @@ Choose **Open → Pine Hollow** for an editable rescue on a 192 m hillside. Pres
 
 ## Paint or erase one asset type
 
-1. Choose **Assets**, then a thumbnail such as **Pine**. The right panel offers **Place**, **Paint** and **Erase** for each of the 27 environmental assets. This works on the map and in 3D.
+1. Choose **Assets**, then a thumbnail such as **Pine**. The right panel offers **Place**, **Paint** and **Erase** for each of the 64 environmental assets. This works on the map and in 3D.
 2. Choose **Paint**. Set **Radius** and minimum centre **Spacing** in metres. The size buttons change the asset itself. For low ground cover choose **Thicket → Low ground cover · 55%**. Green dots preview placements. The brush leaves space for other objects, trails, patrols, doors and mission markers. Use **Place** for precise manual placement.
 3. Choose **Erase** on the right to remove only the chosen type. Red crosses mark centres inside the brush. All sizes and rotations of that type match, including hand-placed and scattered objects. Other kinds, trails and markers stay. **Erase one** on the left is the general single-object tool.
 4. Click or drag. Release to commit the entire stroke, or press **Esc** during the drag to cancel it. In brush mode, **X** switches Paint and Erase and **[ ]** adjust the radius. **Ctrl+Z** undoes one stroke. **Ctrl+Shift+Z** redoes it. Choosing another asset returns to Place.
@@ -47,10 +78,10 @@ The count under the view covers environmental assets only. Change **Warn at** to
 
 ## Populate an area
 
-1. Choose **Populate** and try **Pine forest**, **Rocky scrub**, **Desert wash**, **Palm grove** or **Low ground cover**. These mixes use existing Commander assets. Low thickets conceal crouching soldiers. Background grass stays automatic.
+1. Choose **Populate** and try **Pine forest**, **Rocky scrub**, **Desert wash**, **Palm grove** or **Low ground cover**. The ten additional mixes include buildings, industry, coastal scenery, vegetation and battlefield cover. Low thickets conceal crouching soldiers. Background grass stays automatic.
 2. Click the map to move the circle, drag from its centre to set the radius, enter X and Z, or choose **Whole map**. **F** frames the area. Choose a scatter seed to reproduce a layout on the same starting map.
-3. Set density per 1,000 m² or enter a **Target count**. Moving the density slider returns to automatic counts. Above 5,000 requested plants, choose **Generate preview** when ready. You can cancel or change settings while Studio looks for sites. Spacing, asset footprints, maximum slope and protected areas can reduce the number that fit. Turn off **Avoid manual grades** to allow planting on hand-shaped terrain.
-4. Check the proposed mix, total and route status. Press **3** to inspect the actual scenery and **2** to adjust the circle. **Cancel** discards it. **Apply** adds all the proposed plants in one undo step.
+3. Set density per 1,000 m² or enter a **Target count**. Moving the density slider returns to automatic counts. Above 5,000 requested objects or 100 walk-in buildings, choose **Generate preview** when ready. You can cancel or change settings while Studio looks for sites. Spacing, asset footprints, maximum slope and protected areas can reduce the number that fit. Turn off **Avoid manual grades** to allow planting on hand-shaped terrain.
+4. Check the proposed mix, total and route status. Press **3** to inspect the actual scenery and **2** to adjust the circle. **Cancel** discards it. **Apply** adds all proposed objects in one undo step.
 5. To remove a batch later, use **V**, select an unchanged member and choose **Remove batch**. Confirm the count. Items with a changed transform or extra author notes stay. Use the asset eraser for a smaller area.
 
 On a 2 km square, the default density requests 72,000 plants across the whole field. For a first pass, try **Target count → 1500** and use smaller circles or the brush near the route. If you see **Temporary draft**, download the working draft before closing the tab. A valid mission also has **Export**.
@@ -103,9 +134,9 @@ Start with **Highlands** or an existing rough hillside. Make a few passes with *
 - Use **Markers** to position both starts, the prisoner, extraction, guards and patrols. Finish open trails and patrols and resolve route warnings. A rescue supports 20 enemies and 46 trails with 240 points in total.
 - Use **Stamp** for more copies with the same scale and rotation. Select a wall, fence or roadblock and use **Extend** to add an aligned span. Check red overlaps and blocked doors, amber slopes over 25° and the five-metre approach arrows in either view.
 - **Save** stores the named mission in this browser. Reload Commander on the same site and use **Solo mission → Mission → Deploy squad**. The shared draft can change in another tab. Keep an exported backup.
-- For separate files, devices or sites, **Export** in Studio and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Studio reads versions 1–3. Scenery edits retain the version. Generating terrain on a version 1 map upgrades it to version 2. A custom environment or intel objective upgrades the working copy to version 3. Undo restores the original. Rename conflicting custom fields in a separate copy before upgrading.
+- For separate files, devices or sites, **Export** in Studio and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Studio reads versions 1–4. Editing existing props retains the version. Generating terrain on a version 1 map upgrades it to version 2. A custom environment or intel objective upgrades the working copy to version 3. Applying a pack or placing any of the 37 new assets upgrades older maps to version 4. Undo restores the original. Rename conflicting custom fields in a separate copy before upgrading.
 - Both editors export complete JSON. For files over **512 KiB**, confirm **Open file** before import. If browser storage fills, keep the exported file. In either editor, **Playtest → Deploy squad** plays a valid draft directly, even when it is too large to save in the browser.
-- Co-op has a separate transfer allowance of 66,000 UTF-16 code units for version 1 and 165,000 for versions 2 and 3, counting compact gameplay data. Studio warns if a mission exceeds it. Use fewer objects or manual terrain edits to share online. Keep both players on matching builds.
+- Co-op has a separate transfer allowance of 66,000 UTF-16 code units for version 1 and 165,000 for versions 2–4, counting compact gameplay data. Studio warns if a mission exceeds it. Use fewer objects or manual terrain edits to share online. Keep both players on matching builds.
 
 ## Automatic grounding
 

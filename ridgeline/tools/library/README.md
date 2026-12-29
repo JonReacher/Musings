@@ -2,13 +2,13 @@
 
 Both games include the Basic and High assets. The optional export gathers one quality level into a ZIP for use in a glTF 2.0 editor. Each GLB contains its textures. Use vertex colours (`COLOR_0`) when importing.
 
-Start with the four illustrated sheets in **Catalog**. **Index.csv** lists each model by display name, game ID, group, filename and triangle count. It also includes the file size and SHA-256 digest.
+Start with the six illustrated sheets in **Catalog**. **Index.csv** lists each model by display name, game ID, group, filename and triangle count. It also includes the file size and SHA-256 digest.
 
 ## Scenery
 
-The 27 models show one arrangement of each placeable prop at its nearest detail level. Seed 443 supplies a repeatable example on flat ground. The placement point is the origin. Foundations, roots and fence posts can extend below zero.
+The 64 models show one arrangement of each placeable prop at its nearest detail level. Seed 443 supplies a repeatable example on flat ground. The street kit uses the European palette and full pack decoration. The shell crater and firing step include the reshaped ground. Fire sites show the extinguished pit. The placement point is the origin. Foundations, roots and fence posts can extend below zero.
 
-Use the exterior, trim, fittings and interior groups to isolate parts. The casa, posada, bodega, iglesia and tent include rooms. **Scenery/scenery.json** gives each model’s width, height and depth in metres, its minimum XYZ corner, mesh count, triangle count and interior flag.
+Use the exterior, trim, fittings and interior groups to isolate parts. The casa, posada, bodega, iglesia and tent include rooms. The five European buildings each include a furnished interior in the intact, damaged and ruined versions. **Scenery/scenery.json** gives each model’s width, height and depth in metres, its minimum XYZ corner, mesh count, triangle count and interior flag.
 
 The GLBs use standard materials. The exporter bakes the surface shading into portable textures and separates painted panels by motif. The deployed game adjusts objects to the terrain, varies decoration with the map seed and applies its own lighting, reflections, damage, vision effects and distance cuts. The game’s map files refer to prop IDs and placements.
 

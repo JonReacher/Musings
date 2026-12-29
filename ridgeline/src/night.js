@@ -2,6 +2,8 @@ import {DataArrayTexture,LinearFilter,Vector3} from 'three'
 import {LAMP,STEEL} from './scenery.js'
 import {bearing,diff,dist2} from './world.js'
 import {porchCage,streetShade,solarFrame,floodGuard} from './high/landmarks.js'
+import {europeanTypes} from './europe-types.js'
+import {streetSurface} from './theater.js'
 
 // Distances are in metres. The colour ratios are in display space, from
 // tungsten and sodium through to the cooler LED work lights at roadblocks.
@@ -17,9 +19,61 @@ const lamps={
   sign:   {radius:6,  power:7.2,r:1,g:.85,b:.64,down:.93},
   marker: {radius:1.6,power:.64,r:.29,g:1,b:.68}
 }
-const layers=5,step=1.5
+const layers=5
 const roadside=new Set(['cabin','chapel','barn','shed','casa','posada','bodega','iglesia',
-  'kiosk','tent','truck','armor','barrier','mast'])
+  'kiosk','tent','truck','armor','barrier','mast','tank','cargo','sandbags','lampPost',...Object.keys(europeanTypes)])
+
+// Legacy trails use the original eastward offset. On streets follow the
+// sidewalk instead, moving the support back from a crossing if necessary.
+// The lamp arm points inward and the wires follow the same crossbar ends.
+export function utilityPoles({map,world}){
+  const streets=map.version>=4&&streetSurface(map)
+  const occupied=streets?map.items.filter(o=>o.k==='lampPost'):[]
+  const clear=(x,z)=>!world.blocked(x,z,.28)&&!world.roomAt(x,z,.39)
+  return map.roads.slice(0,world.terrain.arid?1:4).map(line=>{
+    if(!streets)return line.map(p=>({x:p.x+3.46,z:p.z+.4})).filter(p=>clear(p.x,p.z))
+    const posts=[]
+    for(let i=0;i<line.length;i++){
+      const p=line[i],a=line[i-1]??p,b=line[i+1]??p
+      const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)
+      if(len<.01)continue
+      const nx=-dz/len,nz=dx/len
+      for(const along of [0,3.46,-3.46,5,-5]){
+        const x=p.x+3.46*nx+along*nz,z=p.z+3.46*nz-along*nx
+        const d=world.roadDistance(x,z)
+        if(d<3.1||d>3.84||!clear(x,z)||world.roomAt(x,z,.96)||
+           occupied.some(o=>(o.x-x)**2+(o.z-z)**2<3**2))continue
+        const post={x,z,nx,nz}
+        if(posts.length&&!clearSpan(world,posts.at(-1),post))post.breakBefore=true
+        posts.push(post)
+        occupied.push(post)
+        break
+      }
+    }
+    return posts
+  })
+}
+
+// A skipped support can leave a chord across a building at the next
+// bend. Check both sagging lines for roof clearance before joining them.
+function clearSpan(world,a,b){
+  const length=Math.hypot(a.x-b.x,a.z-b.z)
+  if(length>52)return false
+  const y0=world.height(a.x,a.z),y1=world.height(b.x,b.z)
+  const steps=Math.ceil(length*2.5)
+  for(let i=0;i<=steps;i++){
+    const t=i/steps
+    const y=y0+(y1-y0)*t+5.82-.52*Math.sin(t*Math.PI)
+    for(const s of [-.56,.56]){
+      const x=(a.x+s*a.nx)*(1-t)+(b.x+s*b.nx)*t
+      const z=(a.z+s*a.nz)*(1-t)+(b.z+s*b.nz)*t
+      if(world.roomAt(x,z,.58)||world.height(x,z)>y-2.5)return false
+      const cell=world.cells?.[world.grid.index(x,z)]
+      if(cell?.some(o=>o.y+o.h>y-.35&&x>o.left-.35&&x<o.right+.35&&z>o.top-.35&&z<o.bottom+.35))return false
+    }
+  }
+  return true
+}
 
 // Test the segment up to the receiver, allowing the last fraction of a
 // texel to land inside a wall. Walkable buildings supply individual wall
@@ -77,8 +131,9 @@ export class NightLights{
     // A second line sharing a junction shouldn't get a second lamp.
     const bend=prev&&next&&Math.abs(diff(bearing(prev,p),bearing(p,next)))>50*Math.PI/180
     if(!bend&&!this.sites.some(o=>dist2(o,p)<14**2))return
-    const {x,z}=p
-    if(this.lights.some(l=>l.kind==='road'&&(l.x-x+1.74)**2+(l.z-z)**2<14**2))return
+    const {nx=1,nz=0}=p
+    if(this.lights.some(l=>l.kind==='road'&&(l.x-p.x+1.74*nx)**2+(l.z-p.z+1.74*nz)**2<14**2))return
+    const x=p.nx==null?p.x:0,z=p.nx==null?p.z:0
     b.use(STEEL).tube(x,y+4.23,z,.122,.42,0x524c3d,1,7)
     b.rod(x,y+4.37,z,x-1.69,y+4.85,z,.043,0x55564a)
     b.rod(x,y+4.04,z,x-1.12,y+4.68,z,.026,0x424436)
@@ -112,7 +167,8 @@ export class NightLights{
   // One terrain-following, cropped field of incident light shared by both
   // renderers. Static occlusion is baked once, while moving characters and
   // weapons sample the field at their current positions every frame.
-  bake(world){
+  bake(world,step=1.5){
+    this.step=step
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
     for(const {x,z,radius:r} of this.lights){
       left=Math.min(left,x-r);top=Math.min(top,z-r)

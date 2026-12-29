@@ -1,6 +1,8 @@
 import {$,$$,btn,download,esc,head,ico,iconBtn,key,read,toast,write} from './ui.js'
 import {actors,clamp,dist,emptyMap,fieldTypes,item,MAX_GUARDS,pos,round,singles,size,types} from './world.js'
 import {canopyRadius,Chart,FOE,GOLD} from './cartography.js'
+import {europeanForm,europeanTypes} from './europe-types.js'
+import {isTheaterProp,streetTypes,regionalTypes,theaterTypes} from './theater.js'
 import {EXFIL} from './sim.js'
 import {isFoundation} from './foundations.js'
 import {meshGround,placement,footprintRange,hasSkirt} from './grounding.js'
@@ -13,11 +15,12 @@ const categories=[
   ['Vehicles',['truck','armor']],
   ['Terrain',['fir','rock','bush','road']]
 ]
-const village=Object.keys(fieldTypes).filter(k=>!Object.hasOwn(types,k))
+const village=Object.keys(fieldTypes).filter(k=>!Object.hasOwn(types,k)&&!isTheaterProp(k))
 const features={hill:'h',ridge:'r',valley:'v',unpaint:'.'}
 const colors={h:'#f4d456',r:'#ff7853',v:'#52c9ff','.':'#f1f6f4'}
 const radius=scale=>round(8*scale)
-const studioCategories=[['Paint terrain',Object.keys(features)],...categories,['Siesta Village',village]]
+const studioCategories=[['Paint terrain',Object.keys(features)],...categories,['Siesta Village',village],
+  ['European town',Object.keys(europeanTypes)],['Streets & cover',Object.keys(streetTypes)],['Regional scenery',Object.keys(regionalTypes)]]
 const villageIcon={
   casa:'cabin',posada:'cabin',bodega:'barn',iglesia:'chapel',kiosk:'shed',
   fountain:'rock',tent:'shed',mast:'chapel',kiln:'chapel',barrier:'fence',
@@ -76,6 +79,26 @@ const tips={
 for(const k of village){
   symbols[k]=symbols[villageIcon[k]]
   tips[k]=k==='desk'?'In an intel mission the first three cases are objectives. In a rescue they are scenery.':'Siesta Village · '+fieldTypes[k][0]
+}
+Object.assign(tips,{
+  blaze:'Charred wood by day. Choose Packs to set when fires burn. Scale changes flame height. Fires do not hurt units.',
+  lampPost:'A warm pool of light at night. Switch night fixtures in Mission.',
+  crater:'Lower a shell hole in the ground. Moving or deleting the crater restores the surface.',
+  redoubt:'Raise a walkable firing step. Leave the slopes free for access.',
+  reeds:'Pass through the reed bed. Crouch for concealment.',
+  banana:'Broad leaves conceal crouching units. Walk through the grove.',
+  hedge:'Crouch in dense leaves for concealment. Extend a row in the inspector.',
+  wreck:'Abandoned civilian car. Solid cover. Use a truck or carrier for a destructible vehicle.',
+  wire:'A broken pole with hanging wire. Its stump blocks the path.',
+  boat:'Beached boat. Place on dry land as cover along the shore.'
+})
+symbols.blaze='M10 2q3 6-1 10L6 8Q-2 20 12 22q12-2 6-14l-1 4Q17 6 10 2Z'
+for(const [k,[label]] of Object.entries(theaterTypes)){
+  const form=europeanForm(k)
+  symbols[k]??=symbols[form?form.family==='church'?'chapel':form.family==='warehouse'?'barn':'cabin':
+    ['oak','poplar','banana'].includes(k)?'fir':['hedge','reeds'].includes(k)?'bush':
+    ['wreck','boat','cargo'].includes(k)?'truck':['gabion','sandbags'].includes(k)?'wall':'rock']
+  tips[k]??=form?'Walk-in '+label.toLowerCase()+'. Select a building to change its damage.':label+' · Solid cover.'
 }
 // Extra paint actions are registered by the standalone editor only.
 export function registerBrush(k,code,color,tip){
@@ -276,7 +299,7 @@ export class Editor{
   refresh(rebuild=true){
     // Moving a guard or a marker only touches the overlay. Keep the expensive
     // forest layer, and skip pathfinding when only a name or trail changed.
-    const terrain=JSON.stringify([this.map.collectIntel,this.map.landform,this.map.terrainPaint,this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
+    const terrain=JSON.stringify([this.map.collectIntel,this.map.theater,this.map.landform,this.map.terrainPaint,this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
     // Repainting can tilt a vehicle far enough to change a walking route.
     const objects=JSON.stringify([this.map.collectIntel,this.map.landform,this.map.terrainPaint,this.map.items])
     this.chart.map=this.map

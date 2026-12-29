@@ -24,16 +24,25 @@ const documents=[
     ['Landmarks & transport','Vehicles, installations and street furniture',['truck','armor','barrier','mast','kiln','sign','kiosk','fountain','desk']],
     ['Cover & vegetation','Walls, supplies, rocks and plants',['wall','adobe','fence','crate','rock','bush','fir','cactus','palm']]
   ]],
+  ['Town','European town','24 models  /  15 furnished interiors',[
+    ['Street fronts','Intact, damaged and ruined',['terrace','terraceHit','terraceRuin','shop','shopHit','shopRuin','church','churchHit','churchRuin']],
+    ['Industrial buildings','Brickworks and loading bays',['factory','factoryHit','factoryRuin','warehouse','warehouseHit','warehouseRuin']],
+    ['Street furniture & cover','Earthworks, fire sites and obstructions',['sandbags','wreck','rubble','hedgehog','wire','lampPost','crater','redoubt','blaze']]
+  ]],
+  ['Regions','Regional scenery','13 models  /  Woodland to harbor',[
+    ['Woodland','Trees, stone and farm supplies',['oak','poplar','scree','hay','hedge','logPile']],
+    ['Field depot','Portable cover, fuel and freight',['gabion','tank','cargo']],
+    ['Shoreline','Riverbank and harbor',['banana','reeds','boat','bollard']]
+  ]],
   ['Characters','Field uniforms','7 characters  /  28 joints per rig',[
     ['Squad & rescue','Two squad colours and the rescued scout',['alpha','bravo','scout']],
     ['Guards & patrols','Alpine and Siesta uniforms',['guard','sentry','patrol','lookout']]
   ]]
 ]
 
-function sheet(code,title,subtitle,groups,files,quality,assets){
+function sheet(code,title,subtitle,groups,files,quality,remaining){
   const actors=code==='Characters'
   const caption=actors?'Triangle counts refer to the skinned mesh':'Width × height × depth, including foundations'
-  const remaining=new Map(assets.map(a=>[a.id,a]))
   function card(id){
     const item=remaining.get(id)
     assert(item,'Missing or duplicate catalog entry '+id)
@@ -56,7 +65,6 @@ function sheet(code,title,subtitle,groups,files,quality,assets){
         ${ids.map(card).join('')}
       </section>`
   })
-  assert.equal(remaining.size,0,'Missing catalog entries '+[...remaining.keys()].join(', '))
   return `<!DOCTYPE html><meta charset="utf-8"><style>${css}</style>
     <main class="${actors?'rig':''}">
       <header>${logo}<h1>${esc(title)}</h1><div><strong>Ghost Commander</strong><p>${esc(subtitle)}</p></div></header>
@@ -66,9 +74,12 @@ function sheet(code,title,subtitle,groups,files,quality,assets){
 }
 
 export async function sheets(browser,files,quality,assets){
-  for(const [code,title,subtitle,groups] of documents){
+  const remaining={}
+  for(const [group,items] of Object.entries(assets))remaining[group]=new Map(items.map(a=>[a.id,a]))
+  for(const [name,title,subtitle,groups] of documents){
+    const code=name==='Characters'?name:'Scenery'
     const page=await browser.newPage({offline:true,viewport:{width:2320,height:1024}})
-    await page.setContent(sheet(code,title,subtitle,groups,files,quality,assets[code]))
+    await page.setContent(sheet(code,title,subtitle,groups,files,quality,remaining[code]))
     const overflow=await page.evaluate(async()=>{
       await document.fonts.ready
       await Promise.all(Array.from(document.images,i=>i.decode()))
@@ -76,7 +87,8 @@ export async function sheets(browser,files,quality,assets){
         .filter(e=>e.scrollWidth>e.clientWidth).map(e=>e.innerText)
     })
     assert.deepEqual(overflow,[])
-    files['Catalog/'+code+'.jpg']=await page.screenshot({type:'jpeg',quality:94,fullPage:true})
+    files['Catalog/'+name+'.jpg']=await page.screenshot({type:'jpeg',quality:94,fullPage:true})
     await page.close()
   }
+  for(const map of Object.values(remaining))assert.equal(map.size,0,'Missing catalog entries '+[...map.keys()].join(', '))
 }

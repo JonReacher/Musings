@@ -219,6 +219,8 @@ Open **Mission Editor**. Edit the alpine village or start a new map, place the s
 
 In [Ghost Studio](../ghost-studio/), choose **Terrain** to generate maps up to **2,000 × 2,000 m**. Paint hills, ridges, cliffs and canyons, smooth a slope or level a site for a town. Try **Open → Rimrock Pass**. Choose **Paint → Cliff → Wall smoothing** to adjust the shape of painted walls and generated canyon banks. **Natural** applies to existing terrain maps by default. **Off** restores the earlier heights. Use the matching Commander release to play generated missions. Both co-op partners need the same terrain update for version 2 maps. The [Studio guide](../ghost-studio/DEVELOPMENT_HANDOFF.md) explains sizes, brushes, transfer limits and import.
 
+Try [Belfry Crossing](../ghost-studio/examples/belfry-crossing.json) in **Mission editor → Import → Playtest**. Follow the centre street through the church, use **E** with a teammate beside the prisoner and escort them through the rear door to extraction. Set **Time of day → Night** to play the same streets with fires and lit interiors. Studio’s **Packs** panel controls the nine regional settings, road surfaces, pack decoration, fire, skyline and ambient audio. Both co-op partners need the matching Commander for version 4. See the [regional examples](../ghost-studio/DEVELOPMENT_HANDOFF.md).
+
 In Studio, try **Open → Lantern Pass** for a night rescue or **Open → Relay Station** for intel. **Mission** sets the objective, initial fire orders, day or night, automatic lighting, exposure, fog, sky and distant trees. Fog changes normal sight and night vision. AI detection and thermal sight stay the same. Use matching builds for version 3 missions. For separate devices choose **Export** in Studio, then **Mission editor → Import → Save → Back → Solo mission** here.
 
 Try **Open → Pine Hollow** in Studio for a forest rescue. Choose an asset and use **Paint** or **Erase** in the right panel to brush just that type. **Populate** previews a seeded mix. Both editors now accept scenery beyond the old 640-object limit. **Warn at** in Studio sets a personal reminder. Larger local files prompt before opening. For co-op, use matching releases and check the transfer warning in Studio.
@@ -231,10 +233,12 @@ Choose **Settings → Display → Asset quality** in Commander or **Asset qualit
 
 | Setting | What you see |
 | --- | --- |
-| **High** (default) | Detailed versions of all 27 scenery types, including lit glazing, roof trim, vehicle fittings, foliage and market stalls. Room furnishings, ground, uniforms, field equipment and the Armory also get finer materials and finishes. |
+| **High** (default) | Detailed versions of all 64 scenery types, including intact, damaged and ruined buildings, vehicles, farm and harbor equipment, foliage and street props. Room furnishings, ground, uniforms, field equipment and the Armory also get finer materials and finishes. |
 | **Basic** | The original artwork and models. Choose this for lower memory use and faster play on a busy map. |
 
 Studio refreshes its library and 3D view immediately. In a mission, a change applies on the next deployment. The choice stays local. Players can use different levels in co-op and share the same maps, collision, cover, routes, doors and objectives.
+
+Studio’s **Packs → Pack decoration** controls the density of regional scenery details stored in a version 4 mission. **Asset quality** controls how your browser renders that mission. The same authored pack works with either asset set.
 
 To compare a scene, open **Settings → Camera views** and toggle **Assets**. The camera and render preset stay fixed. This comparison leaves the saved preference alone. You can also open [Basic](index.html?assets=basic) or [High](index.html?assets=high) for one visit.
 
@@ -290,7 +294,7 @@ Run `npm run export:equipment` to write 53 assembled models and 147 detached par
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 
-Run `npm run export:library -- --high` for the [editable High library](tools/library/README.md) or omit `-- --high` for Basic. Each ZIP contains the 27 scenery models, seven animated characters, 53 equipment models, 147 detached parts and four illustrated sheets. The [equipment guide](assets/equipment/README.md) covers individual builds and attachments.
+Run `npm run export:library -- --high` for the [editable High library](tools/library/README.md) or omit `-- --high` for Basic. Each ZIP contains all 64 scenery models, seven animated characters, 53 equipment models, 147 detached parts and six illustrated sheets. The [equipment guide](assets/equipment/README.md) covers individual builds and attachments.
 
 ## Field characters
 

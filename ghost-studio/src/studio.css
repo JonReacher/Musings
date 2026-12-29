@@ -374,7 +374,18 @@
 }
 
 /* Mission settings leave the viewport free for comparing the same camera. */
-.ed-mission{margin-top:-5px}
+#ed-find-map{width:100%;padding:10px 12px}
+.ed-saves section .cap{margin:13px 0 5px;color:var(--sea)}
+.ed-saves [hidden]{display:none}
+.ed-packs,.ed-mission{margin-top:-5px}
+.ed-packs span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-damage select{max-width:60%;padding:5px 20px 5px 7px;font-size:1rem}
+.ed-library [data-group=Assets] .ed-tool[data-pack]{height:auto;min-height:clamp(75px,10vh,104px);grid-template-rows:minmax(34px,1fr) auto}
+.ed-library [data-group=Assets] [data-pack] span{font-size:.92em;overflow-wrap:anywhere}
+@media(max-height:750px){
+  .ed-palette{gap:7px}
+  .ed-palette>.ed-terrain{min-height:34px;padding-block:3px}
+}
 .ed-patrol button{flex:1}
 .ed-enemies{font-size:.96rem}
 .ed-enemies summary{cursor:pointer;color:var(--muted);line-height:1.65}
@@ -431,7 +442,7 @@
 }
 @media(min-width:897px) and (max-height:900px){
   .ed-inspector:has(.ed-case,.ed-objective-note) #ed-check.valid p{display:none}
-  .ed-mission-review .sea + p{display:none}
+  .ed-mission-review .sea + p:not(.ed-pack-description){display:none}
 }
 @media(min-width:897px) and (max-height:820px){
   #ed-props:has(.ed-case)>p,.ed-mission-review .ed-briefing-start{display:none}

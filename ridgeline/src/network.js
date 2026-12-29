@@ -34,7 +34,7 @@ const MAX_PACKET=15900,CHUNK=5500,MAX_QUEUE=9,MAX_ACTIONS=20
 // Keep the original allowance for v1 and Siesta. Terrain and environment
 // extensions each require explicit peer support and allow 30 chunks.
 const mapChunks=extended=>extended?30:12
-export const transferLimit=map=>CHUNK*mapChunks(map.version===2||map.version===3)
+export const transferLimit=map=>CHUNK*mapChunks(map.version>=2)
 // Each interval is rounded separately by the host's 30 Hz simulation.
 // A burst has one trigger, several rounds, then a longer recovery.
 const stepsFor=seconds=>Math.ceil(seconds*30-1e-8)
@@ -708,7 +708,7 @@ export class Online {
         this.partner=channel
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
-        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,environment:1})
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,environment:1,theater:1})
       }
     }
     channel.on('data',raw=>{
@@ -766,6 +766,7 @@ export class Online {
       channel.landform=p.landform===TERRAIN_REVISION
       channel.population=p.population===1
       channel.environment=p.environment===1
+      channel.theater=p.theater===1
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)
@@ -914,7 +915,12 @@ export class Online {
     // The built-in terrain is code. Send a versioned key, never map
     // objects with special validation privileges or a serialized function.
     const village=this.map instanceof Scenario&&this.map.name===siestaName
-    const landform=hasLandform(this.map),environment=this.map.version===3
+    const landform=hasLandform(this.map),environment=this.map.version>=3,theater=this.map.version===4
+    if(theater&&!this.partner.theater){
+      notice('Your partner needs the environment packs update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     if(environment&&!this.partner.environment){
       notice('Your partner needs the environment update to play this mission.')
       this.decline(this.partner,'version')
@@ -932,7 +938,7 @@ export class Online {
     }
     const text=JSON.stringify(village?SIESTA:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
     if(parts>mapChunks(landform||environment)){this.fail('This mission is too large for co-op transfer.');return}
-    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,who:this.localName,
+    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
     for(let i=0;i<parts;i++)send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
   }
@@ -940,7 +946,7 @@ export class Online {
     const landform=p.landform===true,environment=p.environment===true
     if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=this.revision||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
-    this.transit={id:p.id,parts:p.parts,landform,environment,night:p.night===true,index:0,
+    this.transit={id:p.id,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
       who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:'',
       alpha:p.alpha,locked:p.locked}
     this.ready=false
@@ -954,7 +960,7 @@ export class Online {
     this.transit=null
     try{
       const raw=JSON.parse(t.text)
-      if(hasLandform(raw)!==t.landform||(raw?.version===3)!==t.environment)throw Error('Mission format mismatch.')
+      if(hasLandform(raw)!==t.landform||(raw?.version>=3)!==t.environment||(raw?.version===4)!==t.theater)throw Error('Mission format mismatch.')
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
     }catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
     this.opponent=t.who;this.level=t.level;this.night=t.night;this.revision=t.id

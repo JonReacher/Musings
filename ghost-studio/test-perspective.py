@@ -16,6 +16,7 @@ def exercise(browser):
     tab.on('console', lambda msg: errors.append(msg.text[:400]) if msg.type == 'error' or
            msg.text.startswith('Perspective editor:') else None)
     tab.set_default_timeout(15000)
+    tab.set_default_navigation_timeout(45000)  # Fulfil the full, self-contained HTML through Playwright.
     tab.route(URL, lambda route: route.fulfill(path=ROOT/'index.html', content_type='text/html'))
     tab.goto(URL)
     tab.wait_for_selector('#ed-map')

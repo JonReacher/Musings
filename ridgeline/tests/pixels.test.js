@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import asc from 'assemblyscript/asc'
-import {Matrix4} from 'three'
+import {Matrix4,PerspectiveCamera} from 'three'
+import {createFire} from '../src/fire.js'
+import {fireLight,fireParticles} from '../src/fire-raster.js'
 import {moonlight} from '../src/moonlight.js'
 import {applyAir,cameraAir} from '../src/atmosphere.js'
 import {Sensor,NIGHT,THERMAL} from '../src/vision.js'
@@ -32,6 +34,48 @@ async function compile(simd){
 }
 const scalar=await compile(false),vector=await compile(true)
 const kernels=[scalar,vector]
+test('fire light, smoke, flames and sensor masks agree in JS and both Wasm kernels',()=>{
+  const w=81,h=47,n=w*h
+  const camera=new PerspectiveCamera(65,w/h,.09,420)
+  camera.position.set(0,1.5,5)
+  camera.updateMatrixWorld()
+  const map={version:4,theater:{fire:'always',detail:'high'},items:[{k:'blaze',x:0,z:0,r:0,s:1}],seed:413}
+  const world={height:()=>0,meshGround:()=>0,solids:[]}
+  const fire=createFire({map,world,night:true})
+  const sensor=new Sensor(w,h)
+  const base={w,h,cx:w/2,cy:h/2,sensor}
+  const input=new Uint32Array(n).fill(0xff130d0a)
+  const depth=Float32Array.from({length:n},(_,i)=>[0,64,.35,.14,.14,.14,.12][i%7])
+  // Use independent framebuffers so the atlas cannot overwrite the texture
+  // probes used by the rest of the kernel suite.
+  const paths=kernels.map(({module})=>{
+    const fast=new WebAssembly.Instance(module).exports
+    const start=fast.init(w,h)
+    fast.memory.grow(128)
+    const memory=fast.memory.buffer
+    return {...base,fast,matrices:new Float32Array(memory,4096,32),cache:new WeakMap(),
+      arena:start+n*8,reserve:end=>assert(end<=memory.byteLength),
+      rgb:new Uint32Array(memory,start,n),depth:new Float32Array(memory,start+n*4,n)}
+  })
+  for(const vision of [0,NIGHT,THERMAL]){
+    fire.prepare(camera,w,h,1.75,null,vision)
+    const expected={...base,vision,rgb:input.slice(),depth:depth.slice()}
+    for(const r of [expected,...paths]){
+      r.vision=vision;r.rgb.set(input);r.depth.set(depth)
+      if(vision!==THERMAL)fireLight(r,camera,fire)
+      fireParticles(r,fire)
+      assert.deepEqual(r.depth,depth)
+      assert.notDeepEqual(r.rgb,input)
+      for(let i=0;i<n;i++)for(const shift of [0,8,16,24]){
+        const actual=r.rgb[i]>>>shift&255,want=expected.rgb[i]>>>shift&255
+        assert(Math.abs(actual-want)<=3,`Pixel ${i}, channel ${shift} expected ${want}, got ${actual}`)
+      }
+    }
+    assert.deepEqual(paths[0].rgb,paths[1].rgb)
+  }
+  fire.dispose()
+})
+
 test('fog and exposure match the JS renderer in both Wasm kernels, including sky, hands and odd widths',()=>{
   const input=new Uint32Array(count),depth=new Float32Array(count)
   for(const visibility of [0,25,142,500])for(const exposure of [60,101,140])for(const night of [false,true]){
@@ -1001,7 +1045,7 @@ test('High paint stays inside its atlas cell at both label sizes, including the 
     const base=wasm.fieldAddress(),paint=new Uint32Array(mem,base,1024**2)
     const dark=0xff000000,red=0xff0000ee
     paint.fill(0xff00ee00)
-    const tiles=[[0,0,256],[768,768,128],[512,896,128]]
+    const tiles=[[0,0,256],[256,512,256],[512,512,128],[128,768,128],[768,768,128],[512,896,128]]
     for(const [left,top,size] of tiles){
       for(let y=top;y<top+size;y++)paint.fill(red,1024*y+left,1024*y+left+size)
     }
@@ -1055,6 +1099,48 @@ test('the High desert horizon blends beyond sight range without disturbing depth
       skyMap.set(before)
       wasm.preparePaint(0)
       wasm.terrainSpan(196,false,false)
+    }
+  }
+  compare()
+})
+
+test('street profiles match JS across vector groups, scalar tails and large-field filtering',async()=>{
+  const {streetTone}=await import('../src/field-surface.js')
+  const grain=0x699970
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const mask=new Uint32Array(mem,cover,1024**2),tile=new Uint32Array(mem,grass,512**2)
+    const oldMask=mask.slice(),oldTile=tile.slice()
+    try{
+      wasm.terrainSpan(2036,false,true,2)
+      tile.fill(grain)
+      wasm.prepare(3,true);wasm.materials(true)
+      const draw=()=>{
+        rgb.fill(blank);depth.fill(0)
+        const left=-7.5/8
+        wasm.triangle(1,0,0,0,1,left,0,32,0,1,left+4,0,0,32,1,left,0)
+      }
+      // Neutral grey albedo and a channel-specific grain make it possible
+      // to read back the selected road, pavement and earth multipliers.
+      for(const q of [0,79,80,118,119,122,128,134,240,254]){
+        mask.fill((q<<24)|0x808080)
+        wasm.prepare(2,true)
+        draw()
+        const expected=streetTone(q,grain)*0x010101
+        for(const c of rgb)assert.equal(c&0xffffff,expected)
+      }
+      for(let z=511;z<=512;z++){
+        mask[z*1024+511]=0x50808080
+        mask[z*1024+512]=0xa0808080
+      }
+      draw()
+      // The joint is much narrower than one cell on a 2 km map.
+      assert.equal(rgb[7]&255,streetTone(120,grain))
+      assert.equal(rgb[0]&255,streetTone(80,grain))
+      assert.equal(rgb[14]&255,streetTone(160,grain))
+    }finally{
+      wasm.terrainSpan(196,false,false,0)
+      mask.set(oldMask);tile.set(oldTile)
+      wasm.prepare(3,true);wasm.materials(true)
     }
   }
   compare()

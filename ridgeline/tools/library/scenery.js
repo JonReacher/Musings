@@ -5,13 +5,15 @@ import * as T from 'three'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {fieldTypes,rng,item} from '../../src/world.js'
+import {earthworks,reshapesGround} from '../../src/earthworks.js'
 import {planInteriors} from '../../src/rooms.js'
 import {materials,Village} from '../../src/surfaces.js'
 import {populate,GLASS,LAMP,LIT_GLASS,STEEL,CARDON} from '../../src/scenery.js'
 import {PAINT,ILLUMINATED,art,region} from '../../src/high/paint.js'
 import {paintedAtlas} from '../../src/high/atlas.js'
 import {firCrown} from '../../src/high/botany.js'
-import {scrubMap} from '../../src/undergrowth.js'
+import {scrubMap,packCards} from '../../src/undergrowth.js'
+import {broadleafMap,crownCards} from '../../src/high/canopy.js'
 import originalPine from '../../assets/fir.webp'
 
 const cam=new T.PerspectiveCamera(30,1.5,.02,520)
@@ -194,9 +196,10 @@ function part(b,name){
 
 // The runtime varies card dimensions with its map-wide random stream.
 // Use one representative crown and four windless brush cards in a GLB.
-async function leaves(high,fir,angle){
+async function leaves(high,fir,angle,tree){
   let img
-  if(!fir)img=scrubMap(high).image
+  if(tree)img=(high?broadleafMap('europe'):scrubMap('europe')).image
+  else if(!fir)img=scrubMap('classic',high).image
   else if(high)img=firCrown().image
   else{
     img=new Image()
@@ -206,14 +209,17 @@ async function leaves(high,fir,angle){
   const p=[],uv=[],ix=[]
   const card=(x,y,z,w,h,r,rows)=>{
     const a=Math.cos(r)*w,b=Math.sin(r)*w
-    for(const [v,t] of rows){
+    for(const [v,t,ty=1-v] of rows){
       const top=y+h*v,k=p.length/3
       p.push(x-a*t,top,z-b*t,x+a*t,top,z+b*t)
-      uv.push(.5-t,1-v,.5+t,1-v)
+      uv.push(.5-t,ty,.5+t,ty)
       if(v!==rows[0][0])ix.push(k-2,k-1,k+1,k-2,k+1,k)
     }
   }
-  if(fir){
+  if(tree){
+    const cards=high?crownCards:packCards
+    cards(tree,()=>0,(x,y,z,w,h,r,light,u,top,bottom)=>card(x,y,z,w,h,r,[[0,.5,bottom],[1,.5,top]]))
+  }else if(fir){
     for(let n=0;n<2;n++)card(0,-.18,0,5.89,12.7,angle+n*Math.PI*.5,[[.123,.4],[.62,.4],[1,.078]])
   }else for(let n=0;n<4;n++)card(Math.sin(2*n)*.45,-.17,Math.cos(2*n)*.42,2.44,1.66+.18*Math.sin(n*2),n*Math.PI*.25,[[0,.5],[1,.5]])
   const g=new T.BufferGeometry()
@@ -273,13 +279,20 @@ export async function make([k,high]){
   await check(materials(high))
   const root=new T.Group(),name=fieldTypes[k][0],main=new Model(high),room=new Model(high),trees=[],bushes=[]
   root.name=name;root.userData={application:'Ghost Commander & Ghost Studio',quality:high?'High':'Basic',id:k,units:'m'}
-  const level={version:1,seed:443,items:[item(k,0,0,0)],terrain:{height:()=>0}}
+  const level={version:1,seed:443,items:[item(k,0,0,0)],terrain:{height:()=>0,bound:112}}
+  // A standalone earthwork needs the part of the terrain that would
+  // ordinarily be drawn underneath it. The game uses this same lattice.
+  if(reshapesGround(k)){
+    main.catalog=true
+    level.terrain=earthworks(level.terrain,level.items)
+  }
   planInteriors(level)
   populate(level,rng(443),(x,z,kind)=>kind==='interior'?room:main,trees,bushes,[])
   main.addTo(root,'Exterior')
   room.addTo(root,'Interior')
   if(trees.length)root.add(await leaves(high,true,trees[0].angle))
   if(bushes.length)root.add(await leaves(high,false))
+  if(k==='hedge'||k==='oak'||k==='poplar')root.add(await leaves(high,false,0,level.items[0]))
   const bytes=orderImages(await new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true}))
   const {scene}=await new GLTFLoader().parseAsync(bytes,'')
   const info=count(root),copy=count(scene)
