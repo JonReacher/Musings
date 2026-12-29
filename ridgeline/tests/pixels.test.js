@@ -266,18 +266,21 @@ test('night lamps, sky, hands and flashlights agree in JS and both Wasm kernels'
   }
   input[13]=0xfe9bddff
   input[14]=0xfd487bbb
-  for(const [floorOrigin,floorUnit] of [[-48,1/3],[-54,.5]])for(const torch of [true,false]){
-    Object.assign(field,{floorOrigin,floorUnit})
+  for(const [floorOrigin,floorUnit] of [[-48,1/3],[-54,.5]])for(const torch of [true,false])for(const n of [0,2]){
+    const zones=new Float32Array([7,-1,.25,1,0,-4,.25,.78])
+    Object.assign(field,{floorOrigin,floorUnit,circuits:{count:n,zones}})
     camera.matrixWorld.elements[13]=floorOrigin+144*floorUnit+1.5
     field.torch=torch
     const expected=input.slice()
     moonlight({rgb:expected,depth,w:width,h:height,cx:width/2,cy:height/2},camera,field)
-    assert.equal(expected[13],0xff9bddff)
+    if(n)assert((expected[13]&255)<70)
+    else assert.equal(expected[13],0xff9bddff)
     for(const k of kernels){
       k.rgb.set(input);k.depth.set(depth)
       new Float32Array(k.mem,4096,16).set(camera.matrixWorld.elements)
       new Uint32Array(k.mem,k.end,field.texels.length).set(field.texels)
-      k.wasm.moonlight(k.end,4,4,-12,-12,8,1000,torch,floorOrigin,floorUnit)
+      new Float32Array(k.mem,4160,16).set(zones)
+      k.wasm.moonlight(k.end,4,4,-12,-12,8,1000,torch,floorOrigin,floorUnit,n)
       assert.deepEqual(k.depth,depth)
       for(let i=0;i<count;i++)for(const shift of [0,8,16,24]){
         const actual=k.rgb[i]>>>shift&255,want=expected[i]>>>shift&255

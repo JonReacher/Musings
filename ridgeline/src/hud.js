@@ -7,7 +7,8 @@ import {KITS,ROLES,TOOLS,weaponFor,kitCode,scopeRadius} from './kits.js'
 import {braced} from './arsenal.js'
 import {contact} from './ballistics.js'
 import {toolPreview} from './equipment.js'
-import {MAX_HP,REVIVE_TIME,secondsLeft} from './combat.js'
+import {MAX_HP,REVIVE_TIME,secondsLeft,up} from './combat.js'
+import {smokeBlocks,smokeHaze} from './environment-smoke.js'
 import {ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
 import {currentStage,available,atGoal,goalStatus,goalTask,operationClock,reserveLabel,stageRule,placeLabel} from './operation-ui.js'
 import {stagedLabel,fieldPins} from './orders.js'
@@ -485,12 +486,17 @@ function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments,o
 
 // Keep every digit clear of the head and reticle. Offset overlapping tags
 // up the screen, with a short leader line back to the actual target.
-function drawGuardIDs(c,s,side,project,w,h){
+function drawGuardIDs(c,s,side,project,w,h,vision){
   const used=[]
+  const p=s.players[side],world=s.world
   for(const u of s.guards){
     const id=guardMarker(s,side,u)
     if(!id)continue
     const danger=s.execution?.id===u.id
+    // Preserve the assignment on the map. Avoid tracking a moving enemy
+    // through smoke in the field, except for thermal and rescue warnings.
+    if(!danger&&vision!==THERMAL&&world.smoke?.length&&
+      smokeBlocks(world.smoke,world.smokeWind,p,u,up(p),up(u)-.1))continue
     const v=project(u,eye(u)+.46)
     if(!v||v.x<0||v.x>w||v.y<0||v.y>h)continue
     if(!id.number){
@@ -780,6 +786,14 @@ export class HUD {
     if(canvas.width!==Math.round(W*pr)||canvas.height!==Math.round(H*pr)){canvas.width=Math.round(W*pr);canvas.height=Math.round(H*pr)}
     c.setTransform(scale*pr,0,0,scale*pr,0,0);c.clearRect(0,0,w,h)
     this.advance(dt)
+    if(s.world.smoke?.length){
+      const haze=smokeHaze(s.world.smoke,s.world.smokeWind,view.camera.position)
+      if(haze>.01){
+        c.globalAlpha=haze*(view.vision===THERMAL?.13:.69)
+        rect(c,0,0,w,h,view.vision===THERMAL?'#808080':view.vision===NIGHT?'#53774b':s.night?'#454349':'#9e9484')
+        c.globalAlpha=1
+      }
+    }
     view.feedback.draw(c,w,h,view.feedbackTime,settings,view.vision)
     // Vignettes keep fine white marks readable against the sky.
     const fade=c.createLinearGradient(0,0,0,115)
@@ -839,7 +853,7 @@ export class HUD {
         const a=project(u,eye(u)+.35)
         if(a&&a.y>50&&a.y<h-60&&s.world.visible(p,u,eye(p),eye(u)))chevron(c,a.x,a.y,4,ALPHA)
       }
-      drawGuardIDs(c,s,side,project,w,h)
+      drawGuardIDs(c,s,side,project,w,h,view.vision)
       for(const mine of s.mines){
         if(dist2(p,mine)>20**2)continue
         const q=project(mine,.44)

@@ -191,6 +191,7 @@ export class FieldEffects {
       part.position.set(x,y+.064,z)
       this.puff(x,y+.19,z,.066,arm?0xffb049:0x8bffcd,arm?.67+.33*Math.sin(time*16):1)
     }
+    this.environment?.draw()
     const lines=this.traces.geometry
     lines.instanceCount=0
     this.gain=gain
@@ -207,7 +208,8 @@ export class FieldEffects {
     this.traces.visible=lines.instanceCount>0
     if(this.traces.visible)lines.attributes.path.needsUpdate=lines.attributes.profile.needsUpdate=true
     const counts={truck:0,armor:0,damaged:0}
-    for(const {k,x,y,z,r,s,integrity,matrix} of sim.vehicles){
+    for(let index=0;index<sim.vehicles.length;index++){
+      const {k,x,y,z,r,s,integrity,matrix}=sim.vehicles[index]
       const armored=k==='armor'
       if(integrity===VEHICLES[k].integrity)continue
       const model=integrity?'damaged':k
@@ -229,6 +231,7 @@ export class FieldEffects {
         }
         continue
       }
+      if(this.environment?.burning.has(index))continue
       for(let j=0;j<10;j++){
         const phase=(time*.32+j*.1)%1
         const wind=phase*phase*2+.3*Math.sin(j*2.35+phase*4)

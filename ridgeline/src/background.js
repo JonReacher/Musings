@@ -41,6 +41,8 @@ function backgroundThread(){
       const rgb=new Uint32Array(mem,start,n)
       rgb.set(packet.subarray(0,n))
       new Uint32Array(mem,depth,n).set(packet.subarray(n,2*n))
+      // Four transient circuits fit beside the camera matrix.
+      if(data.circuits)new Float32Array(mem,4160,16).set(data.circuits)
       if(moon)kernel.moonlight(...moon)
       if(fire)kernel.fireLight(...fire)
       packet.set(rgb)
@@ -170,11 +172,12 @@ export class Background {
     }
     const f=cy*camera.projectionMatrix.elements[5],matrix=camera.matrixWorld.elements
     const moon=night?[upload(night),...moonArgs(night,f)]:null
+    const circuits=night?.circuits?.count?night.circuits.zones:null
     const field=fire?.field
     const glow=field?[upload(field),...fireArgs(field,f,fire.pulses,fire.night?1:.31)]:null
     packet.set(r.rgb.subarray(0,n))
     packet.set(new Uint32Array(r.depth.buffer,r.depth.byteOffset,n),n)
-    return this.send({w,h,rows,capacity:this.arena,updates,matrix,moon,fire:glow,packet},transfer)
+    return this.send({w,h,rows,capacity:this.arena,updates,matrix,moon,circuits,fire:glow,packet},transfer)
   }
   submit(r,view,rows){
     if(!this.ready||this.resolve)return

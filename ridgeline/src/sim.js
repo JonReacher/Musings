@@ -9,6 +9,7 @@ import {issue} from './commands.js'
 import {createSync,assignedGuard,updateSync,releaseSync} from './sync.js'
 import {beginRecon,updateRecon,reconHeading,reconTarget,recordIncoming,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
+import {attachSites,advanceSites,battlefieldSites} from './environment-sites.js'
 import {aimPitch} from './trajectory.js'
 import {braced} from './arsenal.js'
 import {BURST_ROUNDS,beginReload,countdown,advanceReload,shouldFire,discharge} from './firing.js'
@@ -130,6 +131,7 @@ export class Mission {
     if(difficulty===undefined)difficulty=plan?.level??'regular'
     this.night=night===undefined?map.version>=3&&map.environment?.time==='night':night===true
     this.world=world instanceof World&&world.map===map?world:new World(map)
+    attachSites(this)
     this.map=map;this.coop=coop;this.difficulty=Object.hasOwn(LEVELS,difficulty)?difficulty:'regular'
     this.dials=VITALS[this.difficulty]
     this.time=0;this.status='live';this.random=rng((plan?.seed??map.seed)+713,!!plan&&!coop)
@@ -185,7 +187,12 @@ export class Mission {
     this.clock=0
     for(const a of this.friendlies)if(a.slot===0||a.slot===2)a.crouch=a.startLow=true
   }
-  emit(type,data={}){this.events.push({type,...data});if(this.events.length>160)this.events.shift()}
+  emit(type,data={}){
+    const e={type,...data}
+    if(type==='blast'||type==='alarm'||type==='battle')battlefieldSites(this,e)
+    this.events.push(e)
+    if(this.events.length>160)this.events.shift()
+  }
   message(text,side=-1){this.emit('msg',{text,side})}
   objective(side=0){return this.operation?operationTarget(this,side):this.saved?this.extract:this.intel?objectiveSite(this,side):this.prisoner}
   // Bodies, callsigns and equipment stay put. Only the command slot changes.
@@ -444,7 +451,7 @@ export class Mission {
   }
   alarm(g,u){
     if(g.hp<=0)return
-    if(this.alertUntil<=this.time){this.stats.alarms++;this.emit('alarm')}
+    if(this.alertUntil<=this.time){this.stats.alarms++;this.emit('alarm',{x:g.x,z:g.z})}
     this.seen=true
     this.alertUntil=this.time+9
     const fresh=g.phase!=='engage'
@@ -878,6 +885,10 @@ export class Mission {
   step(dt){
     if(this.status!=='live')return
     this.time+=dt;this.clock+=dt;this.noise=Math.max(0,this.noise-dt*2.3)
+    if(this.environmentFx.sites.length){
+      this.world.smokeWind=this.wind
+      advanceSites(this.environmentFx,dt,this)
+    }
     const think=this.clock>=.12,interval=this.clock
     if(think)this.clock=0
     for(const u of this.units){

@@ -24,9 +24,9 @@ function scar(large){
 }
 
 const axis=new T.Vector3(0,1,0),normal=new T.Vector3(),pose=new T.Object3D()
-class Decals {
-  constructor(scene,material,large,capacity,range){
-    this.mesh=new T.InstancedMesh(scar(large),material,capacity)
+export class Decals {
+  constructor(scene,material,geometry,capacity,range){
+    this.mesh=new T.InstancedMesh(geometry,material,capacity)
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     this.mesh.frustumCulled=false
     this.range=range
@@ -61,8 +61,8 @@ class Decals {
 }
 export class ImpactMarks {
   constructor(scene,material){
-    this.craters=new Decals(scene,material,true,budgets.craters,115)
-    this.scars=new Decals(scene,material,false,budgets.scars,28)
+    this.craters=new Decals(scene,material,scar(true),budgets.craters,115)
+    this.scars=new Decals(scene,material,scar(false),budgets.scars,28)
     this.layers=[this.craters,this.scars]
   }
   strike(world,{x,y,z},face,scale,blast){

@@ -1,3 +1,4 @@
+import {packSites,readSites,validSites} from './environment-sites.js'
 import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate'
 import {missionChoice,rosterOptions,selectedMap} from './roster.js'
 import {advanceSight,recoil} from './handling.js'
@@ -83,6 +84,12 @@ function send(channel,packet){
       if(bytes.length>MAX_BATTLE_STATE)return false
       const packed=btoa(String.fromCharCode(...deflateSync(bytes,{level:1})))
       payload=JSON.stringify({t:'state',session:packet.session,packed})
+    }
+    // Prioritize gameplay smoke over decorative fire in a full relay packet.
+    if(payload.length>MAX_PACKET&&packet.t==='state'&&packet.sites){
+      const sites=packet.sites.filter(row=>row[0]===0)
+      payload=JSON.stringify({...packet,sites})
+      if(payload.length>MAX_PACKET)payload=JSON.stringify({...packet,sites:undefined})
     }
     if(payload.length>MAX_PACKET)return false
     channel.send(payload)
@@ -266,6 +273,7 @@ export function snapshot(sim,ack){
   const p=sim.players[1]
   const sight=p&&[quant(p.sightTime,1000),quant(p.rise,1e6),quant(p.drift,1e6)]
   return {t:'state',ack,sight,wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
+    sites:packSites(sim.environmentFx),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
     shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
     vehicles:sim.operation||sim.battlefield?packVehicles(sim.vehicles):sim.vehicles.map(v=>v.integrity).join(''),
@@ -454,6 +462,7 @@ export class Replica {
       }catch{return false}
     }
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
+    if(!validSites(data.sites,sim))return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front))return false
@@ -517,6 +526,7 @@ export class Replica {
     sim.time=num(data.time,0,1e10)/100;sim.status=data.state
     sim.alertUntil=num(data.alert,0,1e10)/100;sim.danger=num(data.danger,0,100)/100;sim.noise=num(data.noise,0,100)/100
     sim.wind=windFor(data.wind?.[0],data.wind?.[1])
+    readSites(sim,data.sites)
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     if(sim.operation)readOperation(sim.operation,data.operation)
@@ -1321,7 +1331,8 @@ export class Online {
     const sim=this.app.sim
     if(!sim||!e||typeof e.type!=='string')return
     const {bound,sight}=sim.world
-    if(!['shot','impact','pass','damage','reload','swap','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed'].includes(e.type))return
+    if(!['shot','impact','pass','damage','reload','swap','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed','cookoff'].includes(e.type))return
+    if(e.type==='cookoff'&&!eventPoint(e,bound+8))return
     if(e.type==='rescue'&&!sim.prisoner)return
     if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
     if((e.type==='impact'||e.type==='blast')&&e.normal!=null&&(!Array.isArray(e.normal)||

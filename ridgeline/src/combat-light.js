@@ -65,6 +65,13 @@ export class CombatLights {
       this.wave(e,time,s)
     }
   }
+  sustain(p,camera,intensity){
+    if(this.count>=budgets.lights||p.power*intensity<.009)return
+    project(p,camera.matrixWorldInverse.elements)
+    const i=this.count++,o=i*4
+    this.sources[o]=p.u;this.sources[o+1]=p.v;this.sources[o+2]=p.d;this.sources[o+3]=1/(p.radius*p.radius)
+    this.powers[i]=p.power*intensity
+  }
   get active(){return this.count||this.waveCount}
   update(time,camera,intensity=1,world){
     this.count=this.waveCount=0

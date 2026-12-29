@@ -1,9 +1,25 @@
 import * as T from 'three'
 import {THERMAL} from './vision.js'
+import {budgets} from './effect-catalog.js'
+
+const circuits=`
+  uniform vec4 outage[${budgets.circuits}];
+  uniform int outages;
+  float voltage(vec2 xz){
+    float v=1.;
+    for(int i=0;i<outages;i++){
+      vec4 zone=outage[i];
+      vec2 delta=xz-zone.xy;
+      float r=dot(delta,delta)*zone.z;
+      v=min(v,1.-zone.w*clamp(2.-2.*r,0.,1.));
+    }
+    return v;
+  }`
 
 // The deferred pass uses the same world rays and two depth ranges as
 // Enhanced. Keep the thermal branch ahead of this visible-light response.
 export const nightFragment=`
+  ${circuits}
   uniform highp sampler2DArray lampField;
   uniform vec4 fieldGrid;
   uniform vec2 floorHeight;
@@ -34,10 +50,10 @@ export const nightFragment=`
     float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).r;
     float l=luminanceOf(color);
     if(z>=1.)return nightSky(l,eyeRay);
-    if(abs(raw.a-.25)<.004)return raw.rgb;
-    if(raw.r>.995&&raw.r-raw.b>.345&&raw.g<.635)return color;
     float d=z<handLens.x?.48:worldLens.z/(worldLens.x+worldLens.y-z);
     vec3 p=cameraWorld[3].xyz+eyeRay*d;
+    if(abs(raw.a-.25)<.004)return raw.rgb*max(.042,voltage(p.xz));
+    if(raw.r>.995&&raw.r-raw.b>.345&&raw.g<.635)return color;
     vec2 uv=(p.xz-fieldGrid.xy)*fieldGrid.zw;
     vec3 ambient=vec3(.084,.126,.192)*l+vec3(.038,.059,.094)*color;
     // An array keeps the long desert axis inside WebGL 2's guaranteed
@@ -49,7 +65,7 @@ export const nightFragment=`
       float slice=floor(layer);
       vec3 a=slice==0.?ground.rgb:textureLod(lampField,vec3(uv,slice),0.).rgb;
       vec3 b=slice==4.?vec3(0.):textureLod(lampField,vec3(uv,slice+1.),0.).rgb;
-      light=mix(a,b,fract(layer))*1.9921875;
+      light=mix(a,b,fract(layer))*1.9921875*voltage(p.xz);
     }
     if(torch&&d<23.&&z>=handLens.x){
       vec2 v=(st-.5)/pixel/worldLens.w;
@@ -61,7 +77,9 @@ export const nightFragment=`
 
 export function nightUniforms(field){
   const {cell,w,h,x0,z0}=field
+  const grid=field.circuits??={count:0,zones:new Float32Array(4*budgets.circuits)}
   return {lampField:{value:field.texture},torch:{value:false},
+    outage:{value:grid.zones},outages:{get value(){return grid.count}},
     floorHeight:{value:new T.Vector2(field.floorOrigin,field.floorUnit*255)},
     fieldGrid:{value:new T.Vector4(x0-cell/2,z0-cell/2,1/(cell*w),1/(cell*h))}}
 }
@@ -82,6 +100,7 @@ export function glarePoints(field,uniforms){
     depthWrite:false,depthTest:false,transparent:true,blending:T.AdditiveBlending,
     uniforms,
     vertexShader:`
+      ${circuits}
       attribute vec2 lampShape;
       attribute vec3 lightColor;
       uniform vec4 worldLens;
@@ -96,7 +115,7 @@ export function glarePoints(field,uniforms){
         gl_PointSize=min(.47/pixel.y,8.*lampShape.x*worldLens.w/d+.024/pixel.y);
         source=vec3(.5+.5*gl_Position.xy/gl_Position.w,worldLens.x+worldLens.y-worldLens.z/(d-.21));
         float t=1.+airDensity*d*d;
-        light=lightColor*lampShape.y*min(1.,36./d)/255.*(airGain/(t*t));
+        light=voltage(position.xz)*lightColor*lampShape.y*min(1.,36./d)/255.*(airGain/(t*t));
       }`,
     fragmentShader:`
       uniform highp sampler2D sceneZ;
