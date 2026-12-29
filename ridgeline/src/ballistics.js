@@ -115,7 +115,7 @@ export function advanceRounds(sim,dt){
   let keep=0
   for(const shot of sim.rounds){
     const {shooter,weapon,player,execution,start,pos,velocity}=shot,guard=shooter.side===2
-    const opponents=guard?sim.friendlies:sim.guards
+    const opponents=guard?(sim.battlefield?.targets[1]??sim.friendlies):sim.guards
     const targets=execution?sim.friendsWithVip:player?sim.combatants:opponents
     shot.age+=dt
     const speed=speedOf(velocity),next=flight(weapon,pos,velocity,dt,shot.wind),nextSpeed=speedOf(velocity)
@@ -148,6 +148,6 @@ export function advanceRounds(sim,dt){
       }
       sim.damage(shooter,hit,impactDamage(weapon,impactSpeed,zone),zone==='head')
     }
-    if(!guard&&t<=1)sim.soundAt(end,6)
+    if(!guard&&!shooter.battle&&t<=1)sim.soundAt(end,6)
   }
 }

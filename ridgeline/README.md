@@ -313,3 +313,11 @@ The [character model](assets/alpine-soldier.glb) includes a woodland operator, a
 In the game, movement follows terrain and travel speed. The GLB includes in-place clips for inspection in a standard glTF viewer. See the [character authoring guide](tools/operator/README.md) for the rebuild steps, scene list, pose capture commands and renderer details.
 
 The head and skin use CC0 MakeHuman and MPFB anatomy from [Browser Game Character](../browser-game-character/). The [credits](assets/CREDITS.txt) include attribution for the earlier uniform and source rig.
+
+## Ash Crossing
+
+Choose **Ash Crossing · Inferno** in the solo briefing or co-op lobby, or [open the briefing](https://jonragland.com/ridgeline/?mission=inferno). Stay on the south ridge to watch the battle. The two numbers above the field show the surviving fighters outside your squad. ▲ means Rangers hold a position, ▼ means hostiles hold it and ◇ means neither has captured it yet. Small green chevrons mark Rangers.
+
+Start on return fire. Send a pair forward or take a teammate to copy each case. Suppress defenders near the search area. Bring the files back to the southern extraction zone. Reinforcements can reopen a route or cut it off behind you. Restart to fight another battle on the same ground.
+
+[Project Inferno development notes and mission format](PROJECT_INFERNO.md)

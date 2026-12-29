@@ -171,7 +171,7 @@ export function uniforms(material,laptop){
   material.uniforms.skinChannel={value:source.channels.indexOf('skin')/255}
   material.uniforms.eyeChannel={value:source.channels.indexOf('eye')/255}
   return u=>{
-    const {id,side}=u,scout=side===3
+    const id=u.id,side=u.side===4?0:u.side,scout=side===3
     const root=new T.Group(),muzzle=spark.clone()
     root.scale.setScalar(scout?.937:.956)
     root.add(muzzle);muzzle.visible=false

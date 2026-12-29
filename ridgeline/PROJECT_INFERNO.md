@@ -1,0 +1,47 @@
+# Project Inferno
+
+## Part 2 — independent warfare
+
+The playable reference is [Ash Crossing](https://jonragland.com/ridgeline/?mission=inferno). Use **Solo mission** or **Online co-op**. The ordinary three-case intel mission controls completion. Losing the independent Rangers does not fail the mission. The host alone runs AI, movement, damage and territory changes. Each restart draws a fresh battle seed. A test can pass `battleSeed` to `new Mission(map, options)`.
+
+### Studio and engine contract
+
+A version 4 mission opts in with a top-level `battlefield` object. Start with an existing valid rescue or three-case intel map. File coordinates are in metres with north along −Z. Place every centre on walkable ground reachable from Alpha. The authoring tool can validate a candidate with `checkMission` before export. Use `deploymentWorld` to validate and construct the live world. Versions 1–3 and staged version 5 operations keep their own rules. No runtime state belongs in saved JSON.
+
+```json
+{
+  "points": [
+    {"name":"West Gate","x":-24,"z":0,"radius":9},
+    {"name":"Market","x":0,"z":0,"radius":9},
+    {"name":"East Gate","x":24,"z":0,"radius":9}
+  ],
+  "bases": [{"x":0,"z":32},{"x":0,"z":-32}],
+  "squads":3,
+  "waveSeconds":18
+}
+```
+
+Exactly three points have 1–18 character names and integer radii of 4–30 m. Bases are in friendly, hostile order. Each faction has 1–8 squads of four, including reserves. Wave intervals are 6–180 whole seconds, varied by ±25%. Empty slots must cool down for six seconds. A team pushed off every position can send a second section. Avoid placing a base next to the other team's insertion or beside a primary objective. The engine checks routes but the designer controls sight lines.
+
+`src/inferno/front.js` exposes `reinforce(sim,f,start?,preferred?)` to host-side triggers. It returns the number deployed, possibly zero. A preferred point is a zero-based index. `sim.battlefield` contains teams, groups, points, stats and a private seeded draw function. Point owner −1 means unclaimed. Faction 0 means friendly and 1 hostile. Pressure ranges from −1 (hostile control) to +1 (friendly). A numerical advantage moves it every half second. The original owner holds until the other side completes a capture.
+
+`Mission.emit('battle', {event,time,...fields})` enters the transient simulation event queue. Consumers read it alongside existing shot, impact, pass, damage and reload events before the next drain. Coordinates are world metres and time is in simulation seconds. The event name is separate from the engine event type.
+
+| Event | Additional fields |
+| --- | --- |
+| infantry.wave | f, point, count, x, z |
+| infantry.loss | f, unit, x, z |
+| position.taken | f, previous, point, x, z |
+
+Battle units have fixed IDs, `battle:true` and side 4 (Ranger) or 2 (hostile). Only the two player squads are commandable. The renderer reuses the existing allied uniform, actor pool and distance levels. The lobby negotiates Inferno support before offering the built-in scenario key or custom JSON. A replica receives unit poses and validated owner/pressure pairs. Oversize battlefield state uses bounded deflate inside the existing packet limit. Durable state travels in snapshots. Do not grant commands or damage on receipt of a presentation event.
+
+### Validation and performance
+
+From `ridgeline/`, run `npm ci`, `npm test`, `npm run build:qa`, `npm run build`, `node tests/inferno-browser.mjs` and `node tests/inferno-browser.mjs release`. The build regenerates both release pages. The browser script also accepts the deployed URL, checks the exact response bytes and runs that response in Chromium. Use `node tests/inferno-profile.mjs` for three 120-second hands-off rounds at each of two infantry budgets. Measure rendering separately on target devices.
+
+The 30 Hz engine retains normal ballistics. Five perception decisions, three navigation requests from movement and one shelter search can start per tick. A sparse 48 m cell index limits target searches. Distant squads sample less often. Pairs alternate movement and cover fire. Defense, retreat, replenishment and regrouping depend on contacts, suppression, ammunition and local strength. Projectile storage already compacts in place. Profile before adding a pool for short-lived rifle rounds.
+
+### Milestone log
+
+1. **Independent infantry** on `inferno/infantry-warfare`, based on main `0d40f85`. In six unattended rounds the leader fired zero shots and survived. At 24 independent fighters the Rangers held all points in seed 7 and lost all in 12 and 41. Mean host step took 0.37–1.47 ms and p95 took 0.62–4.39 ms. At 64 fighters, mean was 0.53–1.13 ms and p95 was 1.40–4.47 ms. Peak active rifle rounds reached six. Measurements include concurrent builds in the four-core Cloud environment. CPU Chromium at 1280×720 fell to about 10 FPS with a 480×270 internal surface. These simulation numbers cannot predict GPU frame rates. Keep the default at 24 for now. The first regression run passed 697 tests. The legacy objectives also passed an input-driven walkthrough with the battle layer disabled.
+2. **Combined arms**, **barrages**, **director**, **events** and **effects integration** remain open. Recheck main for Part 1 at each merge. Rebuild generated pages on the combined source if both sessions change them.

@@ -1,3 +1,4 @@
+import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate'
 import {advanceSight,recoil} from './handling.js'
 import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
@@ -19,6 +20,7 @@ import {decodeBuild,encodeBuild} from './arsenal.js'
 import {ARM_SECONDS} from './equipment.js'
 import {depotMap,depotName} from './practice.js'
 import {siestaMap,siestaName} from './siesta.js'
+import {infernoMap} from './inferno/map.js'
 import {Chart} from './cartography.js'
 import {Relay,hasRelay} from './relay.js'
 
@@ -31,11 +33,14 @@ const VERSION=10
 // clients from original missions or Siesta.
 const TERRAIN_REVISION=2
 const OPERATION_REVISION=1
+const INFERNO_REVISION=1
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
-const selectedMap=app=>app.choice==='siesta'?app.siesta:app.library[app.choice]
+const ASH_CROSSING='ash-crossing-v1'
+const selectedMap=app=>app.choice==='siesta'?app.siesta:app.choice==='inferno'?app.inferno:app.library[app.choice]
 const MAX_PACKET=15900,CHUNK=5500,MAX_QUEUE=9,MAX_ACTIONS=20
+const MAX_BATTLE_STATE=32768
 // Keep the original allowance for v1 and Siesta. Terrain and environment
 // extensions each require explicit peer support and allow 30 chunks.
 const mapChunks=extended=>extended?30:12
@@ -69,7 +74,16 @@ const notice=(str,ms=3200)=>{if(typeof document!=='undefined'&&$('#notice'))toas
 function send(channel,packet){
   if(!channel?.open)return false
   try{
-    const payload=JSON.stringify(packet)
+    let payload=JSON.stringify(packet)
+    // Dense imported battlefields plus both squads' full orders and
+    // sightings can exceed a relay packet. Keep each state atomic and
+    // preserve the relay's normal state coalescing and session checks.
+    if(payload.length>MAX_PACKET&&packet.t==='state'&&packet.front&&channel.inferno){
+      const bytes=strToU8(payload)
+      if(bytes.length>MAX_BATTLE_STATE)return false
+      const packed=btoa(String.fromCharCode(...deflateSync(bytes,{level:1})))
+      payload=JSON.stringify({t:'state',session:packet.session,packed})
+    }
     if(payload.length>MAX_PACKET)return false
     channel.send(payload)
     return true
@@ -149,6 +163,7 @@ const quant=(v,s=100)=>Math.round((v||0)*s)
 // since either may be controlled at the next authoritative snapshot.
 const BASIC_FIELDS=12,GUARD_FIELDS=14,SOLDIER_FIELDS=33,VAULT_FIELDS=6,SLOT_INDEX=20,KIT_INDEX=25
 const PRIMARY_INDEX=28,SECONDARY_INDEX=29,DRAWN_INDEX=30,STOWED_INDEX=31,SPARE_INDEX=32
+const rifleAI=u=>u.side===2||u.battle
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
     (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.tagged?32:0)|(u.waiting?64:0),
@@ -157,7 +172,7 @@ function packUnit(u){
     ...(u.side<2?[quant(u.pitch,1000),u.ammo,u.reserve,quant(u.reload,1000),quant(u.cool,1000),quant(u.hurtAngle,1000),
       quant(u.revive),quant(u.down),u.slot,u.reviver??-1,u.zoom,quant(u.melee),quant(u.lift),
       kits.indexOf(u.kit),u.charges,quant(u.toolCool,1000),
-      encodeBuild(u.primary),encodeBuild(u.sidearm),+u.drawn,u.stowed,u.spare]:u.side===2?[u.ammo,quant(u.reload,1000)]:[]),
+      encodeBuild(u.primary),encodeBuild(u.sidearm),+u.drawn,u.stowed,u.spare]:rifleAI(u)?[u.ammo,quant(u.reload,1000)]:[]),
     ...(u.vault?[quant(u.vault.start.x),quant(u.vault.start.z),quant(u.vault.end.x),quant(u.vault.end.z),quant(u.vault.lift),quant(u.vault.elapsed)]:[])]
 }
 // A full set of 72 route stops and all sightings must fit in one relay
@@ -169,6 +184,13 @@ function packOrders(o){
 }
 function packCase({done,search:t}){
   return done?1:t?[t.side,t.lead,t.helper,t.pair,quant(t.elapsed),+t.blocked]:0
+}
+// Both peers have validated the same points. Only ownership and pressure
+// change. Never take point positions or additional slots from a snapshot.
+function validFront(battlefield,front){
+  if(!battlefield)return front===undefined
+  return Array.isArray(front)&&front.length===battlefield.points.length&&front.every(row=>
+    Array.isArray(row)&&row.length===2&&[-1,0,1].includes(row[0])&&Number.isInteger(row[1])&&Math.abs(row[1])<=100)
 }
 // Operation names, goal positions and dependencies come from the validated
 // map and seed on both machines. Only replicate progress. Each goal uses
@@ -225,7 +247,7 @@ function packVehicles(vehicles){
 function readVehicles(sim,text){
   if(typeof text!=='string')return null
   const n=sim.vehicles.length
-  if(!sim.operation)return text.length===n&&!/\D/.test(text)?text:null
+  if(!sim.operation&&!sim.battlefield)return text.length===n&&!/\D/.test(text)?text:null
   if(text.length!==Math.ceil(n/3)||/[^0-9a-q]/.test(text))return null
   const values=new Uint8Array(n)
   for(let i=0;i<n;i+=3){
@@ -246,9 +268,10 @@ export function snapshot(sim,ack){
   return {t:'state',ack,sight,wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
     shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
-    vehicles:sim.operation?packVehicles(sim.vehicles):sim.vehicles.map(v=>v.integrity).join(''),
-    teams:sim.intel||sim.operation?sim.teams.map(side=>side.map(packOrders)):sim.teams,intel:sim.intel?.map(packCase),
+    vehicles:sim.operation||sim.battlefield?packVehicles(sim.vehicles):sim.vehicles.map(v=>v.integrity).join(''),
+    teams:sim.intel||sim.operation||sim.battlefield?sim.teams.map(side=>side.map(packOrders)):sim.teams,intel:sim.intel?.map(packCase),
     ...(sim.operation?{operation:packOperation(sim.operation)}:{}),
+    ...(sim.battlefield?{front:sim.battlefield.points.map(p=>[p.owner,quant(p.pressure)])}:{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -419,10 +442,21 @@ export class Replica {
   }
   accept(data){
     const sim=this.sim,previous=sim.players[1],wasDrawn=previous.drawn,builds=[]
+    if(data.packed!==undefined){
+      if(!sim.battlefield||typeof data.packed!=='string'||data.packed.length>MAX_PACKET)return false
+      try{
+        const bytes=Uint8Array.from(atob(data.packed),c=>c.charCodeAt(0))
+        const raw=inflateSync(bytes,{out:new Uint8Array(MAX_BATTLE_STATE+1)})
+        if(raw.length>MAX_BATTLE_STATE)return false
+        const state=JSON.parse(strFromU8(raw))
+        if(state?.t!=='state'||state.session!==data.session||state.packed!==undefined)return false
+        data=state
+      }catch{return false}
+    }
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
-    if(!validOperation(sim.operation,data))return false
+    if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front))return false
     const vehicles=readVehicles(sim,data.vehicles)
     if(vehicles===null||sim.vehicles.some((v,i)=>Number(vehicles[i])>VEHICLES[v.k].integrity))return false
     for(let j=0;j<sim.units.length;j++){
@@ -430,7 +464,11 @@ export class Replica {
       if(!Array.isArray(vals)||!vals.every(Number.isFinite))return false
       const flags=vals[4]
       if(!Number.isInteger(flags)||flags<0||flags>127)return false
-      if(flags&64){
+      if(sim.units[j].battle){
+        // Reinforcements recycle only the fixed autonomous slots. A missed
+        // update can span either transition or a complete replacement.
+        if(!sim.battlefield||flags&64&&(!(flags&16)||vals[3]!==0))return false
+      }else if(flags&64){
         // A reserve can enter the field once, never become the leader
         // while off-map or turn an already deployed soldier back off.
         if(!sim.operation||!sim.units[j].waiting||!(flags&16)||vals[3]!==0||
@@ -445,7 +483,7 @@ export class Replica {
         const primary=decodeBuild(vals[PRIMARY_INDEX]),sidearm=decodeBuild(vals[SECONDARY_INDEX])
         if(primary?.role!==KITS[kits[vals[KIT_INDEX]]].role||sidearm?.role!=='sidearm'||![0,1].includes(vals[DRAWN_INDEX]))return false
         builds[j]={primary,sidearm,drawn:!!vals[DRAWN_INDEX]}
-      }else if(vals.length!==(sim.units[j].side===2?GUARD_FIELDS:BASIC_FIELDS))return false
+      }else if(vals.length!==(rifleAI(sim.units[j])?GUARD_FIELDS:BASIC_FIELDS))return false
     }
     // Validate both slot permutations before mutating either squad. A guest
     // may rejoin long after several handoffs, with no intermediate events.
@@ -482,6 +520,9 @@ export class Replica {
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     if(sim.operation)readOperation(sim.operation,data.operation)
+    if(sim.battlefield)sim.battlefield.points.forEach((p,i)=>{
+      p.owner=data.front[i][0];p.pressure=data.front[i][1]/100
+    })
     sim.saved=sim.intel?sim.intel.every(site=>site.done):!!data.saved
     sim.escort=sim.prisoner&&[0,1].includes(data.escort)?data.escort:null
     sim.progress=sim.intel&&!sim.saved?0:num(data.progress,0,sim.operation?30000:200)/100
@@ -509,8 +550,8 @@ export class Replica {
       const [x,z,yaw,hp,b,moving,known,alert,flash,hit,target,rescue,pitch,ammo,reserve,reload,cool,hurt,revive,down,
         ,reviver,zoom,melee,lift,,charges,toolCool]=data.units[u.id]
       const next={...point(x,z),yaw:yaw/1000}
-      const joining=u.waiting&&!(b&64)
-      if(sim.operation)u.waiting=!!(b&64)
+      const joining=(u.waiting||u.battle&&u.dead)&&!(b&64)
+      if(sim.operation||u.battle)u.waiting=!!(b&64)
       u.dead=!!(b&16);u.hp=u.dead?0:num(hp,0,MAX_HP)
       u.crouch=!!(b&1);u.sprinting=!!(b&2);u.aim=!!(b&4);u.hidden=!!(b&8)
       u.moving=num(moving,0,90)/10;u.known=num(known,0,TAG_TIME*10)/10;u.alert=num(alert,0,100)/100
@@ -531,8 +572,8 @@ export class Replica {
           const [sx,sz,ex,ez,peak,elapsed]=data.units[u.id].slice(SOLDIER_FIELDS)
           u.vault={start:point(sx,sz),end:point(ex,ez),lift:num(peak,0,250)/100,elapsed:num(elapsed,0,VAULT_TIME*100)/100}
         }else u.vault=null
-      }else if(u.side===2){
-        // Guards are issued deterministically in map order. Keep their
+      }else if(rifleAI(u)){
+        // NPCs are issued deterministically in map order. Keep their
         // magazine and reload pose in sync even for a reconnecting guest.
         const gun=weaponFor(u)
         u.ammo=Math.floor(num(data.units[u.id][12],0,gun.mag))
@@ -801,7 +842,7 @@ export class Online {
   // Manual WebRTC has no reusable lobby code. Retain the host simulation
   // and locked kits, close the old connection and require a fresh approval.
   savableOperation(){
-    return this.suspended||this.selection&&this.app.sim&&this.connected&&!this.provisional
+    return this.suspended||(this.selection||this.map?.battlefield)&&this.app.sim&&this.connected&&!this.provisional
   }
   pauseDirect(message){
     this.destroy()
@@ -852,7 +893,7 @@ export class Online {
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
         send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,
-          environment:1,theater:1,operations:OPERATION_REVISION})
+          environment:1,theater:1,operations:OPERATION_REVISION,inferno:INFERNO_REVISION})
       }
     }
     channel.on('data',raw=>{
@@ -916,6 +957,7 @@ export class Online {
       channel.environment=p.environment===1
       channel.theater=p.theater===1
       channel.operations=p.operations===OPERATION_REVISION
+      channel.inferno=p.inferno===INFERNO_REVISION
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)
@@ -1074,6 +1116,12 @@ export class Online {
     const village=this.map instanceof Scenario&&this.map.name===siestaName
     const landform=hasLandform(this.map),environment=this.map.version>=3,theater=this.map.version>=4
     const operations=this.map.version===5
+    const battlefield=!!this.map.battlefield
+    if(battlefield&&!this.partner.inferno){
+      notice('Your partner needs the Inferno update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     if(operations&&!this.partner.operations){
       notice('Your partner needs the operations update to play this mission.')
       this.decline(this.partner,'version')
@@ -1103,18 +1151,25 @@ export class Online {
       try{this.selectTime()}
       catch(e){this.fail('Cannot host this mission. '+e.message);return}
     }
-    const text=JSON.stringify(village?SIESTA:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
+    const builtIn=battlefield&&this.map===this.app.inferno
+    const text=JSON.stringify(village?SIESTA:builtIn?ASH_CROSSING:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
     if(parts>mapChunks(landform||environment)){this.fail('This mission is too large for co-op transfer.');return}
     let sent=send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
       ...(operations?{operations:OPERATION_REVISION,selection:this.selection}:{}),
+      ...(battlefield?{inferno:INFERNO_REVISION}:{}),
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
     for(let i=0;i<parts&&sent;i++)sent=send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
-    if(!sent&&operations&&this.partner)this.fail('Could not send the mission. Try a fresh connection.')
+    if(!sent&&(operations||battlefield)&&this.partner)this.fail('Could not send the mission. Try a fresh connection.')
   }
   manifest(p){
     const landform=p.landform===true,environment=p.environment===true
     if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=(this.transit?.id??this.revision)||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
+    if(p.inferno!==undefined&&(p.inferno!==INFERNO_REVISION||!environment||p.theater!==true||
+      typeof p.night!=='boolean'||!oneOf(p.level,LEVELS,null))){
+      this.fail('The host sent an incompatible battlefield. Load the same version of Ghost Commander.')
+      return
+    }
     let selection
     if(p.operations!==undefined||p.selection!==undefined){
       if(p.operations!==OPERATION_REVISION||!environment||p.theater!==true||typeof p.night!=='boolean'||!oneOf(p.level,LEVELS,null)){
@@ -1126,7 +1181,7 @@ export class Online {
     }
     this.transit={id:p.id,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
       who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),selection,text:'',
-      alpha:p.alpha,locked:p.locked}
+      alpha:p.alpha,locked:p.locked,battlefield:p.inferno===INFERNO_REVISION}
     this.ready=false
     this.arm(22000,'The mission transfer stopped. Ask the host to re-open the room.')
   }
@@ -1137,10 +1192,12 @@ export class Online {
     if(t.index!==t.parts)return
     this.transit=null
     try{
-      const raw=JSON.parse(t.text)
+      const source=JSON.parse(t.text)
+      const raw=source===ASH_CROSSING?infernoMap():source
       if(hasLandform(raw)!==t.landform||(raw?.version>=3)!==t.environment||(raw?.version>=4)!==t.theater||
         (raw?.version===5)!==!!t.selection)throw Error('Mission format mismatch.')
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
+      if(!!this.map.battlefield!==t.battlefield)throw Error('Battlefield mismatch.')
       if(t.selection){
         this.resolveSelection(t.selection)
         if(this.preview.operation&&this.night!==t.night)throw Error('Operation time mismatch.')
@@ -1253,7 +1310,7 @@ export class Online {
     const sim=this.app.sim,channel=this.partner
     if(!sim||!channel)return
     if(sim.status==='live'&&(channel.dataChannel?.bufferedAmount||0)>40000)return
-    if(!send(channel,{...snapshot(sim,this.ack),session:this.session})&&sim.operation){
+    if(!send(channel,{...snapshot(sim,this.ack),session:this.session})&&(sim.operation||sim.battlefield)){
       // A data channel can start closing one tick before its close event.
       // Treat a rejected state like a lost link to preserve the host run.
       this.closed(channel)
@@ -1566,6 +1623,7 @@ export class Online {
     const issue=this.signallerDown&&host&&!full?`<div class="net-alert row wrap">Lobby service interrupted. ${btn('Reconnect','net-reconnect','radio','slim')}</div>`:''
     const maps=app.library.map((m,i)=>`<option value="${i}" ${!this.depot&&i===app.choice?'selected':''}>${esc(m.name)}${i?'':' · Original'}</option>`).join('')+
       `<option value="siesta" ${!this.depot&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>`+
+      `<option value="inferno" ${!this.depot&&app.choice==='inferno'?'selected':''}>Ash Crossing · Inferno</option>`+
       `<option value="kit" ${this.depot?'selected':''}>${depotName} · Kit practice</option>`
     const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
     const resolved=this.preview||this.map,{intel,operation:op}=resolved
@@ -1640,7 +1698,7 @@ export class Online {
       const previous=this.map,choice=app.choice,depot=this.depot
       this.depot=map.value==='kit'
       if(this.depot)this.map=depotMap(app.original)
-      else{app.choice=map.value==='siesta'?'siesta':Number(map.value);this.map=selectedMap(app)}
+      else{app.choice=['siesta','inferno'].includes(map.value)?map.value:Number(map.value);this.map=selectedMap(app)}
       try{this.selectTime()}
       catch(e){
         this.map=previous;app.choice=choice;this.depot=depot

@@ -1,3 +1,4 @@
+import {startBattle,advanceBattle,faction,signal} from './inferno/front.js'
 import {advanceSight,resetSight} from './handling.js'
 import {dialFor} from './scope.js'
 import {World, deploymentWorld, BOUND, at, actors, clamp, lerp, pos, round, point, bearing, dist, dist2, diff, rng, PI} from './world.js'
@@ -120,7 +121,7 @@ function indoorSlot(world,p,j){
 }
 
 export class Mission {
-  constructor(map,{world,coop=false,difficulty,squads,night,selection}={}){
+  constructor(map,{world,coop=false,difficulty,squads,night,selection,battleSeed}={}){
     if(map.version===5){
       world=deploymentWorld(map,selection,coop)
       map=world.map
@@ -153,7 +154,7 @@ export class Mission {
       const start=at(map,side===0?'alpha':'bravo')
       const goal=plan?plan.stages[0].goals.find(g=>!g.optional):
         map.collectIntel?map.intel[0]:at(map,'prisoner')
-      const leader=add('leader',side,-1,start,start.heading??bearing(start,goal))
+      const leader=add('leader',side,-1,start,start.heading??bearing(start,map.battlefield?.points[1]??goal))
       this.inputs[side].yaw=leader.yaw;this.inputs[side].pitch=-.115;leader.pitch=-.115
       this.players.push(leader)
       for(let j=0;j<4;j++){
@@ -180,6 +181,7 @@ export class Mission {
     this.friendsWithVip=this.prisoner?[...this.friendlies,this.prisoner]:this.friendlies
     issueEquipment(this,plan?operationSquads(plan,squads):squads)
     if(plan)startOperation(this)
+    if(map.battlefield)startBattle(this,add,battleSeed??Math.floor(Math.random()*4294967296))
     this.clock=0
     for(const a of this.friendlies)if(a.slot===0||a.slot===2)a.crouch=a.startLow=true
   }
@@ -393,7 +395,7 @@ export class Mission {
       }
     }
     u.hp=Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
-    if(u.side===2&&u.hp>0)this.alarm(u,from)
+    if(u.side===2&&!u.battle&&u.hp>0&&!from.battle)this.alarm(u,from)
     if(u.role!=='leader'){
       u.threat=pos(from.x,from.z);u.stress=1.6
     }
@@ -404,6 +406,14 @@ export class Mission {
       resetSight(u);lowerRifle(u);u.melee=0;u.zoom=0;u.rescue=null;u.attending=null;u.aid=null;u.down=0
       u.shelter=null;u.threat=null
       u.dead=u.side>=2
+      if(u.battle){
+        const f=faction(u)
+        u.returnAt=this.time+6
+        this.battlefield.stats.losses[f]++
+        signal(this,'infantry.loss',{unit:u.id,f,x:u.x,z:u.z})
+        if(f&&from.side<2)this.stats.neutralized++
+        return
+      }
       if(u.role==='vip'){
         this.status='lost';this.execution=null;this.release=null;this.progress=0
         this.message('Prisoner killed')
@@ -467,7 +477,7 @@ export class Mission {
     // Residual sway prevents point-perfect tracking even at close range.
     const spread=syncAim?Math.min(.0015,w.ads*1.2):(guard?(w.aiSpread*(u.lookout?.5:1)+Math.atan2(.16,d))/this.dials[1]:w.aiSpread)*
       (u.moving>.35?1.55:1)*(u.stress>0?2.4:1)*braced(w,u)
-    const error=v?spread:Math.atan2(1.8,d)
+    const error=v?spread*(u.battle?(guard?1.35:2.9):1):Math.atan2(1.8,d)
     const yaw=bearing(u,mark)+(this.random()*2-1)*error
     const pitch=aimPitch(w,d,targetHeight-up(u))+(this.random()*2-1)*error*.74
     u.cool=guard?Math.max(w.cool,(.45+this.random()*.48)*w.aiCool/(.49*this.dials[1])):Math.max(w.cool,w.aiCool*(1+this.random()*6/7))
@@ -479,6 +489,17 @@ export class Mission {
     }
     u.flash=.085;u.ammo--
     launch(this,u,yaw,pitch)
+    if(u.battle){
+      this.battlefield.stats.shots[faction(u)]++
+      u.cool=(w.belt?.22:.46)+this.random()*.34
+      u.firedUntil=this.time+5
+      if(v?.side<2){
+        recordIncoming(this,u,v)
+        this.lastFire[v.side]=this.time
+        this.quietAt[v.side]=this.time+AFTER_CONTACT
+      }
+      return true
+    }
     if(!guard)this.quietAt[u.side]=this.time+AFTER_CONTACT
     else if(v){
       recordIncoming(this,u,v)
@@ -555,7 +576,7 @@ export class Mission {
     const id=v?.id??-1
     if(u.aimTarget!==id){
       u.aimTarget=id;u.aim=true;u.burst=0
-      u.settle=u.side===2?(.55+this.random()*.35)/this.dials[1]:
+      u.settle=u.battle?.33+this.random()*.27:u.side===2?(.55+this.random()*.35)/this.dials[1]:
         (prepared||v?.firedUntil>this.time) ? .14+this.random()*.09 : .24+this.random()*.13
     }
     u.settle=Math.max(0,u.settle-dt*(u.stress>0?(u.side===2?.63:.84):1))
@@ -906,11 +927,12 @@ export class Mission {
     if(think)for(const u of this.friendlies)u.hidden=this.world.brush(u)
     this.danger=0
     for(const g of this.guards){
-      if(g.hp<=0)continue
+      if(g.hp<=0||g.battle)continue
       if(think)this.perceive(g,interval)
       this.guardAI(g,dt)
       this.danger=Math.max(this.danger,g.alert)
     }
+    if(this.battlefield)advanceBattle(this,dt)
     advanceRounds(this,dt)
     if(this.status!=='live')return
     advanceEquipment(this,dt)
