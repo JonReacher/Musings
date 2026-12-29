@@ -165,12 +165,18 @@ test('features replace one another, smooth eases a rock face and unpaint removes
   }
 })
 
+// Mean absolute second difference at 2 m intervals. A straight contour
+// scores zero at any angle. The original mask jumps one cell at a time.
+function contourRoughness(edges){
+  let change=0
+  for(let i=2;i<edges.length;i++)change+=Math.abs(edges[i]-2*edges[i-1]+edges[i-2])
+  return change/(edges.length-2)
+}
+
 test('slanted cliff and canyon contours lose the stair steps while keeping the full drop',()=>{
   // Locate the 8 m contour along both orientations of the mesh diagonal.
-  // A straight line has zero second difference. A raw mask jumps by 2 m
-  // every time the edge crosses a row.
   function roughness(ground,sign,slope){
-    let change=0,last,delta
+    const edges=[]
     for(let x=-40;x<=40;x+=2){
       let lo=x*slope,hi=lo+28
       assert.ok(sign*ground(x,lo)>14)
@@ -180,11 +186,9 @@ test('slanted cliff and canyon contours lose the stair steps while keeping the f
         if(sign*ground(x,z)>8)lo=z
         else hi=z
       }
-      if(delta!=null)change+=Math.abs(lo-last-delta)
-      if(last!=null)delta=lo-last
-      last=lo
+      edges.push(lo)
     }
-    return change/39
+    return contourRoughness(edges)
   }
   for(const [code,sign] of [['c',1],['y',-1]])for(const slope of [-.83,-.4,-.25,.25,.4,.83]){
     const state=new MapEdits(mission())
@@ -201,6 +205,39 @@ test('slanted cliff and canyon contours lose the stair steps while keeping the f
     assert.ok(steps.natural<.22&&steps.natural<steps.off*.35,JSON.stringify(steps))
     assert.ok(steps.light<steps.off&&steps.strong<steps.light)
   }
+})
+
+test('generated canyon banks become smoother across seeds without losing either side',()=>{
+  // Trace a contour 7 m above the nominal bed on both banks. Along each
+  // grid row the intersection can be read directly from adjacent heights.
+  function edge(height,z,bed,direction){
+    const level=8+.009*z
+    for(let i=0;i<74;i+=2){
+      const x=bed+i*direction,a=height(x,z),b=height(x+2*direction,z)
+      if(a<level&&b>=level)return x+direction*2*(level-a)/(b-a)
+    }
+    assert.fail('Missing canyon bank at Z '+z)
+  }
+  const seeds=[...Array(20).keys(),443,1977,134588,4294967295]
+  const steps={}
+  for(const wallSmoothing of wallSmoothingLevels){
+    let change=0
+    for(const seed of seeds){
+      const raw=mission('canyon',224)
+      Object.assign(raw.landform,{seed,wallSmoothing})
+      const {height}=cleanMap(raw).terrain,west=[],east=[]
+      for(let z=-92;z<=92;z+=2){
+        let bed=-26
+        for(let x=-24;x<=26;x+=2)if(height(x,z)<height(bed,z))bed=x
+        west.push(edge(height,z,bed,-1))
+        east.push(edge(height,z,bed,1))
+      }
+      change+=contourRoughness(west)+contourRoughness(east)
+    }
+    steps[wallSmoothing]=change/(2*seeds.length)
+  }
+  assert.ok(steps.natural<steps.off*.7,JSON.stringify(steps))
+  assert.ok(steps.off>steps.light&&steps.light>steps.natural&&steps.natural>steps.strong,JSON.stringify(steps))
 })
 
 test('wall smoothing is reversible, retains manual grades and avoids changing other features',()=>{
