@@ -13,9 +13,9 @@ function stroke(map,p,options={}){
   return assetStroke(map,{...settings,...options},p)
 }
 
-test('all 64 props can be brushed at their chosen size and turn with one reversible edit',()=>{
+test('all 65 props can be brushed at their chosen size and turn with one reversible edit',()=>{
   const kinds=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3])
-  assert.equal(kinds.length,64)
+  assert.equal(kinds.length,65)
   for(const kind of kinds){
     const state=new MapEdits(field(224,'rolling')),before=editorJSON(state.map)
     const q=pos(-36,-42)

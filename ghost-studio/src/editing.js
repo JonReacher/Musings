@@ -53,7 +53,7 @@ const aliases={
   boat:'fishing coast harbor vehicle',bollard:'coast harbor pier',
   rubble:'debris bricks ruin',sandbags:'barricade wall defense',wreck:'abandoned vehicle car',
   hedgehog:'barricade obstacle',wire:'damaged cable infrastructure',lampPost:'street light night',
-  crater:'lower hole terrain trench',redoubt:'elevation raise terrain mound fortification',blaze:'fire burning light smoke embers night',
+  crater:'lower hole terrain trench',casemate:'fort shelter bunker rooftop raised concrete terrain',redoubt:'elevation raise terrain mound fortification',blaze:'fire burning light smoke embers night',
   road:'path street paved cobbles',mast:'antenna',kiosk:'market',kiln:'smokestack',crate:'box supplies',desk:'briefcase'
 }
 export function toolKeywords(kind,label,category){

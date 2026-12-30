@@ -37,7 +37,7 @@ def exercise(browser):
     }''', arg=selector)
     palette = find(selector)
     kinds = palette.evaluate_all('bs=>bs.map(b=>b.dataset.kind)')
-    assert len(kinds) == len(set(kinds)) == 64
+    assert len(kinds) == len(set(kinds)) == 65
     # Only the fir uses an embedded image. All other previews come from
     # the game's geometry, including visual handles for ground and fire.
     blank = palette.evaluate_all('''bs=>bs.filter(b=>{
@@ -52,7 +52,7 @@ def exercise(browser):
     board = find('#ed-map').bounding_box()
     # Leave a clear lane between the teams, prisoner and extraction.
     columns = [-72, -55, -38, -21, 21, 38, 55, 72]
-    rows = [-68, -51, -34, -17, 0, 17, 34, 70]
+    rows = [-68, -51, -34, -17, 0, 17, 34, 51, 70]
     for i, button in enumerate(palette.all()):
         button.click()
         x, z = columns[i % 8], rows[i // 8]
@@ -83,7 +83,7 @@ def exercise(browser):
     tab.wait_for_selector('[data-screen=pause]')
     assert not errors, errors
     tab.close()
-    print('All 64 scenery previews, stamps, export, clean import and night deployment passed.')
+    print('All 65 scenery previews, stamps, export, clean import and night deployment passed.')
 
 
 if __name__ == '__main__':
