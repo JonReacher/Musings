@@ -123,3 +123,19 @@ In a large zone, one pair covers the deeper approaches while the other pair adva
 - Repeat with `node tests/check-mission-coop.mjs missions/cinder-inferno.json`, `node tests/cinder-roof.mjs` and `node tests/territory-trials.mjs --map missions/cinder-inferno.json --rounds 15 --jobs 3 --modes ai --seconds 2700 --seed 101` under ridgeline. The AI harness removes player leaders and substitutes independent soldiers from the opening allotment. An idle player still affects decisions and counts in the ring. Trial support losses include emplacements.
 - With the 18-second interval, 240 friendly and 255 enemy reserves, seeds 47–58 lasted 18:19 to 23:17 and averaged 20:01. All twelve finished by continuous hold. Eleven enemy wins (91.7%) exceeded the requested 60–70% range. The next sample uses fresh seeds and changes only the finite reserves.
 - In the revised city the first three seeds, 101–103, ended after 1,397, 1,573 and 1,110 seconds with two enemy wins. The longer sample continues during integration. All 48 focused checks passed, including a live climb and descent and a slow-loading heartbeat test. Two Chromium profiles exchanged 12 chunks and 98 actor slots, acknowledged a Bravo input and agreed on 40 inside per side with 290 and 240 reserves. Solo release checks covered walking, orders, map, pause, restart and exit. Level validation found zero errors and nine advisories for high support density, active infantry and coincident effect peaks.
+
+## Milestone 7 · inferno/battle-report
+
+[City battle PR 123](https://github.com/JonReacher/Musings/pull/123) merged at `037eefe`. Both deployed pages matched. The balance goal was subsequently revised to 70–80% enemy victories when no player squad is present, with at least 15 minutes of fighting. The first six AI-only trials at 290 / 240 split three wins apiece, lasting 18:30 to 26:13. Testing the next force allocation against the original set of twelve full-city seeds keeps the comparison reproducible.
+
+### What decided the battle
+
+The host counts time contested, empty, below minimum and under each side’s superiority, plus the number of countdowns started. The report explains the hold, elimination or time-limit result. The chart uses up to 65 real count samples including the opening and final tick. It halves the previous history when full and doubles the sampling interval. Totals use every tick, even when a short reversal falls between samples.
+
+Both commanders see the infantry ledger, surviving force and reserves. Killed infantry equal all deployed less active and still-revivable casualties. Mobile vehicle totals exclude stationary machine guns. Each squad gets its own kills, dead and wounded. Presence is elapsed time with at least one eligible member inside the circle. Two members inside for the same second contribute one second. Kill credit requires a tracked attacker.
+
+Only the completed sample series travels on the wire. It is part of the validated terminal snapshot so a late Bravo sees the same chart without replaying events. Territorial compatibility advances to revision 3. Both clients need the same build. Restart discards the previous report. Legacy missions retain the original results screen.
+
+### Validation
+
+The isolated implementation passed 136 focused tests, including a maximum-roster packet. After city integration 37 report, territorial and network tests passed. Two separate Chromium profiles agreed on a time-limit draw, both squad rows, chart and totals. Layout checks include 960, 390 and 320 pixel widths. Repeat `node tests/territory-report-browser.mjs` with the QA build and `node tests/territory-browser.mjs` with the release. The latter scenario is South Hill, an independent authored mission that finishes a short friendly hold.
