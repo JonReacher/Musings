@@ -18,10 +18,13 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {Online} from '../src/network.js'
 import {KITS,seat} from '../src/kits.js'
 import {configure} from '../src/arsenal.js'
-import {EXFIL,Mission,neutral,movePlayer} from '../src/sim.js'
+import {EXFIL,Mission,neutral,movePlayer,focusShot} from '../src/sim.js'
+import {clearShot,up} from '../src/combat.js'
 import {bearing,checkMission,defaultMap,emptyMap,dist,at,item,pos} from '../src/world.js'
 import {editableMap,editorJSON,MapEdits,move} from '../src/editor-state.js'
 import {siestaMap} from '../src/siesta.js'
+import {infernoMap} from '../src/inferno/map.js'
+import {setSuppression} from '../src/suppression.js'
 import {issuedSquad} from '../src/operation-plan.js'
 import {cooperativeMap} from './network-operation.mjs'
 
@@ -145,6 +148,7 @@ async function direct(){
   map.initialRoe='return' // Keep all four sentries available for the sync drill.
   const [h,g]=await connectDirect(map)
   await directOrders(h,g)
+  await infernoFire()
   await village()
   await canyon()
   await lantern()
@@ -168,6 +172,45 @@ async function connectDirect(map,night,selection){
   await h.acceptExchange(g.invite)
   await deploy(h,g,false,selection)
   return [h,g]
+}
+// Exercise the actual manual offer and answer, including on machines where
+// a headless browser cannot gather ICE candidates. No public broker is used.
+async function infernoFire(){
+  const [h,g]=await connectDirect(infernoMap())
+  const a=h.app.sim,b=g.app.sim,p=a.players[1],guest=b.players[1]
+  const field=a.battlefield,v=field.vehicles.find(o=>o.kind==='mg'&&o.f===1)
+  const {tick}=await walkTogether(h,g)
+  const near=()=>{
+    const start={x:p.x+.55,y:up(p),z:p.z+2}
+    field.salvos.push({v,start,end:{...start,z:p.z-2},arrival:a.time,cannon:false})
+  }
+  setSuppression(a,'half','off')
+  near();near();near()
+  await tick()
+  h.sendState()
+  await until(()=>guest.suppression===.5)
+  assert.equal(b.humanSuppression,'half')
+  assert.equal(b.aiSuppression,'off')
+  assert.equal(b.events.filter(e=>e.type==='pass'&&e.weight===1&&e.id===guest.id).length,3)
+  assert.deepEqual(b.battlefield.points.map(t=>t.owner),field.points.map(t=>t.owner))
+  setSuppression(a,'off','full')
+  near()
+  const ammo=p.ammo
+  for(let i=0;i<15;i++)await tick(neutral(),{...neutral(),fire:true,pitch:.55})
+  h.sendState()
+  await until(()=>b.time>=a.time-.006&&guest.ammo===p.ammo)
+  assert.equal(b.humanSuppression,'off')
+  assert.equal(b.aiSuppression,'full')
+  assert.equal(guest.suppression,0)
+  assert(p.ammo<ammo-1&&p.climb>0)
+  assert(Math.abs(p.climb-guest.climb)<.000002)
+  const peak=p.climb
+  for(let i=0;i<30;i++)await tick()
+  h.sendState()
+  await until(()=>b.time>=a.time-.006)
+  assert(p.climb>0&&p.climb<peak*.2)
+  assert(Math.abs(p.climb-guest.climb)<.000002)
+  console.log('Ash Crossing passed direct deployment, mounted fire, live suppression settings and automatic sight recovery.')
 }
 async function walkTogether(h,g,crouch=false){
   const a=h.app.sim,dt=1/30
@@ -297,6 +340,7 @@ async function playIronJunction(h,g){
   const sim=h.app.sim,replica=g.app.sim,op=sim.operation,dt=1/30
   const paths=[[],[]],targets=[null,null],angles=sim.players.map(p=>p.yaw)
   const goals=()=>op.stages[op.stage].goals
+  let defended=false,climbed=false
   for(let tick=0;sim.status==='live'&&tick<30*210;tick++){
     const inputs=[]
     for(let side=0;side<2;side++){
@@ -313,7 +357,22 @@ async function playIronJunction(h,g){
       // starting position instead of taking the shorter market exit.
       const separate=op.index===4&&op.stage===0&&goals()[side].active
       const goal=separate?goals()[side]:op.index===5?goals()[0]:sim.objective(side)
-      if(!goal.active||goal.kind==='survive')continue
+      if(!goal.active)continue
+      if(goal.kind==='survive'){
+        // Remain in the yard for the whole timer, including after a
+        // handoff. Stay low and return short bursts only down a clear lane.
+        defended=true
+        input.crouch=true
+        const target=sim.guards.filter(g=>focusShot(sim.world,p,g)&&clearShot(sim,p,g,up(g)-.32))
+          .sort((a,b)=>dist(p,a)-dist(p,b))[0]
+        if(target){
+          input.aim=true
+          input.yaw=bearing(p,target)
+          input.pitch=Math.atan2(up(target)-.32-up(p),dist(p,target))
+          input.fire=tick%30<8
+        }
+        continue
+      }
       if((goal.kind==='search'||goal.kind==='disable')&&sim.inReach(p,goal)){
         if(sim.nextInteraction(side)?.action==='operation'){
           if(side)g.command('interact',[])
@@ -339,6 +398,7 @@ async function playIronJunction(h,g){
     g.step(dt,inputs[1])
     await until(()=>h.queue.length||replica.players[1].id!==sim.players[1].id,2)
     h.step(dt,inputs[0])
+    if(defended&&sim.players.some(p=>p.climb>0))climbed=true
     if(phase!==op.stage){
       h.sendState()
       await until(()=>replica.operation.stage===op.stage,2)
@@ -349,6 +409,7 @@ async function playIronJunction(h,g){
   await until(()=>replica.status===sim.status)
   assert.equal(replica.operation.reason,op.reason)
   assert.equal(sim.status,'won',op.name+' / '+op.reason+' / '+sim.time)
+  if(defended)assert(climbed&&sim.stats.shots>1,'the defending commanders never fired a burst')
   console.log(op.name,'completed on both native peers in',sim.time.toFixed(2),'game seconds.')
 }
 

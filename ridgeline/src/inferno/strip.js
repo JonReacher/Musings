@@ -69,14 +69,25 @@ function territoryStrip(sim,node){
   const clock=timeLimit?'Limit '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):''
   write(incident,[clock,notice(sim.battlefield,sim.time).trim()].filter(Boolean).join(' · '))
 }
-export function showFront(sim,node){
+export function showFront(sim,node,level='full'){
   const b=sim.battlefield
-  if(!b){node.hidden=true;return}
-  if(sim.time<b.nextStrip)return
-  b.nextStrip=sim.time+.25;node.hidden=false
-  if(sim.territory)return territoryStrip(sim,node)
-  if(node.className==='territory')node.className=''
+  if(!b||!level){node.hidden=true;return}
+  // A preset change or a temporary reveal must be visible immediately,
+  // even between updates of the battle clock.
+  if(!node.hidden&&b.stripLevel===level&&sim.time<b.nextStrip)return
+  b.stripLevel=level;b.nextStrip=sim.time+.25;node.hidden=false
   const count=f=>b.teams[f].reduce((n,u)=>n+Number(u.hp>0),0)
+  if(level==='simple'){
+    const task=fieldTask(b,sim.time)
+    const text=sim.territory?territoryStatus(sim)+'   '+sim.territory.counts.join(' / '):
+      task?.active?task.title+' · '+Math.ceil(b.task.until-sim.time)+'s':
+        'Rangers '+count(0)+'   /   Hostiles '+count(1)
+    node.className=sim.territory?'simple zone':'simple'
+    if(node.textContent!==text)node.textContent=text
+    return
+  }
+  if(sim.territory)return territoryStrip(sim,node)
+  if(node.className)node.className=''
   const labels=b.points.map(p=>{
     const side=states[p.owner]
     return name(p)+' '+(side?['▲','▼'][p.owner]:'◇')

@@ -1,4 +1,6 @@
 @import './inferno/debrief.css';
+@import './hud-menu.css';
+@import './binding-menu.css';
 @import './mapui.css';
 @import './benchmark.css';
 @import './diagnostics.css';
@@ -283,6 +285,8 @@ b,strong{font-weight:600}
   width:max-content;max-width:96%;text-align:center;overflow-wrap:anywhere;color:#ffe594;background:#101815c9;
   border-bottom:1px solid #d5b4778c;padding:.35em .85em;font:500 clamp(9px,1vw,13px)/1.5 var(--mono)}
 #battle-line::first-line{color:#f6edd5}
+#battle-line.simple{background:none;border:0;padding:0;text-shadow:0 1px 3px #000,0 0 4px #000;font-size:clamp(11px,1vw,16px)}
+#battle-line.simple.zone{left:2.35%;top:3%;transform:none}
 #app:not([data-screen=game]) #battle-line{display:none}
 @media(max-width:640px){#battle-line{white-space:pre-line;top:16%}}
 .mission-options:has(#battle-intensity){grid-template-columns:minmax(0,1fr) auto auto}

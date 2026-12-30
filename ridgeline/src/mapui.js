@@ -1,4 +1,5 @@
 import {territoryStatus} from './inferno/strip.js'
+import {padLayout,promptFor} from './bindings.js'
 import {$,ico,key,logo,esc} from './ui.js'
 import {Chart,CHART_SIZE,ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
 import {currentStage,goalStatus,goalTask,goalHint,goalRadius,operationClock,reserveLabel,stageRule} from './operation-ui.js'
@@ -263,7 +264,7 @@ export class MapUI{
     this.detail=$('.tm-detail');this.keys=$('.tm-keys');this.dial=$('.tm-dial')
     this.cache={}
     canvas.addEventListener('pointermove',e=>{
-      if(this.pan?.id===e.pointerId){
+      if(this.pan&&(this.pan.id==null||this.pan.id===e.pointerId)){
         const {x,y,focus}=this.pan,dx=x-e.clientX,dy=y-e.clientY
         this.pan.drag||=Math.hypot(dx,dy)>4
         if(this.pan.drag){
@@ -276,42 +277,50 @@ export class MapUI{
       this.pointerInside=true;this.pointOnMap(e)
     })
     canvas.addEventListener('pointerleave',()=>{this.pointerInside=false})
-    canvas.addEventListener('pointerup',e=>{
-      if(e.pointerId!==this.pan?.id)return
-      if(!this.pan.drag)app.order('mark',this.cursor)
-      this.pan=null
-    })
-    canvas.addEventListener('lostpointercapture',()=>{this.pan=null})
+    canvas.addEventListener('lostpointercapture',e=>{if(this.pan?.id===e.pointerId)this.pan=null})
     canvas.addEventListener('pointerdown',e=>{
       e.preventDefault()
+      app.input.device(false)
       this.pointerInside=true;this.pointOnMap(e)
-      if(e.button===2||e.button===1){
-        if((sim.intel||sim.operation||this.chart.wide)&&this.zoom>1){
-          this.pan={id:e.pointerId,x:e.clientX,y:e.clientY,focus:this.focus}
-          canvas.setPointerCapture(e.pointerId)
-        }else app.order('mark',this.cursor)
-        return
-      }
-      if(e.button!==0)return
-      const group=this.pickPair(e.shiftKey)
-      if(group>=0){app.setGroup(group);return}
-      this.issue(e.shiftKey?'route':this.tool==='recon'?'recon':'route')
+      app.input.pointerDown(e)
     })
+    canvas.addEventListener('pointerup',e=>app.input.up(e))
+    canvas.addEventListener('pointercancel',()=>{this.pan=null;app.input.router.reset();app.input.physical.clear()})
     this.dial.addEventListener('pointermove',e=>{
       const node=e.target.closest('[data-slot]')
       if(node&&e.pointerType==='mouse')this.select(+node.dataset.slot,false)
     })
     this.paintWheel();this.update()
   }
+  panInput(down,e,tap){
+    const {app}=this,sim=app.sim
+    if(!down){
+      if(this.pan&&!this.pan.drag)app.order('mark',this.cursor)
+      this.pan=null
+      return
+    }
+    // A key held over the map drags from the current pointer, just like
+    // a mouse button. Tap actions are resolved after pointer release.
+    if(!tap&&this.pointerInside&&(sim.intel||sim.operation||this.chart.wide)&&this.zoom>1){
+      const id=e?.pointerId
+      this.pan={id,x:this.pointerX,y:this.pointerY,focus:this.focus}
+      if(id!=null)e.target.setPointerCapture(id)
+    }else app.order('mark',this.cursor)
+  }
+  pointerAction(){
+    const group=this.pickPair(false)
+    if(group>=0)this.app.setGroup(group)
+    else this.issue(this.tool==='recon'?'recon':'route')
+  }
   update(){
     const app=this.app
     if(app.screen!=='map'||!this.chart)return
     $('.tm-groups').innerHTML=groupButtons(app,'map')
     this.wholeLabel=app.sim.operation&&$('.tm-groups [data-group="0"] span')
-    $('.tm-pad-pair').innerHTML=app.pad?(app.settings.cyclePairs?key('← →')+' Cycle pairs':'Repeat for all'):''
-    $('.tm-next').innerHTML=key(app.pad?'Y':'Q')+' Next menu'
+    $('.tm-pad-pair').innerHTML=app.pad?(app.settings.cyclePairs?key(promptFor(app.settings,'pair1 pair2',true,'← →'))+' Cycle pairs':'Repeat for all'):''
+    $('.tm-next').innerHTML=key(app.input.label('mapNext'))+' Next menu'
     this.zoomLabel()
-    $('#tm-back-key').textContent=app.pad?'B':'Tab'
+    $('#tm-back-key').textContent=app.input.label(app.pad?'mapClose':'map')
     this.frame(.1)
   }
   paintWheel(){
@@ -356,6 +365,7 @@ export class MapUI{
   }
   cycle(delta){this.select((this.slot+delta+4)%4)}
   pointOnMap(e){
+    this.pointerX=e.clientX;this.pointerY=e.clientY
     this.aim(this.chart.fromEvent(e,undefined,this.focus,this.zoom))
   }
   get nextZoom(){
@@ -366,11 +376,14 @@ export class MapUI{
   zoomLabel(){
     const button=$('.tm-zoom'),large=this.chart.terrain.arid||this.chart.wide||!!this.app.sim.operation
     const action=large?(this.nextZoom===1?'Overview':'Zoom '+this.nextZoom+'×'):this.zoom===1?'Zoom in':'Zoom out'
-    button.innerHTML=key(this.app.pad?'RT':'Z')+' '+action
+    const {settings,input,pad}=this.app
+    const hint=(id,original)=>promptFor(settings,id,pad,original)
+    button.innerHTML=key(input.label('mapZoom'))+' '+action
     button.setAttribute('aria-pressed',String(this.zoom>1))
     $('.tm-hints').innerHTML=hints(this.app.pad?
-      [['RS','Cursor'],['LT','Fine'],['X','Waypoint'],['Press RS','Undo']]:
-      [['Click','Plot stop'],['Shift + click','Waypoint'],large&&this.zoom>1?['Right drag','Pan']:['Right click','Mark']])
+      [[padLayout(settings).cursor,'Cursor'],[hint('mapFine','LT'),'Fine'],[hint('mapRoute','X'),'Waypoint'],[hint('mapUndo','Press RS'),'Undo']]:
+      [[hint('mapPoint','Click'),'Plot stop'],[hint('mapRoute','Shift + click'),'Waypoint'],
+        large&&this.zoom>1?[hint('mapPan','Right drag'),'Pan']:[hint('mapPan','Right click'),'Mark']])
   }
   toggleZoom(){
     this.pan=null
@@ -490,8 +503,10 @@ export class MapUI{
     if(!why&&changing)verb='Change'
     if(!why&&id==='moveRoute'&&ready)verb=ready===pairs.length?'Stage':'Split'
     const heading=commandName(id)
-    const confirm=pad?this.flick?'LB':'A':'Enter'
-    this.html('center',`<button class="tm-${confirm.toLowerCase()}" data-do="map-confirm" aria-label="${esc(verb+' · '+heading)}" ${why?'disabled':''}>
+    const label=(id,original)=>promptFor(this.app.settings,id,pad,original)
+    const select=padLayout(this.app.settings).select
+    const confirm=this.flick?label('mapFlick',pad?'LB':'—'):label('mapConfirm',pad?'A':'Enter')
+    this.html('center',`<button class="tm-${confirm.toLowerCase().replace(/[^a-z]/g,'')}" data-do="map-confirm" aria-label="${esc(verb+' · '+heading)}" ${why?'disabled':''}>
       <small>${groupName(sim,side,group)}</small>${why?ico('lock',26):key(confirm)}<strong>${this.flick&&!why?'Release':verb}</strong></button>`)
     let hint=why||choice.help
     if(!why&&changing)hint=id==='recon'?'Turn the last waypoint into a recon point. Keep its place in the route.':
@@ -506,16 +521,16 @@ export class MapUI{
         hint='Copying needs two soldiers in the same pair. Revive a casualty, switch pairs or go with a teammate.'
     }
     if(!why&&!changing&&sim.intel&&!sim.saved&&id==='route')
-      hint=(pad?'Select Recon point':'Press → for Recon')+' on a gold case to send a pair to copy it. Use Move route to start.'
+      hint=(pad?'Select Recon point':'Press '+label('mapRight','→')+' for Recon')+' on a gold case to send a pair to copy it. Use Move route to start.'
     if(!why&&id==='moveRoute'){
       if(ready)hint=ready===pairs.length?'On standby. This route will wait for Execute.':'Split orders. Only the pair on standby will wait.'
       else if(pairs.some(o=>o.staged?.points))hint='Start this draft now. It replaces the staged route for this selection.'
     }
     this.html('detail',`<strong class="${why?'muted':''}">${heading}</strong><span>${hint}</span>`)
     this.html('keys',hints(pad?[
-      ['LS','Select'],['↑ ↓','Step'],['A',why?'Confirm':verb],
-      ['RB','Stage route'],...this.app.settings.toggle?[]:[['LB',this.flick?'Release':'Flick LS']]
-    ]:[['Arrows','Select'],['Enter','Confirm'],['V','Stage route'],['R','Move route']]))
+      [select,'Select'],[label('mapPrevItem mapNextItem','↑ ↓'),'Step'],[label('mapConfirm','A'),why?'Confirm':verb],
+      [label('mapStage','RB'),'Stage route'],...this.app.settings.toggle?[]:[[label('mapFlick','LB'),this.flick?'Release':'Flick '+select]]
+    ]:[[label('mapUp mapDown mapLeft mapRight','Arrows'),'Select'],[confirm,'Confirm'],[label('mapStage','V'),'Stage route'],[label('mapMove','R'),'Move route']]))
   }
   operationPanel(sim,side,pad){
     const op=sim.operation,stage=currentStage(op),player=sim.players[side]
@@ -538,8 +553,8 @@ export class MapUI{
       const node=this.goals.children[i]
       const status=goalStatus(g,sim,side)
       const range=g.kind==='survive'||g.done?'':Math.round(dist(player,g))+' m'
-      const task=(g.optional?'Bonus · ':'')+goalTask(g,sim,side,pad)
-      const title='Locate '+g.code+' · '+g.name+' — '+goalHint(g,sim,side,pad)
+      const task=(g.optional?'Bonus · ':'')+goalTask(g,sim,side,pad,this.app.input.label('interact',pad))
+      const title='Locate '+g.code+' · '+g.name+' — '+goalHint(g,sim,side,pad,this.app.input.label('interact',pad))
       if(node.title!==title)node.title=title
       const [,,counter,action,distance,bar]=node.children
       if(counter.textContent!==status)counter.textContent=status
@@ -600,7 +615,8 @@ export class MapUI{
     c.restore()
   }
   drawView(sim,side,group,pad,pairs,left,top){
-    const {keys}=this.app.input,shift=!pad&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))
+    const {physical,router}=this.app.input
+    const shift=!pad&&router.lookup('Mouse0','map',physical).some(b=>b.action.id==='mapRoute')
     const tool=shift?'route':this.tool
     const site=snapSite(sim,this.cursor,tool),cursor=site??this.cursor
     const {ctx:c,X:px}=this.chart,scale=sim.intel||sim.operation||this.chart.wide?1/this.zoom:1
@@ -658,7 +674,7 @@ export class MapUI{
       text=site.code+' · '+site.file+' · '+(site.search?site.search.blocked?'Exposed':'Copying':'Final recon')
       if(site.search?.blocked)color=FOE
     }else if(goal&&selected<0&&!blocked.length){
-      text=goal.code+' · '+goalHint(goal,sim,side,pad)
+      text=goal.code+' · '+goalHint(goal,sim,side,pad,this.app.input.label('interact',pad))
       color=goalColor(goal)
     }else if(soldier&&(selected>=0||!report)){
       text=(selected>=0?'Select '+groups[selected]+'  /  ':'')+soldier.name+' · '+equipment(soldier)

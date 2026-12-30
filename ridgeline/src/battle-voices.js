@@ -1,5 +1,6 @@
 import transmissions from '../assets/radio-cues.json' with {type:'json'}
 import {dist2} from './world.js'
+import {hudLevels} from './hud-settings.js'
 import {weaponFor} from './kits.js'
 import {spatial} from './weapon-feedback.js'
 
@@ -108,7 +109,8 @@ export class BattleVoices {
     if(!pick||!active(pick.actor)||s.radio?.pending?.size||now<this.next||now<s.captionEnd)return
     const {actor:a,key,hostile,radio}=pick
     const audible=s.audible&&settings.radioVolume>0
-    if(!audible&&!settings.radioCaptions)return
+    const captions=hudLevels(settings,s.app.input?.reveal).captions
+    if(!audible&&!captions)return
     const options={priority:1}
     let gain=.71
     if(!radio){
@@ -131,7 +133,7 @@ export class BattleVoices {
     if(this.source)this.interrupt()
     if(audible){
       const source=s.line(offset,duration,gain,options)
-      if(!source&&!settings.radioCaptions)return
+      if(!source&&!captions)return
       this.source=source
       source?.addEventListener('ended',()=>{if(this.source===source)this.source=null},{once:true})
     }
@@ -143,11 +145,12 @@ export class BattleVoices {
       this.lastFaction=hostile
       this.phrases[+hostile][key]=now+18
     }
-    if(settings.radioCaptions){
+    if(captions){
       const caption=this.caption=s.caption??=document.getElementById('radio-caption')
       caption.firstElementChild.textContent=radio?'Rangers · Radio':hostile?'Enemy':a.side===4?'Ranger':a.name
       caption.lastElementChild.textContent=take?take[2]:cue[2]
       caption.classList.toggle('urgent',!!hostile)
+      caption.classList.toggle('simple',captions==='simple')
       caption.hidden=false
       s.captionEnd=now+Math.max(1.45,duration+.4)
     }

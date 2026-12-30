@@ -145,7 +145,7 @@ test('each primary and sidearm fires with its own build and retains its supply t
 })
 
 test('triggers distinguish burst, automatic, semi and bolt fire, and cancel a burst on weapon changes',()=>{
-  for(const [id,n] of [['m16',3],['m110',1],['sniper',2],['carbine',10]]){
+  for(const [id,n] of [['m16',3],['m110',1],['sniper',2],['carbine',18]]){
     const s=field(ARMORY[id])
     run(s,40,true)
     assert.equal(s.stats.shots,n,id)

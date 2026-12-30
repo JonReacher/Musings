@@ -85,7 +85,8 @@ function activate(sim,u,q){
   const {battlefield:b,world}=sim,{f,point}=u.group
   const yaw=bearing(q,b.points[point])
   Object.assign(u,q,{hp:MAX_HP,dead:false,waiting:false,yaw,heading:yaw,home:q,previous:null,
-    moving:0,stress:0,hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,
+    moving:0,stress:0,injuryTime:0,blastTime:0,pinTime:0,suppression:0,pressureHold:0,pressureTime:0,
+    hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,
     alert:0,known:0,tagged:0,firedUntil:0,phase:'advance',path:[],routeTime:0,coverAfter:0,
     shelter:null,crouch:false,reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
     goal:sim.territory?post(sim,u,b.points[point]):position(world,b.points[point],u.rank,f,b.random)})

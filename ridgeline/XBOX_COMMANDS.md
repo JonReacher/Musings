@@ -2,6 +2,8 @@
 
 [Quick start](README.md#play-with-an-xbox-controller) · [Weapon roster](ARMORY.md#weapon-roster) · [Squad field guide](SQUAD_SETUP.md) · [Route planning](README.md#plan-a-route)
 
+This guide lists the default layout. Use **Settings → Bindings → Xbox** for primary and alternate buttons, combinations, Tap and Hold actions, and stick swaps for the field, map and menus. **Controls** shows the active layout. Assign **Show full HUD** for a quick look at all panels when using Simple or Off.
+
 ## Squad and Armory
 
 Choose **Squad & armory** from the title screen. Use the D-pad or left stick to choose a soldier with up/down and a role with left/right. **X** cycles Engineer specialties. **RT** opens the selected soldier’s Armory.
@@ -81,7 +83,7 @@ The Xbox accessibility guidelines on [input](https://docs.xbox.com/build/game-pr
 
 ## Verification
 
-Run `npm test` and `npm run test:browser` from this directory. The command tests use the actual simulator, including an occlusion wall, a cooperative rescue and a downed teammate. The browser tests inject Xbox axes and button transitions through the Gamepad API and check the running game. Two connected tabs exchange real game packets over a local ordered queue. Co-op protocol 7 requires matching builds and carries both weapon builds, ammunition and the drawn weapon alongside the squad, mission and order state. The [direct WebRTC checks](README.md#build-and-measure) exercise guest equipment use, a volley, a switch to a squadmate and a casualty bleeding out.
+Run `npm test` and `npm run test:browser` from this directory. The command tests use the actual simulator, including an occlusion wall, a cooperative rescue and a downed teammate. The browser tests inject Xbox axes and button transitions through the Gamepad API and check the running game. Two connected tabs exchange real game packets over a local ordered queue. Co-op protocol 11 requires matching builds. The host shares both weapon builds, ammunition, the drawn weapon, sight movement and suppression settings alongside squad, mission and order state. The [direct WebRTC checks](README.md#build-and-measure) exercise guest equipment use, a volley, a switch to a squadmate and a casualty bleeding out.
 
 ### Hands-on controller checks
 

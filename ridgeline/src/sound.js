@@ -1,3 +1,4 @@
+import {hudLevels} from './hud-settings.js'
 import forest from '../assets/forest.mp3'
 import siesta from '../assets/siesta-morning.mp3'
 import rifle from '../assets/rifle.mp3'
@@ -62,7 +63,7 @@ export class Sound {
   constructor(app){
     this.app=app;this.buffers={};this.walk=0;this.voicing=0
     this.voices=new Set();this.last={}
-    this.direct=[];this.filtered=[];this.lines=[];this.net=[]
+    this.direct=[];this.filtered=[];this.passes=[];this.lines=[];this.net=[]
     this.samples=new Map()
     this.shoutCues=shoutCues
     this.battle=new BattleAudio(this)
@@ -85,7 +86,17 @@ export class Sound {
     this.master=ctx.createGain();this.master.connect(ctx.destination)
     this.master.gain.value=0
     this.bus=mixBus(ctx,this.master)
-    this.worldBus=this.battle.hearing.connect(ctx,this.bus)
+    // Crossfade the outdoor bed, reports and footfalls into a muffled mix.
+    // The dry path is untouched at rest. Radio, UI and the directional
+    // crack of the round passing the listener stay clear above that mix.
+    this.fieldBus=ctx.createGain();this.dry=ctx.createGain()
+    this.lowpass=ctx.createBiquadFilter();this.wet=ctx.createGain()
+    this.lowpass.type='lowpass';this.lowpass.Q.value=-3
+    this.lowpass.frequency.value=1450;this.wet.gain.value=0
+    this.fieldBus.connect(this.dry);this.dry.connect(this.bus)
+    this.fieldBus.connect(this.lowpass);this.lowpass.connect(this.wet);this.wet.connect(this.bus)
+    this.cracks=ctx.createGain();this.cracks.connect(this.bus)
+    this.worldBus=this.battle.hearing.connect(ctx,this.fieldBus)
     this.ringing=ctx.createGain();this.ringing.connect(this.bus)
     // Give the radio a little space around consonants while a line plays.
     // Keep the low end of gunfire intact and ambience at its usual level.
@@ -164,9 +175,18 @@ export class Sound {
     const now=this.ctx.currentTime
     this.master.gain.setTargetAtTime(level,now,.015)
     this.effects.gain.setTargetAtTime(clamp(s.weaponVolume/100,0,1),now,.015)
+    this.cracks.gain.setTargetAtTime(clamp(s.weaponVolume/100,0,1),now,.015)
     this.ringing.gain.setTargetAtTime(clamp(s.weaponVolume/100,0,1),now,.015)
     if(!level||!s.weaponVolume)this.stopWeapons(!!level)
     else if(s.blastHearing===false)this.battle.hearing.reset()
+  }
+  pressure(amount=0){
+    if(!this.ctx||amount===this.pressureLevel)return
+    const now=this.ctx.currentTime,t=amount>(this.pressureLevel||0)?.035:.085
+    this.pressureLevel=amount
+    this.dry.gain.setTargetAtTime(1-.96*amount,now,t)
+    this.wet.gain.setTargetAtTime(.76*amount,now,t)
+    this.lowpass.frequency.setTargetAtTime(3600-2400*amount,now,t)
   }
   get audible(){
     const s=this.app.settings
@@ -217,17 +237,17 @@ export class Sound {
     const i=last==null?Math.floor(Math.random()*count):(last+1+Math.floor(Math.random()*(count-1)))%count
     this.last[name]=i
     const offset=(first+i*(length+gap))/1000
-    return this.play(bank,gain,options.rate??1,options.pan??0,offset,length/1000,false,options)
+    return this.play(bank,gain,options.rate??1,options.pan??0,offset,length/1000,false,name==='pass'?{...options,pass:true}:options)
   }
   play(name,gain,rate=1,pan=0,offset=0,duration=null,loop=false,options=null){
     const ctx=this.ctx,buf=typeof name==='string'?this.buffers[name]:name
     if(!buf||!ctx||!Number.isFinite(gain)||!Number.isFinite(rate)||rate<=0||!Number.isFinite(pan))return
     if(options&&!this.reserve(gain,options.priority??1))return
     const source=ctx.createBufferSource(),when=ctx.currentTime+(options?.delay||0)
-    const {at,cutoff=ctx.sampleRate/2,line}=options||{}
-    const filtered=!!at||cutoff<ctx.sampleRate*.45
-    const pool=options&&(line?(at?this.lines:this.net):filtered?this.filtered:this.direct)
-    const dest=line?(at?this.worldBus:this.bus):pool?this.effects:name==='foot'?this.worldBus:this.bus
+    const {at,cutoff=ctx.sampleRate/2,line,pass}=options||{}
+    const filtered=!!pass||!!at||cutoff<ctx.sampleRate*.45
+    const pool=options&&(pass?this.passes:line?(at?this.lines:this.net):filtered?this.filtered:this.direct)
+    const dest=pass?this.cracks:line?(at?this.worldBus:this.bus):pool?this.effects:name==='foot'?this.worldBus:this.bus
     const strip=pool?.pop()??channel(ctx,dest,filtered,options||pan)
     const {input,pan:balance,frequency}=strip
     const wall=roomFilter(this.app.sim?.world,this.listenerRoom,at)
@@ -298,10 +318,11 @@ export class Sound {
   }
   updateRadio(events,now=performance.now()/1000){
     const {sim,side,settings:s}=this.app
+    const captions=hudLevels(s,this.app.input?.reveal).captions
     for(const e of events)if(e.type==='order'||e.type==='ping')this.event(e)
     if(sim?.status==='live'&&this.app.screen==='game')this.battle.events(events,sim,sim.players[side])
     const audible=this.audible&&s.radioVolume>0&&this.buffers.radio
-    if(!sim||sim.status!=='live'||!s.voice||document.hidden||!audible&&!s.radioCaptions){
+    if(!sim||sim.status!=='live'||!s.voice||document.hidden||!audible&&!captions){
       if(this.radio)this.resetRadio()
       return
     }
@@ -313,7 +334,10 @@ export class Sound {
     // A medic can be interrupted mid-name. Finish a report already on air
     // unless the speaker himself falls. Queued reports must still be current.
     if(current&&current.actor.hp<=0)this.releaseMic()
-    if(this.caption&&now>=this.captionEnd)this.caption.hidden=true
+    if(this.caption){
+      this.caption.hidden=!captions||now>=this.captionEnd
+      this.caption.classList.toggle('simple',captions==='simple')
+    }
     const call=this.radio.step(events,now,now>=this.voicing&&!this.speaker,s.radioBrief)
     if(!call){
       for(const e of events)this.battleVoices.event(e,sim,sim.players[side])
@@ -327,8 +351,9 @@ export class Sound {
     const [offset,length,words]=cue,duration=length/1000
     this.voicing=now+duration+.19
     this.currentCall=call
-    if(s.radioCaptions){
+    if(captions){
       const caption=this.caption??=document.getElementById('radio-caption')
+      caption.classList.toggle('simple',captions==='simple')
       caption.firstElementChild.textContent=actor.name
       caption.lastElementChild.textContent=words
       caption.classList.toggle('urgent',kind==='danger'||kind==='down')
@@ -347,6 +372,7 @@ export class Sound {
     if(e.type==='ping'||e.type==='order'&&(e.side===this.app.side||e.side===-1))this.tick(true)
   }
   frame(p,dt){
+    this.pressure(p.suppression)
     if(!this.audible)return
     const sim=this.app.sim,room=sim?.world.roomAt(p.x,p.z)
     const shelter=!room?0:room.k==='tent'?1:2

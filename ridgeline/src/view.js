@@ -1,4 +1,5 @@
 import {sightAngles} from './handling.js'
+import {strength} from './suppression.js'
 import {chooseRenderer,softwareCanvas} from './software.js'
 import {graphicsRecovery} from './recovery.js'
 import {FrameBudget,pixels,PRESETS,renderScale,effectiveQuality} from './performance.js'
@@ -247,7 +248,8 @@ export class View {
   }
   event(e){
     if(!this.sim)return
-    this.feedback.event(e.type==='cookoff'?{...e,type:'blast',kind:'grenade'}:e,this.sim.players[this.side],this.side,this.sim.world,this.clock)
+    this.feedback.event(e.type==='cookoff'?{...e,type:'blast',kind:'grenade'}:e,
+      this.sim.players[this.side],this.side,this.sim.world,this.clock,strength(this.sim.humanSuppression))
     const local=e.id===this.sim.players[this.side].id
     if(e.type==='shot'&&local){
       const p=this.sim.players[this.side],gun=weaponFor(p)
@@ -295,6 +297,13 @@ export class View {
     const started=performance.now()
     this.resize()
     const alive=p.hp>0,motion=this.settings.motion?1:0
+    // Apply to the world only in both renderers. Keep HUD text and
+    // sight markings readable even when suppressed inside a scope.
+    this.feedback.suppression=Math.min(this.feedback.suppression,alive?strength(sim.humanSuppression):0)
+    const blur=alive?Math.round((p.suppression||0)*(this.settings.combatEffects??1)*50)/50:0
+    if(blur||this.canvas.style.filter){
+      this.canvas.style.filter=blur?'blur('+(blur*2.65).toFixed(2)+'px) saturate('+(1-.52*blur).toFixed(2)+')':''
+    }
     const zoom=alive?p.zoom:0
     const treating=sim.friendlies.some(u=>u.reviver===p.id)
     const spec=weaponFor(p),tool=input.tool&&!!p.kit

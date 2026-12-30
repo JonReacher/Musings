@@ -23,7 +23,12 @@ def build(root):
         shutil.copyfile(ROOT / file, root / file)
     for folder in ('assets', 'node_modules'):
         (game / folder).symlink_to(ROOT / 'ridgeline' / folder, target_is_directory=True)
+    # Studio takes its territorial defaults from the shipped city. Preserve
+    # that real campaign alongside the one integrated by this test.
     (game / 'missions').mkdir()
+    city = game / 'missions/cinder-inferno.json'
+    original_city = ROOT / 'ridgeline/missions/cinder-inferno.json'
+    shutil.copyfile(original_city, city)
 
     def run(*args, ok=True):
         job = subprocess.run(['node', studio / 'level.mjs', *args], cwd=root, text=True,
@@ -49,7 +54,9 @@ def build(root):
     assert not (studio / 'index.html').exists()
     # Insertion is explicit and a duplicate slug cannot replace the first file.
     run(*integrate, ok=False)
-    assert list(target.parent.iterdir()) == [target] and json.loads(target.read_text()) == mission
+    assert set(target.parent.iterdir()) == {city, target}
+    assert city.read_bytes() == original_city.read_bytes()
+    assert json.loads(target.read_text()) == mission
     return release, mission
 
 
@@ -78,7 +85,8 @@ def exercise(browser, release, mission):
     picker.select_option(label=NAME)
     assert picker.input_value() == '1' and not page.locator('#op-index').count()
     picker.select_option(label=NAME + ' · Campaign')
-    assert picker.input_value() == 'roster0', errors
+    assert picker.input_value() == 'roster1', errors
+    assert 'Territorial Supremacy' in picker.locator('option[value=roster0]').text_content()
     assert page.locator('.brief-panel h2').text_content() == NAME
     assert page.locator('#op-index').input_value() == '1'
     assert page.locator('#op-seed').input_value() == '718'
@@ -89,7 +97,7 @@ def exercise(browser, release, mission):
     assert all(text in summary for text in ('Field check', 'Seed 718', 'Keep watch')), summary
     page.locator('[data-do=leave]').click()
     page.locator('[data-do=solo]').click()
-    assert picker.input_value() == 'roster0'
+    assert picker.input_value() == 'roster1'
     picker.select_option('1')
     assert picker.locator('option:checked').text_content() == NAME
     assert not page.locator('#op-index').count()

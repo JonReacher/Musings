@@ -1,3 +1,4 @@
+import {suppressPasses} from './suppression.js'
 import {lerp,clamp} from './world.js'
 import {eye,base,up} from './combat.js'
 import {flight,impactDamage,speedOf,MAX_FLIGHT} from './trajectory.js'
@@ -72,21 +73,6 @@ export function launch(sim,shooter,yaw,pitch,execution=false){
   sim.emit('shot',{id:shooter.id,start,yaw})
 }
 
-function suppress(targets,from,to,source,radius){
-  const dx=to.x-from.x,dz=to.z-from.z
-  for(const u of targets){
-    if(u.hp<=0||u.role==='leader')continue
-    const t=clamp(((u.x-from.x)*dx+(u.z-from.z)*dz)/(dx*dx+dz*dz||1),0,1)
-    const x=from.x+dx*t,z=from.z+dz*t
-    if((u.x-x)**2+(u.z-z)**2>radius**2)continue
-    const y=lerp(from.y,to.y,t)
-    if(Math.abs(y-up(u))>1.85)continue
-    // Near misses and strikes on the face of a nearby piece of cover count.
-    u.stress=Math.max(u.stress,1.4)
-    u.threat=source
-  }
-}
-
 // Test only the segment the round actually traversed this step. Waiting for
 // the final impact would put a supersonic crack behind the distant report.
 function flyby(sim,shot,a,b,hit,speed,nextSpeed){
@@ -103,7 +89,9 @@ function flyby(sim,shot,a,b,hit,speed,nextSpeed){
     if((x-p.x)**2+(y-ear)**2+(z-p.z)**2>2.7**2)continue
     if((shot.start.x-x)**2+(shot.start.z-z)**2<3**2)continue
     if(sim.world.trace(p,{x,z},ear,y,0,false,true)<=1)continue
-    sim.emit('pass',{id:p.id,side:p.side,x,y,z})
+    // The audible crack travels farther than the gameplay effect. Only
+    // the hostile round's recorded closest approach triggers a flinch.
+    sim.emit('pass',{id:p.id,side:p.side,x,y,z,weight:shot.near?.[p.id]||0})
   }
 }
 
@@ -122,7 +110,7 @@ export function advanceRounds(sim,dt){
     const surface={}
     const {hit,zone,t}=contact(sim.world,pos,next,targets,0,true,shooter,surface)
     const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
-    suppress(opponents,pos,end,start,weapon.suppression)
+    suppressPasses(sim,opponents,shot,pos,end,hit,Math.min(1,t))
     const impactSpeed=lerp(speed,nextSpeed,Math.min(1,t))
     if(!weapon.pellets)flyby(sim,shot,pos,end,hit,speed,impactSpeed)
     if(t>1&&shot.age<MAX_FLIGHT&&Math.max(Math.abs(end.x),Math.abs(end.z))<sim.world.bound+18){

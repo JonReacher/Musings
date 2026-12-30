@@ -143,7 +143,19 @@ try{
       check(await js("g.settings.quality='low';sample()"))
       assert(!await js('v.renderer.software'))
       await key('o')
-      assert(await js('draw();!v.resolve'),'Normal low quality should draw straight to the canvas')
+      // Inferno retains the last render target for later flashes. Check
+      // where the rifle and terrain actually draw while the pass is idle.
+      const direct=await page.evaluate(()=>{
+        const renderer=v.renderer,render=renderer.render,draws=[]
+        renderer.render=function(scene,camera){
+          if(scene===v.hands||scene===v.scene)
+            draws.push([scene===v.hands?'rifle':'world',this.getRenderTarget()===null])
+          return render.call(this,scene,camera)
+        }
+        try{draw()}finally{renderer.render=render}
+        return draws
+      })
+      assert.deepEqual(direct,[['rifle',true],['world',true],['rifle',true]],'Normal low quality should draw straight to the canvas')
       await key('o');await key('o')
       await js("v.canvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true}))")
       const recovered=await js('sample()')

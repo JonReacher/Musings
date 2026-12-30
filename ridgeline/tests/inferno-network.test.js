@@ -71,13 +71,13 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
   assert.match(g.lastError,/invalid mission/i)
 })
 
-test('older guests can play classic maps but cannot start an incompatible battlefield',t=>{
+test('protocol 11 guests with older battlefield support can play classic maps only',t=>{
   for(const active of [false,true])for(const inferno of [undefined,1,2,3,4]){
     const net=client(t),channel=new EventEmitter(),packets=[]
     if(!active)net.map=emptyMap()
     Object.assign(channel,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
     net.bind(channel)
-    net.receive(channel,{t:'ask',v:10,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1,inferno})
+    net.receive(channel,{t:'ask',v:11,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1,inferno})
     net.accept()
     if(active)assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
     else assert.equal(packets[0].t,'manifest')

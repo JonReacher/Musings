@@ -36,10 +36,11 @@ def exercise(browser):
         find('#ed-'+field).fill(str(value))
         key('Enter')
 
+    # All 65 scenery tools get previews. The road tool keeps its SVG icon.
     icons = find('.ed-library [data-group=Assets] :is(canvas,img)')
     tab.wait_for_function("""() => {
         const icons=document.querySelectorAll('.ed-library [data-group=Assets] :is(canvas,img)')
-        return icons.length===64 && [...icons].every(el=>el.tagName!='IMG'||el.naturalWidth>0)
+        return icons.length===65 && [...icons].every(el=>el.tagName!='IMG'||el.naturalWidth>0)
     }""")
     assert icons.evaluate_all("""els=>els.every(el=>{
         if(el.tagName==='IMG')return el.naturalWidth>0
@@ -48,7 +49,8 @@ def exercise(browser):
         for(let i=3;i<data.length;i+=4)if(data[i])n++
         return n>100 && n<el.width*el.height
     })""")
-    for group, count in [('Markers',6), ('Paint',11), ('Assets',65), ('All',82)]:
+    assert find('.ed-library [data-group=Assets] [data-kind=road] svg').count() == 1
+    for group, count in [('Markers',6), ('Paint',11), ('Assets',66), ('All',83)]:
         find(f'[data-filter={group}]').click()
         assert find('.ed-library button:visible').count()==count, group
     for w, h in [(1920, 1080), (1366, 768), (1280, 720), (1024, 600), (390, 844)]:

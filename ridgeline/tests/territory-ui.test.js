@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {territoryBrief,territoryForces,territoryStatus,showFront} from '../src/inferno/strip.js'
 import {MapUI} from '../src/mapui.js'
+import {InputRouter} from '../src/input-router.js'
 import {Chart} from '../src/cartography.js'
 import {infernoMap} from '../src/inferno/map.js'
 import {Mission} from '../src/sim.js'
@@ -30,8 +31,32 @@ test('Supremacy HUD uses both authoritative counts, reserves and the uninterrupt
   s.time=1
   showFront(s,node)
   assert.equal(state.textContent,'Enemy superiority · 0:01')
+  showFront(s,node,'simple')
+  assert.equal(node.className,'simple zone')
+  assert.equal(node.textContent,'Enemy superiority · 0:01   0 / 6')
+  showFront(s,node,false)
+  assert.equal(node.hidden,true)
+  showFront(s,node,'full')
+  assert.equal(node.hidden,false)
+  assert.equal(node.className,'territory')
+  assert.equal(state.textContent,'Enemy superiority · 0:01')
   showFront({},node)
   assert.equal(node.hidden,true)
+})
+
+test('the compact front line prioritizes an active task and responds immediately to a HUD change',()=>{
+  const node={},s={time:10,battlefield:{teams:[[{hp:55},{hp:0}],[{hp:90},{hp:60}]],
+    points:[{name:'Courtyard',owner:0}],task:{kind:'defend',point:0,status:'active',progress:.2,until:17.4}}}
+  showFront(s,node,'simple')
+  assert.equal(node.textContent,'Defend Courtyard · 8s')
+  showFront(s,node,'full')
+  assert.match(node.textContent,/Rangers 1.*Courtyard ▲.*Hostiles 2\nDefend Courtyard.*20%/)
+  showFront(s,node,false)
+  assert(node.hidden)
+  s.battlefield.task.status='secured'
+  showFront(s,node,'simple')
+  assert.equal(node.textContent,'Rangers 1   /   Hostiles 2')
+  assert(!node.hidden)
 })
 
 test('Supremacy map shows the measured control radius without rescue or file markers',()=>{
@@ -51,7 +76,9 @@ test('Supremacy map shows the measured control radius without rescue or file mar
     else assert(labels.includes(map.battlefield.points[0].name.toUpperCase()))
     assert.doesNotMatch(labels.join(' '),/PRISONER|EXTRACT|LEDGER/)
   }
-  const ui=new MapUI({sim,side:0,input:{keys:new Set()}})
+  const app={sim,side:0,settings:{},input:{physical:new Set()}}
+  app.input.router=new InputRouter({app})
+  const ui=new MapUI(app)
   Object.assign(ui,{page:0,slot:0,zoom:1,pointerInside:true,preview:[],chart:{...chart,ctx:c,draw(){}}})
   for(const [z,where] of [[0,'INSIDE ZONE'],[33,'OUTSIDE ZONE']]){
     ui.cursor={x:0,z}

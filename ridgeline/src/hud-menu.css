@@ -1,0 +1,34 @@
+.hud-profiles,.hud-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.hud-profiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
+.hud-profiles button{display:grid;text-align:left;align-content:start;gap:.4rem;padding:1rem 1.15rem;border:1px solid var(--line2);background:#0e1917db}
+.hud-profiles strong{font:600 1.46rem/1 var(--cond);text-transform:uppercase;letter-spacing:.04em}
+.hud-profiles button span,.hud-part small{font:400 .93rem/1.3 var(--body);color:var(--muted)}
+.hud-profiles button[aria-pressed=true]{border-color:var(--sea);background:#152e27f5;box-shadow:inset 0 3px var(--sea)}
+.hud-profiles button[aria-pressed=true] strong{color:var(--sea)}
+.hud-profiles button:hover,.hud-switch button:hover{background:#344942}
+.hud-tip{font-size:.97rem;color:#d7e4df}
+.hud-tip .hint{font-size:.78rem;color:var(--sea)}
+.hud-groups .pane{padding:1.1rem 1.35rem .55rem}
+.hud-groups h3{padding-bottom:.6rem}
+.hud-part{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.64rem 0;border-top:1px solid var(--line)}
+.hud-part b{font-size:1.04rem}.hud-part small{display:block;font-size:.87rem}
+.hud-switch{display:flex;gap:2px;flex:none}
+.hud-switch button{font:600 1rem var(--cond);text-transform:uppercase;min-width:3.25rem;padding:.48rem .63rem;color:#ccd8d5;background:#293733b8}
+.hud-switch [aria-pressed=true]{color:#081b16;background:var(--sea)}
+.hud-switch [aria-pressed=true][data-level=off]{color:#131919;background:#bcc6c1}
+#radio-caption.simple{background:#071411a6;font-size:1rem;border:0;text-shadow:0 1px 2px #000}
+#radio-caption.simple b{display:none}
+#radio-caption.simple.urgent{color:var(--warm)}
+@media(max-width:1000px){
+ .hud-groups{grid-template-columns:1fr}
+ .hud-profiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bind-tabs{flex-wrap:wrap}
+}
+@media(max-width:580px){
+ .bind-tabs .btn{padding:0 .6rem;font-size:1rem;min-height:38px}
+ .bind-tabs .btn svg{display:none}
+ .hud-groups .pane{padding:.9rem}
+ .hud-profiles button{padding:.9rem}.hud-profiles button span{font-size:.87rem}
+ .hud-part{flex-wrap:wrap;gap:.5rem}
+ .hud-switch{flex-grow:1}.hud-switch button{flex:1}
+}

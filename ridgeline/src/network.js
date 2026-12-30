@@ -2,6 +2,8 @@ import {packSites,readSites,validSites} from './environment-sites.js'
 import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate'
 import {missionChoice,rosterOptions,selectedMap} from './roster.js'
 import {advanceSight,recoil} from './handling.js'
+import {recoverPressure,strength,strengthName} from './suppression.js'
+import {startCycle,tickCooldown} from './firing.js'
 import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
 import {Scenario,checkMission,clamp,deploymentWorld,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
@@ -34,7 +36,7 @@ import {Relay,hasRelay} from './relay.js'
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
 // Both peers must agree on the weather, sight inputs and recoil prediction.
-const VERSION=10
+const VERSION=11
 // The first terrain build sent boolean true. Its one-cell rock faces have
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
@@ -52,10 +54,11 @@ const MAX_BATTLE_STATE=32768
 // extensions each require explicit peer support and allow 30 chunks.
 const mapChunks=extended=>extended?30:12
 export const transferLimit=map=>CHUNK*mapChunks(map.version>=2)
-// Each interval is rounded separately by the host's 30 Hz simulation.
-// A burst has one trigger, several rounds, then a longer recovery.
+// Automatic intervals include the previous tick's fractional remainder.
+// A three-round burst has one trigger, then a longer recovery.
 const stepsFor=seconds=>Math.ceil(seconds*30-1e-8)
-const shotSteps=gun=>gun.mode==='burst'?(BURST_ROUNDS-1)*stepsFor(gun.cool)+stepsFor(BURST_RECOVERY):stepsFor(gun.cool)
+const shotSteps=(gun,shot)=>gun.mode==='burst'?(BURST_ROUNDS-1)*stepsFor(gun.cool)+stepsFor(BURST_RECOVERY):
+  stepsFor(gun.automatic&&shot?shot.interval:gun.cool)
 const kits=Object.keys(KITS)
 const launchesShell=tool=>tool==='grenade'||!!TOOLS[tool].vehicleDamage
 const refusals={
@@ -158,15 +161,19 @@ export function decodeInput(data){
 // Keep each trigger or tool sample, including the actions that followed it.
 // Shed stale movement first, then samples taken inside a firing interval.
 // Even a held trigger can become a valid shot partway through that hold.
-function trimInputs(queue,limit,shot,steps){
+function trimInputs(queue,limit,shot,gun){
   while(queue.length>limit){
     const last=queue.length-1
     let j=queue.findIndex((i,k)=>k<last&&!i.fire&&!i.after)
     if(j<0){
-      let ready=shot?shot.seq+steps:0
+      const period=gun.automatic?gun.cool*30:shotSteps(gun)
+      let ready=shot?shot.seq+(gun.automatic?shot.interval*30:period):0
       j=queue.findIndex((i,k)=>{
         if(!i.fire)return false
-        if(i.seq>=ready){ready=i.seq+steps;return false}
+        if(i.seq+1e-8>=ready){
+          ready=(i.seq-ready<1?ready:i.seq)+period
+          return false
+        }
         return k<last&&!i.after
       })
     }
@@ -458,8 +465,10 @@ export function snapshot(sim,ack){
   // Only Bravo predicts a local firing ray. Correct it at the same
   // acknowledged tick as movement without accepting offsets from the peer.
   const p=sim.players[1]
-  const sight=p&&[quant(p.sightTime,1000),quant(p.rise,1e6),quant(p.drift,1e6)]
-  return {t:'state',ack,sight,wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
+  const sight=p&&[quant(p.sightTime,1000),quant(p.rise,1e6),quant(p.drift,1e6),
+    quant(p.climb,1e6),quant(p.restPitch,1e6),quant(p.follow,1e6),quant(p.cool,1e9),
+    quant(p.suppression,1e5),quant(p.pressureHold,1e5),quant(p.pressureTime,1e5)]
+  return {t:'state',ack,sight,pressure:[sim.humanSuppression,sim.aiSuppression],wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     sites:packSites(sim.environmentFx),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
     shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
@@ -622,16 +631,19 @@ export class Replica {
         u.x=lerp(u.x,target.x,mix);u.z=lerp(u.z,target.z,mix)
         u.yaw+=diff(target.yaw,u.yaw)*mix
       }
-      for(const k of ['flash','hit','cool','reload','melee','toolCool'])if(u[k]>0)u[k]=u[k]<=dt+1e-8?0:u[k]-dt
+      if(u.cool||u.carry)tickCooldown(u,dt)
+      for(const k of ['flash','hit','reload','melee','toolCool'])if(u[k]>0)u[k]=u[k]<=dt+1e-8?0:u[k]-dt
     }
+    recoverPressure(this.sim,p,dt)
     advanceSight(p,local,dt)
     this.age+=dt
     // Reserve each audible round until the host supplies a new ammo count.
     // Shot events can arrive a tick before the corresponding snapshot.
     const roundsLeft=p.ammo-this.predictedShots.length-this.confirmedShots
-    if(!this.swapSeq&&p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&(p.reload<=0||gun.pellets)&&p.cool<=0&&local.fire&&!local.tool&&this.age-this.shotAt+1e-8>=shotSteps(gun)/30){
+    if(!this.swapSeq&&p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&(p.reload<=0||gun.pellets)&&p.cool<=0&&local.fire&&!local.tool&&(gun.automatic||this.age-this.shotAt+1e-8>=shotSteps(gun)/30)){
       // Recoil and audio happen now. Only server hits, damage and ammo are accepted.
       tick.ammo=roundsLeft-1
+      if(gun.automatic)startCycle(p,gun)
       recoil(p,gun,tick.ammo)
       this.shotAt=this.age
       this.predictedShots.push(local.seq)
@@ -728,6 +740,8 @@ export class Replica {
     if(data.director)readDirector(sim.battlefield.director,data.director)
     if(sim.battlefield?.config.events?.length)readIncidents(sim.battlefield,data)
     if(territory)Object.assign(sim.territory,territory)
+    sim.humanSuppression=strengthName(data.pressure?.[0])
+    sim.aiSuppression=strengthName(data.pressure?.[1])
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     if(sim.operation)readOperation(sim.operation,data.operation)
@@ -796,16 +810,30 @@ export class Replica {
       }else{
         // Replay the complete pose. The launcher preview depends on eye
         // height and availability as well as position. Only smooth x/z.
-        const x=p.x,z=p.z
+        const x=p.x,z=p.z,gun=weaponFor(p)
         p.x=next.x;p.z=next.z
         if(this.initial||changed)p.yaw=next.yaw
         p.sightTime=num(data.sight?.[0],0,1e10)/1000
         p.rise=num(data.sight?.[1],0,24000)/1e6
         p.drift=num(data.sight?.[2],-6000,6000)/1e6
+        p.climb=num(data.sight?.[3],0,50000)/1e6
+        p.restPitch=num(data.sight?.[4],0,5000)/1e6
+        p.follow=num(data.sight?.[5],0,200000)/1e6
+        p.carry=0
+        p.suppression=num(data.sight?.[7],0,1e5*strength(sim.humanSuppression))/1e5
+        p.pressureHold=num(data.sight?.[8],0,32000)/1e5
+        p.pressureTime=num(data.sight?.[9],0,1e11)/1e5
+        // Millisecond precision alone can postpone an exact tick boundary.
+        if(gun.automatic)p.cool=num(data.sight?.[6],0,4e9,p.cool*1e9)/1e9
         if(p.hp>0)for(const tick of this.pending){
           movePlayer(sim.world,p,tick.input,tick.dt)
+          if(gun.automatic)tickCooldown(p,tick.dt)
+          recoverPressure(sim,p,tick.dt)
           advanceSight(p,tick.input,tick.dt)
-          if(tick.ammo!=null&&tick.drawn===p.drawn)recoil(p,weaponFor(p),tick.ammo)
+          if(tick.ammo!=null&&tick.drawn===p.drawn){
+            if(gun.automatic)startCycle(p,gun)
+            recoil(p,gun,tick.ammo)
+          }
         }
         const dx=p.x-x,dz=p.z-z
         if(this.initial||changed||wasVaulting||p.vault||!p.hp||Math.abs(dx)+Math.abs(dz)>1.1){
@@ -1257,7 +1285,7 @@ export class Online {
         if(data&&data.actor===bravo.id&&data.seq>this.lastSeq){
           this.lastSeq=data.seq;this.queue.push(data)
           const limit=this.relay?18:MAX_QUEUE
-          trimInputs(this.queue,limit,this.remoteShot,shotSteps(weaponFor(bravo)))
+          trimInputs(this.queue,limit,this.remoteShot,weaponFor(bravo))
           this.droppedInput=this.queue.length>limit
           if(this.droppedInput)this.queue.pop() // Hard bound even under sustained overload.
         }
@@ -1594,7 +1622,8 @@ export class Online {
     }
     if(e.type==='msg'&&(typeof e.text!=='string'||e.text.length>240))return
     if(e.type==='order'&&!oneOf(e.cmd,actions,null))return
-    if(e.type==='pass'&&(e.side!==1||e.id!==sim.players[1]?.id||!eventPoint(e,bound+3)))return
+    if(e.type==='pass'&&(e.side!==1||e.id!==sim.players[1]?.id||!eventPoint(e,bound+3)||
+      e.weight!==undefined&&![0,.5,1].includes(e.weight)))return
     if(e.type==='armed'&&(KITS[sim.units[e.id]?.kit]?.tool!=='mine'||!eventPoint(e,bound)))return
     if(e.type==='impact'&&(!sim.units[e.id]||e.material!=null&&typeof e.material!=='string'||
       !eventPoint(e.start,bound)||!eventPoint(e.end,bound+sight)))return
@@ -1645,8 +1674,8 @@ export class Online {
     // Use at most one remote input per fixed step. Bound jitter backlogs and
     // release a stale fire/movement key rather than walking on after a drop.
     const bravo=this.remoteLeader()
-    const steps=shotSteps(weaponFor(bravo)),burst=bravo.burst
-    trimInputs(this.queue,this.relay?10:3,this.remoteShot,steps)
+    const gun=weaponFor(bravo),steps=shotSteps(gun,this.remoteShot),burst=bravo.burst
+    trimInputs(this.queue,this.relay?10:3,this.remoteShot,gun)
     const cool=bravo.cool,alive=bravo.hp>0,next=this.queue[0],shot=this.remoteShot
     // A legal second tap can arrive just behind the first when intermediate
     // movement was dropped. Wait out the host cooldown without accelerating
@@ -1661,7 +1690,7 @@ export class Online {
     const last=this.remoteInput
     if(last){
       if(defer||this.inactive>.19)sim.inputs[1]={...neutral(),yaw:last.yaw,pitch:last.pitch,crouch:last.crouch}
-      else if(early||this.inactive>0&&last.fire)sim.inputs[1]={...last,fire:false}
+      else if(early&&(!gun.automatic||cool<=dt+1e-8)||this.inactive>0&&last.fire)sim.inputs[1]={...last,fire:false}
       else sim.inputs[1]=last
       // Semi-auto packets already represent a single edge. A throttled
       // movement channel may have omitted the release between legal taps.
@@ -1675,7 +1704,7 @@ export class Online {
       // shots, updating the host deadline through the final recovery.
       const until=sim.time+bravo.cool
       if(burst&&shot){shot.until=until;shot.burst=bravo.burst}
-      else if(sim.inputs[1].fire)this.remoteShot={seq:last.seq,until,drawn:bravo.drawn,burst:bravo.burst}
+      else if(sim.inputs[1].fire)this.remoteShot={seq:last.seq,until,interval:bravo.cool,drawn:bravo.drawn,burst:bravo.burst}
     }
     if(last?.after&&last.actor===sim.players[1].id){
       for(const p of last.after)applyCommand(sim,1,p.name,p.args)

@@ -31,7 +31,8 @@ test('Ash Crossing geometry plays through with ordinary version 4 case and extra
 })
 
 test('all cases and extraction remain playable with both armies, barrages and secondary goals live',()=>{
-  const sim=new Mission(checkMission(infernoMap()),{battleSeed:2})
+  // This battle exercises both outcomes for the optional front objectives.
+  const sim=new Mission(checkMission(infernoMap()),{battleSeed:7})
   playCases(sim)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)
@@ -39,8 +40,17 @@ test('all cases and extraction remain playable with both armies, barrages and se
   assert(sim.battlefield.stats.shots.every(n=>n>0))
 })
 
-function playCases(sim){
+test('Ash Crossing can recover the last file after a helper goes down under fire',()=>{
+  const sim=new Mission(checkMission(infernoMap()),{battleSeed:2})
+  assert.equal(playCases(sim,true),1)
+  assert.equal(sim.stats.shots,0)
+  assert(sim.battlefield.stats.objectives.secured>0)
+  assert(sim.battlefield.stats.shots.every(n=>n>0))
+})
+
+function playCases(sim,retry=false){
   const leader=sim.players[0],input=sim.inputs[0]
+  let retries=0
   const wait=n=>{for(let j=0;j<n;j++)sim.step(1/30)}
   function walk(stop){
     const route=sim.world.nav.path(leader,stop)
@@ -61,11 +71,24 @@ function playCases(sim){
     // Face the case so a member of the trailing wedge can help copy it.
     walk(pos(site.x,site.z+2.5))
     walk(pos(site.x,site.z-1))
-    assert.equal(sim.nextInteraction(0)?.action,'intel')
+    const first=sim.nextInteraction(0)
+    assert.equal(first?.action,'intel')
     sim.interact(0)
     wait(100)
+    if(retry&&!site.done){
+      assert.equal(site,sim.intel.at(-1))
+      assert.equal(first.helper.hp,0)
+      assert.equal(site.search,null)
+      const next=sim.nextInteraction(0)
+      assert.equal(next?.action,'intel')
+      assert.notEqual(next.helper,first.helper)
+      sim.interact(0)
+      wait(100)
+      retries++
+    }
     assert(site.done)
   }
   walk(sim.extract)
   assert.equal(sim.status,'won')
+  return retries
 }

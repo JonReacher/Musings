@@ -49,13 +49,13 @@ export function goalStatus(g,sim,side){
   return time
 }
 
-export function goalTask(g,sim,side,pad){
+export function goalTask(g,sim,side,pad,interact){
   if(g.done)return 'Complete'
   if(!available(g)&&!g.after)return 'No longer active'
   if(g.breach>0)return 'Retake now'
   if(g.contested)return 'Clear guards'
   if(g.side>=0)return g.side===side?'Stay close':'Cover partner'
-  const key=pad?'[A] ':'[E] '
+  const key='['+(interact||(pad?'A':'E'))+'] '
   switch(g.kind){
     case 'secure':return 'Secure'
     case 'hold':return 'Hold'
@@ -71,13 +71,13 @@ export function reserveLabel(op){
   return op.support?'Reserve · Stage '+op.support:'Off'
 }
 
-export function goalHint(g,sim,side,pad){
+export function goalHint(g,sim,side,pad,interact){
   if(g.done)return 'Complete'
   if(!available(g))return g.after?'Complete '+'ABCD'[g.after-1]+' first':'No longer active'
   if(g.breach>0)return 'Retake the position in '+remaining(10,g.breach)+'s'
   if(g.contested)return 'Clear the zone of guards'
   if(g.side>=0)return g.side===side?'Stay here':(g.side?'Bravo':'Alpha')+' is working here'
-  const key=pad?'[A]':'[E]'
+  const key='['+(interact||(pad?'A':'E'))+']'
   switch(g.kind){
     case 'secure':return 'Occupy the zone and clear all guards'
     case 'hold':return 'Keep a friendly inside the zone'

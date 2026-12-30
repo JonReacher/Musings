@@ -2,6 +2,7 @@ import {hullContains} from './hulls.js'
 import {smokeBlocks} from '../environment-smoke.js'
 import {bearing,clamp,diff,dist,dist2,edgeDist,lerp,pos} from '../world.js'
 import {up} from '../combat.js'
+import {blastStress,suppressPasses} from '../suppression.js'
 import {faction,reinforce,signal} from './front.js'
 
 const gunHeight={heli:0,apc:2.2,tank:2.2,mg:1.4}
@@ -219,20 +220,24 @@ function impact(s,{v,start,end:aim,cannon}){
     if(cannon&&!hull.hp)return // vehicle.loss already carries this blast
   }
   if(cannon)report(s,v,'hit',end,source)
-  let hit=false
+  let hit=false,victims
   if(!hull)for(const u of s.combatants){
     if(!u.hp||faction(u)===v.f)continue
     const d=dist(u,end)
-    if(d>(cannon?6:2.2)||s.world.trace(end,u,end.y,up(u)-.3,0,false,false,null,v)<=1)continue
-    u.stress=Math.max(u.stress,1.4);u.threat=pos(v.x,v.z)
-    const damage=cannon?Math.ceil(55*(1-d/6)):d<.49?17:0
+    if((cannon?d>6:d>=.49)||s.world.trace(end,u,end.y,up(u)-.3,0,false,false,null,v)<=1)continue
+    if(cannon)blastStress(u,pos(v.x,v.z),1.4)
+    const damage=cannon?Math.ceil(55*(1-d/6)):17
     if(damage){
       hit=true
+      if(!cannon)(victims??=new Set()).add(u)
       s.damage({battle:true,side:v.f?2:4,x:v.x,z:v.z},u,damage,false,cannon?'blast':'shot')
     }
   }
-  if(!cannon)report(s,v,'round',end,{start,solid,hit:hit&&!solid,...source,
-    material:solid?surface.material??null:null,normal:solid?surface.normal??null:null})
+  if(!cannon){
+    suppressPasses(s,b.targets[v.f],{shooter:v,start,victims,mounted:true,openEnd:!solid},start,end)
+    report(s,v,'round',end,{start,solid,hit:hit&&!solid,...source,
+      material:solid?surface.material??null:null,normal:solid?surface.normal??null:null})
+  }
 }
 export function advanceMotor(s,dt){
   const b=s.battlefield

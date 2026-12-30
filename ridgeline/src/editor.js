@@ -1,3 +1,4 @@
+import {padLayout,promptFor} from './bindings.js'
 import {$,$$,btn,download,esc,head,ico,iconBtn,key,read,toast,write} from './ui.js'
 import {actors,clamp,dist,emptyMap,fieldTypes,item,MAX_GUARDS,pos,round,singles,size,types} from './world.js'
 import {canopyRadius,Chart,FOE,GOLD} from './cartography.js'
@@ -182,11 +183,12 @@ function palette(studio){
     </section>`).join('')}
   </aside>`
 }
-function mapTools(){
+function mapTools(s){
+  const hint=(id,label,old)=>label+' ('+promptFor(s,id,false,old)+')'
   return `<div class="ed-map-tools">
-    <div class="row">${iconBtn('undo','ed-undo','Undo (Ctrl + Z)')+iconBtn('redo','ed-redo','Redo (Ctrl + Shift + Z)')}</div>
+    <div class="row">${iconBtn('undo','ed-undo',hint('undo','Undo','Ctrl + Z'))+iconBtn('redo','ed-redo',hint('redo','Redo','Ctrl + Shift + Z'))}</div>
     <button class="ed-snap" data-do="ed-snap" title="Toggle placement on a 1 m grid">${ico('target',17)} <span>Snap 1 m</span></button>
-    <div class="row">${iconBtn('minus','ed-out','Zoom out (−)')}<button class="ed-zoom" data-do="ed-fit" title="Fit map (0)">100%</button>${iconBtn('plus','ed-in','Zoom in (+)')}</div>
+    <div class="row">${iconBtn('minus','ed-out',hint('zoomOut','Zoom out','−'))}<button class="ed-zoom" data-do="ed-fit" title="${hint('fit','Fit map','0')}">100%</button>${iconBtn('plus','ed-in',hint('zoomIn','Zoom in','+'))}</div>
   </div>`
 }
 const pressed=(el,active)=>el.setAttribute('aria-pressed',String(active))
@@ -218,7 +220,7 @@ export class Editor{
       <div class="ed-body enters">
         ${palette(app.studio)}
         <section class="ed-workspace">
-          ${mapTools()}
+          ${mapTools(app.settings)}
           <div class="chart-wrap"><div class="ed-window"><canvas id="ed-map" tabindex="-1" aria-label="Mission map"></canvas></div></div>
           <div class="ed-readout mono"><span id="ed-pos"></span><span id="ed-count"></span></div>
         </section>
@@ -252,17 +254,6 @@ export class Editor{
     this.canvas.onpointerup=e=>this.up(e)
     this.canvas.onpointercancel=()=>this.abortDrag()
     this.canvas.onpointerleave=()=>{if(!this.drag){delete this.canvas.dataset.hover;this.cursor=null;this.draw(true)}}
-    this.canvas.onwheel=e=>{
-      if(e.ctrlKey)return
-      e.preventDefault()
-      if(this.drag)return
-      // Wheel bursts transform the canvas, but the frame stays put.
-      const r=this.wheelRect??=this.frame.getBoundingClientRect()
-      const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height
-      this.zoomAt(this.zoom*(e.deltaY>0?.8:1.25),u,v)
-      this.cursor=this.snapPoint(this.mapPoint(u,v))
-      this.requestDraw()
-    }
     const name=fieldName('name')
     name.onchange=()=>this.rename()
     name.onkeydown=e=>{
@@ -337,12 +328,26 @@ export class Editor{
     el.classList.toggle('sea',stored)
     el.textContent=stored?'Saved in your mission list':ok?'Local draft · Save to play later':'Temporary draft · Export before closing'
   }
+  scroll(inward,e){
+    if(this.drag||this.modal)return
+    // Wheel bursts transform the canvas, but the frame stays put.
+    const r=this.wheelRect??=this.frame.getBoundingClientRect()
+    const u=e?.clientX==null?.5:(e.clientX-r.left)/r.width
+    const v=e?.clientY==null?.5:(e.clientY-r.top)/r.height
+    this.zoomAt(this.zoom*(inward?1.25:.8),u,v)
+    this.cursor=this.snapPoint(this.mapPoint(u,v))
+    this.requestDraw()
+  }
   hints(){
     const active=this.app.pad
     if(active===this.hadPad)return
     this.hadPad=active
-    const list=active?[['D-pad / A','Tools'],['RS','Cursor'],['RT','Place / drag'],['LT','Select'],['LB / RB','Zoom'],['Y','Rotate'],['X','Undo'],['B','Back']]:
-      [['V','Select'],['X','Erase'],['R','Rotate'],['[ ]','Resize'],['Wheel','Zoom'],['Right drag','Pan'],['Ctrl + Z','Undo']]
+    const {settings:s}=this.app,h=(id,old)=>promptFor(s,id,active,old)
+    const list=active?[[h('navUp navDown navLeft navRight confirm','D-pad / A'),'Tools'],[padLayout(s).scroll,'Cursor'],
+      [h('editTool','RT'),'Place / drag'],[h('editPick','LT'),'Select'],[h('zoomOut zoomIn','LB / RB'),'Zoom'],
+      [h('rotate','Y'),'Rotate'],[h('undo','X'),'Undo'],[h('back','B'),'Back']]:
+      [[h('select','V'),'Select'],[h('erase','X'),'Erase'],[h('rotate','R'),'Rotate'],[h('smaller larger','[ ]'),'Resize'],
+        [h('editScrollIn editScrollOut','Wheel'),'Zoom'],['Right drag','Pan'],[h('undo','Ctrl + Z'),'Undo']]
     fieldName('hints').innerHTML=list.map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
   }
   inspect(){
@@ -361,9 +366,9 @@ export class Editor{
       else if(k==='patrol')prompt=this.draft?'Choose the patrol endpoint.':'Choose the patrol start.'
       else if(k==='road')prompt=this.draft?'Choose the next point.':'Choose the first point.'
       else if(singles.includes(k))prompt='Choose the new location.'
-      else if(k!=='select'&&k!=='erase')prompt=this.app.pad?'Press RT on the map to place.':brush(k)?'Click or drag on the map.':'Click the map to place.'
+      else if(k!=='select'&&k!=='erase')prompt=this.app.pad?'Use '+this.app.input.label('editTool',true,true)+' on the map to place.':brush(k)?'Click or drag on the map.':'Click the map to place.'
     }else if(o&&!this.app.pad&&k!=='patrol'&&k!=='road'){
-      prompt='Drag or use the arrow keys.'
+      prompt='Drag or use '+promptFor(this.app.settings,'navUp navDown navLeft navRight',false,'the arrow keys')+'.'
     }
     const point=this.sel?.end?o.to:o
     const coord=point?`${this.sel?.end?'End · ':''}${gridName(point,this.chart.bound)} · ${format(point.x)} / ${format(point.z)} m`:''
@@ -372,8 +377,8 @@ export class Editor{
     let props=''
     if(rotatable(k))props+=`<div class="ed-prop-row">${btn('Rotate','ed-rotate','rotate','slim')}<span class="mono">${k==='guard'?direction[rot]:(rot*90)+'°'}</span></div>`
     if(scalable(k))props+=`<div class="ed-prop-row">
-      <div class="row">${iconBtn('minus','ed-smaller','Smaller ([)',scale<=.5?'disabled':'')}
-        <span class="mono">${Math.round(scale*100)}%</span>${iconBtn('plus','ed-larger','Larger (])',scale>=maxScale(k,this.chart.bound)?'disabled':'')}</div>
+      <div class="row">${iconBtn('minus','ed-smaller','Smaller ('+this.app.input.label('smaller',false)+')',scale<=.5?'disabled':'')}
+        <span class="mono">${Math.round(scale*100)}%</span>${iconBtn('plus','ed-larger','Larger ('+this.app.input.label('larger',false)+')',scale>=maxScale(k,this.chart.bound)?'disabled':'')}</div>
       <span class="ed-size">${dimensions}</span></div>`
     if(features[k])props+=btn('Preview terrain','ed-end','map','slim wide')
     if(k==='road'&&this.draft)props+=btn(this.trail!=null?'Finish trail':'Cancel','ed-end','check','slim wide')

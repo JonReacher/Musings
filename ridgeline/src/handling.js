@@ -5,7 +5,7 @@ import {clamp} from './world.js'
 // Keep raw look input intact. The host, predicted sight and test bench all
 // advance these offsets once per simulation tick, independent of rendering.
 export function resetSight(p){
-  p.sightTime=p.rise=p.drift=0
+  p.sightTime=p.rise=p.drift=p.climb=p.restPitch=p.follow=p.carry=0
 }
 
 export function advanceSight(p,input,dt){
@@ -14,24 +14,51 @@ export function advanceSight(p,input,dt){
     return
   }
   p.sightTime=p.aim&&!p.reload?(p.sightTime||0)+dt:0
-  const decay=Math.exp(-10*dt)
+  const decay=Math.exp(-(weaponFor(p).automatic?.recovery??10)*dt)
   p.rise=p.rise>.000001?p.rise*decay:0
   p.drift=Math.abs(p.drift)>.000001?p.drift*decay:0
+  // The quick kick settles between rounds. The slower change in the
+  // shoulder position stays through a string, including the gaps between
+  // 30 Hz samples. Never overwrite mouse or stick input on recovery.
+  p.follow=input.fire&&!p.reload?Math.max(0,(p.follow||0)-dt):0
+  if(!p.follow&&p.climb){
+    const rest=p.restPitch||0
+    p.climb=rest+(p.climb-rest)*Math.exp(-5.4*dt)
+  }
 }
 
 // One impulse per discharge, after launch (including multi-pellet rounds).
 // Deterministic lateral variation needs no extra draws from the shot RNG.
 export function recoil(p,w,ammo){
-  const kick=.006*w.kick*braced(w,p)*(p.crouch?.8:1)*(p.aim?1:1.35)
+  const profile=w.automatic,scale=w.kick*braced(w,p)*(p.crouch?.8:1)*(p.aim?1:1.35)
+  const kick=.006*scale
   p.rise=Math.min(.024,(p.rise||0)+kick)
-  p.drift=clamp((p.drift||0)+kick*(.05+.19*Math.sin(ammo*2.4)),-.006,.006)
+  p.drift=clamp((p.drift||0)+kick*(.05+(profile?.lateral??.19)*Math.sin(ammo*2.4)),-.006,.006)
+  if(!profile)return
+  if(p.follow>0){
+    const limit=profile.ceiling*scale,prior=p.climb||0
+    // A long belt approaches the ceiling gradually. A fresh, isolated
+    // shot adds no lasting bias. Keep a small part of a burst's rise.
+    p.climb=prior+profile.climb*scale*Math.max(0,1-prior/limit)
+    p.restPitch=Math.min(.005,Math.max(p.restPitch||0,p.climb*.15))
+  }
+  p.follow=w.cool+.05
 }
 
 export function sightAngles(p,input=p){
   let {yaw,pitch}=input
   if(!p.hp||p.zoom||p.vault||p.melee||input.tool)return {yaw,pitch}
   yaw+=p.drift||0
-  pitch+=p.rise||0
+  pitch+=(p.rise||0)+(p.climb||0)
+  // A visible deviation, shared by the camera, reticle and launch vector.
+  // The clock follows exposure rather than ADS, so lowering the gun or
+  // sitting on the sights for three seconds cannot remove suppression.
+  if(p.suppression>0){
+    const phase=p.pressureTime||0
+    const amount=p.suppression*(p.aim?.0052:.0065)
+    yaw+=amount*(.72*Math.sin(9.7*phase+.7)+.28*Math.sin(16.2*phase))
+    pitch+=amount*(.76*Math.sin(11.4*phase+1.8)+.24*Math.sin(19*phase+.5))
+  }
   const t=p.sightTime
   if(t>0&&p.aim&&!p.reload){
     // Ease in as the stock seats, then settle over three seconds. Slow

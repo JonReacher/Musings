@@ -1,5 +1,6 @@
 import {bearing,clamp,dist2,rng} from './world.js'
 import {up} from './combat.js'
+import {passWeight} from './suppression.js'
 import {blastScale,budgets} from './effect-catalog.js'
 import {NIGHT,THERMAL} from './vision.js'
 import {emittingHull} from './inferno/hulls.js'
@@ -43,16 +44,15 @@ export class CombatFeedback {
       this.lastGrit=Math.max(this.lastGrit,chip.born+chip.life)
     }
   }
-  event(e,p,side,world,time){
+  event(e,p,side,world,time,scale=1){
     if(e.type==='tool'&&e.id===p.id){
       if(e.kind==='rocket'||e.kind==='heavyrocket'||e.kind==='grenade')this.recoil(time,blastScale(e.kind)*1.65)
     }else if(e.type==='pass'&&e.id===p.id&&e.side===side){
       // Only the addressed listener gets a flinch. Accumulate a volley,
       // retaining the side of the latest pass and a hard contrast limit.
-      const d=Math.hypot(e.x-p.x,e.y-up(p),e.z-p.z)
-      const amount=limit(1-d/2.8)
-      if(!amount)return
-      this.suppression=limit(Math.sqrt(amount)*.83+this.suppression*fade(time-this.pass,.68))
+      const amount=e.weight??passWeight(dist2(e,p)+(e.y-up(p))**2)
+      if(!amount||!scale)return
+      this.suppression=Math.min(scale,amount*.62*scale+this.suppression*fade(time-this.pass,.68))
       this.ear=Math.sin(bearing(p,e)-p.yaw)
       this.pass=time
     }else if(e.type==='impact'&&e.solid&&dist2(p,e.end)<10){
@@ -100,7 +100,7 @@ export class CombatFeedback {
     if(stress){
       const side=this.ear,g=c.createRadialGradient(w*.5,h*.5,h*.18,w*(.5-.18*side),h*.5,w*.6)
       g.addColorStop(0,'#080d1100');g.addColorStop(1,'#080d11')
-      c.globalAlpha=gain*stress*.8;c.fillStyle=g;c.fillRect(0,0,w,h)
+      c.globalAlpha=gain*stress*.42;c.fillStyle=g;c.fillRect(0,0,w,h)
     }
     if(flash||recover){
       const exposure=.46*flash-.19*recover*limit((age-.13)/.15)

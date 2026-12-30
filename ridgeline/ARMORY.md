@@ -88,7 +88,7 @@ The first firearm in each row is standard issue. The Engineer’s four specialti
 ### How they play
 
 - **Rifleman** starts with a suppressed M4A1. The Mk 18 CQBR comes up faster. The M16A4 fires a three-round burst per press. The Mk 17 SCAR-H trades magazine capacity for higher damage per hit.
-- **Support** gets the widest suppression radius with the M240B. Choose the magazine-fed M27 IAR for quicker reloads and tighter aimed fire, or fit the M249 Para with a 200-round box.
+- **Support** can keep a position under fire with long belts and short bursts. The M240B and other automatics share the same near-miss distances. Choose the magazine-fed M27 IAR for quicker reloads and tighter aimed fire, or fit the M249 Para with a 200-round box.
 - **Recon** can choose a bolt-action rifle or a semi-automatic model. The Mk 12 Mod 1 allows quick follow-up shots. The Barrett M107A1 has the highest single-projectile damage and the slowest handling in the collection.
 - **Engineer** can choose a compact firearm or the Benelli M1014. The shotgun fires eight pellets per shell. Reloads add one shell at a time, and firing interrupts the reload once at least one shell is in the tube.
 - **Sidearms** have their own loaded rounds and reserves. The FN Five-seveN carries 20 rounds as issued. The HK Mk 23 comes with a suppressor. A weapon swap interrupts a reload and preserves the ammunition already loaded.
@@ -139,7 +139,7 @@ The same round can hit harder up close than at a distance. Damage scales with th
 
 - **Green** marks a favorable change and **red** a tradeoff. Check the **vs** label for the comparison target. After equipping, it shows the previous choice.
 - **DMG 10 m** and **DMG 100 m** show chest damage at those two distances. The curve continues beyond 100 m. Shotgun totals assume every pellet hits the chest.
-- **Handling** measures aim speed. Higher is faster. Lower **recoil** means less kick. Lower **spread** means a tighter pattern. Moving and braced values multiply spread.
+- **Handling** measures aim speed. Higher is faster. Lower **recoil** means less kick. Each automatic also has its own [cyclic rate, climb and recovery](GUNPLAY.md). Lower **spread** means a tighter pattern. Moving and braced values multiply spread.
 - **Noise** is the in-game sound radius in metres. **Flash** measures muzzle flash relative to a plain muzzle. Suppressed shots can still attract nearby guards.
 - **Capacity** counts loaded rounds. A larger magazine leaves the reserve unchanged. **Reload** gives seconds for a full reload, except on the M1014 where the display reads **Per shell**.
 
@@ -182,7 +182,7 @@ Variable sights use two power settings. Scroll up for high power and down for lo
 
 ## Enemy intel
 
-Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and compare its damage, muzzle velocity, capacity, reload and suppression. The same patrol assignments appear for both players.
+Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and compare its damage, muzzle velocity, capacity and reload. Near misses use the same 2 ft and 6 ft bands for every firearm. The same patrol assignments appear for both players.
 
 | Patrol firearm | Role | Recognition cue |
 | --- | --- | --- |

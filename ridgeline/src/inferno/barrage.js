@@ -1,5 +1,6 @@
 import {at,clamp,dist2,rng} from '../world.js'
 import {up} from '../combat.js'
+import {blastStress} from '../suppression.js'
 import {placeSite,battlefieldSites} from '../environment-sites.js'
 import {signal} from './front.js'
 
@@ -63,7 +64,7 @@ function resolve(s,round){
     if(!u.hp||s.world.roomAt(u.x,u.z))continue
     const d2=dist2(u,p)
     if(d2>radius*radius*2.25||s.world.trace(p,u,p.y,up(u)-.3,0,false,true)<=1)continue
-    u.stress=Math.max(u.stress,1.8);u.threat=p
+    blastStress(u,p,1.8)
     const falloff=1-Math.sqrt(d2)/radius
     if(falloff<=0)continue
     const damage=Math.ceil(falloff*(heavy?74:48)*(u.side<2&&!s.territory?.45:1))
