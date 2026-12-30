@@ -230,3 +230,70 @@ The briefing identifies both sides' opening numbers, reserves, wave schedule and
 - In `node tests/cinder-rounds.mjs` the release candidate responded to mouse fire, movement through the Gamepad API, keyboard pause and three restarts. Four post-GC JavaScript heaps measured 32, 32, 33 and 33 MiB. On exit, the environment, effects, simulation and cue player were cleared and the heap fell to 17 MiB. This measurement excludes graphics buffers and native allocations. The separate simulated Xbox exercise passed a classic rescue, orders, identification, optics, sprint, switching, recon routes and reconnect.
 - The two-profile co-op check exchanged 65,007 transfer units in 12 chunks and agreed on 40 / 40 inside, 270 / 255 reserves, 18 / 18 vehicle replacements and all 98 actor slots. Bravo’s crouch input was acknowledged. These are independent Chromium profiles with an ordered local channel. Internet latency, relay availability and physical controllers remain unmeasured.
 - In the final seed 47 rooftop exercise, the commander climbed the southern slope and stayed at 60 HP through 310.43 mission seconds with zero shots. Independent infantry fired 2,235 / 2,320 rounds and lost 47 / 54 soldiers. Their 15 / 16 waves left 219 / 200 in reserve. The host recorded 45 mortar impacts, 36 artillery impacts, six flares, 12 smoke impacts, 19 support losses including fixed guns and all nine incident types. At the last sample, 42 / 36 counted in the ring and the city was contested. The sampled peaks were 88 infantry, nine support units, 48 voices, 48 traces, 768 particles, four lights, 64 scars and 180 plumes. These are functional sound and rendering checks. They cannot establish perceived audio quality on headphones or performance on a hardware GPU.
+- Both release entry points passed the Chromium briefing, order, walk, tactical map, pause, restart and exit sequence. The test reads the selected mission header. Reading the whole panel had initially misclassified the original rescue because the mission selector also contains the new title. The original rescue keeps its combat strip hidden and the new city displays the territorial strip.
+- All 864 Commander tests passed under Node 24. The three focused briefing and chart checks also passed with the latest lobby wording. Both standalone HTML files were rebuilt with the repository's standard build. To repeat the large suite, use `npm --prefix ridgeline test`. From the repository root, run `node --test ghost-studio/test-battle-*.mjs` and `python3 ghost-studio/test-territory.py`. From ridgeline, use `node tests/cinder-browser.mjs --live` to compare both served HTML responses byte for byte against the local build before exercising the city. Add `--original` for the original rescue.
+
+### Full-city AI trials
+
+The enemy won 14 of 20 (70%). The first 12 battles reused seeds 47–58, with 10 enemy wins. The second eight used seeds 101–108, with 4 enemy wins. Both batches used the same city and simulation. All 20 ended by a real hold. None ended before 15 minutes. The observed range was 19:06 to 26:13, mean 21:48 and median 21:40. This is a sample from one authored map and difficulty. No minimum duration or win probability is programmed into the engine.
+
+The AI-only fixture removes the commander and squad and fills their five opening places with independent infantry. Each army fields 40 autonomous infantry at the start with no reserve debit. No player command or player shot was recorded. The district experiments in milestone 4 separately compare squad policies. An idle squad can occupy ground, draw fire and affect nearby AI perception, so those results stay separate.
+
+| Mean per full-city battle | Friendly / enemy |
+| --- | ---: |
+| Infantry deployed | 301.7 / 276.8 |
+| Infantry killed | 290.1 / 245.9 |
+| Reinforcements used | 261.7 / 236.8 |
+| Reserves left | 8.3 / 18.2 |
+| Active at the end | 11.6 / 30.9 |
+| Inside at the end | 11.6 / 30.6 |
+| Seconds with superiority | 36.1 / 86.2 |
+| Countdown starts | 0.3 / 1.1 |
+| Support losses including mounted guns | 13.8 / 13.2 |
+| Infantry downed by vehicles or mounted guns | 60.7 / 24.9 |
+| Infantry downed by bombardment | 11.2 / 12.2 |
+
+The zone was contested for a mean 19:46. Mortar and artillery impacts averaged 199.3 and 138.6 respectively. The trial harness assigns support hits from the ordered event stream. The player-facing report counts only mobile vehicle losses.
+
+| Seed | Winner | Time | Inside at finish | Reserves left |
+| ---: | --- | ---: | ---: | ---: |
+| 47 | Enemy | 20:47 | 0 / 43 | 0 / 61 |
+| 48 | Enemy | 19:54 | 0 / 44 | 0 / 43 |
+| 49 | Enemy | 21:26 | 3 / 43 | 0 / 39 |
+| 50 | Enemy | 21:44 | 0 / 42 | 0 / 28 |
+| 51 | Enemy | 21:25 | 2 / 42 | 0 / 63 |
+| 52 | Friendly | 26:13 | 10 / 0 | 0 / 0 |
+| 53 | Enemy | 21:02 | 0 / 44 | 0 / 19 |
+| 54 | Friendly | 23:21 | 44 / 0 | 8 / 0 |
+| 55 | Enemy | 22:22 | 0 / 44 | 0 / 6 |
+| 56 | Enemy | 20:37 | 1 / 44 | 0 / 22 |
+| 57 | Enemy | 22:23 | 0 / 43 | 0 / 2 |
+| 58 | Enemy | 21:37 | 0 / 43 | 0 / 29 |
+| 101 | Enemy | 22:02 | 0 / 44 | 0 / 9 |
+| 102 | Enemy | 22:40 | 0 / 44 | 0 / 20 |
+| 103 | Friendly | 19:06 | 44 / 2 | 60 / 0 |
+| 104 | Friendly | 20:40 | 40 / 0 | 14 / 0 |
+| 105 | Enemy | 22:11 | 0 / 44 | 0 / 13 |
+| 106 | Friendly | 21:12 | 44 / 1 | 56 / 0 |
+| 107 | Friendly | 22:46 | 43 / 2 | 28 / 0 |
+| 108 | Enemy | 22:40 | 0 / 44 | 0 / 10 |
+
+Run from `ridgeline/` with Node 24. A still-live round at the observation cutoff is recorded as live. The mission itself has no time limit.
+
+```sh
+node tests/territory-trials.mjs --map missions/cinder-inferno.json --modes ai --seed 47 --rounds 12 --jobs 3 --seconds 2700
+node tests/territory-trials.mjs --map missions/cinder-inferno.json --modes ai --seed 101 --rounds 8 --jobs 4 --seconds 2700
+```
+
+### Final frame samples
+
+Both QA runs used a 1280 × 720 Chromium window, the software renderer, Basic assets, Low quality and the existing adaptive scale. These are 100 completed frames looking forward from each insertion point with the other simulations stopped. Resolution is the final internal buffer. Frame and memory comparisons depend on the view and machine.
+
+| Mission | Mean FPS | Frame p95 / p99 | First draw | Median calls | Active infantry / support | Sampled JS heap | Resolution |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original Cinder Lane | 27.10 | 66.2 / 90.4 ms | 6.50 s | 19 | 12 / 0 | 202 MiB | 480 × 270 |
+| Cinder Lane: Inferno | 25.43 | 84.9 / 129.7 ms | 7.98 s | 81 | 80 / 6 | 326 MiB | 522 × 294 |
+
+A stress run sharing all four CPU cores with multiple simulation workers and other browser tests dropped to 7.04 and 3.09 FPS respectively. The larger battle is sensitive to contention. The sampled heap here includes buffers and allocations pending collection. The restart check above uses the DevTools protocol’s collected heap figure, which excludes backing stores.
+
+A separate 900-frame city run crossed the first reinforcement window. It covered 30.47 simulation seconds at 29.53 FPS, with p95 of 56.4 ms and p99 of 96.2 ms. The median was 131 calls. At the final frame, 87 infantry and eight active support units were present, the internal buffer was 480 × 270 and the sampled JS heap was 348 MiB. Reproduce with `FRAMES=900 node tests/cinder-profile.mjs missions/cinder-inferno.json` after the QA build.
