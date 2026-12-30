@@ -340,8 +340,11 @@ export class Sound {
     const captions=hudLevels(s,this.app.input?.reveal).captions
     for(const e of events)if(e.type==='order'||e.type==='ping')this.event(e)
     if(sim?.status==='live'&&this.app.screen==='game')this.battle.events(events,sim,sim.players[side])
-    const audible=this.audible&&s.radioVolume>0&&this.buffers.radio
-    if(!sim||sim.status!=='live'||!s.voice||document.hidden||!audible&&!captions){
+    // A recorded order can be ready before the longer squad bank.
+    // Check the selected source before playback, even with captions on.
+    const audible=this.audible&&s.radioVolume>0
+    const ready=audible&&(this.buffers.radio||sim?.notebook)
+    if(!sim||sim.status!=='live'||!s.voice||document.hidden||!ready&&!captions){
       if(this.radio)this.resetRadio()
       return
     }
@@ -381,7 +384,7 @@ export class Sound {
       caption.hidden=false
       this.captionEnd=now+Math.max(1.45,duration+.4)
     }
-    if(!audible||report&&!report.audio)return
+    if(!audible||!(report?report.audio:this.buffers.radio))return
     const source=this.speaker=this.play(report?.audio??'radio',1.35*clamp(s.radioVolume/100,0,1),1,0,offset/1000,duration)
     source.addEventListener('ended',()=>{if(this.speaker===source)this.speaker=null},{once:true})
     const gain=this.presence.gain,t=this.ctx.currentTime

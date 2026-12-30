@@ -33,6 +33,14 @@ try{
   await page.addInitScript(story=>{
     localStorage['ridgeline.options']=JSON.stringify({backend:'cpu',quality:'low',assetQuality:'basic',radioCaptions:story})
     if(story){
+      // Hold the long squad bank until both independent orders have played.
+      const bank=new Promise(resolve=>{window.releaseBank=resolve})
+      const decode=OfflineAudioContext.prototype.decodeAudioData
+      OfflineAudioContext.prototype.decodeAudioData=async function(...args){
+        const buffer=await decode.apply(this,args)
+        if(buffer.duration>500)await bank
+        return buffer
+      }
       window.played=[]
       const start=AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start=function(...args){
@@ -63,6 +71,7 @@ try{
     await page.waitForFunction(()=>/designated intelligence/i.test(document.querySelector('#radio-caption').innerText))
     await page.waitForFunction(()=>/twin radio masts/i.test(document.querySelector('#radio-caption').innerText))
     assert.ok(await page.evaluate(()=>[5.12,10.19].every(t=>played.some(d=>Math.abs(t-d)<.1))))
+    await page.evaluate(()=>releaseBank())
     await press('p');await click('notebook');await screen('notebook')
     assert.match(await page.innerText('article'),/yellow terminal/i)
     assert.doesNotMatch(await page.innerText('article'),/Bus 17|Varga/i)
