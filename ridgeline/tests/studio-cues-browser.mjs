@@ -17,7 +17,7 @@ map.studioEffects={version:1,cues:[
   {id:'environment.smoke',mode:'path',x:-3,z:-8,to:{x:3,z:-8},count:3},
   {id:'combat.round',mode:'direction',direction:90,distance:8,x:-4,z:-1,height:1.6,material:'metal'},
   {id:'audio.cannon',mode:'global'},
-  {id:'environment.flare',mode:'point',x:1,z:2,time:'night'},
+  {id:'environment.flare',mode:'point',x:1,z:2,time:'night',trigger:{kind:'enter',radius:10}},
   {id:'combat.blast',mode:'point',x:0,z:1,time:'day'},
   {id:'environment.wreck',mode:'point',x:0,z:1,disabled:true}
 ]}

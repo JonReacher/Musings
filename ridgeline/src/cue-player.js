@@ -1,4 +1,4 @@
-import {clamp,lerp,point,rng,TAU} from './world.js'
+import {clamp,dist2,lerp,point,rng,TAU} from './world.js'
 import {triggerEffect} from './studio-effects.js'
 
 // Presentation runs off mission time. Never enqueue a simulation event,
@@ -57,6 +57,61 @@ function origin(sim,side,cue,i,random){
   return {x,z,y:sim.world.meshGround(x,z)+cue.height}
 }
 
+// Coalesce simultaneous notifications into one activation per cue. Only
+// the host has infantry and territory events. Bravo watches the same
+// transitions in replicated unit slots and point ownership instead.
+function signals(state,sim,side,events){
+  const b=sim.battlefield,level=b?.director?.artillery??0
+  const initial=!state.seen,opening=initial&&sim.time<=.5
+  const s={capture:0,loss:0,level,previous:initial&&!opening?level:state.level,opening}
+  function territory(point,f,previous){
+    if(f===0&&previous!==0)s.capture|=1<<point
+    if(f===1&&previous===0)s.loss|=1<<point
+  }
+  for(const e of events){
+    if(e.type==='alarm')s.alarm=true
+    if(e.type==='blast'&&(e.kind==='truck'||e.kind==='armor'))s.destroyed=true
+    if(e.type!=='battle')continue
+    if(e.event==='vehicle.loss')s.destroyed=true
+    if(e.event==='barrage.impact')s.impact=true
+    if(e.event==='infantry.wave')s.wave=true
+    if(e.event==='position.taken')territory(e.point,e.f,e.previous)
+  }
+  if(side===1&&b){
+    for(const [i,p] of b.points.entries()){
+      if(!initial)territory(i,p.owner,state.owners[i])
+      state.owners[i]=p.owner
+    }
+    for(const [i,u] of b.units.entries()){
+      if(!initial&&u.hp>0&&!state.alive[i])s.wave=true
+      state.alive[i]=u.hp>0
+    }
+  }
+  state.level=level
+  state.seen=true
+  return s
+}
+
+function observe(row,s,listener,now){
+  const {cue}=row,{kind,point,radius,threshold}=cue.trigger
+  let match=s[kind]
+  if(kind==='enter'){
+    const inside=dist2(listener,cue)<=radius*radius
+    match=inside&&(row.inside===false||s.opening)
+    row.inside=inside
+  }
+  if(kind==='threshold')match=s.previous<threshold&&s.level>=threshold
+  if((kind==='capture'||kind==='loss')&&point!==undefined)match=match&(1<<point)
+  if(!match||now+1e-8<row.next||cue.until&&now>cue.until+1e-8)return
+  // Delay and stop are round times. Interval is a refractory period.
+  // A missed probability roll consumes one eligible event too.
+  const seed=cycleSeed(row,row.attempts++)
+  row.last=now
+  row.next=cue.interval?now+cue.interval*(1+rng(seed^0x7e61)()*cue.jitter/100):Infinity
+  const random=rng(seed)
+  if(random()*100<cue.chance)row.pending={record:cue,random,at:now}
+}
+
 export class CuePlayer {
   constructor(sim){
     this.rows=[]
@@ -64,22 +119,30 @@ export class CuePlayer {
     const time=sim.night?'night':'day'
     sim.map.studioEffects.cues.forEach((cue,i)=>{
       if(cue.disabled||cue.time!=='any'&&cue.time!==time)return
-      this.rows.push({cue,seed:sim.map.seed^Math.imul(i+1,0x9e3779b9),last:null,next:cue.delay})
+      this.rows.push({cue,seed:sim.map.seed^Math.imul(i+1,0x9e3779b9),last:null,next:cue.delay,attempts:0})
     })
+    this.watching=this.rows.filter(r=>r.cue.trigger)
+    if(this.watching.length)this.state={level:0,owners:[],alive:[]}
   }
-  frame({sim,side,view,sound}){
+  frame({sim,side,view,sound},events=[]){
     if(sim.status!=='live')return
     const now=sim.time+1e-8
+    if(this.state){
+      const s=signals(this.state,sim,side,events)
+      for(const row of this.watching)observe(row,s,sim.players[side],sim.time)
+    }
     let left=cueBudget
     // Keep all instances in a single activation together. Resume at the
     // deferred cue next frame to prevent rapid repeats starving later rows.
     for(let i=0;i<this.rows.length;i++){
       const row=this.rows[this.cursor],{cue}=row,count=cue.count??1
-      if(now>=row.next&&left<count)break
+      const ready=cue.trigger?row.pending:now>=row.next
+      if(ready&&left<count)break
       this.cursor=(this.cursor+1)%this.rows.length
-      if(now<row.next)continue
-      const active=activation(row,sim.time)
-      if(!active)continue
+      if(!ready)continue
+      const active=cue.trigger?row.pending:activation(row,sim.time)
+      row.pending=null
+      if(!active||cue.trigger&&sim.time-active.at>.5)continue
       for(let k=0;k<count;k++){
         const at=origin(sim,side,cue,k,active.random)
         if(triggerEffect(view,sound,active.record,at))this.played++

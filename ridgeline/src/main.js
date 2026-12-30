@@ -433,7 +433,7 @@ class GhostCommander {
     }
     this.net?.flushEvents?.()
     const events=sim.events.splice(0)
-    if(this.screen==='game'&&!this.waiting&&!document.hidden)this.cuePlayer?.frame(this)
+    if(this.screen==='game'&&!this.waiting&&!document.hidden)this.cuePlayer?.frame(this,events)
     if(sim.battlefield?.outage)syncOutage(this.view)
     if(this.screen!=='game')this.hiddenCombat=true
     for(const e of events){

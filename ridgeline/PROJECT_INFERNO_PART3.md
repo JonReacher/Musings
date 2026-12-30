@@ -39,3 +39,21 @@ The optional `studioEffects` object has `version: 1` and up to 96 `cues` on miss
 `delay`, `interval` and `until` are seconds on the round clock. Zero repeat fires once. Zero stop time means no deadline for new activations. Active particles finish their own lifetimes. Variation postpones each repeat by up to the chosen percent of its period. Chance applies to the whole activation. `time` filters by deployment lighting. Player and mission RNG stay independent. Late entry skips old bursts and recovers remaining time on persistent local fire, smoke or power cues. Cosmetic placements cannot damage units or obstruct AI vision. Color, hearing falloff and occlusion are properties of the underlying material and mixer. Only parameters that reach the runtime are exposed.
 
 Run `node --test ghost-studio/test-effect*.mjs ridgeline/tests/cue-player.test.js`, `python3 ghost-studio/test-effect-placement.py` and, after `npm --prefix ridgeline run build:qa`, `node ridgeline/tests/studio-cues-browser.mjs`.
+
+## 3. Activate and reuse
+
+In **Edit layer**, choose a preset and **Place preset**, then click its first origin. Every member stays editable. The ten starting points are Burning City Block, Active Urban Firefight, Heavy Mortar Barrage, Distant Battlefield, Armored Engagement, Industrial Fire, Nighttime Offensive, Smoke-Covered Advance, Battlefield Aftermath and Inferno. These are cosmetic. For example Heavy Mortar Barrage synchronizes three whistles, impacts, reports, dust and smoke. Nighttime Offensive needs a night deployment.
+
+Check the desired rows, type a name and choose **Group**. **Select group** on any member restores the selection. Change or clear membership using Group or Ungroup. **Save preset** stores the selected configuration in this browser's `ridgeline.effectPresets`. Save again under the same name to update a copy. Confirm replacement or removal by pressing the same button twice. A stamp receives its own name and uses relative coordinates. Attached sources become points in reusable copies. Map exports carry placed groups and all their settings. To reuse one in another browser, open the exported map, select the group and save it there.
+
+**Activation** offers scheduled cues or an event. Start and stop gate eligible events in round seconds. Zero cooldown permits one attempt. A later attempt requires a new event after the chosen cooldown and any random variation. Chance applies per attempt. One frame can combine several incoming reports into one activation per cue.
+
+| Optional `trigger.kind` | When it runs |
+| --- | --- |
+| `enter` | The local player crosses into the white ring, or starts inside. `radius` is 1–100 m around a fixed origin. |
+| `alarm` | A guard raises the alarm. |
+| `capture`, `loss` | Rangers take or lose any territory or an optional `point` numbered 0–2. |
+| `wave`, `destroyed`, `impact` | An infantry wave arrives, a vehicle is disabled or a battery round lands. |
+| `threshold` | The director's artillery multiplier reaches or crosses `threshold` (0.1–2) from below, including opening contact. |
+
+Unavailable triggers remain dormant on imported maps. Use compatible battlefield settings to enable them. Guest capture and reinforcement detection can use changes between snapshots. A client can miss transient events during congestion or while away. These local cues never award a capture, fire a projectile or grant reinforcements.

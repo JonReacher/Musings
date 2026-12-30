@@ -53,6 +53,29 @@ function cleanCue(raw,map,edge){
   if(!['any','day','night'].includes(cue.time))throw Error('Choose day, night or either.')
   cue.disabled=read('disabled')
   if(typeof cue.disabled!=='boolean')throw Error('Choose whether this cue is enabled.')
+  if(Object.hasOwn(raw,'group')){
+    const group=raw.group
+    if(typeof group!=='string'||!group.trim()||group.trim().length>32||/[\x00-\x1f\x7f]/.test(group))
+      throw Error('Give the group a name of 1–32 characters on one line.')
+    cue.group=group.trim()
+  }
+  if(Object.hasOwn(raw,'trigger')){
+    const t=raw.trigger,kind=t?.kind
+    if(!['enter','alarm','capture','loss','destroyed','wave','threshold','impact'].includes(kind))
+      throw Error('Choose a supported effect trigger.')
+    cue.trigger={kind}
+    if(kind==='enter'){
+      if(cue.mode==='global')throw Error('Give the entry region a fixed location.')
+      cue.trigger.radius=number('Entry radius',t.radius,1,100)
+    }
+    if(kind==='capture'||kind==='loss'){
+      if(Object.hasOwn(t,'point')){
+        if(!Number.isInteger(t.point)||t.point<0||t.point>2)throw Error('Choose one of the three battlefield points.')
+        cue.trigger.point=t.point
+      }
+    }
+    if(kind==='threshold')cue.trigger.threshold=number('Director threshold',t.threshold,.1,2)
+  }
   return cue
 }
 

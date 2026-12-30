@@ -13,9 +13,9 @@ function stage(cues,night=false){
     random:()=>assert.fail('cosmetic cues must not draw from the simulation')}
   const player=new CuePlayer(sim)
   const trigger=(id,e)=>{calls.push({id,...e});return true}
-  function frame(t,side=0){
+  function frame(t,side=0,events=[]){
     sim.time=t
-    player.frame({sim,side,view:{inferno:{trigger}},sound:{battle:{trigger}}})
+    player.frame({sim,side,view:{inferno:{trigger}},sound:{battle:{trigger}}},events)
   }
   return {player,sim,calls,frame}
 }
@@ -90,4 +90,78 @@ test('overload is bounded and advances through every emitter',()=>{
   }
   assert.equal(new Set(calls.map(c=>c.x)).size,96)
   assert.equal(player.played,calls.length)
+})
+
+const on=(kind,x,opts={})=>({...blast,x,trigger:{kind,...opts}})
+const battle=(event,data={})=>({type:'battle',event,...data})
+
+test('portability keeps group names and supported trigger inputs, rejecting corrupt settings',()=>{
+  const {sim}=stage([{...on('loss',1,{point:0,script:'ignored'}),group:'  South bridge  '}])
+  const [cue]=sim.map.studioEffects.cues
+  assert.equal(cue.group,'South bridge')
+  assert.deepEqual(cue.trigger,{kind:'loss',point:0})
+  for(const group of ['','  ','A'.repeat(33),'A\nB',0,null])assert.throws(()=>stage([{...blast,group}]),/group/)
+  for(const trigger of [null,{kind:'toString'},{kind:'enter'},{kind:'threshold',threshold:2.01},
+    {kind:'enter',radius:0},{kind:'loss',point:-1},{kind:'capture',point:1.5}])
+    assert.throws(()=>stage([{...blast,trigger}]),/Effect 1/)
+  assert.throws(()=>stage([{...on('enter',1,{radius:5}),mode:'global'}]),/fixed location/)
+})
+
+test('host notifications handle silent losses, static vehicle kills, point ownership, waves and barrages',()=>{
+  const {calls,frame}=stage([on('alarm',1),on('capture',2,{point:0}),on('loss',3),
+    {...on('destroyed',4),interval:1},on('wave',5),on('impact',6)])
+  frame(.1,0,[battle('position.taken',{f:1,previous:-1,point:0}),battle('position.taken',{f:0,previous:-1,point:2}),
+    battle('barrage.incoming'),{type:'blast',kind:'rocket'}])
+  assert.equal(calls.length,0)
+  frame(.2,0,[{type:'alarm'},battle('position.taken',{f:0,previous:1,point:0}),
+    battle('position.taken',{f:1,previous:0,point:2}),battle('vehicle.loss',{silent:true}),
+    battle('infantry.wave'),battle('barrage.impact')])
+  assert.deepEqual(calls.map(c=>c.x),[1,2,3,4,5,6])
+  frame(.3,0,[{type:'alarm'},{type:'blast',kind:'armor'}])
+  frame(1.2,0,[{type:'blast',kind:'truck'}])
+  assert.deepEqual(calls.slice(6).map(c=>c.x),[4])
+})
+
+test('entry and director are rising edges, rearmed by a cooldown within absolute mission times',()=>{
+  const {sim,player,calls,frame}=stage([
+    {...on('enter',1,{radius:2}),interval:1,jitter:50},
+    {...on('threshold',2,{threshold:1.1}),delay:3,interval:1,until:8}])
+  const d={artillery:1.4}
+  sim.battlefield={director:d}
+  frame(0)
+  assert(player.rows[0].next>1&&player.rows[0].next<1.5)
+  sim.players[0].x=5;frame(.1)
+  sim.players[0].x=1;frame(.2)
+  frame(4)
+  assert.deepEqual(calls.map(c=>c.x),[1])
+  sim.players[0].x=5;d.artillery=.5;frame(5)
+  sim.players[0].x=1;d.artillery=1.1;frame(6)
+  frame(7)
+  d.artillery=.2;frame(8)
+  d.artillery=2;frame(9)
+  assert.deepEqual(calls.map(c=>c.x),[1,1,2])
+})
+
+test('late guest baselines territory, reinforcements, position and director before detecting changes',()=>{
+  const {sim,frame,calls}=stage([on('capture',1),on('loss',2,{point:0}),on('wave',3),
+    on('threshold',4,{threshold:1}),on('enter',12,{radius:2})])
+  const b=sim.battlefield={director:{artillery:2},points:[{owner:0},{owner:1}],units:[{hp:40},{hp:0}]}
+  frame(60,1)
+  assert.equal(calls.length,0)
+  b.director.artillery=.5
+  sim.players[1].x=0
+  frame(61,1)
+  b.points[0].owner=1;b.points[1].owner=0;b.units[1].hp=40
+  b.director.artillery=1;sim.players[1].x=12
+  frame(62,1)
+  frame(63,1)
+  assert.deepEqual(calls.map(c=>c.x),[1,2,3,4,12])
+})
+
+test('one-shot triggers survive frame budget deferral without repeating or queuing simulations',()=>{
+  const {frame,calls}=stage(Array.from({length:60},(_,i)=>on('alarm',i)))
+  frame(.1,0,[{type:'alarm'}])
+  assert.equal(calls.length,cueBudget)
+  frame(.2);frame(.3);frame(.4,0,[{type:'alarm'}])
+  assert.deepEqual(calls.map(c=>c.x),Array.from({length:60},(_,i)=>i))
 })

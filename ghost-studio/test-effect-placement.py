@@ -68,6 +68,26 @@ with sync_playwright() as pw:
     click('map')
     if os.getenv('FX_SHOTS'):
         tab.screenshot(path=os.environ['FX_SHOTS']+'/placement.png')
+    find('.fx-list button').first.click()
+    find('[data-fx-field="trigger.kind"]').select_option('enter')
+    field('trigger.radius',14)
+    assert cues()[0]['trigger']=={'kind':'enter','radius':14}
+    find('.fx-list input').nth(1).check()
+    find('#fx-name').fill('Road flares')
+    click('layer-group-set')
+    assert [q['group'] for q in cues()[:2]]==['Road flares']*2
+    find('.fx-list button').first.click()
+    click('layer-group-pick')
+    click('layer-group-save')
+    assert find('#fx-preset option').count()==11
+    click('layer-group-place')
+    tab.mouse.click(*xy(16,19))
+    assert len(cues())==9 and cues()[7]['group']!='Road flares'
+    assert cues()[7]['trigger']==cues()[0]['trigger']
+    find('#fx-preset').select_option(label=next(t for t in find('#fx-preset option').all_text_contents() if t.startswith('Burning City Block')))
+    click('layer-group-place')
+    tab.mouse.click(*xy(-17,-20))
+    assert len(cues())>9 and cues()[9]['group']=='Burning City Block'
     click('layer-done')
     with tab.expect_download() as d:
         click('export')
