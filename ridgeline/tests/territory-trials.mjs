@@ -81,6 +81,14 @@ function trial(source,{mode,seed},seconds){
   for(let tick=0;tick<seconds*30&&s.status==='live';tick++){
     if(tick%90===0)orders(s,mode,tick)
     s.step(1/30)
+    if(!tick&&mode==='ai'){
+      assert.equal(s.players.length,0)
+      assert.ok(s.friendlies.every(u=>u.dead&&u.waiting&&!u.hp))
+      for(const f of [0,1]){
+        assert.equal(t.starting[f],b.teams[f].filter(u=>u.hp>0).length)
+        assert.equal(t.reserves[f],zone.sides[f].reserve)
+      }
+    }
     if(t.leader!==-1){
       held[t.leader]++
       if(previous!==t.leader)starts[t.leader]++
@@ -129,9 +137,12 @@ function mean(values){
 function summarize(rows){
   const results=Object.fromEntries(['won','lost','draw','live'].map(k=>[k,rows.filter(r=>r.status===k).length]))
   const ended=rows.filter(r=>r.status!=='live')
+  const victories=ended.filter(r=>r.status!=='draw').map(r=>r.seconds).sort((a,b)=>a-b)
   const metrics=Object.keys(rows[0]).filter(k=>!['mode','seed','status','reason'].includes(k))
   return {rounds:rows.length,...results,friendlyWinPct:ended.length?round(100*results.won/ended.length):null,
     enemyWinPct:ended.length?round(100*results.lost/ended.length):null,
+    victoryRange: victories.length?[victories[0],victories.at(-1)]:null,
+    victoriesUnder15Minutes:victories.filter(t=>t<900).length,
     completedMeans:Object.fromEntries(metrics.map(k=>[k,mean(ended.map(r=>r[k]))]))}
 }
 const profiles=['ai','idle','bad','average','effective']
