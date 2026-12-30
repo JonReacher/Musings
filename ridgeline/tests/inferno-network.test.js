@@ -99,6 +99,8 @@ test('territory requires a matched capability and manifest even on a familiar ba
   h.map=territorialMap()
   const g=join(t,h),offer=h.partner.packets.find(p=>p.t==='manifest')
   assert.equal(offer.territory,3)
+  const [friendly,enemy]=h.map.battlefield.territory.sides
+  for(const peer of [h,g])assert.ok(peer.lobbyView().includes('Opening reserves · Friendly '+friendly.reserve+' · Enemy '+enemy.reserve))
   assert.deepEqual(g.map.battlefield.territory,h.map.battlefield.territory)
   assert.match(g.lobbyView(),/Territorial Supremacy/)
   for(const net of [g,h]){
