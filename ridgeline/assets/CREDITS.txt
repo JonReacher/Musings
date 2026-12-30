@@ -43,3 +43,6 @@ The mountain panorama and transparent shooting bench textures were generated wit
 
 Battlefield audio
 Two fictional combat voices created for Ghost Commander with OpenAI Sound. Eight original takes were edited, normalized and encoded as a mono MP3 with timed captions. The additional ordnance and machinery effects are original procedural sounds synthesized in the game.
+
+Story radio
+The seven original English transmissions in story/ were created for Ghost Commander with OpenAI Sound. The lines were trimmed, filtered for radio, normalized and encoded as 24 kHz mono MP3s at 40 kbps.
