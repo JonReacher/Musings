@@ -25,6 +25,7 @@ import {siestaMap,siestaName} from './siesta.js'
 import {infernoMap} from './inferno/map.js'
 import {territoryBrief,territoryLegend} from './inferno/strip.js'
 import {superior,territoryOutcome} from './inferno/territory.js'
+import {packReport,readReport} from './inferno/report.js'
 import {presets} from './inferno/director.js'
 import {barrageKinds,incidentKinds,taskKinds} from './inferno/config.js'
 import {Chart} from './cartography.js'
@@ -40,7 +41,7 @@ const VERSION=10
 const TERRAIN_REVISION=2
 const OPERATION_REVISION=1
 const INFERNO_REVISION=5
-const TERRITORY_REVISION=2
+const TERRITORY_REVISION=3
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -469,6 +470,7 @@ export function snapshot(sim,ack){
     ...(sim.battlefield?.config.preset?{director:packDirector(sim.battlefield.director)}:{}),
     ...(sim.battlefield?.config.events?.length?packIncidents(sim.battlefield):{}),
     ...(sim.territory?{territory:packTerritory(sim.territory)}:{}),
+    ...(sim.territory&&sim.status!=='live'?{report:packReport(sim.territory.report)}:{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -654,6 +656,9 @@ export class Replica {
     if(!validSites(data.sites,sim)||!validCraters(sim,data)||!validDirector(sim.battlefield,data.director))return false
     const territory=readTerritory(sim,data,this.initial)
     if(!validIncidents(sim.battlefield,data)||territory===null)return false
+    const report=readReport(sim,territory,data)
+    if(report===null)return false
+    if(report)territory.report=report
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false

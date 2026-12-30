@@ -98,7 +98,7 @@ test('territory requires a matched capability and manifest even on a familiar ba
   const h=client(t)
   h.map=territorialMap()
   const g=join(t,h),offer=h.partner.packets.find(p=>p.t==='manifest')
-  assert.equal(offer.territory,2)
+  assert.equal(offer.territory,3)
   assert.deepEqual(g.map.battlefield.territory,h.map.battlefield.territory)
   assert.match(g.lobbyView(),/Territorial Supremacy/)
   for(const net of [g,h]){
@@ -106,7 +106,7 @@ test('territory requires a matched capability and manifest even on a familiar ba
     assert.doesNotMatch(net.lobbyView(),/Extraction|Prisoner|Copy all three/)
   }
   const request=g.partner.packets.find(p=>p.t==='ask')
-  for(const territory of [undefined,1]){
+  for(const territory of [undefined,1,2]){
     const old=new EventEmitter(),packets=[]
     Object.assign(old,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
     const other=client(t)
@@ -131,6 +131,7 @@ test('host hold survives duplicates, suspension and rejoin, then win and mutual 
   s.guards.forEach(remove)
   Object.assign(s.players[0],{x:0,z:0})
   const first=snapshot(s,0)
+  assert(!('report' in first))
   for(let i=0;i<40;i++)h.step(1/30,neutral())
   assert.equal(copy.territory.leader,0)
   assert.equal(copy.territory.held,1.33)
@@ -151,13 +152,45 @@ test('host hold survives duplicates, suspension and rejoin, then win and mutual 
     assert.equal(net.app.sim.territory.held,3)
     assert.equal(net.app.sim.territory.reason,'hold')
   }
+  const final=snapshot(s,0).report
+  assert.deepEqual(snapshot(fresh.app.sim,0).report,final)
+  fresh.destroy()
+  const late=join(t,h,true)
+  assert.deepEqual(snapshot(late.app.sim,0).report,final)
   h.restart()
-  assert.equal(fresh.app.sim.territory.held,0)
+  assert.equal(late.app.sim.territory.held,0)
+  assert.deepEqual(h.app.sim.territory.report.countdowns,[0,0])
+  assert.equal(h.app.sim.territory.report.samples.length,1)
   h.app.sim.units.forEach(remove)
   h.step(1/30,neutral())
   assert.equal(h.app.sim.status,'draw')
-  assert.equal(fresh.app.sim.status,'draw')
-  assert.equal(fresh.app.sim.territory.reason,'elimination')
+  assert.equal(late.app.sim.status,'draw')
+  assert.equal(late.app.sim.territory.reason,'elimination')
+  assert.deepEqual(snapshot(late.app.sim,0).report,snapshot(h.app.sim,0).report)
+})
+
+test('a report belongs to one finished round and invalid records leave the entire replica untouched',()=>{
+  const map=territorialMap()
+  map.battlefield.territory.timeLimit=1
+  const s=new Mission(map,{coop:true}),guest=new Mission(map,{coop:true})
+  const replica=new Replica(guest),before=snapshot(guest,0)
+  for(let i=0;i<30;i++)s.step(1/30)
+  const packet=snapshot(s,0),[totals,rows]=packet.report
+  assert.equal(packet.state,'draw')
+  assert(!replica.accept({...before,report:packet.report}))
+  for(const report of [
+    null,undefined,[],[totals],[[...totals,0],rows],
+    ...totals.flatMap((_,i)=>[-1,.5,1e10].map(n=>[totals.with(i,n),rows])),
+    [totals,[]],[totals,Array(66).fill(rows[0])],[totals,[rows[0],...rows]],
+    [totals,rows.with(0,[0,51,0])],[totals,rows.with(0,[1,0,0])],
+    [totals,rows.with(-1,[100,50,50])],[totals,rows.with(-1,[99,0,0])]
+  ])assert(!replica.accept({...packet,report}))
+  assert.deepEqual(snapshot(guest,0),before)
+  assert(replica.accept(packet))
+  assert(replica.accept(packet))
+  assert.deepEqual(snapshot(guest,0).report,packet.report)
+  const classic=new Mission(infernoMap(),{coop:true})
+  assert(!new Replica(classic).accept({...snapshot(classic,0),report:packet.report}))
 })
 
 test('invalid territorial counters reject an entire snapshot and classic missions reject draws',()=>{
@@ -186,6 +219,7 @@ test('invalid territorial counters reject an entire snapshot and classic mission
 test('a full territorial roster fits the relay and a new Bravo gets the live reserve ledger',t=>{
   const h=client(t)
   h.map=territorialMap()
+  h.map.battlefield.territory.timeLimit=64
   const g=join(t,h)
   for(const net of [h,g])net.setSquad(Array(5).fill('miner'))
   g.setReady();h.start()
@@ -229,6 +263,15 @@ test('a full territorial roster fits the relay and a new Bravo gets the live res
   g.destroy()
   const fresh=join(t,h,true)
   assert.deepEqual(snapshot(fresh.app.sim,0).territory,ledger)
+  // Keep the stress roster above and include all 65 terminal graph samples.
+  s.time=64;s.status='draw';s.territory.reason='time'
+  const rows=Array.from({length:64},(_,i)=>[100*i,(i*7)%51,(i*13)%51])
+  rows.push([6400,...s.territory.counts])
+  s.territory.report.samples=rows
+  h.sendState()
+  const final=h.partner.packets.at(-1)
+  assert(final.packed&&Buffer.byteLength(JSON.stringify(final))<15900)
+  assert.deepEqual(fresh.app.sim.territory.report.samples,rows)
   h.restart()
   assert.deepEqual(fresh.app.sim.territory.reserves,[150,150])
   assert.deepEqual(fresh.app.sim.territory.replacements,[4,4])
