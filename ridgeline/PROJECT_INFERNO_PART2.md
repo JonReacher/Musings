@@ -6,16 +6,30 @@ The playable reference is [Ash Crossing](https://jonragland.com/ridgeline/?missi
 
 ### Release history
 
-The first five milestones are merged and verified on the public game. Follow the integration pull request for the final merge status. All six branches include rebuilt game and Studio pages.
+All six milestones merged into main. Each public deployment passed a Chromium playthrough before the next feature branch started. The final game and Studio pages were verified against [the release commit](https://github.com/JonReacher/Musings/commit/2ab4a82c7e6277bcc3af063b0ee5abf28f14a965).
 
-| Milestone | Pull request | Base or integration result |
+| Milestone | Pull request | Merge commit |
 | --- | --- | --- |
-| Independent infantry | [103](https://github.com/JonReacher/Musings/pull/103) | Merged at `9c81a24` |
-| Combined arms | [106](https://github.com/JonReacher/Musings/pull/106) | Merged at `5123ad6` |
-| Artillery and mortars | [107](https://github.com/JonReacher/Musings/pull/107) | Merged at `e23ab3c` |
-| Battlefield director | [108](https://github.com/JonReacher/Musings/pull/108) | Merged at `4cc44b2` |
-| Dynamic battlefield | [109](https://github.com/JonReacher/Musings/pull/109) | Merged at `b8dec7e` |
-| Combat effects integration | [110](https://github.com/JonReacher/Musings/pull/110) | Based on `b8dec7e`, 813 tests passed with zero skips |
+| Independent infantry | [103](https://github.com/JonReacher/Musings/pull/103) | `9c81a24` |
+| Combined arms | [106](https://github.com/JonReacher/Musings/pull/106) | `5123ad6` |
+| Artillery and mortars | [107](https://github.com/JonReacher/Musings/pull/107) | `e23ab3c` |
+| Battlefield director | [108](https://github.com/JonReacher/Musings/pull/108) | `4cc44b2` |
+| Dynamic battlefield | [109](https://github.com/JonReacher/Musings/pull/109) | `b8dec7e` |
+| Combat effects integration | [110](https://github.com/JonReacher/Musings/pull/110) | `2ab4a82` |
+
+### Deployment verification
+
+The final suite passed all 813 tests with zero skips. Both public HTML responses matched the checked-in files byte for byte. [Ghost Studio](https://jonragland.com/ghost-studio/) opened in the editor. The public Motor Pool playthrough disabled a truck, observed the destruction and delayed pressure sounds in order, fired, moved and paused.
+
+In [solo Frontline](https://jonragland.com/ridgeline/?mission=inferno), a loss and a timed East Gate assignment appeared without firing. Hold, walk, the tactical map, pause, restart and a new deployment into First Light all passed. Two profiles using the public client and a local relay mailbox selected [Inferno](https://jonragland.com/ridgeline/?mission=inferno&intensity=inferno). They started with 24 fighters per side and agreed on West Gate, 21 surviving Rangers and 23 hostiles when the objective appeared. The Bravo hold order reached the host.
+
+To repeat the public checks after a release, run these in the game directory with Chromium and Playwright available. The first command also compares the Studio response. Each uses the downloaded HTML in the browser.
+
+```sh
+node tests/inferno-browser.mjs --live
+WATCH_TASK=1 node tests/inferno-front-browser.mjs 'https://jonragland.com/ridgeline/?mission=inferno&build=2ab4a82c7'
+WATCH_TASK=1 INTENSITY=inferno node tests/inferno-front-browser.mjs 'https://jonragland.com/ridgeline/?mission=inferno&build=2ab4a82c7' --coop
+```
 
 ### Studio and engine contract
 
