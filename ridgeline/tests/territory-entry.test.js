@@ -135,3 +135,29 @@ test('An inaccessible circle centre leaves reachable city entrances open',()=>{
   at(s,45)
   assert.deepEqual(s.territory.active,[50,50])
 })
+
+test('A clear gate reuses a verified route and a new obstruction forces a search without spending reserves',()=>{
+  const s=field([{start:10,reserve:0},{start:1,cap:10,reserve:4,wave:1,interval:8,
+    spawns:[pos(29,-45)],route:[pos(15,-37)]}])
+  const world=s.world,gate=s.battlefield.config.territory.sides[1].spawns[0]
+  const path=world.nav.path.bind(world.nav),clear=world.clear.bind(world)
+  let searches=0,closed=false
+  world.nav.path=(p,q)=>{
+    if(p===gate){
+      searches++
+      if(closed)return []
+    }
+    return path(p,q)
+  }
+  world.clear=(p,q,pad)=>!(p===gate&&closed)&&clear(p,q,pad)
+  at(s,8);at(s,16)
+  assert.equal(searches,1)
+  assert.equal(s.territory.reserves[1],2)
+  closed=true
+  at(s,24)
+  assert.equal(searches,2)
+  assert.equal(s.territory.reserves[1],2)
+  closed=false
+  at(s,32)
+  assert.equal(s.territory.reserves[1],1)
+})

@@ -139,3 +139,53 @@ Only the completed sample series travels on the wire. It is part of the validate
 ### Validation
 
 The isolated implementation passed 136 focused tests, including a maximum-roster packet. After city integration 37 report, territorial and network tests passed. Two separate Chromium profiles agreed on a time-limit draw, both squad rows, chart and totals. Layout checks include 960, 390 and 320 pixel widths. Repeat `node tests/territory-report-browser.mjs` with the QA build and `node tests/territory-browser.mjs` with the release. The latter scenario is South Hill, an independent authored mission that finishes a short friendly hold.
+
+## Milestone 8 · inferno/performance-optimization
+
+[Battle report PR 124](https://github.com/JonReacher/Musings/pull/124) merged at `d025a04`. The performance work targets navigation, terrain traces and repeated reinforcement routes. The 61 integration checks cover corner clearance as hulls move, collision across terrain edges, alternative gates after a new obstacle, finite attrition, reports and co-op. Earlier focused runs also covered related simulation mechanics.
+
+### Work retained from the previous parts
+
+Commander already batches repeated meshes, selects model detail by distance, pools effects and vehicle salvos, and prioritizes audible sources. The city uses those paths. Dynamic lighting, trace and particle counts are bounded. The director, existing frame budget and distance-based perception handle load variation. Spatial cells narrow the candidate list for perception. A distant soldier still walks a real route, can take real damage and is scored at the same fixed step as a nearby player. There is no aggregate or simulated score for a distant platoon. The two reserve values are numbers. The renderer and network reuse slots up to the active cap, independent of the reserve size.
+
+The scene releases environment resources, lights, effects, meshes and the current simulation on return to the main menu. It can retain the lightweight view wrapper for the next deployment. Repeated play must reset the report, squad, audio, reserves and transient scene state.
+
+### Host simulation and pathfinding
+
+All Inferno measurements below used an earlier M6 configuration. Both armies started with 40 infantry, 150 reserves and a cap of 44. Waves admitted up to five soldiers every 28 seconds at three entrances per side, with no intermediate waypoints. Each side had 18 vehicle replacements. The radius was 98 m, with a 2 to 1 ratio, a 120-second hold, minimum occupancy of one and no mission time limit. The map SHA-256 prefix was `17d4e1e4ca`, or `a85e00f114` after whitespace compaction. Later tuning can change both the battle outcome and the timing distribution.
+
+Run `node tests/territory-profile.mjs --seconds 300 --seed 7 --cpu` from `ridgeline/` under Node 24.6 or newer. The script advances the real host at 30 Hz, with a default solo squad and no player input. It times initial deployment and static collision preparation separately. It measures navigation calls during play, counts active units every tick and samples the JS heap once a second. Independent timing of the territorial counter uses 64 repetitions on scratch counters each second, outside the measured step. A wave tick is a full step that admitted at least one reinforcement. A second faction arriving on that tick does not create a second timing sample.
+
+The first five minutes use the M4 simulation at `793fff1` with the configured M6 city, then the same code and data with the M8 simulation changes. The figures below are host-thread CPU milliseconds recorded by Node 24.22.3. System accounting can round individual short samples to zero.
+
+| 300 seconds, battle seed 7 | Before | After |
+| --- | ---: | ---: |
+| Host tick mean / p95 / p99 | 2.69 / 8.44 / 19.13 | 1.89 / 6.86 / 12.56 |
+| Reinforcement tick median / mean / p95 | 30.01 / 31.13 / 39.98 | 14.20 / 20.89 / 44.09 |
+| Route searches | 4,463 | 4,412 |
+| Route search mean / p95 | 0.98 / 4.90 | 0.80 / 4.55 |
+| Total time in navigation | 4,376 | 3,549 |
+| Territorial recount mean / p95 | 0.009 / 0.050 | 0.008 / 0.049 |
+| Peak sampled JS heap in MiB | 76.1 | 77.8 |
+
+Both runs recorded 9,000 ticks and 10 reinforcement ticks. The wave p95 is the single slowest sample and increased in this run. Elapsed time for the measured loops went from 59.6 to 67.9 seconds while Chromium and other jobs shared the machine. These measurements describe one trajectory and cannot establish a repeatable frame rate gain.
+
+Active infantry averaged 43.7 and peaked at 84. Live support units, including mounted guns, averaged 6.4 and peaked at 9. Both runs ended the sample with 15 friendly and 23 hostile infantry in the circle and 100 / 101 reserves. The once-per-second digest of positions, health, ammunition, vehicle states, battle events counted by the simulation, control and reserves matched. The two input files used for this comparison were byte-identical. Subsequent whitespace compaction of the mission changes the file hash and the input-seeded digest.
+
+Each successful entry route can serve later waves after a fresh check of every segment. A blocked path triggers a new search. The moving hull overlay masks blocked steps and diagonal corners at each changed footprint, eliminating repeated neighborhood checks for distant A* nodes. Shots reject off-segment geometry early and skip terrain intersections only where every crossed cell lies below the ray. The full triangle test remains active at map boundaries or whenever a terrain hit is possible. Infantry, vehicle behavior, casualty resolution and territorial counting still use the same simulation rules.
+
+A second comparison put the two revisions on one thread, alternating which simulation stepped first on each of 9,000 ticks. This reduced the effect of changes in background load. The same map and seed produced matching sampled trajectories again. Host wall time moved from 1.25 to 1.11 ms mean and 4.09 to 3.75 ms p95. The ten wave ticks moved from 18.68 to 8.03 ms mean and 40.41 to 18.39 ms p95. Total wall time in routing moved from 2.49 to 2.16 seconds. The slowest overall tick rose from 129 to 145 ms.
+
+### Full host run and earlier missions
+
+The longer run used `--seconds 1800 --seed 7 --cpu` and stopped at the actual result after 734.8 seconds and 22,044 ticks. The enemy won with 42 infantry inside against 11. The friendly and enemy reserves stood at 20 and 24. Both earlier comparison missions used `--seconds 120` with the same default squad. Select them with `--map ../ghost-studio/examples/cinder-lane.json` and `--map ../ghost-studio/examples/inferno/ember-square.json`. The table compares workloads of different sizes on one engine revision.
+
+| Mission | Peak living fighters / support units | Host setup CPU ms | Host tick wall ms, median / mean / p95 | Peak sampled heap MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Cinder Lane | 12 / 0 | 819 | 0.022 / 0.21 / 0.49 | 39.3 |
+| Ember Square | 37 / 7 | 630 | 0.185 / 1.67 / 8.59 | 47.0 |
+| Cinder Lane: Inferno | 84 / 9 | 1,305 | 0.529 / 2.98 / 10.39 | 74.5 |
+
+The full battle averaged 43.2 infantry and 5.0 live support units. The 9,330 route searches took 0.194 ms median and 5.72 ms p95 by wall clock. Territorial recounts took 0.006 ms median and 0.057 ms p95. The 26 reinforcement ticks took 13.35 ms median and 58.54 ms p95. Overall tick p99 was 32.74 ms with a 694 ms outlier. The p95 reinforcement spike exceeded a 30 Hz step. Host timing includes scheduling delays on the shared machine. These runs exclude rendering, audio, transport and player input. Heap figures include the measuring script and exclude GPU memory.
+
+The integrated release passed the Cinder solo briefing, Hold, walk, tactical map, pause, restart and exit sequence. Recheck frame times with `node tests/cinder-profile.mjs` in a quiet browser session. Profile the final force settings separately from the earlier controlled before/after comparison.

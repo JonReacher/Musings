@@ -4,7 +4,7 @@ import {Mission,lookPoint,up} from '../src/sim.js'
 import {World,emptyMap,pos,bearing,dist,item,checkMission} from '../src/world.js'
 import {toolPreview,vehicleAt,advanceEquipment,supportFire} from '../src/equipment.js'
 import {infernoMap} from '../src/inferno/map.js'
-import {hullAim} from '../src/inferno/hulls.js'
+import {hullAim,hullContains,mobileMask} from '../src/inferno/hulls.js'
 
 function hull(kind,x,z,yaw=0){
   return {kind,x,z,y:kind==='heli'?20:0,yaw,active:true,hp:2}
@@ -155,4 +155,22 @@ test('a rifle strike on moving armor throws metal debris without stamping the st
   assert.equal(decals.length,0)
   director.trigger('combat.round',{...e,sourceMobile:undefined})
   assert.equal(decals.length,1)
+})
+
+test('Moving masks match direct footprint and corner tests, including at map edges',()=>{
+  const {nav}=new World(emptyMap()),w=nav.width,half=w/2
+  const tank=hull('tank',0,0),mobiles=[tank,hull('apc',.6,3.2,.31)]
+  for(const [x,z,yaw] of [[0,0,0],[1,2,.7],[half-1,-half+1,1.2],[-half,half,.1],[0,0,1]]){
+    Object.assign(tank,{x,z,yaw})
+    const steps=mobileMask(nav,mobiles)
+    const free=(i,j)=>!mobiles.some(v=>hullContains(v,i-half+.5,j-half+.5,.45))
+    for(let row=0;row<w;row++)for(let col=0;col<w;col++){
+      for(let k=0;k<8;k++){
+        const next=row*w+col+nav.dirs[k],c=next%w,r=Math.floor(next/w)
+        if(r<0||r>=w||Math.abs(c-col)>1)continue
+        const open=free(c,r)&&(k<4||free(c,row)&&free(col,r))
+        assert.equal(!!(steps[row*w+col]&(1<<k)),!open)
+      }
+    }
+  }
 })
