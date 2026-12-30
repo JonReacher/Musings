@@ -405,9 +405,14 @@ export class World {
     this.seq=1
     this.nav=new Navigation(this)
   }
+  // Keep the authored motor roster and its event indices separate from squad transport.
+  setJeeps(jeeps){
+    this.traffic=jeeps.length?[...(this.mobiles??[]),...jeeps]:null
+  }
   blocked(x,z,pad=.36,ignore=null) {
     if(Math.max(Math.abs(x),Math.abs(z))>this.bound-pad)return true
-    if(this.mobiles&&mobileBlocked(this.mobiles,x,z,pad,ignore))return true
+    const bodies=this.traffic??this.mobiles
+    if(bodies&&mobileBlocked(bodies,x,z,pad,ignore))return true
     const q=this.cells[this.grid.index(x,z)]
     if(!q)return false
     for(let i=0;i<q.length;i++){const s=q[i];if(x>s.left-pad&&x<s.right+pad&&z>s.top-pad&&z<s.bottom+pad)return true}
@@ -450,13 +455,14 @@ export class World {
   }
   // Shots need the nearest hit. Visibility and path tests may return on any hit.
   trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false,surface=null,source=null,target=null) {
+    const bodies=this.traffic??this.mobiles
     if(ya!==null){
       this.prepareSurfaces()
       const t=surfaceTrace(this,a,b,ya,yb,anyHit,surface)
-      if(!this.mobiles)return t
+      if(!bodies)return t
       if(surface)surface.mobile=null
       if(anyHit&&t<=1)return t
-      return traceMobiles(this.mobiles,a,b,ya,yb,pad,t,surface,source,target)
+      return traceMobiles(bodies,a,b,ya,yb,pad,t,surface,source,target)
     }
     const dx=b.x-a.x||1e-8,dz=b.z-a.z||1e-8
     const n=1+Math.floor(Math.max(Math.abs(dx),Math.abs(dz))/(CELL*.63))
@@ -480,7 +486,7 @@ export class World {
         }
       }
     }
-    return this.mobiles?traceMobiles(this.mobiles,a,b,null,null,pad,nearest,surface,source,target):nearest
+    return bodies?traceMobiles(bodies,a,b,null,null,pad,nearest,surface,source,target):nearest
   }
   clear(a,b,pad=.385){return this.trace(a,b,null,null,pad,false,true)>1}
   vaultPath(a,yaw){
@@ -698,7 +704,8 @@ class Navigation {
     // Reuse parallel arrays for the frontier to avoid allocating a pair on
     // every relaxation. Keep full-precision scores and the existing tie order.
     const {width,dirs,mask}=this
-    const moving=this.world.mobiles&&mobileMask(this,this.world.mobiles)
+    const bodies=this.world.traffic??this.world.mobiles
+    const moving=bodies&&mobileMask(this,bodies)
     this.search??={pages:[],nodes:[],scores:[]}
     const {pages,nodes,scores}=this.search
     if(this.run===0x7fffffff){

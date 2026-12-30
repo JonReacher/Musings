@@ -619,6 +619,16 @@ export class Chart {
     c.save();c.scale(1/factor,1/factor)
     const extract=at(m,'extract'),vip=sim?sim.prisoner:at(m,'prisoner')
     if(sim){
+      for(const v of sim.jeeps)if(v.side===-1){
+        const x=X(v.x),z=X(v.z)
+        c.save();c.translate(x,z);c.rotate(v.yaw)
+        c.fillStyle='#091915';c.fillRect(-10,-15,20,30)
+        c.fillStyle=ALPHA;c.fillRect(-7,-12,14,24)
+        c.fillStyle='#142b28';c.fillRect(-6,-6,12,7)
+        for(const i of [-1,1])for(const j of [-1,1])c.fillRect(i*8-2,j*8-4,4,8)
+        c.restore()
+        label(c,x,z+24,'JEEP',ALPHA,'center','600 16px Condensed')
+      }
       for(const t of sim.vehicles)if(t.integrity<VEHICLES[t.k].integrity){
         const x=X(t.x),z=X(t.z)
         ring(c,x,z,11,t.integrity?GOLD:'#978e7b',2,'#18211fee')
@@ -784,7 +794,7 @@ export class Chart {
           c.restore()
         }
         for(const a of sim.squads[i]){
-          if(a.waiting)continue
+          if(a.waiting||a.transport!=null)continue
           const x=X(a.x),z=X(a.z)
           ring(c,x,z,8,'#081c1b',2,a.hp?col:FOE)
           label(c,x,z+.5,a.dead?'×':a.hp?Math.floor(a.slot/2)+1:'+','#0c1717','center','600 15px Condensed',false)

@@ -136,7 +136,7 @@ export class BattleMachines{
     const d=Math.sqrt(dist2(p,v)),bearingTo=bearing(p,v)-(p.yaw??0)
     const scale=v.s??1,reach=track?23:fire?10:16
     const rpm=clamp(speed/14,0,1)
-    const motor=v.kind==='tank'?.79:v.kind==='apc'?.98:v.k==='truck'?1.07:.88
+    const motor=v.kind==='jeep'?1.16:v.kind==='tank'?.79:v.kind==='apc'?.98:v.k==='truck'?1.07:.88
     const rate=track?clamp(speed/5,.51,1.86):fire?1:motor+rpm
     let level=(track?.29:fire?.52:.185+.14*rpm)*gain/(1+(d/reach)**2)
     if(level<.002)return
@@ -148,7 +148,7 @@ export class BattleMachines{
       :d>4*scale&&world?.trace?.(p,v,up(p),y)<1-3.75*scale/d
     const filter=blocked?950:[15000,4900,1650][this.shelter]
     level*=blocked?.36:[1,.74,.48][this.shelter]
-    this.mix(slot,kind,level,.82*Math.sin(bearingTo),filter/(1+.024*d),rate)
+    this.mix(slot,kind,level,v.kind==='jeep'&&d<1?0:.82*Math.sin(bearingTo),filter/(1+.024*d),rate)
   }
   rotor(p,v){
     const dy=v.y-up(p),d=Math.hypot(v.x-p.x,v.z-p.z,dy)||1
@@ -219,7 +219,7 @@ export class BattleMachines{
     for(const v of this.voices.values())v.used=false
     let near,next,wreck,tracked,heli,firstSpeed,secondSpeed,trackSpeed
     let a=95**2,b=a,c=54**2,d=a,air=190**2
-    for(const fleet of [sim.vehicles,sim.battlefield?.vehicles])for(const v of fleet||[]){
+    for(const fleet of [sim.jeeps,sim.vehicles,sim.battlefield?.vehicles])for(const v of fleet||[]){
       if(v.active===false||v.kind==='mg'){
         this.motion.delete(v)
         continue

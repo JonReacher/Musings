@@ -2,6 +2,7 @@
 // Aircraft use the fuselage centre as their origin. Rotors and projecting
 // barrels are not part of the broad hull used for infantry and AT rounds.
 const shapes={
+  jeep:{w:1.03,d:2.17,h:1.06},
   tank:{w:1.75,d:3.35,h:2.6},
   apc:{w:1.625,d:3.25,h:2.55},
   mg:{w:.8,d:.8,h:1.6},

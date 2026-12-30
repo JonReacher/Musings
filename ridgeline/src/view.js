@@ -1,3 +1,4 @@
+import {poseJeeps,drawJeeps,chaseCamera} from './jeep-model.js'
 import {sightAngles} from './handling.js'
 import {strength} from './suppression.js'
 import {chooseRenderer,softwareCanvas} from './software.js'
@@ -82,6 +83,7 @@ export class View {
     if(reuse)sim.world.surfaces=this.sim?.world.surfaces
     sim.world.prepareSurfaces()
     this.sim=sim;this.side=side;this.settings=settings
+    this.frames=[];this.previousJeeps=[]
     this.vision=NORMAL
     this.feedback.reset()
     this.recoil=0;this.power=weaponFor(sim.players[side]).power;this.drawn=sim.players[side].drawn
@@ -140,7 +142,7 @@ export class View {
     this.shadows=createShadows(this)
     this.matrix=new T.Matrix4()
     for(const p of this.people)this.scene.add(p.root)
-    this.contacts=createContacts(this.people.length,this.shade)
+    this.contacts=createContacts(this.people.length+1,this.shade)
     this.scene.add(this.shadows,this.contacts)
     this.beacon=new T.Group()
     const ring=new T.Mesh(new T.RingGeometry(4.68,4.78,54),new T.MeshBasicMaterial({color:0x7ef7cd,side:T.DoubleSide,transparent:true,opacity:.68}))
@@ -267,6 +269,7 @@ export class View {
   // Interpolate positions on fast displays. Angles use the latest input and
   // the simulation retains the authoritative hit and collision positions.
   remember(){
+    for(const {id,x,z,yaw} of this.sim.jeeps)this.previousJeeps[id]={x,z,yaw}
     for(const u of this.sim.units){
       const mesh=this.people[u.id]
       if(u.waiting){mesh.root.visible=false;mesh.shadowSlot=-1;mesh.waiting=true}
@@ -307,7 +310,9 @@ export class View {
     const zoom=alive?p.zoom:0
     const treating=sim.friendlies.some(u=>u.reviver===p.id)
     const spec=weaponFor(p),tool=input.tool&&!!p.kit
-    const ready=alive&&!zoom&&!treating&&!p.melee&&!p.vault&&p.reload<=0
+    const jeep=sim.jeeps[p.transport]
+    poseJeeps(this,alpha)
+    const ready=alive&&!jeep&&!zoom&&!treating&&!p.melee&&!p.vault&&p.reload<=0
     if(this.env.night)this.env.night.torch=!!(ready&&!tool&&!p.sprinting&&spec.light)
     // A swap event may reach Bravo one frame before its snapshot. Lower
     // the sight when the authoritative weapon changes on this screen.
@@ -338,6 +343,7 @@ export class View {
     cam.position.set(px,this.sim.world.height(px,pz)+this.eyeHeight+lift,pz)
     const {yaw,pitch}=sightAngles(p,input)
     cam.rotation.set(pitch,-yaw,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
+    if(jeep)chaseCamera(this,jeep,input)
     const low=!!(spec.sight.low&&input.lowPower)
     let fov=sightFov(this,spec,p,dt,low,ready,tool,motion)
     if(zoom)fov=360/PI*Math.atan(Math.tan((this.settings.fov||67)*PI/360)/zoom)
@@ -359,8 +365,9 @@ export class View {
     this.beacon.visible=sim.saved
     this.effects.update(sim,this.feedbackTime,cam,this.settings.combatEffects??1,this.canvas.height)
     updateVehicles(sim,this.effects,this.clock)
+    drawJeeps(this)
     positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion,low,this.settings.combatEffects)
-    this.gun.visible=alive&&!zoom&&!treating&&!this.scoped
+    this.gun.visible=alive&&!jeep&&!zoom&&!treating&&!this.scoped
     const rig=this.gun.userData
     rig.cases.update(cam,rig,spec,p.id,this.clock,motion&&this.gun.visible&&!p.melee&&!tool)
     this.recoil=this.kick*motion

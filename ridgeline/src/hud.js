@@ -14,7 +14,7 @@ import {ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
 import {currentStage,available,atGoal,goalStatus,goalTask,operationClock,reserveLabel,stageRule,placeLabel} from './operation-ui.js'
 import {stagedLabel,fieldPins} from './orders.js'
 import {padBindings} from './gamepad.js'
-import {aimedLabel,buttonLabel,codeName,promptFor} from './bindings.js'
+import {padLayout,aimedLabel,buttonLabel,codeName,promptFor} from './bindings.js'
 import {holdOrder} from './commands.js'
 import {liveMask,guardMarker} from './sync.js'
 import {clockText} from './menu.js'
@@ -525,8 +525,9 @@ function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,shortcut,assignments
   const w=compact?212:254
   const active=o.paused?'PAUSED':o.mode==='recon'&&o.reconUntil?'RECON · '+Math.ceil(o.reconUntil-time)+' S':
     o.assault&&o.mode==='move'?'ASSAULT':o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
-  const lbl=o.ready?'STAND BY':o.staged?'WAIT · '+stagedLabel(o.staged).toUpperCase():active+(o.draft.length?' · '+o.draft.length+' PLANNED':'')
-  const state=a.rescue!=null||b.rescue!=null?'MEDIC OUT':o.mode==='suppress'?'FIRING · '+Math.max(0,Math.ceil(o.until-time))+' S':
+  const aboard=Number(a.transport!=null)+Number(b.transport!=null)
+  const lbl=aboard?(aboard===2?'ABOARD':'1 ABOARD'):o.ready?'STAND BY':o.staged?'WAIT · '+stagedLabel(o.staged).toUpperCase():active+(o.draft.length?' · '+o.draft.length+' PLANNED':'')
+  const state=aboard===2?'WEAPONS SAFE':a.rescue!=null||b.rescue!=null?'MEDIC OUT':o.mode==='suppress'?'FIRING · '+Math.max(0,Math.ceil(o.until-time))+' S':
     o.mode==='focus'?'TARGET ONLY':activeRule(o).toUpperCase()
   rect(c,x,y,w,58,focused?'#0c1919c9':'#0b1513a3')
   rect(c,x,y,3,58,focused?accent:'#a3b0a96d')
@@ -806,7 +807,7 @@ function operationPins(c,sim,p,input,view,project,w,h,box,waypoints){
   ]
   for(const {x,y,half} of waypoints??[])used.push({x,y,half,high:11})
   for(const u of sim.friendlies){
-    if(u===p||u.dead||dist2(p,u)>86**2)continue
+    if(u===p||u.transport!=null||u.dead||dist2(p,u)>86**2)continue
     const v=project(u,u.hp?eye(u)+.5:.87)
     if(v)used.push({x:v.x,y:v.y-6,half:35,high:15})
   }
@@ -847,6 +848,26 @@ function operationPins(c,sim,p,input,view,project,w,h,box,waypoints){
     }
   }
 }
+function drivePanel(c,s,p,v,right,h,col,levels,key){
+  const x=right-212,y=h-152
+  const aboard=s.squads[p.side].filter(a=>a.transport===v.id).length
+  if(levels.weapon||levels.health||levels.interact){
+    rect(c,x,y,212,119,'#071412d9')
+    rect(c,x,y,3,119,col)
+    if(levels.weapon){
+      text(c,x+15,y+19,'JEEP',col,18)
+      text(c,right-13,y+19,aboard+' / 4 ABOARD',white,14,'right',true)
+      text(c,x+15,y+57,String(Math.round(Math.abs(v.speed)*3.6)).padStart(2,'0'),white,43,'left',true)
+      text(c,x+75,y+64,'KM/H',light,14,'left',true)
+      text(c,right-13,y+57,v.speed<0?'REV':v.speed?'DRIVE':'PARK',v.speed<0?GOLD:col,18,'right')
+    }
+    if(levels.health){
+      rect(c,x+15,y+83,184,3,'#ffffff44')
+      rect(c,x+15,y+83,184*p.hp/MAX_HP,3,p.hp>25?col:FOE)
+    }
+    if(levels.interact)keyHint(c,x+15,y+102,key('interact'),'Exit jeep')
+  }
+}
 export class HUD {
   constructor(app,canvas){this.app=app;this.canvas=canvas;this.ctx=canvas.getContext('2d');this.reset()}
   reset(){
@@ -881,7 +902,7 @@ export class HUD {
     const scale=clamp(Math.min(W/1330,H/790),.84,1.45),pr=Math.min(1.45,devicePixelRatio)
     const w=W/scale,h=H/scale,mx=w/2,my=h/2,compact=w<1055
     const left=compact?18:32,right=w-left,box=s.operation&&operationBox(s,w,h,left)
-    const p=s.players[side],c=this.ctx,col=side?BRAVO:ALPHA
+    const p=s.players[side],c=this.ctx,col=side?BRAVO:ALPHA,jeep=s.jeeps[p.transport]
     const kit=KITS[p.kit],gun=weaponFor(p),tool=input.tool&&p.hp>0&&!p.zoom
     if(canvas.width!==Math.round(W*pr)||canvas.height!==Math.round(H*pr)){canvas.width=Math.round(W*pr);canvas.height=Math.round(H*pr)}
     c.setTransform(scale*pr,0,0,scale*pr,0,0);c.clearRect(0,0,w,h)
@@ -924,6 +945,8 @@ export class HUD {
     const wheel=radial?.active
     const treating=s.friendlies.find(u=>u.reviver===p.id)
     const knife=!wheel&&!this.app.waiting&&input.knife()
+    const showInteraction=!wheel&&!jeep&&levels.interact&&p.hp>0&&!tool&&!p.zoom&&!p.vault&&!p.melee
+    const interaction=showInteraction?s.nextInteraction(side):null
     const project=(o,offset)=>{const q=view.project(o.x,s.world.height(o.x,o.z)+offset,o.z);return q&&{x:q.x/scale,y:q.y/scale}}
     const objective=s.objective(side),distance=dist(p,objective)
     const dir=diff(bearing(p,objective),input.yaw)
@@ -939,7 +962,7 @@ export class HUD {
       diamond(c,x,y,7,colour);text(c,x,y-21,caption,colour,15,'center',false,true)
     }
     if(!wheel){
-      const raised=p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&!p.reload&&!p.sprinting
+      const raised=!jeep&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&!p.reload&&!p.sprinting
       const rail=raised&&(gun.light||gun.laser)
       const range=rail||view.scoped?sightDistance(s,p,sightAngles(p,input)):s.world.sight
       if(rail)railLight(c,mx,my,view,gun,range)
@@ -954,8 +977,23 @@ export class HUD {
       }else if(distance>3.35)mark(objective,(objective.code?objective.code+'  ·  ':'')+Math.round(distance)+' M',
         s.saved?ALPHA:GOLD,s.saved?2.35:s.intel&&distance<14?1.73:3.4,true)
       if(s.prisoner&&s.saved&&dist2(p,s.prisoner)>16)mark(s.prisoner,s.escort==null?'WAITING':'ESCORT',GOLD,2.4,true)
+      if(showInteraction&&view.aim<.35){
+        let nearest
+        for(const v of s.jeeps)if(v.side===-1){
+          const d=dist(p,v)
+          if(d>32||v===interaction?.vehicle)continue
+          const angle=diff(bearing(p,v),input.yaw)
+          if(Math.abs(angle)<1.05)mark(v,'JEEP · '+Math.round(d)+' M',mint,2.55,false,levels.interact)
+          else if(d<(nearest?.d??10)&&s.time<12&&levels.interact==='full'&&levels.hints)nearest={d,angle}
+        }
+        if(nearest){
+          const {d,angle}=nearest
+          const dir=Math.abs(angle)>2.65?'BEHIND':(Math.abs(angle)>1.9?'BEHIND ':'')+(angle>0?'RIGHT':'LEFT')
+          tag(c,mx,86,'JEEP  ·  '+Math.round(d)+' M '+dir,mint,15)
+        }
+      }
       if(levels.allies)for(const u of s.friendlies){
-        if(u===p||u.dead||dist2(p,u)>86**2)continue
+        if(u===p||u.transport!=null||u.dead||dist2(p,u)>86**2)continue
         const a=project(u,u.hp?eye(u)+.5:.87)
         if(!a||a.y<38||a.y>h-38||a.x<4||a.x>w-4)continue
         const d=dist(p,u),accent=u.side===0?ALPHA:BRAVO
@@ -994,7 +1032,7 @@ export class HUD {
       for(const [j,ping] of s.pings.entries())if(ping&&ping.id===null)mark(ping,leaders[j].toUpperCase()+' · '+ping.kind.toUpperCase(),ping.kind==='danger'?FOE:j===0?ALPHA:BRAVO,1.65,true,levels.pings)
       if(s.prisoner&&!s.saved&&s.time<1.7&&distance<=3.35)mark(s.prisoner,'PRISONER',GOLD)
       if(levels.damage&&p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
-      if(levels.reticle&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped){
+      if(!jeep&&levels.reticle&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped){
         const laser=raised&&gun.laser&&range<54
         if(levels.reticle==='full')crosshair(c,mx,my,gun,p,view,laser)
         else if(!laser||view.vision===THERMAL){
@@ -1079,8 +1117,7 @@ export class HUD {
       }
       if(view.vision&&levels.optics==='full')text(c,right,levels.fps?99:78,visionNames[view.vision].toUpperCase(),view.vision===NIGHT?'#b3ffb1':white,14,'right',true,true)
       if(p.hp&&!p.zoom&&s.sync[side].targets.length&&levels.sync)syncBanner(c,s.sync[side],mx,pad,s.execution,tool,levels.sync==='simple',settings)
-      if(levels.interact&&p.hp>0&&!tool&&!p.zoom&&!p.vault&&!p.melee){
-        const interaction=s.nextInteraction(side)
+      if(showInteraction){
         const zone=box&&currentStage(s.operation).goals.find(g=>available(g)&&atGoal(s,g,p))
         const command=['busy','needHelp'].includes(interaction?.action)?'':'['+key('interact')+']  '
         if(levels.interact==='simple'){
@@ -1123,7 +1160,7 @@ export class HUD {
       c.save();c.translate(left*(1-corner),h*(1-corner));c.scale(corner,corner)
       const squad=s.squads[side],orders=s.teams[side]
       if(levels.squad==='full'){
-        const commands=levels.hints==='full'&&pad&&!wheel&&!tool&&!p.zoom&&p.hp>0&&!this.app.waiting&&!input.aiming()
+        const commands=!jeep&&levels.hints==='full'&&pad&&!wheel&&!tool&&!p.zoom&&p.hp>0&&!this.app.waiting&&!input.aiming()
         const title=!group&&s.operation&&squad.some(u=>u.waiting)?'All active':groups[group]
         const heading=(commands&&compact?'':p.name.toUpperCase()+' / ')+title.toUpperCase()
         text(c,left,h-167,heading,col,18,'left',false,true)
@@ -1177,8 +1214,15 @@ export class HUD {
     }
     if(wheel||p.zoom||p.hp<=0)return
     c.save();c.translate(right*(1-corner),h*(1-corner));c.scale(corner,corner)
-    weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels,this)
+    if(jeep)drivePanel(c,s,p,jeep,right,h,col,levels,key)
+    else weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels,this)
     c.restore()
+    if(jeep){
+      if(levels.hints==='full'&&w>780)fieldHints(c,mx,h,pad?
+        [[padLayout(settings).move,'Drive / steer'],[padLayout(settings).look,'Look'],[key('map'),'Map']]:
+        [[key('forward backward'),'Drive / reverse'],[key('left right'),'Steer'],[key('map'),'Map']])
+      return
+    }
     if(tool||!levels.hints)return
     if(levels.hints==='simple'){
       if(input.aiming()){

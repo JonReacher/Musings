@@ -17,7 +17,7 @@ export const searchFor=(s,u)=>s.intel?.find(site=>site.search?.helper===u.id)
 export const assisting=(s,u)=>s.release?.helper===u.id||!!searchFor(s,u)
 
 export function takedownTarget(sim,p,yaw=p.yaw){
-  if(!p.knife||p.hp<=0||p.zoom||p.vault||p.sprinting||p.melee>0||p.reload>0||p.cool>0)return null
+  if(p.transport!=null||!p.knife||p.hp<=0||p.zoom||p.vault||p.sprinting||p.melee>0||p.reload>0||p.cool>0)return null
   let target=null,best=2.1**2
   for(const g of sim.guards){
     const d=dist2(p,g)
@@ -74,7 +74,7 @@ export function chooseMedic(sim,patient,candidates){
   if(!downed(patient))return null
   let best=Infinity,medic=null
   for(const a of candidates){
-    if(a.hp<=0||a.melee||a.vault||assisting(sim,a))continue
+    if(a.hp<=0||a.transport!=null||a.melee||a.vault||assisting(sim,a))continue
     if(patient.reviver===a.id)return a
     const distance=dist(a,patient)
     if(distance/4.5+REVIVE_TIME>BLEED_OUT-patient.down+.5)continue

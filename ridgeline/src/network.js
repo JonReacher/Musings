@@ -1,3 +1,4 @@
+import {driveJeep,placeCrew,topSpeed,reverseSpeed} from './jeeps.js'
 import {packSites,readSites,validSites} from './environment-sites.js'
 import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate'
 import {missionChoice,rosterOptions,selectedMap} from './roster.js'
@@ -461,6 +462,42 @@ function readVehicles(sim,text){
   }
   return values
 }
+// A crew mask uses the same five slots as the squad. Only the host
+// assigns seats. Validate the whole manifest before applying any row.
+function packJeep(sim,v){
+  let mask=0
+  if(v.side!==-1)for(const u of sim.rosters[v.side])if(u.transport===v.id)mask|=1<<(u.slot+1)
+  return [quant(v.x),quant(v.z),quant(v.yaw,10000),quant(v.speed),quant(v.steer),v.side,mask]
+}
+function validJeeps(sim,rows,units){
+  if(!sim.jeeps.length)return rows===undefined
+  const edge=sim.world.bound*100,used=new Set()
+  return Array.isArray(rows)&&rows.length===sim.jeeps.length&&rows.every(row=>{
+    if(!Array.isArray(row)||row.length!==7||!row.every(Number.isSafeInteger))return false
+    const [x,z,yaw,speed,steer,side,mask]=row
+    if(Math.abs(x)>edge||Math.abs(z)>edge||Math.abs(yaw)>62832||speed>topSpeed*100||
+      speed< -reverseSpeed*100||Math.abs(steer)>100)return false
+    if(side===-1)return !mask&&!speed
+    if(!sim.players[side]||used.has(side)||mask<1||mask>31||!(mask&1))return false
+    used.add(side)
+    return sim.rosters[side].every(u=>{
+      const values=units[u.id]
+      return !(mask & (1<<(values[SLOT_INDEX]+1)))||
+        values[3]>0&&!(values[4]&16)&&values.length===SOLDIER_FIELDS
+    })
+  })
+}
+function readJeeps(sim,rows){
+  for(const u of sim.friendlies)u.transport=null
+  for(const v of sim.jeeps){
+    const [x,z,yaw,speed,steer,side,mask]=rows[v.id]
+    const heading=yaw/10000
+    v.travel+=(x/100-v.x)*Math.sin(heading)-(z/100-v.z)*Math.cos(heading)
+    Object.assign(v,{x:x/100,z:z/100,yaw:heading,speed:speed/100,steer:steer/100,side,engine:side!==-1})
+    v.y=sim.world.meshGround(v.x,v.z)
+    if(side!==-1)for(const u of sim.rosters[side])if(mask & (1<<(u.slot+1)))u.transport=v.id
+  }
+}
 export function snapshot(sim,ack){
   // Only Bravo predicts a local firing ray. Correct it at the same
   // acknowledged tick as movement without accepting offsets from the peer.
@@ -470,6 +507,7 @@ export function snapshot(sim,ack){
     quant(p.suppression,1e5),quant(p.pressureHold,1e5),quant(p.pressureTime,1e5)]
   return {t:'state',ack,sight,pressure:[sim.humanSuppression,sim.aiSuppression],wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     sites:packSites(sim.environmentFx),
+    ...(sim.jeeps.length?{jeeps:sim.jeeps.map(v=>packJeep(sim,v))}:{}),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
     shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
     vehicles:sim.operation||sim.battlefield?packVehicles(sim.vehicles):sim.vehicles.map(v=>v.integrity).join(''),
@@ -619,14 +657,15 @@ export class Replica {
     const tick={input:local,dt,drawn:p.drawn}
     this.pending.push(tick)
     if(this.pending.length>48)this.pending.shift()
-    if(p.hp>0){
+    if(p.transport!=null)driveJeep(this.sim,this.sim.jeeps[p.transport],local,dt,true)
+    else if(p.hp>0){
       movePlayer(this.sim.world,p,local,dt)
       const fraction=1-Math.exp(-dt*18)
       this.sim.world.move(p,this.correction.x*fraction,this.correction.z*fraction)
       this.correction.x*=1-fraction;this.correction.z*=1-fraction
     }
     for(const u of this.sim.units){
-      if(u!==p&&this.targets[u.id]){
+      if(u!==p&&u.transport==null&&this.targets[u.id]){
         const target=this.targets[u.id],mix=1-Math.exp(-dt*21)
         u.x=lerp(u.x,target.x,mix);u.z=lerp(u.z,target.z,mix)
         u.yaw+=diff(target.yaw,u.yaw)*mix
@@ -640,7 +679,7 @@ export class Replica {
     // Reserve each audible round until the host supplies a new ammo count.
     // Shot events can arrive a tick before the corresponding snapshot.
     const roundsLeft=p.ammo-this.predictedShots.length-this.confirmedShots
-    if(!this.swapSeq&&p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&(p.reload<=0||gun.pellets)&&p.cool<=0&&local.fire&&!local.tool&&(gun.automatic||this.age-this.shotAt+1e-8>=shotSteps(gun)/30)){
+    if(p.transport==null&&!this.swapSeq&&p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&(p.reload<=0||gun.pellets)&&p.cool<=0&&local.fire&&!local.tool&&(gun.automatic||this.age-this.shotAt+1e-8>=shotSteps(gun)/30)){
       // Recoil and audio happen now. Only server hits, damage and ammo are accepted.
       tick.ammo=roundsLeft-1
       if(gun.automatic)startCycle(p,gun)
@@ -709,6 +748,7 @@ export class Replica {
       const slots=roster.map(u=>data.units[u.id][SLOT_INDEX])
       if(new Set(slots).size!==5||!slots.every(slot=>Number.isInteger(slot)&&slot>=-1&&slot<4))return false
     }
+    if(!validJeeps(sim,data.jeeps,data.units))return false
     if(sim.intel&&(!Array.isArray(data.intel)||data.intel.length!==sim.intel.length||
       !sim.intel.every((_,i)=>validCase(sim,data.intel[i],data.units))))return false
     for(const u of sim.friendlies){
@@ -722,9 +762,11 @@ export class Replica {
       if(u.slot===-1)sim.players[u.side]=u
       else sim.squads[u.side][u.slot]=u
     }
-    const p=sim.players[1],changed=p!==previous
-    // The body keeps its movement history and look direction through a
-    // weapon draw. Only a soldier handoff changes which inputs to replay.
+    const p=sim.players[1],previousSeats=sim.friendlies.map(u=>u.transport)
+    if(sim.jeeps.length)readJeeps(sim,data.jeeps)
+    const changed=p!==previous||previousSeats[p.id]!==p.transport
+    // Never replay foot movement as throttle or a driving input as
+    // movement on foot after the host confirms a seat change.
     if(changed){
       this.trigger=null;this.pending=[];this.correction={x:0,z:0}
     }
@@ -805,7 +847,9 @@ export class Replica {
         u.reload=num(data.units[u.id][13],0,gun.reload*1000)/1000
       }
       if(u!==p){
-        if(this.initial||joining||u.hp===0||Math.hypot(next.x-u.x,next.z-u.z)>3.2)Object.assign(u,next)
+        // Dismounts move straight to the door, never through the chassis.
+        const dismounted=previousSeats[u.id]!=null&&u.transport==null
+        if(this.initial||joining||dismounted||u.hp===0||Math.hypot(next.x-u.x,next.z-u.z)>3.2)Object.assign(u,next)
         this.targets[u.id]=next
       }else{
         // Replay the complete pose. The launcher preview depends on eye
@@ -825,7 +869,7 @@ export class Replica {
         p.pressureTime=num(data.sight?.[9],0,1e11)/1e5
         // Millisecond precision alone can postpone an exact tick boundary.
         if(gun.automatic)p.cool=num(data.sight?.[6],0,4e9,p.cool*1e9)/1e9
-        if(p.hp>0)for(const tick of this.pending){
+        if(p.hp>0&&p.transport==null)for(const tick of this.pending){
           movePlayer(sim.world,p,tick.input,tick.dt)
           if(gun.automatic)tickCooldown(p,tick.dt)
           recoverPressure(sim,p,tick.dt)
@@ -836,7 +880,7 @@ export class Replica {
           }
         }
         const dx=p.x-x,dz=p.z-z
-        if(this.initial||changed||wasVaulting||p.vault||!p.hp||Math.abs(dx)+Math.abs(dz)>1.1){
+        if(this.initial||changed||p.transport!=null||wasVaulting||p.vault||!p.hp||Math.abs(dx)+Math.abs(dz)>1.1){
           this.correction={x:0,z:0}
         }else{
           p.x=x;p.z=z;this.correction={x:dx,z:dz}
@@ -850,6 +894,8 @@ export class Replica {
     sim.shells=readEquipment(sim,data.shells,false)
     sim.vehicles.forEach((v,i)=>v.integrity=Number(vehicles[i]))
     sim.battlefield?.vehicles?.forEach((v,i)=>readMotor(v,data.motor[i]))
+    for(const v of sim.jeeps)placeCrew(sim,v)
+    if(p.transport!=null)for(const tick of this.pending)driveJeep(sim,sim.jeeps[p.transport],tick.input,tick.dt,true)
     this.initial=false
     return true
   }
@@ -1142,7 +1188,7 @@ export class Online {
         this.partner=channel
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
-        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,jeeps:1,
           environment:1,theater:1,operations:OPERATION_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
       }
     }
@@ -1204,6 +1250,7 @@ export class Online {
       clearTimeout(this.timeout)
       channel.landform=p.landform===TERRAIN_REVISION
       channel.population=p.population===1
+      channel.jeeps=p.jeeps===1
       channel.environment=p.environment===1
       channel.theater=p.theater===1
       channel.operations=p.operations===OPERATION_REVISION
@@ -1282,6 +1329,9 @@ export class Online {
       const sim=this.app.sim,bravo=this.remoteLeader()
       if(p.t==='input'){
         const data=decodeInput(p.i)
+        // A movement sample sent before the boarding confirmation still
+        // describes walking, even if it arrives after the interact action.
+        if(this.jeeps&&(p.transport??null)!==bravo.transport)return
         if(data&&data.actor===bravo.id&&data.seq>this.lastSeq){
           this.lastSeq=data.seq;this.queue.push(data)
           const limit=this.relay?18:MAX_QUEUE
@@ -1314,7 +1364,8 @@ export class Online {
   // Check ownership before both receiving and consuming any guest input.
   remoteLeader(){
     const leader=this.app.sim.players[1]
-    if(this.remoteActor!==leader){
+    if(this.remoteActor!==leader||this.remoteTransport!==leader.transport){
+      this.remoteTransport=leader.transport
       this.remoteActor=leader;this.queue=[];this.remoteInput=null;this.remoteShot=null;this.inactive=0;this.droppedInput=false
     }else if(this.remoteShot&&(this.remoteShot.drawn!==leader.drawn||this.remoteShot.burst&&!leader.burst)){
       // A new weapon or an interrupted burst has its own cooldown. Keep
@@ -1378,6 +1429,11 @@ export class Online {
     const operations=this.map.version===5
     const battlefield=!!this.map.battlefield
     const territory=!!this.map.battlefield?.territory
+    if(this.suspended&&this.jeeps&&!this.partner.jeeps){
+      this.decline(this.partner,'version')
+      return
+    }
+    if(!this.suspended)this.jeeps=!!this.partner.jeeps
     if(territory&&!this.partner.territory){
       notice('Your partner needs the Territorial Supremacy update to play this mission.')
       this.decline(this.partner,'version')
@@ -1421,6 +1477,7 @@ export class Online {
     const text=JSON.stringify(village?SIESTA:builtIn?ASH_CROSSING:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
     if(parts>mapChunks(landform||environment)){this.fail('This mission is too large for co-op transfer.');return}
     let sent=send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
+      ...(this.jeeps?{jeeps:1}:{}),
       ...(operations?{operations:OPERATION_REVISION,selection:this.selection}:{}),
       ...(battlefield?{inferno:INFERNO_REVISION}:{}),
       ...(territory?{territory:TERRITORY_REVISION}:{}),
@@ -1450,7 +1507,7 @@ export class Online {
       try{selection=cleanSelection(p.selection,8)}
       catch{this.fail('The host sent an invalid mission or seed.');return}
     }
-    this.transit={id:p.id,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
+    this.transit={id:p.id,jeeps:p.jeeps,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
       who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),selection,text:'',
       alpha:p.alpha,locked:p.locked,battlefield:p.inferno===INFERNO_REVISION,territory:p.territory===TERRITORY_REVISION}
     this.ready=false
@@ -1476,6 +1533,7 @@ export class Online {
       }else{this.preview=null;this.selection=null;this.planSource=null}
     }catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
     this.opponent=t.who;this.level=t.level;this.night=t.night;this.revision=t.id
+    this.jeeps=t.jeeps===1
     this.suspended=!!t.locked
     this.squads=[t.alpha,t.locked||this.squads[1]||normalizeSquad(this.app.squad)]
     this.edits=[0,this.suspended?0:1]
@@ -1569,7 +1627,8 @@ export class Online {
     else this.remoteLeader()
   }
   sendInput(i){
-    if(!send(this.partner,{t:'input',i,session:this.session}))return false
+    const transport=this.jeeps?this.app.sim.players[1].transport??undefined:undefined
+    if(!send(this.partner,{t:'input',i,session:this.session,transport}))return false
     this.lastSeq=i[0]
     return true
   }

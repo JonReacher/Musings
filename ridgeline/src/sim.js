@@ -1,3 +1,4 @@
+import {startJeeps,jeepInteraction,enterJeep,exitJeep,driveJeep,boardingPoint} from './jeeps.js'
 import {startTerritory,advanceTerritory,countForces} from './inferno/territory.js'
 import {startIncidents,advanceIncidents} from './inferno/incidents.js'
 import {startDirector,advanceDirector} from './inferno/director.js'
@@ -53,7 +54,7 @@ function unit(id,role,side,slot,p,yaw){
   const name=role==='leader'?leaders[side]:role==='ally'?names[side][slot]:role==='vip'?'Prisoner':'Guard'
   return {id,name,role,side,slot,x:p.x,z:p.z,yaw,pitch:0,hp:MAX_HP,ammo:WEAPONS.carbine.mag,reserve:WEAPONS.carbine.reserve,
     knife:role!=='vip',melee:0,zoom:0,vault:null,lift:0,dead:false,reviver:null,treatedAt:-1,
-    rescue:null,attending:null,aid:null,
+    rescue:null,attending:null,aid:null,transport:null,
     reload:0,cool:0,flash:0,hit:0,hurtAngle:0,crouch:false,moving:0,aim:false,sprinting:false,down:0,revive:0,
     alert:0,stress:0,injuryTime:0,blastTime:0,suppression:0,pressureHold:0,pressureTime:0,pinTime:0,
     noticed:0,known:0,tagged:0,firedUntil:0,target:null,phase:'idle',last:null,home:pos(p.x,p.z),heading:yaw,patrol:p.to||null,patrolOut:true,
@@ -129,7 +130,7 @@ function indoorSlot(world,p,j){
 }
 
 export class Mission {
-  constructor(map,{world,coop=false,difficulty,squads,night,selection,battleSeed,humanSuppression,aiSuppression}={}){
+  constructor(map,{world,coop=false,jeeps=true,difficulty,squads,night,selection,battleSeed,humanSuppression,aiSuppression}={}){
     if(map.version===5){
       world=deploymentWorld(map,selection,coop)
       map=world.map
@@ -138,6 +139,7 @@ export class Mission {
     if(difficulty===undefined)difficulty=plan?.level??'regular'
     this.night=night===undefined?map.version>=3&&map.environment?.time==='night':night===true
     this.world=world instanceof World&&world.map===map?world:new World(map)
+    this.world.setJeeps([])
     attachSites(this)
     this.map=map;this.coop=coop;this.difficulty=Object.hasOwn(LEVELS,difficulty)?difficulty:'regular'
     this.dials=VITALS[this.difficulty]
@@ -192,11 +194,15 @@ export class Mission {
     this.friendsWithVip=this.prisoner?[...this.friendlies,this.prisoner]:this.friendlies
     issueEquipment(this,plan?operationSquads(plan,squads):squads)
     if(plan)startOperation(this)
+    // Park before randomized armies deploy so both peers start with
+    // the same vehicle slots and reinforcement points stay clear.
+    startJeeps(this,jeeps)
     if(map.battlefield){
       startTerritory(this)
       startBattle(this,add,battleSeed??Math.floor(Math.random()*4294967296))
       if(this.territory)countForces(this)
       startMotor(this)
+      this.world.setJeeps(this.jeeps)
       startBarrage(this)
       startDirector(this)
       startIncidents(this)
@@ -216,7 +222,7 @@ export class Mission {
   // The roster is in stable ID order so repeated switches visit every survivor.
   switchSoldier(side,id=null){
     const p=this.players[side],roster=this.rosters[side]
-    if(!p||this.status!=='live')return false
+    if(!p||p.transport!=null||this.status!=='live')return false
     let next
     if(id==null){
       const start=roster.indexOf(p)
@@ -259,7 +265,7 @@ export class Mission {
   }
   vault(side,yaw){
     const p=this.players[side]
-    if(!p||p.hp<=0||p.vault||p.melee||p.zoom||this.status!=='live')return false
+    if(!p||p.transport!=null||p.hp<=0||p.vault||p.melee||p.zoom||this.status!=='live')return false
     const path=this.world.vaultPath(p,yaw??p.yaw)
     if(!path){this.message('Face a low wall or fence with a clear landing',side);return false}
     p.vault=path;p.aim=false;p.sprinting=false;p.burst=0
@@ -285,7 +291,7 @@ export class Mission {
     return true
   }
   inReach(person,other){
-    return person?.hp>0&&dist2(person,other)<3.35**2&&this.world.visible(person,other,eye(person),.7)
+    return person?.hp>0&&person.transport==null&&dist2(person,other)<3.35**2&&this.world.visible(person,other,eye(person),.7)
   }
   canHelp(u){
     return u&&u.side<2&&!u.vault&&!u.melee&&u.rescue==null&&u.attending==null&&this.inReach(u,this.prisoner)
@@ -297,16 +303,18 @@ export class Mission {
   nextInteraction(side){
     const p=this.players[side]
     if(!p||p.hp<=0||p.vault||p.zoom||p.melee)return null
+    if(p.transport!=null)return jeepInteraction(this,p)
     let other=null
     for(const u of this.friendlies){
       if(canTreat(this.world,p,u)&&(!other||dist2(p,u)<dist2(p,other)))other=u
     }
     if(other)return {action:'revive',u:other,label:'Revive '+other.name}
-    if(this.territory)return null
-    if(this.operation)return operationInteraction(this,p)
-    if(this.intel)return intelInteraction(this,p)
+    const vehicle=jeepInteraction(this,p)
+    if(this.territory)return vehicle
+    if(this.operation)return operationInteraction(this,p)??vehicle
+    if(this.intel)return intelInteraction(this,p)??vehicle
     const v=this.prisoner
-    if(v.hp<=0||!this.inReach(p,v))return null
+    if(v.hp<=0||!this.inReach(p,v)||this.saved&&this.escort===side&&vehicle)return vehicle
     if(!this.saved&&this.map.teamRescue){
       if(this.release)return {action:'busy',label:this.releaseLabel()}
       let helper=null
@@ -339,6 +347,8 @@ export class Mission {
   interact(side){
     const action=this.nextInteraction(side)
     if(!action){this.message(this.territory?'Move closer to a casualty':this.operation?'Move closer to an active search, vehicle marker or casualty':this.intel?'Move closer to a casualty or an intel case':'Move closer to a casualty or the prisoner',side);return}
+    if(action.action==='drive')return enterJeep(this,side,action.vehicle)
+    if(action.action==='exit')return exitJeep(this,this.jeeps[this.players[side].transport])
     if(action.action==='revive')return
     if(action.action==='operation'){beginTask(this,side,action.goal);return}
     if(action.action==='intel'){beginSearch(this,action.site,this.players[side],action.helper);return}
@@ -427,6 +437,7 @@ export class Mission {
     }
     this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head,cause,angle:u.hurtAngle})
     if(u.hp===0){
+      if(u.transport!=null)exitJeep(this,this.jeeps[u.transport],true)
       interruptVault(u)
       u.moving=0;u.path=[];u.target=null;u.reload=0;u.sprinting=false;u.flash=0;u.burst=0;u.trigger=false
       clearPressure(u);resetSight(u);lowerRifle(u);u.melee=0;u.zoom=0;u.rescue=null;u.attending=null;u.aid=null;u.down=0
@@ -455,6 +466,7 @@ export class Mission {
   }
   shoot(side){
     const p=this.players[side],first=!p?.burst
+    if(p?.transport!=null)return
     const w=discharge(this,p)
     if(!w)return
     // The trailing rounds of an existing burst cannot authorize a new
@@ -773,7 +785,7 @@ export class Mission {
       if(o.mode==='focus'&&!this.units[o.target]?.hp){o.mode='hold';o.mark=null;this.message('Target down  /  Holding fire',side)}
       for(let j=k*2;j<k*2+2;j++){
         const a=squad[j]
-        if(a.hp<=0)continue
+        if(a.hp<=0||a.transport!=null)continue
         if(a.startLow&&dist2(a,a.home)>.35)a.startLow=false
         a.crouch=!!(o.sneak||!o.assault&&(p.crouch||a.startLow||a.stress>0&&!a.shelter))
         if(think||expired)a.target=this.squadTarget(a,o)?.id??null
@@ -788,7 +800,7 @@ export class Mission {
       let arrived=true,live=0
       for(let j=k*2;j<=k*2+1;j++){
         const a=squad[j]
-        if(a.hp<=0)continue
+        if(a.hp<=0||a.transport!=null)continue
         const task=this.release?.helper===a.id?this.prisoner:searchFor(this,a)
         if(task){
           a.crouch=true;a.shelter=null;a.target=null;lowerRifle(a)
@@ -846,7 +858,8 @@ export class Mission {
         const speed=a.crouch?2.65:4.35
         if(o.mode==='follow'&&!a.shelter){
           let dest
-          if(indoors)dest=indoorSlot(this.world,p,j)
+          if(p.transport!=null)dest=boardingPoint(this.world,this.jeeps[p.transport],a)??p
+          else if(indoors)dest=indoorSlot(this.world,p,j)
           else{
             const q=!o.deployed&&o.formation==='wedge'&&o.spacing===1&&dist2(p,p.home)<.75?a.home:formationPoint(p,j,o.formation)
             if(q!==a.home)o.deployed=true
@@ -974,6 +987,12 @@ export class Mission {
     for(const p of this.players){
       const i=this.inputs[p.side]
       if(p.hp<=0)continue
+      if(p.transport!=null){
+        const jeep=this.jeeps[p.transport]
+        driveJeep(this,jeep,i,dt)
+        if(think&&jeep.speed)this.soundAt(jeep,22+Math.abs(jeep.speed))
+        continue
+      }
       // The host reconstructs the guest's turret angles from bounded
       // indices. Never accept a launch vector from the peer.
       if(p.side===1&&i.zero&&!p.drawn&&p.primary.power>1&&
@@ -988,7 +1007,7 @@ export class Mission {
     }
     for(const p of this.players)this.squadAI(p.side,dt,think)
     for(const u of this.friendlies)if(u.reviver!=null&&u.treatedAt!==this.time)this.stopTreatment(u)
-    if(think)for(const u of this.friendlies)u.hidden=this.world.brush(u)
+    if(think)for(const u of this.friendlies)u.hidden=u.transport==null&&this.world.brush(u)
     this.danger=0
     for(const g of this.guards){
       if(g.hp<=0||g.battle)continue

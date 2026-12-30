@@ -114,7 +114,7 @@ export class Controls{
     }else this.updatePadStatus()
   }
   heading(p){
-    this.actor=p.id;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
+    this.actor=p.id;this.transport=p.transport;this.orbit=0;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
     this.reset()
   }
   // The tool is a local aiming mode. Only one deliberate trigger edge sends
@@ -360,6 +360,11 @@ export class Controls{
     this.look(x*gain,-y*gain)
   }
   look(x,y){
+    if(this.transport!=null){
+      this.orbit=(this.orbit+x)%(2*PI)
+      this.pitch=clamp(this.pitch+(this.app.settings.invert?-y:y),-.95,.32)
+      return
+    }
     this.yaw=(this.yaw+x)%(2*PI);this.pitch=clamp(this.pitch+(this.app.settings.invert?-y:y),-1.37,1.29)
   }
   aimGain(standard){
@@ -398,6 +403,12 @@ export class Controls{
       // Send absolute settings, including the defaults after a rejoin.
       i.zero=actor.dial?.zero??actor.primary.zero
       i.clicks=actor.dial?.clicks??0
+    }
+    if(actor.transport!=null){
+      const speed=Math.abs(app.sim.jeeps[actor.transport].speed)
+      const follow=Math.exp(-dt*Math.min(5,speed*.85))
+      this.orbit*=follow;this.pitch*=follow
+      this.yaw=actor.yaw+this.orbit
     }
     i.crouch=this.crouch;i.yaw=this.yaw;i.pitch=this.pitch
     this.mouseX*=Math.exp(-dt*14);this.mouseY*=Math.exp(-dt*14)

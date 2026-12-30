@@ -164,7 +164,7 @@ export function advanceMotion(a,u,dt,time,cut,x,z,motion=true){
   a.low=approach(a.low,+low,change*2.65)
   // A co-op partner can fire on the same tick as the trigger press.
   // Match their first-person carry and ease into it on a soldier switch.
-  const partner=active&&u.role==='leader'&&a.sim?.coop===true
+  const partner=active&&u.transport==null&&u.role==='leader'&&a.sim?.coop===true
   a.hipFire=approach(a.hipFire,+partner,change*4)
   // Keep the quick raise alive briefly after a short flash. Ordinary aim
   // and lowering the rifle retain the slower two-tenths transition.
@@ -447,6 +447,21 @@ function foot(a,body,j,side,low,move,run,roll,advance){
   if(roll){
     position[j].lerp(v.set(rear?.66:.86,rear?.135:.08,rear?.34:.11).applyQuaternion(slope),roll)
     rotation[j].slerp(angles(q,rear?-.58:-.19,-.06,1.5,'ZXY').premultiply(slope),roll)
+  }
+}
+
+// Keep the hips on the cushion and fold the legs into the footwell.
+function seatedLegs(body){
+  position[0].set(0,.874,0)
+  rotation[0].identity()
+  for(const j of [14,18]){
+    const sign=j===14?-1:1
+    join(body,j,0)
+    position[j+2].set(sign*.136,.513,-.474)
+    rotation[j+2].identity()
+    limb(body,j,pole.set(sign*.108,1,-1))
+    rotation[j+3].identity()
+    join(body,j+3,j+2)
   }
 }
 
@@ -769,7 +784,12 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
   for(let j=9;j<=13;j+=4){
     const side=j===9?-1:1
     const hand=position[j],shoulder=position[j-2]
-    if(u.side===3){
+    if(u.transport!=null){
+      // Grip opposite sides of the wheel or rest both hands on the knees.
+      if(u.role==='leader')hand.set(side*.182,1.272,-.428)
+      else hand.set(side*.132,.994,-.336)
+      angles(rotation[j],-.76,side*.19,side*.13).multiply(body.gun)
+    }else if(u.side===3){
       const swing=side*cos(TAU*a.step)*move
       // Opposite arm and leg lead, with more elbow flex on the run.
       hand.set(side*.052,-.483+.181*run+(.037+.115*run)*swing,-.074-.228*swing-.079*run)
@@ -829,10 +849,12 @@ export function solvePose(a,u,time,level,flat=false){
   const cycle=TAU*(time/4+u.id*.413)
   // Fade the diagonal carry before either hand needs to leave its grip.
   a.relaxed=u.side===3?0:(1-low)*(1-move)*(1-aim)*(1-ease(0,.86,lowered))*(1-a.landing)*(1-smooth(a.fall))
-  terrain(a,flat)
-  legs(a,body,low,move,run,work,roll,cycle)
+  const seated=u.transport!=null
+  terrain(a,flat||seated)
+  if(seated)seatedLegs(body)
+  else legs(a,body,low,move,run,work,roll,cycle)
   torso(a,body,u,low,move,run,aim,work,roll,cycle)
-  rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire)
+  rifle(a,body,low,move,run,aim,seated?1:work,roll,cycle,level,hipFire)
   const action=a.rig.action
   if(action)cycleAction(a,body,u)
   hands(a,body,u,move,run,work,roll,cycle,level)

@@ -11,7 +11,7 @@ const feedback=(sim,side,text)=>sim.emit('msg',{text,side,topic:'sync'})
 const liveGuard=g=>g?.role==='guard'&&g.hp>0
 export function liveMask(sim,side,group=0){
   let mask=0
-  if(sim.players[side]?.hp>0)for(const a of sim.squads[side])if(a.hp>0)mask|=1<<groupOf(a)
+  if(sim.players[side]?.hp>0&&sim.players[side].transport==null)for(const a of sim.squads[side])if(a.hp>0)mask|=1<<groupOf(a)
   return mask&selected(group)
 }
 

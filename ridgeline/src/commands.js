@@ -155,6 +155,10 @@ export const commandTypes=['reload','interact','order','standby','quick','toggle
 export function applyCommand(sim,side,type,args){
   const lead=sim.players[side]
   if(!lead||sim.status!=='live'||!Array.isArray(args)||!commandTypes.includes(type))return
+  if(lead.transport!=null&&type!=='interact'){
+    sim.message('Exit the jeep first',side)
+    return false
+  }
   if(type==='swap')return !args.length&&sim.swapWeapon(side)
   if(type==='reload'){sim.reload(side);return}
   if(type==='tool'){

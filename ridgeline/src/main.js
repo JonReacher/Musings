@@ -349,7 +349,7 @@ class GhostCommander {
   }
   checkControl(){
     const p=this.sim.players[this.side]
-    if(this.input.actor===p.id)return false
+    if(this.input.actor===p.id&&this.input.transport===p.transport)return false
     this.radial.close();this.tapFire=false
     this.weapons.reset()
     this.input.heading(p)
@@ -377,7 +377,7 @@ class GhostCommander {
         this.disposeView()
       }
       const v=this.view??=new View($('#world'),backend,adaptive)
-      const sim=new Mission(map,{world,coop,difficulty,squads,night})
+      const sim=new Mission(map,{world,coop,difficulty,squads,night,jeeps:!coop||this.net?.jeeps===true})
       if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)
       this.run=source.version===5?{source,selection:{...selection}}:null

@@ -34,7 +34,7 @@ function canArrive(s,v){
   if(s.territory&&(!s.battlefield.config.territory.sides[v.f].vehicles||
     s.territory.replacements[v.f]<cost(v)))return false
   const p=v.from
-  return v.kind==='heli'||!s.units.some(u=>u.hp&&dist2(u,p)<18)&&
+  return v.kind==='heli'||!s.jeeps?.some(o=>dist2(o,p)<36)&&!s.units.some(u=>u.hp&&dist2(u,p)<18)&&
     !s.battlefield.vehicles.some(o=>o!==v&&o.active&&(o.kind!=='heli'||o.crashed)&&dist2(o,p)<49)
 }
 function arrive(s,v){
@@ -145,7 +145,8 @@ function drive(s,v,dt){
   const x=lerp(v.from.x,v.to.x,t),z=lerp(v.from.z,v.to.z,t)
   if(!air){
     const q=pos(x,z)
-    if(b.vehicles.some(o=>o!==v&&o.active&&(o.kind!=='heli'||o.crashed)&&dist2(o,q)<49)||
+    if(s.jeeps?.some(o=>dist2(o,q)<36&&dist2(o,q)<dist2(v,o))||
+      b.vehicles.some(o=>o!==v&&o.active&&(o.kind!=='heli'||o.crashed)&&dist2(o,q)<49)||
       s.units.some(u=>u.hp&&dist2(u,q)<18&&dist2(u,q)<dist2(v,u))){
       v.speed=0;return
     }

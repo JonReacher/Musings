@@ -6,6 +6,14 @@
 
 [Armory and weapon roster](ARMORY.md) · [Gunplay and suppression](GUNPLAY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
+## Drive a jeep
+
+Look for **JEEP** on the map near your starting position. In First Light, walk a few steps backward and press **E** or **Xbox A** to get in. Use **W/S** for forward and reverse and **A/D** to steer, or use the left stick. Release to brake. Look around with the mouse or right stick.
+
+Each jeep seats you and four squadmates. Nearby soldiers on **Follow** climb in automatically. Stop to let anyone catching up board. A pair on **Hold** stays behind. Press **E** or **Xbox A** again to park and dismount together before firing or giving orders. If a rider goes down, everyone dismounts so you can give first aid.
+
+In co-op, both players need the jeep update. Each leader can drive their squad separately where there’s room to park two jeeps.
+
 ## Customize your game
 
 Open **Settings** from the title screen or the field menu. Preferences save on this device when browser storage is available.

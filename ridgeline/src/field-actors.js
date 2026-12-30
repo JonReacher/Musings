@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {seatActor} from './jeep-model.js'
 import {animate} from './infantry.js'
 import {makeTexture} from './mesh.js'
 import {castOperators,addContacts} from './actor-shadows.js'
@@ -56,13 +57,16 @@ export function poseActors(view,p,frustum,dt,alpha=1,zoomed=false){
     const x=blend===1?u.x:lerp(obj.prevX,u.x,blend),z=blend===1?u.z:lerp(obj.prevZ,u.z,blend)
     const y=height(x,z)
     bounds.center.set(x,y+.83+u.lift,z)
-    obj.root.visible=u!==p&&range2<=(zoomed?sight:Math.max(112,sight-33))**2&&frustum.intersectsSphere(bounds)
+    const seated=u.transport!=null
+    obj.root.visible=(seated||u!==p)&&range2<=(zoomed?sight:Math.max(112,sight-33))**2&&frustum.intersectsSphere(bounds)
     if(obj.root.visible){
       animate(obj,u,dt,clock,operatorLevel(range2,obj.level,ranges),x,z,view.settings?.motion!==false,view.settings?.combatEffects)
+      if(seated)seatActor(view,obj,u)
     }
     // A shadow can still cross the screen after its owner has left it.
     // The bounds include its full length and the slope rotations.
     obj.shadowSlot=-1
+    if(seated)continue
     shadowBounds.center.set(x,y+.065,z)
     if(!frustum.intersectsSphere(shadowBounds))continue
     m.makeRotationZ(Math.atan2(height(x+.5,z)-height(x-.5,z),1))

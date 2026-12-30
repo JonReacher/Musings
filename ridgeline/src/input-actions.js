@@ -47,6 +47,12 @@ export function triggerAction(input,entry,down){
     }
     return
   }
+  if(down&&context==='field'&&app.sim.players[app.side].transport!=null&&
+    !movement[id]&&!['interact','vision','hud','map','pause','lock','stats'].includes(id)){
+    if(id==='fire'&&input.unlocked&&entry.key.startsWith('Mouse'))
+      input.drag={x:event.clientX,y:event.clientY,travel:0,lookOnly:true}
+    return
+  }
   if(movement[id]){
     if(down)keys.add(movement[id])
     else keys.delete(movement[id])

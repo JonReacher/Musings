@@ -39,6 +39,7 @@ export function retryStage(sim){
   if(!sim?.checkpoint||sim.coop||sim.status==='won')return false
   const {state,seed,integrity}=sim.checkpoint
   Object.assign(sim,copyRun(state))
+  sim.world.setJeeps(sim.jeeps)
   attachSites(sim)
   sim.vehicles.forEach((v,i)=>{v.integrity=integrity[i]})
   sim.random=rng(seed,true)

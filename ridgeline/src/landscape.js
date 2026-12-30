@@ -129,7 +129,7 @@ export function environment(scene,sim,assetQuality='basic'){
   sky.renderOrder=6
   scene.add(sky)
   // A single placement list keeps the cast shadows, posts and spans aligned.
-  const poles=utilityPoles(sim)
+  const poles=sim.world.poleLines??utilityPoles(sim)
   const settings=surfaceFor(sim.map)
   const rim=regionalRim(sim.map,sim.world.terrain,settings)
   const shadows=groundMask(sim.map,poles,rim,high)

@@ -244,7 +244,7 @@ export function animate(actor,u,dt,time,level,x=u.x,z=u.z,motion=true,visuals=1)
   actor.elapsed+=dt
   advanceMotion(actor,u,dt,time,culled,x,z,motion)
   root.position.set(x,(actor.sim?.world?.height??height)(x,z)+.005+actor.lift,z)
-  root.rotation.y=-actor.yaw
+  root.rotation.set(0,-actor.yaw,0)
   if(level!==actor.level){
     if(actor.level>=0)actor.levels[actor.level].visible=false
     const body=actor.levels[level]??=actor.makeLevel(level)
