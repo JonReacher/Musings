@@ -708,3 +708,8 @@
 #bf-saved summary{font:600 1.12rem var(--cond);color:var(--sea);cursor:pointer}
 #bf-saved>div{margin-top:8px}
 #bf-status{font-size:.94rem}
+.fx-report{border-top:1px solid var(--line);padding-top:8px;display:grid;gap:5px}
+.fx-report summary{color:var(--sea);cursor:pointer;font-weight:600}
+.fx-report details>div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-block:5px;flex-wrap:wrap}
+.fx-report span{color:var(--muted)}
+#fx-message{max-height:15vh;overflow:auto}

@@ -148,3 +148,20 @@ test('co-op limit is optional for solo authors and enforceable for shared missio
   assert.equal(strict.errors,1)
   assert.equal(strict.issues[0].code,'transfer')
 })
+
+test('explicit effect budgets can block export while resource pressure alone warns',()=>{
+  const map=flat()
+  map.studioEffects={version:1,cues:[
+    {id:'environment.smoke',mode:'area',x:1,z:2,count:9,interval:2,spread:6},
+    {id:'environment.wreck',x:4,z:1,disabled:true}
+  ]}
+  const first=validate(map)
+  assert(first.ok)
+  assert(first.issues.some(q=>q.code==='effects'))
+  assert.equal(first.metrics.effectInstances,9)
+  assert.equal(first.metrics.effectRate,4.5)
+  assert.equal(first.metrics.effects.peak.instances,9)
+  const v=validate(map,{budget:{effectInstances:8,effectRate:4}})
+  assert(!v.ok)
+  assert.deepEqual(v.issues.filter(q=>q.code==='budget').map(q=>q.location.field),['effectInstances','effectRate'])
+})
