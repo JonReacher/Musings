@@ -82,7 +82,7 @@ Version 2 requires the same rescue records, with numeric `version` set to `2` an
 
 | Input | Contract |
 | --- | --- |
-| `landform.size` | Square side in metres. Allowed values are 128, 160, 192, 224, 512, 1000, 1500 and 2000. `bound = size / 2`. Centres and patrol endpoints lie within ±(bound − 1). Imported or numerically edited trail points may reach ±(bound + 16). A shrink requires the entire trail inside the new field. |
+| `landform.size` | Square side in metres. Allowed values are 128, 160, 192, 224, 320, 512, 1000, 1500 and 2000. `bound = size / 2`. Centres and patrol endpoints lie within ±(bound − 1). Imported or numerically edited trail points may reach ±(bound + 16). A shrink requires the entire trail inside the new field. |
 | `landform.base` | One of `alpine`, `flat`, `rolling`, `highlands` and `canyon`. |
 | `landform.seed` | Integer from 0 through 4294967295. Controls generated rolling hills, highlands, canyons and painted rock variation. The top-level scenery seed is separate. |
 | `landform.relief` | Integer percentage from 50 through 150. Applied to base and feature offsets before manual edits. |
@@ -105,17 +105,17 @@ Version 1 missions remain in their original format when using assets, Populate, 
 
 ## Scenery and environment
 
-`world.js: fieldTypes` defines labels and dimensions. `size()` scales and swaps width and depth on odd turns. The library has 64 placeable environmental kinds. The first two rows also work on versions 1–3.
+`world.js: fieldTypes` defines labels and dimensions. `size()` scales and swaps width and depth on odd turns. The library has 65 placeable environmental kinds. The first two rows also work on versions 1–3.
 
 | Source | Kinds |
 | --- | --- |
 | `scenery.js: populate()` | `cabin`, `barn`, `chapel`, `shed`, `wall`, `fence`, `crate`, `truck`, `armor`, `fir`, `rock`, `bush` |
 | `village.js: villageProp()` | `casa`, `posada`, `bodega`, `iglesia`, `tent`, `kiosk`, `fountain`, `mast`, `kiln`, `barrier`, `desk`, `cactus`, `palm`, `adobe`, `sign` |
 | `europe.js: europeBuilding()` | `terrace`, `shop`, `church`, `factory`, `warehouse` each use the suffixes `Hit` and `Ruin` for damage. All fifteen are walk-in ground floors. |
-| `street-props.js: streetProp()` | `sandbags`, `rubble`, `wreck`, `hedgehog`, `wire`, `lampPost`, `crater`, `redoubt`, `blaze` |
+| `street-props.js: streetProp()` | `sandbags`, `rubble`, `wreck`, `hedgehog`, `wire`, `lampPost`, `crater`, `redoubt`, `casemate`, `blaze` |
 | `regional-props.js: regionalProp()` | `poplar`, `oak`, `logPile`, `hay`, `hedge`, `scree`, `gabion`, `tank`, `cargo`, `banana`, `reeds`, `boat`, `bollard` |
 
-On v4 and v5 maps, **Pack decoration** set to High adds the regional fittings from `finish.js` to original placements. Both asset tiers respect this mission setting. New props use the original metre scale, quarter turns and 0.5–2 scaling. Trunks and cover are solid. Reeds, banana groves and hedges use their rotated footprint for crouch concealment. Earthworks change actual walkable ground. A fire site does not stop movement or fire. Boats and civilian wrecks are static cover. The original truck and carrier keep their damage rules.
+On v4 and v5 maps, **Pack decoration** set to High adds the regional fittings from `finish.js` to original placements. Both asset tiers respect this mission setting. New props use the original metre scale, quarter turns and 0.5–2 scaling. Trunks and cover are solid. Reeds, banana groves and hedges use their rotated footprint for crouch concealment. Earthworks change actual walkable ground. At unit scale a `casemate` is a sealed bunker with a 20 m square base and an 8 m square roof five metres above the centre. Place on flat ground at even coordinates for a level roof. All four sloped sides offer access. A fire site does not stop movement or fire. Boats and civilian wrecks are static cover. The original truck and carrier keep their damage rules.
 
 `rooms.js: planInteriors()` derives doors, furniture and collision for the first five village kinds and all European building variants. `interiors.js` renders the fittings. Alpine buildings are solid. Signs default to ALTO. Intel cases are decorative in rescues. Grass, automatic road poles, cables, automatic lights and furnishings belong to scenery or parent objects.
 

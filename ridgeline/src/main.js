@@ -121,6 +121,9 @@ class GhostCommander {
       if(['restrained','frontline','inferno'].includes(preset))this.intensity=preset
       this.choice='inferno';this.visit('brief')
     }
+    else if(__CAMPAIGN_IDS__.includes(params.get('mission'))&&!params.has('practice')){
+      this.choice='roster'+__CAMPAIGN_IDS__.indexOf(params.get('mission'));this.visit('brief')
+    }
     else if(params.has('practice')){
       this.practice=params.get('practice')==='range'?desertRange:params.get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
       this.visit('brief')

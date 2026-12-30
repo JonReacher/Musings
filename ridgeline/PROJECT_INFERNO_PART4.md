@@ -1,0 +1,35 @@
+# Project Inferno · Part 4
+
+[Commander](https://jonragland.com/ridgeline/?mission=cinder-inferno) · [Original Cinder Lane](https://jonragland.com/ridgeline/?mission=cinder-lane) · [Studio](https://jonragland.com/ghost-studio/)
+
+The baseline is main `b080476` after [PR 117](https://github.com/JonReacher/Musings/pull/117). Part 4 builds on [combat and sound](PROJECT_INFERNO.md), [the host simulation](PROJECT_INFERNO_PART2.md) and [Studio](PROJECT_INFERNO_PART3.md). Use Node 24, run `npm ci` under ridgeline, then `npm run build:qa` for tests and `npm run build` to regenerate both release pages. Keep the map and game code in the same release.
+
+## Milestone 1 · inferno/cinder-lane-map
+
+### Expanded city
+
+[Inferno](https://jonragland.com/ridgeline/?mission=cinder-inferno) covers 320 × 320 m, four times [Cinder Lane’s](https://jonragland.com/ridgeline/?mission=cinder-lane) area. Both open independently in Studio and Commander. Street names below refer to the layout in [the editable v4 file](missions/cinder-inferno.json).
+
+The first deployment is a night rescue. Cross South Battery, find the scout in the northern freight hall and escort them beyond the town. The damaged shops, street lamps and burning cars lead from the southern approaches to an east–west market street at Z = 0. Pass through the church district on the west, the machine works on the east or cut between them through the square. **Bunker rooftop** in Studio raises a walkable concrete roof on the shared terrain. All three sealed bunkers have a 5 m roof and four sloped approaches. Walk north from Alpha toward (0, 60) for the longest sightline. The flanking roofs at (−56, 16) and (56, −16) overlook the western and eastern approaches. Ordinary tenement roofs remain inaccessible.
+
+Keep the four north–south armoured lanes at X = ±24 and ±72 open. Each clears 2.1 m on both sides between Z = ±145. Both assembly grounds at (0, ±130) connect to (−48, 0), (0, 0), (48, 0) and all roofs. These suit a 100 m control radius centred on the market.
+
+Level CLI validation with the co-op budget returned no errors or warnings. 1,041 scenery records, 64 walk-in buildings, 208 doors, 17 fires and 26 burning windows. Estimated 1,506,430 triangles and 53,510 of 165,000 transfer units. The three checks in `tests/cinder-city.test.js` exercise export/import, area, approaches, terrain cover and walking over South Battery. Separate 30 Hz input runs with guards disabled won via both Alpha and Bravo. A solo live rush won after 59.5 simulation seconds with the squad neutralizing eight guards. Leaving Alpha behind and charging with Bravo alone failed to complete the two-person rescue. These checks establish routes and opportunity, not balance.
+
+### Validation
+
+The release playthrough in Chromium tested both links, walking, a Hold order, tactical map, pause, restart and exit. The QA fixture exercised the scout interaction and rendered the street, aerial, insertion, map and southern overlook views. Two browser profiles transferred the mission in ten chunks and confirmed a Bravo input. This uses an in-memory channel. The Commander regression run passed 826 tests and flagged a stale 64-asset expectation. The corrected suite exercises the new High-detail rooftop, all four asset tests passed on rerun. Three additional city tests passed. Repeat with `node tests/cinder-browser.mjs`, `--original`, `--live`, `node tests/check-mission-coop.mjs missions/cinder-inferno.json` and `node tests/cinder-profile.mjs`.
+
+Measurements use 100 completed frames at the authored night spawn with software rendering and Basic assets in a 1280 × 720 window. The original mission averaged 21.19 FPS, p95 86.3 ms, median 19 draw calls, 203 MiB sampled JS heap and 4.72 s to first draw. This shared CPU varies with load. The separate native 1080p High inspection on the new map during concurrent builds averaged 800 ms per draw over eight turning frames. Hardware GPU performance remains unmeasured.
+
+Inferno in the same 100-frame test averaged 26.67 FPS with p95 82.7 ms, median 26 calls, 311 MiB sampled heap, and 9.28 s to first draw. Adaptive rendering ended at 576 × 324 compared with 480 × 270 on Cinder Lane. These are different camera views and resolutions. The next step is the reusable mission rule, followed by finite attrition.
+
+## Milestone 2 · inferno/territorial-supremacy
+
+[Expanded city PR 118](https://github.com/JonReacher/Musings/pull/118) merged at `1b66246`. Both public pages matched the release files. The new rule can be used on any version 4 battlefield. The city keeps the original rescue until its full battle configuration is ready.
+
+Add `"territory":{"x":0,"z":0,"radius":28,"ratio":2,"hold":120,"minimum":1}` to the battlefield in Ash Crossing, for example. Coordinates and radius are metres. Ratio must exceed one. A minimum of one, ratio of two and continuous hold of 120 mission seconds are the defaults. The entire ring must fit the map and include a reachable tactical point. Classic rescue and case markers remain editable but are dormant during this deployment. Omit territory to restore the former objectives.
+
+The three positions direct local movement. Only the circle determines victory. A soldier on its boundary qualifies. A sole occupying faction still has to meet the minimum and complete the hold. The host samples the canonical actor table after damage, treatment and movement. It skips unspawned, incapacitated, embarked or dead actors. A transfer starts a new hold, losing the ratio resets it, and an empty zone earns no time. A wipe of Alpha alone does not decide the result. Solo pause stops the simulation. A connected player's field menu leaves the shared clock running, while disconnect suspension stops it for both.
+
+The matched co-op capability carries absolute totals, leader and hold time. Guests never count interpolated poses or apply awards. The 108 network tests included malformed snapshots, duplicate packets, termination, restart and rejoin. The UI tests check the ring and tactical cursor. `node tests/territory-browser.mjs` in ridgeline loads South Hill from a normal browser save, issues Hold, opens the chart, pauses during a six-second hold, wins and restarts. Both QA and release passed. To repeat core tests, run `node --test tests/territory*.test.js tests/inferno-network.test.js`. The next branch adds finite forces. This first rule-only release disables automatic infantry recycling and shows zero reserves.

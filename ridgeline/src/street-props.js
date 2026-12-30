@@ -174,8 +174,38 @@ function earth(b,rnd,high,ground,raised){
     b.oval(x,y,z,r,r*.67,r*.95,tint(soil,.89+rnd()*.62))
   }
 }
+// Armour plates hug the earthwork. Keep the service hatch and the
+// drain covers flush so they never imply hard cover above the roof.
+function casemate(b,rnd,high,ground){
+  const y=(x,z)=>b.catalog||!ground?-5*Math.max(0,(Math.max(Math.abs(x),Math.abs(z))-4)/6):ground(x,z)
+  const vertex=(x,z)=>[x,y(x,z)+.055,z]
+  b.use(STONE)
+  for(let x=-10;x<10;x+=2)for(let z=-10;z<10;z+=2){
+    const p=vertex(x,z),q=vertex(x+2,z),t=vertex(x,z+2),u=vertex(x+2,z+2)
+    const edge=Math.max(Math.abs(x+1),Math.abs(z+1))
+    const color=tint(edge===5?0x58534d:edge>5?0x807d71:0x979688,.89+.17*rnd())
+    // Preserve the ground mesh diagonal after a quarter turn.
+    if(Math.abs(b.location.elements[0])<.01){
+      b.tri(...p,...t,...u,color)
+      b.tri(...p,...u,...q,color)
+    }else{
+      b.tri(...p,...t,...q,color)
+      b.tri(...u,...q,...t,color)
+    }
+  }
+  b.use(STEEL).box(0,.073,0,1.9,.08,1.9,iron)
+  b.box(0,.119,0,1.61,.049,1.61,0x546353)
+  if(high)for(let i=-4;i<=4;i++)b.box(i*.144,.154,0,.076,.03,1.15,iron)
+  for(const s of [-1,1]){
+    b.box(.82*s,.145,0,.094,.088,.52,soot)
+    if(high){
+      for(let j=-3;j<=3;j++)b.box(3*s,y(3*s,j*.17)+.076,j*.17,.79,.04,.1,soot)
+    }
+  }
+}
 export function streetProp(b,k,rnd,high,ground){
   switch(k){
+    case 'casemate':casemate(b,rnd,high,ground);break
     case 'rubble':rubble(b,rnd,high);break
     case 'sandbags':barricade(b,rnd,high);break
     case 'wreck':saloon(b,high);break

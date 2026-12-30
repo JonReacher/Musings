@@ -1,0 +1,65 @@
+// Play either release HTML from disk or the byte-verified public response.
+// node tests/cinder-browser.mjs [--live] [--original]
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {readFile} from 'node:fs/promises'
+import {execFileSync} from 'node:child_process'
+
+const original=process.argv.includes('--original')
+const id=original?'cinder-lane':'cinder-inferno'
+const live=process.argv.includes('--live')
+const revision=process.env.REVISION||execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim()
+const origin=live?'https://jonragland.com':'https://cinder.test'
+const url=origin+'/ridgeline/?mission='+id+'&build='+revision
+async function bundle(path,url){
+  const local=await readFile(new URL(path,import.meta.url))
+  if(!live)return local
+  const bytes=execFileSync('curl',['-fsSL','--retry','2','--max-time','70',url],{maxBuffer:32*1024**2})
+  assert.ok(local.equals(bytes),'Stale or different published response at '+url)
+  console.log('Matched',bytes.length,'bytes',url)
+  return bytes
+}
+const body=await bundle('../index.html',url)
+if(live)await bundle('../../ghost-studio/index.html',origin+'/ghost-studio/?build='+revision)
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--disable-dev-shm-usage']})
+try{
+  const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
+  const errors=[]
+  page.setDefaultTimeout(60000)
+  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  await page.route(url,r=>r.fulfill({body,contentType:'text/html'}))
+  await page.addInitScript(()=>{
+    localStorage['ridgeline.options']=JSON.stringify({backend:'cpu',quality:'low',assetQuality:'basic'})
+    const text=CanvasRenderingContext2D.prototype.fillText
+    window.labels=new Set()
+    CanvasRenderingContext2D.prototype.fillText=function(value,...args){
+      if(this.canvas.id==='hud')labels.add(String(value))
+      return text.call(this,value,...args)
+    }
+  })
+  const screen=s=>page.waitForSelector('#app[data-screen="'+s+'"]')
+  const click=id=>page.locator('[data-do="'+id+'"]').first().click()
+  const press=k=>page.keyboard.press(k)
+  await page.goto(url)
+  await screen('brief')
+  assert.equal(await page.evaluate(()=>typeof testGame),'undefined')
+  assert.equal(await page.innerText('.brief-panel h2').then(s=>s.toLowerCase()),original?'cinder lane':'cinder lane: inferno')
+  const territory=/territorial supremacy/i.test(await page.innerText('.brief-panel'))
+  await click('deploy')
+  await screen('game')
+  await press('h')
+  await page.waitForFunction(()=>labels.has('HOLD'))
+  await page.keyboard.down('w')
+  await page.waitForFunction(()=>Array.from(labels).some(t=>t.startsWith('WALK')))
+  await page.keyboard.up('w')
+  if(territory)await page.locator('#battle-line').waitFor({state:'visible'})
+  if(process.env.SNAPSHOT)await page.screenshot({path:process.env.SNAPSHOT})
+  await press('Tab');await screen('map')
+  await press('Tab');await screen('game')
+  await press('p');await screen('pause')
+  await click('restart');await screen('game')
+  await press('p');await click('leave');await screen('menu')
+  assert.deepEqual(errors,[])
+  console.log(id,territory?'territorial':'classic','briefing, hold order, walk, map, pause, restart and return passed')
+}finally{await browser.close()}
