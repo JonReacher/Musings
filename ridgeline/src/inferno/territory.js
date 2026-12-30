@@ -1,10 +1,19 @@
+import {territorialRules} from './config.js'
 // The host samples after movement, revives and all weapon impacts at 30 Hz.
 // Only the host transitions the result. A replica replaces these public fields.
 export function startTerritory(sim){
-  const zone=sim.map.battlefield.territory
-  if(!zone)return
-  sim.territory={counts:[0,0],leader:-1,held:0,reserves:[0,0],active:[0,0]}
-  countForces(sim)
+  const b=sim.map.battlefield
+  if(!b.territory)return
+  // Mission can also be constructed directly from a programmatic map.
+  if(!b.territory.sides){
+    const territory={...b.territory,...territorialRules(b.territory,b.bases)}
+    sim.map={...sim.map,battlefield:{...b,territory}}
+  }
+  const {sides}=sim.map.battlefield.territory
+  const seats=sim.friendlies.length
+  sim.territory={counts:[0,0],leader:-1,held:0,reason:'',active:[0,0],
+    reserves:sides.map(s=>s.reserve),replacements:sides.map(s=>s.replacements),
+    starting:[seats,0],deployed:[seats,0]}
 }
 
 export function countForces({units,territory:t,map}){
@@ -42,12 +51,25 @@ export function advanceTerritory(sim,dt){
     t.held=0
     sim.message(leader===-1?'City contested':forces[leader]+' forces have achieved superiority')
   }
-  if(leader!==-1){
-    t.held+=dt
-    if(t.held+1e-8>=zone.hold){
-      t.held=zone.hold
-      sim.status=leader===0?'won':'lost'
-    }
+  if(leader!==-1)t.held+=dt
+  const outcome=territoryOutcome(t,zone,sim.time)
+  if(outcome){
+    sim.status=outcome.status
+    t.reason=outcome.reason
+    if(t.reason==='hold')t.held=zone.hold
   }
-  if(!t.active[0]&&!t.active[1]&&!t.reserves[0]&&!t.reserves[1])sim.status='draw'
+}
+
+// Both peers use the same precedence on the final tick. Only Alpha steps
+// the clock. Bravo validates the received outcome against the host totals.
+export function territoryOutcome(t,zone,elapsed){
+  if(t.leader!==-1&&t.held+1e-8>=zone.hold)
+    return {status:t.leader===0?'won':'lost',reason:'hold'}
+  if(!t.active[0]&&!t.active[1]&&!t.reserves[0]&&!t.reserves[1]&&
+    zone.sides.every((side,f)=>t.starting[f]>=side.start))return {status:'draw',reason:'elimination'}
+  if(zone.timeLimit&&elapsed+1e-8>=zone.timeLimit){
+    const difference=zone.resolution==='majority'?t.counts[0]-t.counts[1]:0
+    return {status:difference>0?'won':difference<0?'lost':'draw',reason:'time'}
+  }
+  return null
 }

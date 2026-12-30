@@ -16,13 +16,17 @@ function state(){
     const p=net.replica?.targets[u.id]??u
     return [u.id,u.side,u.role,u.slot,u.hp,!!u.waiting,u.kit,Math.round(100*p.x),Math.round(100*p.z)]
   })
-  const goals=op?op.stages.flatMap(stage=>stage.goals.map(g=>
+  const zone=s.map.battlefield?.territory,t=s.territory
+  const goals=zone?[['territory',zone.x,zone.z,zone.radius,zone.ratio,zone.hold,zone.minimum]]:
+    op?op.stages.flatMap(stage=>stage.goals.map(g=>
     [g.kind,g.name,g.x,g.z,g.active,g.done,Math.round(100*g.elapsed)])):
     (s.intel??[s.prisoner]).map(o=>[o.name,o.x,o.z,!!o.done])
   return {side,run:{time:Math.round(100*s.time),night:s.night,level:s.difficulty,
     operation:op?{index:op.index,seed:op.seed,name:op.name,stage:op.stage,stages:op.stages.length}:null,
     units,players:s.players.map(p=>p.id),bravoCrouched:s.players[1].crouch,
-    exit:[s.extract.x,s.extract.z],goals}}
+    territory:t?{counts:t.counts,active:t.active,starting:t.starting,deployed:t.deployed,reserves:t.reserves,
+      replacements:t.replacements,leader:t.leader,held:Math.round(100*t.held),reason:t.reason}:null,
+    exit:zone?null:[s.extract.x,s.extract.z],goals}}
 }
 async function synchronized(pages){
   const [a,b]=await Promise.all(pages.map(p=>p.evaluate(state)))
@@ -60,6 +64,11 @@ async function inspect(file){
       const {index,seed}=map.deployment,op=map.operations[index-1]
       assert.deepEqual(start.operation,{index,seed,name:op.name,stage:0,stages:op.stages.length})
       assert.ok(start.goals.some(g=>g[4]),'No active operation objective')
+    }else if(map.battlefield?.territory){
+      const zone=map.battlefield.territory
+      assert.deepEqual(start.goals,[['territory',zone.x,zone.z,zone.radius,zone.ratio,zone.hold,zone.minimum]])
+      assert.deepEqual(start.territory.reserves,zone.sides.map(side=>side.reserve))
+      assert.deepEqual(start.territory.starting,start.territory.deployed)
     }else{
       assert.equal(start.operation,null)
       assert.equal(start.goals.length,map.collectIntel?3:1)
@@ -77,6 +86,7 @@ async function inspect(file){
     assert.deepEqual(errors,[])
     return {ok:true,mission:map.name,transport:'ordered-memory',profiles:2,chunks:counts.chunk,
       transferUnits:wire.length,operation:start.operation,night:start.night,actors:start.units.length,
+      ...(start.territory?{territory:end.territory}:{}),
       objectives:start.goals.length,ready:true,streaming:true,inputAcknowledged:true}
   }catch(e){
     if(errors.length)throw Error(errors[0])

@@ -28,9 +28,10 @@ function notice(b,time){
   return parts.length?'\n'+parts.join('  ·  '):''
 }
 export const territoryLegend='<div class="legend row wrap"><span class="orange">◯ Control zone</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>'
-export function territoryBrief({ratio,hold,minimum}){
+export function territoryBrief({ratio,hold,minimum,timeLimit,resolution}){
   const floor=minimum>1?' At least '+minimum+' soldiers must hold the zone.':''
-  return 'Keep a '+ratio+':1 infantry advantage inside the ring for '+hold+' s. Either side can win.'+floor
+  const clock=timeLimit?' After '+timeLimit+' s, '+(resolution==='majority'?'the larger force inside wins. A tie is a draw.':'the battle ends in a draw.'):''
+  return 'Keep a '+ratio+':1 infantry advantage inside the ring for '+hold+' s. Either side can win.'+floor+clock
 }
 export function territoryStatus(sim){
   const {leader,held,counts}=sim.territory
@@ -54,7 +55,10 @@ function territoryStrip(sim,node){
   write(forces.lastChild,theirs+' Enemy')
   bar.style.background=total?'linear-gradient(to right,var(--sea) '+100*ours/total+'%,var(--red) 0)':'#81918970'
   write(stock,'Reserves  '+reserves[0]+'  /  '+reserves[1])
-  write(incident,notice(sim.battlefield,sim.time).trim())
+  const {timeLimit}=sim.map.battlefield.territory
+  const remaining=Math.max(0,Math.ceil(timeLimit-sim.time))
+  const clock=timeLimit?'Limit '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):''
+  write(incident,[clock,notice(sim.battlefield,sim.time).trim()].filter(Boolean).join(' · '))
 }
 export function showFront(sim,node){
   const b=sim.battlefield

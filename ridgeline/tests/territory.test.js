@@ -8,7 +8,7 @@ import {advanceTerritory,startTerritory,superior} from '../src/inferno/territory
 const zone={x:0,z:0,radius:28,hold:120,minimum:1,ratio:2}
 function match(n,m,rules={}){
   const units=Array.from({length:n+m},(_,i)=>({id:i,side:i<n?4:2,battle:true,hp:100,x:0,z:0}))
-  const s={units,map:{battlefield:{territory:{...zone,...rules}}},status:'live',message:()=>{}}
+  const s={units,friendlies:[],map:{battlefield:{bases:[{x:0,z:32},{x:0,z:-32}],territory:{...zone,...rules}}},status:'live',message:()=>{}}
   startTerritory(s)
   return s
 }
@@ -97,4 +97,34 @@ test('Map opt-in replaces rescue, patrol and intel objectives in solo and co-op,
     map.battlefield.territory={...zone,...bad}
     assert.throws(()=>deploymentWorld(map),/territorial|occupying/i)
   }
+})
+test('Timeout gives priority to a completed hold, then obeys the selected resolution',()=>{
+  for(const [friendly,enemy,hold,resolution,status,reason] of [
+    [6,3,10,'draw','won','hold'],[5,3,120,'draw','draw','time'],
+    [5,3,120,'majority','won','time'],[3,5,120,'majority','lost','time'],
+    [4,4,120,'majority','draw','time']
+  ]){
+    const s=match(friendly,enemy,{timeLimit:10,resolution,hold})
+    s.time=10
+    advanceTerritory(s,10)
+    assert.equal(s.status,status)
+    assert.equal(s.territory.reason,reason)
+  }
+})
+test('Force design checks gate positions, capacity, routes and the optional clock',()=>{
+  for(const changes of [{spawns:[]},{spawns:[{x:0,z:0}]},{route:[{x:100,z:0}]},
+    {start:42,cap:41},{cap:51},{wave:0},{reserve:-1},{interval:0},{vehicles:42},{replacements:-1}]){
+    const map=infernoMap()
+    map.battlefield.territory={...zone,sides:[changes,{}]}
+    assert.throws(()=>deploymentWorld(map))
+  }
+})
+test('Earlier territorial files inherit fresh assembly points in editor copies',async()=>{
+  const {editableMap}=await import('../src/editor-state.js')
+  const map=infernoMap()
+  map.battlefield.territory={...zone}
+  const {sides}=editableMap(map).battlefield.territory
+  assert.deepEqual(sides[0].spawns,[map.battlefield.bases[0]])
+  assert.deepEqual(sides.map(s=>s.reserve),[150,150])
+  assert.ok(!map.battlefield.territory.sides)
 })

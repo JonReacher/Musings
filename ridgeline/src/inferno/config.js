@@ -4,6 +4,32 @@ export function limit(value,min,max,field){
   if(!Number.isInteger(value)||value<min||value>max)throw Error('Invalid battlefield '+field)
   return value
 }
+// Omitted lists inherit one assembly ground. An explicit empty list is
+// a design error, except for an optional sequence of approach waypoints.
+export function territorialRules(zone,bases,xy=p=>({x:p.x,z:p.z})){
+  if(zone.sides!==undefined&&(!Array.isArray(zone.sides)||zone.sides.length!==2))
+    throw Error('Configure both territorial factions.')
+  const resolution=zone.resolution??'draw'
+  if(!['draw','majority'].includes(resolution))throw Error('Choose draw or majority for the time limit.')
+  const sides=bases.map((base,f)=>{
+    const side=zone.sides?.[f]??{}
+    if(typeof side!=='object'||Array.isArray(side))throw Error('Invalid faction settings.')
+    const positions=(key,max)=>{
+      const list=side[key]??(key==='route'?[]:[base])
+      if(!Array.isArray(list)||list.length>max||key!=='route'&&!list.length)
+        throw Error('Check territorial '+key+' for '+(f?'enemy':'friendly')+' infantry.')
+      return list.map(p=>xy(p))
+    }
+    const cap=limit(side.cap??50,f?1:10,50,'active infantry limit')
+    const start=limit(side.start??Math.min(cap,40),f?1:10,cap,'starting infantry')
+    if(side.vehicles!==undefined&&typeof side.vehicles!=='boolean')throw Error('Invalid vehicle availability.')
+    return {cap,start,reserve:limit(side.reserve??150,0,1000,'infantry reserve'),
+      wave:limit(side.wave??10,1,50,'wave size'),interval:limit(side.interval??45,1,600,'wave interval'),
+      replacements:limit(side.replacements??4,0,100,'vehicle replacements'),vehicles:side.vehicles??true,
+      starts:positions('starts',8),spawns:positions('spawns',8),route:positions('route',12)}
+  })
+  return {sides,timeLimit:limit(zone.timeLimit??0,0,10800,'time limit'),resolution}
+}
 export function cleanBattlefield(raw,xy){
   if(!Array.isArray(raw?.points)||raw.points.length!==3||!Array.isArray(raw.bases)||raw.bases.length!==2)
     throw Error('Place three battle points and two reinforcement bases.')
@@ -18,7 +44,7 @@ export function cleanBattlefield(raw,xy){
     throw Error('Territorial superiority ratio must exceed 1 and be at most 100.')
   const territory=zone&&{...xy(zone),radius:limit(zone.radius,4,1000,'territorial radius'),
     ratio:zone.ratio??2,hold:limit(zone.hold??120,1,3600,'territorial hold duration'),
-    minimum:limit(zone.minimum??1,1,50,'minimum occupying infantry')}
+    minimum:limit(zone.minimum??1,1,50,'minimum occupying infantry'),...territorialRules(zone,raw.bases,xy)}
   return {...(territory?{territory}:{}),...(raw.events!==undefined?{events:cleanIncidents(raw.events)}:{}),
     ...(raw.preset?{preset:raw.preset}:{}),...(raw.barrages!==undefined?{barrages:cleanBarrages(raw.barrages,xy)}:{}),
     ...(raw.vehicles?{vehicles:cleanVehicles(raw.vehicles,xy)}:{}),points,bases:raw.bases.map(p=>xy(p)),squads:limit(raw.squads,1,8,'squads'),
