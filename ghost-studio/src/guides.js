@@ -8,6 +8,7 @@ import {gridName,objectAt} from '../../ridgeline/src/editor-state.js'
 import {actors,dist,fieldTypes,item,pos,singles,size,TAU} from '../../ridgeline/src/world.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
 import {siteGuides} from './site-guides.js'
+import {effectGuides} from './effect-guides.js'
 import {brushGuides} from './asset-controls.js'
 import {overviewPoints} from './operation-guides.js'
 
@@ -156,6 +157,11 @@ export function guides(view,ed){
   if(view.markers&&!view.pose.aim){
     const rim=loop.map(([x,z])=>pos(x*bound,z*bound))
     path([...rim,rim[0]],'#ffcf80a8',1.4,[8,7])
+  }
+  if(ed.fxPanel){
+    if(view.markers)effectGuides(ed.fxPanel,view)
+    c.restore()
+    return
   }
   if(ed.operationPanel?.draft.op){
     if(view.markers)ed.operationPanel.draw(view)

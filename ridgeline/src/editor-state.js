@@ -1,3 +1,4 @@
+import {cleanStudioEffects,trackAttachments} from './studio-cues.js'
 import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,mapBound,MAX_GUARDS,pos,round,singles,size,fieldTypes} from './world.js'
 import {encodePaint,paintString} from './landform.js'
 import {cleanEnvironment,environmentDefaults} from './environment.js'
@@ -21,6 +22,7 @@ function keepOperation(src,dest){
 }
 export function editableMap(raw){
   const map=cleanMap(raw)
+  if(map.studioEffects)keepOperation(raw.studioEffects,map.studioEffects)
   if(map.operations){
     keepOperation(raw.operations,map.operations)
     keep(raw.deployment,map.deployment)
@@ -113,6 +115,21 @@ export function configureOperations(draft,operations,deployment){
   Object.assign(draft,clean,{version:5})
 }
 
+// Effects can be added to any mission version without upgrading its terrain.
+export function configureEffects(draft,cues){
+  if(!draft.studioEffects&&Object.hasOwn(editorFields('',draft),'studioEffects'))
+    throw Error('Custom “studioEffects” data is already in use. Rename it in a copy before adding cues.')
+  const source={version:1,cues}
+  const clean=cleanStudioEffects(source,draft)
+  if(!clean.cues.length&&!extra.has(draft.studioEffects)){
+    delete draft.studioEffects
+    return
+  }
+  if(draft.studioEffects)keep(draft.studioEffects,clean)
+  keepOperation(cues,clean.cues)
+  draft.studioEffects=clean
+}
+
 // Preserve the previous reader's 512 KiB interoperability threshold.
 // Large local missions use compact JSON, with every author field intact.
 export const fileWarning=512*1024
@@ -133,7 +150,9 @@ export class MapEdits{
   }
   change(fn){
     const draft=editableMap(this.map)
+    const reconcile=trackAttachments(draft)
     const result=fn(draft)
+    reconcile?.(draft.items)
     const next=editableMap(result?.version?result:draft)
     if(editorJSON(next)===editorJSON(this.map))return false
     this.past.push(this.map)

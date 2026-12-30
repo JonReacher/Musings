@@ -1,3 +1,4 @@
+import {cleanStudioEffects,trackAttachments} from './studio-cues.js'
 import {cleanBattlefield} from './inferno/config.js'
 import {mobileBlocked,mobileMask,traceMobiles} from './inferno/hulls.js'
 import {makeSurfaces,surfaceTrace} from './collision.js'
@@ -282,6 +283,10 @@ export function cleanMap(raw){
     if(m.collectIntel&&v.k==='desk'&&m.intel.length<3)m.intel.push(caseSite(v,m.items.length,m.intel.length))
     m.items.push(v)
   }
+  // The optional extension is independent of the terrain/operation version.
+  // Leave older, unrelated author fields with the same name opaque.
+  const cues=raw.studioEffects
+  if(cues?.version===1||cues&&Object.hasOwn(cues,'cues'))m.studioEffects=cleanStudioEffects(cues,m,bound)
   // Only validated terrain inputs and items travel in files and co-op packets.
   // Derive on demand so undo history doesn't retain old contour canvases.
   if(m.landform||m.terrainPaint||m.items.some(o=>isFoundation(o.k)||reshapesGround(o.k))){
@@ -787,6 +792,7 @@ export function deploymentWorld(map,selection=map?.deployment,coop=false){
   m.version=4
   if(!resolved)return w
   const {items,environment,operation,rebuild}=resolved
+  trackAttachments(m)?.(items)
   const game=cleanMap({...m,items,environment,collectIntel:false,teamRescue:false})
   planInteriors(game)
   Object.defineProperty(game,'operation',{value:operation})
