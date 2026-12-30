@@ -7,6 +7,7 @@ import {TOOLS,VEHICLES} from './kits.js'
 import {europeanForm} from './europe-types.js'
 import {streetSurface} from './theater.js'
 import {OPTIONAL,LOCKED,available,currentStage,goalRadius,goalStatus,hasExit,placeLabel,remaining} from './operation-ui.js'
+import {fieldTask} from './inferno/strip.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
 export const CHART_SIZE=960
 const N=CHART_SIZE
@@ -391,13 +392,13 @@ function rescueLabels(c,X,markers,limit=N){
   const occupied=markers.map(([p])=>[X(p.x),X(p.z)])
   occupied.push([920,42],[920,76],[102,920])
   const labels=[]
-  for(const [p,text,color] of markers){
+  for(const [p,text,color,half=82] of markers){
     if(!text)continue
     const x=X(p.x),z=X(p.z)
     for(const direction of [-1,1,0]){
-      const a=clamp(x+direction*108,82,limit-82)
+      const a=clamp(x+direction*(half+26),half,limit-half)
       const b=[0,-35,35,-70,70,-105,105,-140,140].map(d=>z+d).find(y=>
-        y>20&&y<limit-20&&occupied.every(([u,v])=>Math.abs(a-u)>95||Math.abs(y-v)>30))
+        y>20&&y<limit-20&&occupied.every(([u,v])=>Math.abs(a-u)>half+13||Math.abs(y-v)>30))
       if(b==null)continue
       c.beginPath();c.moveTo(x,z);c.lineTo(a,b);c.strokeStyle=color;c.lineWidth=1.4;c.stroke()
       occupied.push([a,b]);labels.push([a,b,text,color])
@@ -637,6 +638,19 @@ export class Chart {
     const verified=kind=>sim?.reports.some(r=>r.kind===kind)?' · SEEN':''
     const overview=this.wide&&zoom===1
     const prisoner=sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout')
+    // Draw the actual objective radius under mission pins and squad routes.
+    // Reserve its label alongside the case callouts at Ash Crossing.
+    const task=fieldTask(sim?.battlefield,sim?.time)
+    let callout
+    if(task?.active){
+      const p=task.point,title=task.title.toUpperCase(),color='#ffe594'
+      c.save();c.setLineDash([9,6])
+      ring(c,X(p.x),X(p.z),p.radius*S,color,3,color+'20')
+      c.font='600 18px Condensed'
+      callout=[p,title,color,Math.max(82,c.measureText(title).width/2+8)]
+      c.restore()
+      if(operation||!m.collectIntel)rescueLabels(c,X,[callout],limit)
+    }
     if(operation)operationPins(c,this,X,S,sim,side,extract,cursor)
     else if(m.collectIntel){
       // Studio's search points can be anywhere, including a tight cluster
@@ -663,6 +677,7 @@ export class Chart {
         }
         ring(c,X(vip.x),X(vip.z),8,'#9baba8',2)
       }
+      if(callout)marks.push(callout)
       rescueLabels(c,X,marks,limit)
     }else if(overview){
       const a=at(m,'alpha'),b=at(m,'bravo')

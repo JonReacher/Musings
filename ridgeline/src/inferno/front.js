@@ -235,3 +235,22 @@ export function advanceBattle(sim,dt){
   }
   b.cursor=(b.cursor+5)%b.units.length
 }
+
+// Commit a live section for a short push. Stress, retreat and path budgets
+// still take precedence over the new destination.
+export function redirect(sim,f,point){
+  const {battlefield:b,time,world}=sim
+  let group,best=0
+  for(const g of b.groups[f]){
+    const ready=g.units.filter(u=>u.hp&&u.retreat<=time).length
+    const score=ready*(g.point===point?1:2)
+    if(score>best){best=score;group=g}
+  }
+  if(!group)return false
+  group.point=point;group.change=time+14
+  for(const u of group.units)if(u.hp){
+    u.goal=position(world,b.points[point],u.rank,f,b.random)
+    u.routeTime=0
+  }
+  return true
+}

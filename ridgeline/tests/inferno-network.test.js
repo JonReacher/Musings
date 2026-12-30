@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {infernoMap} from '../src/inferno/map.js'
+import {incidentKinds,taskKinds} from '../src/inferno/config.js'
 import {Online,Replica,snapshot} from '../src/network.js'
 import {Mission,neutral} from '../src/sim.js'
 import {emptyMap,item} from '../src/world.js'
@@ -47,10 +48,10 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
   const h=client(t),g=join(t,h)
   assert.match(h.lobbyView(),/value="inferno" selected>Ash Crossing/)
   const manifest=h.partner.packets.find(p=>p.t==='manifest')
-  assert.equal(manifest.inferno,4)
+  assert.equal(manifest.inferno,5)
   const chunks=h.partner.packets.filter(p=>p.t==='chunk')
   assert.equal(chunks.length,1)
-  assert.equal(JSON.parse(chunks[0].data),'ash-crossing-v4')
+  assert.equal(JSON.parse(chunks[0].data),'ash-crossing-v5')
   assert.notEqual(h.map,g.map)
   assert.deepEqual(g.map.battlefield,h.map.battlefield)
   h.map=structuredClone(h.map)
@@ -71,7 +72,7 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
 })
 
 test('older guests can play classic maps but cannot start an incompatible battlefield',t=>{
-  for(const active of [false,true])for(const inferno of [undefined,1,2,3]){
+  for(const active of [false,true])for(const inferno of [undefined,1,2,3,4]){
     const net=client(t),channel=new EventEmitter(),packets=[]
     if(!active)net.map=emptyMap()
     Object.assign(channel,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
@@ -83,7 +84,7 @@ test('older guests can play classic maps but cannot start an incompatible battle
   }
   const h=client(t),g=join(t,h)
   const first=h.partner.packets.find(p=>p.t==='manifest')
-  g.manifest({...first,id:first.id+1,inferno:3})
+  g.manifest({...first,id:first.id+1,inferno:4})
   assert.match(g.lastError,/incompatible battlefield/i)
 })
 
@@ -101,7 +102,7 @@ test('only Alpha selects Ash Crossing intensity, re-offering the roster and pres
     assert(!h.ready&&!g.ready&&g.night)
     const chunks=h.partner.packets.filter(p=>p.t==='chunk'&&p.id===h.revision)
     const offered=JSON.parse(chunks.map(p=>p.data).join(''))
-    if(preset==='frontline')assert.equal(offered,'ash-crossing-v4')
+    if(preset==='frontline')assert.equal(offered,'ash-crossing-v5')
     else assert.equal(offered.battlefield.preset,preset)
     assert.deepEqual(h.app.inferno,original)
     assert.equal(g.map.battlefield.preset,preset)
@@ -153,6 +154,63 @@ test('malformed or unconfigured director state cannot partially change a mission
     assert(!Object.hasOwn(packet,'director'))
     assert(!remote.accept({...packet,director:row}))
     assert(remote.accept(packet))
+  }
+})
+
+test('Bravo receives independent objective, outage and incident clocks, including on reconnect',t=>{
+  const h=client(t),g=join(t,h,true),b=h.app.sim.battlefield,copy=g.app.sim.battlefield
+  b.outage={point:1,until:42.357}
+  for(const [i,kind] of incidentKinds.entries()){
+    b.incident={kind,point:i%3,until:9.124,private:1}
+    b.task={kind:taskKinds[i%taskKinds.length],point:(i+1)%3,status:['active','secured','lost'][i%3],
+      cause:kind,progress:i%2,until:37.5}
+    h.sendState()
+    assert.deepEqual(copy.incident,{kind,point:i%3,until:9.12})
+    assert.deepEqual(copy.outage,{point:1,until:42.36})
+    assert.deepEqual(copy.task,b.task)
+  }
+  b.task={kind:'recover',point:2,status:'active',progress:.4168,until:29.122,cause:'front'}
+  g.destroy()
+  const fresh=join(t,h,true),late=fresh.app.sim.battlefield
+  assert.deepEqual(late.task,{...b.task,progress:.417,until:29.12})
+  assert.deepEqual(late.outage,copy.outage)
+  assert.deepEqual(late.incident,copy.incident)
+  b.outage=null
+  h.sendState()
+  assert.equal(late.outage,null)
+  assert(late.incident&&late.task)
+  b.incident=b.task=null
+  h.sendState()
+  assert.equal(late.incident,null)
+  assert.equal(late.task,null)
+})
+
+test('bad incident indexes, task progress and outage clocks reject the whole update',()=>{
+  const s=new Mission(infernoMap(),{coop:true}),replica=new Replica(s),before=snapshot(s,0)
+  const limits={task:[2,1e10,taskKinds.length-1,2,1000,incidentKinds.length],
+    outage:[2,1e10],incident:[2,1e10,incidentKinds.length-1]}
+  for(const [name,row] of Object.entries(limits)){
+    for(const bad of [
+      undefined,{},row.slice(1),[...row,0],
+      ...row.flatMap((max,i)=>[-1,max+1,.2,null,'0',Infinity].map(v=>row.with(i,v)))
+    ]){
+      const packet=snapshot(s,0)
+      packet.time=100;packet.front[0][1]=88;packet.units[0][3]=1
+      Object.assign(packet,limits,{[name]:bad})
+      assert(!replica.accept(packet))
+    }
+  }
+  assert.deepEqual(snapshot(s,0),before)
+  const legacy=infernoMap(),disabled=infernoMap()
+  delete legacy.battlefield.events
+  disabled.battlefield.events=[]
+  for(const map of [emptyMap(),legacy,disabled]){
+    const classic=new Mission(map,{coop:true}),packet=snapshot(classic,0),remote=new Replica(classic)
+    assert(remote.accept(packet))
+    for(const [name,row] of Object.entries(limits)){
+      assert(!Object.hasOwn(packet,name))
+      assert(!remote.accept({...packet,[name]:row}))
+    }
   }
 })
 
@@ -325,6 +383,9 @@ test('full battlefield, 30 mines, guard reports and 72 route pins still fit the 
   }
   for(const u of s.units)Object.assign(u,{yaw:-2.71,moving:2.9,alert:1,hit:.3,known:19,target:28})
   s.time=13456.652323232384
+  s.battlefield.task={kind:'resupply',point:2,status:'active',progress:.995,until:13476.33,cause:'contested'}
+  s.battlefield.outage={point:2,until:13486.32}
+  s.battlefield.incident={point:1,until:13466.55,kind:'contested'}
   for(let i=0;i<12;i++)s.battlefield.craters.push({x:-400+i,z:-405+i,radius:12,until:s.time+20})
   for(const o of s.teams.flat())Object.assign(o,{
     mode:'recon',roe:'sync',preSync:'return',paused:true,reconRule:'return',reconUntil:s.time+6,
@@ -346,6 +407,7 @@ test('full battlefield, 30 mines, guard reports and 72 route pins still fit the 
   assert(!new Replica(new Mission(emptyMap(),{coop:true})).accept(packet))
   assert.deepEqual(copy.mines,s.mines)
   assert.deepEqual(snapshot(copy,0).craters,snapshot(s,0).craters)
+  for(const field of ['task','outage','incident'])assert.deepEqual(copy.battlefield[field],s.battlefield[field])
   for(const o of copy.teams.flat())for(const stops of [o.points,o.draft,o.staged.points])assert.deepEqual(stops,route())
 })
 

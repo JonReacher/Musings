@@ -27,7 +27,19 @@ test('Both overlooks see the crossing and all three fronts have open approaches'
 
 test('Ash Crossing geometry plays through with ordinary version 4 case and extraction rules',()=>{
   const {battlefield,...raw}=infernoMap()
-  const sim=new Mission(checkMission(JSON.parse(JSON.stringify(raw))))
+  playCases(new Mission(checkMission(JSON.parse(JSON.stringify(raw)))))
+})
+
+test('all cases and extraction remain playable with both armies, barrages and secondary goals live',()=>{
+  const sim=new Mission(checkMission(infernoMap()),{battleSeed:2})
+  playCases(sim)
+  assert.equal(sim.stats.shots,0)
+  assert(sim.battlefield.stats.objectives.secured>0)
+  assert(sim.battlefield.stats.objectives.lost>0)
+  assert(sim.battlefield.stats.shots.every(n=>n>0))
+})
+
+function playCases(sim){
   const leader=sim.players[0],input=sim.inputs[0]
   const wait=n=>{for(let j=0;j<n;j++)sim.step(1/30)}
   function walk(stop){
@@ -56,4 +68,4 @@ test('Ash Crossing geometry plays through with ordinary version 4 case and extra
   }
   walk(sim.extract)
   assert.equal(sim.status,'won')
-})
+}

@@ -1,4 +1,4 @@
-import {presentBattle} from './inferno/presentation.js'
+import {presentBattle,syncOutage} from './inferno/presentation.js'
 import {roster,selectedMap} from './roster.js'
 import {windFor} from './scope.js'
 import {infernoMap} from './inferno/map.js'
@@ -430,6 +430,7 @@ class GhostCommander {
     }
     this.net?.flushEvents?.()
     const events=sim.events.splice(0)
+    if(sim.battlefield?.outage)syncOutage(this.view)
     if(this.screen!=='game')this.hiddenCombat=true
     for(const e of events){
       if(e.type==='battle')presentBattle(this.view,active&&!this.waiting?this.weapons:null,e)

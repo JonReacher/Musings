@@ -24,7 +24,7 @@ import {depotMap,depotName} from './practice.js'
 import {siestaMap,siestaName} from './siesta.js'
 import {infernoMap} from './inferno/map.js'
 import {presets} from './inferno/director.js'
-import {barrageKinds} from './inferno/config.js'
+import {barrageKinds,incidentKinds,taskKinds} from './inferno/config.js'
 import {Chart} from './cartography.js'
 import {Relay,hasRelay} from './relay.js'
 
@@ -37,7 +37,7 @@ const VERSION=10
 // clients from original missions or Siesta.
 const TERRAIN_REVISION=2
 const OPERATION_REVISION=1
-const INFERNO_REVISION=4
+const INFERNO_REVISION=5
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -271,6 +271,32 @@ function readDirector(d,row){
   d.phase=row[0];d.until=row[1]/100
   directorChannels.forEach((key,i)=>d[key]=row[i+2])
 }
+// These timers can overlap and expire independently. Send the complete
+// public state on each update, including nulls that clear an earlier task.
+const taskStates=['active','secured','lost'],taskCauses=[...incidentKinds,'front']
+function packIncidents({task,outage,incident}){
+  return {
+    task:task?[task.point,quant(task.until),taskKinds.indexOf(task.kind),taskStates.indexOf(task.status),
+      quant(task.progress,1000),taskCauses.indexOf(task.cause)]:null,
+    outage:outage?[outage.point,quant(outage.until)]:null,
+    incident:incident?[incident.point,quant(incident.until),incidentKinds.indexOf(incident.kind)]:null
+  }
+}
+function validIncidents(b,{task,outage,incident}){
+  if(!b?.config.events?.length)return task===undefined&&outage===undefined&&incident===undefined
+  const valid=(row,n)=>Array.isArray(row)&&row.length===n&&row.every(Number.isSafeInteger)&&
+    row[0]>=0&&row[0]<b.points.length&&row[1]>=0&&row[1]<=1e10
+  return (outage===null||valid(outage,2))&&
+    (incident===null||valid(incident,3)&&incident[2]>=0&&incident[2]<incidentKinds.length)&&
+    (task===null||valid(task,6)&&task[2]>=0&&task[2]<taskKinds.length&&task[3]>=0&&task[3]<taskStates.length&&
+      task[4]>=0&&task[4]<=1000&&task[5]>=0&&task[5]<taskCauses.length)
+}
+function readIncidents(b,{task,outage,incident}){
+  b.task=task&&{point:task[0],until:task[1]/100,kind:taskKinds[task[2]],status:taskStates[task[3]],
+    progress:task[4]/1000,cause:taskCauses[task[5]]}
+  b.outage=outage&&{point:outage[0],until:outage[1]/100}
+  b.incident=incident&&{point:incident[0],until:incident[1]/100,kind:incidentKinds[incident[2]]}
+}
 // Live cues may precede a snapshot. Validate against the map, not transient
 // health or activation. Each event family must explicitly copy its payload.
 function battleEvent(sim,e){
@@ -385,6 +411,7 @@ export function snapshot(sim,ack){
     ...(sim.battlefield?{front:sim.battlefield.points.map(p=>[p.owner,quant(p.pressure)]),
       motor:sim.battlefield.vehicles?.map(packMotor)??[],craters:packCraters(sim)}:{}),
     ...(sim.battlefield?.config.preset?{director:packDirector(sim.battlefield.director)}:{}),
+    ...(sim.battlefield?.config.events?.length?packIncidents(sim.battlefield):{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -568,6 +595,7 @@ export class Replica {
     }
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
     if(!validSites(data.sites,sim)||!validCraters(sim,data)||!validDirector(sim.battlefield,data.director))return false
+    if(!validIncidents(sim.battlefield,data))return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false
@@ -634,6 +662,7 @@ export class Replica {
     readSites(sim,data.sites)
     if(sim.battlefield)readCraters(sim.battlefield.craters,data.craters)
     if(data.director)readDirector(sim.battlefield.director,data.director)
+    if(sim.battlefield?.config.events?.length)readIncidents(sim.battlefield,data)
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     if(sim.operation)readOperation(sim.operation,data.operation)

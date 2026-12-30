@@ -104,3 +104,38 @@ The preset never raises a custom map's squad or vehicle limit. The built-in Infe
 Host code calls `startDirector(sim)` and `advanceDirector(sim)` from the mission lifecycle. Read `sim.battlefield.director` for phase, until (mission seconds) and multipliers from 0 to 2. The channel keys are `infantry` (active fraction), `armor` (fire and replacement cadence), `reinforcements`, `artillery`, `events`, `ambient`, `environment` (smoke and illumination scale) and `audio` (background mix). User volume, warnings and accessibility settings retain priority. Subscribe to battle cues `director.phase` with phase and until, and `director.relief` with faction f, point index and position. Revision 4 co-op mirrors phase, deadline and channels. Non-default presets use a validated map transfer, and changing intensity cancels Ready.
 
 319 focused tests passed. The extreme preset ran from contact through the retreat and rally to an offensive in Chromium, with all three positions under hostile control and zero player shots. Two profiles on the release build also agreed on eight starting troops per side when the host selected Restrained. Across six 120-second simulations, the Rangers held two or three positions at 24 fighters and all three at 64. The host step p95 ranges were 0.68–0.89 and 1.99–2.10 ms respectively during concurrent builds. These samples show that one outcome can dominate particular seeds. They do not establish faction balance.
+
+### Milestone 5 — events and evolving objectives
+
+[Director PR 108](https://github.com/JonReacher/Musings/pull/108) merged at `4cc44b2`. The published game matched the local build. Hostile losses, orders, movement, tactical map, restart and a subsequent classic deployment passed in Chromium. Branch `inferno/dynamic-battlefield` starts from this revision.
+
+Opt in to the event schedule and secondary goals with a nonempty `battlefield.events` array of up to 24 records. This example chooses a flank from actual contact for smoke and requests a single counterattack at the middle position.
+
+```json
+[
+  {"kind":"smoke","delay":7,"interval":65},
+  {"kind":"counterattack","point":1,"delay":22,"interval":0}
+]
+```
+
+Each rule takes a kind, optional zero-based point (0–2), delay and interval (integer seconds 0–3600). Zero interval fires once. The host checks eligible rules twice per second in order of due time. Records without a point try available positions in seeded order. A failed condition yields to the next rule. A successful one incurs a shared cooldown of at least six seconds, then repeats with ±15% variation at the director's event rate. Use `triggerIncident(sim, index)` from `src/inferno/incidents.js` to request a rule early. It returns a boolean, respects the shared cooldown and never overrides a lull, active search, extraction or unavailable unit.
+
+| kind | Required state and effect |
+| --- | --- |
+| breakthrough | Extend an enemy tank's clear lane six metres beyond the front for this vehicle life. Keep clear of spawns, cases, hostages and extraction. |
+| overrun | Dispatch relief to a formerly friendly position after a real hostile capture. |
+| emergency | Fill vacancies and commit a section where the enemy has a numerical advantage. |
+| crash | An active helicopter near the position must have clear ground away from players. Uses existing fall, wreck and fire. |
+| barrage | Start an idle gameplay artillery battery whose region overlaps the objective. |
+| convoy | Pair a friendly APC with a tank on nearby lanes. At least one must be a new arrival. |
+| counterattack | Redirect a live enemy section against neutral or friendly ground and try to reinforce it. |
+| outage | At night trip the existing lighting circuit within 22 m for 30 s. Rejoining guests see the remaining duration. |
+| smoke | Put shared, wind-driven sight cover over an occupied area for 14 s. |
+| resupply | Open a delivery where allies have used reserve ammunition and hostiles lack control. |
+| contested | Bring defenders to a friendly point occupied by both sides. |
+
+Observe host battle events `incident.<kind>` and `objective.started`, `objective.secured`, `objective.lost`. All include kind, point, x, y, z and time. Revision 5 snapshots carry nullable `incident` (kind, point, until), `outage` (point, until) and `task` (kind, point, cause, progress, status, until). Clocks are absolute mission seconds. Cause is a rule kind or `front`, progress is 0–1, status is active, secured or lost. The HUD and tactical map consume these on both clients.
+
+Only one assignment is active at once. Capture, advance and recover require five continuous seconds of friendly control with defenders present and at least parity. Defend needs twelve seconds and fails on loss of the point. Respond and resupply need a living player-squad member in the marked area for three seconds. Assignments last up to 36 seconds, followed by a four-second result. Success restores primary reserves locally and advances the next wave check. The original mission still decides victory or defeat. Events stop during extraction. Existing missions without the array do not gain objectives.
+
+334 focused regressions plus the new full mission test passed. The latter walks seed 2 through all three cases and extraction with the battlefield enabled, two assignments completed, one missed and zero leader shots. Twelve exploratory 180 s rounds included complete holds by both sides, split ownership, reversals and all eleven event types. Rangers won more often. Across the final six 120 s samples p95 host steps ranged from 0.45–1.61 ms at 24 fighters and 1.42–1.74 ms at 64. Chromium verified the live HUD, map and orders. Two release profiles got the same initial assignment and the QA profiles also agreed on the exact deadline. Set `WATCH_TASK=1` for this browser check.

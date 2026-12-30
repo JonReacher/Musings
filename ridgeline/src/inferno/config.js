@@ -13,7 +13,8 @@ export function cleanBattlefield(raw,xy){
     if(typeof p?.name!=='string'||!p.name.trim()||p.name.length>18)throw Error('Name each battlefield position.')
     return {...xy(p),name:p.name.trim(),radius:limit(p.radius,4,30,'radius')}
   })
-  return {...(raw.preset?{preset:raw.preset}:{}),...(raw.barrages!==undefined?{barrages:cleanBarrages(raw.barrages,xy)}:{}),
+  return {...(raw.events!==undefined?{events:cleanIncidents(raw.events)}:{}),
+    ...(raw.preset?{preset:raw.preset}:{}),...(raw.barrages!==undefined?{barrages:cleanBarrages(raw.barrages,xy)}:{}),
     ...(raw.vehicles?{vehicles:cleanVehicles(raw.vehicles,xy)}:{}),points,bases:raw.bases.map(p=>xy(p)),squads:limit(raw.squads,1,8,'squads'),
     waveSeconds:limit(raw.waveSeconds,6,180,'wave interval')}
 }
@@ -40,5 +41,16 @@ function cleanBarrages(raw,xy){
       delay:limit(r.delay,0,3600,'first strike'),interval:limit(r.interval,0,3600,'repeat interval'),
       rounds:limit(r.rounds,1,12,'salvo size'),spacingMs:limit(r.spacingMs,300,6000,'shot spacing'),
       duration:limit(r.duration,1,20,'duration')}
+  })
+}
+
+export const incidentKinds=['breakthrough','overrun','emergency','crash','barrage','convoy','counterattack','outage','smoke','resupply','contested']
+export const taskKinds=['capture','defend','advance','recover','respond','resupply']
+function cleanIncidents(raw){
+  if(!Array.isArray(raw)||raw.length>24)throw Error('Use up to 24 battlefield events.')
+  return raw.map(e=>{
+    if(!incidentKinds.includes(e?.kind))throw Error('Unknown battlefield event.')
+    return {kind:e.kind,...(e.point===undefined?{}:{point:limit(e.point,0,2,'event position')}),
+      delay:limit(e.delay,0,3600,'event delay'),interval:limit(e.interval,0,3600,'event interval')}
   })
 }
