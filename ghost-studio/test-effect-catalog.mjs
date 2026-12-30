@@ -7,6 +7,25 @@ import {Mission} from '../ridgeline/src/sim.js'
 import {Inferno} from '../ridgeline/src/inferno.js'
 import {FieldEffects} from '../ridgeline/src/field-effects.js'
 import {BattleAudio} from '../ridgeline/src/battle-audio.js'
+import {barrageKinds} from '../ridgeline/src/inferno/config.js'
+import {mobileLabel} from '../ridgeline/src/inferno/hulls.js'
+import {effectPresets} from './src/effect-presets.js'
+import {collection,collectionEntry} from './src/effect-collection.js'
+
+test('every library card resolves to an editable cue, preset or battlefield tool with a valid sample',()=>{
+  assert.equal(new Set(collection.map(e=>e.id)).size,collection.length)
+  for(const entry of collection){
+    assert.equal(collectionEntry(entry.id),entry)
+    assert(validEffect(defaultEffect(entry.sample??entry.id)))
+    if(entry.preset)assert(entry.preset.cues.some(c=>c.id===entry.sample))
+  }
+  const kinds=section=>collection.filter(e=>e.section===section).map(e=>e.kind)
+  assert.deepEqual(kinds('barrages'),barrageKinds)
+  assert.deepEqual(kinds('vehicles'),Object.keys(mobileLabel))
+  assert.deepEqual(kinds('director'),['director'])
+  assert.deepEqual(kinds('events'),['events'])
+  assert.deepEqual(collection.filter(e=>e.preset).map(e=>e.preset),effectPresets)
+})
 
 test('the effects library covers the placeable catalog and validates each input',()=>{
   const ids=Object.keys({...audioCatalog,...combatCatalog,...environmentCatalog})

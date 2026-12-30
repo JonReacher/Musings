@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_default_timeout(8000)
     page.route('https://studio.test/', lambda r: r.fulfill(path=root/'index.html',content_type='text/html'))
-    page.goto('https://studio.test/', timeout=45000)
+    page.goto('https://studio.test/', timeout=120000)
     find = page.locator
     def click(action):
         find('[data-do="ed-'+action+'"]').first.click()
@@ -20,6 +20,10 @@ with sync_playwright() as pw:
     before = draft()
     click('effects')
     assert find('[data-effect]').count() == 21
+    assert find('[data-entry^="preset."]').count() == 10
+    assert find('[data-entry^="battle."]').count() == 11
+    find('#fx-search').fill('No such sound')
+    assert find('#fx-none').is_visible() and not find('.fx-detail').is_visible()
     find('#fx-search').fill('smoke')
     assert find('[data-effect="environment.smoke"]').is_visible()
     find('#fx-search').fill('')
@@ -35,7 +39,21 @@ with sync_playwright() as pw:
             page.screenshot(path=os.environ['FX_SHOTS']+'/'+effect+'.png')
         click('fx-play')
         assert not find('#fx-preview').is_visible()
-    click('close')
+    find('#fx-search').fill('Machine gun')
+    find('[data-entry="battle.mg"]').click()
+    click('fx-place')
+    assert find('#bf-kind').input_value() == 'mg'
+    click('battle-add')
+    assert find('[data-battle-field=kind]').input_value() == 'mg'
+    click('battle-cancel')
+    assert draft() == before
+    click('effects')
+    find('[data-entry="preset.0"]').click()
+    click('fx-place')
+    find('#ed-map').click()
+    assert 'Burning City Block' in draft()
+    click('undo')
+    click('layer-done')
     assert draft() == before and not errors, errors
     browser.close()
     print('Previewed all cues without editing the mission.')

@@ -14,6 +14,10 @@ const button=(label,key,icon='',style='',attr='')=>btn(label,'ed-layer-'+key,ico
 const field=(cue,key,label,min,max,step=1)=>`<label>${label}<input data-fx-field="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${cue[key]}" required></label>`
 const modes={point:'Point',area:'Area',direction:'Directional',path:'Path',global:'Global · listener',attached:'Attach to prop'}
 const hint={point:'Click on the map to place a source.',area:'Drag from the centre to set the spread.',direction:'Drag from the source to aim.',path:'Drag a line between the first and last source.',global:'The effect follows the local player.',attached:'Click a building, vehicle or other prop.'}
+// The mixer throttles simultaneous copies of one sound, and the
+// illumination pool has only one slot. Use a single sampled position.
+const single=c=>c.id==='environment.flare'||c.id.startsWith('audio.')
+const usesHeight=c=>!['environment.power','audio.flyover','audio.tracks'].includes(c.id)
 const copy=c=>({...editorFields('',c),...(c.to?{to:{...editorFields('',c.to)}}:{})})
 
 function translate(q,dx,dz){
@@ -91,7 +95,9 @@ export class EffectPanel{
     const c=this.active[0],many=selected.size>1
     $('#fx-type').value=this.source.id
     $('#fx-mode').innerHTML=cueModes(this.source.id).map(m=>option(m,modes[m],this.mode)).join('')
-    $('#fx-hint').textContent=this.placing?hint[this.mode]:'Drag a pin to move it. Use the boxes to select several.'
+    const pending=this.groups.pending
+    $('#fx-hint').textContent=pending?'Click the map to place '+pending.name+'.':
+      this.placing?hint[this.mode]:'Drag a pin to move it. Use the boxes to select several.'
     $('#fx-total').textContent=this.stored.length+' / '+MAX_CUES+' sources'
     $('[data-do=ed-layer-place] span').textContent=this.mode==='global'?'Add global':this.placing?'Placing':'Place'
     $('[data-do=ed-layer-visible] span').textContent=this.visible?'Hide pins':'Show pins'
@@ -109,6 +115,7 @@ export class EffectPanel{
         <div class="ed-io">${button(c.disabled?'Enable':'Disable','toggle','eye')}${button('Frame','frame','target','',''+(c.mode==='global'?'disabled':''))}</div>
         ${many?'<small>Values show the first selection. Each change applies to all selected sources.</small>':''}
         ${groupControls(c)}<div class="fx-fields">${this.fields(c,many)}</div>`:
+        pending?`<h2>${esc(pending.name)}</h2><p>Click the map to place ${pending.cues.length} editable sources. Choose Select to cancel.</p>`:
         `<h2>${esc(effectById(this.source.id).name)}</h2><p>${esc(effectById(this.source.id).description)}</p>
           <p>Choose a placement and press Place, or drag the Place button onto the map. Select a source to edit its timing and properties.</p>`
       box.scrollTop=0
@@ -124,8 +131,11 @@ export class EffectPanel{
     if(!many&&c.mode!=='attached'&&c.mode!=='global')html+=coord('x','X (m)')+coord('z','Z (m)')
     if(!many&&c.mode==='path')html+=field({'to.x':c.to.x},'to.x','End X',-edge,edge,.01)+field({'to.z':c.to.z},'to.z','End Z',-edge,edge,.01)
     if(this.active.every(o=>o.mode==='area'))html+=field(c,'spread','Spread (m)',1,100,.1)
-    if(this.active.every(o=>o.count!=null))html+=field(c,'count','Instances',1,12)
-    html+=field(c,'height','Height (m)',0,60,.01)
+    if(this.active.every(o=>o.count!=null)){
+      if(!this.active.some(single))html+=field(c,'count','Instances',1,12)
+      else html+='<small>Concurrent copies of a sound or flare share a channel. Use staggered starts for several. One path instance plays at its midpoint.</small>'
+    }
+    if(this.active.every(usesHeight))html+=field(c,'height','Height (m)',0,60,.01)
     if(this.active.every(o=>o.id===c.id))html+=effectFields(c)
     html+=triggerFields(c,this.editor.map,this.active)
     html+='<h3>Timing</h3>'+field(c,'delay','Start (s)',0,3600,.1)+field(c,'interval',c.trigger?'Cooldown (s)':'Repeat (s)',0,3600,.1)+
@@ -172,8 +182,8 @@ export class EffectPanel{
     let index,end=false
     if(this.placing){
       const a=ed.snapPoint(p),c={...this.source,...a,mode:this.mode}
-      if(c.mode==='area'){c.spread=8;c.count=3}
-      if(c.mode==='path'){c.to={x:a.x+(a.x>0?-10:10),z:a.z};c.count=3}
+      if(c.mode==='area'){c.spread=8;c.count=single(c)?1:3}
+      if(c.mode==='path'){c.to={x:a.x+(a.x>0?-10:10),z:a.z};c.count=single(c)?1:3}
       if(c.mode==='attached'){
         const i=hit(ed.map,p)?.index,o=ed.map.items[i]
         if(!o||actors.includes(o.k)||singles.includes(o.k)){toast('Choose a scenery object.');return true}
@@ -247,7 +257,7 @@ export class EffectPanel{
     const ed=this.editor
     if(ed.drag)return
     if(id.startsWith('ed-layer-group-'))return this.groups.action(id.slice(15))
-    this.groups.pending=null
+    if(id!=='ed-layer-visible')this.groups.pending=null
     switch(id.slice(9)){
       case 'done':this.close();return
       case 'test':this.close();ed.action('ed-test');return

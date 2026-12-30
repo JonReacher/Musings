@@ -14,7 +14,7 @@ export class EffectGroups{
   constructor(panel){
     this.panel=panel
     this.refresh()
-    $('#fx-presets').onchange=()=>{this.pending=null;this.choice()}
+    $('#fx-presets').onchange=()=>{this.choice();this.panel.render()}
   }
   refresh(){
     const data=read(storage,[])
@@ -50,7 +50,6 @@ export class EffectGroups{
       if(key==='place'){
         this.pending=this.entries[i]
         p.placing=false;p.selected.clear();p.render()
-        $('#fx-hint').textContent='Click the map to place '+this.pending.name+'.'
       }else if(key==='pick'){
         p.selected.clear()
         p.stored.forEach((q,j)=>{if(q.group===selection[0].group)p.selected.add(j)})
@@ -77,6 +76,7 @@ export class EffectGroups{
         }
         const rest=this.users.filter((_,j)=>j!==index)
         this.persist(changed?[changed,...rest]:rest)
+        p.render()
         toast(changed?'Saved this preset in this browser.':'Preset removed. Placed effects stay on the map.')
       }
     }catch(error){toast(error.message)}
