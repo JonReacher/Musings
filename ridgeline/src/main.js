@@ -116,6 +116,8 @@ class GhostCommander {
       this.choice='siesta';this.visit('brief')
     }
     else if(params.get('mission')==='inferno'&&!this.studio&&!params.has('practice')){
+      const preset=params.get('intensity')
+      if(['restrained','frontline','inferno'].includes(preset))this.intensity=preset
       this.choice='inferno';this.visit('brief')
     }
     else if(params.has('practice')){
@@ -221,7 +223,8 @@ class GhostCommander {
       case 'deploy':{
         if(!this.map.range){
           const plan=this.briefMap?.operation
-          this.start(this.map,0,false,plan?this.operationLevel??plan.level:this.settings.difficulty,[this.squad],this.night,this.selection)
+          const source=this.map.battlefield&&this.map===this.inferno&&this.intensity?infernoMap(this.intensity):this.map
+          this.start(source,0,false,plan?this.operationLevel??plan.level:this.settings.difficulty,[this.squad],this.night,this.selection)
           break
         }
         this.rangeSlot=+$('#range-slot').value

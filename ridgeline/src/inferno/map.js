@@ -4,7 +4,7 @@ import {theaterDefaults} from '../theater.js'
 
 // The three case searches and extraction use the ordinary Studio rules.
 // The southern ridge is a brush stroke on the same 2 m lattice as the editor.
-export function infernoMap(){
+export function infernoMap(preset='frontline'){
   const items=[
     item('alpha',-5,50),item('bravo',5,50),item('extract',0,57),
     item('prisoner',0,-56), // Required legacy marker, dormant in a case mission.
@@ -51,7 +51,7 @@ export function infernoMap(){
   at(map,'alpha').heading=at(map,'bravo').heading=0
   map.battlefield={
     points:['West Gate','Market','East Gate'].map((name,i)=>({name,x:(i-1)*24,z:0,radius:9})),
-    bases:[pos(0,32),pos(0,-32)],squads:3,waveSeconds:18
+    bases:[pos(0,32),pos(0,-32)],preset,squads:preset==='inferno'?6:3,waveSeconds:18
   }
   map.battlefield.vehicles=[0,1].flatMap(f=>{
     const d=f?-1:1

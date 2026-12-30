@@ -23,6 +23,7 @@ import {ARM_SECONDS} from './equipment.js'
 import {depotMap,depotName} from './practice.js'
 import {siestaMap,siestaName} from './siesta.js'
 import {infernoMap} from './inferno/map.js'
+import {presets} from './inferno/director.js'
 import {barrageKinds} from './inferno/config.js'
 import {Chart} from './cartography.js'
 import {Relay,hasRelay} from './relay.js'
@@ -36,7 +37,7 @@ const VERSION=10
 // clients from original missions or Siesta.
 const TERRAIN_REVISION=2
 const OPERATION_REVISION=1
-const INFERNO_REVISION=3
+const INFERNO_REVISION=4
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -253,6 +254,23 @@ function readCraters(craters,rows){
     zone.x=x/100;zone.z=z/100;zone.radius=radius/100;zone.until=end/100
   }
 }
+// Alpha owns the phase clock and decisions. Bravo needs the current levels
+// immediately on joining, even if no phase transition has fired yet.
+const directorChannels=['infantry','armor','reinforcements','artillery','events','ambient','environment','audio']
+function packDirector(d){
+  return [d.phase,quant(d.until),...directorChannels.map(key=>d[key])]
+}
+function validDirector(b,row){
+  if(!b?.config.preset)return row===undefined
+  return Array.isArray(row)&&row.length===directorChannels.length+2&&
+    ['contact','lull','rally','surge'].includes(row[0])&&
+    Number.isSafeInteger(row[1])&&row[1]>=0&&row[1]<=1e10&&
+    directorChannels.every((_,i)=>Number.isFinite(row[i+2])&&row[i+2]>=0&&row[i+2]<=2)
+}
+function readDirector(d,row){
+  d.phase=row[0];d.until=row[1]/100
+  directorChannels.forEach((key,i)=>d[key]=row[i+2])
+}
 // Live cues may precede a snapshot. Validate against the map, not transient
 // health or activation. Each event family must explicitly copy its payload.
 function battleEvent(sim,e){
@@ -366,6 +384,7 @@ export function snapshot(sim,ack){
     ...(sim.operation?{operation:packOperation(sim.operation)}:{}),
     ...(sim.battlefield?{front:sim.battlefield.points.map(p=>[p.owner,quant(p.pressure)]),
       motor:sim.battlefield.vehicles?.map(packMotor)??[],craters:packCraters(sim)}:{}),
+    ...(sim.battlefield?.config.preset?{director:packDirector(sim.battlefield.director)}:{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -548,7 +567,7 @@ export class Replica {
       }catch{return false}
     }
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
-    if(!validSites(data.sites,sim)||!validCraters(sim,data))return false
+    if(!validSites(data.sites,sim)||!validCraters(sim,data)||!validDirector(sim.battlefield,data.director))return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false
@@ -614,6 +633,7 @@ export class Replica {
     sim.wind=windFor(data.wind?.[0],data.wind?.[1])
     readSites(sim,data.sites)
     if(sim.battlefield)readCraters(sim.battlefield.craters,data.craters)
+    if(data.director)readDirector(sim.battlefield.director,data.director)
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     if(sim.operation)readOperation(sim.operation,data.operation)
@@ -829,6 +849,16 @@ export class Online {
     if(this.sameSelection(value))return false
     try{this.resolveSelection(value)}
     catch(e){notice('Cannot deploy this selection. '+e.message,6500);this.render();return false}
+    this.offerMap();this.render()
+    return true
+  }
+  setIntensity(preset){
+    if(this.role!=='host'||this.stage!=='lobby'||this.suspended||this.connected||
+      this.app.choice!=='inferno'||this.depot||!this.map?.battlefield||
+      typeof preset!=='string'||!Object.hasOwn(presets,preset)||preset===this.map.battlefield.preset)return false
+    // Keep the built-in map intact. A non-default preset changes the roster
+    // and must go through the full mission transfer and approval path.
+    this.map=preset==='frontline'?this.app.inferno:infernoMap(preset)
     this.offerMap();this.render()
     return true
   }
@@ -1249,7 +1279,7 @@ export class Online {
       try{this.selectTime()}
       catch(e){this.fail('Cannot host this mission. '+e.message);return}
     }
-    const builtIn=battlefield&&this.map===this.app.inferno
+    const builtIn=battlefield&&this.map===this.app.inferno&&this.map.battlefield.preset==='frontline'
     const text=JSON.stringify(village?SIESTA:builtIn?ASH_CROSSING:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
     if(parts>mapChunks(landform||environment)){this.fail('This mission is too large for co-op transfer.');return}
     let sent=send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
@@ -1741,6 +1771,9 @@ export class Online {
       `<option value="kit" ${this.depot?'selected':''}>${depotName} · Kit practice</option>`
     const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
     const resolved=this.preview||this.map,{intel,operation:op}=resolved
+    const preset=resolved.battlefield?.preset
+    const intensity=app.choice==='inferno'&&!this.depot&&preset?`<label class="field">Intensity<select id="net-intensity">${Object.keys(presets).map(id=>
+      `<option value="${id}" ${id===preset?'selected':''}>${id[0].toUpperCase()+id.slice(1)}</option>`).join('')}</select></label>`:''
     const label=op?op.name:intel?'Intel':'Rescue'
     const time=this.night?'Night':'Day'
     const first=op?.stages[0].goals.find(g=>!g.optional&&!g.after)
@@ -1758,9 +1791,9 @@ export class Online {
           <label class="field grow">Mission<select id="net-map">${maps}</select></label>
           <label class="field">Difficulty<select id="net-level">${levels}</select></label>
           ${op?`<div class="field net-op-time">Time<span>${time}</span></div>`:timeField(this.night,'net-time')}
-        </div>${operationFields(this.map,this.selection,'net-op')}`:`
+        </div>${intensity}${operationFields(this.map,this.selection,'net-op')}`:`
           ${op?`<div class="net-choice" aria-live="polite"><strong>${esc(label)}</strong><span class="mono">Seed ${this.selection.seed}</span></div>`:''}
-          <div class="cap muted">${op?'Operation':label} &nbsp; / &nbsp; ${LEVELS[this.level]} &nbsp; / &nbsp; ${time}</div>`}
+          <div class="cap muted">${op?'Operation':label} &nbsp; / &nbsp; ${LEVELS[this.level]} &nbsp; / &nbsp; ${time}${preset?' &nbsp; / &nbsp; '+esc(preset):''}</div>`}
         <div class="net-lineup">${this.lobbyLineup()}</div>
         ${host&&full?btn('Remove guest','net-dismiss','close','slim danger net-remove'):''}
       </section>
@@ -1820,6 +1853,7 @@ export class Online {
       }
       this.offerMap();this.render()
     }
+    $('#net-intensity')?.addEventListener('change',e=>this.setIntensity(e.target.value))
     $('#net-time')?.addEventListener('change',e=>{
       this.night=e.target.value==='night'
       if(!this.selection)app.night=this.night
@@ -1834,7 +1868,7 @@ export class Online {
       new Chart($('#net-chart'),this.preview||this.map).draw()
       app.setup.highlight(this)
     }
-    if(['net-map','net-level','net-time','net-op-index','net-op-seed'].includes(focus))document.getElementById(focus)?.focus({preventScroll:true})
+    if(['net-map','net-level','net-time','net-intensity','net-op-index','net-op-seed'].includes(focus))document.getElementById(focus)?.focus({preventScroll:true})
     else if(app.pad){
       const active=action&&[...screen.querySelectorAll('button:not(:disabled)')].find(b=>b.dataset.do===action)
       const next=active||$('[data-do="net-deny"],#screen .primary:not(:disabled),[data-do="net-copy"],[data-do="net-ready"]')||$('[data-do="net-setup"]')

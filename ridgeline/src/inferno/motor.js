@@ -46,7 +46,7 @@ function hitVehicle(s,v,amount,by){
   v.hp=v.integrity=Math.max(0,v.hp-amount)
   if(v.hp)return
   s.battlefield.stats.vehicles.kills++
-  v.ready=s.time+v.respawn
+  v.ready=s.time+v.respawn/(s.battlefield.director?.armor||1)
   v.speed=0;v.target=null
   report(s,v,'loss',position(v),{silent:by?.side<2})
   if(v.kind==='heli')v.fall=0
@@ -133,10 +133,10 @@ function shoot(s,v,o){
   b.salvos.push(shell)
   b.stats.vehicles[v.kind]++
   report(s,v,'fire',start,{end})
-  if(cannon)v.fire=s.time+4+b.random()*3
+  if(cannon)v.fire=s.time+(4+b.random()*3)/(b.director?.armor||1)
   else{
     v.burst=(v.burst+1)%4
-    v.fire=s.time+(v.burst?.135:1.7+b.random()*1.4)
+    v.fire=s.time+(v.burst?.135:(1.7+b.random()*1.4)/(b.director?.armor||1))
   }
 }
 function impact(s,{v,start,end,target,cannon}){
@@ -177,11 +177,11 @@ export function advanceMotor(s,dt){
           }
           report(s,v,'hit',position(v))
         }
-      }else if(s.time>=v.ready)arrive(s,v)
+      }else if(s.time>=v.ready&&b.director?.armor!==0)arrive(s,v)
       continue
     }
     drive(s,v,dt)
-    if(!v.active)continue
+    if(!v.active||b.director?.armor===0)continue
     if(s.time>=v.scan)acquire(s,v)
     const target=v.target
     if(!target?.hp||target.active===false)continue

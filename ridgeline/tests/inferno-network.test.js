@@ -47,10 +47,10 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
   const h=client(t),g=join(t,h)
   assert.match(h.lobbyView(),/value="inferno" selected>Ash Crossing/)
   const manifest=h.partner.packets.find(p=>p.t==='manifest')
-  assert.equal(manifest.inferno,3)
+  assert.equal(manifest.inferno,4)
   const chunks=h.partner.packets.filter(p=>p.t==='chunk')
   assert.equal(chunks.length,1)
-  assert.equal(JSON.parse(chunks[0].data),'ash-crossing-v3')
+  assert.equal(JSON.parse(chunks[0].data),'ash-crossing-v4')
   assert.notEqual(h.map,g.map)
   assert.deepEqual(g.map.battlefield,h.map.battlefield)
   h.map=structuredClone(h.map)
@@ -61,6 +61,8 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
   h.map=emptyMap()
   h.offerMap()
   assert(!g.map.battlefield)
+  assert.doesNotMatch(h.lobbyView(),/id="net-intensity"/)
+  assert.equal(h.setIntensity('inferno'),false)
   // No implicit opt-in based on a magic string in an old manifest.
   const id=h.revision+1
   g.manifest({...manifest,id,inferno:undefined})
@@ -69,7 +71,7 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
 })
 
 test('older guests can play classic maps but cannot start an incompatible battlefield',t=>{
-  for(const active of [false,true])for(const inferno of [undefined,1,2]){
+  for(const active of [false,true])for(const inferno of [undefined,1,2,3]){
     const net=client(t),channel=new EventEmitter(),packets=[]
     if(!active)net.map=emptyMap()
     Object.assign(channel,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
@@ -81,8 +83,77 @@ test('older guests can play classic maps but cannot start an incompatible battle
   }
   const h=client(t),g=join(t,h)
   const first=h.partner.packets.find(p=>p.t==='manifest')
-  g.manifest({...first,id:first.id+1,inferno:2})
+  g.manifest({...first,id:first.id+1,inferno:3})
   assert.match(g.lastError,/incompatible battlefield/i)
+})
+
+test('only Alpha selects Ash Crossing intensity, re-offering the roster and preserving it on restart',t=>{
+  const h=client(t),g=join(t,h),original=structuredClone(h.map)
+  assert.match(h.lobbyView(),/id="net-intensity"[\s\S]*value="frontline" selected>Frontline/)
+  assert.doesNotMatch(g.lobbyView(),/id="net-intensity"/)
+  assert(!g.setIntensity('inferno'))
+  assert(!h.setIntensity('frontline'))
+  assert(!h.setIntensity('toString'))
+  h.night=true
+  for(const preset of ['inferno','restrained','frontline','inferno']){
+    g.setReady()
+    assert(h.ready&&h.setIntensity(preset))
+    assert(!h.ready&&!g.ready&&g.night)
+    const chunks=h.partner.packets.filter(p=>p.t==='chunk'&&p.id===h.revision)
+    const offered=JSON.parse(chunks.map(p=>p.data).join(''))
+    if(preset==='frontline')assert.equal(offered,'ash-crossing-v4')
+    else assert.equal(offered.battlefield.preset,preset)
+    assert.deepEqual(h.app.inferno,original)
+    assert.equal(g.map.battlefield.preset,preset)
+    assert.deepEqual(g.map.battlefield,h.map.battlefield)
+  }
+  g.setReady();h.start()
+  assert(!h.setIntensity('restrained'))
+  h.restart()
+  for(const net of [h,g]){
+    assert(net.streaming)
+    assert.equal(net.app.sim.battlefield.config.preset,'inferno')
+    assert.equal(net.app.sim.battlefield.config.squads,6)
+  }
+})
+
+test('Bravo restores the host phase and all eight live director channels on reconnect',t=>{
+  const h=client(t),g=join(t,h,true),s=h.app.sim,copy=g.app.sim
+  const d=copy.battlefield.director,localRandom=d.random
+  Object.assign(s.battlefield.director,{phase:'surge',until:23.456,infantry:1,armor:2,reinforcements:1.67,
+    artillery:0,events:1.777,ambient:.3,environment:.55,audio:1.22})
+  const row=['surge',2346,1,2,1.67,0,1.777,.3,.55,1.22]
+  h.sendState()
+  assert.equal(copy.battlefield.director,d)
+  assert.equal(d.random,localRandom)
+  assert.deepEqual(snapshot(copy,0).director,row)
+  g.destroy()
+  assert(!h.setIntensity('inferno'))
+  const fresh=join(t,h,true)
+  assert.deepEqual(snapshot(fresh.app.sim,0).director,row)
+})
+
+test('malformed or unconfigured director state cannot partially change a mission',()=>{
+  const s=new Mission(infernoMap(),{coop:true}),replica=new Replica(s)
+  const before=snapshot(s,0),row=before.director
+  for(const director of [
+    undefined,null,{},row.slice(1),[...row,1],['x',...row.slice(1)],
+    ...[-1,1.2,1e10+1,null].map(until=>row.with(1,until)),
+    ...row.slice(2).flatMap((_,i)=>[-.01,2.01,Infinity,'1',null].map(v=>row.with(i+2,v)))
+  ]){
+    const p=snapshot(s,0)
+    p.time=100;p.units[0][3]=1;p.director=director
+    assert(!replica.accept(p))
+  }
+  assert.deepEqual(snapshot(s,0),before)
+  const map=infernoMap()
+  delete map.battlefield.preset
+  for(const m of [map,emptyMap()]){
+    const classic=new Mission(m,{coop:true}),packet=snapshot(classic,0),remote=new Replica(classic)
+    assert(!Object.hasOwn(packet,'director'))
+    assert(!remote.accept({...packet,director:row}))
+    assert(remote.accept(packet))
+  }
 })
 
 test('Bravo observes a live battle, recycled slots and all three points across reconnect and restart',t=>{

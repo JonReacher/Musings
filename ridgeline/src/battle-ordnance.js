@@ -182,6 +182,9 @@ export class OrdnanceAudio {
         break
       }
     }
+    // Only the low artillery bed follows the director. Incoming whistles,
+    // ballistic cracks and the direct report keep their usual warning level.
+    if(id==='audio.artillery')gain*=clamp(sim.battlefield?.director?.audio??1,.35,1)
     this.next[id]=now+gap
     return sound.sample(id,make,gain*(loc.blocked?.44:1),opts)
   }
@@ -225,7 +228,7 @@ export class OrdnanceAudio {
     // shots, alerts or actors are injected into the authoritative mission.
     if(sim.map?.theater?.ambience===false||!sim.map?.battlefield&&!(sim.world.bound>=150))return
     if(!(sim.alertUntil>sim.time)&&this.sound.ctx.currentTime>this.contactUntil)return
-    this.horizon-=dt
+    this.horizon-=dt*clamp(sim.battlefield?.director?.ambient??1,0,2)
     if(this.horizon<=0){
       this.horizon=12+Math.random()*13
       const at=point(p,Math.random()*TAU,175+Math.random()*80)

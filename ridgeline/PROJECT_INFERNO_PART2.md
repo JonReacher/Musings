@@ -86,3 +86,21 @@ The host may call `callBarrage(sim, region)` from `src/inferno/barrage.js` to st
 Ground bursts sample open locations away from starts, extraction and the prisoner. Invalid strikes are skipped. Walls protect units and player squads receive reduced damage. A crater reduces walking speed by 32% without stacking or changing the ground mesh. The last twelve live craters replicate with expiry times in the revision 3 snapshot. No permanent terrain edits are saved. Run the longer browser observation with `LONG_BATTLE=1 node tests/inferno-front-browser.mjs`, or add `--coop` for the two-profile relay test.
 
 All 291 focused tests passed. Six 120-second no-input runs produced 12 mortar impacts, six artillery strikes, four smoke deployments, two or three flares and ten distant reports each. At 24/64 fighters the host step p95 ranges were 0.40–0.83/0.83–1.09 ms. The enemy held a majority at the end of these six samples. The next director pass should evaluate recovery windows. In Chromium the leader had fired zero shots after the first smoke impact, with both armies, all four support types and four mortar impacts observed.
+
+### Milestone 4 — battlefield director
+
+[Artillery PR 107](https://github.com/JonReacher/Musings/pull/107) merged as `e23ab3c`. Chromium ran the published HTML after an exact match with the release build. Independent combat, orders, movement, tactical map, pause, restart and a subsequent First Light deployment passed. Branch `inferno/battlefield-director` starts here.
+
+Studio may set `battlefield.preset` to one of the values below. Omit the property to run authored schedules at their original rates without automatic lulls. The Ash Crossing briefing and host lobby can select a preset. For example [open Inferno intensity](https://jonragland.com/ridgeline/?mission=inferno&intensity=inferno). Other mission types keep their current briefing and rules.
+
+| Preset | Opening infantry on Ash Crossing | Contact / lull / rally / surge in seconds | Rate multiplier |
+| --- | ---: | --- | ---: |
+| restrained | 16 | 28 / 24 / 15 / 17 | 0.65 |
+| frontline | 24 | 36 / 17 / 11 / 26 | 1 |
+| inferno | 48 | 39 / 13 / 9 / 34 | 1.42 |
+
+The preset never raises a custom map's squad or vehicle limit. The built-in Inferno selection uses six sections per faction. Durations vary by up to 30% above these minima from an independent seeded stream. Opening contact gives way to a repeating lull, rally and surge. Casualties, critical health, a search or an extraction can bring the lull forward, with a 42 s cooldown. During a lull, surviving sections break contact and replenish at their base, local defenders can still return fire, and projectiles already in flight finish normally. Rally prioritizes the losing side. Surge can order a fresh salvo and accelerate vehicle replacement.
+
+Host code calls `startDirector(sim)` and `advanceDirector(sim)` from the mission lifecycle. Read `sim.battlefield.director` for phase, until (mission seconds) and multipliers from 0 to 2. The channel keys are `infantry` (active fraction), `armor` (fire and replacement cadence), `reinforcements`, `artillery`, `events`, `ambient`, `environment` (smoke and illumination scale) and `audio` (background mix). User volume, warnings and accessibility settings retain priority. Subscribe to battle cues `director.phase` with phase and until, and `director.relief` with faction f, point index and position. Revision 4 co-op mirrors phase, deadline and channels. Non-default presets use a validated map transfer, and changing intensity cancels Ready.
+
+319 focused tests passed. The extreme preset ran from contact through the retreat and rally to an offensive in Chromium, with all three positions under hostile control and zero player shots. Two profiles on the release build also agreed on eight starting troops per side when the host selected Restrained. Across six 120-second simulations, the Rangers held two or three positions at 24 fighters and all three at 64. The host step p95 ranges were 0.68–0.89 and 1.99–2.10 ms respectively during concurrent builds. These samples show that one outcome can dominate particular seeds. They do not establish faction balance.
