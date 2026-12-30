@@ -38,7 +38,7 @@ function scan(s,side,k,post,arriving=false){
   for(const g of s.guards)if(g.hp>0&&report(g,'guard'))count++
   const cases=s.intel?.filter(site=>!site.done&&report(site,'intel'))
   const scout=!s.saved&&s.prisoner?.hp>0&&report(s.prisoner,'scout')
-  const extract=report(s.extract,'extract',-1)
+  const extract=!s.territory&&report(s.extract,'extract',-1)
   if(!arriving&&(!post.fresh||s.time<post.radio))return
   post.fresh=false
   post.radio=s.time+3

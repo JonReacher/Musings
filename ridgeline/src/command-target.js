@@ -93,7 +93,7 @@ export function quickOrder(sim,side,group,yaw,pitch){
   }
   const site=nearCase(sim,target,4)??nearCase(sim,p)
   const scout=sim.prisoner
-  const assist=sim.map.teamRescue&&!sim.saved&&scout.hp>0&&
+  const assist=sim.map.teamRescue&&!sim.saved&&scout?.hp>0&&
     (aimedAt(sim,p,scout,yaw,pitch)||sim.nextInteraction(side)?.action==='needHelp')
   if(!assist&&!site&&target.offMap)return {reason:'Aim at terrain'}
   const goal=site?pos(site.x,site.z):assist?pos(scout.x,scout.z):waypoint(sim.world,target)

@@ -23,6 +23,8 @@ import {ARM_SECONDS} from './equipment.js'
 import {depotMap,depotName} from './practice.js'
 import {siestaMap,siestaName} from './siesta.js'
 import {infernoMap} from './inferno/map.js'
+import {territoryBrief,territoryLegend} from './inferno/strip.js'
+import {superior} from './inferno/territory.js'
 import {presets} from './inferno/director.js'
 import {barrageKinds,incidentKinds,taskKinds} from './inferno/config.js'
 import {Chart} from './cartography.js'
@@ -38,6 +40,7 @@ const VERSION=10
 const TERRAIN_REVISION=2
 const OPERATION_REVISION=1
 const INFERNO_REVISION=5
+const TERRITORY_REVISION=1
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -273,6 +276,32 @@ function readDirector(d,row){
   d.phase=row[0];d.until=row[1]/100
   directorChannels.forEach((key,i)=>d[key]=row[i+2])
 }
+// Counts and hold time come from Alpha's fixed steps. Bravo interpolates
+// troops across the boundary, so a local recount could give a different win.
+function packTerritory(t){
+  return [...t.counts,t.leader,quant(t.held),...t.reserves,...t.active]
+}
+function validTerritory(sim,{territory:row,time,state}){
+  if(!sim.territory)return row===undefined&&state!=='draw'
+  if(!Array.isArray(row)||row.length!==8||!row.every(Number.isSafeInteger)||
+    time<quant(sim.time)||sim.status!=='live'&&state!==sim.status)return false
+  const zone=sim.map.battlefield.territory
+  const [friends,foes,leader,held,left,right,allies,enemies]=row
+  if(friends<0||friends>allies||allies>sim.friendlies.length+sim.battlefield.teams[0].length||
+    foes<0||foes>enemies||enemies>sim.guards.length||
+    left<0||right<0||left>sim.territory.reserves[0]||right>sim.territory.reserves[1]||
+    held<0||held>time||held>zone.hold*100||leader===-1&&held!==0)return false
+  if((time||leader!==-1)&&leader!==superior(row,zone))return false
+  if(!time)return state==='live'
+  if(!allies&&!enemies&&!left&&!right)return state==='draw'
+  return state===(held===zone.hold*100?(leader===0?'won':'lost'):'live')
+}
+function readTerritory(t,row){
+  t.counts[0]=row[0];t.counts[1]=row[1]
+  t.leader=row[2];t.held=row[3]/100
+  t.reserves[0]=row[4];t.reserves[1]=row[5]
+  t.active[0]=row[6];t.active[1]=row[7]
+}
 // These timers can overlap and expire independently. Send the complete
 // public state on each update, including nulls that clear an earlier task.
 const taskStates=['active','secured','lost'],taskCauses=[...incidentKinds,'front']
@@ -435,6 +464,7 @@ export function snapshot(sim,ack){
       motor:sim.battlefield.vehicles?.map(packMotor)??[],craters:packCraters(sim)}:{}),
     ...(sim.battlefield?.config.preset?{director:packDirector(sim.battlefield.director)}:{}),
     ...(sim.battlefield?.config.events?.length?packIncidents(sim.battlefield):{}),
+    ...(sim.territory?{territory:packTerritory(sim.territory)}:{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -616,9 +646,9 @@ export class Replica {
         data=state
       }catch{return false}
     }
-    if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
+    if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live','draw'].includes(data.state))return false
     if(!validSites(data.sites,sim)||!validCraters(sim,data)||!validDirector(sim.battlefield,data.director))return false
-    if(!validIncidents(sim.battlefield,data))return false
+    if(!validIncidents(sim.battlefield,data)||!validTerritory(sim,data))return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false
@@ -686,6 +716,7 @@ export class Replica {
     if(sim.battlefield)readCraters(sim.battlefield.craters,data.craters)
     if(data.director)readDirector(sim.battlefield.director,data.director)
     if(sim.battlefield?.config.events?.length)readIncidents(sim.battlefield,data)
+    if(sim.territory)readTerritory(sim.territory,data.territory)
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     if(sim.operation)readOperation(sim.operation,data.operation)
@@ -1073,7 +1104,7 @@ export class Online {
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
         send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,
-          environment:1,theater:1,operations:OPERATION_REVISION,inferno:INFERNO_REVISION})
+          environment:1,theater:1,operations:OPERATION_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
       }
     }
     channel.on('data',raw=>{
@@ -1138,6 +1169,7 @@ export class Online {
       channel.theater=p.theater===1
       channel.operations=p.operations===OPERATION_REVISION
       channel.inferno=p.inferno===INFERNO_REVISION
+      channel.territory=p.territory===TERRITORY_REVISION
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)
@@ -1297,6 +1329,12 @@ export class Online {
     const landform=hasLandform(this.map),environment=this.map.version>=3,theater=this.map.version>=4
     const operations=this.map.version===5
     const battlefield=!!this.map.battlefield
+    const territory=!!this.map.battlefield?.territory
+    if(territory&&!this.partner.territory){
+      notice('Your partner needs the Territorial Supremacy update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     if(battlefield&&!this.partner.inferno){
       notice('Your partner needs the Inferno update to play this mission.')
       this.decline(this.partner,'version')
@@ -1331,12 +1369,13 @@ export class Online {
       try{this.selectTime()}
       catch(e){this.fail('Cannot host this mission. '+e.message);return}
     }
-    const builtIn=battlefield&&this.map===this.app.inferno&&this.map.battlefield.preset==='frontline'
+    const builtIn=battlefield&&!territory&&this.map===this.app.inferno&&this.map.battlefield.preset==='frontline'
     const text=JSON.stringify(village?SIESTA:builtIn?ASH_CROSSING:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
     if(parts>mapChunks(landform||environment)){this.fail('This mission is too large for co-op transfer.');return}
     let sent=send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
       ...(operations?{operations:OPERATION_REVISION,selection:this.selection}:{}),
       ...(battlefield?{inferno:INFERNO_REVISION}:{}),
+      ...(territory?{territory:TERRITORY_REVISION}:{}),
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
     for(let i=0;i<parts&&sent;i++)sent=send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
     if(!sent&&(operations||battlefield)&&this.partner)this.fail('Could not send the mission. Try a fresh connection.')
@@ -1345,6 +1384,10 @@ export class Online {
     const landform=p.landform===true,environment=p.environment===true
     if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=(this.transit?.id??this.revision)||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
+    if(p.territory!==undefined&&(p.territory!==TERRITORY_REVISION||p.inferno!==INFERNO_REVISION)){
+      this.fail('The host sent an incompatible Territorial Supremacy mission. Load the same version of Ghost Commander.')
+      return
+    }
     if(p.inferno!==undefined&&(p.inferno!==INFERNO_REVISION||!environment||p.theater!==true||
       typeof p.night!=='boolean'||!oneOf(p.level,LEVELS,null))){
       this.fail('The host sent an incompatible battlefield. Load the same version of Ghost Commander.')
@@ -1361,7 +1404,7 @@ export class Online {
     }
     this.transit={id:p.id,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
       who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),selection,text:'',
-      alpha:p.alpha,locked:p.locked,battlefield:p.inferno===INFERNO_REVISION}
+      alpha:p.alpha,locked:p.locked,battlefield:p.inferno===INFERNO_REVISION,territory:p.territory===TERRITORY_REVISION}
     this.ready=false
     this.arm(22000,'The mission transfer stopped. Ask the host to re-open the room.')
   }
@@ -1377,7 +1420,8 @@ export class Online {
       if(hasLandform(raw)!==t.landform||(raw?.version>=3)!==t.environment||(raw?.version>=4)!==t.theater||
         (raw?.version===5)!==!!t.selection)throw Error('Mission format mismatch.')
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
-      if(!!this.map.battlefield!==t.battlefield)throw Error('Battlefield mismatch.')
+      if(!!this.map.battlefield!==t.battlefield||!!this.map.battlefield?.territory!==t.territory)
+        throw Error('Battlefield mismatch.')
       if(t.selection){
         this.resolveSelection(t.selection)
         if(this.preview.operation&&this.night!==t.night)throw Error('Operation time mismatch.')
@@ -1825,15 +1869,16 @@ export class Online {
     const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
     const resolved=this.preview||this.map,{intel,operation:op}=resolved
     const preset=resolved.battlefield?.preset
-    const intensity=app.choice==='inferno'&&!this.depot&&preset?`<label class="field">Intensity<select id="net-intensity">${Object.keys(presets).map(id=>
+    const zone=resolved.battlefield?.territory
+    const intensity=app.choice==='inferno'&&!zone&&!this.depot&&preset?`<label class="field">Intensity<select id="net-intensity">${Object.keys(presets).map(id=>
       `<option value="${id}" ${id===preset?'selected':''}>${id[0].toUpperCase()+id.slice(1)}</option>`).join('')}</select></label>`:''
-    const label=op?op.name:intel?'Intel':'Rescue'
+    const label=zone?'Territorial Supremacy':op?op.name:intel?'Intel':'Rescue'
     const time=this.night?'Night':'Day'
     const first=op?.stages[0].goals.find(g=>!g.optional&&!g.after)
-    const tip=op?operationBrief(resolved,true)+'<span class="net-op-hint">'+objectiveHint(first,true)+'</span>':intel?
+    const tip=zone?territoryBrief(zone):op?operationBrief(resolved,true)+'<span class="net-op-hint">'+objectiveHint(first,true)+'</span>':intel?
       `Copy all three cases with a teammate (${key('E','A')}) or send a pair to a final Recon point at a case. Cover them, then ${this.map.collectIntel?'reach the green zone':'extract north'}.`:
       (this.map.teamRescue?'Bring a teammate to the scout. Press '+key('E','A')+' and stay close for 2 seconds.':'Free the prisoner with '+key('E','A')+'.')+' Escort them into the green zone.'
-    const legend=op?operationLegend(resolved):`<div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`
+    const legend=zone?territoryLegend:op?operationLegend(resolved):`<div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`
     return `<div class="brief-layout net-lobby${this.selection?' net-operations':''}">
       <section class="brief-panel">
         <div class="row between"><div class="eyebrow row">${ico('lock',18)} ${this.relay?'Site relay':'Private lobby'}</div><span class="mono">${full?'2 / 2 · Locked':'1 / 2 · Invite only'}</span></div>

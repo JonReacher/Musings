@@ -827,7 +827,9 @@ export class HUD {
       if(rail)railLight(c,mx,my,view,gun,range)
       const waypoints=view.aim<.55&&!tool?drawWaypoints(c,s,project,side,group,w,h):null
       if(box)operationPins(c,s,p,input,view,project,w,h,box,waypoints)
-      else if(distance>3.35)mark(objective,(objective.code?objective.code+'  ·  ':'')+Math.round(distance)+' M',
+      else if(s.territory){
+        if(distance>objective.radius)mark(objective,'ZONE · '+Math.ceil(distance-objective.radius)+' M',GOLD,3.4,true)
+      }else if(distance>3.35)mark(objective,(objective.code?objective.code+'  ·  ':'')+Math.round(distance)+' M',
         s.saved?ALPHA:GOLD,s.saved?2.35:s.intel&&distance<14?1.73:3.4,true)
       if(s.prisoner&&s.saved&&dist2(p,s.prisoner)>16)mark(s.prisoner,s.escort==null?'WAITING':'ESCORT',GOLD,2.4,true)
       for(const u of s.friendlies){
@@ -882,7 +884,7 @@ export class HUD {
     const obs=alerted?'IN CONTACT':s.danger>.12?'SUSPICIOUS':p.hidden?'CONCEALED':s.seen?'ALL CLEAR':'UNDETECTED'
     const tint=alerted?FOE:s.danger>.12?GOLD:mint
     if(!wheel&&w>800)compass(c,mx,34,input.yaw,clamp(w-685,190,485))
-    if(!wheel&&w>800&&Math.abs(dir)<.95&&objective.kind!=='survive')
+    if(!wheel&&w>800&&Math.abs(dir)<.95&&objective.kind!=='survive'&&(!s.territory||distance>objective.radius))
       diamond(c,mx+dir*180/PI*3.8,59,4.2,box?goalColor(objective):s.saved?ALPHA:GOLD)
     if(!wheel&&s.execution){
       const {pinned,remaining}=s.execution
@@ -890,7 +892,7 @@ export class HUD {
       tag(c,mx,w>800?88:53,label+'   /   '+Math.ceil(remaining-1e-8)+' s',pinned?GOLD:FOE,21)
     }
     if(!wheel&&box)operationReadout(c,s,side,pad,box)
-    if(!wheel&&!box){
+    if(!wheel&&!box&&!s.territory){
       const objectiveTitle=s.intel?
         (s.saved?intelExit(s):intelLabel(s,objective,'  /  ')).toUpperCase():s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
       diamond(c,left+10,39,7,s.saved?ALPHA:GOLD)
@@ -901,9 +903,16 @@ export class HUD {
         text(c,left+32,84,searchLabel(s,objective).toUpperCase(),GOLD,14,'left',false,true)
     }
     if(!wheel){
-      text(c,right,36,obs,tint,20,'right',false,true)
-      const d=clamp(s.danger,0,1)
-      for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
+      if(s.territory){
+        const inside=distance<=objective.radius
+        const state=!p.hp?'OUT OF ACTION':inside?'INSIDE ZONE':Math.ceil(distance-objective.radius)+' M TO ZONE'
+        text(c,right,36,state,!p.hp?FOE:inside?mint:GOLD,19,'right',false,true)
+        text(c,right,56,clockText(s.time),light,14,'right',true,true)
+      }else{
+        text(c,right,36,obs,tint,20,'right',false,true)
+        const d=clamp(s.danger,0,1)
+        for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
+      }
       if(settings.fps)text(c,right,78,view.fps+' FPS   '+(view.renderer.software?'CPU  ':'WebGL 2  ')+view.renderer.domElement.width+' × '+view.renderer.domElement.height,white,12,'right',true,true)
       if(view.vision)text(c,right,settings.fps?99:78,visionNames[view.vision].toUpperCase(),view.vision===NIGHT?'#b3ffb1':white,14,'right',true,true)
       if(p.hp&&!p.zoom&&s.sync[side].targets.length)syncBanner(c,s.sync[side],mx,pad,s.execution,tool)

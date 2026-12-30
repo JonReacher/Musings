@@ -23,7 +23,7 @@ function cue(s,event,kind,point){
 }
 function task(s,kind,point,cause='front'){
   const b=s.battlefield
-  if(b.task)return
+  if(s.territory||b.task)return
   b.task={kind,point,cause,status:'active',progress:0,until:s.time+36}
   cue(s,'objective.started',kind,point)
 }
@@ -98,7 +98,7 @@ function perform(s,kind,point){
         duration:14,radius:6,scale:Math.min(1.6,b.director?.environment??1)})
       break
     case 'resupply':
-      if(b.task||p.owner===1||![...s.friendlies,...b.teams[0]].some(u=>
+      if(s.territory||b.task||p.owner===1||![...s.friendlies,...b.teams[0]].some(u=>
         u.hp&&(u.drawn?u.spare:u.reserve)<u.primary.reserve))return false
       break
     default:return false
@@ -155,7 +155,7 @@ export function advanceIncidents(s,dt){
     ready.sort((l,r)=>l.rule.next-r.rule.next)
     for(const {i} of ready)if(triggerIncident(s,i))break
   }
-  if(!b.task&&s.time>=a.nextGoal){
+  if(!s.territory&&!b.task&&s.time>=a.nextGoal){
     const threatened=b.points.findIndex(p=>p.owner===0&&p.count[1])
     const lost=a.history.findIndex((h,i)=>h.friendly&&b.points[i].owner===1)
     const neutral=[a.focus,(a.focus+1)%3,(a.focus+2)%3].find(i=>b.points[i].owner===-1)

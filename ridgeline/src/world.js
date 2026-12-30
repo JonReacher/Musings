@@ -814,16 +814,18 @@ function checkedWorld(map){
     const original=map.items[m.items.indexOf(o)]
     throw Object.assign(Error(message),{point:end?original.to:original})
   }
+  const zone=m.battlefield?.territory
   for(const o of m.items){
+    if(zone&&o.k!=='alpha'&&o.k!=='bravo')continue
     if(!singles.includes(o.k)&&!actors.includes(o.k))continue
     if(m.collectIntel&&o.k==='prisoner')continue
     const blocked=w.blocked(o.x,o.z,.4)
     if(blocked||o.to&&w.blocked(o.to.x,o.to.z,.4))invalid(types[o.k][0]+' is blocked. Move it onto open ground.',o,!blocked)
     if(o.to&&!w.nav.reachable(o,o.to))invalid('A patrol cannot reach its endpoint.',o,true)
   }
-  if(m.collectIntel&&m.intel.length<3)
+  if(!zone&&m.collectIntel&&m.intel.length<3)
     throw Error('Place three Intel cases from the asset library. '+m.intel.length+' of 3 placed.')
-  for(const target of m.intel??[at(m,'prisoner')]){
+  if(!zone)for(const target of m.intel??[at(m,'prisoner')]){
     const desk=m.collectIntel?m.items[target.index]:null
     if(desk){
       // The two 3.35 m search circles must not overlap. Validate the
@@ -853,6 +855,14 @@ function checkedWorld(map){
   }
   if(m.battlefield){
     const {points,bases,vehicles=[]}=m.battlefield
+    if(zone){
+      if(Math.max(Math.abs(zone.x),Math.abs(zone.z))+zone.radius>w.bound)
+        throw Error('Keep the entire territorial radius on the map.')
+      if(!points.some(p=>dist(p,zone)<zone.radius))
+        throw Error('Place a reachable battlefield position inside the control zone.')
+      if(!w.nav.reachable(at(m,'alpha'),at(m,'bravo')))
+        throw Error('Bravo needs a clear route to the control zone.')
+    }
     for(const v of vehicles){
       if(v.kind==='heli')continue
       const mg=v.kind==='mg',margin=mg?1:2.1
