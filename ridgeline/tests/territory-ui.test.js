@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {territoryBrief,territoryStatus,showFront} from '../src/inferno/strip.js'
+import {territoryBrief,territoryForces,territoryStatus,showFront} from '../src/inferno/strip.js'
 import {MapUI} from '../src/mapui.js'
 import {Chart} from '../src/cartography.js'
 import {infernoMap} from '../src/inferno/map.js'
@@ -48,6 +48,7 @@ test('Supremacy map shows the measured control radius without rescue or file mar
     Chart.prototype.plot.call(chart,c,current,false,0,0)
     assert(arcs.some(([x,y,r])=>x===492&&y===480&&r===174))
     if(!current)assert(labels.includes('CONTROL ZONE'))
+    else assert(labels.includes(map.battlefield.points[0].name.toUpperCase()))
     assert.doesNotMatch(labels.join(' '),/PRISONER|EXTRACT|LEDGER/)
   }
   const ui=new MapUI({sim,side:0,input:{keys:new Set()}})
@@ -57,4 +58,13 @@ test('Supremacy map shows the measured control radius without rescue or file mar
     ui.drawView(sim,0,0,false,sim.teams[0],0,0)
     assert(labels.at(-1).includes(where),labels.at(-1))
   }
+})
+
+test('the briefing identifies each side’s own reserves, capacity and wave schedule',()=>{
+  const lines=territoryForces({sides:[
+    {start:31,reserve:82,cap:36,interval:18,wave:6},
+    {start:25,reserve:0,cap:28,interval:20,wave:2}
+  ]})
+  assert.match(lines,/Friendly · 31 starting \+ 82 reserves.*6 every 18 s.*36 active/)
+  assert.match(lines,/Enemy · 25 starting \+ 0 reserves.*No reinforcement waves.*28 active/)
 })

@@ -656,6 +656,22 @@ export class Chart {
       const x=X(zone.x),z=X(zone.z),radius=zone.radius*S
       ring(c,x,z,radius,'#071a19b3',6,color+'12')
       ring(c,x,z,radius,color,3)
+      // These are reference names for incident calls, never scoring circles.
+      // Suppress overlapping text until the player zooms closer.
+      const labels=[]
+      for(const p of m.battlefield.points){
+        if(task?.active&&p.name===task.point.name)continue
+        const px=X(p.x),pz=X(p.z)-20,title=p.name.toUpperCase()
+        c.save()
+        c.font='600 17px Condensed'
+        const half=c.measureText(title).width/2+7
+        c.restore()
+        if(px<half||px>limit-half||pz<12||pz>limit-12||
+          !sim&&Math.abs(x-px)<half+58&&Math.abs(z-pz)<58||
+          labels.some(q=>Math.abs(px-q.x)<half+q.half&&Math.abs(pz-q.z)<24))continue
+        label(c,px,pz,title,'#d6e2dc','center','600 17px Condensed')
+        labels.push({x:px,z:pz,half})
+      }
       if(sim){
         // Friendly positions are shared. Only identified or reported enemies
         // are marked by the normal scouting layer below.

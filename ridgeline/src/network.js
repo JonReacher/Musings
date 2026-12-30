@@ -1902,7 +1902,9 @@ export class Online {
     const label=zone?'Territorial Supremacy':op?op.name:intel?'Intel':'Rescue'
     const time=this.night?'Night':'Day'
     const first=op?.stages[0].goals.find(g=>!g.optional&&!g.after)
-    const tip=zone?territoryBrief(zone):op?operationBrief(resolved,true)+'<span class="net-op-hint">'+objectiveHint(first,true)+'</span>':intel?
+    const reserves=zone?.sides?.map(s=>s.reserve)
+    const stock=reserves?`<span class="net-op-hint">Opening reserves · Friendly ${reserves[0]} · Enemy ${reserves[1]}</span>`:''
+    const tip=zone?territoryBrief(zone)+stock:op?operationBrief(resolved,true)+'<span class="net-op-hint">'+objectiveHint(first,true)+'</span>':intel?
       `Copy all three cases with a teammate (${key('E','A')}) or send a pair to a final Recon point at a case. Cover them, then ${this.map.collectIntel?'reach the green zone':'extract north'}.`:
       (this.map.teamRescue?'Bring a teammate to the scout. Press '+key('E','A')+' and stay close for 2 seconds.':'Free the prisoner with '+key('E','A')+'.')+' Escort them into the green zone.'
     const legend=zone?territoryLegend:op?operationLegend(resolved):`<div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`

@@ -21,7 +21,7 @@ import hollowGrove from '../examples/green-hollow.json'
 import quay from '../examples/north-quay.json'
 import belfry from '../examples/belfry-crossing.json'
 import cinder from '../examples/cinder-lane.json'
-import cinderInferno from '../../ridgeline/missions/cinder-inferno.json'
+import cinderInferno from '../../ridgeline/missions/cinder-inferno.json' with {type:'json'}
 import relay from '../examples/relay-station.json'
 import junction from '../examples/iron-junction.json'
 import emberSquare from '../examples/inferno/ember-square.json'

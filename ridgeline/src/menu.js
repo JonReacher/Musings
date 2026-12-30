@@ -1,5 +1,5 @@
 import {territoryReport} from './inferno/debrief.js'
-import {territoryBrief,territoryLegend} from './inferno/strip.js'
+import {territoryBrief,territoryLegend,territoryForces,territoryStatus} from './inferno/strip.js'
 import {missionChoice,rosterOptions} from './roster.js'
 import {mesa,landscapeReady} from './mesa.js'
 import {loadout} from './kits.js'
@@ -106,6 +106,7 @@ function missionBrief(app){
   return `Alpha deploys in ${sector('alpha')}. Find the ${map.teamRescue?'scout':'prisoner'} in ${sector('prisoner')} and escort them to ${sector('extract')}. ${roe}`
 }
 function briefHint({night,map,settings}){
+  if(map.battlefield?.territory)return `${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map ${night?'&nbsp; '+key('O','Hold ↓')+' Vision':''}`
   if(night)return `${key('O',map.range?'↓':'Hold ↓')} Night vision / thermal / normal`
   if(map.range)return ''
   return `${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(settings).quickKey)} Quick order</span>`
@@ -129,8 +130,8 @@ export function briefing(app){
           'Four sentries face away. Hold '+key('Right click','LT')+' to aim and press '+key('Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':
           missionBrief(app)}</p>
         <div class="goals">${op?operationOrders(map):zone?`
-          <div class="row">${ico('target')}<div><strong>Take the zone · ${zone.radius} m radius</strong><p>Move your squad inside the ring. Only soldiers able to fight on foot count.</p></div></div>
-          <div class="row">${ico('flag')}<div><strong>Break the enemy hold</strong><p>Contest the zone before the timer ends. Losing the required advantage resets the clock.</p></div></div>`:range?`
+          <div class="row">${ico('target')}<div><strong>Control zone · ${zone.radius} m radius</strong><p>Only combat-ready infantry on foot count. Lose the advantage and the timer resets.</p></div></div>
+          ${territoryForces(zone)}`:range?`
           <div class="row">${ico('target')}<div><strong>Choose a target</strong><p>Use ${key('← →','D-pad ← →')} for distance and ${key('F','A')} for paper or steel. Mount a fitted bipod with ${key('C','LS')}.</p></div></div>
           <div class="row">${ico('flag')}<div><strong>Dial the scope</strong><p>Hold ${key('RMB','LT')}. Use ↑ ↓ for zero and ← → for windage. Adjust wind with ${key('[ ] and , .','LB + D-pad')} while off the sights.</p></div></div>`:map.intel?intelGoals(map):`
           <div class="row">${ico('target')}<div><strong>${map.teamRescue?'Free the scout together':'Free the prisoner'}</strong><p>${map.teamRescue?'Bring a teammate close. Press '+key('E','A')+' and stay for 2 seconds.':'Get close and press '+key('E','A')+' to free them.'}</p></div></div>
@@ -338,6 +339,12 @@ export function bindPreferences(app){
   }
 }
 function runSummary(sim){
+  if(sim.territory){
+    const {counts,reserves}=sim.territory
+    return `<div class="op-run"><strong>${territoryStatus(sim)}</strong>
+      <span class="sea">Friendly · ${counts[0]} inside · ${reserves[0]} reserves</span>
+      <span class="red">Enemy · ${counts[1]} inside · ${reserves[1]} reserves</span></div>`
+  }
   const op=sim.operation
   if(!op)return ''
   const stage=op.stages[op.stage]

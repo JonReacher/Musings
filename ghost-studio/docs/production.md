@@ -142,3 +142,7 @@ Only when asked, run `node ghost-studio/level.mjs integrate final.json --id new-
 ## Territorial Supremacy
 
 Use `node ghost-studio/level.mjs catalog battlefield territory` from the repository root. Add that example under `battlefield.territory` on a version 4 battle and adjust it to the map. See the [field guide](../../ridgeline/PROJECT_INFERNO_PART4.md#level-cli) for the force, route and timing fields. The three battlefield positions are tactical destinations. At least one must be inside the control circle. `validate` reports force and performance advisories. In the browser harness, `--interact` probes occupation of an interior position and `objective` captures the eligible positions. The staged `walk` command remains specific to version 5.
+
+For new battles, the editor, example catalog and recipe builder use [Cinder Lane: Inferno](../../ridgeline/missions/cinder-inferno.json) for starting strength, additional reserve, interval, wave size, active cap and vehicle replacements. The two sides can differ. Choose **Mirror** for equal forces or supply individual overrides. Check starts and routes on the destination map. The city's geometry, supporting vehicles and strike schedules stay local to the city.
+
+The recipe record saves the defaults used to create that battle. This keeps replays of `update` and `verify` consistent even if the showcase is balanced again. Historical recipes without this record still use the previous file defaults. A direct runtime import also honors its original version 4 defaults for any omitted settings.

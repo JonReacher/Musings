@@ -77,6 +77,11 @@ with sync_playwright() as pw:
     click('ed-mission-battle')
     valid()
     assert field('radius').input_value() == '28'
+    city = json.loads((ROOT / 'ridgeline/missions/cinder-inferno.json').read_text())
+    sides = draft()['battlefield']['territory']['sides']
+    for side, template in zip(sides, city['battlefield']['territory']['sides'], strict=True):
+        for key in ('start', 'reserve', 'interval', 'wave', 'cap', 'replacements'):
+            assert side[key] == template[key], key
     tab.mouse.move(*at(28, 0))
     tab.mouse.down()
     tab.mouse.move(*at(20, 0), steps=5)

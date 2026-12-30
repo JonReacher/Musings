@@ -1117,7 +1117,7 @@
       "sides": [
         {
           "start": 40,
-          "reserve": 290,
+          "reserve": 270,
           "interval": 18,
           "wave": 6,
           "cap": 44,
@@ -1155,7 +1155,7 @@
         },
         {
           "start": 40,
-          "reserve": 240,
+          "reserve": 255,
           "interval": 18,
           "wave": 6,
           "cap": 44,

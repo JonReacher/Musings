@@ -2,6 +2,7 @@ import {isDeepStrictEqual} from 'node:util'
 import {actors,singles} from '../../ridgeline/src/world.js'
 import {editableMap,editorJSON,editorFields,configureOperations,configureMission,configureTheater} from '../../ridgeline/src/editor-state.js'
 import {readMission} from '../src/files.js'
+import {draftForces} from '../src/territory-draft.js'
 import {terrainSettings} from '../src/terrain.js'
 import {ground} from './ground.mjs'
 import {orders,planRecipe,digest} from './recipe.mjs'
@@ -80,11 +81,16 @@ function changes(plan,previous,regenerate){
   return changed
 }
 
-export function produce(recipe,{source,regenerate=[]}={}){
-  const start=performance.now(),p=planRecipe(recipe)
+export function produce(recipe,{source,regenerate=[],forceDefaults}={}){
+  const start=performance.now()
   const map=source?(typeof source==='string'?open(source):editableMap(source)):null
   const history=map&&provenance(map)
-  const old=history&&planRecipe(history.recipe)
+  // A sparse recipe must rebuild the same way after the city is retuned.
+  // Pre-existing histories without a snapshot use the legacy file defaults.
+  const old=history&&planRecipe(history.recipe,history.forceDefaults??null)
+  if(old?.battlefield?.territory)forceDefaults=history.forceDefaults??null
+  if(recipe?.battlefield?.territory&&forceDefaults===undefined)forceDefaults=draftForces()
+  const p=planRecipe(recipe,forceDefaults)
   const changed=changes(p,old,regenerate)
   const data=map?raw(map):{version:4,items:[]}
   const previous=history?.hashes??{}
@@ -186,6 +192,8 @@ export function produce(recipe,{source,regenerate=[]}={}){
     else delete baseline[k]
   }
   final.studioRecipe={...history,version:1,recipe:structuredClone(recipe),hashes:baseline}
+  if(p.battlefield?.territory&&forceDefaults)final.studioRecipe.forceDefaults=structuredClone(forceDefaults)
+  else delete final.studioRecipe.forceDefaults
   const result=editableMap(final)
   return {map:result,changed:[...changed],terrainPass,notes,generationMs:Math.round((performance.now()-start)*100)/100}
 }
@@ -195,7 +203,7 @@ export function produce(recipe,{source,regenerate=[]}={}){
 export function verify(map){
   const history=provenance(map)
   if(history.imported)throw Error('An adopted recipe requires the original mission. Keep the editable file.')
-  const {map:rebuilt,generationMs}=produce(history.recipe)
+  const {map:rebuilt,generationMs}=produce(history.recipe,{forceDefaults:history.forceDefaults??null})
   const a=raw(map),b=raw(rebuilt)
   delete a.studioRecipe
   delete b.studioRecipe

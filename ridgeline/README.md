@@ -8,6 +8,12 @@
 
 Build a mission with [Ghost Studio's Effects Library and Battlefield tools](PROJECT_INFERNO_PART3.md). Try [Ember Square, White Quay and Last Bell](../ghost-studio/examples/inferno/README.md) from Studio's **Open** menu.
 
+## Hold Cinder Lane
+
+In [Cinder Lane: Inferno](https://jonragland.com/ridgeline/?mission=cinder-inferno), your squad fights alongside an independent army. Keep a two-to-one infantry advantage inside the ring for two uninterrupted minutes. Press **Tab** or **View** for the map. Walk north from Alpha to watch the battle from South Battery. Both armies have finite reserves.
+
+[Play the original rescue](https://jonragland.com/ridgeline/?mission=cinder-lane) or [author a Territorial Supremacy mission](PROJECT_INFERNO_PART4.md#author-another-territorial-supremacy-mission) in Studio.
+
 ## Deploy at night
 
 Choose **Night** under **Time of day** in the mission briefing. Older missions default to Day and share your choice. A classic mission from Ghost Studio starts at its saved time. You can override it in the briefing and keep your choice on restart. In a seeded operation, the plan and seed determine the time shown in the briefing. The host chooses the shared deployment in co-op. Each player controls their own optics.

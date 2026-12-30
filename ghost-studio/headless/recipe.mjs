@@ -6,6 +6,7 @@ import {effectById} from '../../ridgeline/src/studio-effects.js'
 import {MAX_CUES} from '../../ridgeline/src/studio-cues.js'
 import {effectPresets,stampPreset} from '../src/effect-presets.js'
 import {battlePreset} from '../src/battle-draft.js'
+import {draftForces} from '../src/territory-draft.js'
 import {place} from '../../ridgeline/src/editor-state.js'
 import {cleanLandform,minGrade,maxGrade} from '../../ridgeline/src/landform.js'
 import {cleanEnvironment,environmentDefaults} from '../../ridgeline/src/environment.js'
@@ -217,7 +218,7 @@ export function orders(map,plans,prior=[],existing=[]){
   })
 }
 
-export function planRecipe(input){
+export function planRecipe(input,forceDefaults){
   fields(input,schema.recipe,'recipe')
   const r={...defaults,...input},name=text(r.name,32,'name'),seed=range(r.seed,0,4294967295,'seed',true)
   if(typeof r.description!=='string'||r.description.length>1200)throw Error('description must be at most 1200 characters.')
@@ -289,7 +290,8 @@ export function planRecipe(input){
       if(zone.sides!==undefined)for(const [i,side] of list(zone.sides,'battlefield.territory.sides').entries())
         fields(side,schema.sides,'battlefield.territory.sides.'+i)
     }
-    battlefield=battlePreset(r.battlefield)
+    battlefield=battlePreset(zone&&forceDefaults!==null?
+      {...r.battlefield,territory:{...zone,sides:draftForces(zone.sides,forceDefaults)}}:r.battlefield)
   }
   checkBudget(r.budget)
   const deployment=operations.length?{index:1,seed,...r.deployment}:null
