@@ -47,10 +47,10 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
   const h=client(t),g=join(t,h)
   assert.match(h.lobbyView(),/value="inferno" selected>Ash Crossing/)
   const manifest=h.partner.packets.find(p=>p.t==='manifest')
-  assert.equal(manifest.inferno,1)
+  assert.equal(manifest.inferno,2)
   const chunks=h.partner.packets.filter(p=>p.t==='chunk')
   assert.equal(chunks.length,1)
-  assert.equal(JSON.parse(chunks[0].data),'ash-crossing-v1')
+  assert.equal(JSON.parse(chunks[0].data),'ash-crossing-v2')
   assert.notEqual(h.map,g.map)
   assert.deepEqual(g.map.battlefield,h.map.battlefield)
   h.map=structuredClone(h.map)
@@ -68,17 +68,21 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
   assert.match(g.lastError,/invalid mission/i)
 })
 
-test('a pre-Inferno guest can still play classic maps but cannot start an incompatible battlefield',t=>{
-  for(const active of [false,true]){
+test('older guests can play classic maps but cannot start an incompatible battlefield',t=>{
+  for(const active of [false,true])for(const inferno of [undefined,1]){
     const net=client(t),channel=new EventEmitter(),packets=[]
     if(!active)net.map=emptyMap()
     Object.assign(channel,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
     net.bind(channel)
-    net.receive(channel,{t:'ask',v:10,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1})
+    net.receive(channel,{t:'ask',v:10,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1,inferno})
     net.accept()
     if(active)assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
     else assert.equal(packets[0].t,'manifest')
   }
+  const h=client(t),g=join(t,h)
+  const first=h.partner.packets.find(p=>p.t==='manifest')
+  g.manifest({...first,id:first.id+1,inferno:1})
+  assert.match(g.lastError,/incompatible battlefield/i)
 })
 
 test('Bravo observes a live battle, recycled slots and all three points across reconnect and restart',t=>{
@@ -91,6 +95,8 @@ test('Bravo observes a live battle, recycled slots and all three points across r
     h.step(1/30,neutral())
   }
   assert(h.partner.packets.some(p=>p.event?.type==='shot'&&s.units[p.event.id]?.battle))
+  assert(h.partner.packets.some(p=>p.event?.type==='battle'&&p.event.event==='vehicle.fire'))
+  assert.deepEqual(snapshot(copy,0).motor,snapshot(s,0).motor)
   assert.equal(copy.stats.shots,0)
   assert.equal(copy.time,10)
   const u=units.find(u=>u.side===4)
@@ -132,6 +138,98 @@ test('reject malformed front, reserve and rifle records before applying either r
   assert(replica.accept(snapshot(sim,0)))
   const classic=new Mission(emptyMap(),{coop:true})
   assert(!new Replica(classic).accept({...snapshot(classic,0),front:[]}))
+  assert(!new Replica(classic).accept({...snapshot(classic,0),motor:[]}))
+})
+
+test('host vehicle positions, aim, wrecks and replacements survive a Bravo reconnect',t=>{
+  const h=client(t),g=join(t,h,true),s=h.app.sim,copy=g.app.sim
+  const fleet=s.battlefield.vehicles,remote=copy.battlefield.vehicles
+  const air=fleet.findIndex(v=>v.kind==='heli')
+  assert(air>=0)
+  const craft=remote[air]
+  const identity=v=>[v.kind,v.k,v.f]
+  assert.deepEqual(fleet.map(identity),remote.map(identity))
+  Object.assign(fleet[air],{x:-10.574,z:32.298,y:14.231,yaw:-.8643,turret:1.4972,hp:1,active:true,crashed:false})
+  h.sendState()
+  assert.equal(remote[air],craft)
+  assert.deepEqual([craft.x,craft.z,craft.y,craft.yaw,craft.turret,craft.hp,craft.integrity],
+    [-10.57,32.3,14.23,-.864,1.497,1,1])
+  g.destroy()
+  Object.assign(fleet[air],{hp:0,crashed:true,y:1})
+  const fresh=join(t,h,true),wreck=fresh.app.sim.battlefield.vehicles[air]
+  assert(wreck.crashed&&wreck.active&&!wreck.integrity&&wreck.y===1)
+  Object.assign(fleet[air],{crashed:false,active:false})
+  h.sendState()
+  assert(!wreck.active&&!wreck.crashed)
+  Object.assign(fleet[air],{active:true,y:26,hp:2})
+  h.sendState()
+  assert(wreck.active&&wreck.y===26&&wreck.hp===2&&wreck.integrity===2)
+  assert.deepEqual(identity(wreck),identity(craft))
+})
+
+test('bad vehicle slots, positions, flags, angles and health invalidate the entire update',()=>{
+  const s=new Mission(infernoMap(),{coop:true}),replica=new Replica(s),fleet=s.battlefield.vehicles
+  const i=fleet.findIndex(v=>v.kind==='tank')
+  assert(i>=0)
+  const before=snapshot(s,0)
+  for(const corrupt of [
+    p=>delete p.motor,p=>p.motor.pop(),p=>p.motor.push(p.motor[i]),p=>p.motor[i]=null,
+    p=>p.motor[i].push(1),p=>p.motor[i][0]=s.world.bound*100+1,p=>p.motor[i][1]=null,
+    p=>p.motor[i][2]=50000,p=>p.motor[i][3]=9999,p=>p.motor[i][4]=Infinity,
+    p=>p.motor[i][5]=-1,p=>p.motor[i][5]=3,p=>p.motor[i][5]=1.1,p=>p.motor[i][6]=4,p=>p.motor[i][6]=3
+  ]){
+    const p=snapshot(s,0)
+    p.time=123;p.front[0][1]=82;p.units[0][3]=1
+    corrupt(p)
+    assert(!replica.accept(p))
+  }
+  assert.deepEqual(snapshot(s,0),before)
+})
+
+test('only bounded live vehicle cues travel to Bravo, independently of authoritative damage',t=>{
+  const h=client(t),g=join(t,h,true),s=h.app.sim,copy=g.app.sim
+  const base={type:'battle',vehicle:0,f:s.battlefield.vehicles[0].f,time:0,x:1,y:2,z:3}
+  const fire={...base,event:'vehicle.fire',end:{x:4,y:2,z:-6}}
+  const hit={...base,event:'vehicle.hit'},loss={...base,event:'vehicle.loss',silent:true}
+  s.events.length=copy.events.length=0
+  const before=snapshot(copy,0).motor
+  s.events.push({...fire,privateData:'discard'},{...hit},{...loss},{...base,event:'unknown'})
+  h.flushEvents();h.flushEvents()
+  assert.deepEqual(copy.events,[fire,hit,loss])
+  assert.deepEqual(snapshot(copy,0).motor,before)
+  for(const invalid of [
+    {vehicle:-1},{vehicle:1.5},{vehicle:999},{f:1-base.f},{x:s.world.bound+5},{y:1e9},{time:NaN},
+    {time:-1},{end:null},{end:{x:1,y:1,z:1e8}},{event:'vehicle.run'},{silent:true}
+  ])g.receiveEvent({...fire,...invalid})
+  assert.equal(copy.events.length,3)
+  h.partner.dataChannel={bufferedAmount:34000}
+  s.emit('battle',fire);h.flushEvents()
+  assert.equal(copy.events.length,3)
+  h.partner.dataChannel.bufferedAmount=0
+  for(let j=0;j<32;j++)s.emit('battle',fire)
+  h.flushEvents()
+  assert.equal(copy.events.length,27)
+  for(let j=0;j<200;j++)g.receiveEvent(hit)
+  assert.equal(copy.events.length,128)
+})
+
+test('battlefields preserve valid impact and blast normals and reject malformed ones',t=>{
+  const h=client(t),g=join(t,h)
+  h.setSquad(Array(5).fill('engineer'))
+  g.setReady();h.start()
+  const s=h.app.sim,copy=g.app.sim
+  const id=s.friendlies.find(u=>u.kit==='engineer').id
+  const at={x:-2,y:1,z:4},normal=[0,0,-1]
+  s.events.length=copy.events.length=0
+  for(const event of [
+    {type:'impact',id,start:{x:0,y:1,z:0},end:at,material:'metal'},
+    {type:'blast',id,kind:'armor',...at}
+  ]){
+    for(const bad of [[0,2,0],[1,0],{},[0,null,1]])s.events.push({...event,normal:bad})
+    s.events.push({...event,normal})
+  }
+  h.flushEvents()
+  assert.deepEqual(copy.events.map(e=>[e.type,e.normal]),[['impact',normal],['blast',normal]])
 })
 
 test('full battlefield, 30 mines, guard reports and 72 route pins still fit the relay',t=>{

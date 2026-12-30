@@ -1,4 +1,5 @@
 import {cleanBattlefield} from './inferno/config.js'
+import {mobileBlocked,mobileMask,traceMobiles} from './inferno/hulls.js'
 import {makeSurfaces,surfaceTrace} from './collision.js'
 import {VEHICLES} from './kits.js'
 import {planInteriors} from './rooms.js'
@@ -399,8 +400,9 @@ export class World {
     this.seq=1
     this.nav=new Navigation(this)
   }
-  blocked(x,z,pad=.36) {
+  blocked(x,z,pad=.36,ignore=null) {
     if(Math.max(Math.abs(x),Math.abs(z))>this.bound-pad)return true
+    if(this.mobiles&&mobileBlocked(this.mobiles,x,z,pad,ignore))return true
     const q=this.cells[this.grid.index(x,z)]
     if(!q)return false
     for(let i=0;i<q.length;i++){const s=q[i];if(x>s.left-pad&&x<s.right+pad&&z>s.top-pad&&z<s.bottom+pad)return true}
@@ -442,10 +444,14 @@ export class World {
     this.surfaces={cells,cell:grid.cell,width:grid.width,size:CELL,seq:0}
   }
   // Shots need the nearest hit. Visibility and path tests may return on any hit.
-  trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false,surface=null) {
+  trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false,surface=null,source=null,target=null) {
     if(ya!==null){
       this.prepareSurfaces()
-      return surfaceTrace(this,a,b,ya,yb,anyHit,surface)
+      const t=surfaceTrace(this,a,b,ya,yb,anyHit,surface)
+      if(!this.mobiles)return t
+      if(surface)surface.mobile=null
+      if(anyHit&&t<=1)return t
+      return traceMobiles(this.mobiles,a,b,ya,yb,pad,t,surface,source,target)
     }
     const dx=b.x-a.x||1e-8,dz=b.z-a.z||1e-8
     const n=1+Math.floor(Math.max(Math.abs(dx),Math.abs(dz))/(CELL*.63))
@@ -469,7 +475,7 @@ export class World {
         }
       }
     }
-    return nearest
+    return this.mobiles?traceMobiles(this.mobiles,a,b,null,null,pad,nearest,surface,source,target):nearest
   }
   clear(a,b,pad=.385){return this.trace(a,b,null,null,pad,false,true)>1}
   vaultPath(a,yaw){
@@ -685,6 +691,7 @@ class Navigation {
     // Reuse parallel arrays for the frontier to avoid allocating a pair on
     // every relaxation. Keep full-precision scores and the existing tie order.
     const {width,dirs,mask}=this
+    const moving=this.world.mobiles&&mobileMask(this,this.world.mobiles)
     this.search??={pages:[],nodes:[],scores:[]}
     const {pages,nodes,scores}=this.search
     if(this.run===0x7fffffff){
@@ -739,7 +746,8 @@ class Navigation {
       const page=pages[v>>>pageBits],i=v&pageMask
       if(page.mark[i]===-run)continue
       page.mark[i]=-run
-      const links=page.links[i]||(page.links[i]=directions(mask,width,v))
+      let links=page.links[i]||(page.links[i]=directions(mask,width,v))
+      if(moving)links&=directions(moving,width,v)
       for(let k=0;k<8;k++){
         if(!(links&(1<<k)))continue
         const u=v+dirs[k],next=searchPage(pages,u),slot=u&pageMask
@@ -836,7 +844,13 @@ function checkedWorld(map){
     }
   }
   if(m.battlefield){
-    const {points,bases}=m.battlefield
+    const {points,bases,vehicles=[]}=m.battlefield
+    for(const v of vehicles){
+      if(v.kind==='heli')continue
+      const mg=v.kind==='mg',margin=mg?1:2.1
+      if(w.blocked(v.from.x,v.from.z,margin)||!mg&&!w.clear(v.from,v.to,margin))
+        throw Error('A ground support route is blocked. Move both ends to a clear lane.')
+    }
     for(const p of [...points,...bases])if(w.blocked(p.x,p.z,.45)||!w.nav.reachable(at(m,'alpha'),p))
       throw Error('Each battlefield position and base needs a clear route from Alpha.')
   }

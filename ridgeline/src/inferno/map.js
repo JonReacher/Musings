@@ -53,5 +53,14 @@ export function infernoMap(){
     points:['West Gate','Market','East Gate'].map((name,i)=>({name,x:(i-1)*24,z:0,radius:9})),
     bases:[pos(0,32),pos(0,-32)],squads:3,waveSeconds:18
   }
+  map.battlefield.vehicles=[0,1].flatMap(f=>{
+    const d=f?-1:1
+    return [
+      {kind:'tank',f,from:pos(-12,37*d),to:pos(-12,7*d),delay:0,respawn:32},
+      {kind:'apc',f,from:pos(12,38*d),to:pos(12,6*d),delay:8,respawn:24},
+      {kind:'mg',f,from:pos(8*d,18*d),to:pos(8*d,0),delay:0,respawn:55},
+      {kind:'heli',f,from:pos(-56*d,14*d),to:pos(56*d,-9*d),delay:15+17*f,respawn:44}
+    ]
+  })
   return map
 }

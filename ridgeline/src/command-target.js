@@ -1,3 +1,4 @@
+import {mobileLabel} from './inferno/hulls.js'
 import {dist,dist2,pos} from './world.js'
 import {eye,groupOf,lookPoint,up} from './sim.js'
 import {nearCase} from './intel.js'
@@ -17,6 +18,7 @@ export function specialistHint(sim,side,group,id,point){
   const vehicle=point&&vehicleAt(sim,point)
   if(vehicle){
     if(!has('engineer')&&!has('heavy'))return 'No AT rocket in this selection. Suppress for 7 s.'
+    if(vehicle.kind)return 'AT rocket at this '+mobileLabel[vehicle.kind]+' if clear.'
     if(vehicle.k==='armor'){
       if(vehicle.integrity===1&&has('engineer'))return 'One light rocket can disable the damaged carrier.'
       return has('heavy')?'Heavy AT can disable this carrier if the area is clear.':
