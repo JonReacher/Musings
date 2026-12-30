@@ -10,6 +10,7 @@ import {cleanLandform,cleanPaint,generatedTerrain,hasLandform,paintOffsets} from
 import {cleanTheater,coverPlant,isTheaterProp,passable,theaterTypes} from './theater.js'
 import {earthworks,reshapesGround} from './earthworks.js'
 import {cleanEnvironment} from './environment.js'
+import {smokeBlocks} from './environment-smoke.js'
 import {cleanOperations} from './operation-format.js'
 import {checkOperations,resolveOperation} from './operation-layout.js'
 
@@ -506,7 +507,9 @@ export class World {
     return null
   }
   visible(a,b,ah=1.55,bh=1.31) {
-    return this.trace(a,b,this.height(a.x,a.z)+ah,this.height(b.x,b.z)+bh,0,true,true)>1
+    const ya=this.height(a.x,a.z)+ah,yb=this.height(b.x,b.z)+bh
+    return this.trace(a,b,ya,yb,0,true,true)>1&&
+      (!this.smoke?.length||!smokeBlocks(this.smoke,this.smokeWind,a,b,ya,yb))
   }
   move(a,dx,dz,r=.35){
     const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.25)||1

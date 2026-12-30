@@ -1,6 +1,7 @@
 // One in-memory checkpoint, created only at a solo stage boundary. Never
 // serialize the simulation, a user's map, or the terrain/navigation cache.
 // Keep shared identities between the squads, in-flight rounds and units.
+import {attachSites} from './environment-sites.js'
 import {rng} from './world.js'
 import {copySpentMarker} from './equipment.js'
 
@@ -38,6 +39,7 @@ export function retryStage(sim){
   if(!sim?.checkpoint||sim.coop||sim.status==='won')return false
   const {state,seed,integrity}=sim.checkpoint
   Object.assign(sim,copyRun(state))
+  attachSites(sim)
   sim.vehicles.forEach((v,i)=>{v.integrity=integrity[i]})
   sim.random=rng(seed,true)
   sim.events.length=0

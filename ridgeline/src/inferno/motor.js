@@ -1,3 +1,4 @@
+import {smokeBlocks} from '../environment-smoke.js'
 import {bearing,clamp,diff,dist,dist2,lerp,pos} from '../world.js'
 import {up} from '../combat.js'
 import {faction,reinforce,signal} from './front.js'
@@ -105,7 +106,9 @@ function acquire(s,v){
     if(vehicle&&o.kind==='heli'&&v.kind==='tank')return
     const priority=d*(vehicle?.045:1)*(o===v.target?.65:1)
     if(priority>=best)return
-    if(s.world.trace(v,o,level(v),vehicle?level(o):up(o)-.24,0,false,false,null,v,vehicle?o:null)<=1)return
+    const aim=vehicle?level(o):up(o)-.24
+    if(s.world.smoke?.length&&smokeBlocks(s.world.smoke,s.world.smokeWind,v,o,level(v),aim))return
+    if(s.world.trace(v,o,level(v),aim,0,false,false,null,v,vehicle?o:null)<=1)return
     target=o;best=priority
   }
   if(v.kind==='tank'||v.kind==='heli')for(const o of b.vehicles)consider(o,true)

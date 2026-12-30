@@ -1834,8 +1834,23 @@ function nightSky4(c:v128,rx:v128,ry:v128,rz:v128):v128{
   const blue=f32x4.add(f32x4.add(float4(13.),f32x4.mul(mist,float4(.241))),light)
   return exposed4(red,green,blue)
 }
+// The second matrix slot is idle during moonlight. Four radial outage
+// records use that 64-byte span for both the main thread and the worker.
+function voltage(x:f32,z:f32,n:i32):f32{
+  let v:f32=1.
+  for(let i=16;i<16+n*4;i+=4){
+    const u=x-matrix(i),w=z-matrix(i+1),r=(u*u+w*w)*matrix(i+2)
+    if(r<1.)v=min<f32>(v,1.-matrix(i+3)*min<f32>(1.,2.-2.*r))
+  }
+  return v
+}
+@inline function dimLight(light:u32,x:f32,z:f32,n:i32):u32{
+  const v=voltage(matrix(12)+x,matrix(14)+z,n)
+  if(v==1.)return light
+  return exposed(f32(light&255)*v,f32((light>>8)&255)*v,f32((light>>16)&255)*v)
+}
 export function moonlight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,torch:bool,
-    floorOrigin:f32,floorUnit:f32):void{
+    floorOrigin:f32,floorUnit:f32,circuits:i32):void{
   const ax:f32=(.5-f32(width)*.5)/f,sx=matrix(0)/f,sy=matrix(1)/f,sz=matrix(2)/f
   const scale:f32=1./cell,ox=(matrix(12)-x0)*scale,oy=matrix(13)-floorOrigin,oz=(matrix(14)-z0)*scale
   for(let row=firstRow;row<endRow;row++){
@@ -1872,6 +1887,7 @@ export function moonlight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,torc
             const center:f32=f32(col)+1.5
             const x=rx+sx*center,y=ry+sy*center,z=rz+sz*center
             let light=lampField(base,w,h,ox+x*d*scale,oz+z*d*scale,oy+y*d,floorUnit)
+            if(circuits&&light)light=dimLight(light,x*d,z*d,circuits)
             if(torch&&!hand)light=flashlight(light,ax+center/f,ay,d)
             store<v128>(RGB+i,nightColor4(c,light))
             col+=3;i+=12
@@ -1881,11 +1897,16 @@ export function moonlight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,torc
       }
       const c=load<u32>(RGB+i),q=load<f32>(DEPTH+i)
       const r=f32(c&255),g=f32((c>>8)&255),b=f32((c>>16)&255)
-      if((c>>24)==253){
-        store<u32>(RGB+i,exposed(r*1.5,g*1.5,b*1.5))
+      if((c>>24)==253||(c>>24)==254){
+        let factor:f32=(c>>24)==253?1.5:1.
+        if(circuits&&q>0.){
+          const x=matrix(12)+(rx+sx*f32(col))/q,z=matrix(14)+(rz+sz*f32(col))/q
+          factor*=max<f32>(.042,voltage(x,z,circuits))
+        }
+        store<u32>(RGB+i,exposed(r*factor,g*factor,b*factor))
         continue
       }
-      if((c>>24)==254||(q>0&&r>=254.&&r-b>88.&&g<162.)||c==0xff98dcfe){
+      if((q>0&&r>=254.&&r-b>88.&&g<162.)||c==0xff98dcfe){
         store<u32>(RGB+i,c|0xff000000)
         continue
       }
@@ -1897,6 +1918,7 @@ export function moonlight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,torc
       }
       const d:f32=q>=64.?.48:1./q
       let light=lampField(base,w,h,ox+x*d*scale,oz+z*d*scale,oy+y*d,floorUnit)
+      if(circuits&&light)light=dimLight(light,x*d,z*d,circuits)
       if(torch&&q<64)light=flashlight(light,ax+f32(col)/f,ay,d)
       const a:f32=.44*l+9.
       const red:f32=.084*l+.038*r+(a+.56*r)*f32(light&255)*.0078125

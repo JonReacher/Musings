@@ -18,7 +18,7 @@ import {ASSET_QUALITY,defaultAssets} from './asset-quality.js'
 import {setupButton,kitDebrief} from './setup.js'
 import {recoveryPanel} from './diagnostics.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
-export const defaults={...defaultGraphics,assetQuality:defaultAssets,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,
+export const defaults={...defaultGraphics,assetQuality:defaultAssets,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,blastHearing:true,
   voice:true,radioVolume:85,radioBrief:false,radioCaptions:false,shake:1,combatEffects:1,
   sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
@@ -289,11 +289,11 @@ export function settings(app,controls=false){
         <p class="muted small">Wind affects bullets outdoors. The host sets co-op weather. Scope arrows show wind relative to your aim.</p>
         <div class="eyebrow gap">Sound</div>
         ${range('volume','Master volume',0,100,1)+range('weaponVolume','Weapon volume',0,100,1)}
-        ${toggle('mute','Mute audio')}
+        ${toggle('blastHearing','Blast ringing and muffling')+toggle('mute','Mute audio')}
         <div class="eyebrow gap">Squad radio</div>
         ${toggle('voice','Squad radio')+range('radioVolume','Radio volume',0,100,1)}
         ${toggle('radioBrief','Urgent calls only')+toggle('radioCaptions','Radio captions')}
-        <p class="muted small">Urgent calls keep danger warnings, casualties and revives. Directions follow your view. Captions work with audio muted.</p>
+        <p class="muted small">Urgent calls keep danger warnings, casualties and revives and silence nearby combat shouts. Directions follow your view. Captions work with audio muted.</p>
       </section>
       <section class="pane stack"><div class="eyebrow">Input</div>
         ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+range('deadzone','Stick dead zone',5,40,1)+toggle('invert','Invert look Y')}

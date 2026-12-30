@@ -47,7 +47,7 @@ You can switch between controller and keyboard during a mission. If the active p
 
 ## Combat feedback
 
-Adjust **Visual intensity** and **Camera shake** separately in **Settings → Display → Combat feedback**. Try [Motor Pool](index.html?practice=kit) as an Engineer, press **X**, then fire at the truck. See [Project Inferno](PROJECT_INFERNO.md) for effects, limitations, performance checks and Studio integration.
+Adjust **Visual intensity** and **Camera shake** separately in **Settings → Display → Combat feedback**. Try [Motor Pool](index.html?practice=kit) as an Engineer, press **X**, then fire at the truck. Use **Sound → Blast ringing and muffling** to switch off temporary hearing changes. **Squad radio → Urgent calls only** silences battlefield chatter. At night, a heavy blast can trip nearby lights and send up a flare. Wind moves smoke across sightlines, and rounds still pass through it. See [Project Inferno](PROJECT_INFERNO.md) for effects, limitations, performance checks and Studio integration.
 
 ## Sound and controller vibration
 

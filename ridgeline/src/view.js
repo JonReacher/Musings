@@ -247,7 +247,7 @@ export class View {
   }
   event(e){
     if(!this.sim)return
-    this.feedback.event(e,this.sim.players[this.side],this.side,this.sim.world,this.clock)
+    this.feedback.event(e.type==='cookoff'?{...e,type:'blast',kind:'grenade'}:e,this.sim.players[this.side],this.side,this.sim.world,this.clock)
     const local=e.id===this.sim.players[this.side].id
     if(e.type==='shot'&&local){
       const p=this.sim.players[this.side],gun=weaponFor(p)

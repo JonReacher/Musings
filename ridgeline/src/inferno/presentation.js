@@ -21,8 +21,7 @@ export function presentBattle(view,weapons,e){
       const start={x:e.x+Math.sin(yaw)*reach,z:e.z-Math.cos(yaw)*reach,y:e.y}
       view.inferno.trigger('combat.muzzle',{start,yaw},cannon?1.95:1.1)
       view.inferno.trigger('combat.round',{start,end:e.end},cannon?1.8:1)
-      if(cannon)weapons?.event({type:'blast',kind:'heavyrocket',...start})
-      else{
+      if(!cannon){
         // A fixed LMG voice uses the existing distance and occlusion mixer.
         weapons?.shot(sim.players[side],v,{start,yaw})
       }

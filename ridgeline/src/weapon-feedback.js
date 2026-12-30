@@ -226,6 +226,7 @@ export class WeaponFeedback {
     const {sim,side}=this.app,p=sim.players[side],u=sim.units[e.id]
     if(e.type==='shot'&&u)this.shot(p,u,e)
     if(e.type==='tool'&&u)this.tool(p,u,e.kind)
+    if(e.type==='cookoff')this.blast(p,{...e,kind:'grenade'})
     if(e.type==='blast'&&Object.hasOwn(blasts,e.kind))this.blast(p,e)
     if(e.type==='armed'&&dist(p,e)<7){
       const loc=spatial(sim.world,p,e)
