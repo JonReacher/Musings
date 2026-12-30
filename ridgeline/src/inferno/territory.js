@@ -1,4 +1,5 @@
 import {territorialRules} from './config.js'
+import {newReport,recordControl} from './report.js'
 // The host samples after movement, revives and all weapon impacts at 30 Hz.
 // Only the host transitions the result. A replica replaces these public fields.
 export function startTerritory(sim){
@@ -11,7 +12,7 @@ export function startTerritory(sim){
   }
   const {sides}=sim.map.battlefield.territory
   const seats=sim.friendlies.length
-  sim.territory={counts:[0,0],leader:-1,held:0,reason:'',active:[0,0],
+  sim.territory={counts:[0,0],leader:-1,held:0,reason:'',active:[0,0],report:newReport(),
     reserves:sides.map(s=>s.reserve),replacements:sides.map(s=>s.replacements),
     starting:[seats,0],deployed:[seats,0]}
 }
@@ -21,6 +22,7 @@ export function countForces({units,territory:t,map}){
   const {counts,active}=t
   counts.fill(0)
   active.fill(0)
+  let squads=0
   // The slot table is canonical. The same soldier may also be a player,
   // squad member, battle target, passenger or guard, or switch roles.
   for(let i=0;i<units.length;i++){
@@ -29,8 +31,13 @@ export function countForces({units,territory:t,map}){
     const f=+(u.side===2)
     active[f]++
     if(u.transport!=null||u.incapacitated)continue
-    if((u.x-zone.x)**2+(u.z-zone.z)**2<=r2)counts[f]++
+    if((u.x-zone.x)**2+(u.z-zone.z)**2<=r2){
+      counts[f]++
+      if(u.side<2)squads|=1<<u.side
+    }
   }
+  if(!t.report.samples.length)t.report.samples.push([0,...counts])
+  return squads
 }
 
 export function superior([a,b],{ratio,minimum}){
@@ -43,12 +50,13 @@ const forces=['Friendly','Enemy']
 export function advanceTerritory(sim,dt){
   const {territory:t,map}=sim,zone=map.battlefield.territory
   if(sim.status!=='live'||dt<=0)return
-  countForces(sim)
+  const squads=countForces(sim)
   const leader=superior(t.counts,zone)
   if(leader!==t.leader){
     if(t.leader!==-1)sim.message(forces[t.leader]+' superiority lost')
     t.leader=leader
     t.held=0
+    if(leader!==-1)t.report.countdowns[leader]++
     sim.message(leader===-1?'City contested':forces[leader]+' forces have achieved superiority')
   }
   if(leader!==-1)t.held+=dt
@@ -58,6 +66,7 @@ export function advanceTerritory(sim,dt){
     t.reason=outcome.reason
     if(t.reason==='hold')t.held=zone.hold
   }
+  recordControl(sim,dt,squads)
 }
 
 // Both peers use the same precedence on the final tick. Only Alpha steps
