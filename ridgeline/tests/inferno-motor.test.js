@@ -49,3 +49,14 @@ test('support routes are optional, bounded and checked against scenery',()=>{
   assert.equal(s.battlefield.vehicles.length,0)
   assert.equal(s.world.mobiles,undefined)
 })
+test('a falling helicopter cannot pin a soldier inside its new wreck',()=>{
+  const map=infernoMap()
+  map.battlefield.vehicles=[{kind:'heli',f:1,from:{x:-5,z:50},to:{x:28,z:0},delay:0,respawn:44}]
+  const sim=new Mission(map,{battleSeed:5})
+  const b=sim.battlefield,v=b.vehicles[0],p=sim.players[0]
+  b.hitVehicle(v,2,p)
+  for(let i=0;i<90;i++)sim.step(1/30)
+  assert(v.crashed)
+  assert(!sim.world.blocked(p.x,p.z,.35))
+  assert.equal(sim.environmentFx.sites.filter(site=>site.kind==='wreck').length,1)
+})

@@ -1,3 +1,4 @@
+import {hullContains} from './hulls.js'
 import {smokeBlocks} from '../environment-smoke.js'
 import {bearing,clamp,diff,dist,dist2,lerp,pos} from '../world.js'
 import {up} from '../combat.js'
@@ -78,7 +79,7 @@ function drive(s,v,dt){
   if(!air){
     const q=pos(x,z)
     if(b.vehicles.some(o=>o!==v&&o.active&&o.kind!=='heli'&&dist2(o,q)<49)||
-      s.combatants.some(u=>u.hp&&dist2(u,q)<14&&dist2(u,q)<dist2(v,u))){
+      s.combatants.some(u=>u.hp&&dist2(u,q)<18&&dist2(u,q)<dist2(v,u))){
       v.speed=0;return
     }
   }
@@ -168,7 +169,14 @@ export function advanceMotor(s,dt){
         const floor=s.world.height(v.x,v.z)+.65
         v.y=Math.max(floor,v.y-v.fall*dt)
         v.yaw+=dt*2
-        if(v.y===floor){v.crashed=true;report(s,v,'hit',position(v))}
+        if(v.y===floor){
+          v.crashed=true
+          for(const u of s.units)if(!u.dead&&hullContains(v,u.x,u.z,.41)){
+            const safe=s.world.safe(u)
+            if(safe)Object.assign(u,safe,{routeTime:0,path:[],vault:null,lift:0})
+          }
+          report(s,v,'hit',position(v))
+        }
       }else if(s.time>=v.ready)arrive(s,v)
       continue
     }
