@@ -5,6 +5,7 @@
  *   npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0 ws@8 https-proxy-agent@9
  *   node tests/network-live.mjs --direct
  *   node tests/network-live.mjs --direct --story
+ *   node tests/network-live.mjs --direct --cinder
  *   node tests/network-live.mjs --direct --play   (also walk all five Iron Junction operations)
  *   node tests/network-live.mjs --broker
  *
@@ -213,19 +214,21 @@ async function infernoFire(){
   assert(Math.abs(p.climb-guest.climb)<.000002)
   console.log('Ash Crossing passed direct deployment, mounted fire, live suppression settings and automatic sight recovery.')
 }
-async function walkTogether(h,g,crouch=false){
+function stepTogether(h,g,crouch=false){
   const a=h.app.sim,dt=1/30
-  // Walk both leaders from their real starts. Feed each Bravo input over
-  // the actual channel before advancing a host tick, even at accelerated speed.
-  a.order(0,0,'hold')
-  g.command('order',[0,'hold'])
-  await until(()=>a.teams[1].every((o,i)=>a.squads[1][2*i].waiting||o.mode==='hold'))
-  async function tick(alpha=neutral(),bravo=neutral()){
+  // Feed each Bravo input over the channel before advancing the host tick.
+  return async (alpha=neutral(),bravo=neutral())=>{
     assert.equal(a.status,'live')
     g.step(dt,{...bravo,crouch})
     await until(()=>h.queue.length,2)
     h.step(dt,{...alpha,crouch})
   }
+}
+async function walkTogether(h,g,crouch=false){
+  const a=h.app.sim,tick=stepTogether(h,g,crouch)
+  a.order(0,0,'hold')
+  g.command('order',[0,'hold'])
+  await until(()=>a.teams[1].every((o,i)=>a.squads[1][2*i].waiting||o.mode==='hold'))
   async function walk(left,right){
     const aims=[left,right]
     for(let i=0;i<900;i++){
@@ -266,6 +269,93 @@ async function storyOperation(){
   assert.equal(a.operation.reason,'won')
   assert.deepEqual(a.notebook,b.notebook)
   console.log('Story passed direct WebRTC with Alpha evidence, Bravo intelligence, independent battle and joint extraction.')
+}
+
+// Two complete squads, live armies, real vehicle collisions and no unit relocation.
+async function cinderOperation(){
+  const {approach,steer,walker}=await import('./cinder-story-runs.mjs')
+  const file=JSON.parse(await readFile(new URL('../missions/cinder-story.json',import.meta.url)))
+  const [h,g]=await connectDirect(file)
+  const a=h.app.sim,b=g.app.sim,tick=stepTogether(h,g)
+  const goal=a.operation.stages[0].goals.find(o=>!o.optional)
+  assert.deepEqual(a.map.operation,b.map.operation)
+  assert.deepEqual(a.notebook,b.notebook)
+  assert.equal(a.jeeps.length,2)
+  async function sync(){
+    h.sendState()
+    await until(()=>b.time>=a.time-.006,2)
+    assert.deepEqual(a.notebook,b.notebook)
+  }
+  async function interact(action){
+    await sync()
+    assert.equal(a.nextInteraction(0)?.action,action)
+    assert.equal(b.nextInteraction(1)?.action,action)
+    a.interact(0)
+    g.command('interact',[])
+    const aboard=action==='drive'
+    await until(()=>a.players.every(p=>(p.transport!=null)===aboard),2)
+    h.sendState()
+    await until(()=>b.players.every(p=>(p.transport!=null)===aboard),2)
+  }
+  for(let i=0;i<90&&a.players.some(p=>!a.nextInteraction(p.side));i++)
+    await tick(...a.players.map(p=>a.nextInteraction(p.side)?neutral():{...neutral(),z:1,yaw:bearing(p,a.jeeps[p.side])}))
+  await interact('drive')
+  assert.ok(a.rosters.every((team,i)=>team.every(u=>u.transport===i)))
+  // Stagger departures and pull up short of the first jeep.
+  const leg=[0,0]
+  for(let i=0;i<1200&&leg.some(n=>n<approach.length);i++){
+    await tick(...a.jeeps.map((v,side)=>{
+      if(side&&i<60)return neutral()
+      const target=approach[leg[side]]
+      if(target&&dist(v,target)<(target===approach.at(-1)?20+side*20:5))leg[side]++
+      return leg[side]<approach.length?steer(v,approach[leg[side]]):neutral()
+    }))
+  }
+  assert.ok(leg.every(n=>n===approach.length)&&a.jeeps.every(v=>v.travel>300))
+  for(let i=0;i<55;i++)await tick()
+  await interact('exit')
+  // Both squads bypass the fighting. Alpha watches the road as Bravo searches.
+  a.order(0,0,'silent')
+  g.command('order',[0,'silent'])
+  await until(()=>a.teams[1].every(o=>o.roe==='hold'),2)
+  const [alpha,bravo]=[walker(a,0),walker(a,1)]
+  async function walk(point){
+    for(let i=0;i<2400&&a.status==='live'&&a.players.some(p=>dist(p,point)>1);i++)
+      await tick(alpha(point),bravo(point))
+    assert.ok(a.players.every(p=>dist(p,point)<=1),'Could not reach '+JSON.stringify(point))
+  }
+  await walk(pos(-120,80))
+  const watch=pos(-120,-10)
+  while(a.time<120&&a.nextInteraction(1)?.action!=='operation')await tick(alpha(watch),bravo(goal))
+  await sync()
+  assert.equal(b.nextInteraction(1)?.action,'operation')
+  g.command('interact',[])
+  await until(()=>goal.side===1,2)
+  for(let i=0;i<goal.seconds*30+1;i++)await tick()
+  await sync()
+  assert.ok(goal.done&&a.saved&&b.saved&&b.operation.stages[0].goals.some(o=>!o.optional&&o.done))
+  assert.equal(a.status,'live')
+  assert.equal(b.notebook.filter(e=>e.kind==='Required intelligence').length,1)
+  assert.ok(b.notebook.some(e=>e.radio==='recovered'))
+  await walk(pos(-120,-80))
+  await walk(pos(-165,-165))
+  await walk(pos(-155,-350))
+  // Alpha arrives alone. Bravo closes the last few metres only after checking the timer.
+  while(a.time<220&&dist(a.players[0],a.extract)>1)
+    await tick(alpha(a.extract),dist(a.players[1],a.extract)>12?bravo(a.extract):neutral())
+  assert.ok(dist(a.players[0],a.extract)<EXFIL&&dist(a.players[1],a.extract)>EXFIL)
+  assert.equal(a.progress,0)
+  await walk(a.extract)
+  while(a.status==='live'&&a.time<240)await tick()
+  assert.equal(a.status,'won')
+  await until(()=>b.status==='won')
+  assert.ok(a.players.every(p=>p.hp&&dist(p,a.extract)<EXFIL))
+  assert.deepEqual(a.notebook,b.notebook)
+  assert.equal(a.territory.outcome,b.territory.outcome)
+  assert.deepEqual(a.territory.report.presence,[0,0])
+  assert.equal(a.stats.neutralized,0)
+  console.log('Cinder Lane over direct WebRTC, seed',a.operation.seed,a.jeeps.map(v=>Math.round(v.travel)),
+    'metres driven. Bravo recovered and both extracted without entering the control zone in',a.time.toFixed(2),'game seconds.')
 }
 async function splitOperation(){
   const selection={index:1,seed:195},map=cooperativeMap()
@@ -800,6 +890,7 @@ async function broker(){
 let status=0
 try{
   if(mode==='--direct'&&process.argv.includes('--story'))await storyOperation()
+  else if(mode==='--direct'&&process.argv.includes('--cinder'))await cinderOperation()
   else if(mode==='--direct')await direct()
   else await broker()
 }catch(error){

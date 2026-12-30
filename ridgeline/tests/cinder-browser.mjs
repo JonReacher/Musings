@@ -1,12 +1,13 @@
 // Play either release HTML from disk or the byte-verified public response.
-// node tests/cinder-browser.mjs [--live] [--original]
+// node tests/cinder-browser.mjs [--live] [--original | --story]
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {readFile} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
 
 const original=process.argv.includes('--original')
-const id=original?'cinder-lane':'cinder-inferno'
+const story=process.argv.includes('--story')
+const id=original?'cinder-lane':story?'cinder-story':'cinder-inferno'
 const live=process.argv.includes('--live')
 const revision=process.env.REVISION||execFileSync('git',['rev-parse','--short','HEAD'],{encoding:'utf8'}).trim()
 const origin=live?'https://jonragland.com':'https://cinder.test'
@@ -29,27 +30,44 @@ try{
   page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.route(url,r=>r.fulfill({body,contentType:'text/html'}))
-  await page.addInitScript(()=>{
-    localStorage['ridgeline.options']=JSON.stringify({backend:'cpu',quality:'low',assetQuality:'basic'})
+  await page.addInitScript(story=>{
+    localStorage['ridgeline.options']=JSON.stringify({backend:'cpu',quality:'low',assetQuality:'basic',radioCaptions:story})
+    if(story){
+      window.played=[]
+      const start=AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(this.buffer)played.push(this.buffer.duration)
+        return start.apply(this,args)
+      }
+    }
     const text=CanvasRenderingContext2D.prototype.fillText
     window.labels=new Set()
     CanvasRenderingContext2D.prototype.fillText=function(value,...args){
       if(this.canvas.id==='hud')labels.add(String(value))
       return text.call(this,value,...args)
     }
-  })
+  },story)
   const screen=s=>page.waitForSelector('#app[data-screen="'+s+'"]')
   const click=id=>page.locator('[data-do="'+id+'"]').first().click()
   const press=k=>page.keyboard.press(k)
   await page.goto(url)
   await screen('brief')
   assert.equal(await page.evaluate(()=>typeof testGame),'undefined')
-  assert.equal(await page.innerText('.brief-panel h2').then(s=>s.toLowerCase()),original?'cinder lane':'cinder lane: inferno')
+  assert.equal(await page.innerText('.brief-panel h2').then(s=>s.toLowerCase()),original?'cinder lane':story?'cinder lane · night register':'cinder lane: inferno')
   // The mission selector also contains the names of every other scenario.
   const territory=/territorial supremacy/i.test(await page.innerText('#brief-time'))
-  assert.equal(territory,!original,'Selected briefing must match the mission link')
+  assert.equal(territory,!original&&!story,'Selected briefing must match the mission link')
   await click('deploy')
   await screen('game')
+  if(story){
+    await page.waitForFunction(()=>/designated intelligence/i.test(document.querySelector('#radio-caption').innerText))
+    await page.waitForFunction(()=>/twin radio masts/i.test(document.querySelector('#radio-caption').innerText))
+    assert.ok(await page.evaluate(()=>[5.12,10.19].every(t=>played.some(d=>Math.abs(t-d)<.1))))
+    await press('p');await click('notebook');await screen('notebook')
+    assert.match(await page.innerText('article'),/yellow terminal/i)
+    assert.doesNotMatch(await page.innerText('article'),/Bus 17|Varga/i)
+    await press('Escape');await press('Escape');await screen('game')
+  }
   await press('h')
   await page.waitForFunction(()=>labels.has('HOLD'))
   await page.keyboard.down('w')
@@ -63,5 +81,5 @@ try{
   await click('restart');await screen('game')
   await press('p');await click('leave');await screen('menu')
   assert.deepEqual(errors,[])
-  console.log(id,territory?'territorial':'classic','briefing, hold order, walk, map, pause, restart and return passed')
+  console.log(id,territory?'territorial':story?'story':'classic','briefing, hold order, walk, map, pause, restart and return passed')
 }finally{await browser.close()}

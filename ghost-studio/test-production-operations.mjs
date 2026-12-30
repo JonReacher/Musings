@@ -66,3 +66,12 @@ test('invalid selections and obstructed deployments report actionable failures',
   assert.ok(!r.ok&&r.error)
   assert.deepEqual(r.blocked,{x:-9,z:56})
 })
+
+test('controlled walks keep the north road clear of replacement forces without editing Inferno',()=>{
+  const path=new URL('../ridgeline/missions/cinder-story.json',import.meta.url)
+  const map=readMission(readFileSync(path,'utf8')),before=editorJSON(map)
+  const run=walk(map)
+  assert.equal(run.ok,true,JSON.stringify(run))
+  assert.deepEqual(run.reached.map(g=>g.kind),['search','extract'])
+  assert.equal(editorJSON(map),before)
+})

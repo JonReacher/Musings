@@ -50,6 +50,15 @@ export function walk(source,{index=source?.deployment?.index||1,seed=source?.dep
     report.players=sim.players.length
     report.hostileSlots=sim.guards.length
     for(const guard of sim.guards)Object.assign(guard,{hp:0,dead:true,waiting:false})
+    // A Story battlefield can replace retired guards and fire on the
+    // walking route. Stand down its support in this test simulation only.
+    if(sim.territory){
+      sim.territory.reserves[1]=0
+      sim.battlefield.openingRetry[1]=Infinity
+      sim.battlefield.batteries.length=0
+      sim.battlefield.vehicles.length=0
+      sim.world.setJeeps(sim.jeeps)
+    }
     let turn=0
     while(sim.status==='live'){
       stage=op.stage
