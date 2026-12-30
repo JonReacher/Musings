@@ -483,7 +483,9 @@ export class Mission {
     }
   }
   fireAI(u,v,pointTarget=null,syncAim=null){
-    const guard=u.side===2,w=weaponFor(u)
+    // Independent city sections share training, lane safety and angular
+    // error. The squad still fires its actual selected weapons.
+    const guard=u.side===2&&!(u.battle&&this.territory),w=weaponFor(u)
     if(!guard&&u.cool>0||u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
     if(!u.ammo){
       if(!guard&&!u.reserve&&(u.stowed||u.spare))this.drawOther(u)
@@ -499,7 +501,7 @@ export class Mission {
     // Residual sway prevents point-perfect tracking even at close range.
     const spread=syncAim?Math.min(.0015,w.ads*1.2):(guard?(w.aiSpread*(u.lookout?.5:1)+Math.atan2(.16,d))/this.dials[1]:w.aiSpread)*
       (u.moving>.35?1.55:1)*(u.stress>0?2.4:1)*braced(w,u)
-    const error=v?spread*(u.battle?(guard?1.35:2.9):1):Math.atan2(1.8,d)
+    const error=v?spread*(u.battle?(this.territory?2.65:guard?1.35:2.9):1):Math.atan2(1.8,d)
     const yaw=bearing(u,mark)+(this.random()*2-1)*error
     const pitch=aimPitch(w,d,targetHeight-up(u))+(this.random()*2-1)*error*.74
     u.cool=guard?Math.max(w.cool,(.45+this.random()*.48)*w.aiCool/(.49*this.dials[1])):Math.max(w.cool,w.aiCool*(1+this.random()*6/7))
@@ -540,7 +542,10 @@ export class Mission {
       // Draw the seeded replan interval here, in the original simulation order.
       const prepared=this.firstPatrols?.[u.id]
       u.path=prepared&&p===u.patrol&&u.x===u.home.x&&u.z===u.home.z?prepared:this.world.nav.path(u,p)
-      u.routeTime=.5+this.random()*.38;u.failed=!u.path.length
+      u.failed=!u.path.length
+      // City sections keep long street routes until orders change. A
+      // collision still invalidates the route immediately below.
+      u.routeTime=u.battle&&this.territory?(u.failed?1.5:3+this.random()*2):.5+this.random()*.38
       if(u.failed)return false
     }
     let next=u.path[0]
@@ -590,7 +595,7 @@ export class Mission {
       return false
     }
     const dir=bearing(u,target)
-    turn(u,dir,dt,u.side===2?undefined:PI*1.35)
+    turn(u,dir,dt,u.side===2||u.battle&&this.territory?undefined:PI*1.35)
     if(Math.abs(diff(dir,u.yaw))>.085){
       lowerRifle(u)
       return true
@@ -601,7 +606,7 @@ export class Mission {
       u.settle=u.battle?.33+this.random()*.27:u.side===2?(.55+this.random()*.35)/this.dials[1]:
         (prepared||v?.firedUntil>this.time) ? .14+this.random()*.09 : .24+this.random()*.13
     }
-    u.settle=Math.max(0,u.settle-dt*(u.stress>0?(u.side===2?.63:.84):1))
+    u.settle=Math.max(0,u.settle-dt*(u.stress>0?(u.side===2&&!this.territory?.63:.84):1))
     if(!u.settle&&!u.cool&&!supportFire(this,u,order,v))this.fireAI(u,v,mark)
     return true
   }

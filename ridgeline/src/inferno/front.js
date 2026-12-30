@@ -1,5 +1,5 @@
 import {muster,advanceEntries,marchGoal} from './entry.js'
-import {bearing,clamp,dist2,pos,rng} from '../world.js'
+import {bearing,clamp,dist2,edgeDist,pos,rng} from '../world.js'
 import {eye,MAX_HP} from '../combat.js'
 import {issueGuard} from '../arsenal.js'
 import {WEAPONS} from '../kits.js'
@@ -10,10 +10,10 @@ export const faction=u=>u.side===2?1:0
 export function signal(sim,event,data={}){
   sim.emit('battle',{event,time:sim.time,...data})
 }
-function equip(u,i){
-  if(u.side===2)u.primary=issueGuard(i%4)
+function equip(u,i,territory){
+  if(u.side===2&&!territory)u.primary=issueGuard(i%4)
   else{
-    u.name='Ranger'
+    if(u.side!==2)u.name='Ranger'
     u.kit=i%4===3?'support':'rifleman'
     u.primary=u.kit==='support'?WEAPONS.lmg:WEAPONS.carbine
   }
@@ -28,6 +28,9 @@ export function startBattle(sim,add,seed){
     stats:{shots:[0,0],losses:[0,0],waves:[0,0]},cells:new Map(),nextPlan:0,cursor:0}
   const sides=config.territory?.sides
   if(sides){
+    const zone=config.territory
+    b.sectors=b.points.map((p,i)=>i).filter(i=>dist2(b.points[i],zone)<zone.radius**2)
+    b.lanes=(config.vehicles??[]).filter(v=>v.kind==='tank'||v.kind==='apc')
     b.nextWave=sides.map(side=>side.interval)
     b.openingRetry=[2,2];b.arrival=[-Infinity,-Infinity]
   }
@@ -37,6 +40,7 @@ export function startBattle(sim,add,seed){
     const slots=sides?sides[f].cap:config.squads*SIZE
     for(let j=0;j*SIZE<slots;j++){
       const group={f,index:j,point:j%3,units:[],change:6+b.random()*4,contact:null}
+      if(sides)group.point=b.sectors[j%b.sectors.length]
       b.groups[f].push(group)
       for(let i=0;i<SIZE&&b.teams[f].length<slots;i++){
         const u=add(f?'guard':'auxiliary',f?2:4,-1,config.bases[f],f?Math.PI:0)
@@ -44,7 +48,7 @@ export function startBattle(sim,add,seed){
         u.dead=u.waiting=true;u.hp=0
         b.units.push(u);b.teams[f].push(u);group.units.push(u)
         b.targets[1-f].push(u);sim.combatants.push(u)
-        equip(u,i)
+        equip(u,i,sim.territory)
       }
       if(sides)continue
       const p=b.points[group.point],base=config.bases[f]
@@ -84,8 +88,8 @@ function activate(sim,u,q){
     moving:0,stress:0,hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,
     alert:0,known:0,tagged:0,firedUntil:0,phase:'advance',path:[],routeTime:0,coverAfter:0,
     shelter:null,crouch:false,reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
-    goal:position(world,b.points[point],u.rank,f,b.random)})
-  equip(u,u.rank)
+    goal:sim.territory?post(sim,u,b.points[point]):position(world,b.points[point],u.rank,f,b.random)})
+  equip(u,u.rank,sim.territory)
 }
 function position(world,p,i,f,random){
   const spread=p.radius*.65
@@ -110,10 +114,63 @@ export function reinforce(sim,f,start,preferred){
   return deploy(sim,best,start||b.config.bases[f],false,slots)
 }
 
+// A sector is a tactical destination inside the larger victory circle.
+// Prefer courtyards and building edges, leaving room on the armored lanes.
+function post(sim,u,p,defending=false){
+  const {world,battlefield:b}=sim,zone=b.config.territory
+  let best=p
+  for(let i=0;i<5;i++){
+    const angle=b.random()*Math.PI*2,r=(.23+b.random()*.88)*p.radius
+    const q=pos(p.x+Math.cos(angle)*r,p.z+Math.sin(angle)*r)
+    if(dist2(q,zone)>(zone.radius-.6)**2||world.blocked(q.x,q.z,.46)||
+      b.lanes.some(v=>edgeDist(v.from,v.to,q.x,q.z)<3)||
+      u.group.units.some(a=>a!==u&&a.hp&&a.goal&&dist2(a.goal,q)<2.25)||!world.nav.reachable(p,q))continue
+    best=q
+    if(!defending||world.blocked(q.x,q.z,1.8))break
+  }
+  return best
+}
+
+function cityOrders(sim,g,living){
+  const {time,battlefield:b,territory:t}=sim,{f}=g,zone=b.config.territory
+  const guard=t.leader===f,contest=t.leader===1-f
+  // All sections learn of a transfer together, but stagger their path
+  // requests. The last push changes destinations and movement, never stats.
+  if(g.leader!==t.leader){
+    g.leader=t.leader
+    g.change=time+b.random()
+  }
+  if(time<g.change)return
+  const regroup=living.length===1||living.every(u=>u.stress>0)
+  g.order=contest?'contest':guard?'defend':regroup?'regroup':'advance'
+  g.change=time+(guard?12:contest?4:7)+b.random()*4
+  let best=-Infinity,point=g.point
+  for(const i of b.sectors){
+    const p=b.points[i],friendly=p.count[f],enemy=p.count[1-f]
+    const assigned=b.groups[f].filter(o=>o!==g&&o.point===i&&o.units.some(u=>u.hp)).length
+    const need=regroup&&assigned?3:0
+    const contact=enemy?Math.min(4,2+enemy-friendly*.5):0
+    // The defending side preserves its anchor. A depleted section joins
+    // another element. Attackers alternate direct pressure and flanking.
+    const flank=contest&&g.index%2&&enemy===0
+    const score=need+(flank?4:contact)+(i===g.point?(guard?4:1.5):0)-assigned*2.5+b.random()*2
+    if(score>best){best=score;point=i}
+  }
+  g.point=point
+  for(const u of living){
+    if(guard&&dist2(u,zone)<(zone.radius-2)**2&&dist2(u,b.points[point])<b.points[point].radius**2&&
+      !u.stress&&!b.lanes.some(v=>edgeDist(v.from,v.to,u.x,u.z)<3))
+      u.goal=pos(u.x,u.z)
+    else u.goal=post(sim,u,b.points[point],guard||regroup)
+    if(!zone.sides[f].route[u.march])u.routeTime=0
+  }
+}
+
 function orders(sim,g){
   const {battlefield:b,time,world}=sim,{f}=g
   const here=b.points[g.point],living=g.units.filter(u=>u.hp)
   if(!living.length)return
+  if(sim.territory)return cityOrders(sim,g,living)
   const stressed=living.filter(u=>u.stress>0).length
   if(living.length===1&&here.count[1-f]>1||stressed>=3){
     for(const u of living)if(time>=u.retreat+8){
@@ -191,7 +248,7 @@ function choose(sim,u){
     for(const v of list){
       if(!v.hp||faction(v)===g.f)continue
       const d=dist2(u,v)
-      const range=b.director?.phase==='lull'?11:v.side<2?(v.hidden?14:v.crouch?22:32):48
+      const range=b.director?.phase==='lull'?11:sim.territory?(v.hidden?14:v.crouch?38:48):v.side<2?(v.hidden?14:v.crouch?22:32):48
       if(d>range*range)continue
       const score=d*(v.id===u.target?.6:v.id===g.contact?.8:1)
       if(score>=best||!world.visible(u,v,eye(u),eye(v)-.32))continue
@@ -218,15 +275,25 @@ function advance(sim,u,dt){
     else u.retreat=time+1
   }
   const retreat=time<u.retreat
-  if(time>=u.shelter?.until)u.shelter=null
+  if(sim.territory&&retreat!==u.returning){
+    u.routeTime=0
+    u.returning=retreat
+  }
+  if(time>=u.shelter?.until){
+    u.shelter=null
+    if(sim.territory)u.routeTime=0
+  }
   const goal=retreat?b.config.bases[g.f]:u.shelter?.spot||(sim.territory?marchGoal(sim,u):u.goal)
   const hold=dist2(u,goal)<1.6
-  const covering=target?.hp&&(hold||u.stress||Math.floor(time/3+g.index)%2===(u.rank>>1)||dist2(u,target)<11**2)
+  const urgent=g.order==='contest'&&sim.territory.held>=b.config.territory.hold/2
+  const pairCover=Math.floor(time/3+g.index)%2===(u.rank>>1)
+  const covering=target?.hp&&(hold||dist2(u,target)<11**2||(urgent?pairCover&&u.rank%2:u.stress||pairCover))
   u.crouch=!!(hold||u.stress&&!retreat)
   if(!retreat&&!u.shelter&&covering&&sim.engage(u,target,dt,true))return
   if(!target&&!retreat&&!u.shelter&&g.until>time&&u.rank===3&&sim.engage(u,null,dt,true,g.last))return
   u.aim=false;u.aimTarget=null
   if(!hold){
+    if(sim.territory&&u.failed&&u.routeTime>0)return
     if(!u.routeTime||!u.path.length){
       if(!b.navBudget)return
       b.navBudget--
@@ -261,10 +328,10 @@ export function redirect(sim,f,point){
     const score=ready*(g.point===point?1:2)
     if(score>best){best=score;group=g}
   }
-  if(!group)return false
+  if(!group||sim.territory&&!b.sectors.includes(point))return false
   group.point=point;group.change=time+14
   for(const u of group.units)if(u.hp){
-    u.goal=position(world,b.points[point],u.rank,f,b.random)
+    u.goal=sim.territory?post(sim,u,b.points[point]):position(world,b.points[point],u.rank,f,b.random)
     u.routeTime=0
   }
   return true

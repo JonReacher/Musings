@@ -57,3 +57,23 @@ The five Alpha and, in co-op, five Bravo soldiers come out of friendly starting 
 A zero limit means no deadline. Set `timeLimit` in whole seconds and choose `draw` or `majority`. Majority compares eligible infantry inside at expiry. Ties draw. A completed hold takes priority on the same tick. Mutual elimination with no reserves and no pending opening forces draws immediately. Elimination on one side alone does not win the mission.
 
 In Chromium the three-person South Hill reserve fell to one and then zero in two waves. A two-profile QA deployment agreed at 40 soldiers and 150 reserves per side, acknowledged Bravo input and fit 110 actor slots. A 96-second host/replica run accepted 1,440 snapshots (7,792 characters at peak). The focused tests cover full and partial waves, blocked gates, revive eligibility, vehicle budgets, timeouts, transfer and restart. Run `node --test tests/territory*.test.js tests/inferno-network.test.js` in ridgeline. Continue with the AI comparison before releasing the city configuration.
+
+## Milestone 4 · inferno/territorial-ai-balance
+
+[Finite forces PR 120](https://github.com/JonReacher/Musings/pull/120) merged at `db90228`. Territorial units choose reachable posts inside the ring around multiple tactical anchors, respecting firing lanes and leaving space for armor. Depleted sections regroup. The defending force holds useful cover while challengers redirect and make a final push. Late pressure changes orders and director pacing. Both field armies use the same rifles, roles, target selection, lane checks, burst dispersion, suppression and blast rules. The player keeps their chosen squad. Arrival rates and damage never depend on the scoreboard.
+
+### Controlled comparison
+
+Use `node tests/territory-trials.mjs --rounds 8 --jobs 2` and `node tests/territory-trials.mjs --modes ai --rounds 16 --seed 9 --jobs 2`. The test fixture pairs cover, armor, guns and batteries on a small district with 16 starting soldiers, 16 reserves each, 20 active slots and a 30-second hold. It returns player seats to the starting muster for AI-only trials. The other profiles retain the same kits and a stationary lead who does not shoot. The harness issues actual squad commands.
+
+| Profile | Friendly wins | Enemy wins | Draws | Mean seconds | Mean squad kills | Mean squad dead |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| AI only | 11 | 12 | 1 | 85.5 | — | — |
+| Hold fire at spawn | 0 | 8 | 0 | 71.9 | 0 | 1.25 |
+| Charge while holding fire | 0 | 8 | 0 | 66.0 | 0 | 4.25 |
+| Advance to the middle | 6 | 2 | 0 | 85.1 | 9 | 4.25 |
+| Assault on two flanks, crouch and send aid | 8 | 0 | 0 | 45.8 | 17 | 1 |
+
+Across 24 AI-only seeds the friendly and hostile armies averaged 24.50 / 25.79 deaths, 14.12 / 14.29 reserves used, 5.62 / 4.50 standing at finish and 17.65 / 18.48 total seconds of superiority. Both armies contested the circle for 46.3 s on average. They lost 2.04 / 1.96 vehicles and suffered 2.29 / 3.54 vehicle downs and 1.83 / 2.04 barrage downs. No rounds hit the five-minute observation cutoff. The eight paired command samples indicate that preserving an active squad can change the outcome. They cannot establish a precise win probability or the pacing of a larger map.
+
+Thirty-four focused tests passed including an unassisted firefight, symmetric combat rules, ammo and pressure transitions. Chromium completed South Hill with the new AI. Next integrate the Studio panel and profile the full city separately.
