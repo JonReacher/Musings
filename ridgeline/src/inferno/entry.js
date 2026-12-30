@@ -87,10 +87,18 @@ export function advanceEntries(sim,activate){
 export function marchGoal(sim,u){
   const {time,battlefield:b}=sim,route=b.config.territory.sides[u.group.f].route
   const stop=route[u.march]
-  if(!stop)return u.goal
   if(dist2(u,u.lastPosition)>2**2){
     u.lastPosition=pos(u.x,u.z)
     u.lastAdvance=time
+  }
+  if(!stop){
+    const zone=b.config.territory
+    if(time-u.lastAdvance>9&&dist2(u,zone)>zone.radius**2){
+      const lane=(b.sectors.indexOf(u.group.point)+1+u.rank)%b.sectors.length
+      u.goal=b.points[b.sectors[lane]]
+      u.routeTime=0;u.lastAdvance=time
+    }
+    return u.goal
   }
   if(dist2(u,stop)<2**2||time-u.lastAdvance>8){
     u.march++;u.routeTime=0;u.lastAdvance=time

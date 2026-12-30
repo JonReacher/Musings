@@ -9,7 +9,8 @@ export function startBarrage(s){
   b.batteries=(b.config.barrages||[]).map((config,region)=>({
     config,region,next:config.delay,remaining:0,random:rng(b.seed+34577*(region+1))}))
   b.pending=[];b.shellPool=[]
-  b.sanctuaries=['alpha','bravo','extract'].map(k=>at(s.map,k))
+  b.sanctuaries=s.territory?[at(s.map,'alpha'),at(s.map,'bravo'),
+    ...b.config.territory.sides.flatMap(side=>side.spawns)]:['alpha','bravo','extract'].map(k=>at(s.map,k))
   b.stats.impacts={mortar:0,artillery:0,smoke:0,flare:0,distant:0}
 }
 
@@ -65,7 +66,7 @@ function resolve(s,round){
     u.stress=Math.max(u.stress,1.8);u.threat=p
     const falloff=1-Math.sqrt(d2)/radius
     if(falloff<=0)continue
-    const damage=Math.ceil(falloff*(heavy?74:48)*(u.side<2?.45:1))
+    const damage=Math.ceil(falloff*(heavy?74:48)*(u.side<2&&!s.territory?.45:1))
     s.damage({battle:true,side:2,...p},u,damage,false,'blast')
   }
   if(heavy)for(const v of b.vehicles){
