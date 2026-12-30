@@ -83,7 +83,7 @@ export class BattleMachines{
     this.motion=new WeakMap()
     this.flyover=this.tracks=this.sim=null
     this.time=this.next=this.shelter=0
-    this.flightAt=18
+    this.flightDelay=18
   }
   ready(sim,p){
     const {ctx,effects,weaponsAudible}=this.sound
@@ -100,6 +100,7 @@ export class BattleMachines{
     return true
   }
   mix(slot,kind,gain,pan,cutoff,pitch){
+    gain*=clamp(this.sim.battlefield?.director?.audio??1,.35,1)
     if(gain<.002)return
     const {ctx}=this.sound,now=ctx.currentTime
     let v=this.voices.get(slot)
@@ -167,7 +168,7 @@ export class BattleMachines{
       speed:jet?clamp(speed,40,230):clamp(speed,.5,34),gain:clamp(gain,0,1.25),dx:Math.sin(heading),dz:-Math.cos(heading)}
     if(jet){
       this.flyover=pass
-      this.flightAt=this.time+74+this.random()*47
+      this.flightDelay=74+this.random()*47
     }else this.tracks=pass
     this.next=0
     return true
@@ -205,6 +206,10 @@ export class BattleMachines{
   frame(sim,p,dt,shelter=0){
     if(!this.ready(sim,p))return
     if(shelter!==1&&shelter!==2)shelter=0
+    // Vary only the wait for incidental aircraft. Real rotors and active
+    // passes keep their physical speed and normal panning during a lull.
+    const ambient=clamp(sim.battlefield?.director?.ambient??1,0,2)
+    this.flightDelay-=dt*ambient
     this.time+=dt
     if(this.time<this.next&&shelter===this.shelter)return
     this.next=this.time+.075
@@ -237,7 +242,7 @@ export class BattleMachines{
         tracked=v;d=distance;trackSpeed=speed
       }
     }
-    if(!heli&&this.time>=this.flightAt&&(sim.alertUntil>sim.time||sim.noise>0||sim.rounds?.length)){
+    if(!heli&&ambient>0&&this.flightDelay<=0&&(sim.alertUntil>sim.time||sim.noise>0||sim.rounds?.length)){
       this.trigger('audio.flyover',{heading:this.random()*TAU,x:p.x+42,z:p.z-23,altitude:68+this.random()*74},sim,p)
     }
     if(this.flyover&&!this.pass(p,this.flyover,true))this.flyover=null

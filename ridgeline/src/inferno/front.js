@@ -41,16 +41,17 @@ export function startBattle(sim,add,seed){
       }
       const p=b.points[group.point],base=config.bases[f]
       const start=pos(p.x+(base.x-p.x)*.32,p.z+(base.z-p.z)*.56)
-      deploy(sim,group,start,true)
+      if(config.preset!=='restrained'||j<Math.ceil(config.squads*.65))deploy(sim,group,start,true)
     }
   }
 }
 
 // Avoid overlapping bodies, occupied reinforcement positions and isolated courtyards.
-function deploy(sim,group,start,initial=false){
+function deploy(sim,group,start,initial=false,slots=SIZE){
   const {world,battlefield:b}=sim,{f,point}=group
   let count=0
   for(const u of group.units){
+    if(count>=slots)break
     if(u.hp||!initial&&u.returnAt>sim.time)continue
     for(let k=0;k<12;k++){
       const offset=(u.rank-1.5)*2.6
@@ -80,6 +81,9 @@ function position(world,p,i,f,random){
 
 export function reinforce(sim,f,start,preferred){
   const b=sim.battlefield
+  const d=b.director
+  const slots=d?Math.ceil(b.groups[f].length*d.infantry)*SIZE-b.teams[f].filter(u=>u.hp).length:SIZE
+  if(d?.reinforcements===0||slots<=0)return 0
   let best,score=-Infinity
   for(const g of b.groups[f]){
     const n=g.units.filter(u=>!u.hp&&sim.time>=u.returnAt).length
@@ -89,7 +93,7 @@ export function reinforce(sim,f,start,preferred){
   }
   if(!best)return 0
   if(preferred!=null&&best.units.every(u=>!u.hp))best.point=preferred
-  return deploy(sim,best,start||b.config.bases[f])
+  return deploy(sim,best,start||b.config.bases[f],false,slots)
 }
 
 function orders(sim,g){
@@ -136,7 +140,7 @@ function plan(sim){
   }
   for(const f of [0,1]){
     for(const group of b.groups[f])orders(sim,group)
-    if(time>=b.nextWave[f]){
+    if(time>=b.nextWave[f]&&b.director?.reinforcements!==0){
       // Send a second section on the exposed flank when a team
       // has lost its foothold. Do not raise the population cap.
       const count=reinforce(sim,f)
@@ -144,7 +148,7 @@ function plan(sim){
         const base=b.config.bases[f],p=b.points[b.random()<.5?0:2]
         reinforce(sim,f,pos((p.x+base.x)/2,(p.z+base.z*3)/4))
       }
-      b.nextWave[f]=time+(count?b.config.waveSeconds*(.75+.5*b.random()):2)
+      b.nextWave[f]=time+(count?b.config.waveSeconds*(.75+.5*b.random())/(b.director?.reinforcements??1):2)
     }
   }
 }
@@ -173,7 +177,7 @@ function choose(sim,u){
     for(const v of list){
       if(!v.hp||faction(v)===g.f)continue
       const d=dist2(u,v)
-      const range=v.side<2?(v.hidden?14:v.crouch?22:32):48
+      const range=b.director?.phase==='lull'?11:v.side<2?(v.hidden?14:v.crouch?22:32):48
       if(d>range*range)continue
       const score=d*(v.id===u.target?.6:v.id===g.contact?.8:1)
       if(score>=best||!world.visible(u,v,eye(u),eye(v)-.32))continue

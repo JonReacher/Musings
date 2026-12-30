@@ -1,3 +1,4 @@
+import {startDirector,advanceDirector} from './inferno/director.js'
 import {startBarrage,advanceBarrage} from './inferno/barrage.js'
 import {advanceMotor,startMotor} from './inferno/motor.js'
 import {startBattle,advanceBattle,faction,signal} from './inferno/front.js'
@@ -189,6 +190,7 @@ export class Mission {
       startBattle(this,add,battleSeed??Math.floor(Math.random()*4294967296))
       startMotor(this)
       startBarrage(this)
+      startDirector(this)
     }
     this.clock=0
     for(const a of this.friendlies)if(a.slot===0||a.slot===2)a.crouch=a.startLow=true
@@ -949,7 +951,12 @@ export class Mission {
       this.guardAI(g,dt)
       this.danger=Math.max(this.danger,g.alert)
     }
-    if(this.battlefield){advanceBattle(this,dt);advanceMotor(this,dt);advanceBarrage(this)}
+    if(this.battlefield){
+      advanceDirector(this)
+      advanceBattle(this,dt)
+      advanceMotor(this,dt)
+      advanceBarrage(this)
+    }
     advanceRounds(this,dt)
     if(this.status!=='live')return
     advanceEquipment(this,dt)

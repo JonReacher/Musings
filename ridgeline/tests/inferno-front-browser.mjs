@@ -101,8 +101,17 @@ async function solo(){
   await screen('brief')
   assert.equal(await page.locator('#maps').inputValue(),'inferno')
   assert.match(await page.locator('.brief-panel').innerText(),/Ash Crossing/i)
+  const intensity=process.env.INTENSITY
+  if(intensity)await page.selectOption('#battle-intensity',intensity)
   await click('deploy')
   await screen('game')
+  if(qa&&intensity)assert.equal(await page.evaluate(()=>testGame.sim.battlefield.config.preset),intensity)
+  if(process.env.WATCH_LULL){
+    await page.getByText(/Regroup.*Rangers/).waitFor({timeout:180000})
+    await page.getByText(/Reinforcing.*Rangers/).waitFor({timeout:120000})
+    await page.getByText(/Offensive.*Rangers/).waitFor({timeout:120000})
+    console.log('Regroup, rally and offensive visible from the overlook.')
+  }
   await observe(page)
   await press('h')
   await page.waitForFunction(()=>labels.has('HOLD'))
@@ -160,9 +169,16 @@ async function online(){
   await click(host,'net-accept')
   if(await host.inputValue('#net-map')!=='inferno')await host.selectOption('#net-map','inferno')
   await guest.locator('.net-lobby h2',{hasText:'Ash Crossing'}).waitFor()
+  const preset=process.env.INTENSITY
+  if(preset){
+    await host.selectOption('#net-intensity',preset)
+    await guest.locator('.net-lobby .cap',{hasText:preset}).first().waitFor()
+  }
   await click(guest,'net-ready')
   await click(host,'net-launch')
   await Promise.all([observe(host),observe(guest,false)])
+  if(qa&&preset)for(const page of [host,guest])
+    assert.equal(await page.evaluate(()=>testGame.sim.battlefield.config.preset),preset)
   await guest.keyboard.press('h')
   await guest.waitForFunction(()=>labels.has('HOLD'))
   if(qa)await host.waitForFunction(()=>testGame.sim.teams[1].every(order=>order.mode==='hold'))

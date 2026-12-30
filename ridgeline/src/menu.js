@@ -143,6 +143,8 @@ export function briefing(app){
           </select></label>`:''}
           ${range?`<label class="field">Weapon<select id="range-slot">${app.squad.map((v,i)=>`<option value="${i}" ${i===slot?'selected':''}>${i+1} · ${esc(loadout(v).primary.name)}</option>`).join('')}</select></label>`:
             `<label class="field">Difficulty<select id="difficulty">${levels(op?app.operationLevel??op.level:app.settings.difficulty)}</select></label>` }
+          ${app.choice==='inferno'&&!app.playtest&&map.battlefield?`<label class="field">Intensity<select id="battle-intensity">${['restrained','frontline','inferno'].map(id=>
+            `<option value="${id}" ${id===(app.intensity||'frontline')?'selected':''}>${id[0].toUpperCase()+id.slice(1)}</option>`).join('')}</select></label>`:''}
           ${op?`<div class="field">Time of day<span class="op-time">${ico(app.night?'moon':'sun',18)} ${app.night?'Night':'Day'}</span></div>`:timeField(app.night)}
         </div>
         ${btn(range?'Enter range':app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
@@ -190,6 +192,7 @@ export function drawBrief(app){
     if(!app.practice)app.choice=missionChoice(value)
     app.show('brief')
   })
+  $('#battle-intensity')?.addEventListener('change',e=>app.intensity=e.target.value)
   if(!map.range)$('#difficulty').onchange=e=>{
     if(map.operation)app.operationLevel=e.target.value
     else{app.settings.difficulty=e.target.value;app.persist()}

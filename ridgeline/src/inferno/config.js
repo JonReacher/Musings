@@ -7,11 +7,13 @@ export function limit(value,min,max,field){
 export function cleanBattlefield(raw,xy){
   if(!Array.isArray(raw?.points)||raw.points.length!==3||!Array.isArray(raw.bases)||raw.bases.length!==2)
     throw Error('Place three battle points and two reinforcement bases.')
+  if(raw.preset!==undefined&&!['restrained','frontline','inferno'].includes(raw.preset))
+    throw Error('Unknown battlefield preset.')
   const points=raw.points.map(p=>{
     if(typeof p?.name!=='string'||!p.name.trim()||p.name.length>18)throw Error('Name each battlefield position.')
     return {...xy(p),name:p.name.trim(),radius:limit(p.radius,4,30,'radius')}
   })
-  return {...(raw.barrages!==undefined?{barrages:cleanBarrages(raw.barrages,xy)}:{}),
+  return {...(raw.preset?{preset:raw.preset}:{}),...(raw.barrages!==undefined?{barrages:cleanBarrages(raw.barrages,xy)}:{}),
     ...(raw.vehicles?{vehicles:cleanVehicles(raw.vehicles,xy)}:{}),points,bases:raw.bases.map(p=>xy(p)),squads:limit(raw.squads,1,8,'squads'),
     waveSeconds:limit(raw.waveSeconds,6,180,'wave interval')}
 }

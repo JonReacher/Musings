@@ -282,3 +282,5 @@ b,strong{font-weight:600}
   color:#f6edd5;background:#101815c9;border-bottom:1px solid #d5b4778c;padding:.45em .85em;font:500 clamp(9px,1vw,13px) var(--mono)}
 #app:not([data-screen=game]) #battle-line{display:none}
 @media(max-width:640px){#battle-line{white-space:normal;width:max-content;max-width:96%;text-align:center;top:16%}}
+.mission-options:has(#battle-intensity){grid-template-columns:minmax(0,1fr) auto auto}
+.mission-options:has(#battle-intensity) .grow{grid-column:1/-1}

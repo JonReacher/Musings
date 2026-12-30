@@ -50,7 +50,7 @@ function resolve(s,round){
   announce(s,round,0)
   if(r.cosmetic||kind==='distant')return
   if(kind==='flare'||kind==='smoke'){
-    placeSite(s.environmentFx,'environment.'+kind,{...p,radius,duration,y:p.y+(kind==='flare'?2:0)})
+    placeSite(s.environmentFx,'environment.'+kind,{...p,radius,duration,scale:Math.min(1.6,b.director?.environment??1),y:p.y+(kind==='flare'?2:0)})
     return
   }
   const heavy=kind==='artillery'
@@ -75,7 +75,7 @@ function resolve(s,round){
 }
 
 export function advanceBarrage(s){
-  const b=s.battlefield,t=s.time
+  const b=s.battlefield,t=s.time,d=b.director
   for(let i=b.craters.length-1;i>=0;i--)if(t>=b.craters[i].until)b.craters.splice(i,1)
   for(let i=b.pending.length-1;i>=0;i--){
     const round=b.pending[i]
@@ -86,6 +86,8 @@ export function advanceBarrage(s){
   let budget=2
   for(const a of b.batteries){
     if(t<a.next||!budget||b.pending.length>=16)continue
+    const pace=(a.config.cosmetic?d?.ambient:d?.artillery)??1
+    if(!pace)continue
     if(!a.remaining)callBarrage(s,a.region)
     const r=a.config,p=locate(s,a)
     if(p){
@@ -96,6 +98,6 @@ export function advanceBarrage(s){
     }
     budget--
     if(--a.remaining)a.next=t+r.spacingMs/1000
-    else a.next=r.interval?t+r.interval*(.85+a.random()*.3):Infinity
+    else a.next=r.interval?t+r.interval*(.85+a.random()*.3)/pace:Infinity
   }
 }

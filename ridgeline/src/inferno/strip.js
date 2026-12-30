@@ -9,6 +9,7 @@ export function showFront(sim,node){
     const side=states[p.owner]
     return p.name+' '+(side?['▲','▼'][p.owner]:'◇')
   })
-  const text='Rangers '+count(0)+'   /   '+labels.join('   ·   ')+'   /   Hostiles '+count(1)
+  const phase=b.director?({lull:'Regroup',rally:'Reinforcing',contact:'Contact',surge:'Offensive'})[b.director.phase]+'   /   ':''
+  const text=phase+'Rangers '+count(0)+'   /   '+labels.join('   ·   ')+'   /   Hostiles '+count(1)
   if(text!==node.textContent)node.textContent=text
 }
