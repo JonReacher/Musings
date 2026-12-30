@@ -106,7 +106,19 @@ export function streetFittings(b,k,r,ground,decorated){
   if(k==='wreck')return automobile(b,decorated)
   if(k==='lampPost'||k==='wire')return pole(b,k==='wire',decorated)
   const f=b.fine(),q=b.detail()
-  if(k==='hedgehog'){
+  if(k==='casemate'){
+    // Rusted straps frame the hatch and guide the eye to the roof edge.
+    for(const side of sides){
+      const x=side*3.7
+      for(let i=-4;i<=4;i++){
+        const z=i*.8
+        f.use(STEEL).rod(x,(ground?.(x,z-.38)??0)+.08,z-.38,
+          x,(ground?.(x,z+.38)??0)+.08,z+.38,.06,i%2?iron:brass,1,5)
+        q.use(STEEL).tube(side*.87,.146,z*.261,.052,.04,rust,1,6)
+      }
+      f.use(STEEL).box(0,.114,side*.89,1.83,.06,.073,rust)
+    }
+  }else if(k==='hedgehog'){
     for(const s of sides){
       panel(f,art.iron,0,.66,s*.207,.443,.443,s<0?pi:0,0xd19e79,0,.17*s)
       circle(q,art.steel,0,.66,.234*s,.127,s*pi/2-pi/2)

@@ -58,9 +58,9 @@ export function interruptVault(p){
 export function clearShot(sim,a,mark,aimHeight){
   const dx=mark.x-a.x,dz=mark.z-a.z,d=dx*dx+dz*dz
   if(d<.01)return false
-  const y=up(a)
+  const y=up(a),hostile=!!sim.territory&&a.side===2
   for(const u of sim.units){
-    if(u===a||u.side===2||u.dead)continue
+    if(u===a||(u.side===2)!==hostile||u.dead)continue
     const t=((u.x-a.x)*dx+(u.z-a.z)*dz)/d
     if(t<=0||t>1)continue
     if((u.x-a.x-dx*t)**2+(u.z-a.z-dz*t)**2>.48**2)continue

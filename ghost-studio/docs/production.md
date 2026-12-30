@@ -44,7 +44,7 @@ Use a UTF-8 JSON object. Unknown recipe keys and duplicate properties fail. Only
 | Key | Meaning |
 | --- | --- |
 | `name`, `description` | One-line name up to 32 characters. Optional 1200-character author note. Use operation `brief` for player-facing text. |
-| `size`, `seed` | Square side in metres, default 224. Choose 128, 160, 192, 224, 512, 1000, 1500 or 2000. Seeds are integers from 0 through 4294967295, default 1. |
+| `size`, `seed` | Square side in metres, default 224. Choose 128, 160, 192, 224, 320, 512, 1000, 1500 or 2000. Seeds are integers from 0 through 4294967295, default 1. |
 | `pack`, `theater` | `pack` defaults to classic. A pack supplies environment, skyline and road defaults. Override `roads` (trail, cobbles, paved, broken), `detail` (high or basic), `fire` (off, night, always), `skyline` and `ambience` (booleans) under theater. All roads use one surface. |
 | `environment` | `time` day, night or dusk. Dusk is day at 68% exposure unless overridden. Commander has two light states. Set `exposure` 60–140, `visibility` 0 for normal haze or 25–500 metres, `fixtures` boolean, `sky` alpine or desert and `backdrop` pines or open. Fog affects rendering. |
 | `terrain` | `base` rolling by default. Also flat, alpine, highlands or canyon. Optional independent `seed`, integer `relief` 50–150 and `wallSmoothing` off, light, natural or strong. Optional `range:[min,max]` within −50 to 70 metres clamps terrain before earthworks and foundations. Clipping large areas creates many sparse grade records. |

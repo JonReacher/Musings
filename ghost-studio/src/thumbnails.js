@@ -47,7 +47,7 @@ class DetailedSample extends Sample{
 // silhouettes so an editor ray can still identify a roof or a steeple.
 // Use generous handles on foliage, thin fence rails and distant posts.
 const shapes=new Map()
-const handles=new Set(['fir','bush','rock','palm','cactus','sign','mast','fence','oak','poplar','lampPost','wire','blaze','crater','redoubt','reeds','hedge','banana'])
+const handles=new Set(['fir','bush','rock','palm','cactus','sign','mast','fence','oak','poplar','lampPost','wire','blaze','crater','redoubt','casemate','reeds','hedge','banana'])
 const material=new MeshBasicMaterial({side:DoubleSide})
 function pickGeometry(batch){
   const g=new BufferGeometry()

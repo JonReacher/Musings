@@ -2,7 +2,7 @@ import {clamp,gridHeight,height,lerp} from './world.js'
 
 // Version 2 stores a recipe, a feature mask and only the vertices that were
 // manually graded. The generated height field never enters JSON or a packet.
-export const mapSizes=[128,160,192,224,512,1000,1500,2000]
+export const mapSizes=[128,160,192,224,320,512,1000,1500,2000]
 export const terrainBases=['alpine','flat','rolling','highlands','canyon']
 export const defaultWallSmoothing='natural'
 // The outline filter works in 2 m samples. On the seeded canyon, expand

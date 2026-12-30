@@ -6,7 +6,7 @@ Start with the six illustrated sheets in **Catalog**. **Index.csv** lists each m
 
 ## Scenery
 
-The 64 models show one arrangement of each placeable prop at its nearest detail level. Seed 443 supplies a repeatable example on flat ground. The street kit uses the European palette and full pack decoration. The shell crater and firing step include the reshaped ground. Fire sites show the extinguished pit. The placement point is the origin. Foundations, roots and fence posts can extend below zero.
+The 65 models show one arrangement of each placeable prop at its nearest detail level. Seed 443 supplies a repeatable example on flat ground. The street kit uses the European palette and full pack decoration. The shell crater, firing step and bunker roof include the reshaped ground. Fire sites show the extinguished pit. The placement point is the origin. Foundations, roots and fence posts can extend below zero.
 
 Use the exterior, trim, fittings and interior groups to isolate parts. The casa, posada, bodega, iglesia and tent include rooms. The five European buildings each include a furnished interior in the intact, damaged and ruined versions. **Scenery/scenery.json** gives each model’s width, height and depth in metres, its minimum XYZ corner, mesh count, triangle count and interior flag.
 

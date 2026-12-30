@@ -61,14 +61,17 @@ const page=siesta?markup.replace('<html lang="en">','<html lang="en" data-missio
   .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Siesta Village · Ghost Commander</title>'):markup
 async function campaigns(){
   const names=(await readdir('missions')).filter(name=>name.endsWith('.json')).sort()
-  if(!names.length)return []
+  // Share the original rescue with Studio, keeping a single editable source.
+  names.push('../../ghost-studio/examples/cinder-lane.json')
   const {checkMission}=await import('./src/world.js')
+  define.__CAMPAIGN_IDS__=JSON.stringify(names.map(name=>name.split('/').pop().slice(0,-5)))
   return Promise.all(names.map(async name=>{
     try{return checkMission(JSON.parse(await readFile(resolve('missions',name),'utf8')))}
     catch(e){throw Error('missions/'+name+' · '+e.message)}
   }))
 }
 async function bundle(filename,studio=false){
+  define.__CAMPAIGN_IDS__='[]'
   define.__CAMPAIGNS__=JSON.stringify(studio||inspector?[]:await campaigns())
   const js=await esbuild.build({entryPoints:[inspector?'tools/operator/inspect.js':'src/main.js'],define,plugins:[pixelsPlugin,uniforms,...(studio?[studioEditor]:[])],
     nodePaths:studio?[resolve('node_modules')]:[],format:'iife',platform:'browser',target:'es2020',bundle:true,minify:true,write:false,legalComments:'inline',loader:{'.webp':'dataurl','.mp3':'dataurl'}})
