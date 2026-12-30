@@ -178,7 +178,7 @@ function steepRun(world,a,b,maxGrade){
 function inspectRoute(sim,warn){
   // The circle may be centered on a building. Walk to the authored positions inside it.
   const zone=sim.map.battlefield?.territory
-  const stops=zone?sim.map.battlefield.points.filter(p=>dist(p,zone)<zone.radius):
+  const stops=zone&&!sim.operation?sim.map.battlefield.points.filter(p=>dist(p,zone)<zone.radius):
     sim.operation?sim.operation.stages.flatMap(s=>s.goals.filter(g=>!g.optional&&g.kind!=='survive')):
     [...(sim.intel??[sim.prisoner]),sim.extract]
   let prev=sim.players[0]
@@ -242,6 +242,7 @@ function inspectMarkers(map,world,warn){
     for(const {area,id} of operationPoints(op)){
       check(area,{operation:i+1,marker:id})
       if(area.other)check(area.other,{operation:i+1,marker:id,alternate:true})
+      for(const p of area.alternates??[])check(p,{operation:i+1,marker:id,alternate:true})
     }
   }
 }

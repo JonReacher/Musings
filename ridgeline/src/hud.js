@@ -919,6 +919,9 @@ export class HUD {
     if(group!==this.lastGroup){this.lastGroup=group;this.orderTime=2.5}
     if(p.reload)this.ammoTime=1.65
     const levels=hudLevels(settings,input.reveal)
+    // Even temporary HUD reveal keeps discovery unaided. Routes and pings
+    // still use the commander's own settings.
+    const goalLevel=!s.notebook&&levels.goals,objectiveLevel=!s.notebook&&levels.objective
     const key=(id,original)=>promptFor(settings,id,pad,original).toUpperCase()
     const pressure=p.suppression*(settings.combatEffects??1)
     if(pressure>0&&p.hp>0){
@@ -929,7 +932,7 @@ export class HUD {
       rect(c,0,0,w,h,edge)
     }
     // Vignettes keep fine white marks readable against the sky.
-    if([levels.compass,levels.objective,levels.stealth].includes('full')){
+    if([levels.compass,objectiveLevel,levels.stealth].includes('full')){
       const fade=c.createLinearGradient(0,0,0,115)
       fade.addColorStop(0,'#050c0c8e');fade.addColorStop(1,'#050c0c00');rect(c,0,0,w,115,fade)
     }
@@ -950,7 +953,7 @@ export class HUD {
     const project=(o,offset)=>{const q=view.project(o.x,s.world.height(o.x,o.z)+offset,o.z);return q&&{x:q.x/scale,y:q.y/scale}}
     const objective=s.objective(side),distance=dist(p,objective)
     const dir=diff(bearing(p,objective),input.yaw)
-    const mark=(o,caption,colour,top=2.15,offscreen=false,mode=levels.goals)=>{
+    const mark=(o,caption,colour,top=2.15,offscreen=false,mode=goalLevel)=>{
       if(!mode)return
       const v=project(o,top),dd=diff(bearing(p,o),input.yaw)
       if(!v&&!offscreen)return
@@ -968,8 +971,8 @@ export class HUD {
       if(rail)railLight(c,mx,my,view,gun,range)
       const waypoints=levels.routes&&view.aim<.55&&!tool?drawWaypoints(c,s,project,side,group,w,h,levels.routes==='simple'):null
       if(box){
-        if(levels.goals==='full')operationPins(c,s,p,input,view,project,w,h,box,waypoints)
-        else if(levels.goals&&!view.scoped&&!p.zoom)for(const g of currentStage(s.operation).goals){
+        if(goalLevel==='full')operationPins(c,s,p,input,view,project,w,h,box,waypoints)
+        else if(goalLevel&&!view.scoped&&!p.zoom)for(const g of currentStage(s.operation).goals){
           if(available(g)&&g.kind!=='survive'&&!atGoal(s,g,p))mark(g,'',goalColor(g),dist2(p,g)<144?1.66:3.1,true)
         }
       }else if(s.territory){
@@ -1063,14 +1066,14 @@ export class HUD {
         text(c,mx,32,wind[Math.round(degrees/45)%8]+'  '+String(degrees).padStart(3,'0')+'°',white,14,'center',true,true)
       }
     }
-    if(!wheel&&levels.compass==='full'&&levels.goals&&w>800&&Math.abs(dir)<.95&&objective.kind!=='survive'&&(!s.territory||distance>objective.radius))
+    if(!wheel&&levels.compass==='full'&&goalLevel&&w>800&&Math.abs(dir)<.95&&objective.kind!=='survive'&&(!s.territory||distance>objective.radius))
       diamond(c,mx+dir*180/PI*3.8,59,4.2,box?goalColor(objective):s.saved?ALPHA:GOLD)
     if(!wheel&&s.execution&&levels.interact){
       const {pinned,remaining}=s.execution
       const label=levels.interact==='simple'?pinned?'PINNED':'DANGER':pinned?'GUARD PINNED   /   COUNTDOWN PAUSED':'PRISONER IN DANGER'
       tag(c,mx,w>800?88:53,label+'   /   '+Math.ceil(remaining-1e-8)+' s',pinned?GOLD:FOE,21)
     }
-    if(!wheel&&levels.objective==='simple'&&!s.territory){
+    if(!wheel&&objectiveLevel==='simple'&&!s.territory){
       const collect=!box&&!s.intel&&s.saved&&s.escort===null
       const goal=box?objective.name:s.intel?s.saved?intelExit(s):intelLabel(s,objective,' / '):
         collect?'RETURN TO ESCORT':s.saved?'EXTRACT':s.map.teamRescue?'FREE SCOUT':'FREE PRISONER'
@@ -1086,8 +1089,8 @@ export class HUD {
       text(c,left+19,52,information,color,12,'left',true,true)
       c.restore()
     }
-    if(!wheel&&levels.objective==='full'&&box)operationReadout(c,s,side,pad,box,key('interact'))
-    if(!wheel&&levels.objective==='full'&&!box&&!s.territory){
+    if(!wheel&&objectiveLevel==='full'&&box)operationReadout(c,s,side,pad,box,key('interact'))
+    if(!wheel&&objectiveLevel==='full'&&!box&&!s.territory){
       const objectiveTitle=s.intel?
         (s.saved?intelExit(s):intelLabel(s,objective,'  /  ')).toUpperCase():s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
       diamond(c,left+10,39,7,s.saved?ALPHA:GOLD)
@@ -1098,12 +1101,12 @@ export class HUD {
         text(c,left+32,84,searchLabel(s,objective).toUpperCase(),GOLD,14,'left',false,true)
     }
     if(!wheel){
-      if(s.territory&&levels.objective){
+      if(s.territory&&objectiveLevel){
         const inside=distance<=objective.radius
         const state=!p.hp?'OUT OF ACTION':inside?'INSIDE ZONE':Math.ceil(distance-objective.radius)+' M TO ZONE'
-        text(c,right,36,state,!p.hp?FOE:inside?mint:GOLD,levels.objective==='simple'?15:19,'right',false,true)
-        if(levels.objective==='full')text(c,right,56,clockText(s.time),light,14,'right',true,true)
-      }else if(!s.territory){
+        text(c,right,36,state,!p.hp?FOE:inside?mint:GOLD,objectiveLevel==='simple'?15:19,'right',false,true)
+        if(objectiveLevel==='full')text(c,right,56,clockText(s.time),light,14,'right',true,true)
+      }else if(!s.territory||s.notebook){
         if(levels.stealth==='full'){
           text(c,right,36,obs,tint,20,'right',false,true)
           const d=clamp(s.danger,0,1)
@@ -1118,12 +1121,12 @@ export class HUD {
       if(view.vision&&levels.optics==='full')text(c,right,levels.fps?99:78,visionNames[view.vision].toUpperCase(),view.vision===NIGHT?'#b3ffb1':white,14,'right',true,true)
       if(p.hp&&!p.zoom&&s.sync[side].targets.length&&levels.sync)syncBanner(c,s.sync[side],mx,pad,s.execution,tool,levels.sync==='simple',settings)
       if(showInteraction){
-        const zone=box&&currentStage(s.operation).goals.find(g=>available(g)&&atGoal(s,g,p))
+        const zone=box&&currentStage(s.operation).goals.find(g=>(!s.notebook||g.kind==='extract')&&available(g)&&atGoal(s,g,p))
         const command=['busy','needHelp'].includes(interaction?.action)?'':'['+key('interact')+']  '
         if(levels.interact==='simple'){
           const instruction=treating?'REVIVING  '+Math.floor(100*treating.revive/REVIVE_TIME)+'%':
             knife?('['+key('knife')+']')+'  TAKEDOWN':interaction?command+interaction.label.toUpperCase():
-            zone?zone.code+'  '+goalStatus(zone,s,side).toUpperCase():
+            zone?(s.notebook?'Extraction':zone.code)+'  '+goalStatus(zone,s,side).toUpperCase():
             !box&&s.progress>0?'EXTRACTING  '+Math.min(100,Math.floor(s.progress*66.67))+'%':
             s.prisoner&&s.saved&&s.escort===null?'PRISONER WAITING':
             s.world.vaultPath(p,input.yaw)?('['+key('vault')+']')+'  VAULT':''
@@ -1134,7 +1137,7 @@ export class HUD {
         else if(interaction?.action==='revive')tag(c,mx,my+81,'HOLD '+command+interaction.label.toUpperCase()+'  ·  '+REVIVE_TIME+' s',GOLD,19)
         else if(interaction)tag(c,mx,my+81,command+interaction.label.toUpperCase(),GOLD,21)
         else if(s.world.vaultPath(p,input.yaw))tag(c,mx,my+81,('['+key('vault')+']')+'  VAULT',white,18)
-        else if(zone)tag(c,mx,my+81,zone.code+'  /  '+goalStatus(zone,s,side).toUpperCase(),goalColor(zone),18)
+        else if(zone)tag(c,mx,my+81,(s.notebook?'Extraction':zone.code)+'  /  '+goalStatus(zone,s,side).toUpperCase(),goalColor(zone),18)
         else if(!box&&s.progress>0)tag(c,mx,my+81,'EXTRACTING  '+Math.min(100,Math.round(s.progress*66.67))+'%',mint,21)
         else if(s.prisoner&&s.saved&&distance<5)tag(c,mx,my+81,'WAIT FOR PRISONER',GOLD,18)
         else if(s.prisoner&&s.saved&&s.escort===null)tag(c,mx,my+81,'PRISONER WAITING  /  RETURN TO ESCORT',GOLD,17)
@@ -1205,7 +1208,7 @@ export class HUD {
         this.log.forEach((entry,j)=>{
           if(simple&&j!==this.log.length-1)return
           const y=h-bottom-(this.log.length-1-j)*23
-          if(box&&levels.objective==='full'&&y<box.top+box.height+12)return
+          if(box&&objectiveLevel==='full'&&y<box.top+box.height+12)return
           c.globalAlpha=clamp(entry.life*2,0,1)
           text(c,left,y,entry.text,white,simple?15:18,'left',false,true)
         })

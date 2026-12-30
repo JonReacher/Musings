@@ -339,7 +339,7 @@ function floorPlans(c,{map,X,S},zoom){
       rect({x,z,w:dx?.64:w,d:dx?w:.64},'#82c7a5')
     }
   }
-  for(const o of map.items)if(o.k==='desk')rect({...o,...size(o)},GOLD)
+  if(!map.operation?.story)for(const o of map.items)if(o.k==='desk')rect({...o,...size(o)},GOLD)
 }
 function caseMarker(c,X,site,zoom){
   const x=X(site.x),y=X(site.z),dir=site.x<0?-1:1
@@ -650,7 +650,7 @@ export class Chart {
     const prisoner=sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout')
     // Draw the actual objective radius under mission pins and squad routes.
     // Reserve its label alongside the case callouts at Ash Crossing.
-    const task=fieldTask(sim?.battlefield,sim?.time)
+    const task=!operation?.story&&fieldTask(sim?.battlefield,sim?.time)
     let callout
     if(task?.active){
       const p=task.point,title=task.title.toUpperCase(),color='#ffe594'
@@ -661,7 +661,10 @@ export class Chart {
       c.restore()
       if(operation||!m.collectIntel)rescueLabels(c,X,[callout],limit)
     }
-    if(zone){
+    if(operation?.story){
+      // Suppress the objective layer, including optional battle boundaries.
+      if(!sim)rescueLabels(c,X,[[at(m,'alpha'),'ALPHA',ALPHA],[at(m,'bravo'),'BRAVO',BRAVO]],limit)
+    }else if(zone){
       const color=sim?.territory?.leader===0?ALPHA:sim?.territory?.leader===1?FOE:GOLD
       const x=X(zone.x),z=X(zone.z),radius=zone.radius*S
       ring(c,x,z,radius,'#071a19b3',6,color+'12')

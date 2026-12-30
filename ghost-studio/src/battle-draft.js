@@ -9,7 +9,7 @@ import {mobileLabel} from '../../ridgeline/src/inferno/hulls.js'
 // active battlefield, change pack settings or discard the operation layer.
 export function battleMap(map,battle){
   const draft=editableMap(map)
-  if(draft.version===5)throw Error('A battlefield requires a classic mission. Remove staged operations in a copy first.')
+  if(draft.version===5&&!draft.operations.every(op=>op.story))throw Error('A battlefield requires a classic mission. Remove staged operations in a copy first.')
   if(!draft.battlefield&&Object.hasOwn(editorFields('',draft),'battlefield'))
     throw Error('Rename custom “battlefield” data in a copy before enabling combat.')
   if(battle===null){

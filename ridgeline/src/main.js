@@ -25,7 +25,7 @@ import {View,PRESETS} from './view.js'
 import {assetQuality,ASSET_QUALITY} from './asset-quality.js'
 import {Controls} from './controls.js'
 import {applyCommand} from './commands.js'
-import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
+import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief,notebookPage} from './menu.js'
 import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {WeaponFeedback} from './weapon-feedback.js'
@@ -212,6 +212,10 @@ class GhostCommander {
       case 'online':(this.net??=new Online(this)).show();break
       case 'editor':(this.editor??=new Editor(this)).show();break
       case 'map':this.mapUI.show();break
+      case 'notebook':
+        this.entryCount=this.sim.notebook.length
+        layer.innerHTML=notebookPage(this)
+        break
       case 'pause':layer.innerHTML=pause(this);break
       case 'debrief':layer.innerHTML=debrief(this);break
       case 'game':
@@ -256,6 +260,23 @@ class GhostCommander {
         this.setup.action('sq-armory')
         this.setup.armory.testFire()
         if(this.rangeParty)this.setup.armory.range.lobby.toggle(true)
+        break
+      }
+      case 'notebook':
+        if(this.sim?.notebook){
+          if(this.entryCount!==this.sim.notebook.length)this.entryIndex=this.sim.notebook.length-1
+          this.visit('notebook')
+        }
+        break
+      case 'note-prev':case 'note-next':{
+        const i=this.entryIndex+(id==='note-prev'?-1:1)
+        if(this.screen==='notebook'&&this.sim.notebook[i]){
+          this.entryIndex=i
+          this.show('notebook')
+          const next=$('[data-do="'+id+'"]:enabled')??$('.field-book button:enabled')
+          next.classList.add('nav')
+          next.focus({preventScroll:true})
+        }
         break
       }
       case 'resume':this.resume();break
@@ -386,6 +407,8 @@ class GhostCommander {
     }catch(e){console.error(e);toast(e.message.includes('WebGL')?'WebGL 2 is unavailable. Enable hardware acceleration and reopen the game.':e.message,7500)}
   }
   enterGame(sim,side){
+    this.sound.nextNote=sim.time>0?sim.notebook?.length??0:0
+    this.entryCount=0
     this.cuePlayer=sim.map.studioEffects?.cues.length?new CuePlayer(sim):null
     if(!side)setSuppression(sim,this.settings.humanSuppression,this.settings.aiSuppression)
     this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
@@ -434,6 +457,7 @@ class GhostCommander {
     this.checkControl()
     if(this.radial.active)this.radial.frame(dt)
     const active=['game','map'].includes(this.screen)
+    if(this.screen==='notebook'&&sim.status!=='live'&&this.history.at(-1)==='debrief')return
     if(!active&&(!this.net?.connected||this.screen==='debrief'))return
     let i=this.input.sample(dt)
     this.acc+=this.radial.slow?dt*.25:dt
@@ -491,6 +515,7 @@ class GhostCommander {
       if(job)job=job.then(finish)
       else finish()
     }else this.hud.advance(dt) // Old map receipts should not reappear in the field.
+    if(this.screen==='notebook'&&this.entryCount!==sim.notebook.length)this.show('notebook')
     if(sim.status!=='live'&&this.screen!=='debrief'){this.radial?.close();this.show('debrief')}
     return job
   }

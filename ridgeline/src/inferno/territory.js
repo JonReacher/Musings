@@ -1,3 +1,4 @@
+import {transmit} from '../notebook.js'
 import {territorialRules} from './config.js'
 import {newReport,recordControl} from './report.js'
 // The host samples after movement, revives and all weapon impacts at 30 Hz.
@@ -49,23 +50,26 @@ export function superior([a,b],{ratio,minimum}){
 const forces=['Friendly','Enemy']
 export function advanceTerritory(sim,dt){
   const {territory:t,map}=sim,zone=map.battlefield.territory
-  if(sim.status!=='live'||dt<=0)return
+  if(sim.status!=='live'||dt<=0||t.reason)return
   const squads=countForces(sim)
-  const leader=superior(t.counts,zone)
-  if(leader!==t.leader){
-    if(t.leader!==-1)sim.message(forces[t.leader]+' superiority lost')
+  const leader=superior(t.counts,zone),changed=leader!==t.leader
+  if(changed){
+    if(!sim.operation&&t.leader!==-1)sim.message(forces[t.leader]+' superiority lost')
     t.leader=leader
     t.held=0
     if(leader!==-1)t.report.countdowns[leader]++
-    sim.message(leader===-1?'City contested':forces[leader]+' forces have achieved superiority')
+    if(!sim.operation)sim.message(leader===-1?'City contested':forces[leader]+' forces have achieved superiority')
   }
   if(leader!==-1)t.held+=dt
   const outcome=territoryOutcome(t,zone,sim.time)
   if(outcome){
-    sim.status=outcome.status
+    if(sim.operation){
+      t.outcome=outcome.status
+      transmit(sim,t.outcome)
+    }else sim.status=outcome.status
     t.reason=outcome.reason
     if(t.reason==='hold')t.held=zone.hold
-  }
+  }else if(sim.operation&&changed&&leader===1)transmit(sim,'request')
   recordControl(sim,dt,squads)
 }
 

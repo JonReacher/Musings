@@ -50,8 +50,8 @@ export function edit(source,changes,assignments){
     throw Error('Use update to edit a recipe. Its history is protected.')
   if(desired.version!==before.version)throw Error('Do not change the file version directly.')
   function changed(key){return JSON.stringify(before[key])!==JSON.stringify(desired[key])}
-  if(changed('battlefield')&&Object.hasOwn(desired,'battlefield')&&desired.version!==4)
-    throw Error('Only a version 4 classic mission supports a battlefield. Adopt older files before adding one.')
+  if(changed('battlefield')&&Object.hasOwn(desired,'battlefield')&&desired.version!==4&&!(desired.version===5&&desired.operations.every(op=>op.story)))
+    throw Error('Use a version 4 classic mission or Story operations for a battlefield. Adopt older files before adding one.')
   if(changed('studioEffects')&&Object.hasOwn(desired,'studioEffects')&&desired.studioEffects?.version!==1)
     throw Error('Use studioEffects version 1 with a cues array.')
   if(changed('theater')){

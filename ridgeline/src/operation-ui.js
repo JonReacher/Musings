@@ -22,6 +22,7 @@ export const stageRule=stage=>{
 }
 
 export function operationLegend(map){
+  if(map.operation.story)return '<div class="legend row wrap"><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>'
   const op=map.operation,goals=currentStage(op).goals
   return `<div class="legend row wrap op-legend">
     <span class="orange">◇ Objective</span>

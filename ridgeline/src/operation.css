@@ -46,3 +46,12 @@
   .op-fields{grid-template-columns:minmax(0,1fr) auto}
   .op-fields .field:first-child{grid-column:1/-1}
 }
+
+.field-book{margin:auto;width:min(90vw,610px);padding:4vh 0;display:grid;gap:1.25rem;overflow-wrap:anywhere}
+.field-book .hero{font-size:clamp(2.2rem,6vw,4.3rem);margin-top:.55rem}
+.field-book article{background:#0a1c1be8;border:1px solid #acd4c33b;border-top:3px solid var(--warm);
+  padding:clamp(18px,4vw,34px);min-height:17rem;box-shadow:0 16px 36px #0004}
+.field-book article .mono{font-size:.9rem;color:var(--sea);text-transform:uppercase}
+.field-book h2{font:600 2rem/1.1 var(--cond);margin:1.4rem 0 .35rem}
+.field-book article p{font:400 1.22rem/1.55 var(--body);color:var(--ink);margin:1.3rem 0 0}
+.field-book .btn:disabled{opacity:.38}

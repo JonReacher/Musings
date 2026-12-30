@@ -8,7 +8,7 @@ export function startBarrage(s){
   const b=s.battlefield
   s.world.craters=b.craters=[]
   b.batteries=(b.config.barrages||[]).map((config,region)=>({
-    config,region,next:config.delay,remaining:0,random:rng(b.seed+34577*(region+1))}))
+    config,region,next:config.delay,remaining:0,random:rng(b.seed+34577*(region+1),!!s.operation)}))
   b.pending=[];b.shellPool=[]
   b.sanctuaries=s.territory?[at(s.map,'alpha'),at(s.map,'bravo'),
     ...b.config.territory.sides.flatMap(side=>side.spawns)]:['alpha','bravo','extract'].map(k=>at(s.map,k))

@@ -4,6 +4,7 @@
  *
  *   npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0 ws@8 https-proxy-agent@9
  *   node tests/network-live.mjs --direct
+ *   node tests/network-live.mjs --direct --story
  *   node tests/network-live.mjs --direct --play   (also walk all five Iron Junction operations)
  *   node tests/network-live.mjs --broker
  *
@@ -237,6 +238,34 @@ async function walkTogether(h,g,crouch=false){
     assert.fail('The two commanders could not reach '+JSON.stringify(aims))
   }
   return {walk,tick}
+}
+async function storyOperation(){
+  const file=JSON.parse(await readFile(new URL('./fixtures/story.json',import.meta.url),'utf8'))
+  const [h,g]=await connectDirect(editableMap(file))
+  const a=h.app.sim,b=g.app.sim
+  assert.deepEqual(a.map.operation,b.map.operation)
+  const {walk,tick}=await walkTogether(h,g)
+  const [required]=a.operation.stages[0].goals
+  await walk(pos(0,22),pos(0,30))
+  a.interact(0)
+  await walk(pos(0,22),required)
+  g.command('interact',[])
+  await until(()=>required.side===1)
+  while(a.time<11)await tick()
+  h.sendState()
+  await until(()=>b.saved&&b.territory.outcome)
+  assert.equal(a.status,'live')
+  assert.equal(a.territory.outcome,b.territory.outcome)
+  assert.equal(a.operation.bonus,1)
+  assert.deepEqual(a.notebook,b.notebook)
+  await walk(a.extract,required)
+  assert.equal(a.progress,0)
+  await walk(a.extract,a.extract)
+  for(let i=0;i<65&&a.status==='live';i++)await tick()
+  await until(()=>b.status==='won')
+  assert.equal(a.operation.reason,'won')
+  assert.deepEqual(a.notebook,b.notebook)
+  console.log('Story passed direct WebRTC with Alpha evidence, Bravo intelligence, independent battle and joint extraction.')
 }
 async function splitOperation(){
   const selection={index:1,seed:195},map=cooperativeMap()
@@ -770,7 +799,8 @@ async function broker(){
 }
 let status=0
 try{
-  if(mode==='--direct')await direct()
+  if(mode==='--direct'&&process.argv.includes('--story'))await storyOperation()
+  else if(mode==='--direct')await direct()
   else await broker()
 }catch(error){
   console.error(error)

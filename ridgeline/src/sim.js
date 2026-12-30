@@ -164,7 +164,7 @@ export class Mission {
     }
     for(let side=0;side<(coop?2:1);side++){
       const start=at(map,side===0?'alpha':'bravo')
-      const goal=territorial??(plan?plan.stages[0].goals.find(g=>!g.optional):
+      const goal=territorial??(plan?.story?this.extract:plan?plan.stages[0].goals.find(g=>!g.optional):
         map.collectIntel?map.intel[0]:at(map,'prisoner'))
       const leader=add('leader',side,-1,start,start.heading??bearing(start,map.battlefield?.points[1]??goal))
       this.inputs[side].yaw=leader.yaw;this.inputs[side].pitch=-.115;leader.pitch=-.115
@@ -199,7 +199,7 @@ export class Mission {
     startJeeps(this,jeeps)
     if(map.battlefield){
       startTerritory(this)
-      startBattle(this,add,battleSeed??Math.floor(Math.random()*4294967296))
+      startBattle(this,add,battleSeed??plan?.seed??Math.floor(Math.random()*4294967296))
       if(this.territory)countForces(this)
       startMotor(this)
       this.world.setJeeps(this.jeeps)
@@ -217,7 +217,7 @@ export class Mission {
     if(this.events.length>160)this.events.shift()
   }
   message(text,side=-1){this.emit('msg',{text,side})}
-  objective(side=0){return this.territory?this.map.battlefield.territory:this.operation?operationTarget(this,side):this.saved?this.extract:this.intel?objectiveSite(this,side):this.prisoner}
+  objective(side=0){return this.operation?operationTarget(this,side):this.territory?this.map.battlefield.territory:this.saved?this.extract:this.intel?objectiveSite(this,side):this.prisoner}
   // Bodies, callsigns and equipment stay put. Only the command slot changes.
   // The roster is in stable ID order so repeated switches visit every survivor.
   switchSoldier(side,id=null){
@@ -310,8 +310,8 @@ export class Mission {
     }
     if(other)return {action:'revive',u:other,label:'Revive '+other.name}
     const vehicle=jeepInteraction(this,p)
-    if(this.territory)return vehicle
     if(this.operation)return operationInteraction(this,p)??vehicle
+    if(this.territory)return vehicle
     if(this.intel)return intelInteraction(this,p)??vehicle
     const v=this.prisoner
     if(v.hp<=0||!this.inReach(p,v)||this.saved&&this.escort===side&&vehicle)return vehicle
@@ -346,7 +346,7 @@ export class Mission {
   }
   interact(side){
     const action=this.nextInteraction(side)
-    if(!action){this.message(this.territory?'Move closer to a casualty':this.operation?'Move closer to an active search, vehicle marker or casualty':this.intel?'Move closer to a casualty or an intel case':'Move closer to a casualty or the prisoner',side);return}
+    if(!action){this.message(this.notebook?'Nothing to interact with':this.territory?'Move closer to a casualty':this.operation?'Move closer to an active search, vehicle marker or casualty':this.intel?'Move closer to a casualty or an intel case':'Move closer to a casualty or the prisoner',side);return}
     if(action.action==='drive')return enterJeep(this,side,action.vehicle)
     if(action.action==='exit')return exitJeep(this,this.jeeps[this.players[side].transport])
     if(action.action==='revive')return
@@ -1030,7 +1030,7 @@ export class Mission {
     if(this.reports.length)expireReports(this)
     this.firstPatrols=null
     this.pings.forEach((p,i)=>{if(p&&(p.life-=dt)<=0)this.pings[i]=null})
-    if(this.territory){advanceTerritory(this,dt);return}
+    if(this.territory){advanceTerritory(this,dt);if(!this.operation)return}
     if(this.operation){advanceOperation(this,dt,EXFIL);return}
     if(this.intel)updateIntel(this,dt,EXFIL)
     else this.prisonerRisk(dt)

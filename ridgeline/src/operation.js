@@ -2,6 +2,7 @@
 // Stable unit slots let the existing renderer, orders and replication
 // follow reinforcements without creating a second kind of actor.
 import {dist2,bearing,point,pos} from './world.js'
+import {openNotebook,recordSearch} from './notebook.js'
 import {saveStage} from './checkpoint.js'
 import {MAX_HP} from './combat.js'
 import {ARMORY,issueGuard} from './arsenal.js'
@@ -68,7 +69,7 @@ function enter(sim,index){
   for(const p of op.posts)if(p.stage===index+1)p.armed=true
   sim.progress=0
   showObjectives(sim)
-  if(index)sim.message('Stage '+(index+1)+'  /  '+stage.name)
+  if(index&&!op.story)sim.message('Stage '+(index+1)+'  /  '+stage.name)
 }
 export function startOperation(sim){
   const plan=sim.map.operation
@@ -85,6 +86,7 @@ export function startOperation(sim){
       op.opposition==='mobile'?ARMORY[p.slot%3?'aks':'ak74']:issueGuard(p.slot)
     g.ammo=gun.mag;g.reserve=gun.reserve
   }
+  if(op.story)openNotebook(sim)
   enter(sim,0)
 }
 
@@ -109,15 +111,15 @@ export function operationInteraction(sim,p){
     if(g.side===p.side){goal=g;break}
   }
   if(!goal)return null
-  if(goal.side!==-1)return {action:'busy',label:sim.players[goal.side].name+' · '+goal.name+' '+Math.floor(100*goal.elapsed/goal.seconds)+'%'}
-  const verb=goal.kind==='disable'?'Disable '+(sim.vehicles[goal.vehicle].k==='armor'?'carrier':'truck'):'Search '+goal.code
+  if(goal.side!==-1)return {action:'busy',label:sim.players[goal.side].name+' · '+(goal.intel?'Searching':goal.name)+' '+Math.floor(100*goal.elapsed/goal.seconds)+'%'}
+  const verb=goal.kind==='disable'?'Disable '+(sim.vehicles[goal.vehicle].k==='armor'?'carrier':'truck'):goal.intel?'Search':'Search '+goal.code
   return {action:'operation',goal,label:verb+' · '+goal.seconds+' s'}
 }
 export function beginTask(sim,side,goal){
   const stage=current(sim.operation)
   if(stage.goals.some(g=>g.side===side))return
   goal.side=side;goal.actor=sim.players[side].id
-  sim.message(goal.name+'  /  Stay close for '+goal.seconds+' s',side)
+  sim.message((goal.intel?'Searching':goal.name)+'  /  Stay close for '+goal.seconds+' s',side)
 }
 
 function updateManual(sim,g,dt){
@@ -126,7 +128,7 @@ function updateManual(sim,g,dt){
   if(g.side<0)return
   const p=sim.players[g.side]
   if(p.id!==g.actor||p.vault||!sim.inReach(p,g)){
-    sim.message(g.name+' interrupted  /  Move closer and retry',g.side)
+    sim.message((g.intel?'Search':g.name)+' interrupted  /  Move closer and retry',g.side)
     g.side=g.actor=-1;g.elapsed=0
     return
   }
@@ -164,7 +166,7 @@ function tickGoal(sim,g,dt,radius){
           // A bonus or one route among several can be retaken. Losing
           // control of it cannot silently make that route mandatory.
           g.taken=false;g.elapsed=g.breach=0
-          sim.message('Lost '+g.name+'  /  Retake to restart')
+          if(!sim.notebook)sim.message('Lost '+g.name+'  /  Retake to restart')
         }
       }else g.elapsed=occupied&&!g.contested?g.elapsed+dt:0
     }
@@ -172,7 +174,10 @@ function tickGoal(sim,g,dt,radius){
   if(g.elapsed<g.seconds-1e-8)return
   g.elapsed=g.seconds;g.done=true;g.active=false;g.side=g.actor=-1
   if(g.optional)sim.operation.bonus++
-  sim.message((g.optional?'Bonus':'Complete')+'  /  '+g.name)
+  if(g.intel){
+    recordSearch(sim,g)
+    sim.message('Notebook  /  '+g.intel.title)
+  }else if(!sim.notebook)sim.message((g.optional?'Bonus':'Complete')+'  /  '+g.name)
 }
 
 // Once-only entries. A blocked approach postpones the arrival, never
@@ -191,6 +196,7 @@ function reinforcements(sim){
       sim.message('Second pair on the field')
     }
   }
+  if(!op.posts.length)return
   let count=0
   for(let i=0;i<op.posts.length;i++){
     if(live(sim.guards[i]))count++
@@ -209,7 +215,7 @@ function reinforcements(sim){
     }
     join(g,post.at)
     op.nextArrival=t+op.interval
-    if(t-op.lastNotice>=7){
+    if(!op.story&&t-op.lastNotice>=7){
       sim.message('Enemy reinforcements arriving')
       op.lastNotice=t
     }

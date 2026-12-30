@@ -95,7 +95,7 @@ function intelGoals(map,s){
 function briefTime({map,briefMap,night,original,practice}){
   map=briefMap??map
   const time=night?'22:30':map.range?'16:30':map.intel?'06:40':'05:40'
-  const location=map.battlefield?.territory?'Territorial Supremacy':map.operation?esc(map.operation.name)+(map.environment.visibility?' · Fog '+map.environment.visibility+' m':''):
+  const location=!map.operation&&map.battlefield?.territory?'Territorial Supremacy':map.operation?esc(map.operation.name)+(map.environment.visibility?' · Fog '+map.environment.visibility+' m':''):
     map.range||map.intel&&!map.collectIntel?'Sonora, Mexico':map===original||practice?'Karska Pass':
     map.environment?.visibility?`Fog · ${map.environment.visibility} m`:map.collectIntel?'Intelligence':'Rescue'
   return `${ico(night?'moon':'sun',18)} ${time} &nbsp; / &nbsp; ${location}`
@@ -136,7 +136,9 @@ export function briefing(app){
           app.practice?
           'Four sentries face away. Hold '+keyHint(s,'aim','Right click','LT')+' to aim and press '+keyHint(s,'identify','Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':
           missionBrief(app)}</p>
-        <div class="goals">${op?operationOrders(map):zone?`
+        <div class="goals">${op?.story?`
+          <div class="row">${ico('layers')}<div><strong>Captain’s notebook</strong><p>Open the field menu with ${keyHint(s,'pause','P','Menu')} to review orders and intelligence.</p></div></div>
+          <div class="row">${ico('flag')}<div><strong>Recover and extract</strong><p>Press ${keyHint(s,'interact','E','A')} to search and stay close. Once the material is secure, proceed to extraction.</p></div></div>`:op?operationOrders(map):zone?`
           <div class="row">${ico('target')}<div><strong>Control zone · ${zone.radius} m radius</strong><p>Only combat-ready infantry on foot count. Lose the advantage and the timer resets.</p></div></div>
           ${territoryForces(zone)}`:range?`
           <div class="row">${ico('target')}<div><strong>Choose a target</strong><p>Use ${keyHint(s,'rangePrev rangeNext','← →','D-pad ← →')} for distance and ${keyHint(s,'rangeFace','F','A')} for paper or steel. Mount a fitted bipod with ${keyHint(s,'rangeCrouch','C','LS')}.</p></div></div>
@@ -260,7 +262,7 @@ export function settings(app,tab='settings'){
       <p><b>Automatic fire.</b> The muzzle climbs during sustained fire. Short bursts give the weapon time to settle. Incoming rounds close to the face affect both aim and awareness. In Settings you can adjust suppression separately for commanders and AI.</p>
       <p><b>Field HUD.</b> ${revealHint(s)}. Use HUD to choose Full, Simple, Off or a custom mix.</p>
       <p><b>Vision.</b> Use ${keyHint(s,'vision','O','Hold ↓ without LT')} to cycle through green night vision, white-hot thermal and normal sight. Thermal shows heat from friends and enemies alike. Use binoculars to identify and tag a guard.</p>
-      ${app.map?.battlefield?.territory?`<p><b>Territorial Supremacy.</b> ${territoryBrief(app.map.battlefield.territory)} Use ${keyHint(s,'map','Tab','View')} to check the boundary and send a pair into the zone.</p>`:app.map?.intel?`<p><b>${app.map.collectIntel?'Intel sites':'Siesta Village'}.</b> Use ${keyHint(s,'mapZoom','Z','RT')} on the map to zoom in on doorways. With the default squad, ${keyHint(s,'soldier2','6','Tap Y to cycle','switch')} switches to Sato with the Mk 13 Mod 7.</p>
+      ${app.sim?.notebook?`<p><b>Captain’s notebook.</b> Review orders, reports and recovered intelligence in the field menu.</p>`:app.map?.battlefield?.territory?`<p><b>Territorial Supremacy.</b> ${territoryBrief(app.map.battlefield.territory)} Use ${keyHint(s,'map','Tab','View')} to check the boundary and send a pair into the zone.</p>`:app.map?.intel?`<p><b>${app.map.collectIntel?'Intel sites':'Siesta Village'}.</b> Use ${keyHint(s,'mapZoom','Z','RT')} on the map to zoom in on doorways. With the default squad, ${keyHint(s,'soldier2','6','Tap Y to cycle','switch')} switches to Sato with the Mk 13 Mod 7.</p>
       <p><b>Copy intel.</b> Approach with a teammate, press ${keyHint(s,'interact','E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover a pair.</b> On the map, select <b>Recon point</b> in Movement. Place the last stop on a gold case and send the pair with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}
       <p><b>Squad setup.</b> Give any role to each of your five soldiers, including yourself. In co-op, both leaders see changes live. Each soldier keeps their kit, health and ammo when you switch.</p>
@@ -355,6 +357,7 @@ export function bindPreferences(app){
   }
 }
 function runSummary(sim){
+  if(sim.notebook)return '<div class="op-run"><strong>'+esc(sim.operation.name)+'</strong> · Seed '+sim.operation.seed+'</div>'
   if(sim.territory){
     const {counts,reserves}=sim.territory
     return `<div class="op-run"><strong>${territoryStatus(sim)}</strong>
@@ -379,7 +382,7 @@ export function pause(app){
   return `<div class="small-menu enters"><span class="eyebrow">${esc(app.map.name)} &nbsp; / &nbsp; ${app.net?.connected?'Online · Mission continues':'Solo'}</span>
     <h1 class="hero">${app.net?.connected?'Field menu':'Paused'}</h1>
     ${runSummary(app.sim)}
-    <div class="stack">${btn('Resume','resume','play','primary big')+btn('Command wheel','layout','wheel')+btn('Controls','controls','pad')+btn('Settings','settings','settings')}
+    <div class="stack">${btn('Resume','resume','play','primary big')+notebookButton(app.sim)+btn('Command wheel','layout','wheel')+btn('Controls','controls','pad')+btn('Settings','settings','settings')}
     ${app.side===0?btn('Restart mission','restart','rotate'):''}
     ${replayOptions(app)}
     ${app.playtest?app.bench.playtestButton():''}
@@ -390,10 +393,10 @@ export function debrief(app){
   const s=app.sim,t=s.stats,won=s.status==='won',op=s.operation
   const actions=`
     ${app.side===0?btn('Replay mission','restart','rotate','primary big'):'<p class="sea">Waiting for the host to restart.</p>'}
-    ${replayOptions(app)}
+    ${notebookButton(s)+replayOptions(app)}
     ${app.playtest?app.bench.playtestButton():''}
     ${btn(app.playtest?'Return to editor':'Main menu','leave',app.playtest?'editor':'home')}`
-  if(s.territory)return territoryReport(s,clockText,kitDebrief(s),actions)
+  if(s.territory&&!op)return territoryReport(s,clockText,kitDebrief(s),actions)
   const outcome={won:'Operation complete',time:'Time expired',position:'Position lost',team:'Squad down'}
   return `<div class="small-menu debrief enters${op?' op-report':''}"><div class="eyebrow">After action &nbsp; / &nbsp; ${esc(app.map.name)}</div>
     <h1 class="hero">${op?outcome[op.reason]:won?'Extracted':s.prisoner?.dead?'Prisoner lost':'Squad down'}</h1>
@@ -403,3 +406,24 @@ export function debrief(app){
     <div class="stack">${actions}</div></div>`
 }
 export function clockText(n){return Math.floor(n/60).toString().padStart(2,'0')+':'+Math.floor(n%60).toString().padStart(2,'0')}
+
+const notebookButton=sim=>sim.notebook?btn('Captain’s notebook','notebook','layers'):''
+export function notebookPage(app){
+  const {sim,entryIndex:i}=app,entries=sim.notebook,e=entries[i]
+  return `<div class="field-book">
+    <header><div class="eyebrow">${esc(sim.map.name)} &nbsp; / &nbsp; ${esc(sim.operation.name)}</div>
+      <h1 class="hero">Captain’s notebook</h1></header>
+    <article aria-live="polite">
+      <div class="mono row between"><strong>${e.kind}</strong><time>+${clockText(e.time)}</time></div>
+      <h2>${esc(e.title)}</h2><div class="cap muted">${esc(e.source)}</div>
+      <p>${esc(e.text)}</p>${e.orders?`<p>${esc(e.orders)}</p>`:''}
+    </article>
+    <div class="row wrap between">
+      ${btn('Older','note-prev','','',i?'':'disabled')}
+      <span class="mono">ENTRY ${i+1} / ${entries.length}</span>
+      ${btn('Newer','note-next','','',i+1<entries.length?'':'disabled')}
+    </div>
+    <div class="row between">${btn('Back','back','back','slim')}
+      ${sim.coop&&sim.status==='live'?'<span class="sea">Online · Mission continues</span>':''}</div>
+  </div>`
+}

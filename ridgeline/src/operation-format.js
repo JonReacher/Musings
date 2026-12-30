@@ -1,5 +1,6 @@
 // The portable file is deliberately finite. Every reference is local
 // and forward progress never depends on arbitrary code or raw actor IDs.
+import {messages} from './notebook.js'
 import {templates,goalKinds,issueModes,oppositionModes,motorPools,stageConditions,triggers,times} from './operation-plan.js'
 
 const difficulties={scout:1,regular:1,veteran:1}
@@ -50,7 +51,38 @@ export function cleanSelection(value,count){
   return {index:number(value.index,0,count,'mission number'),seed:number(value.seed,0,4294967295,'mission seed')}
 }
 
-function readStage(s,bound,i){
+function line(value,max,field){
+  if(typeof value!=='string'||!value.trim()||value.length>max||/[\x00-\x1f\x7f]/.test(value))
+    throw Error('Use 1–'+max+' characters on one line for '+field+'.')
+  return value
+}
+function readStory(op,stages){
+  const {radio={}}=record(op.story,'story settings')
+  line(op.brief,140,'local orders')
+  const required=(stage,kind)=>stage.when==='always'&&stage.mode==='all'&&stage.goals.some(g=>g.kind===kind&&!g.optional)
+  if(!stages.slice(0,-1).some(s=>required(s,'search'))||!required(stages.at(-1),'extract'))
+    throw Error('Use an unconditional All stage with required search before a final unconditional All stage with required extraction.')
+  for(const stage of stages){
+    if(stage.goals.some(g=>g.kind==='search'&&!g.optional)&&
+      (!required(stage,'search')||stage===stages.at(-1)))
+      throw Error('Keep every required search unconditional and before extraction.')
+    if(stage!==stages.at(-1)&&stage.goals.some(g=>g.kind==='extract'))
+      throw Error('Place extraction in the last stage.')
+  }
+  const story={radio:{}}
+  for(const [key,cue] of Object.entries(record(radio,'radio messages'))){
+    if(!messages.includes(key))throw Error('Unknown radio message '+key+'.')
+    const {text,source,clip}=record(cue,key)
+    const message=story.radio[key]={text:line(text,320,key)}
+    if(source!==undefined)message.source=line(source,48,'radio source')
+    if(clip!==undefined){
+      if(!/^[a-zA-Z0-9_.-]+$/.test(line(clip,64,'radio clip')))throw Error('Use a local radio clip ID.')
+      message.clip=clip
+    }
+  }
+  return story
+}
+function readStage(s,bound,i,story){
   const field='stage '+(i+1)
   const name=label(s,field),mode=choice(s.mode,{all:1,any:1},'All or Any for '+field)
   const when=choice(s.when,stageConditions,'a condition for '+field)
@@ -66,7 +98,17 @@ function readStage(s,bound,i){
       if(mode==='any'&&!previous.optional)
         throw Error('Completing the earlier task would already finish '+field+'. Use All or remove the prerequisite.')
     }
-    return {name,kind,at:zone(g.at,bound,target),seconds:number(g.seconds,1,300,target+' seconds'),optional,after}
+    const at=zone(g.at,bound,target)
+    const goal={name,kind,at,seconds:number(g.seconds,1,300,target+' seconds'),optional,after}
+    if(story&&kind==='search'){
+      const {title,source,text}=record(g.intel,'acquired intelligence for '+target)
+      goal.intel={title:line(title,64,'intel title'),source:line(source,48,'intel source'),text:line(text,320,'intel text')}
+      if(g.at.alternates!==undefined){
+        if(at.other)throw Error('Choose other or alternates for '+target+'.')
+        at.alternates=list(g.at.alternates,1,7,'alternate search locations',p=>location(p,bound,target+' alternate'))
+      }
+    }else if(story&&(g.intel!==undefined||g.at.alternates!==undefined))throw Error('Only search tasks take intelligence or alternate lists.')
+    return goal
   })
   const required=goals.filter(g=>!g.optional).length
   if(!required)throw Error('Set at least one required task in '+field+'.')
@@ -84,7 +126,7 @@ function readOperation(op,bound,index){
   const name=label(op,'operation '+index)
   if(Object.hasOwn(op,'brief')&&(typeof op.brief!=='string'||op.brief.length>140||/[\x00-\x1f\x7f]/.test(op.brief)))
     throw Error('Keep the briefing to a single line of 140 characters or fewer.')
-  const stages=list(op.stages,1,8,'stages',(stage,i)=>readStage(stage,bound,i))
+  const stages=list(op.stages,1,8,'stages',(stage,i)=>readStage(stage,bound,i,op.story!==undefined))
   let bonus=false
   for(const [i,stage] of stages.entries()){
     if(stage.when==='bonus'&&!bonus)throw Error('Add an earlier optional task before the bonus condition in stage '+(i+1)+'.')
@@ -112,7 +154,7 @@ function readOperation(op,bound,index){
     vehicles:choice(op.vehicles,motorPools,'vehicle availability'),
     alpha:zone(op.alpha,bound,'Alpha'),bravo:zone(op.bravo,bound,'Bravo'),exit:zone(op.exit,bound,'extraction'),
     support:number(op.support,0,stages.length,'second pair arrival'),rally:zone(op.rally,bound,'support'),
-    posts,stages}
+    posts,stages,...(op.story===undefined?{}:{story:readStory(op,stages)})}
 }
 export function cleanOperations(raw,bound){
   const operations=list(raw.operations,1,8,'operations',(op,i)=>{

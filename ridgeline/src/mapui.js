@@ -87,11 +87,11 @@ function routeLine(c,px,route,color,scale){
 }
 function labelHeight(px,cursor,sim,x,w,top,bottom,scale,room,labels){
   const z=px(cursor.z),occupied=[]
-  if(sim.territory){
+  if(sim.operation){
+    if(!sim.notebook)for(const g of currentStage(sim.operation).goals)occupied.push([px(g.x),px(g.z)])
+  }else if(sim.territory){
     const zone=sim.map.battlefield.territory
     occupied.push([px(zone.x),px(zone.z)])
-  }else if(sim.operation){
-    for(const g of currentStage(sim.operation).goals)occupied.push([px(g.x),px(g.z)])
   }else if(sim.intel){
     for(const site of sim.intel)occupied.push([px(site.x),px(site.z)])
     occupied.push([px(sim.extract.x),px(sim.extract.z)])
@@ -227,11 +227,11 @@ export class MapUI{
         <button data-do="map-resume" class="btn slim"><kbd id="tm-back-key"></kbd> Close map</button></div>
       </header>
       <div class="tm-layout">
-        <section class="tm-map${sim.intel?' tm-village':sim.operation?' tm-operation':''}">
+        <section class="tm-map${sim.intel?' tm-village':sim.operation&&!sim.notebook?' tm-operation':''}">
           <div class="tm-heading"><div class="tm-objective"></div><span class="tm-grid mono"></span>
             <button class="tm-zoom hint" data-do="map-zoom"></button>
           </div>
-          ${sim.operation?`<aside class="tm-rail">
+          ${sim.operation&&!sim.notebook?`<aside class="tm-rail">
             <div class="tm-locate">${ico('target',17)} Locate objective</div>
             <div class="tm-goals" role="group" aria-label="Current objectives. Select one to locate it."></div>
           </aside>`:''}
@@ -403,7 +403,7 @@ export class MapUI{
   locateGoal(index){
     const {sim}=this.app
     const g=sim.operation&&currentStage(sim.operation).goals[index]
-    if(!g)return
+    if(!g||sim.notebook)return
     const {bound}=this.chart
     this.pan=null;this.pointerInside=false
     while(this.nextZoom>1&&bound*2/this.zoom>116)this.zoom=this.nextZoom
@@ -576,7 +576,8 @@ export class MapUI{
     this.aim(pos(this.cursor.x,this.cursor.z))
     this.html('summary',ordersPanel(sim,side,group))
     this.html('ally',partnerPanel(sim,side))
-    if(sim.operation)this.operationPanel(sim,side,pad)
+    if(sim.notebook)this.html('objective','<strong>'+esc(sim.operation.name)+'</strong> <span class="mono">'+operationClock(sim)+'</span>')
+    else if(sim.operation)this.operationPanel(sim,side,pad)
     else this.classicPanel(sim,side,player)
     this.html('live',!player.hp?'<b class="red">Leader down</b>':sim.alertUntil>sim.time?'<b class="red">Contact</b>':'Live')
     this.describe(sim,side,group,pad,pairs)
@@ -645,7 +646,7 @@ export class MapUI{
     const mine=sim.mines.find(m=>dist2(m,cursor)<1.55**2)
     const vehicle=sim.vehicles.find(t=>cursor.x>=t.left&&cursor.x<=t.right&&cursor.z>=t.top&&cursor.z<=t.bottom)
     let goal=null
-    if(sim.operation){
+    if(sim.operation&&!sim.notebook){
       const reach=16/(this.chart.S*this.zoom)
       for(const g of currentStage(sim.operation).goals){
         const d=dist2(g,cursor)
@@ -692,7 +693,7 @@ export class MapUI{
       text=spec.name+' · '+(!vehicle.integrity?'Disabled · Cover':vehicle.integrity<spec.integrity?'Damaged':'AT target')
       color=GOLD
     }
-    if(sim.territory&&!blocked.length&&selected<0&&!soldier&&!report&&!mine&&!vehicle&&pairs.length){
+    if(sim.territory&&!sim.notebook&&!blocked.length&&selected<0&&!soldier&&!report&&!mine&&!vehicle&&pairs.length){
       const zone=sim.map.battlefield.territory
       text+=' · '+(dist2(cursor,zone)<=zone.radius**2?'Inside zone':'Outside zone')
     }

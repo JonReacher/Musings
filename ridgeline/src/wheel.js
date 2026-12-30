@@ -126,6 +126,7 @@ const aimName=(app,p)=>{
   const site=sim.intel?.find(site=>dist(p,site)<4)
   if(site)return site.name+(site.done?' · Secured':' · Intel')
   if(sim.prisoner&&dist(p,sim.prisoner)<=1.75)return sim.map.teamRescue?'Scout':'Prisoner'
+  if(sim.notebook)return app.screen==='map'?'Map point':'Target'
   if(sim.operation){
     const op=sim.operation,task=op.stages[op.stage].goals.find(g=>g.active&&dist(p,g)<=4.8)
     if(task)return 'Objective '+task.code

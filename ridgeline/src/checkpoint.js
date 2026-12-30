@@ -12,8 +12,15 @@ function copyRun(source){
     if(u.sidearm)seen.set(u.sidearm,u.sidearm)
   }
   function copy(value){
+    if(typeof value==='function'&&value.state)return rng(value.state(),true)
     if(!value||typeof value!=='object')return value
     if(seen.has(value))return seen.get(value)
+    if(value instanceof Map){
+      const map=new Map()
+      seen.set(value,map)
+      for(const [k,v] of value)map.set(copy(k),copy(v))
+      return map
+    }
     if(value instanceof Set){
       // Shotgun pellets share one hit and warning record.
       const set=new Set()
@@ -39,6 +46,10 @@ export function retryStage(sim){
   if(!sim?.checkpoint||sim.coop||sim.status==='won')return false
   const {state,seed,integrity}=sim.checkpoint
   Object.assign(sim,copyRun(state))
+  if(sim.battlefield){
+    sim.world.mobiles=sim.battlefield.vehicles
+    sim.world.craters=sim.battlefield.craters
+  }
   sim.world.setJeeps(sim.jeeps)
   attachSites(sim)
   sim.vehicles.forEach((v,i)=>{v.integrity=integrity[i]})

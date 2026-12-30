@@ -112,7 +112,7 @@ export function produce(recipe,{source,regenerate=[],forceDefaults}={}){
   }
   if(data.version===5&&changed.has('operations')&&Object.hasOwn(data,'battlefield')&&!p.battlefield)
     throw Error('Rename custom battlefield data before regenerating operations.')
-  if(p.battlefield&&data.version===5&&!changed.has('operations'))
+  if(p.battlefield&&data.version===5&&!changed.has('operations')&&!data.operations.every(op=>op.story))
     throw Error('Battlefields require a classic mission without staged operations.')
   const terrainPass=changed.has('terrain')?ground(p.terrain,old?.terrain,data,regenerate):undefined
   const existing=changed.has('mission')||regenerate.includes('operations')?undefined:data.operations

@@ -264,7 +264,15 @@ export function cleanMap(raw){
   if(m.version===5)Object.assign(m,cleanOperations(raw,bound))
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
   const xy=(o,max=bound-1)=>pos(number(o?.x,max),number(o?.z,max))
-  if(m.version===4&&Object.hasOwn(raw,'battlefield'))m.battlefield=cleanBattlefield(raw.battlefield,xy)
+  // Legacy v5 files may use 'battlefield' for opaque author metadata.
+  if((m.version===4||m.operations?.some(op=>op.story))&&Object.hasOwn(raw,'battlefield')){
+    m.battlefield=cleanBattlefield(raw.battlefield,xy)
+    for(const op of m.operations??[]){
+      if(!op.story)throw Error('Use Story operations for a shared battlefield.')
+      if(m.battlefield.territory&&(op.posts.length||op.support!==1||op.vehicles!=='all'))
+        throw Error('Territorial operations use both pairs, all vehicles and no additional enemy posts.')
+    }
+  }
   if(Object.hasOwn(raw,'terrainPaint')){
     const paint=raw.terrainPaint
     if(m.landform)m.terrainPaint=cleanPaint(paint,(bound+1)**2)

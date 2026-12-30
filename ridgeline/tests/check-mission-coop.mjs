@@ -17,7 +17,7 @@ function state(){
     return [u.id,u.side,u.role,u.slot,u.hp,!!u.waiting,u.kit,Math.round(100*p.x),Math.round(100*p.z)]
   })
   const zone=s.map.battlefield?.territory,t=s.territory
-  const goals=zone?[['territory',zone.x,zone.z,zone.radius,zone.ratio,zone.hold,zone.minimum]]:
+  const goals=zone&&!op?[['territory',zone.x,zone.z,zone.radius,zone.ratio,zone.hold,zone.minimum]]:
     op?op.stages.flatMap(stage=>stage.goals.map(g=>
     [g.kind,g.name,g.x,g.z,g.active,g.done,Math.round(100*g.elapsed)])):
     (s.intel??[s.prisoner]).map(o=>[o.name,o.x,o.z,!!o.done])
@@ -26,7 +26,7 @@ function state(){
     units,players:s.players.map(p=>p.id),bravoCrouched:s.players[1].crouch,
     territory:t?{counts:t.counts,active:t.active,starting:t.starting,deployed:t.deployed,reserves:t.reserves,
       replacements:t.replacements,leader:t.leader,held:Math.round(100*t.held),reason:t.reason}:null,
-    exit:zone?null:[s.extract.x,s.extract.z],goals}}
+    ...(s.notebook?{notebook:s.notebook}:{}),exit:zone&&!op?null:[s.extract.x,s.extract.z],goals}}
 }
 async function synchronized(pages){
   const [a,b]=await Promise.all(pages.map(p=>p.evaluate(state)))

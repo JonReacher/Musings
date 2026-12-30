@@ -22,7 +22,7 @@ function equip(u,i,territory){
 
 export function startBattle(sim,add,seed){
   const config=sim.map.battlefield
-  const b=sim.battlefield={config,seed,random:rng(seed),units:[],teams:[[],[]],groups:[[],[]],
+  const b=sim.battlefield={config,seed,random:rng(seed,!!sim.operation),units:[],teams:[[],[]],groups:[[],[]],
     targets:[sim.guards,[...sim.friendlies]],nextWave:[config.waveSeconds,config.waveSeconds],
     points:config.points.map(p=>({...p,owner:-1,pressure:0,count:[0,0]})),
     stats:{shots:[0,0],losses:[0,0],waves:[0,0]},cells:new Map(),nextPlan:0,cursor:0}
@@ -313,7 +313,7 @@ function advance(sim,u,dt){
 
 export function advanceBattle(sim,dt){
   const {battlefield:b,time}=sim
-  if(sim.territory)advanceEntries(sim,activate)
+  if(sim.territory&&!sim.territory.reason)advanceEntries(sim,activate)
   if(time>=b.nextPlan)plan(sim)
   if(!b.indexAt||time>=b.indexAt)index(sim,b)
   b.coverBudget=1;b.navBudget=3

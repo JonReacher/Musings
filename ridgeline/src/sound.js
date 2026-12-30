@@ -16,6 +16,7 @@ import shoutCues from '../assets/shouts.json'
 import {BattleAudio,roomFilter} from './battle-audio.js'
 import {BattleVoices} from './battle-voices.js'
 import {budgets} from './effect-catalog.js'
+import {storyClips} from './story-clips.js'
 import {SquadRadio} from './radio.js'
 import {bearing,clamp} from './world.js'
 import {FieldAudio,bedGain} from './ambience.js'
@@ -106,14 +107,16 @@ export class Sound {
     this.presence.Q.value=.62;this.presence.gain.value=0
     this.effects.connect(this.presence);this.presence.connect(this.worldBus)
     this.set()
-    for(const [name,url] of Object.entries({rifle,arms,reload,crack,ordnance,valley,forest,siesta,foot,radio,shouts})){
+    const sounds={rifle,arms,reload,crack,ordnance,valley,forest,siesta,foot,radio,shouts}
+    for(const [id,url] of Object.entries(storyClips))sounds['story.'+id]=url
+    for(const [name,url] of Object.entries(sounds)){
       const raw=atob(url.split(',')[1]),data=new Uint8Array(raw.length)
       for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i)
       decode(ctx,name,data.buffer).then(buffer=>{
         if(name==='shouts'){this.shoutBank=buffer;this.shouts=shoutCues;return}
         this.buffers[name]=buffer
         if(name==='forest'||name==='siesta')this.ambience(this.arid,this.shelter)
-      }).catch(()=>{})
+      }).catch(()=>{this.buffers[name]=null})
     }
   }
   scene(sim,intel){
@@ -316,6 +319,22 @@ export class Sound {
     this.captionEnd=0
     this.radio=null
   }
+  // Use the existing mic, ducking, caption and mute controls. The cursor
+  // is local and survives radio resets. A resolved request is never replayed.
+  nextTransmission(sim,captions){
+    const entries=sim.notebook
+    while(this.nextNote<entries.length){
+      const e=entries[this.nextNote]
+      if(!e.radio||e.radio==='request'&&sim.territory?.reason){this.nextNote++;continue}
+      const audio=e.clip&&Object.hasOwn(storyClips,e.clip)?'story.'+e.clip:null
+      if(audio&&this.ctx&&this.buffers[audio]===undefined)return
+      this.nextNote++
+      const duration=this.buffers[audio]?.duration
+      if(!duration&&!captions)continue
+      return {speaker:e.source,kind:e.radio==='request'?'danger':'orders',audio:duration?audio:null,
+        cue:[0,duration?duration*1000:clamp(e.text.length*58,2600,16000),e.text]}
+    }
+  }
   updateRadio(events,now=performance.now()/1000){
     const {sim,side,settings:s}=this.app
     const captions=hudLevels(s,this.app.input?.reveal).captions
@@ -338,14 +357,16 @@ export class Sound {
       this.caption.hidden=!captions||now>=this.captionEnd
       this.caption.classList.toggle('simple',captions==='simple')
     }
-    const call=this.radio.step(events,now,now>=this.voicing&&!this.speaker,s.radioBrief)
-    if(!call){
+    const free=now>=this.voicing&&!this.speaker
+    const report=free&&sim.notebook&&this.nextTransmission(sim,captions)
+    const call=this.radio.step(events,now,free&&!report,s.radioBrief)
+    if(!call&&!report){
       for(const e of events)this.battleVoices.event(e,sim,sim.players[side])
       this.battleVoices.frame(sim,sim.players[side])
       return
     }
-    const {key,actor,kind}=call,bank=transmissions[actor.name]
-    const cue=(call.hot&&bank?.[key+'Hot'])||bank?.[key]
+    const {key,actor,kind}=report||call,bank=transmissions[actor?.name]
+    const cue=report?.cue||(call.hot&&bank?.[key+'Hot'])||bank?.[key]
     if(!cue)return
     this.battleVoices.interrupt()
     const [offset,length,words]=cue,duration=length/1000
@@ -354,14 +375,14 @@ export class Sound {
     if(captions){
       const caption=this.caption??=document.getElementById('radio-caption')
       caption.classList.toggle('simple',captions==='simple')
-      caption.firstElementChild.textContent=actor.name
+      caption.firstElementChild.textContent=report?.speaker??actor.name
       caption.lastElementChild.textContent=words
       caption.classList.toggle('urgent',kind==='danger'||kind==='down')
       caption.hidden=false
       this.captionEnd=now+Math.max(1.45,duration+.4)
     }
-    if(!audible)return
-    const source=this.speaker=this.play('radio',1.35*clamp(s.radioVolume/100,0,1),1,0,offset/1000,duration)
+    if(!audible||report&&!report.audio)return
+    const source=this.speaker=this.play(report?.audio??'radio',1.35*clamp(s.radioVolume/100,0,1),1,0,offset/1000,duration)
     source.addEventListener('ended',()=>{if(this.speaker===source)this.speaker=null},{once:true})
     const gain=this.presence.gain,t=this.ctx.currentTime
     gain.cancelScheduledValues(t)

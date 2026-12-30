@@ -95,7 +95,7 @@ globalThis.inspection=(()=>{
 
   function views(names){
     const {sim:s}=app,{world:w}=s
-    const targets=s.territory?s.battlefield.sectors.map(i=>s.battlefield.points[i]):s.operation?s.operation.stages.flatMap(stage=>stage.goals.filter(g=>!g.optional&&g.kind!=='survive')):
+    const targets=s.territory&&!s.operation?s.battlefield.sectors.map(i=>s.battlefield.points[i]):s.operation?s.operation.stages.flatMap(stage=>stage.goals.filter(g=>!g.optional&&g.kind!=='survive')):
       [...(s.intel??[s.prisoner]),s.extract]
     const focus=targets[0]??s.extract
     const result=[]
@@ -208,7 +208,7 @@ globalThis.inspection=(()=>{
   function interact(){
     // Isolate the trigger from navigation and combat in this disposable run.
     const s=app.sim,op=s.operation,leader=s.players[0]
-    if(s.territory){
+    if(s.territory&&!op){
       const p=s.battlefield.points[s.battlefield.sectors[0]]
       leader.x=p.x;leader.z=p.z
       s.step(tick)

@@ -34,11 +34,11 @@ export const schema={
   props:['k','at','r','s'],
   mission:[...singles,'teamRescue','initialRoe','collectIntel','enemies'],
   enemies:['at','to','r'],
-  operations:['name','brief','template','level','limit','cap','interval','jitter','recovery','time','visibility','mist','issue','opposition','vehicles','alpha','bravo','exit','support','rally','posts','stages'],
-  area:['at','radius','other'],
+  operations:['name','brief','story','template','level','limit','cap','interval','jitter','recovery','time','visibility','mist','issue','opposition','vehicles','alpha','bravo','exit','support','rally','posts','stages'],
+  area:['at','radius','other','alternates'],
   posts:['at','to','r','stage','trigger','delay','coop'],
   stages:['name','mode','when','visibility','goals'],
-  goals:['name','kind','at','seconds','optional','after'],
+  goals:['name','kind','intel','at','seconds','optional','after'],
   deployment:['index','seed'],
   sites:['type','at','seed','buildings',...Object.keys(siteOptions)],
   scatter:['at',...Object.keys(populationSettings({seed:1})).filter(k=>k!=='x'&&k!=='z')],
@@ -174,10 +174,12 @@ function classic(m,point){
 }
 
 function resolveOperations(ops,point){
-  function area(p){
+  function area(p,search=false){
     if(p&&Object.hasOwn(p,'at')){
       fields(p,schema.area,'area')
-      return {...zone(point(p.at),p.radius),...(p.other!==undefined?{other:zone(point(p.other))}:{})}
+      if(p.alternates!==undefined&&!search)throw Error('Alternate lists require a Story search.')
+      return {...zone(point(p.at),p.radius),
+        ...(p.alternates!==undefined?{alternates:list(p.alternates,'alternates').map(a=>zone(point(a)))}:{}),...(p.other!==undefined?{other:zone(point(p.other))}:{})}
     }
     return zone(point(p))
   }
@@ -198,7 +200,8 @@ function resolveOperations(ops,point){
         fields(g,schema.goals,'goal')
         if(typeof g.kind!=='string'||!Object.hasOwn(goalKinds,g.kind))throw Error('Unknown goal. Choose '+Object.keys(goalKinds).join(', ')+'.')
         if(g.kind==='extract'&&g.at!==undefined)throw Error('Set operation.exit for extraction. Commander ignores an extract task location.')
-        return g.at===undefined?g:{...g,at:area(g.at)}
+        if(g.intel&&!op.story)throw Error('Intel requires Story settings.')
+        return g.at===undefined?g:{...g,at:area(g.at,op.story&&g.kind==='search')}
       })}
     })
     return op
@@ -282,7 +285,7 @@ export function planRecipe(input,forceDefaults){
   const studioEffects=resolveEffects(r,point,landform)
   let battlefield
   if(r.battlefield!==undefined){
-    if(operations.length)throw Error('Battlefields require a classic mission without staged operations.')
+    if(operations.some(op=>!op.story))throw Error('Battlefields require a classic mission or Story operations.')
     fields(r.battlefield,schema.battlefield,'battlefield')
     const zone=r.battlefield.territory
     if(zone!==undefined){
