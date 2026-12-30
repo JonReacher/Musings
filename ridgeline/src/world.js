@@ -860,6 +860,14 @@ function checkedWorld(map){
         throw Error('Keep the entire territorial radius on the map.')
       if(!points.some(p=>dist(p,zone)<zone.radius))
         throw Error('Place a reachable battlefield position inside the control zone.')
+      for(const [f,side] of zone.sides.entries()){
+        const label=f?'Enemy':'Friendly'
+        for(const q of side.spawns)if(dist(q,zone)<=zone.radius)
+          throw Object.assign(Error(label+' reinforcement spawn must be outside the control zone.'),{point:q})
+        for(const q of [...side.starts,...side.spawns,...side.route])
+          if(w.blocked(q.x,q.z,.45)||!w.nav.reachable(at(m,'alpha'),q))
+            throw Object.assign(Error(label+' deployment and route points need clear access to the city.'),{point:q})
+      }
       if(!w.nav.reachable(at(m,'alpha'),at(m,'bravo')))
         throw Error('Bravo needs a clear route to the control zone.')
     }

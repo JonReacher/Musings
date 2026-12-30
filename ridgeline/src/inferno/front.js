@@ -1,3 +1,4 @@
+import {muster,advanceEntries,marchGoal} from './entry.js'
 import {bearing,clamp,dist2,pos,rng} from '../world.js'
 import {eye,MAX_HP} from '../combat.js'
 import {issueGuard} from '../arsenal.js'
@@ -25,13 +26,19 @@ export function startBattle(sim,add,seed){
     targets:[sim.guards,[...sim.friendlies]],nextWave:[config.waveSeconds,config.waveSeconds],
     points:config.points.map(p=>({...p,owner:-1,pressure:0,count:[0,0]})),
     stats:{shots:[0,0],losses:[0,0],waves:[0,0]},cells:new Map(),nextPlan:0,cursor:0}
+  const sides=config.territory?.sides
+  if(sides){
+    b.nextWave=sides.map(side=>side.interval)
+    b.openingRetry=[2,2];b.arrival=[-Infinity,-Infinity]
+  }
   // Stable slots for the renderer, reconnects and targeting. Each group
   // alternates two pairs laying down fire and crossing the open ground.
   for(const f of [0,1]){
-    for(let j=0;j<config.squads;j++){
+    const slots=sides?sides[f].cap:config.squads*SIZE
+    for(let j=0;j*SIZE<slots;j++){
       const group={f,index:j,point:j%3,units:[],change:6+b.random()*4,contact:null}
       b.groups[f].push(group)
-      for(let i=0;i<SIZE;i++){
+      for(let i=0;i<SIZE&&b.teams[f].length<slots;i++){
         const u=add(f?'guard':'auxiliary',f?2:4,-1,config.bases[f],f?Math.PI:0)
         u.battle=true;u.group=group;u.rank=i;u.returnAt=0
         u.dead=u.waiting=true;u.hp=0
@@ -39,10 +46,12 @@ export function startBattle(sim,add,seed){
         b.targets[1-f].push(u);sim.combatants.push(u)
         equip(u,i)
       }
+      if(sides)continue
       const p=b.points[group.point],base=config.bases[f]
       const start=pos(p.x+(base.x-p.x)*.32,p.z+(base.z-p.z)*.56)
       if(config.preset!=='restrained'||j<Math.ceil(config.squads*.65))deploy(sim,group,start,true)
     }
+    if(sides)muster(sim,f,true,activate)
   }
 }
 
@@ -57,13 +66,7 @@ function deploy(sim,group,start,initial=false,slots=SIZE){
       const offset=(u.rank-1.5)*2.6
       const q=world.safe(pos(start.x+offset+(b.random()-.5)*(k+1),start.z+(b.random()-.5)*(5+k)))
       if(!q||sim.combatants.some(v=>v.hp&&dist2(v,q)<1.1)||!world.nav.reachable(q,b.points[point]))continue
-      const yaw=bearing(q,b.points[point])
-      Object.assign(u,q,{hp:MAX_HP,dead:false,waiting:false,yaw,heading:yaw,home:q,previous:null,
-        moving:0,stress:0,hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,
-        alert:0,known:0,tagged:0,firedUntil:0,phase:'advance',path:[],routeTime:0,coverAfter:0,
-        shelter:null,crouch:false,reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
-        goal:position(world,b.points[point],u.rank,f,b.random)})
-      equip(u,u.rank)
+      activate(sim,u,q)
       count++
       break
     }
@@ -73,6 +76,16 @@ function deploy(sim,group,start,initial=false,slots=SIZE){
     signal(sim,'infantry.wave',{f,point,count,x:start.x,z:start.z})
   }
   return count
+}
+function activate(sim,u,q){
+  const {battlefield:b,world}=sim,{f,point}=u.group
+  const yaw=bearing(q,b.points[point])
+  Object.assign(u,q,{hp:MAX_HP,dead:false,waiting:false,yaw,heading:yaw,home:q,previous:null,
+    moving:0,stress:0,hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,
+    alert:0,known:0,tagged:0,firedUntil:0,phase:'advance',path:[],routeTime:0,coverAfter:0,
+    shelter:null,crouch:false,reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
+    goal:position(world,b.points[point],u.rank,f,b.random)})
+  equip(u,u.rank)
 }
 function position(world,p,i,f,random){
   const spread=p.radius*.65
@@ -141,7 +154,7 @@ function plan(sim){
   }
   for(const f of [0,1]){
     for(const group of b.groups[f])orders(sim,group)
-    if(time>=b.nextWave[f]&&b.director?.reinforcements!==0){
+    if(!sim.territory&&time>=b.nextWave[f]&&b.director?.reinforcements!==0){
       // Send a second section on the exposed flank when a team
       // has lost its foothold. Do not raise the population cap.
       const count=reinforce(sim,f)
@@ -206,7 +219,7 @@ function advance(sim,u,dt){
   }
   const retreat=time<u.retreat
   if(time>=u.shelter?.until)u.shelter=null
-  const goal=retreat?b.config.bases[g.f]:u.shelter?.spot||u.goal
+  const goal=retreat?b.config.bases[g.f]:u.shelter?.spot||(sim.territory?marchGoal(sim,u):u.goal)
   const hold=dist2(u,goal)<1.6
   const covering=target?.hp&&(hold||u.stress||Math.floor(time/3+g.index)%2===(u.rank>>1)||dist2(u,target)<11**2)
   u.crouch=!!(hold||u.stress&&!retreat)
@@ -224,6 +237,7 @@ function advance(sim,u,dt){
 
 export function advanceBattle(sim,dt){
   const {battlefield:b,time}=sim
+  if(sim.territory)advanceEntries(sim,activate)
   if(time>=b.nextPlan)plan(sim)
   if(!b.indexAt||time>=b.indexAt)index(sim,b)
   b.coverBudget=1;b.navBudget=3

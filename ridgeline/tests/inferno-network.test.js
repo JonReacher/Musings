@@ -98,22 +98,24 @@ test('territory requires a matched capability and manifest even on a familiar ba
   const h=client(t)
   h.map=territorialMap()
   const g=join(t,h),offer=h.partner.packets.find(p=>p.t==='manifest')
-  assert.equal(offer.territory,1)
+  assert.equal(offer.territory,2)
   assert.deepEqual(g.map.battlefield.territory,h.map.battlefield.territory)
   assert.match(g.lobbyView(),/Territorial Supremacy/)
   for(const net of [g,h]){
     assert.match(net.lobbyView(),/Control zone.*2:1.*120 s/s)
     assert.doesNotMatch(net.lobbyView(),/Extraction|Prisoner|Copy all three/)
   }
-  const old=new EventEmitter(),packets=[]
-  Object.assign(old,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
-  const other=client(t)
-  other.map=h.map
-  other.bind(old)
   const request=g.partner.packets.find(p=>p.t==='ask')
-  old.emit('data',JSON.stringify({...request,territory:undefined}))
-  other.accept()
-  assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  for(const territory of [undefined,1]){
+    const old=new EventEmitter(),packets=[]
+    Object.assign(old,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
+    const other=client(t)
+    other.map=h.map
+    other.bind(old)
+    old.emit('data',JSON.stringify({...request,territory}))
+    other.accept()
+    assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  }
   const id=offer.id+1
   g.manifest({...offer,id,territory:undefined})
   for(const packet of h.partner.packets.filter(p=>p.t==='chunk'))g.receiveMap({...packet,id})
@@ -123,10 +125,10 @@ test('territory requires a matched capability and manifest even on a familiar ba
 test('host hold survives duplicates, suspension and rejoin, then win and mutual elimination replicate',t=>{
   const h=client(t)
   h.map=territorialMap(3)
+  for(const side of h.map.battlefield.territory.sides)Object.assign(side,{start:10,reserve:0})
   const g=join(t,h,true),s=h.app.sim,copy=g.app.sim
   const remove=u=>Object.assign(u,{hp:0,dead:true})
   s.guards.forEach(remove)
-  s.territory.reserves.fill(0)
   Object.assign(s.players[0],{x:0,z:0})
   const first=snapshot(s,0)
   for(let i=0;i<40;i++)h.step(1/30,neutral())
@@ -147,34 +149,107 @@ test('host hold survives duplicates, suspension and rejoin, then win and mutual 
   for(const net of [h,fresh]){
     assert.equal(net.app.sim.status,'won')
     assert.equal(net.app.sim.territory.held,3)
+    assert.equal(net.app.sim.territory.reason,'hold')
   }
   h.restart()
   assert.equal(fresh.app.sim.territory.held,0)
-  h.app.sim.territory.reserves.fill(0)
   h.app.sim.units.forEach(remove)
   h.step(1/30,neutral())
   assert.equal(h.app.sim.status,'draw')
   assert.equal(fresh.app.sim.status,'draw')
+  assert.equal(fresh.app.sim.territory.reason,'elimination')
 })
 
 test('invalid territorial counters reject an entire snapshot and classic missions reject draws',()=>{
   const sim=new Mission(territorialMap(),{coop:true}),replica=new Replica(sim),before=snapshot(sim,0)
-  const row=[4,2,0,100,0,0,6,4]
+  const row=[4,2,0,100,150,150,6,4,40,40,40,40,4,4,0]
   for(const territory of [
     undefined,null,{},row.slice(1),[...row,1],
     ...row.flatMap((_,i)=>[null,.5,-2,1e9].map(n=>row.with(i,n))),
-    row.with(2,-1),row.with(2,1),row.with(3,101),row.with(6,3),row.with(7,1)
+    row.with(2,-1),row.with(2,1),row.with(3,101),row.with(6,3),row.with(7,1),
+    row.with(8,41),row.with(9,39),row.with(10,41),row.with(11,39),
+    row.with(12,5),row.with(13,5),row.with(14,1),row.with(14,2),row.with(14,3)
   ]){
     const packet=snapshot(sim,0)
     packet.time=100;packet.territory=territory;packet.units[0][3]=1
     assert(!replica.accept(packet))
   }
   assert.deepEqual(snapshot(sim,0),before)
+  assert(replica.accept({...before,time:100,territory:row}))
   for(const state of ['won','lost','draw'])
     assert(!replica.accept({...before,time:100,territory:row,state}))
   const classic=new Mission(infernoMap(),{coop:true}),guest=new Replica(classic)
   assert(!guest.accept({...snapshot(classic,0),territory:row}))
   assert(!guest.accept({...snapshot(classic,0),state:'draw'}))
+})
+
+test('a full territorial roster fits the relay and a new Bravo gets the live reserve ledger',t=>{
+  const h=client(t)
+  h.map=territorialMap()
+  const g=join(t,h)
+  for(const net of [h,g])net.setSquad(Array(5).fill('miner'))
+  g.setReady();h.start()
+  const s=h.app.sim,copy=g.app.sim
+  assert.equal(s.units.length,110)
+  assert.deepEqual(s.territory.starting,[40,40])
+  assert.deepEqual(copy.territory.reserves,[150,150])
+  s.time=45
+  for(let i=0;i<2;i++)h.step(1/30,neutral())
+  assert.deepEqual(s.territory.deployed,[50,50])
+  assert.deepEqual(copy.territory.reserves,[140,140])
+  assert.deepEqual(copy.territory.active,[50,50])
+  // Force a packed update with all 30 mines, 12 craters, 50 sightings
+  // and both commanders' live, draft and queued orders.
+  for(const u of s.friendlies){
+    for(let j=0;j<u.charges;j++)s.mines.push({owner:u.id,x:-40+u.id,z:-60+j,arm:1.5})
+    u.charges=0;u.toolCool=1.5
+  }
+  for(let i=0;i<12;i++)s.battlefield.craters.push({x:-40+i,z:-45+i,radius:12,until:s.time+20})
+  for(const u of s.units)Object.assign(u,{moving:2.9,alert:1,hit:.3,known:19,target:28,flash:.18,reload:1.2})
+  const route=()=>Array.from({length:MAX_STOPS},(_,j)=>({x:-Math.PI/(j+1),z:-Math.E*(j+1),recon:true}))
+  for(const o of s.teams.flat())Object.assign(o,{
+    mode:'recon',roe:'sync',preSync:'return',paused:true,reconRule:'return',reconUntil:s.time+6,
+    points:route(),draft:route(),staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
+  })
+  s.sync=s.players.map((_,side)=>({
+    targets:s.guards.slice(4*side,4*side+4).map((v,j)=>({id:v.id,mask:3,number:j+1})),assignments:[1,2,3,4]
+  }))
+  s.reports=s.guards.map(({id,x,z})=>({id,x,z,time:s.time,side:1,group:2}))
+  s.territory.replacements[1]--
+  h.sendState()
+  const packet=h.partner.packets.at(-1)
+  assert(packet.packed&&Buffer.byteLength(JSON.stringify(packet))<15900)
+  const ledger=snapshot(s,0).territory
+  assert.deepEqual(snapshot(copy,0).territory,ledger)
+  assert.equal(copy.reports.length,50)
+  assert.equal(copy.mines.length,30)
+  const state=snapshot(s,0)
+  assert(!g.replica.accept({...state,territory:ledger.with(13,4)}))
+  assert(!g.replica.accept({...state,territory:ledger.with(4,141).with(10,49).with(6,49)}))
+  g.destroy()
+  const fresh=join(t,h,true)
+  assert.deepEqual(snapshot(fresh.app.sim,0).territory,ledger)
+  h.restart()
+  assert.deepEqual(fresh.app.sim.territory.reserves,[150,150])
+  assert.deepEqual(fresh.app.sim.territory.replacements,[4,4])
+})
+
+test('both peers adjudicate the same optional round limit and reject an altered result',t=>{
+  for(const resolution of ['draw','majority']){
+    const h=client(t)
+    h.map=territorialMap()
+    Object.assign(h.map.battlefield.territory,{timeLimit:30,resolution,radius:5})
+    const g=join(t,h,true),s=h.app.sim
+    Object.assign(s.players[0],{x:0,z:0})
+    s.time=30-1/30
+    h.step(1/30,neutral())
+    const result=resolution==='draw'?'draw':'won'
+    assert.equal(s.status,result)
+    assert.equal(g.app.sim.status,result)
+    assert.equal(g.app.sim.territory.reason,'time')
+    const probe=new Replica(new Mission(h.map,{coop:true}))
+    assert(!probe.accept({...snapshot(s,0),state:'lost'}))
+  }
 })
 
 test('only Alpha selects Ash Crossing intensity, re-offering the roster and preserving it on restart',t=>{

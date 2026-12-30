@@ -37,13 +37,13 @@ function phase(sim,name){
     // contact and return to their own line for ammunition.
     for(const u of b.units)if(u.hp){
       u.target=null;u.aim=false;u.aimTarget=null;u.routeTime=0
-      if(u.rank>0||u.stress)u.retreat=d.until
+      if(!sim.territory&&(u.rank>0||u.stress))u.retreat=d.until
     }
     for(const g of b.groups.flat())g.until=0
   }
   if(name==='rally'||name==='surge'){
     // A losing side stages first. Keep the cap and normal spawn checks.
-    for(const f of [0,1]){
+    if(!sim.territory)for(const f of [0,1]){
       const lost=b.points.filter(p=>p.owner===1-f)
       const target=lost.length?b.points.indexOf(lost[Math.floor(d.random()*lost.length)]):undefined
       if(lost.length>=2){
@@ -66,7 +66,7 @@ export function advanceDirector(sim){
   const missionBusy=sim.release||sim.intel?.some(site=>site.search)
   const leaving=sim.saved||sim.intel?.every(site=>site.done)
   const wounded=sim.players.some(p=>p.hp<=18)||sim.friendlies.filter(u=>u.hp>0).length<=sim.friendlies.length*.6
-  const vulnerable=wounded||missionBusy||leaving
+  const vulnerable=!sim.territory&&(wounded||missionBusy||leaving)
   if(d.phase==='lull'){
     for(const u of b.units)if(u.hp&&dist2(u,b.config.bases[u.group.f])<7**2)u.reserve=u.primary.reserve
     if(time>=d.until)phase(sim,'rally')
@@ -79,7 +79,7 @@ export function advanceDirector(sim){
   }
   // In a contested sector a local reserve can stage a relief attack
   // between phase boundaries. The wave still consumes ordinary vacancies.
-  if(d.events&&time>=d.nextAction&&!vulnerable){
+  if(!sim.territory&&d.events&&time>=d.nextAction&&!vulnerable){
     const candidates=b.points.filter(p=>p.count[0]+p.count[1]>0)
     if(candidates.length){
       const p=candidates[Math.floor(d.random()*candidates.length)],index=b.points.indexOf(p)

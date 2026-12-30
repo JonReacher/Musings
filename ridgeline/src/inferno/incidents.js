@@ -75,12 +75,14 @@ function perform(s,kind,point){
       redirect(s,0,point)
       break
     case 'emergency':
-      if(enemies<=allies||!reinforce(s,0,undefined,point))return false
+      // A territorial emergency can divert a wave that just deployed.
+      // It cannot borrow from the next interval or create another unit.
+      if(enemies<=allies||(s.territory?s.time-b.arrival[0]>2:!reinforce(s,0,undefined,point)))return false
       redirect(s,0,point)
       break
     case 'counterattack':
       if(p.owner===1||!redirect(s,1,point))return false
-      reinforce(s,1,undefined,point)
+      if(!s.territory)reinforce(s,1,undefined,point)
       break
     case 'barrage':{
       const battery=b.batteries.find(a=>!a.remaining&&a.config.kind==='artillery'&&!a.config.cosmetic&&

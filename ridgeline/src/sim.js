@@ -1,4 +1,4 @@
-import {startTerritory,advanceTerritory} from './inferno/territory.js'
+import {startTerritory,advanceTerritory,countForces} from './inferno/territory.js'
 import {startIncidents,advanceIncidents} from './inferno/incidents.js'
 import {startDirector,advanceDirector} from './inferno/director.js'
 import {startBarrage,advanceBarrage} from './inferno/barrage.js'
@@ -190,8 +190,9 @@ export class Mission {
     issueEquipment(this,plan?operationSquads(plan,squads):squads)
     if(plan)startOperation(this)
     if(map.battlefield){
-      startBattle(this,add,battleSeed??Math.floor(Math.random()*4294967296))
       startTerritory(this)
+      startBattle(this,add,battleSeed??Math.floor(Math.random()*4294967296))
+      if(this.territory)countForces(this)
       startMotor(this)
       startBarrage(this)
       startDirector(this)
