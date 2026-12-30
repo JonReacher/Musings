@@ -1,3 +1,4 @@
+import {territoryWarnings} from '../src/territory-draft.js'
 import {effectLoad} from '../src/effect-cost.js'
 // Static production checks. Use the real import, walking grid, deployment,
 // model sampler and collision boxes. Never step a simulation or edit input.
@@ -78,6 +79,12 @@ export function validate(level,{budget={},limit=12}={}){
   const {all,areas,copies,overlaps:duplicates}=performanceReview(map,at(map,'alpha'),'high')
   const {count:assets,triangles,boxes,rooms,lamps,fires}=all
   Object.assign(metrics,{assets,triangles,boxes,rooms,lamps,fires,sheetBytes:sheetBytes+highSheetBytes})
+  if(map.battlefield?.territory){
+    const {sides,radius}=map.battlefield.territory
+    metrics.territory={radius,starting:sides.map(s=>s.start),reserves:sides.map(s=>s.reserve),caps:sides.map(s=>s.cap)}
+    for(const issue of territoryWarnings(map.battlefield))warn('territory',{field:'battlefield.territory'},
+      issue,'Review force settings, support schedules and victory conditions in Battlefield.')
+  }
   const load=effectLoad(map)
   metrics.effectInstances=load.instances
   metrics.effectRate=load.rate
@@ -169,7 +176,10 @@ function steepRun(world,a,b,maxGrade){
 // Follow a representative order, including each required alternative. The
 // actual mission can branch or skip stages and players may prefer a detour.
 function inspectRoute(sim,warn){
-  const stops=sim.operation?sim.operation.stages.flatMap(s=>s.goals.filter(g=>!g.optional&&g.kind!=='survive')):
+  // The circle may be centered on a building. Walk to the authored positions inside it.
+  const zone=sim.map.battlefield?.territory
+  const stops=zone?sim.map.battlefield.points.filter(p=>dist(p,zone)<zone.radius):
+    sim.operation?sim.operation.stages.flatMap(s=>s.goals.filter(g=>!g.optional&&g.kind!=='survive')):
     [...(sim.intel??[sim.prisoner]),sim.extract]
   let prev=sim.players[0]
   for(const goal of stops){
@@ -210,6 +220,7 @@ function inspectMarkers(map,world,warn){
       'Move the marker onto gentler ground or grade a small pad.')
   }
   for(const [index,o] of map.items.entries()){
+    if(map.battlefield?.territory&&!['alpha','bravo'].includes(o.k))continue
     if(!singles.includes(o.k)&&!actors.includes(o.k)||map.collectIntel&&o.k==='prisoner')continue
     const where=itemAt(index,o)
     check(o,where)
@@ -220,7 +231,13 @@ function inspectMarkers(map,world,warn){
     if(actors.includes(o.k)&&!world.nav.reachable(alpha,o))
       warn('isolated',where,'Guard is isolated from Alpha.','Open an approach or confirm this is a deliberate lookout.')
   }
-  for(const target of map.intel??[])check(target,{item:target.index,case:target.code})
+  const zone=map.battlefield?.territory
+  if(zone){
+    for(const [side,team] of zone.sides.entries()){
+      for(const key of ['starts','spawns','route'])for(const [index,p] of team[key].entries())
+        check(p,{field:'battlefield.territory.sides.'+side+'.'+key+'.'+index})
+    }
+  }else for(const target of map.intel??[])check(target,{item:target.index,case:target.code})
   for(const [i,op] of (map.operations??[]).entries()){
     for(const {area,id} of operationPoints(op)){
       check(area,{operation:i+1,marker:id})
@@ -236,8 +253,13 @@ function inspectDeployment(map,world,metrics,warn){
   for(const coop of [false,true]){
     const sim=classic?new Mission(world.map,{world,coop}):new Mission(map,{coop})
     const side=coop?'coop':'solo',live=sim.combatants.filter(u=>u.hp>0)
-    metrics[side+'Spawn']={friendlies:sim.friendlies.filter(u=>u.hp>0).length,
+    metrics[side+'Spawn']=sim.territory?{friendlies:sim.territory.starting[0],enemies:sim.territory.starting[1]}:{friendlies:sim.friendlies.filter(u=>u.hp>0).length,
       enemies:sim.guards.filter(u=>u.hp>0).length}
+    if(sim.territory)for(const [f,side] of map.battlefield.territory.sides.entries()){
+      if(sim.territory.starting[f]<side.start)warn('deployment-space',{mode:coop?'coop':'solo',side:f},
+        'Some opening troops must wait for a clear deployment.',
+        'Add another deployment point or move the existing one into a wider area.')
+    }
     // Co-op also includes Alpha's soldiers. Report a shared problem once.
     const alpha=sim.players[0]
     for(const [i,u] of live.entries()){

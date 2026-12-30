@@ -16,6 +16,7 @@ function keep(src,dest){
   if(Object.keys(fields).length)extra.set(dest,fields)
 }
 function keepOperation(src,dest){
+  if(src==null)return // Defaults can introduce new lists and nested positions.
   // Walk the bounded, validated tree. Unknown author data stays opaque.
   if(!Array.isArray(dest))keep(src,dest)
   for(const key of Object.keys(dest))if(dest[key]&&typeof dest[key]==='object')keepOperation(src[key],dest[key])
@@ -238,6 +239,7 @@ export function uniqueName(name,maps){
 export function mapStatus(map){
   try{
     const m=checkMission(map)
+    if(m.battlefield?.territory)return {ok:true,message:'Both squads can reach the control zone. Check deployments in Battlefield.'}
     if(m.operations)return {ok:true,message:'Classic and '+m.operations.length+' operation'+(m.operations.length===1?'':'s')+' ready. Both squads have routes.'}
     return {ok:true,message:m.intel?'Both squads can reach all three cases and extraction.':'Both squads can reach the prisoner and extraction.'}
   }
