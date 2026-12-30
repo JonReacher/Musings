@@ -682,3 +682,14 @@
  .fx-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
  .fx-detail{overflow:visible;border:0;padding:0}
 }
+.fx-list{flex:1;min-height:80px;overflow:auto;scrollbar-width:thin}
+.fx-list>div{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
+.fx-list button{flex:1;text-align:left;padding:6px;display:grid;gap:2px;font:600 1.08rem var(--cond)}
+.fx-list button:hover{background:#244139}
+.fx-list button[aria-pressed=true]{background:#443325;color:var(--warm)}
+.fx-list small,#fx-hint,#fx-message,.fx-fields small{font:400 .9rem/1.35 var(--body);color:#bad1c9}
+.fx-list input{accent-color:var(--warm);width:17px;height:17px}
+.fx-fields :is(h3,small){grid-column:1/-1}
+.fx-fields h3{border-top:1px solid var(--line);padding-top:10px}
+.ed-op-settings:has(.fx-list){overflow:auto}
+[data-do=ed-layer-place]{cursor:grab}

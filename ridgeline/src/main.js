@@ -1,3 +1,4 @@
+import {CuePlayer} from './cue-player.js'
 import {presentBattle,syncOutage} from './inferno/presentation.js'
 import {roster,selectedMap} from './roster.js'
 import {windFor} from './scope.js'
@@ -362,6 +363,7 @@ class GhostCommander {
     }catch(e){console.error(e);toast(e.message.includes('WebGL')?'WebGL 2 is unavailable. Enable hardware acceleration and reopen the game.':e.message,7500)}
   }
   enterGame(sim,side){
+    this.cuePlayer=sim.map.studioEffects?.cues.length?new CuePlayer(sim):null
     this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
     this.sound.resetRadio()
     this.weapons.reset()
@@ -394,6 +396,7 @@ class GhostCommander {
   leave(){
     this.radial?.close()
     this.net?.destroy();this.net=null
+    this.cuePlayer=null
     this.sim=null;this.history=[];this.bench.play=null;this.run=null
     // Keep one reusable scene only for the round trip back to the editor.
     // Returning to the menu or starting a different map disposes it.
@@ -430,6 +433,7 @@ class GhostCommander {
     }
     this.net?.flushEvents?.()
     const events=sim.events.splice(0)
+    if(this.screen==='game'&&!this.waiting&&!document.hidden)this.cuePlayer?.frame(this)
     if(sim.battlefield?.outage)syncOutage(this.view)
     if(this.screen!=='game')this.hiddenCombat=true
     for(const e of events){

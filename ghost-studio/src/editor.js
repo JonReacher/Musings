@@ -25,6 +25,8 @@ import relay from '../examples/relay-station.json'
 import junction from '../examples/iron-junction.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
 import {protectedLibrary,readMission,sharingNotice} from './files.js'
+import {EffectPanel} from './effect-panel.js'
+import {effectGuides} from './effect-guides.js'
 import {EffectLibrary} from './effect-library.js'
 import {Perspective} from './perspective.js'
 import {thumbnail} from './thumbnails.js'
@@ -144,7 +146,7 @@ export class Editor extends MissionEditor{
     const custom=editorJSON(map)!==JSON.stringify(map)
     toast(!this.status.ok?this.status.message:custom?'Imported. Extra fields stay in the file. Only supported mission features run in play.':'Imported. Save to add this map to your missions.',4500)
   }
-  get previewPanel(){return this.population??this.missionPanel??this.operationPanel}
+  get previewPanel(){return this.fxPanel??this.population??this.missionPanel??this.operationPanel}
   reset(){
     this.previewPanel?.close()
     this.lastPopulation=null
@@ -251,7 +253,7 @@ export class Editor extends MissionEditor{
         canvas.classList.add('ed-panning')
       }
       if(e.button===2||e.button===1){camera(e.button===2&&!e.shiftKey);return}
-      if(this.operationPanel?.begin(view.pointer(e)))return
+      if(this.fxPanel?.begin(view.pointer(e))||this.operationPanel?.begin(view.pointer(e)))return
       if(this.previewPanel){camera(false);return}
       const p=view.pointer(e,this.tool==='select'||this.tool==='erase')
       if(this.tool==='select'&&!p?.picked){
@@ -308,6 +310,7 @@ export class Editor extends MissionEditor{
     super.abortDrag()
   }
   back(){
+    if(this.modal)return super.back()
     if(!this.drag&&this.operationPanel?.stop())return
     if(this.previewPanel&&!this.drag){this.previewPanel.close();return}
     super.back()
@@ -328,6 +331,7 @@ export class Editor extends MissionEditor{
     return this.brushPreview.stroke
   }
   begin(p){
+    if(this.fxPanel)return this.fxPanel.begin(p)
     if(this.operationPanel)return this.operationPanel.begin(p)
     if(this.missionPanel){
       const sel=this.at(p),o=objectAt(this.map,sel)
@@ -345,6 +349,7 @@ export class Editor extends MissionEditor{
     super.begin(p)
   }
   follow(p){
+    if(this.drag?.type==='layer')return this.fxPanel.follow(p)
     if(this.drag?.type==='operation')return this.operationPanel.follow(p)
     if(this.drag?.type==='area'){this.cursor=p;this.population.follow(p);return}
     if(this.drag?.type==='asset'){
@@ -361,7 +366,7 @@ export class Editor extends MissionEditor{
   }
   draw(pointerOnly=false){
     if(this.view){this.view.request();return}
-    if(this.operationPanel?.draft.op){
+    if(this.fxPanel||this.operationPanel?.draft.op){
       if(this.pendingPaint!=null){cancelAnimationFrame(this.pendingPaint);this.pendingPaint=null}
       this.wheelRect=null
       const p=this.cursor,b=this.chart.bound
@@ -369,7 +374,8 @@ export class Editor extends MissionEditor{
       if(pointerOnly&&!this.viewDirty&&!this.drag?.moved)return
       this.viewDirty=false
       this.chart.draw({edit:true,markers:false})
-      this.operationPanel.draw()
+      if(this.fxPanel)effectGuides(this.fxPanel)
+      else this.operationPanel.draw()
       return
     }
     // The inherited chart skips a cursor-only repaint in Select. Its
@@ -388,6 +394,7 @@ export class Editor extends MissionEditor{
   }
   startBrush(code,r,p){return sculptBrush(this.map,code,r,p,this.gradeStep)}
   finish(){
+    if(this.drag?.type==='layer')return this.fxPanel.finish()
     if(this.drag?.type==='operation')return this.operationPanel.finish()
     if(this.drag?.type==='area')return this.population.finish()
     if(this.drag?.type==='asset'){
@@ -408,7 +415,7 @@ export class Editor extends MissionEditor{
   setView(){
     if(this.view)this.viewTools()
     else{
-      const resize=this.operationPanel?.draft.op&&!this.chart.wide&&this.displayedZoom!==this.zoom
+      const resize=(this.fxPanel||this.operationPanel?.draft.op)&&!this.chart.wide&&this.displayedZoom!==this.zoom
       super.setView()
       if(resize){this.viewDirty=true;this.requestDraw()}
     }
@@ -438,7 +445,7 @@ export class Editor extends MissionEditor{
     }
     if(this.previewPanel){
       const pan=this.view?'Orbit':'Pan'
-      $('#ed-hints').innerHTML=[['2','Map'],['3','3D'],['F',this.population?'Frame area':'Frame marker'],['Wheel','Zoom'],['Right drag',pan],['Esc','Cancel']]
+      $('#ed-hints').innerHTML=[['2','Map'],['3','3D'],['F',this.population?'Frame area':'Frame marker'],['Wheel','Zoom'],['Right drag',pan],['Esc',this.fxPanel?'Done':'Cancel']]
         .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
       return
     }
@@ -449,7 +456,7 @@ export class Editor extends MissionEditor{
       .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
   }
   pad(axes,b,press,off,dt){
-    if(this.operationPanel)return false // Use the standard form navigation.
+    if(this.fxPanel||this.operationPanel)return false // Use the standard form navigation.
     if(this.previewPanel){
       if(this.app.pad&&press(1))this.previewPanel.close()
       return true
@@ -801,11 +808,23 @@ export class Editor extends MissionEditor{
     super.close()
   }
   action(id,b){
+    if(this.fxPanel){
+      if(id.startsWith('ed-layer-'))return this.fxPanel.action(id,b)
+      if(id==='ed-undo'||id==='ed-redo')return this.fxPanel.history(id==='ed-redo')
+      if(['ed-open','ed-new','ed-save','ed-test','ed-help'].includes(id))this.fxPanel.close()
+    }
     if(this.previewPanel){
       if(this.population&&id.startsWith('ed-pop-'))return this.population.action(id)
       if(this.missionPanel&&id.startsWith('ed-mission-'))return this.missionPanel.action(id,b)
       if(this.operationPanel&&id.startsWith('ed-op-'))return this.operationPanel.action(id,b)
       if(!['ed-map','ed-3d','ed-guides','ed-north','ed-fire-preview','ed-fire-frame','ed-in','ed-out','ed-fit','ed-snap'].includes(id))return
+    }
+    if(id==='ed-fx-place'||id==='ed-fx-edit'){
+      const record=id==='ed-fx-place'?this.effects.record:null
+      if(record&&$$('.fx-fields input').some(el=>!el.reportValidity()))return
+      this.close()
+      new EffectPanel(this,record)
+      return
     }
     if(id.startsWith('ed-fx-'))return this.effects?.action(id,b)
     if(id.startsWith('ed-performance-'))return this.performancePanel?.action(id,b)
@@ -956,9 +975,9 @@ export class Editor extends MissionEditor{
     if(this.modal)return super.key(e)
     const ctrl=e.ctrlKey||e.metaKey
     if(this.previewPanel){
-      if(this.operationPanel&&ctrl&&['KeyZ','KeyY'].includes(e.code)){
+      if((this.fxPanel||this.operationPanel)&&ctrl&&['KeyZ','KeyY'].includes(e.code)){
         e.preventDefault()
-        if(!e.repeat&&!this.drag)this.operationPanel.history(e.shiftKey||e.code==='KeyY')
+        if(!e.repeat&&!this.drag)this.previewPanel.history(e.shiftKey||e.code==='KeyY')
         return true
       }
       if(!ctrl&&e.code==='KeyF'){e.preventDefault();this.previewPanel.frame();return true}

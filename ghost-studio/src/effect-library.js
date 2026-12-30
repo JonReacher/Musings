@@ -35,6 +35,7 @@ export class EffectLibrary{
         <div class="fx-stage"><canvas id="fx-cover" aria-hidden="true"></canvas><canvas id="fx-preview" aria-label="Commander preview" hidden></canvas></div>
         <div class="row between">${btn('Preview','ed-fx-play','play','slim')}<small id="fx-status" role="status"></small></div>
         <p id="fx-info"></p>
+        <div class="ed-io">${btn('Place on map','ed-fx-place','pin','slim primary')}${btn('Edit layer · '+(editor.map.studioEffects?.cues.length??0),'ed-fx-edit','layers','slim')}</div>
         <div class="fx-fields"></div>
       </section>
     </div>`)
