@@ -96,7 +96,7 @@ export function configureTheater(draft,theater=theaterDefaults,environment){
 export function configureOperations(draft,operations,deployment){
   if(Array.isArray(operations)&&!operations.length){
     if(draft.version===5){
-      if(Object.hasOwn(editorFields('',draft),'battlefield'))
+      if(!draft.battlefield&&Object.hasOwn(editorFields('',draft),'battlefield'))
         throw Error('Rename custom “battlefield” data in a copy before removing the last operation.')
       delete draft.operations
       delete draft.deployment
@@ -104,7 +104,9 @@ export function configureOperations(draft,operations,deployment){
     }
     return
   }
-  if(draft.battlefield)throw Error('Remove the battlefield before creating staged operations.')
+  if(draft.battlefield&&!operations.every(op=>op.story))throw Error('Use Story operations or remove the battlefield.')
+  if(!draft.battlefield&&operations.some(op=>op.story)&&Object.hasOwn(editorFields('',draft),'battlefield'))
+    throw Error('Rename custom “battlefield” data before enabling Story operations.')
   if(draft.version<5){
     for(const key of ['operations','deployment'])if(Object.hasOwn(editorFields('',draft),key))
       throw Error('Custom “'+key+'” data is already in use. Rename it in a copy before creating operations.')

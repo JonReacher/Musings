@@ -31,7 +31,7 @@ export function startMotor(s){
 // sortie, whether returning from a patrol or replacing a wreck, costs one.
 function cost(v){return +(v.arrived!==undefined&&(!v.active||!v.hp))}
 function canArrive(s,v){
-  if(s.territory&&(!s.battlefield.config.territory.sides[v.f].vehicles||
+  if(s.territory&&(s.territory.reason||!s.battlefield.config.territory.sides[v.f].vehicles||
     s.territory.replacements[v.f]<cost(v)))return false
   const p=v.from
   return v.kind==='heli'||!s.jeeps?.some(o=>dist2(o,p)<36)&&!s.units.some(u=>u.hp&&dist2(u,p)<18)&&
@@ -69,6 +69,7 @@ function hitVehicle(s,v,amount,by){
 // areas. A route extension belongs to this one vehicle life, never the map.
 function protectedLane(s,a,b){
   const near=p=>edgeDist(a,b,p.x,p.z)<7
+  if(s.operation&&(near(s.extract)||s.operation.stages.some(stage=>stage.goals.some(g=>g.intel&&near(g)))))return true
   return s.battlefield.sanctuaries.some(near)||s.intel?.some(near)||s.prisoner&&near(s.prisoner)
 }
 function pushThrough(s,v,p){

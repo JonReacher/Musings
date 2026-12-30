@@ -9,7 +9,7 @@ import {dispatchMotor} from './motor.js'
 export function startIncidents(s){
   const b=s.battlefield
   if(!b.config.events?.length)return
-  b.scenario={random:rng(b.seed^0x158b),nextCheck:0,nextEvent:0,nextGoal:4,
+  b.scenario={random:rng(b.seed^0x158b,!!s.operation),nextCheck:0,nextEvent:0,nextGoal:4,
     focus:Math.floor(3*rng(Math.imul(b.seed,0x9e3779b1))()),
     rules:b.config.events.map(e=>({...e,next:e.delay})),
     history:b.points.map(()=>({friendly:false,lost:false,owner:-1}))}
@@ -114,6 +114,7 @@ function perform(s,kind,point){
 // A Studio trigger may bring forward a rule by index. Changed conditions
 // never synthesize captures, duplicate an active salvo or override a lull.
 function protectedMission(s){
+  if(s.operation)return false // Independent incidents can run during extraction.
   return s.saved||s.release||s.intel?.some(site=>site.search)||s.intel?.every(site=>site.done)
 }
 export function triggerIncident(s,index){

@@ -9,7 +9,7 @@ export function nextSeed(seed){
 }
 export function operationFields(map,selection=map.deployment,prefix='op'){
   if(map.version!==5)return ''
-  const classic='Classic · '+(map.collectIntel?'Intel':map.teamRescue?'Team rescue':'Rescue')
+  const classic='Classic · '+(map.battlefield?.territory?'Territorial Supremacy':map.collectIntel?'Intel':map.teamRescue?'Team rescue':'Rescue')
   const choices=[classic,...map.operations.map((op,i)=>(i+1)+' · '+op.name)]
   return `<div class="op-fields">
     <label class="field">Scenario<select id="${prefix}-index">${choices.map((name,i)=>
@@ -55,6 +55,7 @@ export function bindOperationFields(map,selection,prefix,changed){
 export function operationBrief(map,coop=false){
   const op=map.operation
   if(!op)return ''
+  if(op.story)return '<span class="op-orders">'+esc(op.brief)+'</span>'
   const first=op.stages[0],tasks=first.goals.filter(g=>!g.optional&&!g.after)
   const orders=op.brief?esc(op.brief):tasks.map(g=>esc(g.name)+' · '+gridName(g,mapBound(map))).join(first.mode==='any'?' or ':' / ')
   const pair=op.support===1?'Both pairs':op.support===0?'One pair':'Second pair in stage '+op.support

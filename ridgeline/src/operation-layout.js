@@ -4,7 +4,7 @@
 import {actors,dist,dist2,item,pos,rng,round} from './world.js'
 import {cleanSelection} from './operation-format.js'
 
-const centers=zone=>zone.other?[zone,zone.other]:[zone]
+const centers=zone=>zone.alternates?[zone,...zone.alternates]:zone.other?[zone,zone.other]:[zone]
 const apart=(p,points,metres)=>points.every(q=>dist2(p,q)+1e-9>=metres*metres)
 const motor=o=>o.k==='truck'||o.k==='armor'
 const open=(w,p)=>Math.max(Math.abs(p.x),Math.abs(p.z))<=w.bound-1&&!w.blocked(p.x,p.z,.41)
@@ -94,6 +94,11 @@ export function checkOperations(w){
       const label='Stage '+(j+1)+' · '+'ABCD'[i]+' '+g.name
       const zone=zoneFor(op,g)
       check(zone,label)
+      if(zone.alternates){
+        const points=centers(zone)
+        for(const [n,p] of points.entries())if(!apart(p,points.slice(0,n),1))
+          problem(label+' needs distinct candidate positions at least 1 m apart.',p)
+      }
       for(const p of centers(zone)){
         if(g.kind==='disable'&&!nearestMotor(vehicles,p))
           problem(label+' needs a truck or carrier within 12 m. Mark an open spot beside it.',p)
@@ -114,7 +119,7 @@ function stream(seed,channel){
   return rng(x^(x>>>16))
 }
 function sample(w,zone,random,allowed){
-  const center=zone.other&&random()<.5?zone.other:zone
+  const center=zone.alternates?centers(zone)[Math.floor(random()*(1+zone.alternates.length))]:zone.other&&random()<.5?zone.other:zone
   if(center.radius){
     for(let i=0;i<20;i++){
       const p=pos(round(center.x+(2*random()-1)*center.radius),round(center.z+(2*random()-1)*center.radius))
@@ -205,7 +210,7 @@ export function resolveOperation(w,selection,coop){
       const vehicle=g.kind==='disable'?nearestMotor(vehicles,p):null
       if(vehicle)required.add(vehicle)
       goals.push({name:g.name,kind:g.kind,seconds:g.seconds,after:g.after,optional:g.optional,
-        ...p,code:'ABCD'[i],vehicle})
+        ...(g.intel?{intel:g.intel}:{}),...p,code:'ABCD'[i],vehicle})
     }
     return {...stage,goals}
   })
@@ -235,6 +240,7 @@ export function resolveOperation(w,selection,coop){
     issue:plan.issue==='random'?pick(3,['assault','recon','armor','medical']):plan.issue,
     opposition:plan.opposition==='random'?pick(4,['mixed','rifles','mobile']):plan.opposition,
     vehicles:plan.vehicles,support:plan.support,rally,posts,stages}
+  if(plan.story)operation.story=plan.story
   operation.limit=safeDuration(w,operation,starts)
   return {items,environment,operation,rebuild:enabled.length!==vehicles.length}
 }

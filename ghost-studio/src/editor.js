@@ -881,7 +881,7 @@ export class Editor extends MissionEditor{
     if(id.startsWith('ed-performance-'))return this.performancePanel?.action(id,b)
     switch(id){
       case 'ed-battlefield':
-        if(this.map.version===5){toast('Battlefields use classic missions. Keep your operations and open a classic layout.');break}
+        if(this.map.version===5&&!this.map.operations.every(op=>op.story)){toast('Battlefields use classic missions or Story operations. Keep your operations and open a classic layout.');break}
         if(this.drag||this.draft){toast('Finish the current edit before configuring a battlefield.');break}
         new BattlePanel(this)
         break

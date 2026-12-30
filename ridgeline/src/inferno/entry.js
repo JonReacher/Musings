@@ -72,6 +72,7 @@ export function muster(sim,f,opening,activate){
     b.stats.waves[f]++
     b.arrival[f]=time
     sim.emit('battle',{event:'infantry.wave',time,f,point:first.group.point,count,x:first.x,z:first.z})
+    if(sim.notebook)return
     const name=f?'Enemy':'Friendly'
     sim.message(name+' reinforcements arriving · '+count)
     if(!t.reserves[f])sim.message(name+' reinforcement reserves exhausted')

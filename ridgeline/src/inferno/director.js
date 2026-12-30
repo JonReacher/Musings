@@ -20,7 +20,7 @@ const keys=['infantry','armor','reinforcements','artillery','events','ambient','
 export function startDirector(sim){
   const b=sim.battlefield
   if(!b.config.preset)return
-  b.director={random:rng(b.seed^0x5e77),nextCheck:0,nextAction:19,changes:0,lastRespite:-60}
+  b.director={random:rng(b.seed^0x5e77,!!sim.operation),nextCheck:0,nextAction:19,changes:0,lastRespite:-60}
   phase(sim,'contact')
 }
 function phase(sim,name){
@@ -66,10 +66,10 @@ export function advanceDirector(sim){
   const missionBusy=sim.release||sim.intel?.some(site=>site.search)
   const leaving=sim.saved||sim.intel?.every(site=>site.done)
   const wounded=sim.players.some(p=>p.hp<=18)||sim.friendlies.filter(u=>u.hp>0).length<=sim.friendlies.length*.6
-  const vulnerable=!sim.territory&&(wounded||missionBusy||leaving)
+  const vulnerable=!sim.operation&&!sim.territory&&(wounded||missionBusy||leaving)
   // Once either side is close to victory the next rally takes precedence
   // over the lull. It never accelerates a territorial reinforcement wave.
-  const final=sim.territory&&sim.territory.leader!==-1&&sim.territory.held>=b.config.territory.hold*.66
+  const final=sim.territory&&!sim.territory.reason&&sim.territory.leader!==-1&&sim.territory.held>=b.config.territory.hold*.66
   if(d.phase==='lull'){
     for(const u of b.units)if(u.hp&&dist2(u,b.config.bases[u.group.f])<7**2)u.reserve=u.primary.reserve
     if(final||time>=d.until)phase(sim,'rally')

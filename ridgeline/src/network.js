@@ -10,6 +10,7 @@ import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
 import {Scenario,checkMission,clamp,deploymentWorld,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
 import {hasLandform} from './landform.js'
 import {deploymentNight} from './environment.js'
+import {packNotebook,readNotebook} from './notebook.js'
 import {issuedSquad} from './operation-plan.js'
 import {cleanSelection} from './operation-format.js'
 import {operationLegend} from './operation-ui.js'
@@ -42,7 +43,8 @@ const VERSION=11
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
 const TERRAIN_REVISION=2
-const OPERATION_REVISION=1
+const OPERATION_REVISION=1,STORY_REVISION=1
+const hasStory=map=>!!map.operations?.some(op=>op.story)
 const INFERNO_REVISION=5
 const TERRITORY_REVISION=3
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -314,6 +316,11 @@ function readTerritory(sim,{territory:row,time,state},initial){
   if(t.held<0||row[3]>time||t.held>zone.hold||t.leader===-1&&t.held!==0||
     (time||t.leader!==-1)&&t.leader!==superior(t.counts,zone))return null
   const end=time?territoryOutcome(t,zone,time/100):null
+  if(sim.operation){
+    if(state==='draw'||sim.territory.outcome&&sim.territory.outcome!==end?.status)return null
+    if(end)t.outcome=end.status
+    return t.reason===(end?.reason??'')?t:null
+  }
   return state===(end?.status??'live')&&t.reason===(end?.reason??'')?t:null
 }
 // These timers can overlap and expire independently. Send the complete
@@ -397,7 +404,7 @@ function battleEvent(sim,e){
 // Operation names, goal positions and dependencies come from the validated
 // map and seed on both machines. Only replicate progress. Each goal uses
 // 4 flags, 2 bits for the interacting side, then the two centisecond clocks.
-const endings=['','time','team','position','won']
+const endings=['','time','team','position','won'],goalOffset=7
 function packOperation(op){
   const row=[op.index,op.seed,op.stage,quant(op.since),op.bonus,endings.indexOf(op.reason),op.visibility]
   for(const stage of op.stages)for(const g of stage.goals){
@@ -416,7 +423,7 @@ function validOperation(op,data){
     !Number.isSafeInteger(data.progress)||data.progress<0||data.progress>30000||typeof data.saved!=='boolean'||
     (data.state==='live')!==(reason===0)||(data.state==='won')!==(reason===4)||
     visibility!==0&&(visibility<25||visibility>500))return false
-  let i=7,completed=0
+  let i=goalOffset,completed=0
   for(const s of op.stages)for(const g of s.goals){
     const v=row[i++]
     if(v<0||v>0x7fffffff||(v>>>16)>g.seconds*100||((v>>>6)&1023)>1000||
@@ -428,7 +435,7 @@ function validOperation(op,data){
 }
 function readOperation(op,row){
   op.stage=row[2];op.since=row[3]/100;op.bonus=row[4];op.reason=endings[row[5]];op.visibility=row[6]
-  let i=7
+  let i=goalOffset
   for(const stage of op.stages)for(const g of stage.goals){
     const v=row[i++]
     g.done=!!(v&1);g.active=!!(v&2);g.taken=!!(v&4);g.contested=!!(v&8)
@@ -513,12 +520,13 @@ export function snapshot(sim,ack){
     vehicles:sim.operation||sim.battlefield?packVehicles(sim.vehicles):sim.vehicles.map(v=>v.integrity).join(''),
     teams:sim.intel||sim.operation||sim.battlefield?sim.teams.map(side=>side.map(packOrders)):sim.teams,intel:sim.intel?.map(packCase),
     ...(sim.operation?{operation:packOperation(sim.operation)}:{}),
+    ...(sim.notebook?{notebook:packNotebook(sim.notebook)}:{}),
     ...(sim.battlefield?{front:sim.battlefield.points.map(p=>[p.owner,quant(p.pressure)]),
       motor:sim.battlefield.vehicles?.map(packMotor)??[],craters:packCraters(sim)}:{}),
     ...(sim.battlefield?.config.preset?{director:packDirector(sim.battlefield.director)}:{}),
     ...(sim.battlefield?.config.events?.length?packIncidents(sim.battlefield):{}),
     ...(sim.territory?{territory:packTerritory(sim.territory)}:{}),
-    ...(sim.territory&&sim.status!=='live'?{report:packReport(sim.territory.report)}:{}),
+    ...(sim.territory&&!sim.operation&&sim.status!=='live'?{report:packReport(sim.territory.report)}:{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -708,12 +716,14 @@ export class Replica {
     if(!validSites(data.sites,sim)||!validCraters(sim,data)||!validDirector(sim.battlefield,data.director))return false
     const territory=readTerritory(sim,data,this.initial)
     if(!validIncidents(sim.battlefield,data)||territory===null)return false
-    const report=readReport(sim,territory,data)
+    const report=readReport(sim,sim.operation?null:territory,data)
     if(report===null)return false
     if(report)territory.report=report
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false
+    const notebook=readNotebook(sim,data,territory,goalOffset)
+    if(notebook===null)return false
     const vehicles=readVehicles(sim,data.vehicles)
     if(vehicles===null||sim.vehicles.some((v,i)=>Number(vehicles[i])>VEHICLES[v.k].integrity))return false
     for(let j=0;j<sim.units.length;j++){
@@ -787,6 +797,7 @@ export class Replica {
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     if(sim.operation)readOperation(sim.operation,data.operation)
+    if(notebook)sim.notebook=notebook
     if(sim.battlefield)sim.battlefield.points.forEach((p,i)=>{
       p.owner=data.front[i][0];p.pressure=data.front[i][1]/100
     })
@@ -1189,7 +1200,7 @@ export class Online {
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
         send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,jeeps:1,
-          environment:1,theater:1,operations:OPERATION_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
+          environment:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
       }
     }
     channel.on('data',raw=>{
@@ -1253,6 +1264,7 @@ export class Online {
       channel.jeeps=p.jeeps===1
       channel.environment=p.environment===1
       channel.theater=p.theater===1
+      channel.story=p.story===STORY_REVISION
       channel.operations=p.operations===OPERATION_REVISION
       channel.inferno=p.inferno===INFERNO_REVISION
       channel.territory=p.territory===TERRITORY_REVISION
@@ -1355,7 +1367,10 @@ export class Online {
       const previous=this.app.sim.players[1]
       if(p.t==='state'&&this.replica.accept(p)){
         if(previous!==this.app.sim.players[1])this.triggerHeld=false
-        if(!this.streaming&&this.resuming)this.app.input.heading(this.app.sim.players[1])
+        if(!this.streaming&&this.resuming){
+          this.app.input.heading(this.app.sim.players[1])
+          if(this.app.sim.notebook&&this.app.sound)this.app.sound.nextNote=this.app.sim.notebook.length
+        }
         clearTimeout(this.timeout);this.app.waiting=false;this.streaming=true
       }else if(p.t==='event')this.receiveEvent(p.event,p.ack)
     }
@@ -1444,6 +1459,11 @@ export class Online {
       this.decline(this.partner,'version')
       return
     }
+    if(hasStory(this.map)&&!this.partner.story){
+      notice('Your partner needs the Story update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     if(operations&&!this.partner.operations){
       notice('Your partner needs the operations update to play this mission.')
       this.decline(this.partner,'version')
@@ -1478,6 +1498,7 @@ export class Online {
     if(parts>mapChunks(landform||environment)){this.fail('This mission is too large for co-op transfer.');return}
     let sent=send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
       ...(this.jeeps?{jeeps:1}:{}),
+      ...(hasStory(this.map)?{story:STORY_REVISION}:{}),
       ...(operations?{operations:OPERATION_REVISION,selection:this.selection}:{}),
       ...(battlefield?{inferno:INFERNO_REVISION}:{}),
       ...(territory?{territory:TERRITORY_REVISION}:{}),
@@ -1489,6 +1510,7 @@ export class Online {
     const landform=p.landform===true,environment=p.environment===true
     if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=(this.transit?.id??this.revision)||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
+    if(p.story!==undefined&&p.story!==STORY_REVISION){this.fail('Incompatible Story operation.');return}
     if(p.territory!==undefined&&(p.territory!==TERRITORY_REVISION||p.inferno!==INFERNO_REVISION)){
       this.fail('The host sent an incompatible Territorial Supremacy mission. Load the same version of Ghost Commander.')
       return
@@ -1507,7 +1529,7 @@ export class Online {
       try{selection=cleanSelection(p.selection,8)}
       catch{this.fail('The host sent an invalid mission or seed.');return}
     }
-    this.transit={id:p.id,jeeps:p.jeeps,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
+    this.transit={id:p.id,story:p.story===STORY_REVISION,jeeps:p.jeeps,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
       who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),selection,text:'',
       alpha:p.alpha,locked:p.locked,battlefield:p.inferno===INFERNO_REVISION,territory:p.territory===TERRITORY_REVISION}
     this.ready=false
@@ -1525,6 +1547,7 @@ export class Online {
       if(hasLandform(raw)!==t.landform||(raw?.version>=3)!==t.environment||(raw?.version>=4)!==t.theater||
         (raw?.version===5)!==!!t.selection)throw Error('Mission format mismatch.')
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
+      if(hasStory(this.map)!==t.story)throw Error('Story format mismatch.')
       if(!!this.map.battlefield!==t.battlefield||!!this.map.battlefield?.territory!==t.territory)
         throw Error('Battlefield mismatch.')
       if(t.selection){
@@ -1984,7 +2007,7 @@ export class Online {
     const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
     const resolved=this.preview||this.map,{intel,operation:op}=resolved
     const preset=resolved.battlefield?.preset
-    const zone=resolved.battlefield?.territory
+    const zone=!op&&resolved.battlefield?.territory
     const intensity=app.choice==='inferno'&&!zone&&!this.depot&&preset?`<label class="field">Intensity<select id="net-intensity">${Object.keys(presets).map(id=>
       `<option value="${id}" ${id===preset?'selected':''}>${id[0].toUpperCase()+id.slice(1)}</option>`).join('')}</select></label>`:''
     const label=zone?'Territorial Supremacy':op?op.name:intel?'Intel':'Rescue'
@@ -1992,7 +2015,7 @@ export class Online {
     const first=op?.stages[0].goals.find(g=>!g.optional&&!g.after)
     const reserves=zone?.sides?.map(s=>s.reserve)
     const stock=reserves?`<span class="net-op-hint">Opening reserves · Friendly ${reserves[0]} · Enemy ${reserves[1]}</span>`:''
-    const tip=zone?territoryBrief(zone)+stock:op?operationBrief(resolved,true)+'<span class="net-op-hint">'+objectiveHint(first,true)+'</span>':intel?
+    const tip=op?.story?operationBrief(resolved,true)+'<span class="net-op-hint">Field menu · Captain’s notebook. Either leader can search. Gather at extraction.</span>':zone?territoryBrief(zone)+stock:op?operationBrief(resolved,true)+'<span class="net-op-hint">'+objectiveHint(first,true)+'</span>':intel?
       `Copy all three cases with a teammate (${key('E','A')}) or send a pair to a final Recon point at a case. Cover them, then ${this.map.collectIntel?'reach the green zone':'extract north'}.`:
       (this.map.teamRescue?'Bring a teammate to the scout. Press '+key('E','A')+' and stay close for 2 seconds.':'Free the prisoner with '+key('E','A')+'.')+' Escort them into the green zone.'
     const legend=zone?territoryLegend:op?operationLegend(resolved):`<div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`
@@ -2015,7 +2038,7 @@ export class Online {
       <section class="brief-map">
         <div class="chart-wrap"><canvas id="net-chart" aria-label="Map of the selected mission"></canvas></div>
         ${legend}
-        ${op?`<div class="net-first mono">${this.suspended?'Initial orders':'Stage 1'} · ${esc(op.stages[0].name)}</div>`:''}
+        ${op&&!op.story?`<div class="net-first mono">${this.suspended?'Initial orders':'Stage 1'} · ${esc(op.stages[0].name)}</div>`:''}
         <p class="muted net-tip">${tip}</p>
       </section>
     </div>`
