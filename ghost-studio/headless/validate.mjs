@@ -1,3 +1,4 @@
+import {effectLoad} from '../src/effect-cost.js'
 // Static production checks. Use the real import, walking grid, deployment,
 // model sampler and collision boxes. Never step a simulation or edit input.
 import {actors,at,cleanMap,deploymentWorld,dist,fieldTypes,isSolid,pos,round,singles,World} from '../../ridgeline/src/world.js'
@@ -10,7 +11,7 @@ import {operationPoints} from '../src/operation-draft.js'
 import {areaSide,performanceReview,sheetBytes,highSheetBytes} from '../src/performance.js'
 import {approaches,footprint,groundRisk,outside,overlaps,siteGrid,slopeDegrees} from '../src/sites.js'
 
-export const budgetKeys=['assets','triangles','boxes','rooms','bytes','sheetBytes','coop']
+export const budgetKeys=['assets','triangles','boxes','rooms','bytes','sheetBytes','effectInstances','effectRate','coop']
 const textOf=level=>typeof level==='string'?level:editorJSON(level)
 const coord=p=>pos(round(p.x),round(p.z))
 const itemAt=(index,o)=>({item:index,kind:o.k,...coord(o)})
@@ -77,6 +78,14 @@ export function validate(level,{budget={},limit=12}={}){
   const {all,areas,copies,overlaps:duplicates}=performanceReview(map,at(map,'alpha'),'high')
   const {count:assets,triangles,boxes,rooms,lamps,fires}=all
   Object.assign(metrics,{assets,triangles,boxes,rooms,lamps,fires,sheetBytes:sheetBytes+highSheetBytes})
+  const load=effectLoad(map)
+  metrics.effectInstances=load.instances
+  metrics.effectRate=load.rate
+  if(map.studioEffects||map.battlefield){
+    metrics.effects=load
+    for(const issue of load.warnings)warn('effects',{field:'studioEffects'},issue,
+      'Reduce count, spread starts across the round or lengthen the repeat interval.')
+  }
   for(const [key,max] of Object.entries(budget)){
     if(key!=='coop'&&metrics[key]>max)add('error','budget',{field:key},metrics[key]+' exceeds '+max+'.',
       'Adjust the recipe or this budget explicitly. No content was removed.')

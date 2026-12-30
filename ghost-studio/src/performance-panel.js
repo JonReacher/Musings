@@ -1,3 +1,4 @@
+import {effectReport} from './effect-report.js'
 import {$,$$,btn,esc,ico,toast} from '../../ridgeline/src/ui.js'
 import {fieldTypes} from '../../ridgeline/src/world.js'
 import {gridName} from '../../ridgeline/src/editor-state.js'
@@ -137,6 +138,7 @@ export class PerformancePanel{
             ${measurements(editor.view,map)}
           </div>
         </div>
+        ${effectReport(map)}
         <p class="ed-perf-memory"><b>Shared textures</b> · ${memory(sheetBytes)} of base surfaces and relief${quality==='high'?' plus '+memory(highSheetBytes)+' of High colour and painted details':''}, before mipmaps. Check separate light maps in 3D.</p>
         <div class="ed-perf-actions">
           <small>Estimates count whole models sampled on level ground. Only the 3D frame reflects what the camera sees.</small>

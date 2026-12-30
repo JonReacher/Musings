@@ -2,6 +2,10 @@
 // records are also the inputs we compare for incremental production.
 import {createHash} from 'node:crypto'
 import {emptyMap,fieldTypes,round,singles,actors,dist} from '../../ridgeline/src/world.js'
+import {effectById} from '../../ridgeline/src/studio-effects.js'
+import {MAX_CUES} from '../../ridgeline/src/studio-cues.js'
+import {effectPresets,stampPreset} from '../src/effect-presets.js'
+import {battlePreset} from '../src/battle-draft.js'
 import {place} from '../../ridgeline/src/editor-state.js'
 import {cleanLandform,minGrade,maxGrade} from '../../ridgeline/src/landform.js'
 import {cleanEnvironment,environmentDefaults} from '../../ridgeline/src/environment.js'
@@ -16,7 +20,9 @@ const defaults={seed:1,size:224,pack:'classic',landmarks:{},terrain:{},regions:{
   environment:{},theater:{},mission:{},operations:[],deployment:{},budget:{},description:''}
 // Expose the same field lists for catalog discovery and input checks.
 export const schema={
-  recipe:['name',...Object.keys(defaults)],
+  recipe:['name',...Object.keys(defaults),'effects','studioEffects','battlefield'],
+  effects:['id','mode','at','height','count','spread','to','prop','delay','interval','until','jitter','chance','time','disabled','group','trigger'],
+  battlefield:['points','bases','preset','squads','waveSeconds','vehicles','barrages','events'],
   terrain:['base','seed','relief','wallSmoothing','range'],
   environment:Object.keys(environmentDefaults),
   theater:Object.keys(theaterDefaults).filter(k=>k!=='region'),
@@ -102,6 +108,52 @@ function locations(r,bound){
   }
   for(const id of anchors.keys())point(id)
   return point
+}
+
+// Resolve compact recipes to the same grouped sources that Studio places.
+// Named prop indices are assigned after procedural scenery is finalized.
+function resolveEffects(r,point,landform){
+  if(r.studioEffects!==undefined){
+    if(r.effects!==undefined)throw Error('Choose effects or studioEffects, not both.')
+    if(r.studioEffects?.version!==1||!Array.isArray(r.studioEffects.cues))
+      throw Error('Use studioEffects version 1 with a cues array.')
+    return r.studioEffects
+  }
+  if(r.effects===undefined)return
+  const layer={version:1,cues:[]},map={version:4,landform,studioEffects:layer}
+  for(const input of list(r.effects,'effects')){
+    if(input?.preset!==undefined){
+      fields(input,['preset','at'],'preset')
+      const preset=effectPresets.find(p=>p.name===input.preset)
+      if(!preset)throw Error('Unknown effect preset. See catalog presets.')
+      layer.cues.push(...stampPreset(preset,point(input.at),map))
+      continue
+    }
+    const spec=effectById(input?.id)
+    if(!spec)throw Error('Unknown effect. See catalog effects.')
+    fields(input,[...schema.effects,...Object.keys(spec.fields)],'effect')
+    const {at,prop,to,...cue}=input
+    if(prop!==undefined){
+      if(typeof prop!=='string'||!Object.hasOwn(r.props,prop)||at!==undefined||cue.mode&&cue.mode!=='attached')
+        throw Error('Use an existing prop name on an attached effect without at.')
+      cue.mode='attached'
+      cue.prop=prop
+    }else if(cue.mode!=='global'||at!==undefined)Object.assign(cue,point(at))
+    if(to!==undefined){
+      if(cue.mode!=='path')throw Error('Only path effects have a destination.')
+      cue.to=point(to)
+    }
+    if((cue.count!==undefined&&!['area','path'].includes(cue.mode))||cue.spread!==undefined&&cue.mode!=='area')
+      throw Error('Use count only for paths and areas, and spread only for areas.')
+    if(cue.trigger!==undefined){
+      const kind=cue.trigger?.kind
+      const extra=kind==='enter'?['radius']:kind==='threshold'?['threshold']:['capture','loss'].includes(kind)?['point']:[]
+      fields(cue.trigger,['kind',...extra],'trigger')
+    }
+    layer.cues.push(cue)
+    if(layer.cues.length>MAX_CUES)throw Error('Limit a mission to '+MAX_CUES+' effects.')
+  }
+  return layer
 }
 
 function classic(m,point){
@@ -224,8 +276,15 @@ export function planRecipe(input){
   const mission=classic(r.mission,point),operations=resolveOperations(r.operations,point)
   fields(r.deployment,schema.deployment,'deployment')
   if(!operations.length&&Object.keys(r.deployment).length)throw Error('Add operations before setting deployment.')
+  const studioEffects=resolveEffects(r,point,landform)
+  let battlefield
+  if(r.battlefield!==undefined){
+    if(operations.length)throw Error('Battlefields require a classic mission without staged operations.')
+    fields(r.battlefield,schema.battlefield,'battlefield')
+    battlefield=battlePreset(r.battlefield)
+  }
   checkBudget(r.budget)
   const deployment=operations.length?{index:1,seed,...r.deployment}:null
-  return {name,description:r.description,seed,environment,theater,mission,operations,deployment,
+  return {name,description:r.description,seed,environment,theater,mission,operations,deployment,studioEffects,battlefield,
     terrain:{landform,limits,regions,grades:roads.filter(o=>o.grade)},roads:roads.map(s=>s.line),groups,budget:r.budget}
 }

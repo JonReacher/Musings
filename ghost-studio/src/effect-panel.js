@@ -1,3 +1,4 @@
+import {effectCost,effectLoad} from './effect-cost.js'
 import {EffectGroups,groupControls} from './effect-groups.js'
 import {triggerFields,editTrigger} from './effect-triggers.js'
 import {$,btn,esc,toast} from '../../ridgeline/src/ui.js'
@@ -112,7 +113,9 @@ export class EffectPanel{
           <p>Choose a placement and press Place, or drag the Place button onto the map. Select a source to edit its timing and properties.</p>`
       box.scrollTop=0
     }
-    $('#fx-message').textContent='Cosmetic cues · '+(this.placing?'Ready to place':'Edits autosave')
+    const load=effectLoad(ed.map)
+    $('#fx-message').innerHTML=(c&&!many?'<div class="sea">'+esc(effectCost(c).label)+'</div>':'')+
+      esc(load.label)+(load.warnings.length?'<div class="orange">'+esc(load.warnings[0])+' See Performance.</div>':'')
     ed.draw()
   }
   fields(c,many){
@@ -229,7 +232,7 @@ export class EffectPanel{
     else ed.draw()
   }
   history(redo){
-    this.placing=false
+    this.placing=false;this.groups.pending=null
     this.editor.doHistory(redo?'redo':'undo')
     this.render()
   }

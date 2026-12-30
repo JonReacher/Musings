@@ -10,6 +10,7 @@ import {generateSite,generateScatter} from './sites.mjs'
 const raw=map=>JSON.parse(editorJSON(map))
 const actorsOrStarts=o=>actors.includes(o.k)||singles.includes(o.k)
 const groupKey=k=>typeof k==='string'&&/^(props|sites|scatter)\./.test(k)
+const optional=['studioEffects','battlefield']
 const common=['name','seed','description','environment','theater','roads','deployment']
 function hashes(data){
   const groups=new Map()
@@ -21,6 +22,7 @@ function hashes(data){
     operations:digest(data.operations??[]),
     mission:digest([data.items.filter(actorsOrStarts),data.teamRescue,data.collectIntel,data.initialRoe])}
   for(const field of common)result[field]=digest(data[field]??null)
+  for(const k of optional)if(Object.hasOwn(data,k))result[k]=digest(data[k])
   for(const [key,items] of groups)result[key]=digest(items)
   return result
 }
@@ -50,6 +52,7 @@ export function adopt(source){
   const recipe={name:map.name,seed:map.seed,size,terrain,pack,theater,environment:map.environment}
   const imported=['seed','terrain','mission','roads','description']
   if(map.version===5||Object.hasOwn(data,'operations')||Object.hasOwn(data,'deployment'))imported.push('operations','deployment')
+  for(const k of optional)if(Object.hasOwn(data,k))imported.push(k)
   // An opaque legacy field must never be discarded by a pack replacement.
   for(const k of ['environment','theater'])if(editorFields('',map[k])!==map[k])imported.push(k)
   data.studioRecipe={version:1,recipe,imported,hashes:hashes(data)}
@@ -58,6 +61,7 @@ export function adopt(source){
 
 function changes(plan,previous,regenerate){
   const keys=new Set([...common,'terrain','mission','operations',...Object.keys(previous?.groups??{}),...Object.keys(plan.groups)])
+  for(const k of optional)if(plan[k]||previous?.[k])keys.add(k)
   const changed=new Set()
   for(const k of keys)if(!previous||!isDeepStrictEqual(plan[k]??plan.groups[k],previous[k]??previous.groups[k]))changed.add(k)
   for(const k of regenerate){
@@ -84,14 +88,26 @@ export function produce(recipe,{source,regenerate=[]}={}){
   const changed=changes(p,old,regenerate)
   const data=map?raw(map):{version:4,items:[]}
   const previous=history?.hashes??{}
+  const current=map&&hashes(data)
   if(map){
-    const current=hashes(data)
     for(const k of changed)if(history.imported?.includes(k))
       throw Error('Imported '+k+' belongs to the original author. Use edit to change it explicitly.')
     for(const k of changed)if(previous[k]!==current[k])
       throw Error('Manual edit in '+k+'. Preserved the original. Edit a copy directly or reconcile with the source recipe before regenerating this part.')
   }
   for(const k of common)if(changed.has(k))data[k]=p[k]
+  // Intermediate layouts have incomplete item arrays. Keep attachments
+  // out of validation until all groups are back in their final order.
+  const priorEffects=data.studioEffects
+  delete data.studioEffects
+  if(changed.has('battlefield')){
+    if(p.battlefield)data.battlefield=p.battlefield
+    else delete data.battlefield
+  }
+  if(data.version===5&&changed.has('operations')&&Object.hasOwn(data,'battlefield')&&!p.battlefield)
+    throw Error('Rename custom battlefield data before regenerating operations.')
+  if(p.battlefield&&data.version===5&&!changed.has('operations'))
+    throw Error('Battlefields require a classic mission without staged operations.')
   const terrainPass=changed.has('terrain')?ground(p.terrain,old?.terrain,data,regenerate):undefined
   const existing=changed.has('mission')||regenerate.includes('operations')?undefined:data.operations
   if(changed.has('operations')){
@@ -142,7 +158,28 @@ export function produce(recipe,{source,regenerate=[]}={}){
       insert(key,items)
     }catch(e){throw Error(key+' · '+e.message)}
   }
+  let reindexed=false
+  if(changed.has('studioEffects')){
+    if(p.studioEffects){
+      data.studioEffects=structuredClone(p.studioEffects)
+      if(recipe.effects)for(const cue of data.studioEffects.cues)if(cue.prop){
+        cue.item=data.items.findIndex(o=>o.gs==='props.'+cue.prop)
+        delete cue.prop
+      }
+    }
+  }else if(priorEffects!==undefined){
+    data.studioEffects=priorEffects
+    if(map.studioEffects)for(const cue of priorEffects.cues)if(cue.mode==='attached'){
+      const oldItem=before[cue.item]
+      let index=data.items.indexOf(oldItem)
+      if(index<0&&typeof oldItem.gs==='string'&&oldItem.gs.startsWith('props.'))index=data.items.findIndex(o=>o.gs===oldItem.gs)
+      if(index<0)throw Error('A replaced item carries an effect. Move the effect or revise the effects layer in this update.')
+      cue.item=index
+      reindexed=true
+    }
+  }
   const final=raw(editableMap(data)),next=hashes(final),baseline={...previous}
+  if(reindexed&&previous.studioEffects===current.studioEffects)baseline.studioEffects=next.studioEffects
   // Never adopt a manual change merely because another field was updated.
   for(const k of changed){
     if(Object.hasOwn(next,k))baseline[k]=next[k]

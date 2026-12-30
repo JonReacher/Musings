@@ -8,7 +8,7 @@ Run `node ghost-studio/level.mjs help` from the repository root with Node 24 and
 
 | Command | Result |
 | --- | --- |
-| `catalog [schema [section] \| assets [query] \| sites [type] \| packs [name] \| biomes [name] \| terrain \| operations \| budget]` | Live editor catalog, matching assets, named presets or supported parameters. |
+| `catalog [schema [section] \| assets [query] \| sites [type] \| packs [name] \| biomes [name] \| terrain \| operations \| effects [id] \| presets [name] \| battlefield [section] \| budget]` | Live editor catalog, matching assets, named presets or supported parameters. |
 | `build RECIPE -o FILE` | Create and check a Commander mission. Keep this editable JSON for future updates. |
 | `batch RECIPE... -o DIR` | One process, one result per recipe. Optional `--seeds 7,8` varies world seeds. `--rolls 7,8` varies operation deployments on one layout. |
 | `verify FILE` | Optional clean regeneration. Compares placements, order, settings and author fields except the tracking record. Reports changed sections and exits nonzero for differences. |
@@ -55,7 +55,37 @@ Use a UTF-8 JSON object. Unknown recipe keys and duplicate properties fail. Only
 | `sites`, `scatter` | Ordered dictionaries of named building plans and vegetation or prop passes. See [site parameters](sites.md). An explicit seed overrides the independent seed derived from the world seed and entry name. |
 | `mission` | Classic layout, enemies and release settings. Every operation file also has this playable base. |
 | `operations`, `deployment` | Up to eight editable plans. Deployment chooses `index` (1 by default, 0 for classic) and `seed` (world seed by default). |
-| `budget` | Optional maxima for `assets`, `triangles`, `boxes`, `rooms`, `bytes`, `sheetBytes`. Use `coop:true` to enforce the network transfer limit. [Measurement scope](validation.md). |
+| `effects` or `studioEffects` | Compact effect placements or the full version 1 cue layer. Use one format per recipe. |
+| `battlefield` | Optional version 4 classic battle with control points, bases and independent troops. |
+| `budget` | Optional maxima for `assets`, `triangles`, `boxes`, `rooms`, `bytes`, `sheetBytes`, `effectInstances` and `effectRate`. Use `coop:true` to enforce the network transfer limit. [Measurement scope](validation.md). |
+
+### Effects and battlefield authoring
+
+Run `catalog effects` for IDs, then `catalog effects combat.round` for modes, units, ranges and defaults. Use `catalog presets` to list the ten built-in groups and `catalog presets "Heavy Mortar Barrage"` to inspect its relative positions. `catalog battlefield` reports director settings, vehicle types, payloads, events and derived objectives. `catalog battlefield example` prints the full Ash Crossing configuration. Adjust its routes to your terrain before use.
+
+```json
+{
+  "name":"Market screen",
+  "landmarks":{"market":[0,0]},
+  "props":{"lorry":{"k":"truck","at":[32,12]}},
+  "effects":[
+    {"preset":"Smoke-Covered Advance","at":"market"},
+    {"id":"environment.wreck","prop":"lorry","height":0.8},
+    {"id":"environment.sparks","at":[4,-3],"height":3,"trigger":{"kind":"capture","point":1}}
+  ],
+  "battlefield":{
+    "points":[{"name":"West","x":-24,"z":0,"radius":9},{"name":"Market","x":0,"z":0,"radius":9},{"name":"East","x":24,"z":0,"radius":9}],
+    "bases":[{"x":0,"z":32},{"x":0,"z":-32}],
+    "preset":"frontline","squads":3,"waveSeconds":18
+  }
+}
+```
+
+Each compact row places one effect or stamps a whole preset at `at`. Use the location syntax below for both `at` and a path's `to`. Use `prop` alone to bind to a named entry in `props`. A global cue follows the listener. In a full `studioEffects` object, use `{"version":1,"cues":[...]}` with numeric `x`, `z`, path endpoints as objects and zero-based scenery item indices for attachments. This form also accepts a cue layer copied from a Studio export.
+
+The 96-cue limit applies after expanding presets. Every stamp produces editable grouped cues with a distinct name. These cues are cosmetic. Use [the battlefield contract](../../ridgeline/PROJECT_INFERNO_PART2.md) for damaging shells, tactical smoke, vehicles and reinforcements. Only classic missions can run that battle layer. Staged operations can use cosmetic effects. Keep the relevant mission events enabled for event-driven cues.
+
+Use `update --set effects.1.height=1.2` on the example recipe or `edit --set studioEffects.cues.0.height=1.2` on a placed source. Apply both commands to a mission with a new output path. Recipe updates protect manual changes to each layer independently. After `adopt`, use `edit` for already imported layers. Runtime export retains both playable layers and drops the recipe.
 
 ### Locations, relief and connections
 

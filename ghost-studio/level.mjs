@@ -12,7 +12,7 @@ import {produce,provenance,open,adopt,verify} from './headless/produce.mjs'
 import {validate,repair} from './headless/validate.mjs'
 
 const usage={
-  catalog:'[schema|assets|packs|biomes|sites|terrain|operations|budget] [query]',
+  catalog:'[schema|assets|packs|biomes|sites|terrain|operations|effects|presets|battlefield|budget] [query]',
   build:'RECIPE -o FILE [--set path=value] [--patch JSON_OR_FILE]',
   batch:'RECIPE... -o DIR [--seeds 1,2 | --rolls 1,2]',
   update:'MISSION -o FILE [--recipe RECIPE] [--set path=value] [--patch JSON_OR_FILE] [--regen sites.id]',
@@ -146,6 +146,7 @@ async function run(){
   if(v.kind)return m.items.flatMap((o,index)=>o.k===v.kind?[{index,...o}]:[]).slice(0,Number(v.limit??20))
   const {name,version,environment,theater,deployment}=m
   return {name,version,environment,theater,deployment,items:m.items.length,roads:m.roads.length,
+    effects:m.studioEffects?.cues.length,battlefield:m.battlefield,
     objectives:m.operations?.map(op=>[op.name,...op.stages.map(s=>s.name)])}
 }
 try{

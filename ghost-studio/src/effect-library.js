@@ -1,3 +1,4 @@
+import {effectCost} from './effect-cost.js'
 import {$,$$,btn,esc,ico} from '../../ridgeline/src/ui.js'
 import {effects,effectById,defaultEffect} from '../../ridgeline/src/studio-effects.js'
 import {EffectPreview} from './effect-preview.js'
@@ -69,7 +70,7 @@ export class EffectLibrary{
     for(const b of this.cards)b.setAttribute('aria-pressed',b.dataset.effect===id)
     const e=effectById(id)
     $('#fx-caption').innerHTML=`<div class="cap sea">${esc(e.category)}</div><h3>${esc(e.name)}</h3>`
-    $('#fx-info').textContent=e.description
+    $('#fx-info').textContent=e.description+' '+effectCost(this.record).label+'.'
     $('.fx-fields').innerHTML=effectFields(this.record)
     effectArt($('#fx-cover'),id)
   }
