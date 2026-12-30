@@ -723,3 +723,14 @@
  .fx-library .fx-tabs button{font-size:.96rem}
  #fx-actions{grid-template-columns:1fr}
 }
+
+/* Territorial Supremacy uses the same inspector and viewport as Battlefield. */
+#bf-enable,#bf-warnings{display:grid;gap:6px}
+#bf-tabs [data-section=zone]{grid-column:1/-1}
+#bf-tabs [aria-pressed=true]{color:var(--warm);border-color:var(--warm);background:#392e24}
+#bf-warnings p{padding-left:8px;border-left:2px solid var(--warm)}
+#bf-warnings:empty{display:none}
+#bf-create small{line-height:1.35;color:var(--muted)}
+#bf-rows p+p{margin-top:8px}
+.fx-fields .bf-switch{display:flex;align-items:center;gap:7px}
+.bf-switch input{width:17px;height:17px;accent-color:var(--warm)}

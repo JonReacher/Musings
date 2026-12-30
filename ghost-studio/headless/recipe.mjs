@@ -22,7 +22,9 @@ const defaults={seed:1,size:224,pack:'classic',landmarks:{},terrain:{},regions:{
 export const schema={
   recipe:['name',...Object.keys(defaults),'effects','studioEffects','battlefield'],
   effects:['id','mode','at','height','count','spread','to','prop','delay','interval','until','jitter','chance','time','disabled','group','trigger'],
-  battlefield:['points','bases','preset','squads','waveSeconds','vehicles','barrages','events'],
+  battlefield:['points','bases','preset','squads','waveSeconds','vehicles','barrages','events','territory'],
+  territory:['x','z','radius','ratio','hold','minimum','timeLimit','resolution','sides'],
+  sides:['start','reserve','interval','wave','cap','starts','spawns','route','vehicles','replacements'],
   terrain:['base','seed','relief','wallSmoothing','range'],
   environment:Object.keys(environmentDefaults),
   theater:Object.keys(theaterDefaults).filter(k=>k!=='region'),
@@ -281,6 +283,12 @@ export function planRecipe(input){
   if(r.battlefield!==undefined){
     if(operations.length)throw Error('Battlefields require a classic mission without staged operations.')
     fields(r.battlefield,schema.battlefield,'battlefield')
+    const zone=r.battlefield.territory
+    if(zone!==undefined){
+      fields(zone,schema.territory,'battlefield.territory')
+      if(zone.sides!==undefined)for(const [i,side] of list(zone.sides,'battlefield.territory.sides').entries())
+        fields(side,schema.sides,'battlefield.territory.sides.'+i)
+    }
     battlefield=battlePreset(r.battlefield)
   }
   checkBudget(r.budget)

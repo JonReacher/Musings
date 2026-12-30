@@ -1,18 +1,23 @@
 import {$,$$,btn,esc,read,toast,write} from '../../ridgeline/src/ui.js'
 import {editorJSON} from '../../ridgeline/src/editor-state.js'
-import {checkMission,dist} from '../../ridgeline/src/world.js'
+import {checkMission,clamp,dist,mapBound} from '../../ridgeline/src/world.js'
 import {barrageKinds,incidentKinds} from '../../ridgeline/src/inferno/config.js'
 import {battleMap,battlePreset,startBattle,supportRow} from './battle-draft.js'
 import {battleFields} from './battle-controls.js'
+import {startTerritory,factions,factionNames,mirrorForces,pins,sidePins,territoryWarnings} from './territory-draft.js'
 import {pickBattle} from './battle-guides.js'
 
 const sections={director:'Director',points:'Territory',bases:'Bases',vehicles:'Support',barrages:'Barrages',events:'Events'}
+const zoneSections={zone:'Control zone',friendly:'Friendly',enemy:'Enemy',...sections,points:'Positions'}
 const kinds={vehicles:['tank','apc','heli','mg'],barrages:barrageKinds,events:incidentKinds}
 const limits={vehicles:12,barrages:8,events:24}
 const button=(label,action,icon='',style='',attr='')=>btn(label,'ed-battle-'+action,icon,'slim '+style,attr)
 const options=names=>names.map(n=>`<option>${esc(n)}</option>`).join('')
+const pinText=({label,p})=>label+' · '+p.x+', '+p.z
 const storage='battlePresets'
 const nameOf=(section,index,q)=>{
+  if(section==='zone')return 'Territorial Supremacy'
+  if(factions.includes(section))return factionNames[factions.indexOf(section)]+' forces'
   if(section==='points')return q.name
   if(section==='bases')return index?'Hostile base':'Ranger base'
   if(section==='vehicles')return (q.f?'Hostile · ':'Ranger · ')+q.kind.toUpperCase()
@@ -24,7 +29,7 @@ export class BattlePanel{
     this.editor=editor
     this.battle=editor.map.battlefield?JSON.parse(editorJSON(editor.map.battlefield)):null
     this.past=[];this.future=[]
-    this.section='director';this.index=0
+    this.section=this.battle?.territory?'zone':'director';this.index=0
     editor.choose('select')
     this.locked=$$('#screen .bar button:enabled')
     for(const b of this.locked)b.disabled=true
@@ -33,7 +38,7 @@ export class BattlePanel{
     $('.ed-palette').insertAdjacentHTML('beforeend',`<div class="ed-op-settings bf-left">
       <h2>Battlefield</h2><div id="bf-tabs" class="fx-tabs"></div>
       <div id="bf-rows" class="fx-list"></div>
-      <div id="bf-create"></div>
+      <div id="bf-create"></div><div id="bf-warnings"></div>
       <details id="bf-saved"><summary>My battlefield presets</summary><div></div></details>
       <div id="bf-enable"></div>
     </div>`)
@@ -79,8 +84,16 @@ export class BattlePanel{
     toast(text+' Press again to confirm.')
     return false
   }
-  get row(){return this.section==='director'?this.battle:this.battle?.[this.section]?.[this.index]}
+  get faction(){return factions.indexOf(this.section)}
+  get row(){
+    if(this.section==='zone')return this.battle.territory
+    if(this.faction!==-1)return this.battle.territory.sides[this.faction]
+    return this.section==='director'?this.battle:this.battle?.[this.section]?.[this.index]
+  }
+  get marker(){return this.faction===-1?null:sidePins(this.row)[this.index]}
   get point(){
+    if(this.section==='zone')return this.row
+    if(this.faction!==-1)return this.marker.p
     if(this.section==='vehicles')return this.end?this.row?.to:this.row?.from
     if(['points','bases','barrages'].includes(this.section))return this.row
   }
@@ -91,6 +104,7 @@ export class BattlePanel{
     this.ask=null
   }
   history(redo){
+    this.placing=false;this.addPin=null
     const from=redo?this.future:this.past
     if(!from.length||this.editor.drag)return
     ;(redo?this.past:this.future).push(this.snapshot())
@@ -100,12 +114,24 @@ export class BattlePanel{
   check(){
     const {editor:ed,battle:b}=this
     let message=b?'Routes clear · '+b.squads*8+' infantry slots':'Independent warfare off'
+    const zone=b?.territory
+    if(zone)message='Routes clear · '+zone.sides.map(s=>s.start).join(' / ')+' starting infantry'
     this.preview=null
+    this.problem=null
     try{
       const candidate=battleMap(ed.map,b)
       if(b)checkMission(candidate)
       this.preview=candidate
-    }catch(error){message=error.message}
+    }catch(error){
+      this.problem=error.point
+      message=error.message+(error.point?' ('+error.point.x+', '+error.point.z+')':'')
+    }
+    $('#bf-warnings').innerHTML=territoryWarnings(b).map(text=>`<p class="orange">${esc(text)}</p>`).join('')
+    if(zone&&this.section==='zone'){
+      $('#bf-rows').innerHTML=`<p><b>${zone.radius} m radius</b><br>${zone.ratio} to 1 for ${zone.hold} s</p>
+        <p>${zone.sides.map((side,f)=>factionNames[f]+' · '+side.start+' + '+side.reserve).join('<br>')}</p>
+        <p>Use Friendly or Enemy to set deployments. Positions guide the battle inside the circle.</p>`
+    }
     $('#bf-status').textContent=message
     $('#bf-status').className=this.preview?'sea':'orange'
     $('[data-do=ed-battle-apply]').disabled=!this.preview
@@ -118,20 +144,31 @@ export class BattlePanel{
     const {battle:b,section:s,index:i,row}=this
     this.ask=null
     const box=$('#ed-op-detail'),scroll=stay?box.scrollTop:0
-    $('#bf-tabs').innerHTML=b?Object.entries(sections).map(([key,name])=>`<button data-do="ed-battle-tab" data-section="${key}" aria-pressed="${key===s}">${name}</button>`).join(''):''
+    const zone=b?.territory,side=this.faction!==-1
+    const tabs=zone?zoneSections:sections
+    $('#bf-tabs').innerHTML=b?Object.entries(tabs).map(([key,name])=>`<button data-do="ed-battle-tab" data-section="${key}" aria-pressed="${key===s}">${name}</button>`).join(''):''
     const rows=$('#bf-rows')
-    rows.innerHTML=!b?'<p>Enable independent forces on this map or load a saved layout.</p>':s==='director'?
-      `<p>${b.squads} squads per side<br>${b.vehicles?.length??0} support routes<br>${b.barrages?.length??0} bombardment regions<br>${b.events?.length??0} incident rules</p>`:
-      (b[s]??[]).map((q,j)=>`<div><button data-do="ed-battle-row" data-row="${j}" aria-pressed="${i===j}">${j+1} · ${esc(nameOf(s,j,q))}</button></div>`).join('')||'<p>Add the first entry below.</p>'
+    const rowButton=(label,j)=>`<div><button data-do="ed-battle-row" data-row="${j}" aria-pressed="${i===j}">${esc(label)}</button></div>`
+    rows.innerHTML=side?sidePins(row).map((pin,j)=>rowButton(pinText(pin),j)).join(''):!b?'<p>Enable independent forces on this map or load a saved layout.</p>':s==='director'?
+      `<p>${zone?'Territorial Supremacy':b.squads+' squads per side'}<br>${b.vehicles?.length??0} support routes<br>${b.barrages?.length??0} bombardment regions<br>${b.events?.length??0} incident rules</p>`:
+      (b[s]??[]).map((q,j)=>rowButton((j+1)+' · '+nameOf(s,j,q),j)).join('')||'<p>Add the first entry below.</p>'
     rows.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
-    $('#bf-create').innerHTML=b&&kinds[s]?`<label class="field">New entry<select id="bf-kind">${options(kinds[s])}</select></label>
+    $('#bf-create').innerHTML=side?`
+      <label class="field">Place a pin<select id="bf-pin">${Object.entries(pins).map(([k,n])=>
+        `<option value="${k}">${n}</option>`).join('')}</select></label>
+      <div class="ed-io">${button('Add','pin','plus')}${button('Remove','unpin','bin','danger',
+        this.marker.key!=='route'&&row[this.marker.key].length===1?'disabled':'')}</div>
+      ${button('Mirror to '+factionNames[1-this.faction],'mirror','','wide')}
+      <small>Mirror copies force settings. Each side keeps its own pins and routes.</small>`:b&&kinds[s]?`<label class="field">New entry<select id="bf-kind">${options(kinds[s])}</select></label>
       <div class="ed-io">${button('Add','add','plus','',(b[s]?.length??0)>=limits[s]?'disabled':'')}${button('Remove','remove','bin','danger',row?'':'disabled')}</div>`:''
-    $('#bf-enable').innerHTML=b?button('Disable warfare','disable','','wide'):button('Enable warfare','enable','plus','primary wide')
-    if(!b)box.innerHTML=`<h2>Independent forces</h2><p>Three control points and two reinforcement bases share your rescue or intel mission. Add support routes, bombardment regions and incident rules, then choose a director preset.</p><p>Try Ash Crossing in Open for a working example. Apply checks the routes and saves one undo step.</p>`
+    if(side)$('#bf-pin').value=this.marker.key
+    $('#bf-enable').innerHTML=(zone?'':button('Territorial Supremacy','territory','flag','wide'))+
+      (b?button('Disable warfare','disable','','wide'):button('Enable warfare','enable','plus','primary wide'))
+    if(!b)box.innerHTML=`<h2>Choose an objective</h2><p>Territorial Supremacy sets victory by infantry strength in a control zone. Choose Enable warfare to keep your current objective.</p><p>Three control points and two reinforcement bases share your rescue or intel mission. Add support routes, bombardment regions and incident rules, then choose a director preset.</p><p>Try Ash Crossing in Open for a working example. Apply checks the routes and saves one undo step.</p>`
     else if(!row)box.innerHTML=`<h2>${sections[s]}</h2><p>Select a type and choose Add. Each entry can be edited or removed separately.</p>`
     else box.innerHTML=`<h2>${s==='director'?'Battle intensity':esc(nameOf(s,i,row))}</h2>
       ${this.point?`<div class="ed-io">${button('Frame','frame','target')}${button('Move','move','pin')}</div>
-        <small>${s==='vehicles'?'Drag the start or end pin. Move picks a new start, then drag to aim.':'Drag a pin or use Move and click a new centre.'}</small>`:''}
+        <small>${s==='zone'?'Drag the center to move the circle or its square edge handle to resize it.':s==='vehicles'?'Drag the start or end pin. Move picks a new start, then drag to aim.':'Drag a pin or use Move and click a new centre.'}</small>`:''}
       <div class="fx-fields">${battleFields(b,s,i,this.editor.map)}</div>`
     box.scrollTop=scroll
     this.check()
@@ -146,6 +183,8 @@ export class BattlePanel{
     const parts=path.split('.'),key=parts.pop(),target=parts.reduce((obj,k)=>obj[k],this.row)
     if(value===undefined)delete target[key]
     else target[key]=value
+    if(this.faction!==-1&&(key==='x'||key==='z'))
+      $('#bf-rows [aria-pressed=true]').textContent=pinText(this.marker)
     if(this.section==='barrages'&&key==='kind'){
       if(value==='distant')this.row.cosmetic=true
       if(value!=='flare')this.row.radius=Math.min(12,this.row.radius)
@@ -167,6 +206,12 @@ export class BattlePanel{
     if(!this.point||!picked&&!this.placing)return false
     const ed=this.editor
     ed.drag={type:'battle',from:p,before:this.snapshot(),moved:this.placing}
+    if(this.addPin){
+      const key=this.addPin,side=this.row
+      const n=side[key].push({...ed.snapPoint(p)})-1
+      this.index=sidePins(side).findIndex(pin=>pin.key===key&&pin.n===n)
+      this.addPin=null
+    }
     if(this.placing)Object.assign(this.point,ed.snapPoint(p))
     ed.draw()
     return true
@@ -174,8 +219,12 @@ export class BattlePanel{
   follow(p){
     const ed=this.editor,d=ed.drag
     if(dist(d.from,p)<.25)return
-    const point=this.placing&&this.section==='vehicles'?this.row.to:this.point
-    Object.assign(point,ed.snapPoint(p))
+    if(this.section==='zone'&&this.end){
+      this.row.radius=clamp(Math.round(dist(this.row,p)),4,mapBound(ed.map))
+    }else{
+      const point=this.placing&&this.section==='vehicles'?this.row.to:this.point
+      Object.assign(point,ed.snapPoint(p))
+    }
     d.moved=true;ed.requestDraw()
   }
   cancelDrag(){Object.assign(this,this.editor.drag.before);this.placing=false}
@@ -188,7 +237,7 @@ export class BattlePanel{
   action(id,b){
     const ed=this.editor,key=id.slice('ed-battle-'.length)
     if(ed.drag)return
-    this.placing=false
+    this.placing=false;this.addPin=null
     try{
       switch(key){
         case 'cancel':this.close();return
@@ -201,9 +250,31 @@ export class BattlePanel{
         case 'load':{
           const data=this.list[$('#bf-user').selectedIndex]
           const layout=battlePreset(data.battle)
-          this.record();this.battle=layout;this.section='director';this.index=0;break
+          this.record();this.battle=layout;this.section=layout.territory?'zone':'director';this.index=0;this.end=false;break
         }
         case 'save':case 'forget':this.store(key);return
+        case 'territory':{
+          const next=startTerritory(ed.map,this.battle??undefined)
+          this.record();this.battle=next;this.section='zone';this.index=0;this.end=false;break
+        }
+        case 'mirror':{
+          if(this.faction===1&&(this.row.start<10||this.row.cap<10))
+            throw Error('Friendly forces need at least ten places for co-op.')
+          this.record();mirrorForces(this.battle.territory,this.faction)
+          toast('Force settings copied to '+factionNames[1-this.faction]+'.');break
+        }
+        case 'pin':{
+          const group=$('#bf-pin').value
+          if(this.row[group].length>=(group==='route'?12:8))throw Error('Pin limit reached for '+pins[group]+'.')
+          this.placing=true;this.addPin=group;this.end=false
+          $('#bf-status').textContent='Click the map to place '+pins[group].toLowerCase()+' '+(this.row[group].length+1)+'.'
+          return
+        }
+        case 'unpin':{
+          const {key,n}=this.marker
+          if(key!=='route'&&this.row[key].length===1)return
+          this.record();this.row[key].splice(n,1);this.index=Math.max(0,this.index-1);break
+        }
         case 'enable':{
           const config=startBattle(ed.map)
           this.record();this.battle=config;this.section='director';break

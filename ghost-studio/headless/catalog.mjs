@@ -1,6 +1,7 @@
 import {effects} from '../../ridgeline/src/studio-effects.js'
 import {cueModes,MAX_CUES} from '../../ridgeline/src/studio-cues.js'
 import {effectPresets} from '../src/effect-presets.js'
+import {startTerritory} from '../src/territory-draft.js'
 import {infernoMap} from '../../ridgeline/src/inferno/map.js'
 import {barrageKinds,incidentKinds,taskKinds} from '../../ridgeline/src/inferno/config.js'
 import {presets} from '../../ridgeline/src/inferno/director.js'
@@ -38,7 +39,9 @@ export function catalog(topic,key){
   if(topic==='effects')return lookup(Object.fromEntries(effects.map(e=>[e.id,{...e,modes:cueModes(e.id),maxCues:MAX_CUES}])))
   if(topic==='presets')return lookup(Object.fromEntries(effectPresets.map(p=>[p.name,p])),p=>p.cues.length)
   if(topic==='battlefield'){
-    const entries={presets,vehicles:mobileLabel,barrages:barrageKinds,events:incidentKinds,objectives:taskKinds,example:infernoMap().battlefield}
+    const example=infernoMap()
+    const entries={presets,vehicles:mobileLabel,barrages:barrageKinds,events:incidentKinds,objectives:taskKinds,
+      example:example.battlefield,territory:startTerritory(example,example.battlefield).territory}
     return key?lookup(entries):entries
   }
   if(topic==='operations')return Object.fromEntries(Object.entries(plans).filter(([,v])=>typeof v==='object'))
