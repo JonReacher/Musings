@@ -730,3 +730,32 @@ test('barrage cues copy only typed presentation fields and cannot create a gamep
   assert.deepEqual(copy.events,cues)
   assert.deepEqual(copy.world.craters,[])
 })
+
+test('slow city loads allow two renderer builds and restore the normal disconnect window after launch',t=>{
+  const callbacks=[]
+  t.mock.method(globalThis,'setInterval',fn=>{callbacks.push(fn);return 0})
+  const h=client(t)
+  h.map=territorialMap()
+  const g=join(t,h)
+  g.setReady()
+  // The host can still be building its local renderer before start arrives.
+  const pulse=net=>{
+    callbacks.length=0
+    net.keepAlive()
+    net.lastSeen-=31000
+    callbacks[0]()
+  }
+  pulse(g)
+  assert.ok(g.partner?.open&&g.ready)
+  h.start()
+  assert.ok(h.streaming&&g.streaming)
+  // During restart Bravo is still showing the previous deployment.
+  g.receive(g.partner,{t:'loading',session:g.session})
+  pulse(g)
+  assert.ok(g.partner?.open)
+  h.restart()
+  assert.ok(g.streaming&&h.streaming)
+  assert.equal(g.loadingUntil,0)
+  pulse(h)
+  assert.equal(h.partner,null)
+})
