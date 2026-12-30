@@ -67,9 +67,12 @@ export function advanceDirector(sim){
   const leaving=sim.saved||sim.intel?.every(site=>site.done)
   const wounded=sim.players.some(p=>p.hp<=18)||sim.friendlies.filter(u=>u.hp>0).length<=sim.friendlies.length*.6
   const vulnerable=!sim.territory&&(wounded||missionBusy||leaving)
+  // Once either side is close to victory the next rally takes precedence
+  // over the lull. It never accelerates a territorial reinforcement wave.
+  const final=sim.territory&&sim.territory.leader!==-1&&sim.territory.held>=b.config.territory.hold*.66
   if(d.phase==='lull'){
     for(const u of b.units)if(u.hp&&dist2(u,b.config.bases[u.group.f])<7**2)u.reserve=u.primary.reserve
-    if(time>=d.until)phase(sim,'rally')
+    if(final||time>=d.until)phase(sim,'rally')
     return
   }
   if(vulnerable&&time-d.lastRespite>=42&&time-d.since>=3){
@@ -90,5 +93,5 @@ export function advanceDirector(sim){
   }
   if(time<d.until)return
   if(d.phase==='rally')phase(sim,vulnerable?'contact':'surge')
-  else phase(sim,'lull')
+  else phase(sim,final?'rally':'lull')
 }

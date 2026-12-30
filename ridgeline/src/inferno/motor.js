@@ -167,8 +167,9 @@ function acquire(s,v){
     if(!o.hp||vehicle&&(!o.active||o.f===v.f)||!vehicle&&faction(o)===v.f)return
     const d=dist2(v,o)
     // Armoured duels take precedence. Machine guns keep the approaches
-    // clear. Do not seek out player squads on distant observation ridges.
-    if(d>(vehicle?110:o.side<2?25:62)**2)return
+    // clear. Territorial observation range is identical for both sides.
+    const reach=vehicle?110:s.territory?(o.hidden?24:o.crouch?47:62):o.side<2?25:62
+    if(d>reach**2)return
     if(vehicle&&o.kind==='heli'&&v.kind==='tank')return
     const priority=d*(vehicle?.045:1)*(o===v.target?.65:1)
     if(priority>=best)return
