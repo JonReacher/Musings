@@ -700,3 +700,11 @@
 .fx-list small{overflow-wrap:anywhere}
 .ed-op-settings:has(.fx-list)>:not(.fx-list){flex:none}
 .ed-op-settings:has(.fx-list){gap:8px}
+.bf-left .fx-tabs{display:grid;grid-template-columns:1fr 1fr}
+#bf-rows button{overflow-wrap:anywhere}
+#bf-rows p{font-size:1rem;line-height:1.55}
+#bf-create,#bf-saved>div{display:grid;gap:8px}
+#bf-saved{border-block:1px solid var(--line);padding-block:8px}
+#bf-saved summary{font:600 1.12rem var(--cond);color:var(--sea);cursor:pointer}
+#bf-saved>div{margin-top:8px}
+#bf-status{font-size:.94rem}

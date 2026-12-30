@@ -22,6 +22,7 @@ function keepOperation(src,dest){
 }
 export function editableMap(raw){
   const map=cleanMap(raw)
+  if(map.battlefield)keepOperation(raw.battlefield,map.battlefield)
   if(map.studioEffects)keepOperation(raw.studioEffects,map.studioEffects)
   if(map.operations){
     keepOperation(raw.operations,map.operations)
@@ -82,8 +83,8 @@ export function configureMission(draft,{teamRescue,initialRoe,environment,collec
 // simply because an asset is stamped. Check before changing the version.
 export function configureTheater(draft,theater=theaterDefaults,environment){
   const clean=cleanTheater(theater)
-  if(draft.version<4&&Object.hasOwn(editorFields('',draft),'theater'))
-    throw Error('Custom “theater” data is already in use. Rename it in a copy before adding a pack or object.')
+  if(draft.version<4)for(const key of ['theater','battlefield'])if(Object.hasOwn(editorFields('',draft),key))
+    throw Error('Custom “'+key+'” data is already in use. Rename it in a copy before adding a pack or object.')
   configureMission(draft,{environment},true)
   if(draft.version>=4)Object.assign(draft.theater,clean)
   else{draft.version=4;draft.theater=clean}
@@ -94,12 +95,15 @@ export function configureTheater(draft,theater=theaterDefaults,environment){
 export function configureOperations(draft,operations,deployment){
   if(Array.isArray(operations)&&!operations.length){
     if(draft.version===5){
+      if(Object.hasOwn(editorFields('',draft),'battlefield'))
+        throw Error('Rename custom “battlefield” data in a copy before removing the last operation.')
       delete draft.operations
       delete draft.deployment
       draft.version=4
     }
     return
   }
+  if(draft.battlefield)throw Error('Remove the battlefield before creating staged operations.')
   if(draft.version<5){
     for(const key of ['operations','deployment'])if(Object.hasOwn(editorFields('',draft),key))
       throw Error('Custom “'+key+'” data is already in use. Rename it in a copy before creating operations.')
