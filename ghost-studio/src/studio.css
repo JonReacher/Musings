@@ -657,6 +657,7 @@
 .fx-shelf,.fx-detail{display:flex;flex-direction:column;gap:12px;min-height:0}
 .fx-detail{overflow:auto;border-left:1px solid var(--line2);padding:0 5px 0 clamp(12px,2vw,24px)}
 .fx-detail>*{flex:none}
+.fx-detail[hidden]{display:none}
 .fx-detail h3{font:600 1.8rem/1.2 var(--cond)}
 .fx-tabs{display:flex;gap:4px;flex-wrap:wrap}
 .fx-tabs button{flex:auto;padding:7px 5px;font:600 1.04rem var(--cond);background:#1f302c;border:1px solid var(--line)}
@@ -713,3 +714,12 @@
 .fx-report details>div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-block:5px;flex-wrap:wrap}
 .fx-report span{color:var(--muted)}
 #fx-message{max-height:15vh;overflow:auto}
+.fx-grid button{position:relative}
+.fx-grid button>small{position:absolute;top:5px;left:5px;background:#0b1718db;padding:3px 6px;font:500 .68rem var(--mono);letter-spacing:.03em;text-transform:uppercase;color:var(--sea)}
+.fx-grid button[data-entry^="battle."]>small{color:var(--warm)}
+.fx-library .fx-tabs{gap:3px}
+#fx-actions .btn{padding-inline:5px}
+@media(max-width:1000px){
+ .fx-library .fx-tabs button{font-size:.96rem}
+ #fx-actions{grid-template-columns:1fr}
+}

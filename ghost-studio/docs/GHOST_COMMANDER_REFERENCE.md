@@ -26,6 +26,12 @@ Source paths refer to [`ridgeline/src/`](../../ridgeline/src/). The standalone b
 
 Use `editableMap()` for editing, `exportMission()` for portable files, `editorJSON()` for full backups and the `editorFields` replacer for storage. A WeakMap preserves extra fields on the map, landform, environment, theater, items, patrol destinations and trail points. Mutate the matching draft object to keep its metadata. Plain JSON serialization of a cleaned map omits these extras. Author fields such as `terrain`, `intel` and `plan` cannot supply executable terrain, objectives or collision. Unknown item kinds and versions fail validation.
 
+### Project Inferno
+
+The optional [`studioEffects` layer](../../ridgeline/PROJECT_INFERNO_PART3.md) works on versions 1–5. Its own version is 1. Each mission can hold up to 96 cues. Validate through [`cleanStudioEffects`](../../ridgeline/src/studio-cues.js). A cue's `item` references the scenery index before deployment filtering. Use `MapEdits` for moves and deletions so attached origins follow their props. [`CuePlayer`](../../ridgeline/src/cue-player.js) handles presentation and timing locally. Its transient state stays out of exports.
+
+The optional [`battlefield` object](../../ridgeline/PROJECT_INFERNO_PART2.md) requires a version 4 mission. It controls host-side forces, territory, barrages, incidents and pacing. Check ground routes with `checkMission()` after applying a layout. A version 5 operation cannot also run a battlefield.
+
 ### Version 5 operations
 
 [Iron Junction](../examples/iron-junction.json) is a complete editable example. Keep one version 4 layout and all classic markers. Add `operations` with 1–8 plans and `deployment` with integer `index` (0 for Classic, otherwise one-based) and `seed` (0–4294967295). Scenery still uses the separate map seed. See [the factories and choices](../../ridgeline/src/operation-plan.js), [schema](../../ridgeline/src/operation-format.js) and [placement rules](../../ridgeline/src/operation-layout.js). The factories are useful for generating ordinary JSON outside Studio.

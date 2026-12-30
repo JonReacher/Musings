@@ -2,9 +2,11 @@
 
 [Open Studio](https://jonragland.com/ghost-studio/) · [Commander](https://jonragland.com/ridgeline/) · [Effects contract](PROJECT_INFERNO.md) · [Battlefield contract](PROJECT_INFERNO_PART2.md)
 
+For a burning city in combat, choose **Open → Ember Square → Playtest → Deploy squad**. To change the scene, choose **Esc → Back to editor**, open **Effects → Edit layer** and select a building fire. Move its pin or change its height, heading or duration. For heavier shelling, choose **Done → Battlefield → Barrages**, select a battery, reduce its interval and choose **Apply**. Check **Performance** and play through the approach before exporting. See the [three exercise routes and source recipes](../ghost-studio/examples/inferno/README.md).
+
 ## 1. Browse and audition
 
-Choose **Effects** above Asset quality. Type a material, effect or use in the search box, or choose a category. Select a thumbnail and change the values beside it. **Preview** runs the actual Commander effect in a separate night street or plays a sound through a separate Web Audio listener. Short flashes repeat so you can see them. Long visual previews stop after nine seconds. **Stop**, another effect or switching tabs stops playback. Closing the library releases the stage. Local volume and hearing preferences apply. Wind is the editor's current setting. Preview changes stay out of history and mission files.
+Choose **Effects** above Asset quality. Type a material, effect or use in the search box, or choose a category. Select a thumbnail and change the values beside it. **Preview** runs the actual Commander effect in a separate night street or plays a sound through a separate Web Audio listener. Short flashes repeat so you can see them. Long visual previews stop after nine seconds. **Stop**, another effect or switching browser tabs stops playback. Closing the library releases the stage. Local volume and hearing preferences apply. Wind is the editor's current setting. Preview changes stay out of history and mission files.
 
 | Category | Available cues |
 | --- | --- |
@@ -81,3 +83,47 @@ Stagger simultaneous starts to fit 24 requests per rendered frame. Other ready s
 See [Level CLI](../ghost-studio/docs/production.md) for recipes. From the repository root, inspect `node ghost-studio/level.mjs catalog effects combat.round`, `catalog presets` and `catalog battlefield example`. A compact `effects` list uses named anchors, paths, prop attachments and preset stamps. A raw `studioEffects` object accepts the portable representation. Supply either form. Keep the recipe and editable JSON for later updates. Use `export --runtime` to strip author notes.
 
 Regression commands include `python3 ghost-studio/test-effect-runtime.py` and `node ridgeline/tests/studio-effects-coop-browser.mjs`. Chromium returned from two playtests of an overloaded layer with the original draft intact. Three isolated Commander profiles tested transfer, local entry, restart, a replacement guest, remaining site lifetimes and disposal. They use an ordered in-memory transport. Use the same release on both sides. Older clients may omit the cosmetic layer.
+
+## 6. Build a complete scene
+
+**Effects** searches 42 entries. The first four categories offer 21 individual cues. **Presets** offers ten editable groups. **Battlefield** opens the director, dynamic events, four support types and five barrage types. For example, choose **Smoke barrage → Configure battle**, check the selected new entry, click **Add**, position the region and apply. A fresh layout gets a proposed battle that you can cancel. On a staged operation, the library explains why those shortcuts are disabled.
+
+Preview on a preset or battlefield card plays one named sample. Use **Playtest** to see all members, sequences, combat and lighting together. The library keeps one instance for sounds and illumination flares, which share mixer or illumination slots. Use several cues with different starts for successive passes. A path with one instance uses its midpoint. Set flight altitude in the aircraft properties. Outages affect a horizontal circuit area.
+
+### Field exercises
+
+| Open in Studio | What to check |
+| --- | --- |
+| [Ember Square](../ghost-studio/examples/inferno/ember-square.json) | Night. Inspect the two facade fires and look for the first mortar impact to trip the lights. Both armies fight while you rescue the scout. |
+| [White Quay](../ghost-studio/examples/inferno/white-quay.json) | Day. Walk through the smoke screen toward the waterfront. Listen for the flyover and approach the lorry. |
+| [Last Bell](../ghost-studio/examples/inferno/last-bell.json) | Dusk. Cross the tracers by the church. An alarm can set off a secondary explosion. |
+
+The [recipes and route notes](../ghost-studio/examples/inferno/README.md) are part of the editable examples. For Cinder Lane, open a copy, choose a night deployment and inspect existing fires first. Add local sources only where needed, then set up independent forces on the classic layout. Revalidate each ground route on the new streets. Export the editable mission and test that file in the matching Commander release. The examples stay outside the game roster.
+
+### Verification and limits
+
+The [export matrix](tests/studio-matrix.test.js) passes each placement through editor history, file export, import, deployment, mission and the live presentation code. It covers 111 supported cue and placement combinations, 87 property limits or choices and all ten groups. The audio test uses in-memory output nodes and the Commander sample generators. Real alarms and an Ash Crossing battle exercise all eight activation events. [Browser checks](tests/studio-showcase-browser.mjs) use Chromium, Web Audio, forward movement and a controlled clock. [Rescue tests](../ghost-studio/test-inferno-missions.mjs) use normal movement, interaction and combat to finish all three routes. These checks do not establish a frame rate on player hardware or test public matchmaking.
+
+For more effects, extend the [Part 1 catalog](src/effect-catalog.js) with an independently callable trigger, then add its adapter, preview, load estimate and fixtures. Launch trails still require a real owner. Radio dialogue, arbitrary siren samples, lightning and thunder have no standalone hook. For new gameplay, extend the [Part 2 contract](PROJECT_INFERNO_PART2.md) first. The current presets link phase timing, audio and environment to the director. The editor uses the published controls and displays the resulting multipliers. Neither the editor nor its local cues change the combat simulation.
+
+Run the following from the repository root after installing dependencies. The browser scripts accept `CHROMIUM` for a different Chromium executable. Add `--gpu` to the showcase command for WebGL, or set `FX_SHOTS` to a directory to capture the scenes.
+
+```sh
+npm --prefix ridgeline test
+node --test ghost-studio/test-*.mjs
+npm --prefix ridgeline run build
+python3 ghost-studio/test-effects.py
+python3 ghost-studio/test-effect-placement.py
+python3 ghost-studio/test-battlefield.py
+python3 ghost-studio/test-effect-runtime.py
+npm --prefix ridgeline run build:qa
+node ridgeline/tests/studio-cues-browser.mjs
+node ridgeline/tests/studio-effects-coop-browser.mjs
+node ridgeline/tests/studio-showcase-browser.mjs
+```
+
+The three exercises passed in Chromium using Commander’s native 1280 × 720 software renderer with High assets and WebGL 2 via SwiftShader at 640 × 360 with Basic assets. Both runs checked scene and scheduler cleanup on exit. The native-resolution SwiftShader run was stopped during its first mission due to rendering time. Inspect the software captures for composition and use hardware WebGL for a frame-time assessment.
+
+A separate `node ridgeline/tests/check-mission-coop.mjs ghost-studio/examples/inferno/ember-square.json` run delivered the editable example as two map chunks. Both local Chromium profiles agreed on the night mission, 43 actors and the rescue objective. The host acknowledged Bravo's input. Under concurrent builds and render tests, a launch timed out. The unchanged co-op check passed after load subsided.
+
+The milestone branches build on the merged [Part 2 verification](https://github.com/JonReacher/Musings/pull/111). See [library](https://github.com/JonReacher/Musings/pull/112), [placement](https://github.com/JonReacher/Musings/pull/113), [triggers and presets](https://github.com/JonReacher/Musings/pull/114), [battlefield](https://github.com/JonReacher/Musings/pull/115) and [runtime and budget](https://github.com/JonReacher/Musings/pull/116) for the incremental integrations.

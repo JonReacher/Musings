@@ -1,5 +1,7 @@
 # Ghost Studio
 
+For Project Inferno, choose **Open → Ember Square → Playtest** to enter a burning avenue under shellfire. See the [Effects and Battlefield guide](../ridgeline/PROJECT_INFERNO_PART3.md) and [three playable examples with recipes](examples/inferno/README.md).
+
 [Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Iron Junction](examples/iron-junction.json) · [Belfry Crossing](examples/belfry-crossing.json) · [Cinder Lane](examples/cinder-lane.json) · [Lantern Pass](examples/lantern-pass.json) · [Relay Station](examples/relay-station.json) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
 
 Download the Studio HTML and open it in a desktop browser. It includes the editor, game and assets. Use the matching Commander build for operations, scenery packs, environment settings, intel missions, generated terrain, missions with more than 640 objects or files over 512 KiB.

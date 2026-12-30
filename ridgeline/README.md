@@ -4,6 +4,8 @@
 
 [Armory and weapon roster](ARMORY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
+Build a mission with [Ghost Studio's Effects Library and Battlefield tools](PROJECT_INFERNO_PART3.md). Try [Ember Square, White Quay and Last Bell](../ghost-studio/examples/inferno/README.md) from Studio's **Open** menu.
+
 ## Deploy at night
 
 Choose **Night** under **Time of day** in the mission briefing. Older missions default to Day and share your choice. A classic mission from Ghost Studio starts at its saved time. You can override it in the briefing and keep your choice on restart. In a seeded operation, the plan and seed determine the time shown in the briefing. The host chooses the shared deployment in co-op. Each player controls their own optics.

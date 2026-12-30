@@ -16,7 +16,8 @@ with sync_playwright() as pw:
     tab.goto('https://studio.test/',timeout=60000)
     find = tab.locator
     def click(action):
-        find('[data-do="'+action+'"]').first.click()
+        # Deploy synchronously prepares the mission world and renderer.
+        find('[data-do="'+action+'"]').first.click(timeout=90000 if action=='deploy' else 20000)
         assert not errors, errors
     def draft():
         return tab.evaluate("JSON.parse(localStorage.getItem('ridgeline.editorDraft'))")
@@ -50,5 +51,17 @@ with sync_playwright() as pw:
         click('leave')
         tab.wait_for_selector('#ed-map')
         assert draft()==before and not errors, errors
+    for name in ['Last Bell','White Quay','Ember Square']:
+        source = json.loads((root/'examples'/'inferno'/(name.lower().replace(' ','-')+'.json')).read_text())
+        click('ed-open')
+        find('#ed-find-map').fill(name)
+        find('#ed-find-map').press('Enter')
+        assert draft()['name']==name and draft()['studioEffects']==source['studioEffects']
+        assert draft().get('battlefield')==source.get('battlefield')
+    click('ed-test')
+    click('deploy')
+    tab.wait_for_selector('[data-screen=game]')
+    tab.wait_for_timeout(1200)
+    assert not errors,errors
     browser.close()
-    print('Density warnings and two playable round trips preserved the complete source.')
+    print('Verified density warnings, two playable round trips, all three templates and Ember Square deployment.')

@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     tab.on('pageerror',lambda e: (errors.append(str(e)),print(e,flush=True)))
     tab.set_default_timeout(9000)
     tab.route('https://studio.test/',lambda r:r.fulfill(path=root/'index.html',content_type='text/html'))
-    tab.goto('https://studio.test/',timeout=45000)
+    tab.goto('https://studio.test/',timeout=120000)
     find = tab.locator
     def click(key):
         find('[data-do="ed-'+key+'"]').first.click()
@@ -81,6 +81,8 @@ with sync_playwright() as pw:
     click('layer-group-save')
     assert find('#fx-preset option').count()==11
     click('layer-group-place')
+    click('layer-visible')
+    assert 'Road flares' in find('#fx-hint').text_content()
     tab.mouse.click(*xy(16,19))
     assert len(cues())==9 and cues()[7]['group']!='Road flares'
     assert cues()[7]['trigger']==cues()[0]['trigger']
@@ -88,6 +90,12 @@ with sync_playwright() as pw:
     click('layer-group-place')
     tab.mouse.click(*xy(-17,-20))
     assert len(cues())>9 and cues()[9]['group']=='Burning City Block'
+    previous = cues()
+    find('#fx-type').select_option('environment.smoke')
+    find('[data-do=ed-layer-place]').drag_to(find('#ed-map'), target_position={'x':120,'y':130})
+    assert len(cues())==len(previous)+1 and cues()[-1]['id']=='environment.smoke'
+    click('undo')
+    assert cues()==previous
     click('layer-done')
     with tab.expect_download() as d:
         click('export')

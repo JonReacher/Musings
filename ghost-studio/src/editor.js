@@ -23,6 +23,9 @@ import belfry from '../examples/belfry-crossing.json'
 import cinder from '../examples/cinder-lane.json'
 import relay from '../examples/relay-station.json'
 import junction from '../examples/iron-junction.json'
+import emberSquare from '../examples/inferno/ember-square.json'
+import whiteQuay from '../examples/inferno/white-quay.json'
+import lastBell from '../examples/inferno/last-bell.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
 import {protectedLibrary,readMission,sharingNotice} from './files.js'
 import {BattlePanel} from './battle-panel.js'
@@ -779,7 +782,10 @@ export class Editor extends MissionEditor{
       [hollowGrove,'Tropical settlement · A camp in the palms'],
       [quay,'Coastal harbor · Reach the boats on the north shore'],
       [junction,'Five operations · Search, defend, sabotage, split up or survive'],
-      [infernoMap(),'Independent forces · Territory, armor, barrages and events']
+      [infernoMap(),'Inferno · Territory, armor, barrages and events'],
+      [emberSquare,'Inferno · A burning avenue under heavy combined-arms fire'],
+      [whiteQuay,'Inferno · Smoke, a flyover and a burning lorry at the docks'],
+      [lastBell,'Inferno · A street firefight and an alarm in the snow']
     ]
     const rows=this.templates.map(([m,description],i)=>`<div class="ed-save-row">
       <button class="ed-load" data-do="ed-template" data-template="${i}">
@@ -787,8 +793,10 @@ export class Editor extends MissionEditor{
         <span class="muted">${description}</span></span>
       </button></div>`)
     const list=$('.ed-saves')
-    list.insertAdjacentHTML('beforeend',`<section><div class="cap">Operations</div>${rows.at(-1)}</section>
-      <section><div class="cap">Environment packs</div>${rows.slice(8,-1).join('')}</section>
+    const operations=this.templates.findIndex(([m])=>m===junction)
+    list.insertAdjacentHTML('beforeend',`<section><div class="cap">Project Inferno</div>${rows.slice(operations+1).join('')}</section>
+      <section><div class="cap">Operations</div>${rows[operations]}</section>
+      <section><div class="cap">Environment packs</div>${rows.slice(8,operations).join('')}</section>
       <section><div class="cap">Practice &amp; editing examples</div>${rows.slice(0,8).join('')}</section>
       <p id="ed-no-maps" class="muted" hidden>No matching missions.</p>`)
     list.insertAdjacentHTML('beforebegin','<input type="search" id="ed-find-map" aria-label="Find a mission" placeholder="Search saved missions and examples" autocomplete="off">')
@@ -836,8 +844,23 @@ export class Editor extends MissionEditor{
     if(id==='ed-fx-place'||id==='ed-fx-edit'){
       const record=id==='ed-fx-place'?this.effects.record:null
       if(record&&$$('.fx-fields input').some(el=>!el.reportValidity()))return
+      const entry=record&&this.effects.entry
       this.close()
-      new EffectPanel(this,record)
+      if(entry?.section){
+        const panel=new BattlePanel(this)
+        if(!panel.battle)panel.action('ed-battle-enable')
+        if(panel.battle){
+          panel.action('ed-battle-tab',{dataset:{section:entry.section}})
+          if(['vehicles','barrages'].includes(entry.section))$('#bf-kind').value=entry.kind
+        }
+      }else{
+        const panel=new EffectPanel(this,entry?.preset?null:record)
+        if(entry?.preset){
+          $('#fx-preset').value=panel.groups.entries.indexOf(entry.preset)
+          panel.groups.choice()
+          panel.groups.action('place')
+        }
+      }
       return
     }
     if(id.startsWith('ed-fx-'))return this.effects?.action(id,b)
