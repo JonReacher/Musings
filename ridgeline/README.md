@@ -327,3 +327,5 @@ Start on return fire. Send a pair forward or take a teammate to copy each case. 
 [Project Inferno development notes and mission format](PROJECT_INFERNO_PART2.md)
 
 In Ash Crossing, teal stripes mark friendly vehicles and orange stripes mark hostiles. The west road carries tanks. Personnel carriers on the east road unload reinforcements and reverse to their bases. Watch the rooftops for helicopter passes and the approaches for machine guns. Use an Engineer’s launcher or mark a hostile vehicle for a squad Suppress order. A disabled hull remains cover until the replacement arrives.
+
+Mortar whistles warn of incoming fire. Craters briefly slow your advance. Smoke screens break sight but still let bullets through. Use them to cross an exposed lane and watch for illumination flares at night.

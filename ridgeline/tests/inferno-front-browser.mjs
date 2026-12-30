@@ -72,7 +72,7 @@ async function observe(page,authority=true){
     await page.waitForFunction(()=>testGame.sim.battlefield.stats.shots.every(n=>n>0),null,{timeout:60000})
     if(process.env.LONG_BATTLE)await page.waitForFunction(()=>{
       const {vehicles}=testGame.sim.battlefield.stats
-      return vehicles.tank&&vehicles.mg&&vehicles.apc&&vehicles.heli&&vehicles.kills
+      return vehicles.tank&&vehicles.mg&&vehicles.apc&&vehicles.heli&&vehicles.kills&&testGame.sim.battlefield.stats.impacts.smoke
     },null,{timeout:150000})
     const result=await page.evaluate(()=>{
       const s=testGame.sim
@@ -158,7 +158,7 @@ async function online(){
   }
   assert.equal(await host.innerText('.net-request b'),await guest.innerText('.net-check b'))
   await click(host,'net-accept')
-  await host.selectOption('#net-map','inferno')
+  if(await host.inputValue('#net-map')!=='inferno')await host.selectOption('#net-map','inferno')
   await guest.locator('.net-lobby h2',{hasText:'Ash Crossing'}).waitFor()
   await click(guest,'net-ready')
   await click(host,'net-launch')

@@ -62,5 +62,12 @@ export function infernoMap(){
       {kind:'heli',f,from:pos(-56*d,14*d),to:pos(56*d,-9*d),delay:15+17*f,respawn:44}
     ]
   })
+  map.battlefield.barrages=[
+    {kind:'mortar',x:-19,z:1,spread:10,radius:5,delay:10,interval:43,rounds:4,spacingMs:1100,duration:9,cosmetic:false},
+    {kind:'artillery',x:19,z:-5,spread:14,radius:8,delay:32,interval:58,rounds:3,spacingMs:1450,duration:12,cosmetic:false},
+    {kind:'smoke',x:0,z:3,spread:5,radius:5,delay:18,interval:55,rounds:2,spacingMs:950,duration:13,cosmetic:false},
+    {kind:'flare',x:0,z:-2,spread:8,radius:35,delay:6,interval:60,rounds:1,spacingMs:500,duration:15,cosmetic:false},
+    {kind:'distant',x:0,z:-64,spread:26,radius:6,delay:3,interval:25,rounds:2,spacingMs:1700,duration:3,cosmetic:true}
+  ]
   return map
 }

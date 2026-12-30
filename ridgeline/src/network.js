@@ -23,6 +23,7 @@ import {ARM_SECONDS} from './equipment.js'
 import {depotMap,depotName} from './practice.js'
 import {siestaMap,siestaName} from './siesta.js'
 import {infernoMap} from './inferno/map.js'
+import {barrageKinds} from './inferno/config.js'
 import {Chart} from './cartography.js'
 import {Relay,hasRelay} from './relay.js'
 
@@ -35,7 +36,7 @@ const VERSION=10
 // clients from original missions or Siesta.
 const TERRAIN_REVISION=2
 const OPERATION_REVISION=1
-const INFERNO_REVISION=2
+const INFERNO_REVISION=3
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -223,6 +224,35 @@ function readMotor(v,[x,z,y,yaw,turret,hp,flags]){
   v.yaw=clamp(yaw/1000,-PI,PI);v.turret=clamp(turret/1000,-PI,PI)
   v.hp=v.integrity=hp;v.active=!!(flags&1);v.crashed=!!(flags&2)
 }
+// Craters affect movement. Their lifetime uses the same centisecond
+// clock as the authoritative snapshot, independent of presentation cues.
+function packCraters(sim){
+  const rows=[],time=quant(sim.time)
+  for(const {x,z,radius,until} of sim.battlefield.craters){
+    const end=quant(until)
+    if(end>time)rows.push([quant(x),quant(z),quant(radius),end])
+  }
+  return rows
+}
+function validCraters(sim,{craters,time}){
+  if(!sim.battlefield)return craters===undefined
+  const edge=sim.world.bound*100
+  if(!Number.isSafeInteger(time)||time<0||time>1e10||!Array.isArray(craters)||craters.length>12)return false
+  for(const row of craters){
+    if(!Array.isArray(row)||row.length!==4||!row.every(Number.isSafeInteger))return false
+    const [x,z,radius,end]=row
+    if(Math.abs(x)>edge||Math.abs(z)>edge||radius<100||radius>1200||end<=time||end>time+2000)return false
+  }
+  return true
+}
+function readCraters(craters,rows){
+  // Keep World.move's reference intact and apply before replaying inputs.
+  craters.length=rows.length
+  for(const [i,[x,z,radius,end]] of rows.entries()){
+    const zone=craters[i]??={}
+    zone.x=x/100;zone.z=z/100;zone.radius=radius/100;zone.until=end/100
+  }
+}
 // Live cues may precede a snapshot. Validate against the map, not transient
 // health or activation. Each event family must explicitly copy its payload.
 function battleEvent(sim,e){
@@ -231,6 +261,13 @@ function battleEvent(sim,e){
   const {event,time,x,y,z}=e
   const cue={type:'battle',event,time,x,y,z}
   switch(event){
+    case 'barrage.incoming':case 'barrage.impact':{
+      const {kind,cosmetic,radius,remaining,region}=e
+      if(!barrageKinds.includes(kind)||typeof cosmetic!=='boolean'||
+        !Number.isSafeInteger(region)||region<0||region>7||!Number.isFinite(radius)||radius<1||radius>40||
+        !Number.isFinite(remaining)||remaining<0||remaining>4)return
+      return {...cue,kind,cosmetic,radius,remaining,region}
+    }
     case 'vehicle.fire':case 'vehicle.hit':case 'vehicle.loss':{
       const {vehicle,f,end,silent}=e
       if(!Number.isSafeInteger(vehicle)||sim.battlefield.vehicles?.[vehicle]?.f!==f||![0,1].includes(f))return
@@ -328,7 +365,7 @@ export function snapshot(sim,ack){
     teams:sim.intel||sim.operation||sim.battlefield?sim.teams.map(side=>side.map(packOrders)):sim.teams,intel:sim.intel?.map(packCase),
     ...(sim.operation?{operation:packOperation(sim.operation)}:{}),
     ...(sim.battlefield?{front:sim.battlefield.points.map(p=>[p.owner,quant(p.pressure)]),
-      motor:sim.battlefield.vehicles?.map(packMotor)??[]}:{}),
+      motor:sim.battlefield.vehicles?.map(packMotor)??[],craters:packCraters(sim)}:{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -511,7 +548,7 @@ export class Replica {
       }catch{return false}
     }
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
-    if(!validSites(data.sites,sim))return false
+    if(!validSites(data.sites,sim)||!validCraters(sim,data))return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false
@@ -576,6 +613,7 @@ export class Replica {
     sim.alertUntil=num(data.alert,0,1e10)/100;sim.danger=num(data.danger,0,100)/100;sim.noise=num(data.noise,0,100)/100
     sim.wind=windFor(data.wind?.[0],data.wind?.[1])
     readSites(sim,data.sites)
+    if(sim.battlefield)readCraters(sim.battlefield.craters,data.craters)
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     if(sim.operation)readOperation(sim.operation,data.operation)
