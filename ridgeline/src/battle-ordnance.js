@@ -150,7 +150,9 @@ export class OrdnanceAudio {
         {priority,rate:jitter(),delay:.031+path/343,pan,at:wall.at,cutoff:Math.min(loc.cutoff,4800)})
     }
     if(id==='audio.debris'&&(e.type==='impact'&&!e.solid||dist2(p,source)>36**2))return
-    const loc=spatial(world,p,source,id!=='audio.snap'&&!e.horizon)
+    // A metal impact carries the hull index on the event, outside its
+    // end point. Muzzle coordinates already identify their own emitter.
+    const loc=spatial(world,p,source,id!=='audio.snap'&&!e.horizon,e.type==='impact'?e:source)
     const d=loc.distance,opts={...loc,priority,rate:jitter()}
     let gain
     switch(id){

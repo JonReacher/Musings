@@ -130,11 +130,13 @@ export function advanceRounds(sim,dt){
       sim.rounds[keep++]=shot
       continue
     }
-    impacts.push({shooter,weapon,player,group:shot.group,start,end,guard,t,hit,zone,impactSpeed,normal:surface.normal,material:surface.material})
+    impacts.push({shooter,weapon,player,group:shot.group,start,end,guard,t,hit,zone,impactSpeed,normal:surface.normal,material:surface.material,sourceMobile:surface.mobile?.index})
   }
   sim.rounds.length=keep
-  for(const {shooter,weapon,player,group,start,end,guard,t,hit,zone,impactSpeed,material,normal} of impacts){
-    sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit,material:hit?null:material,normal:hit?null:normal})
+  for(const {shooter,weapon,player,group,start,end,guard,t,hit,zone,impactSpeed,material,normal,sourceMobile} of impacts){
+    const event={id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit,material:hit?null:material,normal:hit?null:normal}
+    if(!hit&&sourceMobile!=null)event.sourceMobile=sourceMobile
+    sim.emit('impact',event)
     if(hit){
       if(player){
         if(hit.side===2){

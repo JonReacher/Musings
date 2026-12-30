@@ -64,6 +64,8 @@ const pad=(x,n=4)=>String(x).padStart(n,'0')
 const now=()=>performance.now()
 const num=(v,a,b,d=0)=>Number.isFinite(v)?clamp(v,a,b):d
 const eventPoint=(p,limit)=>[p?.x,p?.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=limit)&&Number.isFinite(p.y)&&Math.abs(p.y)<500
+const eventNormal=n=>n==null||Array.isArray(n)&&n.length===3&&[0,1,2].every(i=>Number.isFinite(n[i])&&Math.abs(n[i])<=1.001)
+const eventMobile=(world,index)=>Number.isSafeInteger(index)&&index>=0&&index<world.mobiles?.length
 const oneOf=(v,choices,d)=>typeof v==='string'&&Object.hasOwn(choices,v)?v:d
 export const letterCode=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),byte=>ALPHABET[byte&31]).join('')
 export const inviteCode=()=>{let code;do{code=letterCode(8)}while(code[0]==='Z');return code}
@@ -301,9 +303,13 @@ function readIncidents(b,{task,outage,incident}){
 // health or activation. Each event family must explicitly copy its payload.
 function battleEvent(sim,e){
   const {bound,sight}=sim.world
-  if(!sim.battlefield||!eventPoint(e,bound)||!Number.isFinite(e.time)||e.time<0||e.time>1e8)return
-  const {event,time,x,y,z}=e
+  const {event,time,x,y,z,sourceMobile}=e,round=event==='vehicle.round'
+  if(!sim.battlefield||!eventPoint(e,round?bound+sight:bound)||!Number.isFinite(time)||time<0||time>1e8)return
   const cue={type:'battle',event,time,x,y,z}
+  if(sourceMobile!==undefined){
+    if(!round&&event!=='vehicle.hit'||!eventMobile(sim.world,sourceMobile))return
+    cue.sourceMobile=sourceMobile
+  }
   switch(event){
     case 'barrage.incoming':case 'barrage.impact':{
       const {kind,cosmetic,radius,remaining,region}=e
@@ -312,14 +318,31 @@ function battleEvent(sim,e){
         !Number.isFinite(remaining)||remaining<0||remaining>4)return
       return {...cue,kind,cosmetic,radius,remaining,region}
     }
-    case 'vehicle.fire':case 'vehicle.hit':case 'vehicle.loss':{
+    case 'vehicle.fire':case 'vehicle.round':case 'vehicle.hit':case 'vehicle.loss':{
       const {vehicle,f,end,silent}=e
-      if(!Number.isSafeInteger(vehicle)||sim.battlefield.vehicles?.[vehicle]?.f!==f||![0,1].includes(f))return
+      if(!eventMobile(sim.world,vehicle))return
+      const v=sim.world.mobiles[vehicle]
+      if(v.f!==f||![0,1].includes(f))return
       cue.vehicle=vehicle;cue.f=f
-      if(end!==undefined||event==='vehicle.fire'){
+      if(round){
+        const {start,solid,hit,material,normal}=e
+        if(v.kind==='tank'||!eventPoint(start,bound)||typeof solid!=='boolean'||typeof hit!=='boolean'||solid&&hit||
+          !eventNormal(normal)||material!=null&&!['wood','glass','metal','stone','dirt'].includes(material)||
+          !solid&&(normal!=null||material!=null||sourceMobile!==undefined)||
+          sourceMobile!==undefined&&(sourceMobile===vehicle||material!=null&&material!=='metal'))return
+        cue.start={x:start.x,y:start.y,z:start.z};cue.solid=solid;cue.hit=hit
+        if(material!==undefined)cue.material=material
+        if(normal!==undefined)cue.normal=normal&&[...normal]
+      }
+      if(event==='vehicle.hit'&&sourceMobile!==undefined){
+        // A helicopter's ground strike belongs to its own slot. A cannon
+        // shell can instead land on a different hull, including a wreck.
+        if(v.kind!==(sourceMobile===vehicle?'heli':'tank'))return
+      }
+      if(event==='vehicle.fire'){
         if(!eventPoint(end,bound+sight))return
         cue.end={x:end.x,y:end.y,z:end.z}
-      }
+      }else if(end!==undefined)return
       if(silent!==undefined){
         if(event!=='vehicle.loss'||typeof silent!=='boolean')return
         cue.silent=silent
@@ -1487,8 +1510,9 @@ export class Online {
     if(e.type==='cookoff'&&!eventPoint(e,bound+8))return
     if(e.type==='rescue'&&!sim.prisoner)return
     if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
-    if((e.type==='impact'||e.type==='blast')&&e.normal!=null&&(!Array.isArray(e.normal)||
-      e.normal.length!==3||!e.normal.every(n=>Number.isFinite(n)&&Math.abs(n)<=1.001)))return
+    if(e.type==='impact'||e.type==='blast'){
+      if(!eventNormal(e.normal)||e.sourceMobile!==undefined&&!eventMobile(sim.world,e.sourceMobile))return
+    }else if(e.sourceMobile!==undefined)return
     if(e.type==='tool'||e.type==='blast'){
       const owner=sim.units[e.id]
       if(!owner||owner.side>=2)return

@@ -55,7 +55,16 @@ try{
   const js=code=>page.evaluate(code)
   await js('window.g=testGame;tick();tap(12);tap(0)')
   assert.equal(await js('g.screen'),'settings')
-  await js(`for(let i=0;i<25&&document.activeElement.dataset.opt!=='deadzone';i++)tap(13)`)
+  // Allow one pass through Settings as new controls are added. Keep using
+  // D-pad presses so missing or unreachable controls still fail the test.
+  const visited=await js(`(()=>{
+    const path=[]
+    for(let i=g.input.navButtons().length;i>0&&document.activeElement.dataset.opt!=='deadzone';i--){
+      tap(13);path.push(document.activeElement.dataset.opt)
+    }
+    return path
+  })()`)
+  assert(visited.includes('blastHearing')&&visited.includes('pad'))
   assert.equal(await js('document.activeElement.dataset.opt'),'deadzone')
   assert.equal(await js('tap(15);JSON.parse(localStorage.getItem("ridgeline.options")).deadzone'),18)
   await js('tap(1);tap(13);tap(3)')

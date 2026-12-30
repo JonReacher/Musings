@@ -2,6 +2,7 @@ import {bearing,clamp,dist,dist2,point} from './world.js'
 import {up,KNIFE_TIME} from './combat.js'
 import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
+import {emittingHull} from './inferno/hulls.js'
 
 // The direct sound, mechanical action and reflected sound have different
 // perspectives. Never pitch a first-person shot to stand in for another gun.
@@ -48,11 +49,11 @@ const airSpeed=343
 
 // Snapshot the source position. A delayed shot should not follow its owner.
 // Shots crossing solid geometry lose their high end and much of their level.
-export function spatial(world,p,pos,occlude=false){
+export function spatial(world,p,pos,occlude=false,source=pos){
   const at={x:pos.x,z:pos.z},dy=pos.y??up(pos),ear=up(p)
   const distance=Math.hypot(dist(at,p),dy-ear)
   const angle=bearing(p,at)-p.yaw
-  const blocked=occlude&&distance>1&&world.trace(p,at,ear,dy,0,false,true)<=1
+  const blocked=occlude&&distance>1&&world.trace(p,at,ear,dy,0,false,true,null,emittingHull(world,source))<=1
   const cutoff=blocked?1250:18500/(1+.024*distance)*(1-.46*Math.max(0,-Math.cos(angle)))
   return {at,distance,pan:Math.sin(angle),delay:distance/airSpeed,cutoff,blocked}
 }

@@ -96,7 +96,9 @@ function blast(sim,at,kind,{vehicle,remaining,normal=null}={}){
     const name=vehicle.kind?mobileLabel[vehicle.kind]:VEHICLES[vehicle.k].name
     sim.message(owner.name+'  /  '+name+(hull?' disabled':' damaged'))
   }
-  sim.emit('blast',{id:owner.id,kind:hull?.kind==='heli'?kind:hull?.k||kind,normal,x:at.x,y:at.y,z:at.z})
+  const event={id:owner.id,kind:hull?.kind==='heli'?kind:hull?.k||kind,normal,x:at.x,y:at.y,z:at.z}
+  if(hull?.kind)event.sourceMobile=hull.index
+  sim.emit('blast',event)
   sim.soundAt(at,40)
   // Use the same friendly-fire policy as bullets even if control switched
   // while a round was airborne. Only guards can kill the captive.

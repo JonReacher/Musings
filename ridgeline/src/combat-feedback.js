@@ -2,6 +2,7 @@ import {bearing,clamp,dist2,rng} from './world.js'
 import {up} from './combat.js'
 import {blastScale,budgets} from './effect-catalog.js'
 import {NIGHT,THERMAL} from './vision.js'
+import {emittingHull} from './inferno/hulls.js'
 
 const fade=(age,duration)=>age<0||age>=duration?0:(1-age/duration)**2
 const limit=x=>clamp(x,0,1)
@@ -61,7 +62,7 @@ export class CombatFeedback {
       const s=blastScale(e.kind),y=up(p),d=Math.hypot(e.x-p.x,e.y-y,e.z-p.z)
       if(d>=36*s)return
       const angle=bearing(p,e)-p.yaw
-      const blocked=d>1&&world.trace(p,e,y,e.y,0,false,true)<.99
+      const blocked=d>1&&world.trace(p,e,y,e.y,0,false,true,null,emittingHull(world,e))<.99
       const force=limit(s*(1-d/(36*s))**2)*(blocked?.42:1)
       if(force<this.pressure*fade(time-this.blast,.9))return
       this.blast=time

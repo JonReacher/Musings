@@ -140,10 +140,12 @@ export class BattleMachines{
     const rate=track?clamp(speed/5,.51,1.86):fire?1:motor+rpm
     let level=(track?.29:fire?.52:.185+.14*rpm)*gain/(1+(d/reach)**2)
     if(level<.002)return
-    // The acoustic centre lies inside the chassis. Ignore a hit on the
-    // source hull itself, while keeping walls and intervening vehicles.
-    const world=this.sim.world
-    const blocked=d>4*scale&&world?.trace?.(p,v,up(p),(v.y??world.height?.(v.x,v.z)??0)+1.33*scale)<1-3.75*scale/d
+    // Mobile traces can omit the exact emitter, even with cover close
+    // against its flank. Static map props still need the chassis margin.
+    const world=this.sim.world,y=(v.y??world?.height?.(v.x,v.z)??0)+1.33*scale
+    const blocked=world?.mobiles?.[v.index]===v
+      ?d>1&&world.trace(p,v,up(p),y,0,false,true,null,v)<=1
+      :d>4*scale&&world?.trace?.(p,v,up(p),y)<1-3.75*scale/d
     const filter=blocked?950:[15000,4900,1650][this.shelter]
     level*=blocked?.36:[1,.74,.48][this.shelter]
     this.mix(slot,kind,level,.82*Math.sin(bearingTo),filter/(1+.024*d),rate)

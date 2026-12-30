@@ -225,6 +225,7 @@ test('Bravo observes a live battle, recycled slots and all three points across r
   }
   assert(h.partner.packets.some(p=>p.event?.type==='shot'&&s.units[p.event.id]?.battle))
   assert(h.partner.packets.some(p=>p.event?.type==='battle'&&p.event.event==='vehicle.fire'))
+  assert(h.partner.packets.some(p=>p.event?.type==='battle'&&p.event.event==='vehicle.round'))
   assert(h.partner.packets.some(p=>p.event?.event==='barrage.impact'&&p.event.kind==='flare'))
   assert.deepEqual(snapshot(copy,0).motor,snapshot(s,0).motor)
   assert.equal(copy.stats.shots,0)
@@ -344,7 +345,47 @@ test('only bounded live vehicle cues travel to Bravo, independently of authorita
   assert.equal(copy.events.length,128)
 })
 
-test('battlefields preserve valid impact and blast normals and reject malformed ones',t=>{
+test('vehicle contacts carry bounded presentation data without changing Bravo damage or spawn state',t=>{
+  const h=client(t),g=join(t,h,true),s=h.app.sim,copy=g.app.sim
+  const {mobiles,bound,sight}=s.world
+  const slot=kind=>mobiles.find(v=>v.kind===kind).index
+  const tank=slot('tank'),mg=slot('mg'),heli=slot('heli'),apc=slot('apc')
+  const at=vehicle=>({type:'battle',vehicle,f:mobiles[vehicle].f,time:2,x:-1,y:2,z:8})
+  const start={x:4,y:1.7,z:-9},normal=[0,.6,-.8]
+  const round={...at(mg),event:'vehicle.round',solid:true,hit:false,start}
+  const contact={...round,sourceMobile:tank,material:'metal',normal}
+  const cannon={...at(tank),event:'vehicle.hit',sourceMobile:apc}
+  const crash={...at(heli),event:'vehicle.hit',sourceMobile:heli}
+  const valid=[contact,cannon,crash,
+    {...round,...at(apc),solid:false,hit:true,material:null,normal:null},
+    {...round,...at(heli),solid:false,x:bound+sight},
+    ...['wood','stone','glass','dirt'].map(material=>({...round,material,normal}))
+  ]
+  const before=snapshot(copy,0)
+  s.events.length=copy.events.length=0
+  for(const cue of valid)s.events.push({...cue,damage:999,secret:1,
+    ...(cue.start?{start:{...start,extra:1}}:{})})
+  const invalid=[
+    ...[null,-1,'0',.5,mobiles.length].flatMap(sourceMobile=>[contact,cannon,crash].map(e=>({...e,sourceMobile}))),
+    {...cannon,sourceMobile:tank},{...crash,sourceMobile:apc},{...cannon,...at(mg)},
+    {...contact,event:'vehicle.fire',end:start},{...contact,event:'vehicle.loss'},
+    ...[
+      {...at(tank)},{vehicle:-1},{f:1-round.f},{time:Infinity},{x:bound+sight+1},{y:-500},
+      {start:null},{start:{...start,x:bound+1}},{start:{...start,y:501}},{end:start},{silent:true},
+      {solid:1},{hit:0},{hit:true},{solid:false},{sourceMobile:mg},{material:'wood'},
+      {material:'unknown',sourceMobile:undefined},{material:{}},{normal:[0,1.01,1]},{normal:[0,1]},
+      {normal:[1,0,null]},{normal:{x:1,y:0,z:0}}
+    ].map(p=>({...contact,...p}))
+  ]
+  s.events.push(...invalid)
+  h.flushEvents()
+  assert.deepEqual(copy.events,valid)
+  for(const cue of invalid)g.receiveEvent(cue)
+  assert.deepEqual(copy.events,valid)
+  assert.deepEqual(snapshot(copy,0),before)
+})
+
+test('battlefields preserve valid impact and blast normals and mobile slots and reject malformed ones',t=>{
   const h=client(t),g=join(t,h)
   h.setSquad(Array(5).fill('engineer'))
   g.setReady();h.start()
@@ -357,10 +398,12 @@ test('battlefields preserve valid impact and blast normals and reject malformed 
     {type:'blast',id,kind:'armor',...at}
   ]){
     for(const bad of [[0,2,0],[1,0],{},[0,null,1]])s.events.push({...event,normal:bad})
-    s.events.push({...event,normal})
+    for(const sourceMobile of [-1,null,'0',.4,s.world.mobiles.length])s.events.push({...event,normal,sourceMobile})
+    s.events.push({...event,normal,sourceMobile:0})
   }
+  s.events.push({type:'shot',id,start:at,sourceMobile:0},{type:'msg',text:'invalid',sourceMobile:0})
   h.flushEvents()
-  assert.deepEqual(copy.events.map(e=>[e.type,e.normal]),[['impact',normal],['blast',normal]])
+  assert.deepEqual(copy.events.map(e=>[e.type,e.normal,e.sourceMobile]),[['impact',normal,0],['blast',normal,0]])
 })
 
 test('full battlefield, 30 mines, guard reports and 72 route pins still fit the relay',t=>{

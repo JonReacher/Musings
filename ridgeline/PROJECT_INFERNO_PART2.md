@@ -1,8 +1,21 @@
 # Project Inferno
 
-## Part 2 — independent warfare
+## Part 2 — combined arms and the battlefield director
 
 The playable reference is [Ash Crossing](https://jonragland.com/ridgeline/?mission=inferno). Use **Solo mission** or **Online co-op**. The ordinary three-case intel mission controls completion. Losing the independent Rangers does not fail the mission. The host alone runs AI, movement, damage and territory changes. Each restart draws a fresh battle seed. A test can pass `battleSeed` to `new Mission(map, options)`.
+
+### Release history
+
+The first five milestones are merged and verified on the public game. Follow the integration pull request for the final merge status. All six branches include rebuilt game and Studio pages.
+
+| Milestone | Pull request | Base or integration result |
+| --- | --- | --- |
+| Independent infantry | [103](https://github.com/JonReacher/Musings/pull/103) | Merged at `9c81a24` |
+| Combined arms | [106](https://github.com/JonReacher/Musings/pull/106) | Merged at `5123ad6` |
+| Artillery and mortars | [107](https://github.com/JonReacher/Musings/pull/107) | Merged at `e23ab3c` |
+| Battlefield director | [108](https://github.com/JonReacher/Musings/pull/108) | Merged at `4cc44b2` |
+| Dynamic battlefield | [109](https://github.com/JonReacher/Musings/pull/109) | Merged at `b8dec7e` |
+| Combat effects integration | [110](https://github.com/JonReacher/Musings/pull/110) | Based on `b8dec7e`, 813 tests passed with zero skips |
 
 ### Studio and engine contract
 
@@ -139,3 +152,57 @@ Observe host battle events `incident.<kind>` and `objective.started`, `objective
 Only one assignment is active at once. Capture, advance and recover require five continuous seconds of friendly control with defenders present and at least parity. Defend needs twelve seconds and fails on loss of the point. Respond and resupply need a living player-squad member in the marked area for three seconds. Assignments last up to 36 seconds, followed by a four-second result. Success restores primary reserves locally and advances the next wave check. The original mission still decides victory or defeat. Events stop during extraction. Existing missions without the array do not gain objectives.
 
 334 focused regressions plus the new full mission test passed. The latter walks seed 2 through all three cases and extraction with the battlefield enabled, two assignments completed, one missed and zero leader shots. Twelve exploratory 180 s rounds included complete holds by both sides, split ownership, reversals and all eleven event types. Rangers won more often. Across the final six 120 s samples p95 host steps ranged from 0.45–1.61 ms at 24 fighters and 1.42–1.74 ms at 64. Chromium verified the live HUD, map and orders. Two release profiles got the same initial assignment and the QA profiles also agreed on the exact deadline. Set `WATCH_TASK=1` for this browser check.
+
+### Milestone 6 — combat effects integration
+
+[Dynamic battlefield PR 109](https://github.com/JonReacher/Musings/pull/109) merged as `b8dec7e`. The public response matched the release. Chromium observed a loss and an active capture assignment, then passed the control, restart and First Light checks. The final integration branch `inferno/combined-arms-integration` starts at this merge. It uses the existing [Part 1](PROJECT_INFERNO.md) combat, audio and environmental systems from PRs [102](https://github.com/JonReacher/Musings/pull/102), [104](https://github.com/JonReacher/Musings/pull/104) and [105](https://github.com/JonReacher/Musings/pull/105).
+
+#### Shared cue contract
+
+| Host event | Listener behavior |
+| --- | --- |
+| vehicle.fire | Muzzle at the projected barrel. A tank uses cannon audio and a tracer immediately. Other weapons use the mounted gun report and wait for contact to draw the tracer. |
+| vehicle.round | A single non-cannon trajectory from start to x/y/z. Only solid contacts use the material response, surface debris, glass or fixture interaction. Hit denotes a character hit. Both false denotes a miss. |
+| vehicle.hit | Cannon detonation or a helicopter hitting the ground. A lethal cannon contact sends the loss instead. |
+| vehicle.loss | A single blast, pressure and wreck response. Ignore silent losses when an ordinary launcher blast already supplies feedback. An airborne loss defers the wreck and persistent smoke until ground contact. |
+| barrage.incoming and barrage.impact | Localized warning, existing blast feedback and impact sounds for gameplay fire. Shared host sites for smoke and illumination. Distant and decorative bursts have separate local cues. |
+
+All vehicle events include the reporting vehicle index, f, time and origin x/y/z. Fire includes end. A round carries start, solid, hit and optional material and normal. Both start and end are three-dimensional points. Surface materials are wood, glass, stone, metal and dirt. The optional outward normal is a three-number array. For hits, vehicle identifies the shooter. Optional `sourceMobile` identifies the actual contact hull, including a falling aircraft's own slot. Impact and blast notifications from ordinary weapons can also carry this index. It is separate from the static scenery index.
+
+Sound and pressure traces skip only the identified acoustic source. A wall or another hull still blocks them. Mobile metal hits use transient debris without a fixed world decal. The authoritative check traces the original aim segment again at arrival to catch a moving interceptor. No extra soldier, damage command or synthetic network shot is created. Calls to `presentBattle(view,weapons,event)` dispatch into the Part 1 catalog. For Studio previews use the catalog's own non-gameplay trigger functions. The snapshot remains revision 5. Older revision 5 peers can miss the new transient contacts. Refresh both players to hear and see the same set of cues. Busy relay channels can drop transients while snapshots continue to carry persistent state.
+
+#### Integration checks
+
+Run the following from the game directory after installing dependencies.
+
+```sh
+npm test
+npm run build:qa
+node tests/inferno-combined-browser.mjs
+node tests/inferno-combined-browser.mjs --gpu
+node tests/battle-audio-browser.mjs
+node tests/inferno-environment-browser.mjs
+node tests/inferno-coop-browser.mjs
+node tests/network-operations-browser.mjs
+node tests/gamepad-browser.mjs
+node tests/inferno-profile.mjs --armor
+npm run build
+WATCH_TASK=1 INTENSITY=inferno node tests/inferno-front-browser.mjs release --coop
+node tests/inferno-browser.mjs --release
+```
+
+The combined browser check samples every tenth tick during a live night battle and drains the actual host cue queue. In software and WebGL via SwiftShader, the player fired zero shots. All 37 and 53 solid mounted gun contacts respectively produced individual impact responses. Both runs rendered tracers, muzzle lights, smoke, burning wrecks and impact marks, with directional pressure and active cannon, artillery and mortar audio. The Web Audio check verified stereo output and restoration of hearing. The Cinder Lane peers agreed on wind, fire, smoke, broken glass and local power. The controller test now traverses one full Settings list, including the added hearing toggle, before checking dead zone adjustment. The simulated Xbox rescue, recon, optics, reconnect and movement checks passed. Two Chromium profiles also launched an operation, resumed with a fresh guest and tested the 48-fighter Inferno deployment in the release build.
+
+#### Performance and remaining checks
+
+Nine final hands-off rounds at 30 Hz lasted 120 seconds each. Each configuration produced both an all-friendly and an all-hostile finish. All nine leaders remained in a live mission with zero shots.
+
+| Independent infantry / tanks | Mean host step, ms | p95 host step, ms |
+| --- | ---: | ---: |
+| 24 / 2, Frontline | 0.27–0.58 | 0.76–1.52 |
+| 64 / 2, custom Frontline | 0.65–0.74 | 1.76–2.07 |
+| 64 / 4, custom Inferno | 0.83–1.25 | 1.87–2.59 |
+
+The extra tank pair uses two clear approaches on the east road in the `--armor` test only. The profile also includes the standard carriers, helicopters, guns and barrages. With simultaneous builds, browsers and regression tests the four-tank p95 rose to 7.40–12.46 ms. The normal profile times exclude rendering, audio and transport. The engine reuses shell records, bounds active salvos and preserves full rifle collision semantics even when distant AI decisions are less frequent. The four-tank runs peaked at six live rifle rounds. No evidence from these runs justifies a second rifle projectile allocator or raising the published mission's default troop count.
+
+A 100-fighter battle, hardware GPU frame rate, physical headset and controller output, direct WebRTC and real internet latency remain unverified. The in-memory mailbox tests exercise the real relay client without the external relay service. Check late joins with current settings on the eventual large map before expanding the cap. Studio can consume the version 4 file and event contracts now. The dedicated authoring panel is outside this release.
