@@ -3,7 +3,6 @@
   "name": "Cinder Lane: Inferno",
   "seed": 9624,
   "initialRoe": "return",
-  "teamRescue": true,
   "landform": {
     "size": 320,
     "base": "flat",
@@ -1071,20 +1070,7 @@
     {"k":"bush","x":-131.19,"z":11.97,"r":0,"s":1.03},
     {"k":"oak","x":147.14,"z":6.67,"r":0,"s":1.06},
     {"k":"oak","x":-124.96,"z":-102.83,"r":0,"s":1.16},
-    {"k":"bush","x":66.23,"z":-149.48,"r":0,"s":1.29},
-    {"k":"guard","x":-12,"z":-37,"r":2,"s":1},
-    {"k":"guard","x":12,"z":-37,"r":2,"s":1},
-    {"k":"guard","x":-24,"z":-68,"r":1,"s":1},
-    {"k":"guard","x":24,"z":-72,"r":3,"s":1},
-    {"k":"guard","x":4,"z":-88,"r":2,"s":1},
-    {"k":"guard","x":36,"z":0,"r":1,"s":1},
-    {"k":"guard","x":-54,"z":0,"r":3,"s":1},
-    {"k":"guard","x":-12,"z":40,"r":2,"s":1},
-    {"k":"patrol","x":-24,"z":19,"r":0,"s":1,"to":{"x":-24,"z":-15}},
-    {"k":"patrol","x":24,"z":22,"r":0,"s":1,"to":{"x":24,"z":-18}},
-    {"k":"patrol","x":0,"z":-32,"r":0,"s":1,"to":{"x":0,"z":24}},
-    {"k":"patrol","x":20,"z":-40,"r":0,"s":1,"to":{"x":-20,"z":-40}},
-    {"k":"patrol","x":-65,"z":-80,"r":0,"s":1,"to":{"x":62,"z":-80}}
+    {"k":"bush","x":66.23,"z":-149.48,"r":0,"s":1.29}
   ],
   "roads": [
     [{"x":-72,"z":-162},{"x":-72,"z":162}],
@@ -1117,5 +1103,1148 @@
     [{"x":0,"z":-40},{"x":0,"z":40}],
     [{"x":-120,"z":62},{"x":-72,"z":62}],
     [{"x":120,"z":-60},{"x":72,"z":-60}]
-  ]
+  ],
+  "battlefield": {
+    "territory": {
+      "x": 0,
+      "z": 0,
+      "radius": 98,
+      "ratio": 2,
+      "hold": 120,
+      "minimum": 1,
+      "timeLimit": 0,
+      "resolution": "draw",
+      "sides": [
+        {
+          "start": 40,
+          "reserve": 290,
+          "interval": 18,
+          "wave": 6,
+          "cap": 44,
+          "starts": [
+            {
+              "x": -48,
+              "z": 80
+            },
+            {
+              "x": 0,
+              "z": 80
+            },
+            {
+              "x": 48,
+              "z": 80
+            }
+          ],
+          "spawns": [
+            {
+              "x": -56,
+              "z": 132
+            },
+            {
+              "x": 0,
+              "z": 132
+            },
+            {
+              "x": 56,
+              "z": 132
+            }
+          ],
+          "route": [],
+          "vehicles": true,
+          "replacements": 18
+        },
+        {
+          "start": 40,
+          "reserve": 240,
+          "interval": 18,
+          "wave": 6,
+          "cap": 44,
+          "starts": [
+            {
+              "x": -48,
+              "z": -80
+            },
+            {
+              "x": 0,
+              "z": -80
+            },
+            {
+              "x": 48,
+              "z": -80
+            }
+          ],
+          "spawns": [
+            {
+              "x": -56,
+              "z": -132
+            },
+            {
+              "x": 0,
+              "z": -132
+            },
+            {
+              "x": 56,
+              "z": -132
+            }
+          ],
+          "route": [],
+          "vehicles": true,
+          "replacements": 18
+        }
+      ]
+    },
+    "preset": "inferno",
+    "squads": 8,
+    "waveSeconds": 50,
+    "points": [
+      {
+        "name": "Church Row",
+        "x": -48,
+        "z": 0,
+        "radius": 21
+      },
+      {
+        "name": "Market",
+        "x": 0,
+        "z": 0,
+        "radius": 21
+      },
+      {
+        "name": "Machine Works",
+        "x": 48,
+        "z": 0,
+        "radius": 21
+      }
+    ],
+    "bases": [
+      {
+        "x": 0,
+        "z": 130
+      },
+      {
+        "x": 0,
+        "z": -130
+      }
+    ],
+    "vehicles": [
+      {
+        "kind": "tank",
+        "f": 0,
+        "from": {
+          "x": 24,
+          "z": 90
+        },
+        "to": {
+          "x": 24,
+          "z": 13
+        },
+        "delay": 0,
+        "respawn": 149
+      },
+      {
+        "kind": "tank",
+        "f": 0,
+        "from": {
+          "x": -24,
+          "z": 100
+        },
+        "to": {
+          "x": -24,
+          "z": 14
+        },
+        "delay": 14,
+        "respawn": 145
+      },
+      {
+        "kind": "apc",
+        "f": 0,
+        "from": {
+          "x": 72,
+          "z": 95
+        },
+        "to": {
+          "x": 72,
+          "z": 12
+        },
+        "delay": 4,
+        "respawn": 90
+      },
+      {
+        "kind": "apc",
+        "f": 0,
+        "from": {
+          "x": -72,
+          "z": 114
+        },
+        "to": {
+          "x": -72,
+          "z": 26
+        },
+        "delay": 25,
+        "respawn": 105
+      },
+      {
+        "kind": "heli",
+        "f": 0,
+        "from": {
+          "x": -149,
+          "z": 41
+        },
+        "to": {
+          "x": 149,
+          "z": -18
+        },
+        "delay": 38,
+        "respawn": 99
+      },
+      {
+        "kind": "mg",
+        "f": 0,
+        "from": {
+          "x": -15,
+          "z": 40
+        },
+        "to": {
+          "x": -15,
+          "z": 0
+        },
+        "delay": 0,
+        "respawn": 93
+      },
+      {
+        "kind": "tank",
+        "f": 1,
+        "from": {
+          "x": -24,
+          "z": -90
+        },
+        "to": {
+          "x": -24,
+          "z": -13
+        },
+        "delay": 0,
+        "respawn": 149
+      },
+      {
+        "kind": "tank",
+        "f": 1,
+        "from": {
+          "x": 24,
+          "z": -100
+        },
+        "to": {
+          "x": 24,
+          "z": -14
+        },
+        "delay": 14,
+        "respawn": 145
+      },
+      {
+        "kind": "apc",
+        "f": 1,
+        "from": {
+          "x": -72,
+          "z": -95
+        },
+        "to": {
+          "x": -72,
+          "z": -12
+        },
+        "delay": 4,
+        "respawn": 90
+      },
+      {
+        "kind": "apc",
+        "f": 1,
+        "from": {
+          "x": 72,
+          "z": -114
+        },
+        "to": {
+          "x": 72,
+          "z": -26
+        },
+        "delay": 25,
+        "respawn": 105
+      },
+      {
+        "kind": "heli",
+        "f": 1,
+        "from": {
+          "x": 149,
+          "z": -41
+        },
+        "to": {
+          "x": -149,
+          "z": 18
+        },
+        "delay": 62,
+        "respawn": 99
+      },
+      {
+        "kind": "mg",
+        "f": 1,
+        "from": {
+          "x": 15,
+          "z": -40
+        },
+        "to": {
+          "x": 15,
+          "z": 0
+        },
+        "delay": 0,
+        "respawn": 93
+      }
+    ],
+    "barrages": [
+      {
+        "kind": "mortar",
+        "x": -48,
+        "z": 0,
+        "spread": 21,
+        "radius": 5,
+        "delay": 16,
+        "interval": 70,
+        "rounds": 5,
+        "spacingMs": 1350,
+        "duration": 15,
+        "cosmetic": false
+      },
+      {
+        "kind": "mortar",
+        "x": 48,
+        "z": 0,
+        "spread": 21,
+        "radius": 5,
+        "delay": 35,
+        "interval": 70,
+        "rounds": 5,
+        "spacingMs": 1350,
+        "duration": 15,
+        "cosmetic": false
+      },
+      {
+        "kind": "artillery",
+        "x": 0,
+        "z": 0,
+        "spread": 38,
+        "radius": 7,
+        "delay": 45,
+        "interval": 110,
+        "rounds": 4,
+        "spacingMs": 1350,
+        "duration": 15,
+        "cosmetic": false
+      },
+      {
+        "kind": "smoke",
+        "x": -24,
+        "z": 14,
+        "spread": 12,
+        "radius": 5,
+        "delay": 27,
+        "interval": 95,
+        "rounds": 2,
+        "spacingMs": 1350,
+        "duration": 15,
+        "cosmetic": false
+      },
+      {
+        "kind": "smoke",
+        "x": 24,
+        "z": -14,
+        "spread": 12,
+        "radius": 5,
+        "delay": 53,
+        "interval": 95,
+        "rounds": 2,
+        "spacingMs": 1350,
+        "duration": 15,
+        "cosmetic": false
+      },
+      {
+        "kind": "flare",
+        "x": 0,
+        "z": 6,
+        "spread": 32,
+        "radius": 40,
+        "delay": 6,
+        "interval": 45,
+        "rounds": 1,
+        "spacingMs": 1350,
+        "duration": 15,
+        "cosmetic": false
+      },
+      {
+        "kind": "distant",
+        "x": -96,
+        "z": -85,
+        "spread": 35,
+        "radius": 6,
+        "delay": 3,
+        "interval": 27,
+        "rounds": 2,
+        "spacingMs": 1350,
+        "duration": 15,
+        "cosmetic": true
+      },
+      {
+        "kind": "distant",
+        "x": 107,
+        "z": 103,
+        "spread": 27,
+        "radius": 5,
+        "delay": 12,
+        "interval": 31,
+        "rounds": 2,
+        "spacingMs": 1350,
+        "duration": 15,
+        "cosmetic": true
+      }
+    ],
+    "events": [
+      {
+        "kind": "contested",
+        "delay": 24,
+        "interval": 50
+      },
+      {
+        "kind": "overrun",
+        "delay": 35,
+        "interval": 60
+      },
+      {
+        "kind": "smoke",
+        "delay": 16,
+        "interval": 75
+      },
+      {
+        "kind": "breakthrough",
+        "delay": 46,
+        "interval": 110
+      },
+      {
+        "kind": "counterattack",
+        "delay": 22,
+        "interval": 68
+      },
+      {
+        "kind": "outage",
+        "delay": 49,
+        "interval": 128
+      },
+      {
+        "kind": "convoy",
+        "delay": 105,
+        "interval": 145
+      },
+      {
+        "kind": "barrage",
+        "delay": 68,
+        "interval": 110
+      },
+      {
+        "kind": "crash",
+        "delay": 175,
+        "interval": 310
+      }
+    ]
+  },
+  "studioEffects": {
+    "version": 1,
+    "cues": [
+      {
+        "id": "audio.artillery",
+        "source": "horizon",
+        "x": -134,
+        "z": -118,
+        "mode": "point",
+        "height": 0,
+        "delay": 0,
+        "interval": 5,
+        "until": 0,
+        "jitter": 80,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Distant Battlefield"
+      },
+      {
+        "id": "combat.blast",
+        "scale": 1,
+        "x": -134,
+        "z": -118,
+        "mode": "area",
+        "height": 0,
+        "delay": 0,
+        "interval": 5,
+        "until": 0,
+        "jitter": 80,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "count": 2,
+        "spread": 12,
+        "group": "Distant Battlefield"
+      },
+      {
+        "id": "combat.muzzle",
+        "direction": 90,
+        "scale": 1,
+        "x": -153,
+        "z": -112,
+        "mode": "area",
+        "height": 2,
+        "delay": 0,
+        "interval": 1.3,
+        "until": 0,
+        "jitter": 60,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "count": 3,
+        "spread": 9,
+        "group": "Distant Battlefield"
+      },
+      {
+        "id": "audio.flyover",
+        "direction": 125,
+        "duration": 9,
+        "speed": 115,
+        "gain": 1,
+        "altitude": 160,
+        "x": -134,
+        "z": -118,
+        "mode": "point",
+        "height": 0,
+        "delay": 3,
+        "interval": 63,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Distant Battlefield"
+      },
+      {
+        "id": "audio.artillery",
+        "source": "horizon",
+        "x": 114,
+        "z": 95,
+        "mode": "point",
+        "height": 0,
+        "delay": 6,
+        "interval": 5,
+        "until": 0,
+        "jitter": 80,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Distant Battlefield 2"
+      },
+      {
+        "id": "combat.blast",
+        "scale": 1,
+        "x": 114,
+        "z": 95,
+        "mode": "area",
+        "height": 0,
+        "delay": 6,
+        "interval": 5,
+        "until": 0,
+        "jitter": 80,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "count": 2,
+        "spread": 12,
+        "group": "Distant Battlefield 2"
+      },
+      {
+        "id": "combat.muzzle",
+        "direction": 90,
+        "scale": 1,
+        "x": 95,
+        "z": 101,
+        "mode": "area",
+        "height": 2,
+        "delay": 6,
+        "interval": 1.3,
+        "until": 0,
+        "jitter": 60,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "count": 3,
+        "spread": 9,
+        "group": "Distant Battlefield 2"
+      },
+      {
+        "id": "audio.flyover",
+        "direction": 125,
+        "duration": 9,
+        "speed": 115,
+        "gain": 1,
+        "altitude": 160,
+        "x": 114,
+        "z": 95,
+        "mode": "point",
+        "height": 0,
+        "delay": 9,
+        "interval": 63,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Distant Battlefield 2"
+      },
+      {
+        "id": "environment.structure",
+        "scale": 1.5,
+        "direction": 90,
+        "duration": 95,
+        "radius": 6,
+        "x": 53,
+        "z": -60,
+        "mode": "point",
+        "height": 2,
+        "delay": 65,
+        "interval": 95,
+        "until": 0,
+        "jitter": 0,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "group": "Industrial Fire"
+      },
+      {
+        "id": "environment.sparks",
+        "scale": 1,
+        "x": 57,
+        "z": -60,
+        "mode": "point",
+        "height": 4,
+        "delay": 65,
+        "interval": 1.8,
+        "until": 0,
+        "jitter": 80,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "group": "Industrial Fire"
+      },
+      {
+        "id": "environment.secondary",
+        "scale": 0.6,
+        "x": 53,
+        "z": -60,
+        "mode": "point",
+        "height": 0,
+        "delay": 68,
+        "interval": 27,
+        "until": 0,
+        "jitter": 0,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "group": "Industrial Fire"
+      },
+      {
+        "id": "audio.debris",
+        "material": "metal",
+        "x": 53,
+        "z": -60,
+        "mode": "point",
+        "height": 0,
+        "delay": 68,
+        "interval": 27,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Industrial Fire"
+      },
+      {
+        "id": "environment.power",
+        "radius": 11,
+        "duration": 12,
+        "x": 57,
+        "z": -60,
+        "mode": "point",
+        "height": 0,
+        "delay": 68,
+        "interval": 27,
+        "until": 0,
+        "jitter": 0,
+        "chance": 100,
+        "time": "night",
+        "disabled": false,
+        "group": "Industrial Fire",
+        "trigger": {
+          "kind": "impact"
+        }
+      },
+      {
+        "id": "environment.structure",
+        "scale": 1,
+        "direction": 180,
+        "duration": 95,
+        "radius": 6,
+        "x": -34,
+        "z": 13,
+        "mode": "path",
+        "height": 3.5,
+        "delay": 164,
+        "interval": 95,
+        "until": 0,
+        "jitter": 0,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "count": 3,
+        "to": {
+          "x": -20,
+          "z": 13
+        },
+        "group": "Burning City Block"
+      },
+      {
+        "id": "environment.wreck",
+        "scale": 1,
+        "direction": 90,
+        "duration": 180,
+        "radius": 5,
+        "x": -28,
+        "z": 19,
+        "mode": "point",
+        "height": 0.8,
+        "delay": 164,
+        "interval": 180,
+        "until": 0,
+        "jitter": 0,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "group": "Burning City Block"
+      },
+      {
+        "id": "environment.glass",
+        "scale": 1,
+        "x": -27,
+        "z": 13,
+        "mode": "point",
+        "height": 3.5,
+        "delay": 166,
+        "interval": 0,
+        "until": 0,
+        "jitter": 0,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "group": "Burning City Block"
+      },
+      {
+        "id": "audio.debris",
+        "material": "glass",
+        "x": -27,
+        "z": 13,
+        "mode": "point",
+        "height": 3.5,
+        "delay": 166,
+        "interval": 0,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Burning City Block"
+      },
+      {
+        "id": "environment.sparks",
+        "scale": 1,
+        "x": -22,
+        "z": 16,
+        "mode": "point",
+        "height": 3,
+        "delay": 164,
+        "interval": 3,
+        "until": 0,
+        "jitter": 75,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "group": "Burning City Block"
+      },
+      {
+        "id": "environment.wreck",
+        "scale": 0.8,
+        "direction": 90,
+        "duration": 180,
+        "radius": 5,
+        "x": 33,
+        "z": 6,
+        "mode": "point",
+        "height": 0.8,
+        "delay": 308,
+        "interval": 180,
+        "until": 0,
+        "jitter": 0,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "group": "Battlefield Aftermath"
+      },
+      {
+        "id": "environment.dust",
+        "scale": 0.5,
+        "duration": 4,
+        "x": 36,
+        "z": 9,
+        "mode": "area",
+        "height": 0,
+        "delay": 308,
+        "interval": 9,
+        "until": 0,
+        "jitter": 80,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "count": 3,
+        "spread": 8,
+        "group": "Battlefield Aftermath",
+        "trigger": {
+          "kind": "destroyed"
+        }
+      },
+      {
+        "id": "audio.debris",
+        "material": "wood",
+        "x": 30,
+        "z": 5,
+        "mode": "point",
+        "height": 0,
+        "delay": 308,
+        "interval": 14,
+        "until": 0,
+        "jitter": 90,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Battlefield Aftermath"
+      },
+      {
+        "id": "audio.artillery",
+        "source": "horizon",
+        "x": 13,
+        "z": 6,
+        "mode": "point",
+        "height": 0,
+        "delay": 308,
+        "interval": 22,
+        "until": 0,
+        "jitter": 90,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Battlefield Aftermath"
+      },
+      {
+        "id": "combat.muzzle",
+        "direction": 90,
+        "scale": 1,
+        "x": -83,
+        "z": -40,
+        "mode": "direction",
+        "height": 5.6,
+        "delay": 3,
+        "interval": 0.8,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Active Urban Firefight"
+      },
+      {
+        "id": "combat.round",
+        "direction": 90,
+        "distance": 23,
+        "material": "stone",
+        "scale": 1,
+        "x": -83,
+        "z": -40,
+        "mode": "direction",
+        "height": 5.6,
+        "delay": 3,
+        "interval": 0.8,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Active Urban Firefight"
+      },
+      {
+        "id": "audio.echo",
+        "x": -83,
+        "z": -40,
+        "mode": "point",
+        "height": 1.5,
+        "delay": 3,
+        "interval": 0.8,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Active Urban Firefight"
+      },
+      {
+        "id": "combat.muzzle",
+        "direction": 270,
+        "scale": 1,
+        "x": -60,
+        "z": -38,
+        "mode": "direction",
+        "height": 5.6,
+        "delay": 3.4,
+        "interval": 1.1,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Active Urban Firefight"
+      },
+      {
+        "id": "combat.round",
+        "direction": 270,
+        "distance": 23,
+        "material": "stone",
+        "scale": 1,
+        "x": -60,
+        "z": -38,
+        "mode": "direction",
+        "height": 5.6,
+        "delay": 3.4,
+        "interval": 1.1,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Active Urban Firefight"
+      },
+      {
+        "id": "audio.echo",
+        "x": -60,
+        "z": -38,
+        "mode": "point",
+        "height": 1.5,
+        "delay": 3.4,
+        "interval": 1.1,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Active Urban Firefight"
+      },
+      {
+        "id": "audio.snap",
+        "x": -71,
+        "z": -40,
+        "mode": "point",
+        "height": 1.5,
+        "delay": 3,
+        "interval": 2,
+        "until": 0,
+        "jitter": 40,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Active Urban Firefight"
+      },
+      {
+        "id": "audio.debris",
+        "material": "stone",
+        "x": -60,
+        "z": -40,
+        "mode": "point",
+        "height": 1.5,
+        "delay": 3,
+        "interval": 1.6,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Active Urban Firefight"
+      },
+      {
+        "id": "environment.flare",
+        "scale": 1,
+        "duration": 14,
+        "radius": 31,
+        "x": 0,
+        "z": 0,
+        "mode": "point",
+        "height": 0,
+        "delay": 72,
+        "interval": 30,
+        "until": 0,
+        "jitter": 0,
+        "chance": 100,
+        "time": "night",
+        "disabled": false,
+        "group": "Nighttime Offensive"
+      },
+      {
+        "id": "combat.muzzle",
+        "direction": 90,
+        "scale": 1,
+        "x": -10,
+        "z": 5,
+        "mode": "direction",
+        "height": 1.5,
+        "delay": 73,
+        "interval": 1.4,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "night",
+        "disabled": false,
+        "group": "Nighttime Offensive"
+      },
+      {
+        "id": "combat.round",
+        "direction": 90,
+        "distance": 20,
+        "material": "stone",
+        "scale": 1,
+        "x": -10,
+        "z": 5,
+        "mode": "direction",
+        "height": 1.5,
+        "delay": 73,
+        "interval": 1.4,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "night",
+        "disabled": false,
+        "group": "Nighttime Offensive"
+      },
+      {
+        "id": "audio.echo",
+        "x": -10,
+        "z": 5,
+        "mode": "point",
+        "height": 1.5,
+        "delay": 73,
+        "interval": 1.4,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "night",
+        "disabled": false,
+        "group": "Nighttime Offensive"
+      },
+      {
+        "id": "audio.flyover",
+        "direction": 20,
+        "duration": 9,
+        "speed": 115,
+        "gain": 1,
+        "altitude": 75,
+        "x": 0,
+        "z": 0,
+        "mode": "point",
+        "height": 0,
+        "delay": 75,
+        "interval": 60,
+        "until": 0,
+        "jitter": 0,
+        "chance": 67,
+        "time": "night",
+        "disabled": false,
+        "group": "Nighttime Offensive"
+      },
+      {
+        "id": "environment.wreck",
+        "scale": 0.8,
+        "direction": 90,
+        "duration": 180,
+        "radius": 5,
+        "x": -10,
+        "z": -31,
+        "mode": "point",
+        "height": 0.8,
+        "delay": 518,
+        "interval": 180,
+        "until": 0,
+        "jitter": 0,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "group": "Battlefield Aftermath 2"
+      },
+      {
+        "id": "environment.dust",
+        "scale": 0.5,
+        "duration": 4,
+        "x": -7,
+        "z": -28,
+        "mode": "area",
+        "height": 0,
+        "delay": 518,
+        "interval": 9,
+        "until": 0,
+        "jitter": 80,
+        "chance": 100,
+        "time": "any",
+        "disabled": false,
+        "count": 3,
+        "spread": 8,
+        "group": "Battlefield Aftermath 2",
+        "trigger": {
+          "kind": "destroyed"
+        }
+      },
+      {
+        "id": "audio.debris",
+        "material": "wood",
+        "x": -13,
+        "z": -32,
+        "mode": "point",
+        "height": 0,
+        "delay": 518,
+        "interval": 14,
+        "until": 0,
+        "jitter": 90,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Battlefield Aftermath 2"
+      },
+      {
+        "id": "audio.artillery",
+        "source": "horizon",
+        "x": -30,
+        "z": -31,
+        "mode": "point",
+        "height": 0,
+        "delay": 518,
+        "interval": 22,
+        "until": 0,
+        "jitter": 90,
+        "chance": 67,
+        "time": "any",
+        "disabled": false,
+        "group": "Battlefield Aftermath 2"
+      }
+    ]
+  }
 }

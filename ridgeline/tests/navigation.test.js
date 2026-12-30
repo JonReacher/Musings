@@ -148,3 +148,29 @@ test('fast contour rows match the relief used for gameplay and shadows',()=>{
     }
   }
 })
+
+test('Ground bounds preserve exact terrain hits across triangle edges and outside the grid',()=>{
+  const world=new World(emptyMap()),random=rng(473)
+  world.prepareSurfaces()
+  const {surfaces}=world,peaks=surfaces.peaks,exact=Array(peaks.length).fill(Infinity)
+  const sample=()=>pos(random()*140-70,random()*140-70)
+  for(let i=0;i<1200;i++){
+    const a=sample(),b=sample()
+    if(i%7===0)a.x=b.x=8
+    if(i%5===0)a.z=b.z=-16
+    if(i%19===0)b.x+=800
+    const y=world.meshGround(a.x,a.z)+random()*4
+    const endY=world.meshGround(b.x,b.z)+random()*9-3
+    surfaces.peaks=exact
+    const before=world.trace(a,b,y,endY)
+    surfaces.peaks=peaks
+    assert.equal(world.trace(a,b,y,endY),before)
+  }
+  const a=pos(-8,0),b=pos(8,0)
+  world.trace(a,b,500,500)
+  let calls=0
+  const ground=world.meshGround
+  world.meshGround=(x,z)=>{calls++;return ground(x,z)}
+  world.trace(a,b,500,500)
+  assert.equal(calls,0,'second elevated trace skips ground triangles')
+})

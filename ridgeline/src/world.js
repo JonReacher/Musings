@@ -446,7 +446,7 @@ export class World {
     if(this.surfaces)return
     const grid=this.grid,cells=new Array(grid.width**2)
     makeSurfaces(this.map,(obj,...bounds)=>addToCells(grid,cells,obj,...bounds))
-    this.surfaces={cells,cell:grid.cell,width:grid.width,size:CELL,seq:0}
+    this.surfaces={cells,cell:grid.cell,width:grid.width,size:CELL,peaks:new Array(cells.length),seq:0}
   }
   // Shots need the nearest hit. Visibility and path tests may return on any hit.
   trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false,surface=null,source=null,target=null) {
@@ -754,7 +754,7 @@ class Navigation {
       if(page.mark[i]===-run)continue
       page.mark[i]=-run
       let links=page.links[i]||(page.links[i]=directions(mask,width,v))
-      if(moving)links&=directions(moving,width,v)
+      if(moving)links&=~moving[v]
       for(let k=0;k<8;k++){
         if(!(links&(1<<k)))continue
         const u=v+dirs[k],next=searchPage(pages,u),slot=u&pageMask

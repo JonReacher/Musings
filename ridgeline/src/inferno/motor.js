@@ -56,6 +56,7 @@ function hitVehicle(s,v,amount,by){
   v.hp=v.integrity=Math.max(0,v.hp-amount)
   if(v.hp)return
   s.battlefield.stats.vehicles.kills++
+  if(s.territory&&v.kind!=='mg')s.territory.report.vehicles[v.f]++
   v.lost=s.time
   v.ready=s.time+v.respawn/(s.battlefield.director?.armor||1)
   v.speed=0;v.target=null

@@ -1,5 +1,18 @@
 import {dist2,pos} from '../world.js'
 
+// A gate can use any walkable route to its destination. Retest every
+// segment against current hulls before reusing an earlier path.
+// A wreck across the path sends us back to A*. Never cache a rejection.
+function accessible(world,routes,gate,goal){
+  if(world.blocked(goal.x,goal.z,.41))return false
+  const old=routes.get(gate)
+  if(old?.goal===goal&&old.path.every((p,i,path)=>world.clear(i?path[i-1]:gate,p,.355)))return true
+  const path=world.nav.path(gate,goal)
+  if(!path.length)return false
+  routes.set(gate,{goal,path})
+  return true
+}
+
 // Rotate between authored entrances. Each group must be able to walk back
 // to its gate and on to the first waypoint, even with a wreck in the road.
 // A closed entrance can be tried again without spending a single soldier.
@@ -9,8 +22,8 @@ function* positions(sim,f,opening){
   // The designer can centre the circle on a building. Navigate to a
   // reachable interior position, not necessarily to the mathematical centre.
   const goals=!opening&&side.route.length?[side.route[0]]:b.points.filter(p=>dist2(p,zone)<zone.radius**2)
-  const open=gates.filter(p=>!world.blocked(p.x,p.z,.41)&&goals.some(q=>
-    !world.blocked(q.x,q.z,.41)&&world.nav.path(p,q).length))
+  const routes=b.entryRoutes??=new Map()
+  const open=gates.filter(p=>!world.blocked(p.x,p.z,.41)&&goals.some(q=>accessible(world,routes,p,q)))
   if(!open.length)return
   const angle=b.random()*2*Math.PI
   for(let ring=0;ring<=6;ring++){

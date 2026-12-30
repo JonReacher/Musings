@@ -774,7 +774,7 @@ export class Editor extends MissionEditor{
       [relay,'Mission demo · Three intel cases and extraction'],
       [belfry,'European town · Switch to night to ignite the ruins'],
       [cinder,'European town · Embers, a burning car and a warehouse rescue'],
-      [cinderInferno,'Inferno · Storm the northern freight hall through a burning city'],
+      [cinderInferno,'Territorial Supremacy · Hold the burning city with finite reinforcements'],
       [fallow,'Countryside · A farm and hedged orchard'],
       [timber,'Temperate forest · 512 m patrol with 20 enemies'],
       [divide,'Alpine pass · Rescue in a mountain camp'],
