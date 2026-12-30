@@ -94,6 +94,7 @@ test('AT reticle forecasts ground and aerial hits, with exactly one blast on dis
     assert.equal(v.hp,0)
     assert.equal(v.integrity,0)
     assert.equal(sim.events.filter(e=>e.type==='blast').length,1)
+    if(kind==='heli')assert(!sim.environmentFx.sites.some(site=>site.kind==='wreck'))
     assert(Math.abs(Math.hypot(...sim.events.find(e=>e.type==='blast').normal)-1)<1e-6)
     assert(sim.events.some(e=>e.event==='vehicle.loss'&&e.silent))
     assert.equal(vehicleAt(sim,mark),undefined)

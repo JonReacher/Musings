@@ -143,8 +143,11 @@ function impact(s,{v,start,end,target,cannon}){
   const t=s.world.trace(start,end,start.y,end.y,0,false,false,surface,v)
   if(t<=1)for(const key of ['x','y','z'])end[key]=lerp(start[key],end[key],t)
   const hull=surface.mobile||t>1&&target.kind&&target.active&&target.hp&&dist2(end,target)<2.5&&target
+  if(hull?.hp&&hull.f!==v.f&&(cannon||b.random()<.09)){
+    hitVehicle(s,hull,1,v)
+    if(!hull.hp)return // vehicle.loss already carries this strike
+  }
   if(cannon)report(s,v,'hit',end)
-  if(hull&&hull.f!==v.f&&(cannon||b.random()<.09))hitVehicle(s,hull,1,v)
   if(hull)return
   for(const u of s.combatants){
     if(!u.hp||faction(u)===v.f)continue
