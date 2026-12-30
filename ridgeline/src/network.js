@@ -24,7 +24,7 @@ import {depotMap,depotName} from './practice.js'
 import {siestaMap,siestaName} from './siesta.js'
 import {infernoMap} from './inferno/map.js'
 import {territoryBrief,territoryLegend} from './inferno/strip.js'
-import {superior} from './inferno/territory.js'
+import {superior,territoryOutcome} from './inferno/territory.js'
 import {presets} from './inferno/director.js'
 import {barrageKinds,incidentKinds,taskKinds} from './inferno/config.js'
 import {Chart} from './cartography.js'
@@ -40,7 +40,7 @@ const VERSION=10
 const TERRAIN_REVISION=2
 const OPERATION_REVISION=1
 const INFERNO_REVISION=5
-const TERRITORY_REVISION=1
+const TERRITORY_REVISION=2
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -278,29 +278,33 @@ function readDirector(d,row){
 }
 // Counts and hold time come from Alpha's fixed steps. Bravo interpolates
 // troops across the boundary, so a local recount could give a different win.
+const territoryReasons=['','hold','elimination','time']
 function packTerritory(t){
-  return [...t.counts,t.leader,quant(t.held),...t.reserves,...t.active]
+  return [...t.counts,t.leader,quant(t.held),...t.reserves,...t.active,...t.starting,
+    ...t.deployed,...t.replacements,territoryReasons.indexOf(t.reason)]
 }
-function validTerritory(sim,{territory:row,time,state}){
-  if(!sim.territory)return row===undefined&&state!=='draw'
-  if(!Array.isArray(row)||row.length!==8||!row.every(Number.isSafeInteger)||
-    time<quant(sim.time)||sim.status!=='live'&&state!==sim.status)return false
+// Parse before touching either roster. A different deployment seed on a
+// rejoining guest can initially place fewer soldiers than the real host.
+function readTerritory(sim,{territory:row,time,state},initial){
+  if(!sim.territory)return row===undefined&&state!=='draw'?undefined:null
+  if(!Array.isArray(row)||row.length!==15||!row.every(Number.isSafeInteger)||
+    time<quant(sim.time)||sim.status!=='live'&&state!==sim.status)return null
   const zone=sim.map.battlefield.territory
-  const [friends,foes,leader,held,left,right,allies,enemies]=row
-  if(friends<0||friends>allies||allies>sim.friendlies.length+sim.battlefield.teams[0].length||
-    foes<0||foes>enemies||enemies>sim.guards.length||
-    left<0||right<0||left>sim.territory.reserves[0]||right>sim.territory.reserves[1]||
-    held<0||held>time||held>zone.hold*100||leader===-1&&held!==0)return false
-  if((time||leader!==-1)&&leader!==superior(row,zone))return false
-  if(!time)return state==='live'
-  if(!allies&&!enemies&&!left&&!right)return state==='draw'
-  return state===(held===zone.hold*100?(leader===0?'won':'lost'):'live')
-}
-function readTerritory(t,row){
-  t.counts[0]=row[0];t.counts[1]=row[1]
-  t.leader=row[2];t.held=row[3]/100
-  t.reserves[0]=row[4];t.reserves[1]=row[5]
-  t.active[0]=row[6];t.active[1]=row[7]
+  const t={counts:row.slice(0,2),leader:row[2],held:row[3]/100,reserves:row.slice(4,6),
+    active:row.slice(6,8),starting:row.slice(8,10),deployed:row.slice(10,12),
+    replacements:row.slice(12,14),reason:territoryReasons[row[14]]}
+  for(let f=0;f<2;f++){
+    const side=zone.sides[f]
+    const minimum=initial?(f?0:sim.friendlies.length):sim.territory.starting[f]
+    if(t.counts[f]<0||t.counts[f]>t.active[f]||t.active[f]>side.cap||t.active[f]>t.deployed[f]||
+      t.starting[f]<minimum||t.starting[f]>side.start||t.reserves[f]<0||t.reserves[f]>sim.territory.reserves[f]||
+      t.deployed[f]!==t.starting[f]+side.reserve-t.reserves[f]||
+      t.replacements[f]<0||t.replacements[f]>sim.territory.replacements[f])return null
+  }
+  if(t.held<0||row[3]>time||t.held>zone.hold||t.leader===-1&&t.held!==0||
+    (time||t.leader!==-1)&&t.leader!==superior(t.counts,zone))return null
+  const end=time?territoryOutcome(t,zone,time/100):null
+  return state===(end?.status??'live')&&t.reason===(end?.reason??'')?t:null
 }
 // These timers can overlap and expire independently. Send the complete
 // public state on each update, including nulls that clear an earlier task.
@@ -648,7 +652,8 @@ export class Replica {
     }
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live','draw'].includes(data.state))return false
     if(!validSites(data.sites,sim)||!validCraters(sim,data)||!validDirector(sim.battlefield,data.director))return false
-    if(!validIncidents(sim.battlefield,data)||!validTerritory(sim,data))return false
+    const territory=readTerritory(sim,data,this.initial)
+    if(!validIncidents(sim.battlefield,data)||territory===null)return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false
@@ -716,7 +721,7 @@ export class Replica {
     if(sim.battlefield)readCraters(sim.battlefield.craters,data.craters)
     if(data.director)readDirector(sim.battlefield.director,data.director)
     if(sim.battlefield?.config.events?.length)readIncidents(sim.battlefield,data)
-    if(sim.territory)readTerritory(sim.territory,data.territory)
+    if(territory)Object.assign(sim.territory,territory)
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     if(sim.operation)readOperation(sim.operation,data.operation)

@@ -26,7 +26,12 @@ export function startMotor(s){
   for(const v of b.vehicles)if(!v.delay)arrive(s,v)
 }
 
+// Initial deployment is part of the authored roster. Every subsequent
+// sortie, whether returning from a patrol or replacing a wreck, costs one.
+function cost(v){return +(v.arrived!==undefined&&(!v.active||!v.hp))}
 function canArrive(s,v){
+  if(s.territory&&(!s.battlefield.config.territory.sides[v.f].vehicles||
+    s.territory.replacements[v.f]<cost(v)))return false
   const p=v.from
   return v.kind==='heli'||!s.units.some(u=>u.hp&&dist2(u,p)<18)&&
     !s.battlefield.vehicles.some(o=>o!==v&&o.active&&(o.kind!=='heli'||o.crashed)&&dist2(o,p)<49)
@@ -38,6 +43,7 @@ function arrive(s,v){
     v.ready=s.time+2
     return
   }
+  if(s.territory)s.territory.replacements[v.f]-=cost(v)
   const yaw=bearing(from,to)
   Object.assign(v,from,{hp,integrity:hp,active:true,crashed:false,progress:0,returning:false,delivered:false,to,convoy:null,
     y:s.world.height(from.x,from.z)+(kind==='heli'?22:0),yaw,turret:yaw,burst:0,target:null,
@@ -98,7 +104,7 @@ export function dispatchMotor(s,kind,point){
   const available=b.vehicles.filter(v=>(v.kind==='tank'||v.kind==='apc')&&ready(v))
   for(const apc of available)if(apc.kind==='apc'){
     const tank=available.find(v=>v.kind==='tank'&&(!apc.active||!apc.hp||!v.active||!v.hp)&&dist2(v.from,apc.from)>=49)
-    if(!tank)continue
+    if(!tank||s.territory&&cost(tank)+cost(apc)>s.territory.replacements[0])continue
     for(const v of [tank,apc]){
       if(!v.active||!v.hp)arrive(s,v)
       v.convoy=point
@@ -115,7 +121,10 @@ function drive(s,v,dt){
   if(v.progress>=1&&!v.returning){
     if(!air&&!carrier)return
     if(!v.delivered){
-      if(carrier){
+      // Standard APCs generate a section at the end of their lane. In
+      // territorial play they provide fire support only. The timetable
+      // owns every arrival and no phantom passenger can enter the ring.
+      if(carrier&&!s.territory){
         const p=pos(v.x-5*Math.sin(v.yaw),v.z+5*Math.cos(v.yaw))
         const n=reinforce(s,v.f,p,v.convoy??undefined)
         b.stats.vehicles.delivered+=n
