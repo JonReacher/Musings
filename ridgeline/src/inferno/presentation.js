@@ -5,6 +5,8 @@ import {blastScale} from '../effect-catalog.js'
 // cue without inventing a soldier ID or injecting new combat commands.
 export function detonation(view,weapons,p,kind,scale=blastScale(kind)){
   const e={type:'blast',kind,x:p.x,y:p.y,z:p.z}
+  const source=p.event==='vehicle.loss'?p.vehicle:p.sourceMobile
+  if(Number.isInteger(source))e.sourceMobile=source
   view.inferno.trigger('combat.blast',e,scale)
   view.event(e)
   weapons?.event(e)
@@ -38,6 +40,12 @@ function presentBarrage(view,weapons,e){
   audio?.events([blast],sim,p)
 }
 
+function muzzle(v,p,end){
+  const yaw=bearing(p,end),reach=v.kind==='tank'?4.3:v.kind==='heli'?0:1.2
+  const start={x:p.x+Math.sin(yaw)*reach,z:p.z-Math.cos(yaw)*reach,y:p.y,sourceMobile:v.index}
+  return {start,yaw}
+}
+
 export function presentBattle(view,weapons,e){
   const {sim,side}=view,b=sim.battlefield
   if(!b||e.silent)return
@@ -46,14 +54,23 @@ export function presentBattle(view,weapons,e){
   if(!v)return
   switch(e.event){
     case 'vehicle.fire':{
-      const yaw=bearing(e,e.end),cannon=v.kind==='tank'
-      const reach=cannon?4.3:v.kind==='heli'?0:1.2
-      const start={x:e.x+Math.sin(yaw)*reach,z:e.z-Math.cos(yaw)*reach,y:e.y}
+      const {start,yaw}=muzzle(v,e,e.end),cannon=v.kind==='tank'
       view.inferno.trigger('combat.muzzle',{start,yaw},cannon?1.95:1.1)
-      view.inferno.trigger('combat.round',{start,end:e.end},cannon?1.8:1)
-      if(!cannon){
-        // A fixed LMG voice uses the existing distance and occlusion mixer.
-        weapons?.shot(sim.players[side],v,{start,yaw})
+      if(cannon)view.inferno.trigger('combat.round',{start,end:e.end},1.8)
+      else weapons?.shot(sim.players[side],v,{start,yaw})
+      break
+    }
+    case 'vehicle.round':{
+      // MG fire resolves after flight. Use its final endpoint for both
+      // the wake and the impact, even when another hull intercepted it.
+      const {x,y,z,normal,material,solid,hit,sourceMobile}=e
+      const {start}=muzzle(v,e.start,e)
+      const impact={type:'impact',start,end:{x,y,z},normal,material,solid,hit,sourceMobile}
+      view.inferno.trigger('combat.round',impact)
+      if(solid){
+        view.event(impact)
+        weapons?.event(impact)
+        weapons?.sound?.battle?.events([impact],sim,sim.players[side])
       }
       break
     }

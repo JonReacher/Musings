@@ -62,13 +62,14 @@ export class Inferno {
       case 'combat.round':
         if(!point(e.start)||!point(e.end))return false
         effects.impact(e,clock,e.id===sim.players[side].id,scale)
-        if(e.solid)this.marks.strike(sim.world,e.end,e.normal,scale,false)
+        // Scars are fixed in world space. Moving hulls get transient debris only.
+        if(e.solid&&e.sourceMobile==null)this.marks.strike(sim.world,e.end,e.normal,scale,false)
         break
       case 'combat.blast':
         if(!point(e))return false
         effects.blast(e,clock,scale)
         this.lights.event({type:'blast',x:e.x,y:e.y,z:e.z,scale},clock)
-        this.marks.strike(sim.world,e,e.normal,scale,true)
+        if(e.sourceMobile==null)this.marks.strike(sim.world,e,e.normal,scale,true)
         break
     }
     return true

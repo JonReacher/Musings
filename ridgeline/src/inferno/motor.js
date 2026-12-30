@@ -174,18 +174,22 @@ function acquire(s,v){
   v.scan=s.time+.46+b.random()*.37
 }
 
-// Flight records are recycled. Recheck the line at impact so crossing
-// hulls can intercept a round and a moving target can leave its aim point.
+// Forecast the visible trajectory at launch, but keep the original aim point
+// for the authoritative trace. Re-tracing an already clipped segment can
+// round the final contact just outside the ray, or retain a departed hull.
+function contact(s,v,start,aim,surface){
+  const t=s.world.trace(start,aim,start.y,aim.y,0,false,false,surface,v)
+  if(t>1)return aim
+  return {x:lerp(start.x,aim.x,t),y:lerp(start.y,aim.y,t),z:lerp(start.z,aim.z,t)}
+}
 function shoot(s,v,o){
   const b=s.battlefield,cannon=v.kind==='tank'
   const range=dist(v,o),spread=(o.kind?(cannon?.018:.034):.041)*range
-  const start=position(v),end={x:o.x+spread*(b.random()*2-1),z:o.z+spread*(b.random()*2-1),
+  const start=position(v),aim={x:o.x+spread*(b.random()*2-1),z:o.z+spread*(b.random()*2-1),
     y:o.kind?o.y+(o.kind==='heli'?0:1):up(o)-.28}
-  const surface={}
-  const t=s.world.trace(start,end,start.y,end.y,0,false,false,surface,v)
-  if(t<=1)for(const key of ['x','y','z'])end[key]=lerp(start[key],end[key],t)
+  const end=contact(s,v,start,aim)
   const shell=b.freeSalvos.pop()||{}
-  Object.assign(shell,{v,start,end,target:o,arrival:s.time+range/(cannon?120:690),cannon})
+  Object.assign(shell,{v,start,end:aim,arrival:s.time+range/(cannon?120:690),cannon})
   b.salvos.push(shell)
   b.stats.vehicles[v.kind]++
   report(s,v,'fire',start,{end})
@@ -195,25 +199,29 @@ function shoot(s,v,o){
     v.fire=s.time+(v.burst?.135:(1.7+b.random()*1.4)/(b.director?.armor||1))
   }
 }
-function impact(s,{v,start,end,target,cannon}){
+function impact(s,{v,start,end:aim,cannon}){
   const b=s.battlefield,surface={}
-  const t=s.world.trace(start,end,start.y,end.y,0,false,false,surface,v)
-  if(t<=1)for(const key of ['x','y','z'])end[key]=lerp(start[key],end[key],t)
-  const hull=surface.mobile||t>1&&target.kind&&target.active&&target.hp&&dist2(end,target)<2.5&&target
+  const end=contact(s,v,start,aim,surface),solid=end!==aim,hull=solid&&surface.mobile
+  const source=hull?{sourceMobile:hull.index}:null
   if(hull?.hp&&hull.f!==v.f&&(cannon||b.random()<.09)){
     hitVehicle(s,hull,1,v)
-    if(!hull.hp)return // vehicle.loss already carries this strike
+    if(cannon&&!hull.hp)return // vehicle.loss already carries this blast
   }
-  if(cannon)report(s,v,'hit',end)
-  if(hull)return
-  for(const u of s.combatants){
+  if(cannon)report(s,v,'hit',end,source)
+  let hit=false
+  if(!hull)for(const u of s.combatants){
     if(!u.hp||faction(u)===v.f)continue
     const d=dist(u,end)
     if(d>(cannon?6:2.2)||s.world.trace(end,u,end.y,up(u)-.3,0,false,false,null,v)<=1)continue
     u.stress=Math.max(u.stress,1.4);u.threat=pos(v.x,v.z)
     const damage=cannon?Math.ceil(55*(1-d/6)):d<.49?17:0
-    if(damage)s.damage({battle:true,side:v.f?2:4,x:v.x,z:v.z},u,damage,false,cannon?'blast':'shot')
+    if(damage){
+      hit=true
+      s.damage({battle:true,side:v.f?2:4,x:v.x,z:v.z},u,damage,false,cannon?'blast':'shot')
+    }
   }
+  if(!cannon)report(s,v,'round',end,{start,solid,hit:hit&&!solid,...source,
+    material:solid?surface.material??null:null,normal:solid?surface.normal??null:null})
 }
 export function advanceMotor(s,dt){
   const b=s.battlefield
@@ -231,7 +239,7 @@ export function advanceMotor(s,dt){
             const safe=s.world.safe(u)
             if(safe)Object.assign(u,safe,{routeTime:0,path:[],vault:null,lift:0})
           }
-          report(s,v,'hit',position(v))
+          report(s,v,'hit',position(v),{sourceMobile:v.index})
         }
       }else if(s.time>=v.ready&&b.director?.armor!==0)arrive(s,v)
       continue

@@ -97,6 +97,7 @@ test('AT reticle forecasts ground and aerial hits, with exactly one blast on dis
     if(kind==='heli')assert(!sim.environmentFx.sites.some(site=>site.kind==='wreck'))
     assert(Math.abs(Math.hypot(...sim.events.find(e=>e.type==='blast').normal)-1)<1e-6)
     assert(sim.events.some(e=>e.event==='vehicle.loss'&&e.silent))
+    assert.equal(sim.events.find(e=>e.type==='blast').sourceMobile,v.index)
     assert.equal(vehicleAt(sim,mark),undefined)
   }
 })
@@ -134,4 +135,24 @@ test('squad suppression fires once at a hostile emplacement or helicopter, never
     assert.equal(v.hp,0)
     assert.equal(a.charges,0)
   }
+})
+
+test('a rifle strike on moving armor throws metal debris without stamping the street',async()=>{
+  const {launch,advanceRounds}=await import('../src/ballistics.js')
+  const {Inferno}=await import('../src/inferno.js')
+  const {sim,p,v}=firingLane('tank')
+  launch(sim,p,p.yaw,p.pitch)
+  for(let i=0;i<10&&sim.rounds.length;i++)advanceRounds(sim,1/30)
+  const e=sim.events.find(e=>e.type==='impact')
+  assert(e.solid&&e.material==='metal')
+  assert.equal(e.sourceMobile,v.index)
+  const debris=[],decals=[]
+  const director=Object.create(Inferno.prototype)
+  director.view={sim,clock:1,side:0,effects:{impact:e=>debris.push(e)}}
+  director.marks={strike:(...args)=>decals.push(args)}
+  director.trigger('combat.round',e)
+  assert.equal(debris.length,1)
+  assert.equal(decals.length,0)
+  director.trigger('combat.round',{...e,sourceMobile:undefined})
+  assert.equal(decals.length,1)
 })

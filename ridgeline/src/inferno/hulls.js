@@ -8,6 +8,13 @@ const shapes={
   heli:{w:1.2,d:3.1,h:2.4}
 }
 export const mobileLabel={tank:'tank',apc:'APC',mg:'machine gun',heli:'helicopter'}
+// Fire and loss originate on the named hull. On a hit, vehicle still
+// names the shooter. Only an explicit sourceMobile identifies the struck
+// hull. Ordinary static blast events have a separate vehicle index space.
+export function emittingHull(world,e){
+  const index=e.sourceMobile??(e.event==='vehicle.fire'||e.event==='vehicle.loss'?e.vehicle:null)
+  return Number.isInteger(index)?world.mobiles?.[index]??null:null
+}
 const grounded=v=>v.active&&(v.kind!=='heli'||v.crashed)
 export function hullContains(v,x,z,pad){
   const dx=x-v.x,dz=z-v.z
