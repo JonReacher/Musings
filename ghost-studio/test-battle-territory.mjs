@@ -4,15 +4,20 @@ import {checkMission,defaultMap,emptyMap,item,pos} from '../ridgeline/src/world.
 import {Mission} from '../ridgeline/src/sim.js'
 import {mapStatus} from '../ridgeline/src/editor-state.js'
 import {infernoMap} from '../ridgeline/src/inferno/map.js'
+import city from '../ridgeline/missions/cinder-inferno.json' with {type:'json'}
 import {battleMap,battlePreset,startBattle} from './src/battle-draft.js'
 import {startTerritory,mirrorForces,sidePins,territoryWarnings} from './src/territory-draft.js'
 import {battleFields} from './src/battle-controls.js'
 import {exportMission,readMission} from './src/files.js'
 import {catalog} from './headless/catalog.mjs'
-import {produce} from './headless/produce.mjs'
+import {produce,provenance,verify} from './headless/produce.mjs'
 import {validate} from './headless/validate.mjs'
 
+const forces=sides=>sides.map(({start,reserve,cap,wave,interval,replacements})=>
+  ({start,reserve,cap,wave,interval,replacements}))
+
 test('defaults deploy independent, finite armies in a new mission and an existing director layout',()=>{
+  const sides=city.battlefield.territory.sides
   for(const source of [emptyMap(),defaultMap(),infernoMap()]){
     const original=JSON.stringify(source)
     const battle=startTerritory(source,source.battlefield)
@@ -26,12 +31,63 @@ test('defaults deploy independent, finite armies in a new mission and an existin
     assert.equal(battle.territory.hold,120)
     const report=validate(mission)
     assert.equal(report.errors,0,JSON.stringify(report.issues))
-    assert.deepEqual(report.metrics.territory.reserves,[150,150])
-    for(const mode of ['soloSpawn','coopSpawn'])assert.deepEqual(report.metrics[mode],{friendlies:40,enemies:40})
+    assert.deepEqual(forces(battle.territory.sides),forces(sides))
+    assert.deepEqual(report.metrics.territory.reserves,sides.map(s=>s.reserve))
+    for(const mode of ['soloSpawn','coopSpawn'])assert.deepEqual(report.metrics[mode],{friendlies:sides[0].start,enemies:sides[1].start})
     assert.match(battleFields(battle,'zone',0,mission),/On timeout/)
     assert.match(battleFields(battle,'enemy',1,mission),/spawns.0.x/)
     assert.doesNotMatch(battleFields(battle,'director',0,mission),/Squads per side|Rally favors|Waves<\/th>/)
   }
+})
+
+test('new layouts share city settings without inheriting its streets or changing saved layouts',()=>{
+  const expected=forces(city.battlefield.territory.sides)
+  const source=emptyMap(),battle=startTerritory(source)
+  for(const [f,side] of battle.territory.sides.entries()){
+    assert.deepEqual(side.starts,[battle.bases[f]])
+    assert.deepEqual(side.spawns,[battle.bases[f]])
+    assert.deepEqual(side.route,[])
+  }
+  battle.territory.sides[0].reserve=0
+  battle.territory.sides[1].interval=123
+  const saved=battlePreset(battle)
+  assert.deepEqual(startTerritory(source,saved),battle)
+  assert.deepEqual(forces(startTerritory(source).territory.sides),expected)
+  assert.deepEqual(forces(catalog('battlefield','territory').sides),expected)
+  delete saved.territory.sides
+  assert.deepEqual(forces(battlePreset(saved).territory.sides),
+    Array(2).fill({start:40,reserve:150,cap:50,wave:10,interval:45,replacements:4}))
+})
+
+test('new recipes seed only omitted force values and preserve the balance used for updates and verification',()=>{
+  const battle=startBattle(emptyMap())
+  battle.territory={x:0,z:0,radius:25}
+  const recipe={name:'Gatehouse',size:160,battlefield:battle},expected=forces(city.battlefield.territory.sides)
+  const {map}=produce(recipe)
+  assert.deepEqual(forces(map.battlefield.territory.sides),expected)
+  assert.equal(battle.territory.sides,undefined)
+  assert.equal(verify(map).ok,true)
+  const old=produce(recipe,{forceDefaults:null}).map
+  assert.equal(provenance(old).forceDefaults,undefined)
+  assert.equal(verify(old).ok,true)
+  const revised=structuredClone(recipe)
+  revised.battlefield.territory.hold=60
+  const update=produce(revised,{source:old}).map
+  assert.equal(update.battlefield.territory.sides[0].reserve,150)
+  assert.equal(verify(update).ok,true)
+  const smaller=structuredClone(expected)
+  smaller[1].reserve=12
+  const archived=produce(recipe,{forceDefaults:smaller}).map
+  assert.deepEqual(forces(produce(revised,{source:archived}).map.battlefield.territory.sides),smaller)
+  assert.equal(verify(archived).ok,true)
+  battle.territory.sides=[{reserve:0,cap:10,vehicles:false,replacements:0},{wave:3,start:50}]
+  const [friendly,enemy]=produce(recipe).map.battlefield.territory.sides
+  assert.deepEqual(forces([friendly,enemy]),[
+    {...expected[0],reserve:0,cap:10,start:10,replacements:0},
+    {...expected[1],wave:3,start:50,cap:50}])
+  assert.equal(friendly.vehicles,false)
+  battle.territory.sides[0].start=11
+  assert.throws(()=>produce(recipe),/starting infantry/)
 })
 
 test('dormant classic markers cannot veto new territorial deployments',()=>{

@@ -1,5 +1,6 @@
 import {territorialRules} from '../../ridgeline/src/inferno/config.js'
 import {dist,mapBound} from '../../ridgeline/src/world.js'
+import cinder from '../../ridgeline/missions/cinder-inferno.json' with {type:'json'}
 import {startBattle} from './battle-draft.js'
 
 export const factions=['friendly','enemy']
@@ -19,12 +20,26 @@ export function mirrorForces(zone,source){
   for(const key of ['start','reserve','interval','wave','cap','vehicles','replacements'])to[key]=from[key]
 }
 
+// Seed new drafts from the shipped battle. Keep geometry local to the map
+// and leave old missions and saved presets on Commander's file defaults.
+export function draftForces(sides=[{},{}],balance=cinder.battlefield.territory.sides){
+  if(sides.length!==2)throw Error('Configure both territorial factions.')
+  return sides.map((side,f)=>{
+    const {start,reserve,interval,wave,cap,replacements}=balance[f]
+    // A recipe can request a small cap or a larger initial force alone.
+    // If both are supplied, let Commander check the authored values.
+    return {start:Math.min(start,side.cap??cap),cap:Math.max(cap,side.start??start),
+      reserve,interval,wave,replacements,...side}
+  })
+}
+
 export function startTerritory(map,battle=startBattle(map,true)){
   if(battle.territory)return battle
   const {x,z}=battle.points[1]
   const radius=Math.max(4,Math.floor(Math.min(28,mapBound(map)-Math.max(Math.abs(x),Math.abs(z)),
     ...battle.bases.map(p=>dist(p,{x,z})-4))))
-  return {...battle,territory:{x,z,radius,ratio:2,hold:120,minimum:1,...territorialRules({},battle.bases)}}
+  const rules=territorialRules({sides:draftForces()},battle.bases)
+  return {...battle,territory:{x,z,radius,ratio:2,hold:120,minimum:1,...rules}}
 }
 
 // Advisory only. Keep asymmetric scenarios playable. Actual placement,
