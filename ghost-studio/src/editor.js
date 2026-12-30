@@ -25,6 +25,9 @@ import relay from '../examples/relay-station.json'
 import junction from '../examples/iron-junction.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
 import {protectedLibrary,readMission,sharingNotice} from './files.js'
+import {BattlePanel} from './battle-panel.js'
+import {battleGuides} from './battle-guides.js'
+import {infernoMap} from '../../ridgeline/src/inferno/map.js'
 import {EffectPanel} from './effect-panel.js'
 import {effectGuides} from './effect-guides.js'
 import {EffectLibrary} from './effect-library.js'
@@ -146,7 +149,7 @@ export class Editor extends MissionEditor{
     const custom=editorJSON(map)!==JSON.stringify(map)
     toast(!this.status.ok?this.status.message:custom?'Imported. Extra fields stay in the file. Only supported mission features run in play.':'Imported. Save to add this map to your missions.',4500)
   }
-  get previewPanel(){return this.fxPanel??this.population??this.missionPanel??this.operationPanel}
+  get previewPanel(){return this.battlePanel??this.fxPanel??this.population??this.missionPanel??this.operationPanel}
   reset(){
     this.previewPanel?.close()
     this.lastPopulation=null
@@ -253,7 +256,7 @@ export class Editor extends MissionEditor{
         canvas.classList.add('ed-panning')
       }
       if(e.button===2||e.button===1){camera(e.button===2&&!e.shiftKey);return}
-      if(this.fxPanel?.begin(view.pointer(e))||this.operationPanel?.begin(view.pointer(e)))return
+      if(this.battlePanel?.begin(view.pointer(e))||this.fxPanel?.begin(view.pointer(e))||this.operationPanel?.begin(view.pointer(e)))return
       if(this.previewPanel){camera(false);return}
       const p=view.pointer(e,this.tool==='select'||this.tool==='erase')
       if(this.tool==='select'&&!p?.picked){
@@ -304,6 +307,7 @@ export class Editor extends MissionEditor{
     }
   }
   abortDrag(){
+    if(this.drag?.type==='battle')this.battlePanel.cancelDrag()
     if(this.drag?.type==='camera')this.view.update()
     if(this.drag?.type==='area')this.population.updateArea()
     if(this.drag?.type==='asset')this.cursor=null
@@ -331,6 +335,7 @@ export class Editor extends MissionEditor{
     return this.brushPreview.stroke
   }
   begin(p){
+    if(this.battlePanel)return this.battlePanel.begin(p)
     if(this.fxPanel)return this.fxPanel.begin(p)
     if(this.operationPanel)return this.operationPanel.begin(p)
     if(this.missionPanel){
@@ -349,6 +354,7 @@ export class Editor extends MissionEditor{
     super.begin(p)
   }
   follow(p){
+    if(this.drag?.type==='battle')return this.battlePanel.follow(p)
     if(this.drag?.type==='layer')return this.fxPanel.follow(p)
     if(this.drag?.type==='operation')return this.operationPanel.follow(p)
     if(this.drag?.type==='area'){this.cursor=p;this.population.follow(p);return}
@@ -366,7 +372,7 @@ export class Editor extends MissionEditor{
   }
   draw(pointerOnly=false){
     if(this.view){this.view.request();return}
-    if(this.fxPanel||this.operationPanel?.draft.op){
+    if(this.battlePanel||this.fxPanel||this.operationPanel?.draft.op){
       if(this.pendingPaint!=null){cancelAnimationFrame(this.pendingPaint);this.pendingPaint=null}
       this.wheelRect=null
       const p=this.cursor,b=this.chart.bound
@@ -374,7 +380,8 @@ export class Editor extends MissionEditor{
       if(pointerOnly&&!this.viewDirty&&!this.drag?.moved)return
       this.viewDirty=false
       this.chart.draw({edit:true,markers:false})
-      if(this.fxPanel)effectGuides(this.fxPanel)
+      if(this.battlePanel)battleGuides(this.battlePanel)
+      else if(this.fxPanel)effectGuides(this.fxPanel)
       else this.operationPanel.draw()
       return
     }
@@ -394,6 +401,7 @@ export class Editor extends MissionEditor{
   }
   startBrush(code,r,p){return sculptBrush(this.map,code,r,p,this.gradeStep)}
   finish(){
+    if(this.drag?.type==='battle')return this.battlePanel.finish()
     if(this.drag?.type==='layer')return this.fxPanel.finish()
     if(this.drag?.type==='operation')return this.operationPanel.finish()
     if(this.drag?.type==='area')return this.population.finish()
@@ -415,7 +423,7 @@ export class Editor extends MissionEditor{
   setView(){
     if(this.view)this.viewTools()
     else{
-      const resize=(this.fxPanel||this.operationPanel?.draft.op)&&!this.chart.wide&&this.displayedZoom!==this.zoom
+      const resize=(this.battlePanel||this.fxPanel||this.operationPanel?.draft.op)&&!this.chart.wide&&this.displayedZoom!==this.zoom
       super.setView()
       if(resize){this.viewDirty=true;this.requestDraw()}
     }
@@ -456,7 +464,7 @@ export class Editor extends MissionEditor{
       .map(([a,b])=>`<span class="hint">${key(a)} ${b}</span>`).join('')
   }
   pad(axes,b,press,off,dt){
-    if(this.fxPanel||this.operationPanel)return false // Use the standard form navigation.
+    if(this.battlePanel||this.fxPanel||this.operationPanel)return false // Use the standard form navigation.
     if(this.previewPanel){
       if(this.app.pad&&press(1))this.previewPanel.close()
       return true
@@ -475,7 +483,8 @@ export class Editor extends MissionEditor{
       ${populateButton()}
       ${missionButton()}
       ${operationsButton()}
-      <div class="fx-tools"><button class="ed-terrain" data-do="ed-effects" aria-label="Effects library">${ico('layers',17)}<b>Effects</b></button></div>
+      <div class="fx-tools"><button class="ed-terrain" data-do="ed-effects" aria-label="Effects library">${ico('layers',17)}<b>Effects</b></button>
+        <button class="ed-terrain" data-do="ed-battlefield">${ico('flag',17)}<b>Battlefield</b></button></div>
       <label class="ed-quality">Asset quality
         <select id="ed-quality" data-opt="assetQuality" title="Local models and materials in the library, 3D view and playtest">
           ${Object.entries(ASSET_QUALITY).map(([v,label])=>`<option value="${v}" ${this.app.settings.assetQuality===v?'selected':''}>${label}</option>`).join('')}
@@ -769,7 +778,8 @@ export class Editor extends MissionEditor{
       [foundry,'Industrial district · Machine halls and a freight yard'],
       [hollowGrove,'Tropical settlement · A camp in the palms'],
       [quay,'Coastal harbor · Reach the boats on the north shore'],
-      [junction,'Five operations · Search, defend, sabotage, split up or survive']
+      [junction,'Five operations · Search, defend, sabotage, split up or survive'],
+      [infernoMap(),'Independent forces · Territory, armor, barrages and events']
     ]
     const rows=this.templates.map(([m,description],i)=>`<div class="ed-save-row">
       <button class="ed-load" data-do="ed-template" data-template="${i}">
@@ -808,6 +818,10 @@ export class Editor extends MissionEditor{
     super.close()
   }
   action(id,b){
+    if(this.battlePanel){
+      if(id.startsWith('ed-battle-'))return this.battlePanel.action(id,b)
+      if(id==='ed-undo'||id==='ed-redo')return this.battlePanel.history(id==='ed-redo')
+    }
     if(this.fxPanel){
       if(id.startsWith('ed-layer-'))return this.fxPanel.action(id,b)
       if(id==='ed-undo'||id==='ed-redo')return this.fxPanel.history(id==='ed-redo')
@@ -829,6 +843,11 @@ export class Editor extends MissionEditor{
     if(id.startsWith('ed-fx-'))return this.effects?.action(id,b)
     if(id.startsWith('ed-performance-'))return this.performancePanel?.action(id,b)
     switch(id){
+      case 'ed-battlefield':
+        if(this.map.version===5){toast('Battlefields use classic missions. Keep your operations and open a classic layout.');break}
+        if(this.drag||this.draft){toast('Finish the current edit before configuring a battlefield.');break}
+        new BattlePanel(this)
+        break
       case 'ed-effects':
         if(this.drag||this.draft){toast('Finish the current edit before opening Effects.');break}
         this.effects=new EffectLibrary(this)
@@ -975,7 +994,7 @@ export class Editor extends MissionEditor{
     if(this.modal)return super.key(e)
     const ctrl=e.ctrlKey||e.metaKey
     if(this.previewPanel){
-      if((this.fxPanel||this.operationPanel)&&ctrl&&['KeyZ','KeyY'].includes(e.code)){
+      if((this.battlePanel||this.fxPanel||this.operationPanel)&&ctrl&&['KeyZ','KeyY'].includes(e.code)){
         e.preventDefault()
         if(!e.repeat&&!this.drag)this.previewPanel.history(e.shiftKey||e.code==='KeyY')
         return true

@@ -57,3 +57,15 @@ Check the desired rows, type a name and choose **Group**. **Select group** on an
 | `threshold` | The director's artillery multiplier reaches or crosses `threshold` (0.1–2) from below, including opening contact. |
 
 Unavailable triggers remain dormant on imported maps. Use compatible battlefield settings to enable them. Guest capture and reinforcement detection can use changes between snapshots. A client can miss transient events during congestion or while away. These local cues never award a capture, fire a projectile or grant reinforcements.
+
+## 4. Direct a battle
+
+Start with **Open → Ash Crossing → Battlefield** to inspect a populated example. For a new layout, use a valid classic rescue or three-case mission, then **Battlefield → Enable warfare**. Studio proposes three reachable positions and two reinforcement bases. Drag a pin, use Move or type coordinates. Review sight lines, lanes and the distance to player spawns. Frame a selection in 3D and return to Map for the larger layout. Undo and redo apply within this panel. Apply validates with Commander and records a single map edit. Cancel discards the working copy.
+
+- **Director** supports manual timing, Restrained, Frontline and Inferno. The table uses the runtime's own phase calculations for contact, lull, rally and surge. Configure one to eight squads of four per side and the base wave interval. Independent controls for audio, environment and phase multipliers do not exist in Part 2's map format. The linked table shows the actual values. Player settings still apply.
+- **Support** places tanks, APCs, helicopters and stationary machine guns. New ground routes search for a straight clear approach. The square marker is the destination or gun aim. Adjust faction, delay and replacement cadence.
+- **Barrages** provides mortars, artillery, smoke, illumination flares and distant fire. Use Cosmetic only for local spectacle. Live fire can cause damage or temporary slowing, and gameplay smoke blocks sight. Distant is always decorative. Set spread, radius, timing, salvo size and spacing where applicable.
+- **Events** schedules eleven conditional incidents and enables the director's evolving assignments. For example, overlap a gameplay artillery region with a point for a strike, or give the convoy a friendly APC and tank. An incident requires its runtime conditions. These assignments are secondary to the mission.
+- **My battlefield presets** saves a named copy of pacing, positions, forces and schedules in `ridgeline.battlePresets`. Loading replaces the draft layout and checks routes on the destination. Save a modified layout under the same name to update it. Confirm removal or replacement with a second click.
+
+Applying a battlefield upgrades v1–3 classic layouts to v4. Staged v5 operations and independent warfare are mutually exclusive in Commander. Make a separate classic copy for a battle. Effects work on both. All saved combat configuration uses the [existing version 4 contract](PROJECT_INFERNO_PART2.md). Run `node --test ghost-studio/test-battle-*.mjs` and `python3 ghost-studio/test-battlefield.py` after building.
