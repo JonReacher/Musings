@@ -90,6 +90,7 @@ export function effectGuides(panel,view){
     const active=selected.has(index),color=tint(o),a=project(o)
     if(o.mode==='area')ring(o,o.spread,color,[6,5],active)
     if(o.radius)ring(o,o.radius,color,[],active)
+    if(o.trigger?.kind==='enter')ring(o,o.trigger.radius,white,[1.5,5],active)
     if(o.mode==='path'&&positioned(o.to)){
       link(o,o.to,color,active?2.4:1.6,[7,4])
       // Path emitters span both ends, or use the midpoint for a single

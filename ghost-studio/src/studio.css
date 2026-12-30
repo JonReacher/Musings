@@ -693,3 +693,10 @@
 .fx-fields h3{border-top:1px solid var(--line);padding-top:10px}
 .ed-op-settings:has(.fx-list){overflow:auto}
 [data-do=ed-layer-place]{cursor:grab}
+#fx-presets,.fx-group{display:grid;gap:7px}
+#fx-presets{padding-top:8px;border-top:1px solid var(--line)}
+.fx-group{border-block:1px solid var(--line);padding-block:10px}
+.fx-list{position:relative}
+.fx-list small{overflow-wrap:anywhere}
+.ed-op-settings:has(.fx-list)>:not(.fx-list){flex:none}
+.ed-op-settings:has(.fx-list){gap:8px}

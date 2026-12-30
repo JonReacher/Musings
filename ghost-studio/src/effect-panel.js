@@ -1,4 +1,6 @@
-import {$,$$,btn,esc,toast} from '../../ridgeline/src/ui.js'
+import {EffectGroups,groupControls} from './effect-groups.js'
+import {triggerFields,editTrigger} from './effect-triggers.js'
+import {$,btn,esc,toast} from '../../ridgeline/src/ui.js'
 import {hit,configureEffects,editorFields} from '../../ridgeline/src/editor-state.js'
 import {actors,singles,dist,pos,round,clamp} from '../../ridgeline/src/world.js'
 import {effects,effectById} from '../../ridgeline/src/studio-effects.js'
@@ -33,6 +35,7 @@ export class EffectPanel{
         ${effects.map(e=>option(e.id,e.name,this.source.id)).join('')}</select></label>
       <label class="field">Placement<select id="fx-mode"></select></label>
       <div class="ed-io">${button('Place','place','plus','primary')}${button('Select','select','cross')}</div>
+      <div id="fx-presets"></div>
       <small id="fx-hint"></small>
       <div class="row between"><span id="fx-total" class="cap"></span>${button('Hide pins','visible','eye')}</div>
       <div class="fx-list"></div>
@@ -43,8 +46,9 @@ export class EffectPanel{
         <div id="fx-message" role="status"></div>
         <div class="ed-io">${button('Done','done','check','primary')}${button('Playtest','test','play')}</div>
       </div></div>`)
+    this.groups=new EffectGroups(this)
     $('#fx-type').onchange=e=>{this.arm({id:e.target.value});this.render()}
-    $('#fx-mode').onchange=e=>{this.mode=e.target.value;this.placing=true;this.selected.clear();this.render()}
+    $('#fx-mode').onchange=e=>{this.groups.pending=null;this.mode=e.target.value;this.placing=true;this.selected.clear();this.render()}
     $('#ed-op-detail').onchange=e=>this.edit(e.target)
     $('#ed-op-detail').onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input'))e.target.blur()}
     const list=$('.fx-list')
@@ -54,6 +58,7 @@ export class EffectPanel{
     drag.draggable=true
     drag.ondragstart=e=>{
       if(this.mode==='global'){e.preventDefault();return}
+      this.groups.pending=null
       e.dataTransfer.setData('application/x-ghost-effect',type.value)
       e.dataTransfer.effectAllowed='copy'
     }
@@ -72,6 +77,7 @@ export class EffectPanel{
   get cues(){return this.editor.drag?.layer??this.stored}
   get active(){return [...this.selected].map(i=>this.stored[i]).filter(Boolean)}
   arm(record){
+    if(this.groups)this.groups.pending=null
     this.source={...defaultCue(record.id),...(record.fields?{}:record)}
     this.mode=cueModes(record.id).includes('direction')?'direction':'point'
     this.placing=true
@@ -91,14 +97,17 @@ export class EffectPanel{
     const list=$('.fx-list')
     list.innerHTML=this.stored.map((q,i)=>`<div>
       <input type="checkbox" data-index="${i}" aria-label="Include effect ${i+1}" ${selected.has(i)?'checked':''}>
-      <button data-do="ed-layer-pick" data-index="${i}" aria-pressed="${selected.has(i)}">${i+1} · ${esc(effectById(q.id).name)}<small>${q.disabled?'Off · ':''}${modes[q.mode]}${q.mode==='global'?'':' · '+q.x+', '+q.z}</small></button></div>`).join('')
+      <button data-do="ed-layer-pick" data-index="${i}" aria-pressed="${selected.has(i)}">${i+1} · ${esc(effectById(q.id).name)}<small>${q.group?esc(q.group)+' · ':''}${q.disabled?'Off · ':''}${modes[q.mode]}${q.mode==='global'?'':' · '+q.x+', '+q.z}</small></button></div>`).join('')
     const box=$('#ed-op-detail')
     if(!keepFields){
+      const last=list.querySelector('button[aria-pressed=true]')
+      if(last&&(last.offsetTop+last.offsetHeight>list.scrollTop+list.clientHeight||last.offsetTop<list.scrollTop))
+        list.scrollTop=last.offsetTop
       box.innerHTML=c?`<h2>${many?selected.size+' selected':esc(effectById(c.id).name)}</h2>
         <div class="ed-io">${button('Duplicate','duplicate','copy')}${button('Delete','delete','bin','danger')}</div>
         <div class="ed-io">${button(c.disabled?'Enable':'Disable','toggle','eye')}${button('Frame','frame','target','',''+(c.mode==='global'?'disabled':''))}</div>
         ${many?'<small>Values show the first selection. Each change applies to all selected sources.</small>':''}
-        <div class="fx-fields">${this.fields(c,many)}</div>`:
+        ${groupControls(c)}<div class="fx-fields">${this.fields(c,many)}</div>`:
         `<h2>${esc(effectById(this.source.id).name)}</h2><p>${esc(effectById(this.source.id).description)}</p>
           <p>Choose a placement and press Place, or drag the Place button onto the map. Select a source to edit its timing and properties.</p>`
       box.scrollTop=0
@@ -115,10 +124,11 @@ export class EffectPanel{
     if(this.active.every(o=>o.count!=null))html+=field(c,'count','Instances',1,12)
     html+=field(c,'height','Height (m)',0,60,.01)
     if(this.active.every(o=>o.id===c.id))html+=effectFields(c)
-    html+='<h3>Timing</h3>'+field(c,'delay','Start (s)',0,3600,.1)+field(c,'interval','Repeat (s)',0,3600,.1)+
+    html+=triggerFields(c,this.editor.map,this.active)
+    html+='<h3>Timing</h3>'+field(c,'delay','Start (s)',0,3600,.1)+field(c,'interval',c.trigger?'Cooldown (s)':'Repeat (s)',0,3600,.1)+
       field(c,'until','Stop at (s)',0,3600,.1)+field(c,'jitter','Variation (%)',0,100)+field(c,'chance','Chance (%)',0,100)+
       `<label>Time of day<select data-fx-field="time">${['any','day','night'].map(t=>option(t,t,c.time)).join('')}</select></label>
-      <small>Repeat 0 plays once. Use at least 0.5 s for repeats. Stop 0 has no deadline.</small>`
+      <small>Zero ${c.trigger?"cooldown allows one attempt":"repeat plays once"}. Use at least 0.5 s to repeat. Stop 0 has no deadline.</small>`
     return html
   }
   change(fn,keep=false){
@@ -137,12 +147,14 @@ export class EffectPanel{
     this.change(cues=>{
       for(const i of this.selected){
         const o=cues[i],v=el.type==='number'?el.valueAsNumber:el.value
-        if(key.startsWith('to.'))o.to[key.slice(3)]=v
+        if(key.startsWith('trigger.'))editTrigger(o,key,v)
+        else if(key.startsWith('to.'))o.to[key.slice(3)]=v
         else o[key]=v
       }
-    },true)
+    },key!=='trigger.kind')
   }
   select(i,add=false){
+    this.groups.pending=null
     this.placing=false
     if(!add)this.selected.clear()
     if(this.selected.has(i))this.selected.delete(i)
@@ -151,7 +163,9 @@ export class EffectPanel{
   }
   begin(p){
     if(!p)return false
-    const ed=this.editor,layer=this.stored.map(copy)
+    const ed=this.editor
+    if(this.groups.pending){this.groups.stamp(ed.snapPoint(p));return true}
+    const layer=this.stored.map(copy)
     let index,end=false
     if(this.placing){
       const a=ed.snapPoint(p),c={...this.source,...a,mode:this.mode}
@@ -229,6 +243,8 @@ export class EffectPanel{
   action(id,b){
     const ed=this.editor
     if(ed.drag)return
+    if(id.startsWith('ed-layer-group-'))return this.groups.action(id.slice(15))
+    this.groups.pending=null
     switch(id.slice(9)){
       case 'done':this.close();return
       case 'test':this.close();ed.action('ed-test');return
