@@ -1,4 +1,5 @@
 import {esc} from '../../ridgeline/src/ui.js'
+import {factions,sidePins} from './territory-draft.js'
 import {mapBound} from '../../ridgeline/src/world.js'
 import {barrageKinds,incidentKinds} from '../../ridgeline/src/inferno/config.js'
 import {presets,startDirector,advanceDirector} from '../../ridgeline/src/inferno/director.js'
@@ -29,13 +30,18 @@ const select=(key,label,value,choices,numeric=false,wide=false)=>
 // healthy observer so mission pressure cannot interrupt the phase sequence.
 // Cache only display text. No entries refer to editor or game objects.
 const readouts=new Map()
-function readout(preset){
-  if(readouts.has(preset))return readouts.get(preset)
+function readout(preset,territorial){
+  const key=territorial?'territory/'+preset:preset
+  if(readouts.has(key))return readouts.get(key)
   const b={config:{preset},seed:0,points:[],groups:[],units:[],vehicles:[],batteries:[],nextWave:[]}
   const sim={battlefield:b,time:0,players:[],friendlies:[{hp:100}],emit(){}}
   startDirector(sim)
   const channels={infantry:'Infantry',armor:'Armor',reinforcements:'Waves',artillery:'Artillery',events:'Events',
     ambient:'Ambience',environment:'Smoke / flare',audio:'Audio'}
+  if(territorial){
+    delete channels.infantry
+    delete channels.reinforcements
+  }
   const stages=[]
   for(let i=0;i<4;i++){
     const d=b.director
@@ -52,9 +58,9 @@ function readout(preset){
         ${Object.entries(channels).map(([key,name])=>row(name,d=>+d[key].toFixed(2))).join('')}</tbody>
       </table>
     </div>
-    <small>Each phase can run up to 30% longer. Heavy losses, searches or extraction can bring a lull forward. Rally favors the weaker side. Surge can call a fresh salvo.</small>
-    <small>The preset links these rates. Infantry limits replacements and audio scales the background mix. Player volume and combat warnings take priority.</small>`
-  readouts.set(preset,html)
+    <small>Each phase can run up to 30% longer. ${territorial?'Both sides keep the same wave schedule through a lull.':'Heavy losses, searches or extraction can bring a lull forward. Rally favors the weaker side.'} Surge can call a fresh salvo.</small>
+    <small>The preset links these rates. ${territorial?'':'Infantry limits replacements. '}Audio scales the background mix. Player volume and combat warnings take priority.</small>`
+  readouts.set(key,html)
   return html
 }
 
@@ -62,26 +68,55 @@ function director(b){
   const capacity=8*b.squads
   return `<h3>Forces and pacing</h3>
     ${select('preset','Pacing',b.preset,[['','Manual timing'],...options(Object.keys(presets))],false,true)}
+    ${b.territory?`<small>Set strength and wave timing in Friendly and Enemy. Pacing shapes combat, armor, ambience and support. It cannot add troops or override the reserve limits.</small>`:`
     ${number('squads','Squads per side',b.squads,1,8)}
     ${number('waveSeconds','Wave interval (s)',b.waveSeconds,6,180)}
-    <small>Up to ${capacity} independent soldiers across both sides, including reserves. Wave timing varies by ±25%.</small>
-    ${Object.hasOwn(presets,b.preset)?readout(b.preset):'<small>Manual timing keeps your schedules active without automatic lulls or surges. Choose a preset for adaptive pacing.</small>'}
+    <small>Up to ${capacity} independent soldiers across both sides, including reserves. Wave timing varies by ±25%.</small>`}
+    ${Object.hasOwn(presets,b.preset)?readout(b.preset,!!b.territory):'<small>Manual timing keeps your schedules active without automatic lulls or surges. Choose a preset for adaptive pacing.</small>'}
     <small>Set vehicle replacement time, barrage intervals and event frequency in their own sections.</small>`
 }
 
 export function battleFields(battle,section,index,map){
   if(section==='director')return director(battle)
-  const entry=battle[section]?.[index]
-  if(!entry)return ''
   const edge=mapBound(map)-1
   const xy=(p,prefix='')=>number(prefix+'x','East X (m)',p.x,-edge,edge,.01)+number(prefix+'z','South Z (m)',p.z,-edge,edge,.01)
+  const zone=battle.territory
+  if(zone&&section==='zone')return `<h3>Control zone</h3>${xy(zone)}
+    ${number('radius','Radius (m)',zone.radius,4,Math.min(edge+1,1000))}
+    ${number('ratio','Ratio to 1',zone.ratio,1,100,'any')}
+    ${number('hold','Hold (s)',zone.hold,1,3600)}
+    ${number('minimum','Minimum troops',zone.minimum,1,50)}
+    <small>Hold the ratio continuously. Losing it resets the clock. A lone side still needs the minimum force.</small>
+    <h3>Round clock</h3>
+    ${number('timeLimit','Time limit (s)',zone.timeLimit,0,10800)}
+    ${select('resolution','On timeout',zone.resolution,[['draw','Draw'],['majority','Majority']])}
+    <small>Zero disables the limit. Majority counts infantry inside the zone at timeout. A tie is a draw.</small>`
+  const f=factions.indexOf(section)
+  if(zone&&f!==-1){
+    const side=zone.sides[f],pin=sidePins(side)[index],min=f?1:10
+    return `<h3>${pin.label}</h3>${xy(pin.p,pin.path)}
+      <small>Deployments place the opening force. Reinforcements enter from outside the circle and follow numbered waypoints in order.</small>
+      <h3>Infantry</h3>
+      ${number('start','Starting force',side.start,min,50)}
+      ${number('cap','Active cap',side.cap,min,50)}
+      ${number('reserve','Extra reserves',side.reserve,0,1000)}
+      ${number('interval','Interval (s)',side.interval,1,600)}
+      ${number('wave','Wave size',side.wave,1,50)}
+      ${!f?'<small>The friendly total includes Alpha and, in co-op, Bravo. Keep room for both squads.</small>':''}
+      <h3>Vehicle support</h3>
+      <label class="bf-switch"><input type="checkbox" data-battle-field="vehicles"${side.vehicles?' checked':''}>Enabled</label>
+      ${number('replacements','Replacements',side.replacements,0,100)}
+      <small>One shared replacement pool for this side. Select Support to set routes and timing.</small>`
+  }
+  const entry=battle[section]?.[index]
+  if(!entry)return ''
   const timing=()=>number('delay','Delay (s)',entry.delay,0,3600)+number('interval','Repeat (s)',entry.interval,0,3600)
   if(section==='points')return `<h3>Capture area</h3>
     <label ${full}>Position name<input data-battle-field="name" type="text" value="${esc(entry.name)}" maxlength="18" required></label>
     ${xy(entry)}${number('radius','Radius (m)',entry.radius,4,30)}
     <small>Numerical advantage shifts control. Keep the center reachable from Alpha.</small>`
   if(section==='bases')return `<h3>${index?'Hostile':'Ranger'} reinforcement base</h3>${xy(entry)}
-    <small>Allow space for arriving squads. Keep clear of player starts and objectives.</small>`
+    <small>${zone?'Assembly and regrouping point. Place opening forces and reinforcement gates independently in Friendly and Enemy.':'Allow space for arriving squads. Keep clear of player starts and objectives.'}</small>`
   if(section==='vehicles'){
     const mg=entry.kind==='mg'
     return `<h3>Support</h3>
@@ -113,6 +148,7 @@ export function battleFields(battle,section,index,map){
     ${timing()}<small>${incidents[entry.kind][1]}</small>
     <small>Delay opens the first attempt. A rule waits for its conditions. Set repeat to zero for one success. All events share a cooldown of at least 6 s.</small>
     <h3>Secondary objectives</h3>
-    <small>Adding any rule enables one assignment at a time. Within 36 s, hold a point for 5 s, defend for 12 s or send a squad member to respond or resupply for 3 s. The main mission decides victory.</small>`
+    ${zone?'<small>Incidents can change the battle. Only territorial control decides a win before timeout.</small>':`
+    <small>Adding any rule enables one assignment at a time. Within 36 s, hold a point for 5 s, defend for 12 s or send a squad member to respond or resupply for 3 s. The main mission decides victory.</small>`}`
   return ''
 }

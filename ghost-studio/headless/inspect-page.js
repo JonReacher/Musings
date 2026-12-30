@@ -28,6 +28,8 @@ globalThis.inspection=(()=>{
       if(op?.index!==selection.index||op.seed!==selection.seed||op.stage!==0||
         !op.stages[0].goals.some(g=>g.active)||op.stages.length!==mission.operations[selection.index-1].stages.length)
         throw Error('Selected operation did not initialize')
+    }else if(mission.battlefield?.territory){
+      if(!s.territory||s.prisoner||s.intel)throw Error('Territorial Supremacy did not initialize')
     }else if(s.operation||!(s.prisoner||s.intel?.length===3))throw Error('Classic objective did not initialize')
   }
 
@@ -83,7 +85,7 @@ globalThis.inspection=(()=>{
     samples.sort((a,b)=>a-b)
     const op=s.operation
     return {time:s.night?'night':'day',operation:op?{name:op.name,seed:op.seed,stages:op.stages.length}:null,
-      guards:s.guards.length,friendlies:s.friendlies.length,lights:env.night?.lights.length||0,
+      guards:s.territory?.active[1]??s.guards.length,friendlies:s.territory?.active[0]??s.friendlies.length,lights:env.night?.lights.length||0,
       renderer:renderer.simd?'SIMD':renderer.fast?'Wasm':'JS',resolution:[view.canvas.width,view.canvas.height],
       spawnTriangles:{terrain:ground/3,scenery:assets/3},deployMs,readyMs,frames,
       meanMs:round(samples.reduce((a,b)=>a+b,0)/frames),p95Ms:round(samples[Math.ceil(frames*.95)-1]),
@@ -93,7 +95,7 @@ globalThis.inspection=(()=>{
 
   function views(names){
     const {sim:s}=app,{world:w}=s
-    const targets=s.operation?s.operation.stages.flatMap(stage=>stage.goals.filter(g=>!g.optional&&g.kind!=='survive')):
+    const targets=s.territory?s.battlefield.sectors.map(i=>s.battlefield.points[i]):s.operation?s.operation.stages.flatMap(stage=>stage.goals.filter(g=>!g.optional&&g.kind!=='survive')):
       [...(s.intel??[s.prisoner]),s.extract]
     const focus=targets[0]??s.extract
     const result=[]
@@ -206,6 +208,14 @@ globalThis.inspection=(()=>{
   function interact(){
     // Isolate the trigger from navigation and combat in this disposable run.
     const s=app.sim,op=s.operation,leader=s.players[0]
+    if(s.territory){
+      const p=s.battlefield.points[s.battlefield.sectors[0]]
+      leader.x=p.x;leader.z=p.z
+      s.step(tick)
+      const {counts,leader:f}=s.territory
+      if(!leader.hp||!counts[0])throw Error('No occupation at the territorial position')
+      return {kind:'territory',positioned:true,counts,state:f===-1?'contested':f?'enemy':'friendly'}
+    }
     const goals=op?.stages[op.stage].goals.filter(g=>g.active&&!g.optional)
     const manual=g=>['search','disable'].includes(g.kind)
     const goal=goals?.find(manual)??goals?.[0]??s.intel?.[0]??s.prisoner

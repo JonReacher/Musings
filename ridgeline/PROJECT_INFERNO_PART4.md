@@ -57,3 +57,48 @@ The five Alpha and, in co-op, five Bravo soldiers come out of friendly starting 
 A zero limit means no deadline. Set `timeLimit` in whole seconds and choose `draw` or `majority`. Majority compares eligible infantry inside at expiry. Ties draw. A completed hold takes priority on the same tick. Mutual elimination with no reserves and no pending opening forces draws immediately. Elimination on one side alone does not win the mission.
 
 In Chromium the three-person South Hill reserve fell to one and then zero in two waves. A two-profile QA deployment agreed at 40 soldiers and 150 reserves per side, acknowledged Bravo input and fit 110 actor slots. A 96-second host/replica run accepted 1,440 snapshots (7,792 characters at peak). The focused tests cover full and partial waves, blocked gates, revive eligibility, vehicle budgets, timeouts, transfer and restart. Run `node --test tests/territory*.test.js tests/inferno-network.test.js` in ridgeline. Continue with the AI comparison before releasing the city configuration.
+
+## Milestone 4 · inferno/territorial-ai-balance
+
+[Finite forces PR 120](https://github.com/JonReacher/Musings/pull/120) merged at `db90228`. Territorial units choose reachable posts inside the ring around multiple tactical anchors, respecting firing lanes and leaving space for armor. Depleted sections regroup. The defending force holds useful cover while challengers redirect and make a final push. Late pressure changes orders and director pacing. Both field armies use the same rifles, roles, target selection, lane checks, burst dispersion, suppression and blast rules. The player keeps their chosen squad. Arrival rates and damage never depend on the scoreboard.
+
+### Controlled comparison
+
+Use `node tests/territory-trials.mjs --rounds 8 --jobs 2` and `node tests/territory-trials.mjs --modes ai --rounds 16 --seed 9 --jobs 2`. The test fixture pairs cover, armor, guns and batteries on a small district with 16 starting soldiers, 16 reserves each, 20 active slots and a 30-second hold. It returns player seats to the starting muster for AI-only trials. The other profiles retain the same kits and a stationary lead who does not shoot. The harness issues actual squad commands.
+
+| Profile | Friendly wins | Enemy wins | Draws | Mean seconds | Mean squad kills | Mean squad dead |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| AI only | 11 | 12 | 1 | 85.5 | — | — |
+| Hold fire at spawn | 0 | 8 | 0 | 71.9 | 0 | 1.25 |
+| Charge while holding fire | 0 | 8 | 0 | 66.0 | 0 | 4.25 |
+| Advance to the middle | 6 | 2 | 0 | 85.1 | 9 | 4.25 |
+| Assault on two flanks, crouch and send aid | 8 | 0 | 0 | 45.8 | 17 | 1 |
+
+Across 24 AI-only seeds the friendly and hostile armies averaged 24.50 / 25.79 deaths, 14.12 / 14.29 reserves used, 5.62 / 4.50 standing at finish and 17.65 / 18.48 total seconds of superiority. Both armies contested the circle for 46.3 s on average. They lost 2.04 / 1.96 vehicles and suffered 2.29 / 3.54 vehicle downs and 1.83 / 2.04 barrage downs. No rounds hit the five-minute observation cutoff. The eight paired command samples indicate that preserving an active squad can change the outcome. They cannot establish a precise win probability or the pacing of a larger map.
+
+Thirty-four focused tests passed including an unassisted firefight, symmetric combat rules, ammo and pressure transitions. Chromium completed South Hill with the new AI. Next integrate the Studio panel and profile the full city separately.
+
+## Milestone 5 · inferno/studio-territorial-supremacy
+
+[AI and balance PR 121](https://github.com/JonReacher/Musings/pull/121) merged at `1d75cbb`.
+
+### Author another Territorial Supremacy mission
+
+Open **Mission → Objective → Territorial Supremacy**. Review the route check and victory conditions, then choose **Apply & edit battlefield**. For a fresh draft or an existing battle, **Battlefield → Territorial Supremacy** reaches the same controls directly. This upgrades a classic file to version 4 on Apply. A version 5 staged operation needs a separate classic copy. Rescue, extraction, case and guard markers remain in the file for later use. Alpha and Bravo still enter from the squad markers.
+
+- **Control zone** shows the scoring circle in Map and 3D. Drag the center or resize with the square handle at the eastern edge. Enter precise coordinates and a radius in metres in the inspector. Set ratio, continuous hold, minimum occupation and a time limit in seconds. Zero disables the limit. Majority counts infantry in the circle at expiry and draws on a tie.
+- **Friendly** and **Enemy** each have a starting force, active cap, extra reserve, wave size, interval, vehicle switch and shared replacement count. Friendly includes player squads and requires at least ten starting places. Mirror copies force settings to the opposite side while keeping its own pins and routes.
+- **Place a pin → Add**, then click on the map. Deployment circles place the initial independent infantry, diamonds mark reinforcement gates, and numbered waypoints set a shared approach sequence for that side. Select coincident pins from the list. Drag, Move or type coordinates. Dashed lines show the intended sequence. The simulation computes walking paths at runtime. Gates must be outside the scoring circle. Keep a reachable **Position** inside the circle, even if the center falls on a building.
+- **Director** controls contact, lull, rally and surge pacing. Each side's wave settings and reserves stay in force through all phases. Use **Support**, **Barrages** and **Events** for vehicles, damaging strikes, smoke and scripted incidents. Use the existing **Effects Library** for visual and audio cues.
+- An invalid setup disables Apply and Save. Red crosses identify failed checks with a known location. Advisories cover high infantry caps, heavy reinforcement or vehicle demands, unused support, a minimum the side cannot field, a ratio possible only in an empty opposing zone and time limits shorter than the hold. Asymmetric missions remain valid.
+- **My battlefield presets** saves a named copy of the battle layer in this browser. Load it on another map and recheck placements. Apply commits a single history step. Playtest, export and import use the same Commander rules. Switching back to rescue or intel drops the territorial rules while retaining the battle layer. Disable warfare removes that layer.
+
+### Level CLI
+
+Use `node ghost-studio/level.mjs catalog battlefield territory` for a complete example, and `catalog schema territory` or `catalog schema sides` for field names. Set `battlefield.territory` alongside the three points, two bases, squads, waveSeconds and optional support schedules in a version 4 recipe. A minimal addition is `{"x":0,"z":0,"radius":28}`. Omitted sides inherit the bases for their initial deployment and reinforcement entrances. A supplied `sides` array contains friendly then enemy. Use `starts` and `spawns` lists of one to eight positions and a `route` of zero to twelve waypoints. Each position uses `{"x":0,"z":32}` in metres. Set `start`, `reserve`, `wave`, `interval`, `cap`, `vehicles` and `replacements` independently. The zone accepts `ratio`, `hold`, `minimum`, `timeLimit` and `resolution` (`draw` or `majority`). Use `update` on a recipe or `edit` on a placed source, e.g. `--set battlefield.territory.sides.1.reserve=125`. Validation reports force totals and caps in `metrics.territory`, samples routes to positions inside the circle and checks both solo and co-op deployment. Inspect warnings for obstructed openings or excessive load.
+
+### Checks
+
+`node --test --test-concurrency=1 ghost-studio/test-battle-*.mjs` passed all 13 tests. `python3 ghost-studio/test-territory.py` authors Battery Road and exercises cancellation, resize, move, undo, asymmetric reserves, invalid reinforcement gates, presets, 3D, export and Playtest, then imports that JSON in a fresh Commander profile. The complete integrated release requires both HTML pages rebuilt. `STUDIO_ONLY=1` restricts the script to Studio. Tests in that mode verified the authored force counts and loaded the in-game HUD.
+
+The integrated Chromium run passed. Battery Road deployed in a fresh Commander profile after the Studio round trip with the two independent reserves intact. The browser inspection tool now probes real occupancy instead of searching for a classic interaction. The next milestone configures the large city with these same fields.

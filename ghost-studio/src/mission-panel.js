@@ -3,6 +3,8 @@ import {configureMission,editableMap,environmentDefaults,gridName,mapStatus} fro
 import {actors,fieldTypes,MAX_GUARDS,singles} from '../../ridgeline/src/world.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
 import {initializePack,packPreview,packSettings,packSummary,refreshPackChart} from './pack-controls.js'
+import {startTerritory} from './territory-draft.js'
+import {battleMap} from './battle-draft.js'
 import {SEARCH_SECONDS} from '../../ridgeline/src/intel.js'
 
 const field=k=>$('#ed-mission-'+k)
@@ -16,7 +18,7 @@ export function missionButton(){
 export function missionSummary(map){
   packSummary(map)
   const summary=$('.ed-mission span')
-  if(summary)summary.textContent=(map.collectIntel?'Intel':map.teamRescue?'Team':'Solo')+' · '+(map.environment?.time==='night'?'Night':'Day')
+  if(summary)summary.textContent=(map.battlefield?.territory?'Territory':map.collectIntel?'Intel':map.teamRescue?'Team':'Solo')+' · '+(map.environment?.time==='night'?'Night':'Day')
 }
 
 export function markerList(map,bound,preview=false){
@@ -29,7 +31,7 @@ export function markerList(map,bound,preview=false){
       data-marker="${k}" title="${preview?'Frame':'Select'} ${esc(name)}">
       ${glyph}<span>${esc(name)}</span><span class="mono">${gridName(site??map.items[i],bound)}</span>${ico('target',16)}</button>`
   }
-  const rows=map.collectIntel?
+  const rows=map.battlefield?.territory?[marker('alpha'),marker('bravo')]:map.collectIntel?
     [marker('alpha'),marker('bravo'),...map.intel.map(site=>marker('desk',site)),marker('extract'),marker('prisoner')]:
     singles.map(k=>marker(k))
   return `<div class="ed-jump">
@@ -38,6 +40,10 @@ export function markerList(map,bound,preview=false){
 }
 
 export function objectiveInfo(editor,object,panel){
+  if(editor.map.battlefield?.territory&&['desk','prisoner','extract',...actors].includes(editor.kind)){
+    panel.querySelector('p').textContent='Inactive in Territorial Supremacy. Configure forces and the control zone in Battlefield.'
+    return
+  }
   if(!editor.map.collectIntel||!['desk','prisoner'].includes(editor.kind))return
   const text=panel.querySelector('p')
   text.className='ed-objective-note'
@@ -56,6 +62,7 @@ export function objectiveInfo(editor,object,panel){
 // Use item indices, not proximity. An endpoint may share a grid square
 // (or even its exact position) with another enemy.
 export function enemyList(map,bound,preview=false){
+  if(map.battlefield?.territory)return ''
   const rows=[]
   let guards=0,patrols=0
   for(const [i,o] of map.items.entries()){
@@ -81,13 +88,15 @@ export function routeWithMarker(map,status){
   return index<0?status:{...status,marker:{index,end}}
 }
 
-function settings(){
+function settings(staged){
   return `<div class="ed-mission-settings">
     <h2 class="row">${ico('flag')}Mission</h2>
     <label class="field">Objective<select id="ed-mission-release">
       <option value="solo">Rescue · Solo release</option><option value="team">Rescue · Team release</option>
       <option value="intel">Collect intel</option>
+      <option value="territory"${staged?' disabled':''}>Territorial Supremacy</option>
     </select></label>
+    ${staged?'<small>Territorial Supremacy requires a copy without staged operations.</small>':''}
     <label class="field">Initial fire orders<select id="ed-mission-roe">
       <option value="free">Weapons free</option><option value="return">Return fire</option>
     </select></label>
@@ -115,6 +124,17 @@ function settings(){
 }
 
 function briefing(map,bound,status){
+  const zone=map.battlefield?.territory
+  if(zone)return `<h3 class="row ${status.ok?'sea':'red'}">${ico('flag',19)} Territorial Supremacy</h3>
+    <p>${esc(status.message)}</p>
+    <div class="ed-orders"><div class="cap">Victory conditions</div>
+      <p>Maintain ${zone.ratio} to 1 inside the ${zone.radius} m circle for ${zone.hold} s. At least ${zone.minimum} infantry must occupy it.</p>
+      <p>${zone.timeLimit?'Limit of '+zone.timeLimit+' s · '+(zone.resolution==='draw'?'draw':'majority in the zone'):'No round time limit'}</p>
+      <p>Opening forces · ${zone.sides.map(s=>s.start).join(' / ')}<br>Extra reserves · ${zone.sides.map(s=>s.reserve).join(' / ')}</p>
+    </div>
+    ${markerList(map,bound,true)}
+    <p>Classic guards, cases, rescue and extraction stay in the file and are inactive. Use Battlefield for the zone, forces, support routes and pacing.</p>
+    ${btn('Apply & edit battlefield','ed-mission-battle','pin','slim wide')}`
   const intel=map.collectIntel
   const task=intel?'The first three Intel cases become A, B and C. Leave 1.5 m clear in front. Press E with an ally to search each for '+SEARCH_SECONDS+' s.':
     map.teamRescue?'Press E with an ally. Both must keep the prisoner in sight and within 3.35 m for 2 s.':
@@ -146,7 +166,7 @@ export class MissionPanel{
     editor.cursor=null
     this.locked=$$('#screen .bar button:enabled,[data-do=ed-undo]:enabled,[data-do=ed-redo]:enabled')
     for(const b of this.locked)b.disabled=true
-    $('.ed-palette').insertAdjacentHTML('beforeend',pack?packSettings():settings())
+    $('.ed-palette').insertAdjacentHTML('beforeend',pack?packSettings():settings(map.version===5))
     $('.ed-inspector').insertAdjacentHTML('beforeend',`
       <div class="ed-mission-review">
         <div class="ed-mission-summary"></div>
@@ -160,7 +180,7 @@ export class MissionPanel{
     panel.parentNode.scrollTop=$('.ed-inspector').scrollTop=0
     if(pack)initializePack(this)
     else{
-      field('release').value=map.collectIntel?'intel':map.teamRescue?'team':'solo'
+      field('release').value=map.battlefield?.territory?'territory':map.collectIntel?'intel':map.teamRescue?'team':'solo'
       field('roe').value=map.initialRoe??'free'
       this.setEnvironment(map.environment??environmentDefaults)
     }
@@ -172,7 +192,7 @@ export class MissionPanel{
     editor.hadPad=null
     // Lighting and fire orders never change reachability. Compute at most
     // one additional route check for the alternate objective on this map.
-    this.routes=new Map([[!!map.collectIntel,editor.status]])
+    this.routes=new Map([[map.battlefield?.territory?'territory':!!map.collectIntel,editor.status]])
     this.read()
     editor.inspect()
     editor.canvas.focus({preventScroll:true})
@@ -213,11 +233,18 @@ export class MissionPanel{
       const custom=Object.keys(environmentDefaults).some(k=>environment[k]!==environmentDefaults[k])
       const key=[mode,initialRoe,custom].join('/')
       let next=key===this.key?this.preview:editableMap(this.original)
-      configureMission(next,{teamRescue:collectIntel?undefined:mode==='team',initialRoe,collectIntel,environment})
-      if(key!==this.key&&collectIntel!==!!this.original.collectIntel)next=editableMap(next)
+      if(mode==='territory'){
+        if(!next.battlefield?.territory)next=battleMap(next,startTerritory(next,next.battlefield))
+        configureMission(next,{initialRoe,environment})
+      }else{
+        if(next.battlefield?.territory)delete next.battlefield.territory
+        configureMission(next,{teamRescue:collectIntel?undefined:mode==='team',initialRoe,collectIntel,environment})
+        if(key!==this.key&&collectIntel!==!!this.original.collectIntel)next=editableMap(next)
+      }
       if(mode!==this.mode){
-        if(!this.routes.has(collectIntel))this.routes.set(collectIntel,routeWithMarker(next,mapStatus(next)))
-        this.route=this.routes.get(collectIntel)
+        const objective=mode==='territory'?mode:collectIntel
+        if(!this.routes.has(objective))this.routes.set(objective,routeWithMarker(next,mapStatus(next)))
+        this.route=this.routes.get(objective)
         $('.ed-mission-summary').innerHTML=briefing(next,ed.chart.bound,this.route)
         ed.breakpoint=this.route.point
         ed.chart.map=next
@@ -230,7 +257,7 @@ export class MissionPanel{
       apply.disabled=false
       const upgrade=next.version!==this.original.version
       status.className=upgrade?'orange':'muted'
-      status.textContent=upgrade?'Apply upgrades to version 3. Use the matching Commander. Undo restores the draft.':
+      status.textContent=upgrade?'Apply upgrades to version '+next.version+'. Use the matching Commander. Undo restores the draft.':
         next.version>=3?'Version '+next.version+' · Use the matching Commander.':'Version '+next.version+' · Apply in one undo step.'
       ed.view?.update()
     }catch(e){
@@ -260,10 +287,11 @@ export class MissionPanel{
       case 'ed-mission-locate':this.frame(this.route.marker);break
       case 'ed-mission-frame':this.frame({index:Number(b.dataset.index),end:b.dataset.end==='true'});break
       case 'ed-mission-cancel':this.close();break
-      case 'ed-mission-apply':
+      case 'ed-mission-battle':case 'ed-mission-apply':
         if(control('apply').disabled||!this.preview||ed.map!==this.original||ed.drag)return
         this.close()
         if(ed.change(()=>this.preview,true)){if(this.pack)ed.lastPopulation=null;toast((this.pack?'Pack':'Mission')+' settings applied. Undo restores the previous settings.')}
+        if(id==='ed-mission-battle')ed.action('ed-battlefield')
         break
     }
   }
