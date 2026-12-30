@@ -33,6 +33,15 @@ export function territoryBrief({ratio,hold,minimum,timeLimit,resolution}){
   const clock=timeLimit?' After '+timeLimit+' s, '+(resolution==='majority'?'the larger force inside wins. A tie is a draw.':'the battle ends in a draw.'):''
   return 'Keep a '+ratio+':1 infantry advantage inside the ring for '+hold+' s. Either side can win.'+floor+clock
 }
+export function territoryForces({sides}){
+  if(!sides)return ''
+  return sides.map(({start,reserve,cap,wave,interval},i)=>{
+    const title=i?'Enemy':'Friendly'
+    const arrival=reserve?'Up to '+Math.min(reserve,wave)+' every '+interval+' s':'No reinforcement waves'
+    return '<div class="row"><div><strong class="'+(i?'red':'sea')+'">'+title+' · '+start+' starting + '+reserve+
+      ' reserves</strong><p>'+arrival+' · '+cap+' active at most</p></div></div>'
+  }).join('')
+}
 export function territoryStatus(sim){
   const {leader,held,counts}=sim.territory
   if(leader===-1)return !counts[0]&&!counts[1]?'Zone empty':counts[0]&&counts[1]?'City contested':'Below minimum'
