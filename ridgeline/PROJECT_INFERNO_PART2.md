@@ -1,8 +1,21 @@
 # Project Inferno
 
-## Part 2 — independent warfare
+## Part 2 — combined arms and the battlefield director
 
 The playable reference is [Ash Crossing](https://jonragland.com/ridgeline/?mission=inferno). Use **Solo mission** or **Online co-op**. The ordinary three-case intel mission controls completion. Losing the independent Rangers does not fail the mission. The host alone runs AI, movement, damage and territory changes. Each restart draws a fresh battle seed. A test can pass `battleSeed` to `new Mission(map, options)`.
+
+### Release history
+
+The first five milestones are merged and verified on the public game. Follow the integration pull request for the final merge status. All six branches include rebuilt game and Studio pages.
+
+| Milestone | Pull request | Base or integration result |
+| --- | --- | --- |
+| Independent infantry | [103](https://github.com/JonReacher/Musings/pull/103) | Merged at `9c81a24` |
+| Combined arms | [106](https://github.com/JonReacher/Musings/pull/106) | Merged at `5123ad6` |
+| Artillery and mortars | [107](https://github.com/JonReacher/Musings/pull/107) | Merged at `e23ab3c` |
+| Battlefield director | [108](https://github.com/JonReacher/Musings/pull/108) | Merged at `4cc44b2` |
+| Dynamic battlefield | [109](https://github.com/JonReacher/Musings/pull/109) | Merged at `b8dec7e` |
+| Combat effects integration | [110](https://github.com/JonReacher/Musings/pull/110) | Based on `b8dec7e`, 813 tests passed with zero skips |
 
 ### Studio and engine contract
 
