@@ -648,3 +648,37 @@
 @container(max-width:360px){
   #ed-op-guide{font-size:.9rem}
 }
+
+/* Effects shelf and isolated Commander preview */
+.fx-tools{display:flex;margin:0 var(--ed-pad);gap:6px}
+.fx-tools .ed-terrain{flex:1;justify-content:center;margin:0;padding:4px;min-height:32px}
+.ed-dialog:has(.fx-library){width:min(1070px,100vw - 2rem);height:min(760px,94dvh);max-height:calc(100dvh - 2rem);gap:14px;padding:clamp(12px,2vw,24px)}
+.fx-library{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);min-height:0;gap:clamp(12px,2vw,28px);flex:1}
+.fx-shelf,.fx-detail{display:flex;flex-direction:column;gap:12px;min-height:0}
+.fx-detail{overflow:auto;border-left:1px solid var(--line2);padding:0 5px 0 clamp(12px,2vw,24px)}
+.fx-detail>*{flex:none}
+.fx-detail h3{font:600 1.8rem/1.2 var(--cond)}
+.fx-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.fx-tabs button{flex:auto;padding:7px 5px;font:600 1.04rem var(--cond);background:#1f302c;border:1px solid var(--line)}
+.fx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));align-content:start;gap:10px;overflow:auto;padding:3px 7px 8px 3px}
+.fx-grid p{grid-column:1/-1}
+.fx-grid button{background:#1c2b28;display:grid;align-content:start;border:1px solid var(--line2);text-align:left}
+.fx-grid button span{padding:7px 9px;font:600 1.1rem/1.12 var(--cond)}
+.fx-library button:hover{border-color:var(--sea)}
+.fx-library button[aria-pressed=true]{color:var(--warm);border-color:var(--warm);background:#392e24}
+.fx-library canvas{display:block;width:100%;aspect-ratio:16/9;height:auto}
+.fx-stage{background:#07120f;border:1px solid var(--line2)}
+#fx-status{font:400 .75rem var(--mono);color:#aad0c3}
+.fx-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fx-fields label{display:grid;gap:4px;color:#b5c9c4;font-size:.94rem;min-width:0}
+.fx-fields input,.fx-fields select{min-width:0;width:100%;font-size:1rem;padding:6px}
+@media(max-height:690px){
+ .ed-palette{overflow:auto}
+ .ed-library{min-height:116px}
+}
+@media(max-width:740px){
+ .fx-library{display:flex;flex-direction:column;flex:none}
+ .fx-shelf{height:39dvh;min-height:210px}
+ .fx-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+ .fx-detail{overflow:visible;border:0;padding:0}
+}
