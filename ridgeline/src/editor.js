@@ -84,6 +84,7 @@ Object.assign(tips,{
   blaze:'Charred wood by day. Choose Packs to set when fires burn. Scale changes flame height. Fires do not hurt units.',
   lampPost:'A warm pool of light at night. Switch night fixtures in Mission.',
   crater:'Lower a shell hole in the ground. Moving or deleting the crater restores the surface.',
+  casemate:'Walk up the concrete glacis to the roof of a sealed bunker. Leave ten metres clear on all sides.',
   redoubt:'Raise a walkable firing step. Leave the slopes free for access.',
   reeds:'Pass through the reed bed. Crouch for concealment.',
   banana:'Broad leaves conceal crouching units. Walk through the grove.',

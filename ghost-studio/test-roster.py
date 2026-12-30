@@ -17,7 +17,7 @@ def build(root):
     studio = root / 'ghost-studio'
     for folder in ('ghost-studio/src', 'ghost-studio/headless', 'ridgeline/src'):
         shutil.copytree(ROOT / folder, root / folder)
-    for file in ('ghost-studio/level.mjs', 'ridgeline/build.mjs', 'ridgeline/bake-uniform.mjs',
+    for file in ('ghost-studio/examples/cinder-lane.json', 'ghost-studio/level.mjs', 'ridgeline/build.mjs', 'ridgeline/bake-uniform.mjs',
                  'ridgeline/pack-uniform.mjs', 'ridgeline/package.json', 'ridgeline/tools/equipment.mjs'):
         (root / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / file, root / file)

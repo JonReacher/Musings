@@ -24,10 +24,10 @@ const documents=[
     ['Landmarks & transport','Vehicles, installations and street furniture',['truck','armor','barrier','mast','kiln','sign','kiosk','fountain','desk']],
     ['Cover & vegetation','Walls, supplies, rocks and plants',['wall','adobe','fence','crate','rock','bush','fir','cactus','palm']]
   ]],
-  ['Town','European town','24 models  /  15 furnished interiors',[
+  ['Town','European town','25 models  /  15 furnished interiors',[
     ['Street fronts','Intact, damaged and ruined',['terrace','terraceHit','terraceRuin','shop','shopHit','shopRuin','church','churchHit','churchRuin']],
     ['Industrial buildings','Brickworks and loading bays',['factory','factoryHit','factoryRuin','warehouse','warehouseHit','warehouseRuin']],
-    ['Street furniture & cover','Earthworks, fire sites and obstructions',['sandbags','wreck','rubble','hedgehog','wire','lampPost','crater','redoubt','blaze']]
+    ['Street furniture & cover','Earthworks, fire sites and obstructions',['sandbags','wreck','rubble','hedgehog','wire','lampPost','crater','redoubt','casemate','blaze']]
   ]],
   ['Regions','Regional scenery','13 models  /  Woodland to harbor',[
     ['Woodland','Trees, stone and farm supplies',['oak','poplar','scree','hay','hedge','logPile']],

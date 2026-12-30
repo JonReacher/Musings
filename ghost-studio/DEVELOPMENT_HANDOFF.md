@@ -104,7 +104,7 @@ If a case tilts into its own approach on a hill, try rotating it. If that fails,
 
 Choose **Asset quality** below **Operations**. **High** is the default and includes detailed buildings, interiors, vehicles, plants, props and surface finishes. **Basic** keeps the original assets and uses less memory on dense maps.
 
-Each player can choose their own quality level for the same pack. Switch levels with **3D** open to compare the same view. All 64 library thumbnails update, and the next playtest uses that level. Camera position, selection, undo history and mission data stay intact. The 2D plan uses the same symbols and footprints for both levels.
+Each player can choose their own quality level for the same pack. Switch levels with **3D** open to compare the same view. All 65 library thumbnails update, and the next playtest uses that level. Camera position, selection, undo history and mission data stay intact. The 2D plan uses the same symbols and footprints for both levels.
 
 For a close comparison, open **Cinder Lane → 3D → Find fire**. Pause the fire and switch **Asset quality**. Look at the brick edges, shutters, street surface and smoke around the upper windows. The flames stay at the same moment, and the numbered button advances to the next fire in either setting.
 
@@ -129,7 +129,7 @@ Choose **Open → Pine Hollow** for an editable rescue on a 192 m hillside. Pres
 
 ## Paint or erase one asset type
 
-1. Choose **Assets**, then a thumbnail such as **Pine**. The right panel offers **Place**, **Paint** and **Erase** for each of the 64 environmental assets. This works on the map and in 3D.
+1. Choose **Assets**, then a thumbnail such as **Pine**. The right panel offers **Place**, **Paint** and **Erase** for each of the 65 environmental assets. This works on the map and in 3D.
 2. Choose **Paint**. Set **Radius** and minimum centre **Spacing** in metres. The size buttons change the asset itself. For low ground cover choose **Thicket → Low ground cover · 55%**. Green dots preview placements. The brush leaves space for other objects, trails, patrols, doors and mission markers. Use **Place** for precise manual placement.
 3. Choose **Erase** on the right to remove only the chosen type. Red crosses mark centres inside the brush. All sizes and rotations of that type match, including hand-placed and scattered objects. Other kinds, trails and markers stay. **Erase one** on the left is the general single-object tool.
 4. Click or drag. Release to commit the entire stroke, or press **Esc** during the drag to cancel it. In brush mode, **X** switches Paint and Erase and **[ ]** adjust the radius. **Ctrl+Z** undoes one stroke. **Ctrl+Shift+Z** redoes it. Choosing another asset returns to Place.
@@ -157,7 +157,7 @@ To see how much the site work changed the land, open **Terrain**, leave the sett
 
 ## Make a map
 
-**New** starts a 160 × 160 m rescue. Choose **Terrain** to set a square side of **128, 160, 192, 224, 512, 1,000, 1,500 or 2,000 metres**. The largest playable area is 4 km². Objects, trails and edits keep their world positions. If anything would be cut off, Studio explains what to move or clear. Resizing adds or removes ground around the centre.
+**New** starts a 160 × 160 m rescue. Choose **Terrain** to set a square side of **128, 160, 192, 224, 320, 512, 1,000, 1,500 or 2,000 metres**. The largest playable area is 4 km². Objects, trails and edits keep their world positions. If anything would be cut off, Studio explains what to move or clear. Resizing adds or removes ground around the centre.
 
 Choose **Flat**, **Alpine**, **Rolling hills**, **Highlands** or **Canyon**. The last three vary with the terrain seed. On Flat and Alpine the seed varies painted rock faces. Relief scales the base and feature heights from 50% to 150%. The preview shows up to 160 m at the centre, before paint and buildings. **Generate** keeps existing marks and fixed manual heights unless you check **Clear paint and manual heights**. The separate scenery seed affects prop variations.
 
@@ -194,7 +194,7 @@ Start with **Highlands** or an existing rough hillside. Make a few passes with *
 - Use **Markers** to position both starts, the prisoner, extraction, guards and patrols. Finish open trails and patrols and resolve route warnings. A rescue supports 20 enemies and 46 trails with 240 points in total.
 - Use **Stamp** for more copies with the same scale and rotation. Select a wall, fence or roadblock and use **Extend** to add an aligned span. Check red overlaps and blocked doors, amber slopes over 25° and the five-metre approach arrows in either view.
 - **Save** stores the named mission in this browser. Reload Commander on the same site and use **Solo mission → Mission → Deploy squad**. The shared draft can change in another tab. Keep an exported backup.
-- For separate files, devices or sites, **Export** in Studio and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Studio reads versions 1–5. Editing existing props retains the version. Generating terrain on a version 1 map upgrades it to version 2. A custom environment or intel objective upgrades the working copy to version 3. Applying a pack or placing any of the 37 new assets upgrades older maps to version 4. Adding the first operation upgrades to version 5. Removing the last leaves version 4. Undo restores the original. Rename conflicting custom fields in a separate copy before upgrading.
+- For separate files, devices or sites, **Export** in Studio and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Studio reads versions 1–5. Editing existing props retains the version. Generating terrain on a version 1 map upgrades it to version 2. A custom environment or intel objective upgrades the working copy to version 3. Applying a pack or placing any of the 38 new assets upgrades older maps to version 4. Adding the first operation upgrades to version 5. Removing the last leaves version 4. Undo restores the original. Rename conflicting custom fields in a separate copy before upgrading.
 - Both editors export complete JSON. For files over **512 KiB**, confirm **Open file** before import. If browser storage fills, keep the exported file. In either editor, **Playtest → Deploy squad** plays a valid draft directly, even when it is too large to save in the browser.
 - Co-op has a separate transfer allowance of 66,000 UTF-16 code units for version 1 and 165,000 for versions 2–5, counting compact gameplay data. Studio warns if a mission exceeds it. Use fewer objects or manual terrain edits to share online. Keep both players on matching builds.
 
