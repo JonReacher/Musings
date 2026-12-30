@@ -6,6 +6,14 @@
 
 [Armory and weapon roster](ARMORY.md) · [Gunplay and suppression](GUNPLAY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
+## Story prototype · Night Register
+
+[Play Cinder Lane · Night Register](https://jonragland.com/ridgeline/?mission=cinder-story) or select it under **Solo mission** or **Online co-op**. Keep scenario **1 · Night Register**. **Roll** changes the deployment. The host chooses the seed for both commanders.
+
+Captain, your intelligence team needs a missing dispatch register. The jeep is behind you. Follow the roads north and listen for Control’s description of the switch stations. You can help the units fighting for the town or slip past. Search on foot with **E** or **Xbox A** and stay close for two seconds. Either leader can recover the register. Continue north and gather the standing leaders beside the pickup truck for two seconds.
+
+Press **P** or **Xbox Menu** and select **Captain’s notebook** to review orders, reports and recovered material. Turn on **Radio captions** in Settings for live transcripts. Solo pauses while reading. Co-op stays live.
+
 ## Drive a jeep
 
 Look for **JEEP** on the map near your starting position. In First Light, walk a few steps backward and press **E** or **Xbox A** to get in. Use **W/S** for forward and reverse and **A/D** to steer, or use the left stick. Release to brake. Look around with the mouse or right stick.
