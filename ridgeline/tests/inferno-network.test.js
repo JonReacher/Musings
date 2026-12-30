@@ -47,10 +47,10 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
   const h=client(t),g=join(t,h)
   assert.match(h.lobbyView(),/value="inferno" selected>Ash Crossing/)
   const manifest=h.partner.packets.find(p=>p.t==='manifest')
-  assert.equal(manifest.inferno,2)
+  assert.equal(manifest.inferno,3)
   const chunks=h.partner.packets.filter(p=>p.t==='chunk')
   assert.equal(chunks.length,1)
-  assert.equal(JSON.parse(chunks[0].data),'ash-crossing-v2')
+  assert.equal(JSON.parse(chunks[0].data),'ash-crossing-v3')
   assert.notEqual(h.map,g.map)
   assert.deepEqual(g.map.battlefield,h.map.battlefield)
   h.map=structuredClone(h.map)
@@ -69,7 +69,7 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
 })
 
 test('older guests can play classic maps but cannot start an incompatible battlefield',t=>{
-  for(const active of [false,true])for(const inferno of [undefined,1]){
+  for(const active of [false,true])for(const inferno of [undefined,1,2]){
     const net=client(t),channel=new EventEmitter(),packets=[]
     if(!active)net.map=emptyMap()
     Object.assign(channel,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
@@ -81,7 +81,7 @@ test('older guests can play classic maps but cannot start an incompatible battle
   }
   const h=client(t),g=join(t,h)
   const first=h.partner.packets.find(p=>p.t==='manifest')
-  g.manifest({...first,id:first.id+1,inferno:1})
+  g.manifest({...first,id:first.id+1,inferno:2})
   assert.match(g.lastError,/incompatible battlefield/i)
 })
 
@@ -96,6 +96,7 @@ test('Bravo observes a live battle, recycled slots and all three points across r
   }
   assert(h.partner.packets.some(p=>p.event?.type==='shot'&&s.units[p.event.id]?.battle))
   assert(h.partner.packets.some(p=>p.event?.type==='battle'&&p.event.event==='vehicle.fire'))
+  assert(h.partner.packets.some(p=>p.event?.event==='barrage.impact'&&p.event.kind==='flare'))
   assert.deepEqual(snapshot(copy,0).motor,snapshot(s,0).motor)
   assert.equal(copy.stats.shots,0)
   assert.equal(copy.time,10)
@@ -139,6 +140,7 @@ test('reject malformed front, reserve and rifle records before applying either r
   const classic=new Mission(emptyMap(),{coop:true})
   assert(!new Replica(classic).accept({...snapshot(classic,0),front:[]}))
   assert(!new Replica(classic).accept({...snapshot(classic,0),motor:[]}))
+  assert(!new Replica(classic).accept({...snapshot(classic,0),craters:[]}))
 })
 
 test('host vehicle positions, aim, wrecks and replacements survive a Bravo reconnect',t=>{
@@ -252,6 +254,7 @@ test('full battlefield, 30 mines, guard reports and 72 route pins still fit the 
   }
   for(const u of s.units)Object.assign(u,{yaw:-2.71,moving:2.9,alert:1,hit:.3,known:19,target:28})
   s.time=13456.652323232384
+  for(let i=0;i<12;i++)s.battlefield.craters.push({x:-400+i,z:-405+i,radius:12,until:s.time+20})
   for(const o of s.teams.flat())Object.assign(o,{
     mode:'recon',roe:'sync',preSync:'return',paused:true,reconRule:'return',reconUntil:s.time+6,
     points:route(),draft:route(),draftRoe:'return',staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
@@ -271,5 +274,76 @@ test('full battlefield, 30 mines, guard reports and 72 route pins still fit the 
   assert(!g.replica.accept({...packet,session:0}))
   assert(!new Replica(new Mission(emptyMap(),{coop:true})).accept(packet))
   assert.deepEqual(copy.mines,s.mines)
+  assert.deepEqual(snapshot(copy,0).craters,snapshot(s,0).craters)
   for(const o of copy.teams.flat())for(const stops of [o.points,o.draft,o.staged.points])assert.deepEqual(stops,route())
+})
+
+test('Bravo restores active craters before movement prediction and clears expired zones on restart',t=>{
+  const h=client(t),g=join(t,h,true),s=h.app.sim,copy=g.app.sim
+  const zones=copy.world.craters
+  assert.equal(copy.battlefield.craters,zones)
+  s.time=8
+  s.battlefield.craters.push({x:4.212,z:-9.141,radius:2.257,until:11.867},{x:0,z:8,radius:1,until:8})
+  h.sendState()
+  const active=[{x:4.21,z:-9.14,radius:2.26,until:11.87}]
+  assert.equal(copy.world.craters,zones)
+  assert.deepEqual(zones,active)
+  g.destroy()
+  const fresh=join(t,h,true),late=fresh.app.sim.world.craters
+  assert.deepEqual(late,active)
+  s.time=12
+  h.sendState()
+  assert.deepEqual(late,[])
+  s.battlefield.craters.push({x:1,z:0,radius:1,until:15})
+  h.sendState()
+  assert.equal(late.length,1)
+  h.restart()
+  assert.deepEqual(fresh.app.sim.world.craters,[])
+})
+
+test('newly received crater slows replay of pending Bravo movement',()=>{
+  const h=new Mission(infernoMap(),{coop:true}),s=new Mission(infernoMap(),{coop:true})
+  const replica=new Replica(s),p=s.players[1],{x,z}=p
+  h.battlefield.craters.push({x,z,radius:3,until:5})
+  replica.predict({...neutral(),z:1,yaw:0},1/30)
+  const predicted=z-p.z
+  assert(predicted>0)
+  assert(replica.accept(snapshot(h,0)))
+  assert(z-p.z>0&&z-p.z<predicted)
+})
+
+test('invalid crater positions, sizes or clocks reject the entire snapshot',()=>{
+  const s=new Mission(infernoMap(),{coop:true}),replica=new Replica(s)
+  const before=snapshot(s,0)
+  const row=[11,21,100,300]
+  for(const craters of [
+    undefined,null,{},Array(13).fill(row),[null],[[...row,0]],[[NaN,0,100,300]],
+    [[8001,0,100,300]],[[0,-8001,100,300]],[[0,0,99,300]],[[0,0,1201,300]],
+    [[0,0,100,100]],[[0,0,100,2101]],[[0,0,100,201.5]]
+  ]){
+    const p=snapshot(s,1)
+    p.craters=craters;p.time=100;p.units[0][3]=1
+    assert(!replica.accept(p))
+  }
+  assert.deepEqual(snapshot(s,0),before)
+})
+
+test('barrage cues copy only typed presentation fields and cannot create a gameplay crater',t=>{
+  const h=client(t),g=join(t,h,true),s=h.app.sim,copy=g.app.sim
+  s.events.length=copy.events.length=0
+  const cues=[]
+  for(const kind of ['mortar','artillery','flare','smoke','distant'])for(const phase of ['incoming','impact']){
+    const cue={type:'battle',time:3,x:1,y:.2,z:5,kind,event:'barrage.'+phase,region:7,
+      cosmetic:kind==='distant',remaining:phase==='incoming'?.7:0,radius:kind==='flare'?40:3}
+    cues.push(cue)
+    s.events.push({...cue,damage:60,privateData:1})
+  }
+  h.flushEvents()
+  assert.deepEqual(copy.events,cues)
+  for(const bad of [
+    {region:-1},{region:8},{region:.5},{kind:'shell'},{cosmetic:1},{radius:0},{radius:41},{radius:null},
+    {remaining:Infinity},{remaining:-.1},{remaining:4.1},{event:'barrage.launch'},{x:9999},{time:-1}
+  ])g.receiveEvent({...cues[0],...bad})
+  assert.deepEqual(copy.events,cues)
+  assert.deepEqual(copy.world.craters,[])
 })

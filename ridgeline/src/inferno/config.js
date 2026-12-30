@@ -11,7 +11,8 @@ export function cleanBattlefield(raw,xy){
     if(typeof p?.name!=='string'||!p.name.trim()||p.name.length>18)throw Error('Name each battlefield position.')
     return {...xy(p),name:p.name.trim(),radius:limit(p.radius,4,30,'radius')}
   })
-  return {...(raw.vehicles?{vehicles:cleanVehicles(raw.vehicles,xy)}:{}),points,bases:raw.bases.map(p=>xy(p)),squads:limit(raw.squads,1,8,'squads'),
+  return {...(raw.barrages!==undefined?{barrages:cleanBarrages(raw.barrages,xy)}:{}),
+    ...(raw.vehicles?{vehicles:cleanVehicles(raw.vehicles,xy)}:{}),points,bases:raw.bases.map(p=>xy(p)),squads:limit(raw.squads,1,8,'squads'),
     waveSeconds:limit(raw.waveSeconds,6,180,'wave interval')}
 }
 
@@ -23,5 +24,19 @@ function cleanVehicles(raw,xy){
     if(Math.hypot(from.x-to.x,from.z-to.z)<4)throw Error('Extend the support route to four metres.')
     return {kind:v.kind,f:limit(v.f,0,1,'side'),from,to,delay:limit(v.delay,0,600,'delay'),
       respawn:limit(v.respawn,12,600,'replacement time')}
+  })
+}
+
+export const barrageKinds=['mortar','artillery','smoke','flare','distant']
+function cleanBarrages(raw,xy){
+  if(!Array.isArray(raw)||raw.length>8)throw Error('Use up to eight bombardment regions.')
+  return raw.map(r=>{
+    if(!barrageKinds.includes(r?.kind)||typeof r.cosmetic!=='boolean')throw Error('Invalid barrage settings.')
+    const kind=r.kind
+    return {...xy(r),kind,cosmetic:kind==='distant'||r.cosmetic,
+      spread:limit(r.spread,0,100,'dispersion'),radius:limit(r.radius,1,kind==='flare'?40:12,'payload radius'),
+      delay:limit(r.delay,0,3600,'first strike'),interval:limit(r.interval,0,3600,'repeat interval'),
+      rounds:limit(r.rounds,1,12,'salvo size'),spacingMs:limit(r.spacingMs,300,6000,'shot spacing'),
+      duration:limit(r.duration,1,20,'duration')}
   })
 }

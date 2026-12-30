@@ -59,3 +59,30 @@ Use `tank`, `apc`, `heli` or `mg`. Both points are required, at least four metre
 At 24 infantry across the same 120-second seeds, host steps averaged 0.29–0.46 ms with p95 0.86–0.97 ms in the initial motor profile. APCs delivered 4–6 replacements and 10–11 vehicles or mounts were disabled per run. Tests include overhead flight, moving targets, launcher preview and impact, blocked paths, reconnect, packet validation and replicated effects. Browser co-op runs the relay client against two isolated local mailboxes. Direct WebRTC requires UDP unavailable in this managed Chromium profile.
 
 The integration build includes Part 1 PRs 104 and 105 (`7e318b0`). Existing cannon audio consumes fire directly. Both tank targeting and infantry check the shared smoke field, while rounds still use physical traces. The Part 1 host records, limits and replicates persistent smoke, fire and crash plumes. Do not replay the launcher explosion a second time.
+
+### Milestone 3 — mortars, artillery and screening fire
+
+[Combined-arms PR 106](https://github.com/JonReacher/Musings/pull/106) merged as `5123ad6`. The deployed game matched the release and both Chromium peers observed the same opening losses. The test now leaves a preselected lobby mission alone to avoid cancelling Ready. The artillery branch `inferno/artillery-mortars` starts from this merge.
+
+An optional `battlefield.barrages` array holds up to eight circular regions. For example, add the following record to fire four mortars after ten seconds and repeat about 43 seconds after the last shot.
+
+```json
+{"kind":"mortar","x":-19,"z":1,"spread":10,"radius":5,"delay":10,"interval":43,
+ "rounds":4,"spacingMs":1100,"duration":9,"cosmetic":false}
+```
+
+| Field | Meaning |
+| --- | --- |
+| kind | mortar, artillery, smoke, flare or distant |
+| x, z, spread | Centre in world metres, dispersion radius 0–100 m |
+| radius | Payload radius 1–12 m or 1–40 m for illumination |
+| delay, interval | 0–3600 s each. Interval zero plays once. Repeats vary by ±15%. |
+| rounds, spacingMs | 1–12 shots, 300–6000 ms between launches |
+| duration | 1–20 s for craters, smoke or illumination |
+| cosmetic | Boolean. Distant always runs as background activity. |
+
+The host may call `callBarrage(sim, region)` from `src/inferno/barrage.js` to start an idle battery early. It returns false on a missing region, active salvo or finished mission. Each region has its own seeded stream. Up to two launches per tick and sixteen shells in flight share a pool. The `barrage.incoming` and `barrage.impact` cues include region index, kind, x/y/z at impact, radius, cosmetic and remaining seconds (0.7 or 0). The existing ordnance mixer and environmental sites supply incoming warnings, echoes, pressure, smoke and illumination. Decorative smoke and flares use local previews. They never enter authoritative sight tests.
+
+Ground bursts sample open locations away from starts, extraction and the prisoner. Invalid strikes are skipped. Walls protect units and player squads receive reduced damage. A crater reduces walking speed by 32% without stacking or changing the ground mesh. The last twelve live craters replicate with expiry times in the revision 3 snapshot. No permanent terrain edits are saved. Run the longer browser observation with `LONG_BATTLE=1 node tests/inferno-front-browser.mjs`, or add `--coop` for the two-profile relay test.
+
+All 291 focused tests passed. Six 120-second no-input runs produced 12 mortar impacts, six artillery strikes, four smoke deployments, two or three flares and ten distant reports each. At 24/64 fighters the host step p95 ranges were 0.40–0.83/0.83–1.09 ms. The enemy held a majority at the end of these six samples. The next director pass should evaluate recovery windows. In Chromium the leader had fired zero shots after the first smoke impact, with both armies, all four support types and four mortar impacts observed.

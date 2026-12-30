@@ -512,6 +512,8 @@ export class World {
       (!this.smoke?.length||!smokeBlocks(this.smoke,this.smokeWind,a,b,ya,yb))
   }
   move(a,dx,dz,r=.35){
+    // The same non-stacking penalty is used for AI and guest prediction.
+    if(this.craters?.some(c=>dist2(c,a)<c.radius**2)){dx*=.68;dz*=.68}
     const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.25)||1
     for(let j=0;j<n;j++){
       if(!this.blocked(a.x+dx/n,a.z,r))a.x+=dx/n

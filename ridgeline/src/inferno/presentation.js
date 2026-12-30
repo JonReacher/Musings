@@ -1,4 +1,4 @@
-import {bearing} from '../world.js'
+import {bearing,dist2} from '../world.js'
 import {blastScale} from '../effect-catalog.js'
 
 // The host resolves damage once. Both views consume the same ephemeral
@@ -8,10 +8,40 @@ export function detonation(view,weapons,p,kind,scale=blastScale(kind)){
   view.inferno.trigger('combat.blast',e,scale)
   view.event(e)
   weapons?.event(e)
+  return e
 }
+
+function presentBarrage(view,weapons,e){
+  const {sim,side}=view,p=sim.players[side],audio=weapons?.sound?.battle
+  const {x,y,z,kind,radius}=e
+  if(e.event==='barrage.incoming'){
+    if(!e.cosmetic&&kind!=='distant'&&kind!=='flare'&&dist2(p,e)<84**2)
+      audio?.trigger('audio.mortar',e,sim,p)
+    return
+  }
+  if(kind==='smoke'||kind==='flare'){
+    // Both clients render real sites from the host snapshot. A decorative
+    // shell belongs only in the view's preview pool, outside AI visibility.
+    if(e.cosmetic)view.inferno.trigger('environment.'+kind,{x,y,z,radius})
+    return
+  }
+  if(kind==='distant'||e.cosmetic){
+    // A background flash may be visible through a gap in the skyline.
+    // Bypass listener shock, breakable windows and the gameplay smoke list.
+    view.inferno.trigger('environment.secondary',{x,y,z,scale:kind==='mortar'?.65:1})
+    audio?.trigger('audio.artillery',{x,y,z,horizon:true},sim,p)
+    return
+  }
+  const blast=detonation(view,weapons,e,kind==='mortar'?'grenade':'heavyrocket')
+  // The main mixer sees only the original battle event, not this local
+  // translation. Reuse its distance, wall filtering and concussion rules.
+  audio?.events([blast],sim,p)
+}
+
 export function presentBattle(view,weapons,e){
   const {sim,side}=view,b=sim.battlefield
   if(!b||e.silent)return
+  if(e.event==='barrage.incoming'||e.event==='barrage.impact')return presentBarrage(view,weapons,e)
   const v=b.vehicles[e.vehicle]
   if(!v)return
   switch(e.event){
