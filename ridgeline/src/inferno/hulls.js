@@ -77,6 +77,10 @@ export function traceMobiles(mobiles,a,b,ya,yb,pad,limit,surface,source,target){
   return limit
 }
 
+// Block the steps entering a hull, including each diagonal that would
+// clip its corner. Bits follow Navigation.dirs (E,W,S,N,SE,SW,NE,NW).
+const blockedSteps=[1|16|64,2|32|128,4|16|32,8|64|128,16,32,64,128]
+
 // Do not rebuild the static navigation graph for every moving vehicle.
 // Reuse each footprint until its pose changes. The one-metre overlay is
 // consulted only by A*, with exact swept checks during route smoothing.
@@ -100,7 +104,13 @@ export function mobileMask(nav,mobiles){
       for(let x=Math.max(-half,Math.floor(v.x)-5);x<half&&x<v.x+5;x++){
         if(!hullContains(v,x+.5,z+.5,.45))continue
         const i=x+half+(z+half)*nav.width
-        mask[i]=1;used.push(i)
+        for(let k=0;k<8;k++){
+          const cell=i-nav.dirs[k]
+          // Links across the map edge are already absent in the static graph.
+          if(cell<0||cell>=mask.length)continue
+          if(!mask[cell])used.push(cell)
+          mask[cell]|=blockedSteps[k]
+        }
       }
   }
   return mask

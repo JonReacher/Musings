@@ -121,8 +121,12 @@ class SurfaceGroup {
 
 const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),p=new T.Vector3(),ray=new T.Ray()
 const face=new T.Vector3()
-let invLength2
+let invLength2,x0,x1,y0,y1,z0,z1
 function enter(box){
+  // Densely furnished rooms have hundreds of parts. Reject boxes outside
+  // the actual shot segment before invoking the infinite ray intersection.
+  const {min,max}=box
+  if(max.x<x0||min.x>x1||max.z<z0||min.z>z1||max.y<y0||min.y>y1)return 2
   if(box.containsPoint(ray.origin))return 0
   if(!ray.intersectBox(box,p))return 2
   return p.sub(ray.origin).dot(ray.direction)*invLength2
@@ -167,22 +171,40 @@ function groundHit(world,x,z,y,dx,dz,dy,limit){
   return 2
 }
 
+// A linear triangle cannot rise above its highest vertex. Bound each
+// visited static cell once, including its shared border. Clamped outer
+// cells extend indefinitely, so always run the exact triangle test there.
+function highest(world,col,row,width,size){
+  if(!col||!row||col===width-1||row===width-1)return Infinity
+  const x=(col-width/2)*size,z=(row-width/2)*size
+  let top=-Infinity
+  for(let i=0;i<=size;i+=2)for(let j=0;j<=size;j+=2)
+    top=Math.max(top,world.meshGround(x+i,z+j))
+  return top
+}
+
 export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
   const dx=to.x-from.x,dz=to.z-from.z,dy=endY-y
   ray.origin.set(from.x,y,from.z)
   ray.direction.set(dx,dy,dz)
+  x0=Math.min(from.x,to.x)-1e-5;x1=Math.max(from.x,to.x)+1e-5
+  y0=Math.min(y,endY)-1e-5;y1=Math.max(y,endY)+1e-5
+  z0=Math.min(from.z,to.z)-1e-5;z1=Math.max(from.z,to.z)+1e-5
   invLength2=1/(ray.direction.lengthSq()||1)
   let nearest=2
   if(surface){surface.vehicle=null;surface.material=null}
   // A static scene can be reused by a fresh mission with its own world.
   const stamp=++world.surfaces.seq
   // Visit every crossed cell, including short clips across a cell corner.
-  const {cells,cell,width,size}=world.surfaces
+  const {cells,cell,width,size,peaks}=world.surfaces
+  let low=false
   let tx=edge(from.x/size,dx/size),tz=edge(from.z/size,dz/size)
   const sx=size/Math.abs(dx),sz=size/Math.abs(dz)
   for(let t=0;t<=1&&t<nearest;){
     const next=Math.min(tx,tz,1),mid=(t+next)*.5
-    const group=cells[cell(from.x+dx*mid)+cell(from.z+dz*mid)*width]
+    const col=cell(from.x+dx*mid),row=cell(from.z+dz*mid),index=col+row*width
+    if(!low&&y0<=(peaks[index]??=highest(world,col,row,width,size)))low=true
+    const group=cells[index]
     if(group)for(const obj of group){
       if(obj.stamp===stamp)continue
       obj.stamp=stamp
@@ -198,7 +220,7 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
     if(tz===next)tz+=sz
     t=next
   }
-  const terrain=groundHit(world,from.x,from.z,y,dx,dz,dy,Math.min(nearest,1))
+  const terrain=low?groundHit(world,from.x,from.z,y,dx,dz,dy,Math.min(nearest,1)):2
   if(surface&&terrain<nearest){surface.vehicle=null;surface.material='dirt'}
   if(surface)surface.normal=nearest<=1&&nearest<=terrain?face.toArray():null
   return Math.min(nearest,terrain)
