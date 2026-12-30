@@ -25,6 +25,7 @@ import relay from '../examples/relay-station.json'
 import junction from '../examples/iron-junction.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
 import {protectedLibrary,readMission,sharingNotice} from './files.js'
+import {EffectLibrary} from './effect-library.js'
 import {Perspective} from './perspective.js'
 import {thumbnail} from './thumbnails.js'
 import {ASSET_QUALITY} from '../../ridgeline/src/asset-quality.js'
@@ -467,6 +468,7 @@ export class Editor extends MissionEditor{
       ${populateButton()}
       ${missionButton()}
       ${operationsButton()}
+      <div class="fx-tools"><button class="ed-terrain" data-do="ed-effects" aria-label="Effects library">${ico('layers',17)}<b>Effects</b></button></div>
       <label class="ed-quality">Asset quality
         <select id="ed-quality" data-opt="assetQuality" title="Local models and materials in the library, 3D view and playtest">
           ${Object.entries(ASSET_QUALITY).map(([v,label])=>`<option value="${v}" ${this.app.settings.assetQuality===v?'selected':''}>${label}</option>`).join('')}
@@ -794,6 +796,7 @@ export class Editor extends MissionEditor{
     }
   }
   close(){
+    this.effects?.dispose();this.effects=null
     this.performancePanel=null
     super.close()
   }
@@ -804,8 +807,13 @@ export class Editor extends MissionEditor{
       if(this.operationPanel&&id.startsWith('ed-op-'))return this.operationPanel.action(id,b)
       if(!['ed-map','ed-3d','ed-guides','ed-north','ed-fire-preview','ed-fire-frame','ed-in','ed-out','ed-fit','ed-snap'].includes(id))return
     }
+    if(id.startsWith('ed-fx-'))return this.effects?.action(id,b)
     if(id.startsWith('ed-performance-'))return this.performancePanel?.action(id,b)
     switch(id){
+      case 'ed-effects':
+        if(this.drag||this.draft){toast('Finish the current edit before opening Effects.');break}
+        this.effects=new EffectLibrary(this)
+        break
       case 'ed-performance':
         if(!this.modal&&!this.draft&&!this.drag)this.performancePanel=new PerformancePanel(this)
         break
