@@ -21,6 +21,7 @@ import hollowGrove from '../examples/green-hollow.json'
 import quay from '../examples/north-quay.json'
 import belfry from '../examples/belfry-crossing.json'
 import cinder from '../examples/cinder-lane.json'
+import cinderInferno from '../../ridgeline/missions/cinder-inferno.json'
 import relay from '../examples/relay-station.json'
 import junction from '../examples/iron-junction.json'
 import emberSquare from '../examples/inferno/ember-square.json'
@@ -773,6 +774,7 @@ export class Editor extends MissionEditor{
       [relay,'Mission demo · Three intel cases and extraction'],
       [belfry,'European town · Switch to night to ignite the ruins'],
       [cinder,'European town · Embers, a burning car and a warehouse rescue'],
+      [cinderInferno,'Inferno · Storm the northern freight hall through a burning city'],
       [fallow,'Countryside · A farm and hedged orchard'],
       [timber,'Temperate forest · 512 m patrol with 20 enemies'],
       [divide,'Alpine pass · Rescue in a mountain camp'],

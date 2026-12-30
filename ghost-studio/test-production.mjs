@@ -38,7 +38,7 @@ function temp(t){
 }
 
 test('catalog reflects the Studio library and compact locations have stable, scoped seeds',()=>{
-  assert.equal(catalog('assets').length,64)
+  assert.equal(catalog('assets').length,65)
   assert.ok(catalog('assets','church').some(o=>o.k==='churchRuin'))
   assert.ok(catalog('sites','fort').options.density)
   assert.ok(catalog('biomes','forest').mix.fir)

@@ -11,6 +11,7 @@ export const streetTypes={
   lampPost:['Streetlamp',.43,.43,4.82],
   crater:['Shell crater',9,9,.4],
   redoubt:['Raised firing step',12,12,2.2],
+  casemate:['Bunker rooftop',20,20,5],
   blaze:['Fire site',1.8,1.4,.35]
 }
 export const regionalTypes={
@@ -30,7 +31,7 @@ export const regionalTypes={
 }
 export const theaterTypes={...europeanTypes,...streetTypes,...regionalTypes}
 export const isTheaterProp=k=>Object.hasOwn(theaterTypes,k)
-export const passable=k=>k==='blaze'||k==='crater'||k==='redoubt'||k==='reeds'||k==='banana'||k==='hedge'
+export const passable=k=>k==='blaze'||k==='crater'||k==='redoubt'||k==='casemate'||k==='reeds'||k==='banana'||k==='hedge'
 export const coverPlant=k=>k==='bush'||k==='reeds'||k==='banana'||k==='hedge'
 export const streetSurface=map=>map?.version>=4&&!!map.theater&&map.theater.roads!=='trail'
 export const theaterDefaults=Object.freeze({

@@ -1,6 +1,8 @@
 # Ghost Commander
 
 [Play Ghost Commander v0.9.0](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline solo play and mission editing, download [index.html](index.html).
+[Cinder Lane: Inferno](https://jonragland.com/ridgeline/?mission=cinder-inferno) · [Original Cinder Lane](https://jonragland.com/ridgeline/?mission=cinder-lane) · [City field guide](PROJECT_INFERNO_PART4.md)
+
 
 [Armory and weapon roster](ARMORY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
@@ -245,7 +247,7 @@ Choose **Settings → Display → Asset quality** in Commander or **Asset qualit
 
 | Setting | What you see |
 | --- | --- |
-| **High** (default) | Detailed versions of all 64 scenery types, including intact, damaged and ruined buildings, vehicles, farm and harbor equipment, foliage and street props. Room furnishings, ground, uniforms, field equipment and the Armory also get finer materials and finishes. |
+| **High** (default) | Detailed versions of all 65 scenery types, including intact, damaged and ruined buildings, vehicles, farm and harbor equipment, foliage and street props. Room furnishings, ground, uniforms, field equipment and the Armory also get finer materials and finishes. |
 | **Basic** | The original artwork and models. Choose this for lower memory use and faster play on a busy map. |
 
 Studio refreshes its library and 3D view immediately. In a mission, a change applies on the next deployment. The choice stays local. Players can use different levels in co-op and share the same maps, collision, cover, routes, doors and objectives.
@@ -308,7 +310,7 @@ Run `npm run export:equipment` to write 53 assembled models and 147 detached par
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 
-Run `npm run export:library -- --high` for the [editable High library](tools/library/README.md) or omit `-- --high` for Basic. Each ZIP contains all 64 scenery models, seven animated characters, 53 equipment models, 147 detached parts and six illustrated sheets. The [equipment guide](assets/equipment/README.md) covers individual builds and attachments. Both apps run without downloading these optional libraries.
+Run `npm run export:library -- --high` for the [editable High library](tools/library/README.md) or omit `-- --high` for Basic. Each ZIP contains all 65 scenery models, seven animated characters, 53 equipment models, 147 detached parts and six illustrated sheets. The [equipment guide](assets/equipment/README.md) covers individual builds and attachments. Both apps run without downloading these optional libraries.
 
 ## Field characters
 

@@ -112,7 +112,7 @@ test('rotated hedges, reeds and banana groves conceal at their actual width and 
 
 test('every additional pack and town block has a repeatable, removable version 4 mix',()=>{
   assert.deepEqual(Object.keys(packs),Object.keys(regionNames))
-  assert.equal(Object.keys(theaterTypes).length,37)
+  assert.equal(Object.keys(theaterTypes).length,38)
   for(const region of [...Object.keys(packs).slice(1),'block']){
     const preset=packPreset({},region==='block'?'europe':region)
     const map=editableMap({...legacy(),version:4,...preset,roads:[[pos(3,-110),pos(3,110)]]})
