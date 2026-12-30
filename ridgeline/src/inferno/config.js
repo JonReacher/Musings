@@ -13,7 +13,13 @@ export function cleanBattlefield(raw,xy){
     if(typeof p?.name!=='string'||!p.name.trim()||p.name.length>18)throw Error('Name each battlefield position.')
     return {...xy(p),name:p.name.trim(),radius:limit(p.radius,4,30,'radius')}
   })
-  return {...(raw.events!==undefined?{events:cleanIncidents(raw.events)}:{}),
+  const zone=raw.territory
+  if(zone!==undefined&&(!zone||!Number.isFinite(zone.ratio??2)||(zone.ratio??2)<=1||(zone.ratio??2)>100))
+    throw Error('Territorial superiority ratio must exceed 1 and be at most 100.')
+  const territory=zone&&{...xy(zone),radius:limit(zone.radius,4,1000,'territorial radius'),
+    ratio:zone.ratio??2,hold:limit(zone.hold??120,1,3600,'territorial hold duration'),
+    minimum:limit(zone.minimum??1,1,50,'minimum occupying infantry')}
+  return {...(territory?{territory}:{}),...(raw.events!==undefined?{events:cleanIncidents(raw.events)}:{}),
     ...(raw.preset?{preset:raw.preset}:{}),...(raw.barrages!==undefined?{barrages:cleanBarrages(raw.barrages,xy)}:{}),
     ...(raw.vehicles?{vehicles:cleanVehicles(raw.vehicles,xy)}:{}),points,bases:raw.bases.map(p=>xy(p)),squads:limit(raw.squads,1,8,'squads'),
     waveSeconds:limit(raw.waveSeconds,6,180,'wave interval')}

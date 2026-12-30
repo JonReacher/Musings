@@ -1,3 +1,4 @@
+import {startTerritory,advanceTerritory} from './inferno/territory.js'
 import {startIncidents,advanceIncidents} from './inferno/incidents.js'
 import {startDirector,advanceDirector} from './inferno/director.js'
 import {startBarrage,advanceBarrage} from './inferno/barrage.js'
@@ -149,7 +150,8 @@ export class Mission {
       healedHP:0,roundsShared:0,scanTags:0,blastKills:0}
     this.events=[];this.rounds=[];this.alertUntil=0;this.danger=0;this.noise=0;this.seen=false
     this.extract=at(map,'extract');this.saved=false;this.escort=null;this.progress=0;this.release=null;this.execution=null
-    this.intel=map.intel?.map(site=>({...site,done:false,search:null}))
+    const territorial=map.battlefield?.territory
+    this.intel=territorial?null:map.intel?.map(site=>({...site,done:false,search:null}))
     const terrain=map.terrain
     const add=(...args)=>{
       const u=unit(this.units.length,...args)
@@ -158,8 +160,8 @@ export class Mission {
     }
     for(let side=0;side<(coop?2:1);side++){
       const start=at(map,side===0?'alpha':'bravo')
-      const goal=plan?plan.stages[0].goals.find(g=>!g.optional):
-        map.collectIntel?map.intel[0]:at(map,'prisoner')
+      const goal=territorial??(plan?plan.stages[0].goals.find(g=>!g.optional):
+        map.collectIntel?map.intel[0]:at(map,'prisoner'))
       const leader=add('leader',side,-1,start,start.heading??bearing(start,map.battlefield?.points[1]??goal))
       this.inputs[side].yaw=leader.yaw;this.inputs[side].pitch=-.115;leader.pitch=-.115
       this.players.push(leader)
@@ -172,14 +174,14 @@ export class Mission {
     // Plan the initial patrols while loading. Otherwise a dense editor map
     // can ask for 20 long paths in the first live simulation tick.
     this.firstPatrols=[]
-    for(const o of map.items.filter(o=>actors.includes(o.k))){
+    if(!territorial)for(const o of map.items.filter(o=>actors.includes(o.k))){
       const g=add('guard',2,-1,o,o.to?bearing(o,o.to):o.r*PI/2)
       if(o.lookout)g.lookout=true
       g.cool=this.random()*.4;g.focus=this.random()*10
       if(g.patrol&&!plan?.posts[this.guards.length].stage)this.firstPatrols[g.id]=this.world.nav.path(g,g.patrol)
       this.guards.push(g)
     }
-    this.prisoner=this.intel||plan?null:add('vip',3,-1,at(map,'prisoner'),PI)
+    this.prisoner=territorial||this.intel||plan?null:add('vip',3,-1,at(map,'prisoner'),PI)
     if(this.prisoner)this.prisoner.crouch=true
     this.friendlies=this.units.filter(u=>u.side<2)
     this.rosters=this.players.map(p=>this.friendlies.filter(u=>u.side===p.side))
@@ -189,6 +191,7 @@ export class Mission {
     if(plan)startOperation(this)
     if(map.battlefield){
       startBattle(this,add,battleSeed??Math.floor(Math.random()*4294967296))
+      startTerritory(this)
       startMotor(this)
       startBarrage(this)
       startDirector(this)
@@ -204,7 +207,7 @@ export class Mission {
     if(this.events.length>160)this.events.shift()
   }
   message(text,side=-1){this.emit('msg',{text,side})}
-  objective(side=0){return this.operation?operationTarget(this,side):this.saved?this.extract:this.intel?objectiveSite(this,side):this.prisoner}
+  objective(side=0){return this.territory?this.map.battlefield.territory:this.operation?operationTarget(this,side):this.saved?this.extract:this.intel?objectiveSite(this,side):this.prisoner}
   // Bodies, callsigns and equipment stay put. Only the command slot changes.
   // The roster is in stable ID order so repeated switches visit every survivor.
   switchSoldier(side,id=null){
@@ -294,6 +297,7 @@ export class Mission {
       if(canTreat(this.world,p,u)&&(!other||dist2(p,u)<dist2(p,other)))other=u
     }
     if(other)return {action:'revive',u:other,label:'Revive '+other.name}
+    if(this.territory)return null
     if(this.operation)return operationInteraction(this,p)
     if(this.intel)return intelInteraction(this,p)
     const v=this.prisoner
@@ -329,7 +333,7 @@ export class Mission {
   }
   interact(side){
     const action=this.nextInteraction(side)
-    if(!action){this.message(this.operation?'Move closer to an active search, vehicle marker or casualty':this.intel?'Move closer to a casualty or an intel case':'Move closer to a casualty or the prisoner',side);return}
+    if(!action){this.message(this.territory?'Move closer to a casualty':this.operation?'Move closer to an active search, vehicle marker or casualty':this.intel?'Move closer to a casualty or an intel case':'Move closer to a casualty or the prisoner',side);return}
     if(action.action==='revive')return
     if(action.action==='operation'){beginTask(this,side,action.goal);return}
     if(action.action==='intel'){beginSearch(this,action.site,this.players[side],action.helper);return}
@@ -968,6 +972,7 @@ export class Mission {
     if(this.reports.length)expireReports(this)
     this.firstPatrols=null
     this.pings.forEach((p,i)=>{if(p&&(p.life-=dt)<=0)this.pings[i]=null})
+    if(this.territory){advanceTerritory(this,dt);return}
     if(this.operation){advanceOperation(this,dt,EXFIL);return}
     if(this.intel)updateIntel(this,dt,EXFIL)
     else this.prisonerRisk(dt)

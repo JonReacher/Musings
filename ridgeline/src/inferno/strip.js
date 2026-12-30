@@ -27,11 +27,42 @@ function notice(b,time){
   }
   return parts.length?'\n'+parts.join('  ·  '):''
 }
+export const territoryLegend='<div class="legend row wrap"><span class="orange">◯ Control zone</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>'
+export function territoryBrief({ratio,hold,minimum}){
+  const floor=minimum>1?' At least '+minimum+' soldiers must hold the zone.':''
+  return 'Keep a '+ratio+':1 infantry advantage inside the ring for '+hold+' s. Either side can win.'+floor
+}
+export function territoryStatus(sim){
+  const {leader,held,counts}=sim.territory
+  if(leader===-1)return !counts[0]&&!counts[1]?'Zone empty':counts[0]&&counts[1]?'City contested':'Below minimum'
+  const seconds=Math.max(0,Math.ceil(sim.map.battlefield.territory.hold-held-1e-8))
+  return (leader?'Enemy':'Friendly')+' superiority · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+}
+// One small readout replaces both the three-point strip and rescue orders.
+// Widths come from the host's eligible counts, never from interpolated poses.
+function territoryStrip(sim,node){
+  const {counts:[ours,theirs],reserves,leader}=sim.territory,total=ours+theirs
+  if(node.className!=='territory'){
+    node.className='territory'
+    node.innerHTML='<strong></strong><div><span class="sea"></span><span class="red"></span></div><i></i><div></div><small></small>'
+  }
+  const [status,forces,bar,stock,incident]=node.children
+  const write=(el,t)=>{if(el.textContent!==t)el.textContent=t}
+  status.className=leader===-1?'orange':leader?'red':'sea'
+  write(status,territoryStatus(sim))
+  write(forces.firstChild,'Friendly '+ours)
+  write(forces.lastChild,theirs+' Enemy')
+  bar.style.background=total?'linear-gradient(to right,var(--sea) '+100*ours/total+'%,var(--red) 0)':'#81918970'
+  write(stock,'Reserves  '+reserves[0]+'  /  '+reserves[1])
+  write(incident,notice(sim.battlefield,sim.time).trim())
+}
 export function showFront(sim,node){
   const b=sim.battlefield
   if(!b){node.hidden=true;return}
   if(sim.time<b.nextStrip)return
   b.nextStrip=sim.time+.25;node.hidden=false
+  if(sim.territory)return territoryStrip(sim,node)
+  if(node.className==='territory')node.className=''
   const count=f=>b.teams[f].reduce((n,u)=>n+Number(u.hp>0),0)
   const labels=b.points.map(p=>{
     const side=states[p.owner]

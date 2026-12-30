@@ -5,7 +5,7 @@ import {infernoMap} from '../src/inferno/map.js'
 import {incidentKinds,taskKinds} from '../src/inferno/config.js'
 import {Online,Replica,snapshot} from '../src/network.js'
 import {Mission,neutral} from '../src/sim.js'
-import {emptyMap,item} from '../src/world.js'
+import {checkMission,emptyMap,item} from '../src/world.js'
 import {MAX_STOPS} from '../src/orders.js'
 
 // Use the ordered channel API, including version negotiation and guest
@@ -86,6 +86,95 @@ test('older guests can play classic maps but cannot start an incompatible battle
   const first=h.partner.packets.find(p=>p.t==='manifest')
   g.manifest({...first,id:first.id+1,inferno:4})
   assert.match(g.lastError,/incompatible battlefield/i)
+})
+
+function territorialMap(hold=120){
+  const map=infernoMap()
+  map.battlefield.territory={x:0,z:0,radius:28,hold,minimum:1,ratio:2}
+  return checkMission(map)
+}
+
+test('territory requires a matched capability and manifest even on a familiar battlefield',t=>{
+  const h=client(t)
+  h.map=territorialMap()
+  const g=join(t,h),offer=h.partner.packets.find(p=>p.t==='manifest')
+  assert.equal(offer.territory,1)
+  assert.deepEqual(g.map.battlefield.territory,h.map.battlefield.territory)
+  assert.match(g.lobbyView(),/Territorial Supremacy/)
+  for(const net of [g,h]){
+    assert.match(net.lobbyView(),/Control zone.*2:1.*120 s/s)
+    assert.doesNotMatch(net.lobbyView(),/Extraction|Prisoner|Copy all three/)
+  }
+  const old=new EventEmitter(),packets=[]
+  Object.assign(old,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
+  const other=client(t)
+  other.map=h.map
+  other.bind(old)
+  const request=g.partner.packets.find(p=>p.t==='ask')
+  old.emit('data',JSON.stringify({...request,territory:undefined}))
+  other.accept()
+  assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  const id=offer.id+1
+  g.manifest({...offer,id,territory:undefined})
+  for(const packet of h.partner.packets.filter(p=>p.t==='chunk'))g.receiveMap({...packet,id})
+  assert.match(g.lastError,/invalid mission/i)
+})
+
+test('host hold survives duplicates, suspension and rejoin, then win and mutual elimination replicate',t=>{
+  const h=client(t)
+  h.map=territorialMap(3)
+  const g=join(t,h,true),s=h.app.sim,copy=g.app.sim
+  const remove=u=>Object.assign(u,{hp:0,dead:true})
+  s.guards.forEach(remove)
+  s.territory.reserves.fill(0)
+  Object.assign(s.players[0],{x:0,z:0})
+  const first=snapshot(s,0)
+  for(let i=0;i<40;i++)h.step(1/30,neutral())
+  assert.equal(copy.territory.leader,0)
+  assert.equal(copy.territory.held,1.33)
+  assert.deepEqual(copy.territory.counts,s.territory.counts)
+  assert.deepEqual(copy.territory.active,s.territory.active)
+  assert(!g.replica.accept(first))
+  assert(g.replica.accept(snapshot(s,0)))
+  for(let i=0;i<60;i++)g.step(1/30,neutral())
+  assert.equal(copy.territory.held,1.33)
+  g.destroy()
+  assert(h.suspended)
+  for(let i=0;i<60;i++)h.step(1/30,neutral())
+  const fresh=join(t,h,true)
+  assert.equal(fresh.app.sim.territory.held,1.33)
+  for(let i=0;i<50;i++)h.step(1/30,neutral())
+  for(const net of [h,fresh]){
+    assert.equal(net.app.sim.status,'won')
+    assert.equal(net.app.sim.territory.held,3)
+  }
+  h.restart()
+  assert.equal(fresh.app.sim.territory.held,0)
+  h.app.sim.territory.reserves.fill(0)
+  h.app.sim.units.forEach(remove)
+  h.step(1/30,neutral())
+  assert.equal(h.app.sim.status,'draw')
+  assert.equal(fresh.app.sim.status,'draw')
+})
+
+test('invalid territorial counters reject an entire snapshot and classic missions reject draws',()=>{
+  const sim=new Mission(territorialMap(),{coop:true}),replica=new Replica(sim),before=snapshot(sim,0)
+  const row=[4,2,0,100,0,0,6,4]
+  for(const territory of [
+    undefined,null,{},row.slice(1),[...row,1],
+    ...row.flatMap((_,i)=>[null,.5,-2,1e9].map(n=>row.with(i,n))),
+    row.with(2,-1),row.with(2,1),row.with(3,101),row.with(6,3),row.with(7,1)
+  ]){
+    const packet=snapshot(sim,0)
+    packet.time=100;packet.territory=territory;packet.units[0][3]=1
+    assert(!replica.accept(packet))
+  }
+  assert.deepEqual(snapshot(sim,0),before)
+  for(const state of ['won','lost','draw'])
+    assert(!replica.accept({...before,time:100,territory:row,state}))
+  const classic=new Mission(infernoMap(),{coop:true}),guest=new Replica(classic)
+  assert(!guest.accept({...snapshot(classic,0),territory:row}))
+  assert(!guest.accept({...snapshot(classic,0),state:'draw'}))
 })
 
 test('only Alpha selects Ash Crossing intensity, re-offering the roster and preserving it on restart',t=>{

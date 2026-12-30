@@ -81,6 +81,7 @@ function position(world,p,i,f,random){
 
 export function reinforce(sim,f,start,preferred){
   const b=sim.battlefield
+  if(sim.territory)return 0
   const d=b.director
   const slots=d?Math.ceil(b.groups[f].length*d.infantry)*SIZE-b.teams[f].filter(u=>u.hp).length:SIZE
   if(d?.reinforcements===0||slots<=0)return 0

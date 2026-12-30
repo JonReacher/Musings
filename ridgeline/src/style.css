@@ -286,3 +286,18 @@ b,strong{font-weight:600}
 @media(max-width:640px){#battle-line{white-space:pre-line;top:16%}}
 .mission-options:has(#battle-intensity){grid-template-columns:minmax(0,1fr) auto auto}
 .mission-options:has(#battle-intensity) .grow{grid-column:1/-1}
+
+#battle-line.territory{
+  left:clamp(10px,2.3vw,38px);top:clamp(10px,2.2vh,24px);transform:none;
+  width:clamp(202px,21vw,312px);padding:.55em .88em .63em;border:1px solid #b8cac642;
+  background:#061512db;color:var(--ink);font:600 clamp(14px,1.32vw,20px)/1.24 var(--cond);
+  text-transform:uppercase;letter-spacing:.025em;white-space:normal
+}
+#battle-line.territory strong{display:block;font-weight:600}
+#battle-line.territory div{display:flex;justify-content:space-between;margin-top:.24em}
+#battle-line.territory i{display:block;height:4px;margin:.22em 0 .4em}
+#battle-line.territory i+div{justify-content:center;white-space:pre;font:400 .75em var(--mono);color:#cbd5cd}
+#battle-line.territory small:not(:empty){display:block;color:#ffe594;margin-top:.38em}
+@media(min-width:781px){
+  .brief-layout.territorial .hero{font-size:clamp(2.1rem,min(4.25vw,8vh),4rem)}
+}

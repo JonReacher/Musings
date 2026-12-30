@@ -1,3 +1,4 @@
+import {territoryStatus} from './inferno/strip.js'
 import {$,ico,key,logo,esc} from './ui.js'
 import {Chart,CHART_SIZE,ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
 import {currentStage,goalStatus,goalTask,goalHint,goalRadius,operationClock,reserveLabel,stageRule} from './operation-ui.js'
@@ -84,14 +85,17 @@ function routeLine(c,px,route,color,scale){
   c.strokeStyle=color;c.lineWidth=2.7*scale;c.setLineDash([9*scale,7*scale]);c.stroke();c.setLineDash([])
 }
 function labelHeight(px,cursor,sim,x,w,top,bottom,scale,room,labels){
-  const z=px(cursor.z),exit=px(sim.extract.z),occupied=[]
-  if(sim.operation){
+  const z=px(cursor.z),occupied=[]
+  if(sim.territory){
+    const zone=sim.map.battlefield.territory
+    occupied.push([px(zone.x),px(zone.z)])
+  }else if(sim.operation){
     for(const g of currentStage(sim.operation).goals)occupied.push([px(g.x),px(g.z)])
   }else if(sim.intel){
     for(const site of sim.intel)occupied.push([px(site.x),px(site.z)])
-    occupied.push([px(sim.extract.x),exit])
+    occupied.push([px(sim.extract.x),px(sim.extract.z)])
   }else{
-    const at=px(sim.prisoner.z)
+    const at=px(sim.prisoner.z),exit=px(sim.extract.z)
     occupied.push([px(sim.prisoner.x),at+(at<44?32:-29)],[px(sim.extract.x),exit+(exit>900?-48:47)])
   }
   for(const o of sim.teams)for(const {points} of squadRoutes(o)){
@@ -564,6 +568,12 @@ export class MapUI{
     this.drawChart(sim,side,group,pad,pairs)
   }
   classicPanel(sim,side,player){
+    if(sim.territory){
+      const {leader,counts}=sim.territory,color=leader<0?'orange':leader?'red':'sea'
+      this.html('objective',`${ico('target',19)}<strong><span class="${color}">${territoryStatus(sim)}</span>
+        &nbsp; <span class="sea">${counts[0]}</span> / <span class="red">${counts[1]}</span></strong>`)
+      return
+    }
     const target=sim.objective(side)
     const objective=sim.intel?sim.saved?intelExit(sim):intelCount(sim)+'/'+sim.intel.length+' · '+intelLabel(sim,target):
       sim.release?sim.releaseLabel():!sim.saved?(sim.map.teamRescue?'Free the scout':'Free the prisoner'):sim.escort===null?'Collect prisoner':'Reach extraction'
@@ -665,6 +675,10 @@ export class MapUI{
       const spec=VEHICLES[vehicle.k]
       text=spec.name+' · '+(!vehicle.integrity?'Disabled · Cover':vehicle.integrity<spec.integrity?'Damaged':'AT target')
       color=GOLD
+    }
+    if(sim.territory&&!blocked.length&&selected<0&&!soldier&&!report&&!mine&&!vehicle&&pairs.length){
+      const zone=sim.map.battlefield.territory
+      text+=' · '+(dist2(cursor,zone)<=zone.radius**2?'Inside zone':'Outside zone')
     }
     text=text.toUpperCase()
     const size=sim.intel||sim.operation||this.chart.wide?25*scale:this.zoom>1?16:22,span=CHART_SIZE/this.zoom

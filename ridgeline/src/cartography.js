@@ -613,7 +613,7 @@ export class Chart {
     if(edit&&!markers)return
     // Keep individual soldiers, reference marks and contacts legible
     // without covering whole courtyards under a magnified icon.
-    const operation=sim?.operation??m.operation
+    const operation=sim?.operation??m.operation,zone=m.battlefield?.territory
     const factor=arid||this.wide||operation?zoom:1,limit=N*factor,S=this.S*factor
     const X=factor===1?this.X:v=>this.X(v)*factor
     c.save();c.scale(1/factor,1/factor)
@@ -634,7 +634,7 @@ export class Chart {
         label(c,x,z+.4,'M',col,'center','600 17px Condensed',false)
       }
     }
-    if(!operation)ring(c,X(extract.x),X(extract.z),EXFIL*S,ALPHA,2.5,'#9dffcd1f')
+    if(!operation&&!zone)ring(c,X(extract.x),X(extract.z),EXFIL*S,ALPHA,2.5,'#9dffcd1f')
     const verified=kind=>sim?.reports.some(r=>r.kind===kind)?' · SEEN':''
     const overview=this.wide&&zoom===1
     const prisoner=sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout')
@@ -651,7 +651,22 @@ export class Chart {
       c.restore()
       if(operation||!m.collectIntel)rescueLabels(c,X,[callout],limit)
     }
-    if(operation)operationPins(c,this,X,S,sim,side,extract,cursor)
+    if(zone){
+      const color=sim?.territory?.leader===0?ALPHA:sim?.territory?.leader===1?FOE:GOLD
+      const x=X(zone.x),z=X(zone.z),radius=zone.radius*S
+      ring(c,x,z,radius,'#071a19b3',6,color+'12')
+      ring(c,x,z,radius,color,3)
+      if(sim){
+        // Friendly positions are shared. Only identified or reported enemies
+        // are marked by the normal scouting layer below.
+        for(const u of sim.battlefield.teams[0])if(u.hp>0&&!u.waiting)
+          ring(c,X(u.x),X(u.z),4.5,'#082724',1.5,ALPHA)
+      }else{
+        objective(c,X,zone,'',color,true)
+        rescueLabels(c,X,[[zone,'CONTROL ZONE',color],
+          [at(m,'alpha'),'ALPHA',ALPHA],[at(m,'bravo'),'BRAVO',BRAVO]],limit)
+      }
+    }else if(operation)operationPins(c,this,X,S,sim,side,extract,cursor)
     else if(m.collectIntel){
       // Studio's search points can be anywhere, including a tight cluster
       // on a large field. Give each its own label and a line to the desk.
@@ -698,7 +713,7 @@ export class Chart {
       for(const [i,name] of ['alpha','bravo'].entries()){
         const p=at(m,name),col=i===0?ALPHA:BRAVO
         arrow(c,X(p.x),X(p.z),p.heading??0,col,arid?1.88:1.37)
-        if(overview||operation)continue
+        if(overview||operation||zone)continue
         if(arid)label(c,X(p.x)+(i?30:-30),X(p.z),name.toUpperCase(),col,i?'left':'right','600 28px Condensed')
         else if(S<2)label(c,clamp(X(p.x)+(i?65:-65),60,limit-60),X(p.z),name.toUpperCase(),col)
         else label(c,clamp(X(p.x),60,limit-60),X(p.z)>limit-60?X(p.z)-28:X(p.z)+29,name.toUpperCase(),col)

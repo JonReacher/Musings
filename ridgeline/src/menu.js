@@ -1,3 +1,4 @@
+import {territoryBrief,territoryLegend} from './inferno/strip.js'
 import {missionChoice,rosterOptions} from './roster.js'
 import {mesa,landscapeReady} from './mesa.js'
 import {loadout} from './kits.js'
@@ -87,7 +88,7 @@ function intelGoals(map){
 function briefTime({map,briefMap,night,original,practice}){
   map=briefMap??map
   const time=night?'22:30':map.range?'16:30':map.intel?'06:40':'05:40'
-  const location=map.operation?esc(map.operation.name)+(map.environment.visibility?' · Fog '+map.environment.visibility+' m':''):
+  const location=map.battlefield?.territory?'Territorial Supremacy':map.operation?esc(map.operation.name)+(map.environment.visibility?' · Fog '+map.environment.visibility+' m':''):
     map.range||map.intel&&!map.collectIntel?'Sonora, Mexico':map===original||practice?'Karska Pass':
     map.environment?.visibility?`Fog · ${map.environment.visibility} m`:map.collectIntel?'Intelligence':'Rescue'
   return `${ico(night?'moon':'sun',18)} ${time} &nbsp; / &nbsp; ${location}`
@@ -109,16 +110,16 @@ function briefHint({night,map,settings}){
   return `${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(settings).quickKey)} Quick order</span>`
 }
 export function briefing(app){
-  const source=app.map,map=app.briefMap??source,op=map.operation
+  const source=app.map,map=app.briefMap??source,op=map.operation,zone=map.battlefield?.territory
   const depot=app.practice?.name===depotName,range=map.range
   const slot=app.rangeSlot??Math.max(0,app.squad.findIndex(v=>loadout(v).kit.role==='recon'))
   return `${head('Mission briefing',app.playtest?'Editor test':range?'Range practice':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
-    <div class="brief-layout enters${source.version===5?' op-layout':''}">
+    <div class="brief-layout enters${source.version===5?' op-layout':zone?' territorial':''}">
       <div class="brief-panel">
         <div id="brief-time" class="eyebrow row">${briefTime(app)}</div>
         <h2 class="hero">${esc(map.name)}</h2>
         ${operationFields(source,app.selection)}
-        <p class="brief-desc${app.practice?' practice':''}">${op?operationBrief(map):map.battlefield?
+        <p class="brief-desc${app.practice?' practice':''}">${op?operationBrief(map):zone?territoryBrief(zone):map.battlefield?
           'Rangers are fighting for three crossings. Watch from the ridge or join their advance. Your squad starts on return fire.':range?
           'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel&&!map.collectIntel?
           'Break through either camp, then push into Siesta. Watch for patrols in the agave field and the east wash.':depot?
@@ -126,7 +127,9 @@ export function briefing(app){
           app.practice?
           'Four sentries face away. Hold '+key('Right click','LT')+' to aim and press '+key('Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':
           missionBrief(app)}</p>
-        <div class="goals">${op?operationOrders(map):range?`
+        <div class="goals">${op?operationOrders(map):zone?`
+          <div class="row">${ico('target')}<div><strong>Take the zone · ${zone.radius} m radius</strong><p>Move your squad inside the ring. Only soldiers able to fight on foot count.</p></div></div>
+          <div class="row">${ico('flag')}<div><strong>Break the enemy hold</strong><p>Contest the zone before the timer ends. Losing the required advantage resets the clock.</p></div></div>`:range?`
           <div class="row">${ico('target')}<div><strong>Choose a target</strong><p>Use ${key('← →','D-pad ← →')} for distance and ${key('F','A')} for paper or steel. Mount a fitted bipod with ${key('C','LS')}.</p></div></div>
           <div class="row">${ico('flag')}<div><strong>Dial the scope</strong><p>Hold ${key('RMB','LT')}. Use ↑ ↓ for zero and ← → for windage. Adjust wind with ${key('[ ] and , .','LB + D-pad')} while off the sights.</p></div></div>`:map.intel?intelGoals(map):`
           <div class="row">${ico('target')}<div><strong>${map.teamRescue?'Free the scout together':'Free the prisoner'}</strong><p>${map.teamRescue?'Bring a teammate close. Press '+key('E','A')+' and stay for 2 seconds.':'Get close and press '+key('E','A')+' to free them.'}</p></div></div>
@@ -152,8 +155,8 @@ export function briefing(app){
       </div>
       <div class="brief-map">
         ${range?`<div class="chart-wrap"><canvas id="range-preview" width="900" height="900" aria-label="Mountains above the desert range"></canvas></div>
-        <span class="eyebrow">Sierra Seca &nbsp; / &nbsp; 100 – 1,000 yd</span>`:`<div class="chart-wrap"><canvas id="tactical" aria-label="Overview of ${op?'the opening objectives':map.collectIntel?'the three intel cases and extraction':map.intel?'Siesta Village and the three intel sites':'the rescue area'}"></canvas></div>
-        ${op?operationLegend(map):legend(map.intel)}`}
+        <span class="eyebrow">Sierra Seca &nbsp; / &nbsp; 100 – 1,000 yd</span>`:`<div class="chart-wrap"><canvas id="tactical" aria-label="Overview of ${op?'the opening objectives':zone?'the control zone and squad insertions':map.collectIntel?'the three intel cases and extraction':map.intel?'Siesta Village and the three intel sites':'the rescue area'}"></canvas></div>
+        ${op?operationLegend(map):zone?territoryLegend:legend(map.intel)}`}
       </div>
     </div>`
 }
@@ -250,7 +253,7 @@ export function settings(app,controls=false){
     ${controls?`<div class="keyGrid enters">
       <section class="pane stack"><h2>Leading the squad</h2>
       <p><b>Vision.</b> Use ${key('O','Hold ↓ without LT')} to cycle through green night vision, white-hot thermal and normal sight. Thermal shows heat from friends and enemies alike. Use binoculars to identify and tag a guard.</p>
-      ${app.map?.intel?`<p><b>${app.map.collectIntel?'Intel sites':'Siesta Village'}.</b> Use ${key('Z','RT')} on the map to zoom in on doorways. With the default squad, ${key('6','Tap Y to cycle')} switches to Sato with the Mk 13 Mod 7.</p>
+      ${app.map?.battlefield?.territory?`<p><b>Territorial Supremacy.</b> ${territoryBrief(app.map.battlefield.territory)} Use ${key('Tab','View')} to check the boundary and send a pair into the zone.</p>`:app.map?.intel?`<p><b>${app.map.collectIntel?'Intel sites':'Siesta Village'}.</b> Use ${key('Z','RT')} on the map to zoom in on doorways. With the default squad, ${key('6','Tap Y to cycle')} switches to Sato with the Mk 13 Mod 7.</p>
       <p><b>Copy intel.</b> Approach with a teammate, press ${key('E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover a pair.</b> On the map, select <b>Recon point</b> in Movement. Place the last stop on a gold case and send the pair with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}
       <p><b>Squad setup.</b> Give any role to each of your five soldiers, including yourself. In co-op, both leaders see changes live. Each soldier keeps their kit, health and ammo when you switch.</p>
@@ -268,7 +271,7 @@ export function settings(app,controls=false){
       <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your initial orders are <b>${app.map?.initialRoe==='return'?'Return fire':'Weapons free'}</b>. Use <b>Hold fire</b> for a quiet approach.</p>
       <p>Switch to a standing squadmate with ${key('Z without aim','Tap Y')}. Your previous soldier takes their place in the pair.</p>
       <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. Hold ${key('E','A')} nearby for 5 seconds to revive within 20 seconds. On death you take over a surviving squadmate.</p>
-      <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${key('V','RS')} to use the knife. Use ${key('B','Hold ↑')} for binoculars and ${key('Click','RT')} to tag a guard. ${app.map?.intel?'Mark sentries before moving a pair to a case.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
+      <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${key('V','RS')} to use the knife. Use ${key('B','Hold ↑')} for binoculars and ${key('Click','RT')} to tag a guard. ${app.map?.battlefield?.territory?'Cover the approaches as your squad moves in.':app.map?.intel?'Mark sentries before moving a pair to a case.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>
       <p class="keyboard-key">Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use the arrow keys and Enter. Press L to retry capture.</p>
       </section>
@@ -361,10 +364,11 @@ export function pause(app){
 }
 export function debrief(app){
   const s=app.sim,t=s.stats,won=s.status==='won',op=s.operation
+  const zone=s.territory,verdict={won:'City secured',lost:'City lost',draw:'Draw'}
   const outcome={won:'Operation complete',time:'Time expired',position:'Position lost',team:'Squad down'}
   return `<div class="small-menu debrief enters${op?' op-report':''}"><div class="eyebrow">After action &nbsp; / &nbsp; ${esc(app.map.name)}</div>
-    <h1 class="hero">${op?outcome[op.reason]:won?'Extracted':s.prisoner?.dead?'Prisoner lost':'Squad down'}</h1>
-    ${op?runSummary(s):`<p>${s.intel?(won?'Ledger, manifest and radio codes secured.':intelCount(s)+' of '+s.intel.length+' files copied. The squad did not reach extraction.'):won?t.alarms===0?'The prisoner is safe. No alarms were raised.':'The prisoner is safe at extraction.':s.prisoner.dead?'A guard killed the scout. Break their line of sight or stop them before the countdown ends.':'No one is standing to complete the rescue.'}</p>`}
+    <h1 class="hero">${zone?verdict[s.status]:op?outcome[op.reason]:won?'Extracted':s.prisoner?.dead?'Prisoner lost':'Squad down'}</h1>
+    ${zone?`<p>Final strength in the zone · <span class="sea">${zone.counts[0]} friendly</span> / <span class="red">${zone.counts[1]} enemy</span></p>`:op?runSummary(s):`<p>${s.intel?(won?'Ledger, manifest and radio codes secured.':intelCount(s)+' of '+s.intel.length+' files copied. The squad did not reach extraction.'):won?t.alarms===0?'The prisoner is safe. No alarms were raised.':'The prisoner is safe at extraction.':s.prisoner.dead?'A guard killed the scout. Break their line of sight or stop them before the countdown ends.':'No one is standing to complete the rescue.'}</p>`}
     <div class="results">${[['Mission time',clockText(s.time)],['Alarms raised',t.alarms],['Orders given',t.commands],['Guards down',t.neutralized],['Revives',t.revives],['Team accuracy',t.shots?Math.round(t.hits/t.shots*100)+'%':'—']].map(([k,n])=>`<div><span class="mono">${k}</span><b>${n}</b></div>`).join('')}</div>
     ${kitDebrief(s)}
     <div class="stack">
