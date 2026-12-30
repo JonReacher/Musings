@@ -278,9 +278,11 @@ b,strong{font-weight:600}
   .brief-layout,.keyGrid{display:flex;flex-direction:column}.brief-panel{width:100%;min-width:0}.brief-map{width:min(87vw,530px);min-width:0}.keyGrid>.pane{position:static}.pref{flex-wrap:wrap}.bindings{width:100%}.brief-hint{flex-wrap:wrap}
 }
 
-#battle-line{position:absolute;pointer-events:none;left:50%;top:9%;transform:translateX(-50%);white-space:pre;
-  color:#f6edd5;background:#101815c9;border-bottom:1px solid #d5b4778c;padding:.45em .85em;font:500 clamp(9px,1vw,13px) var(--mono)}
+#battle-line{position:absolute;pointer-events:none;left:50%;top:9%;transform:translateX(-50%);white-space:pre-wrap;
+  width:max-content;max-width:96%;text-align:center;overflow-wrap:anywhere;color:#ffe594;background:#101815c9;
+  border-bottom:1px solid #d5b4778c;padding:.35em .85em;font:500 clamp(9px,1vw,13px)/1.5 var(--mono)}
+#battle-line::first-line{color:#f6edd5}
 #app:not([data-screen=game]) #battle-line{display:none}
-@media(max-width:640px){#battle-line{white-space:normal;width:max-content;max-width:96%;text-align:center;top:16%}}
+@media(max-width:640px){#battle-line{white-space:pre-line;top:16%}}
 .mission-options:has(#battle-intensity){grid-template-columns:minmax(0,1fr) auto auto}
 .mission-options:has(#battle-intensity) .grow{grid-column:1/-1}

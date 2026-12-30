@@ -69,5 +69,12 @@ export function infernoMap(preset='frontline'){
     {kind:'flare',x:0,z:-2,spread:8,radius:35,delay:6,interval:60,rounds:1,spacingMs:500,duration:15,cosmetic:false},
     {kind:'distant',x:0,z:-64,spread:26,radius:6,delay:3,interval:25,rounds:2,spacingMs:1700,duration:3,cosmetic:true}
   ]
+  // Omit a point to follow the front. Triggers only fire when their
+  // prerequisite is met, e.g. a real loss of a friendly position.
+  map.battlefield.events=[
+    ['contested',0,40],['overrun',0,50],['smoke',7,65],['emergency',12,45],
+    ['breakthrough',18,80],['counterattack',22,50],['outage',24,65],
+    ['resupply',27,65],['convoy',32,70],['barrage',40,60],['crash',48,130]
+  ].map(([kind,delay,interval])=>({kind,delay,interval}))
   return map
 }

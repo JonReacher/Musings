@@ -61,3 +61,13 @@ export function presentBattle(view,weapons,e){
     case 'vehicle.loss':detonation(view,weapons,e,v.k);break
   }
 }
+
+// An outage outlives its announcement. Seed the existing lighting system
+// once per view and deadline, including when a guest reconnects mid-event.
+export function syncOutage(view){
+  const {sim}=view,b=sim.battlefield,o=b?.outage
+  if(!o||o.until<=sim.time||view.powerUntil===o.until)return
+  const {x,z}=b.points[o.point]
+  view.inferno.trigger('environment.power',{x,z,y:sim.world.height(x,z),radius:22,duration:o.until-sim.time})
+  view.powerUntil=o.until
+}

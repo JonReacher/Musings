@@ -1,3 +1,4 @@
+import {startIncidents,advanceIncidents} from './inferno/incidents.js'
 import {startDirector,advanceDirector} from './inferno/director.js'
 import {startBarrage,advanceBarrage} from './inferno/barrage.js'
 import {advanceMotor,startMotor} from './inferno/motor.js'
@@ -191,6 +192,7 @@ export class Mission {
       startMotor(this)
       startBarrage(this)
       startDirector(this)
+      startIncidents(this)
     }
     this.clock=0
     for(const a of this.friendlies)if(a.slot===0||a.slot===2)a.crouch=a.startLow=true
@@ -956,6 +958,7 @@ export class Mission {
       advanceBattle(this,dt)
       advanceMotor(this,dt)
       advanceBarrage(this)
+      advanceIncidents(this,dt)
     }
     advanceRounds(this,dt)
     if(this.status!=='live')return

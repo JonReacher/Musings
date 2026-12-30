@@ -87,6 +87,10 @@ async function observe(page,authority=true){
     return current&&current!==counts(before)
   },initial,{timeout:60000})
   console.log('Observed from spawn',initial,'→',await line.innerText())
+  if(process.env.WATCH_TASK){
+    await page.waitForFunction(()=>/s left/.test(document.getElementById('battle-line').innerText),null,{timeout:50000})
+    console.log('Live assignment',await line.innerText())
+  }
 }
 async function solo(){
   const page=await open()
@@ -177,6 +181,13 @@ async function online(){
   await click(guest,'net-ready')
   await click(host,'net-launch')
   await Promise.all([observe(host),observe(guest,false)])
+  if(qa&&process.env.WATCH_TASK){
+    const tasks=await Promise.all([host,guest].map(page=>page.evaluate(()=>{
+      const {point,kind,until}=testGame.sim.battlefield.task
+      return {point,kind,until:Math.round(until*100)}
+    })))
+    assert.deepEqual(tasks[0],tasks[1])
+  }
   if(qa&&preset)for(const page of [host,guest])
     assert.equal(await page.evaluate(()=>testGame.sim.battlefield.config.preset),preset)
   await guest.keyboard.press('h')

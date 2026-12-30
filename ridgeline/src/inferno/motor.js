@@ -1,6 +1,6 @@
 import {hullContains} from './hulls.js'
 import {smokeBlocks} from '../environment-smoke.js'
-import {bearing,clamp,diff,dist,dist2,lerp,pos} from '../world.js'
+import {bearing,clamp,diff,dist,dist2,edgeDist,lerp,pos} from '../world.js'
 import {up} from '../combat.js'
 import {faction,reinforce,signal} from './front.js'
 
@@ -26,16 +26,20 @@ export function startMotor(s){
   for(const v of b.vehicles)if(!v.delay)arrive(s,v)
 }
 
+function canArrive(s,v){
+  const p=v.from
+  return v.kind==='heli'||!s.units.some(u=>u.hp&&dist2(u,p)<18)&&
+    !s.battlefield.vehicles.some(o=>o!==v&&o.active&&(o.kind!=='heli'||o.crashed)&&dist2(o,p)<49)
+}
 function arrive(s,v){
-  const b=s.battlefield,{from,to,kind}=v
+  const b=s.battlefield,{from,to,kind}=b.config.vehicles[v.index]
   const hp=kind==='mg'?1:2
-  if(kind!=='heli'&&(s.combatants.some(u=>u.hp&&dist2(u,from)<16)||
-    b.vehicles.some(o=>o!==v&&o.active&&o.kind!=='heli'&&dist2(o,from)<49))){
+  if(!canArrive(s,v)){
     v.ready=s.time+2
     return
   }
   const yaw=bearing(from,to)
-  Object.assign(v,from,{hp,integrity:hp,active:true,crashed:false,progress:0,returning:false,delivered:false,
+  Object.assign(v,from,{hp,integrity:hp,active:true,crashed:false,progress:0,returning:false,delivered:false,to,convoy:null,
     y:s.world.height(from.x,from.z)+(kind==='heli'?22:0),yaw,turret:yaw,burst:0,target:null,
     speed:0,scan:s.time+b.random()*.35,fire:s.time+1+b.random()*1.4,arrived:s.time})
   b.stats.vehicles.deployed++
@@ -46,10 +50,62 @@ function hitVehicle(s,v,amount,by){
   v.hp=v.integrity=Math.max(0,v.hp-amount)
   if(v.hp)return
   s.battlefield.stats.vehicles.kills++
+  v.lost=s.time
   v.ready=s.time+v.respawn/(s.battlefield.director?.armor||1)
   v.speed=0;v.target=null
   report(s,v,'loss',position(v),{silent:by?.side<2})
   if(v.kind==='heli')v.fall=0
+}
+
+// Keep scripted pushes and wrecks out of insertion, extraction and objective
+// areas. A route extension belongs to this one vehicle life, never the map.
+function protectedLane(s,a,b){
+  const near=p=>edgeDist(a,b,p.x,p.z)<7
+  return s.battlefield.sanctuaries.some(near)||s.intel?.some(near)||s.prisoner&&near(s.prisoner)
+}
+function pushThrough(s,v,p){
+  if(v.to!==s.battlefield.config.vehicles[v.index].to)return false
+  const length=dist(v.from,v.to),dx=(v.to.x-v.from.x)/length,dz=(v.to.z-v.from.z)/length
+  const across=(p.x-v.to.x)*dx+(p.z-v.to.z)*dz
+  if(across<0||across>16)return false
+  const beyond=n=>pos(v.to.x+dx*(across+n),v.to.z+dz*(across+n))
+  const to=beyond(6),nose=beyond(9.35)
+  // Use the same street margin as authored lanes and ignore only this
+  // tank. Drive still yields to people and moving hulls on each step.
+  if(Math.max(Math.abs(nose.x),Math.abs(nose.z))>s.world.bound-2.1||protectedLane(s,v.to,to)||
+    s.world.trace(v.to,nose,null,null,2.1,false,true,null,v)<=1)return false
+  v.to=to;v.progress=dist(v.from,v)/dist(v.from,to)
+  return true
+}
+
+export function dispatchMotor(s,kind,point){
+  const b=s.battlefield,p=b?.points[point]
+  if(s.status!=='live'||!Number.isInteger(point)||!p||b.director?.armor===0)return false
+  const near=v=>dist2(v.to,p)<(p.radius+12)**2
+  if(kind==='breakthrough')return b.vehicles.some(v=>v.kind==='tank'&&v.f===1&&v.hp&&v.active&&near(v)&&pushThrough(s,v,p))
+  if(kind==='crash'){
+    const v=b.vehicles.find(v=>v.kind==='heli'&&v.active&&v.hp&&dist2(v,p)<(p.radius+8)**2&&
+      !protectedLane(s,v,v)&&!s.friendlies.some(u=>dist2(u,v)<10**2)&&!s.world.blocked(v.x,v.z,3.4,v))
+    if(!v)return false
+    hitVehicle(s,v,v.hp)
+    return true
+  }
+  if(kind!=='convoy')return false
+  // Pair a fresh arrival with a second arrival or a moving escort. Check
+  // both starting areas before moving either slot or consuming any RNG.
+  const ready=v=>!v.f&&near(v)&&(v.active&&v.hp?
+    !v.returning&&v.progress<1&&v.convoy==null:!(v.lost+5>s.time)&&canArrive(s,v))
+  const available=b.vehicles.filter(v=>(v.kind==='tank'||v.kind==='apc')&&ready(v))
+  for(const apc of available)if(apc.kind==='apc'){
+    const tank=available.find(v=>v.kind==='tank'&&(!apc.active||!apc.hp||!v.active||!v.hp)&&dist2(v.from,apc.from)>=49)
+    if(!tank)continue
+    for(const v of [tank,apc]){
+      if(!v.active||!v.hp)arrive(s,v)
+      v.convoy=point
+    }
+    return true
+  }
+  return false
 }
 
 function drive(s,v,dt){
@@ -61,7 +117,7 @@ function drive(s,v,dt){
     if(!v.delivered){
       if(carrier){
         const p=pos(v.x-5*Math.sin(v.yaw),v.z+5*Math.cos(v.yaw))
-        const n=reinforce(s,v.f,p)
+        const n=reinforce(s,v.f,p,v.convoy??undefined)
         b.stats.vehicles.delivered+=n
         report(s,v,'unload',position(v),{count:n})
       }
@@ -72,14 +128,14 @@ function drive(s,v,dt){
     v.returning=true
   }
   const sign=v.returning?-1:1
-  const speed=air?9:carrier?5:3.3
+  const speed=air?9:carrier&&(v.convoy==null||v.returning)?5:3.3
   v.speed=Math.min(speed,v.speed+dt*2.5)
   const t=clamp(v.progress+sign*v.speed*dt/length,0,1)
   const x=lerp(v.from.x,v.to.x,t),z=lerp(v.from.z,v.to.z,t)
   if(!air){
     const q=pos(x,z)
-    if(b.vehicles.some(o=>o!==v&&o.active&&o.kind!=='heli'&&dist2(o,q)<49)||
-      s.combatants.some(u=>u.hp&&dist2(u,q)<18&&dist2(u,q)<dist2(v,u))){
+    if(b.vehicles.some(o=>o!==v&&o.active&&(o.kind!=='heli'||o.crashed)&&dist2(o,q)<49)||
+      s.units.some(u=>u.hp&&dist2(u,q)<18&&dist2(u,q)<dist2(v,u))){
       v.speed=0;return
     }
   }
