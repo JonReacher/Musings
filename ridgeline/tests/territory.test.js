@@ -119,3 +119,12 @@ test('Force design checks gate positions, capacity, routes and the optional cloc
     assert.throws(()=>deploymentWorld(map))
   }
 })
+test('Earlier territorial files inherit fresh assembly points in editor copies',async()=>{
+  const {editableMap}=await import('../src/editor-state.js')
+  const map=infernoMap()
+  map.battlefield.territory={...zone}
+  const {sides}=editableMap(map).battlefield.territory
+  assert.deepEqual(sides[0].spawns,[map.battlefield.bases[0]])
+  assert.deepEqual(sides.map(s=>s.reserve),[150,150])
+  assert.ok(!map.battlefield.territory.sides)
+})

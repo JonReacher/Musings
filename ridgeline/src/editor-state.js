@@ -16,6 +16,7 @@ function keep(src,dest){
   if(Object.keys(fields).length)extra.set(dest,fields)
 }
 function keepOperation(src,dest){
+  if(src==null)return // Defaults can introduce new lists and nested positions.
   // Walk the bounded, validated tree. Unknown author data stays opaque.
   if(!Array.isArray(dest))keep(src,dest)
   for(const key of Object.keys(dest))if(dest[key]&&typeof dest[key]==='object')keepOperation(src[key],dest[key])
