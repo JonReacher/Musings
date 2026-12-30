@@ -239,6 +239,7 @@ export function uniqueName(name,maps){
 export function mapStatus(map){
   try{
     const m=checkMission(map)
+    if(m.battlefield?.territory)return {ok:true,message:'Both squads can reach the control zone. Check deployments in Battlefield.'}
     if(m.operations)return {ok:true,message:'Classic and '+m.operations.length+' operation'+(m.operations.length===1?'':'s')+' ready. Both squads have routes.'}
     return {ok:true,message:m.intel?'Both squads can reach all three cases and extraction.':'Both squads can reach the prisoner and extraction.'}
   }

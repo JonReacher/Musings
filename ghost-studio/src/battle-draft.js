@@ -1,7 +1,8 @@
-import {at,clamp,deploymentWorld,dist,edgeDist,mapBound,pos,round,singles} from '../../ridgeline/src/world.js'
+import {at,clamp,deploymentWorld,dist,edgeDist,mapBound,pos,round,singles,World} from '../../ridgeline/src/world.js'
 import {editableMap,configureTheater,editorFields} from '../../ridgeline/src/editor-state.js'
 import {mapSizes} from '../../ridgeline/src/landform.js'
 import {cleanBattlefield,barrageKinds,incidentKinds} from '../../ridgeline/src/inferno/config.js'
+import {planInteriors} from '../../ridgeline/src/rooms.js'
 import {mobileLabel} from '../../ridgeline/src/inferno/hulls.js'
 
 // A panel holds its own copy until Apply. Never turn author fields into an
@@ -48,8 +49,16 @@ function near(origin,limit,test){
   }
 }
 
-export function startBattle(map){
-  const w=deploymentWorld(battleMap(map,null)),alpha=at(w.map,'alpha')
+function layoutWorld(map){
+  // Territory ignores the rescue, cases and classic guards. Their old
+  // marker positions must not block work on a new infantry deployment.
+  const layout=battleMap(map,null)
+  planInteriors(layout)
+  return new World(layout)
+}
+
+export function startBattle(map,territorial=false){
+  const w=territorial?layoutWorld(map):deploymentWorld(battleMap(map,null)),alpha=at(w.map,'alpha')
   const used=[],safe=protectedSites(w.map)
   const across=Math.abs(alpha.x)>Math.abs(alpha.z)
   const side=Math.sign(across?alpha.x:alpha.z)||1
@@ -83,7 +92,7 @@ function vehicleRoute(map,battle,kind,f){
     }
     return {from:pass(-50),to:pass(50)}
   }
-  const w=deploymentWorld(battleMap(map,null)),fixed=protectedSites(w.map)
+  const w=battle.territory?layoutWorld(map):deploymentWorld(battleMap(map,null)),fixed=protectedSites(w.map)
   const mg=kind==='mg',pad=mg?1:2.1
   const used=battle.vehicles??[]
   // Tanks and carriers need space beyond each endpoint for the hull.
