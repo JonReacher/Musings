@@ -4,6 +4,18 @@
 
 The baseline is main `b080476` after [PR 117](https://github.com/JonReacher/Musings/pull/117). Part 4 builds on [combat and sound](PROJECT_INFERNO.md), [the host simulation](PROJECT_INFERNO_PART2.md) and [Studio](PROJECT_INFERNO_PART3.md). Use Node 24, run `npm ci` under ridgeline, then `npm run build:qa` for tests and `npm run build` to regenerate both release pages. Keep the map and game code in the same release.
 
+## Play the current battle
+
+Open **Cinder Lane: Inferno** in solo or choose it as the host in Online co-op. Both commanders need the current release. Alpha and Bravo each lead a five-person squad. They are included in friendly starting strength. The rest of the army acts independently.
+
+- Hold twice the opposing infantry strength inside the 98 m circle for two uninterrupted minutes. At 40 against 20 the clock runs. At 40 against 21 it resets. Vehicles provide fire support. Presence on foot determines control.
+- From Alpha, walk roughly 30 m north onto the South Battery roof. The slope leads to the overlook at (0, 60). Press **Tab** or **View** to locate Church Row, Market and Machine Works. The named positions are landmarks, and the ring is the scoring area.
+- Your squad starts on return fire. **Q** or **LB** opens orders. Hold part of the line with one pair and send the other to reinforce an exposed approach. A soldier covering a gate from outside the circle contributes only after entering it.
+- Both factions start with 40 soldiers and can field up to 44 each. Up to six more can arrive every 18 seconds. The first 40 cost no reserve. A blocked entry costs nothing. The timer keeps running on the tactical map and during a co-op field menu. Pausing solo freezes it.
+- Read the final chart alongside the ledger. A side can win while the other still has soldiers in reserve if its opponents cannot reach the ring in time.
+
+For another map, open **Mission → Objective → Territorial Supremacy** in [Ghost Studio](https://jonragland.com/ghost-studio/). See [authoring and validation](#author-another-territorial-supremacy-mission) for placement, presets, the Level CLI and transfer checks. The milestone notes below describe successive builds, including earlier rescue and balance experiments.
+
 ## Milestone 1 · inferno/cinder-lane-map
 
 ### Expanded city
@@ -36,7 +48,7 @@ The matched co-op capability carries absolute totals, leader and hold time. Gues
 
 ## Milestone 3 · inferno/attrition-reinforcements
 
-[Territorial rules PR 119](https://github.com/JonReacher/Musings/pull/119) merged at `27d735c`. Both deployed pages matched the checked builds. The following optional entries inside `territory` extend its defaults. Two independent `sides` are always in friendly, enemy order.
+[Territorial rules PR 119](https://github.com/JonReacher/Musings/pull/119) merged at `27d735c`. Both deployed pages matched the checked builds. The following entries show the original file defaults. They still apply when loading older raw missions. New Studio missions use the settings documented in milestone 9. Two independent `sides` are always in friendly, enemy order.
 
 ```json
 {
@@ -189,3 +201,32 @@ The longer run used `--seconds 1800 --seed 7 --cpu` and stopped at the actual re
 The full battle averaged 43.2 infantry and 5.0 live support units. The 9,330 route searches took 0.194 ms median and 5.72 ms p95 by wall clock. Territorial recounts took 0.006 ms median and 0.057 ms p95. The 26 reinforcement ticks took 13.35 ms median and 58.54 ms p95. Overall tick p99 was 32.74 ms with a 694 ms outlier. The p95 reinforcement spike exceeded a 30 Hz step. Host timing includes scheduling delays on the shared machine. These runs exclude rendering, audio, transport and player input. Heap figures include the measuring script and exclude GPU memory.
 
 The integrated release passed the Cinder solo briefing, Hold, walk, tactical map, pause, restart and exit sequence. Recheck frame times with `node tests/cinder-profile.mjs` in a quiet browser session. Profile the final force settings separately from the earlier controlled before/after comparison.
+
+## Milestone 9 · inferno/final-polish
+
+[Performance PR 125](https://github.com/JonReacher/Musings/pull/125) merged at `659145e`. Commander and Studio matched the published builds. The [milestone PRs](https://github.com/JonReacher/Musings/pulls?q=is%3Apr+is%3Amerged+head%3Ainferno%2F) follow the six Part 3 releases. To resume, fetch main, check the city JSON against the force table below, install the locked dependencies with Node 24 under ridgeline and regenerate both builds. After each change, test solo, both co-op profiles and a fresh Studio mission. Keep the built-in rescue available.
+
+### Current force settings
+
+| Setting | Friendly | Enemy |
+| --- | ---: | ---: |
+| Opening infantry | 40 | 40 |
+| Additional reserves | 270 | 255 |
+| Maximum total infantry | 310 | 295 |
+| Active cap | 44 | 44 |
+| Maximum wave | 6 | 6 |
+| Interval | 18 s | 18 s |
+| Follow-on support deployments | 18 | 18 |
+
+The current target is 70–80% enemy victories without player squads, with at least 15 minutes before a decision. Enemy vehicles inflicted substantially more casualties among the southern infantry in early trials. Its extra 15 soldiers help sustain a counterattack. These are published, finite forces. The host never checks who is winning to change a reserve, weapon or victory condition. The mission awards a valid hold immediately, even if a particularly decisive battle ends sooner than 15 minutes.
+
+Opening strength, reserves, interval, wave, cap and support replacements now come from the shipped city when creating a new territorial mission in Studio, the Level CLI catalog or a new recipe. The radius and positions depend on the destination map. The editor still supports mirroring and independently adjusting either force. A saved mission retains its explicit settings. The reader retains prior defaults for old, sparse version 4 files. New recipe histories preserve a copy of their original defaults for later updates or verification.
+
+The briefing identifies both sides' opening numbers, reserves, wave schedule and cap. The co-op lobby names the opening reserve for each side. The pause menu reports current numbers. The chart identifies the tactical positions used in incident messages. Night briefings retain the map, order and optics controls.
+
+### Final integration checks
+
+- The Studio battle suite passed all 15 checks. `python3 ghost-studio/test-territory.py` verified the new default values, then built and exported an asymmetric mission, imported it in a fresh Commander profile and deployed it. The city file passed static checks with zero errors and nine load advisories. These cover the 88 infantry slots, each side’s support and possible simultaneous peaks for six effect pools. Bursts, pressure rings, flashes, aircraft effects, site lights and craters can reach their display caps.
+- In `node tests/cinder-rounds.mjs` the release candidate responded to mouse fire, movement through the Gamepad API, keyboard pause and three restarts. Four post-GC JavaScript heaps measured 32, 32, 33 and 33 MiB. On exit, the environment, effects, simulation and cue player were cleared and the heap fell to 17 MiB. This measurement excludes graphics buffers and native allocations. The separate simulated Xbox exercise passed a classic rescue, orders, identification, optics, sprint, switching, recon routes and reconnect.
+- The two-profile co-op check exchanged 65,007 transfer units in 12 chunks and agreed on 40 / 40 inside, 270 / 255 reserves, 18 / 18 vehicle replacements and all 98 actor slots. Bravo’s crouch input was acknowledged. These are independent Chromium profiles with an ordered local channel. Internet latency, relay availability and physical controllers remain unmeasured.
+- In the final seed 47 rooftop exercise, the commander climbed the southern slope and stayed at 60 HP through 310.43 mission seconds with zero shots. Independent infantry fired 2,235 / 2,320 rounds and lost 47 / 54 soldiers. Their 15 / 16 waves left 219 / 200 in reserve. The host recorded 45 mortar impacts, 36 artillery impacts, six flares, 12 smoke impacts, 19 support losses including fixed guns and all nine incident types. At the last sample, 42 / 36 counted in the ring and the city was contested. The sampled peaks were 88 infantry, nine support units, 48 voices, 48 traces, 768 particles, four lights, 64 scars and 180 plumes. These are functional sound and rendering checks. They cannot establish perceived audio quality on headphones or performance on a hardware GPU.
