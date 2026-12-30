@@ -36,14 +36,13 @@ test('four armoured avenues stay open and each approach connects to the avenue, 
 })
 
 test('an ordinary squad can climb South Battery on foot and descend into the market',()=>{
-  const sim=new Mission(map)
+  const sim=new Mission(map,{battleSeed:47})
   const leader=sim.players[0]
-  for(const guard of sim.guards)Object.assign(guard,{hp:0,dead:true})
   for(const goal of [pos(0,60),pos(0,40)]){
     for(const p of sim.world.nav.path(leader,goal)){
       let remaining=900
       while(dist(leader,p)>.1){
-        assert.ok(--remaining>0)
+        assert.ok(--remaining>0,JSON.stringify([p,leader.x,leader.z,sim.time,sim.status]))
         sim.inputs[0]={...neutral(),yaw:bearing(leader,p),z:1}
         sim.step(1/30)
       }
@@ -51,4 +50,22 @@ test('an ordinary squad can climb South Battery on foot and descend into the mar
     assert.ok(dist(leader,goal)<.12)
     assert.equal(sim.world.height(leader.x,leader.z),goal.z===60?5:0)
   }
+})
+
+test('the showcase runs a continuous two-minute hold with two finite armies and no clock limit',()=>{
+  const {territory:z,preset,vehicles,barrages,events}=map.battlefield
+  assert.deepEqual([z.x,z.z,z.radius,z.ratio,z.hold,z.minimum,z.timeLimit],[0,0,98,2,120,1,0])
+  assert.equal(preset,'inferno')
+  assert.deepEqual(z.sides.map(s=>s.start),[40,40])
+  for(const side of z.sides){
+    assert.equal(side.spawns.length,3)
+    assert.equal(side.starts.length,3)
+    assert.ok(side.spawns.every(p=>dist(p,z)>z.radius))
+    assert.ok(side.starts.every(p=>dist(p,z)<z.radius))
+    assert.ok(side.reserve>150&&side.cap<=50&&side.replacements>0)
+  }
+  assert.deepEqual(['tank','apc','heli','mg'].map(k=>vehicles.filter(v=>v.kind===k).length),[4,4,2,2])
+  assert.deepEqual(['mortar','artillery','smoke','flare'].map(k=>barrages.filter(r=>r.kind===k).length),[2,1,2,1])
+  assert.ok(events.some(e=>e.kind==='counterattack')&&events.some(e=>e.kind==='crash'))
+  assert.ok(map.studioEffects.cues.length>=35)
 })

@@ -1,3 +1,4 @@
+import {territoryReport} from './inferno/debrief.js'
 import {territoryBrief,territoryLegend} from './inferno/strip.js'
 import {missionChoice,rosterOptions} from './roster.js'
 import {mesa,landscapeReady} from './mesa.js'
@@ -364,17 +365,18 @@ export function pause(app){
 }
 export function debrief(app){
   const s=app.sim,t=s.stats,won=s.status==='won',op=s.operation
-  const zone=s.territory,verdict={won:'City secured',lost:'City lost',draw:'Draw'}
-  const outcome={won:'Operation complete',time:'Time expired',position:'Position lost',team:'Squad down'}
-  return `<div class="small-menu debrief enters${op?' op-report':''}"><div class="eyebrow">After action &nbsp; / &nbsp; ${esc(app.map.name)}</div>
-    <h1 class="hero">${zone?verdict[s.status]:op?outcome[op.reason]:won?'Extracted':s.prisoner?.dead?'Prisoner lost':'Squad down'}</h1>
-    ${zone?`<p>Final strength in the zone · <span class="sea">${zone.counts[0]} friendly</span> / <span class="red">${zone.counts[1]} enemy</span></p>`:op?runSummary(s):`<p>${s.intel?(won?'Ledger, manifest and radio codes secured.':intelCount(s)+' of '+s.intel.length+' files copied. The squad did not reach extraction.'):won?t.alarms===0?'The prisoner is safe. No alarms were raised.':'The prisoner is safe at extraction.':s.prisoner.dead?'A guard killed the scout. Break their line of sight or stop them before the countdown ends.':'No one is standing to complete the rescue.'}</p>`}
-    <div class="results">${[['Mission time',clockText(s.time)],['Alarms raised',t.alarms],['Orders given',t.commands],['Guards down',t.neutralized],['Revives',t.revives],['Team accuracy',t.shots?Math.round(t.hits/t.shots*100)+'%':'—']].map(([k,n])=>`<div><span class="mono">${k}</span><b>${n}</b></div>`).join('')}</div>
-    ${kitDebrief(s)}
-    <div class="stack">
+  const actions=`
     ${app.side===0?btn('Replay mission','restart','rotate','primary big'):'<p class="sea">Waiting for the host to restart.</p>'}
     ${replayOptions(app)}
     ${app.playtest?app.bench.playtestButton():''}
-    ${btn(app.playtest?'Return to editor':'Main menu','leave',app.playtest?'editor':'home')}</div></div>`
+    ${btn(app.playtest?'Return to editor':'Main menu','leave',app.playtest?'editor':'home')}`
+  if(s.territory)return territoryReport(s,clockText,kitDebrief(s),actions)
+  const outcome={won:'Operation complete',time:'Time expired',position:'Position lost',team:'Squad down'}
+  return `<div class="small-menu debrief enters${op?' op-report':''}"><div class="eyebrow">After action &nbsp; / &nbsp; ${esc(app.map.name)}</div>
+    <h1 class="hero">${op?outcome[op.reason]:won?'Extracted':s.prisoner?.dead?'Prisoner lost':'Squad down'}</h1>
+    ${op?runSummary(s):`<p>${s.intel?(won?'Ledger, manifest and radio codes secured.':intelCount(s)+' of '+s.intel.length+' files copied. The squad did not reach extraction.'):won?t.alarms===0?'The prisoner is safe. No alarms were raised.':'The prisoner is safe at extraction.':s.prisoner.dead?'A guard killed the scout. Break their line of sight or stop them before the countdown ends.':'No one is standing to complete the rescue.'}</p>`}
+    <div class="results">${[['Mission time',clockText(s.time)],['Alarms raised',t.alarms],['Orders given',t.commands],['Guards down',t.neutralized],['Revives',t.revives],['Team accuracy',t.shots?Math.round(t.hits/t.shots*100)+'%':'—']].map(([k,n])=>`<div><span class="mono">${k}</span><b>${n}</b></div>`).join('')}</div>
+    ${kitDebrief(s)}
+    <div class="stack">${actions}</div></div>`
 }
 export function clockText(n){return Math.floor(n/60).toString().padStart(2,'0')+':'+Math.floor(n%60).toString().padStart(2,'0')}

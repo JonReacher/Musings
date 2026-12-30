@@ -25,6 +25,7 @@ import {siestaMap,siestaName} from './siesta.js'
 import {infernoMap} from './inferno/map.js'
 import {territoryBrief,territoryLegend} from './inferno/strip.js'
 import {superior,territoryOutcome} from './inferno/territory.js'
+import {packReport,readReport} from './inferno/report.js'
 import {presets} from './inferno/director.js'
 import {barrageKinds,incidentKinds,taskKinds} from './inferno/config.js'
 import {Chart} from './cartography.js'
@@ -40,7 +41,7 @@ const VERSION=10
 const TERRAIN_REVISION=2
 const OPERATION_REVISION=1
 const INFERNO_REVISION=5
-const TERRITORY_REVISION=2
+const TERRITORY_REVISION=3
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -65,6 +66,7 @@ const refusals={
 }
 const pad=(x,n=4)=>String(x).padStart(n,'0')
 const now=()=>performance.now()
+const CITY_LOAD_MS=120000
 const num=(v,a,b,d=0)=>Number.isFinite(v)?clamp(v,a,b):d
 const eventPoint=(p,limit)=>[p?.x,p?.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=limit)&&Number.isFinite(p.y)&&Math.abs(p.y)<500
 const eventNormal=n=>n==null||Array.isArray(n)&&n.length===3&&[0,1,2].every(i=>Number.isFinite(n[i])&&Math.abs(n[i])<=1.001)
@@ -469,6 +471,7 @@ export function snapshot(sim,ack){
     ...(sim.battlefield?.config.preset?{director:packDirector(sim.battlefield.director)}:{}),
     ...(sim.battlefield?.config.events?.length?packIncidents(sim.battlefield):{}),
     ...(sim.territory?{territory:packTerritory(sim.territory)}:{}),
+    ...(sim.territory&&sim.status!=='live'?{report:packReport(sim.territory.report)}:{}),
     pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
@@ -654,6 +657,9 @@ export class Replica {
     if(!validSites(data.sites,sim)||!validCraters(sim,data)||!validDirector(sim.battlefield,data.director))return false
     const territory=readTerritory(sim,data,this.initial)
     if(!validIncidents(sim.battlefield,data)||territory===null)return false
+    const report=readReport(sim,territory,data)
+    if(report===null)return false
+    if(report)territory.report=report
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false
@@ -1191,6 +1197,11 @@ export class Online {
     if(!this.approved)return
     this.lastSeen=now()
     if(this.streaming)this.app.waiting=false
+    if(!host&&p.t==='loading'&&this.streaming&&p.session===this.session&&this.map?.battlefield?.territory){
+      // A restart can rebuild the host renderer before the next start packet.
+      this.loadingUntil=now()+CITY_LOAD_MS
+      return
+    }
     if(p.t==='ping'){if(Number.isFinite(p.time))send(channel,{t:'pong',time:p.time});return}
     if(p.t==='pong'&&Number.isFinite(p.time)){this.latency=Math.round(num(now()-p.time,0,9999));return}
     if(p.t==='selecting'&&this.stage==='lobby'&&!this.suspended&&!this.transit&&p.id===this.revision){
@@ -1315,7 +1326,11 @@ export class Online {
     clearInterval(this.heartbeat)
     this.heartbeat=setInterval(()=>{
       const silence=now()-this.lastSeen
-      if(this.partner&&silence>24000){
+      // Either renderer can block its JS thread while building a large
+      // battlefield. The guest can still be in Ready during the host build.
+      const loading=this.map?.battlefield?.territory&&
+        (!this.streaming&&(this.ready||this.connected)||this.loadingUntil>now())
+      if(this.partner&&silence>(loading?CITY_LOAD_MS:24000)){
         const ch=this.partner;this.closed(ch);ch.close();return
       }
       if(this.connected&&this.streaming)this.app.waiting=silence>3900
@@ -1484,6 +1499,7 @@ export class Online {
   }
   restart(){
     if(this.role!=='host'||!this.connected||!this.streaming||!this.partner?.open)return
+    if(this.map.battlefield?.territory)send(this.partner,{t:'loading',session:this.session})
     this.session++;this.launch(0,false)
     if(this.connected)send(this.partner,{t:'start',id:this.revision,selection:this.selection??undefined,session:this.session,resume:false})
   }
@@ -1497,7 +1513,6 @@ export class Online {
     this.ack=this.lastSeq=this.ticks=0
     this.remoteActor=null;this.triggerHeld=false
     this.tokens=MAX_ACTIONS;this.tokenTime=now()
-    this.arm(25000,'Your partner did not finish loading. Open a fresh lobby and deploy again.')
     a.radial?.close()
     if(side===0&&resume&&previous){
       const bravo=previous.players[1]
@@ -1513,6 +1528,13 @@ export class Online {
       a.input.unlocked=wasUnlocked
       if(!a.sim||a.sim===previous){this.fail('Could not start multiplayer. Check WebGL support and try again.');return}
     }
+    // Launch builds local geometry synchronously. Start the peer timeout
+    // only when this client is ready to send start/loaded. The second
+    // profile may need a full terrain and unit build of its own.
+    this.lastSeen=now()
+    this.loadingUntil=0
+    const loading=this.map.battlefield?.territory?CITY_LOAD_MS:25000
+    this.arm(loading,'Your partner did not finish loading. Open a fresh lobby and deploy again.')
     // The HUD tracks waiting and mouse capture live. Timed notices can
     // outlast a fast restart or disappear while a slow partner still loads.
     if(side===1)this.replica=new Replica(a.sim)

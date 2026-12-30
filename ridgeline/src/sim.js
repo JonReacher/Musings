@@ -433,7 +433,10 @@ export class Mission {
         u.returnAt=this.time+6
         this.battlefield.stats.losses[f]++
         signal(this,'infantry.loss',{unit:u.id,f,x:u.x,z:u.z})
-        if(f&&from.side<2)this.stats.neutralized++
+        if(f&&from.side<2){
+          this.stats.neutralized++
+          if(this.territory)this.territory.report.kills[from.side]++
+        }
         return
       }
       if(u.role==='vip'){
