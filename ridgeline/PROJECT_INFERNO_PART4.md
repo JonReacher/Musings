@@ -33,3 +33,27 @@ Add `"territory":{"x":0,"z":0,"radius":28,"ratio":2,"hold":120,"minimum":1}` to 
 The three positions direct local movement. Only the circle determines victory. A soldier on its boundary qualifies. A sole occupying faction still has to meet the minimum and complete the hold. The host samples the canonical actor table after damage, treatment and movement. It skips unspawned, incapacitated, embarked or dead actors. A transfer starts a new hold, losing the ratio resets it, and an empty zone earns no time. A wipe of Alpha alone does not decide the result. Solo pause stops the simulation. A connected player's field menu leaves the shared clock running, while disconnect suspension stops it for both.
 
 The matched co-op capability carries absolute totals, leader and hold time. Guests never count interpolated poses or apply awards. The 108 network tests included malformed snapshots, duplicate packets, termination, restart and rejoin. The UI tests check the ring and tactical cursor. `node tests/territory-browser.mjs` in ridgeline loads South Hill from a normal browser save, issues Hold, opens the chart, pauses during a six-second hold, wins and restarts. Both QA and release passed. To repeat core tests, run `node --test tests/territory*.test.js tests/inferno-network.test.js`. The next branch adds finite forces. This first rule-only release disables automatic infantry recycling and shows zero reserves.
+
+## Milestone 3 · inferno/attrition-reinforcements
+
+[Territorial rules PR 119](https://github.com/JonReacher/Musings/pull/119) merged at `27d735c`. Both deployed pages matched the checked builds. The following optional entries inside `territory` extend its defaults. Two independent `sides` are always in friendly, enemy order.
+
+```json
+{
+  "timeLimit":0, "resolution":"draw",
+  "sides":[
+    {"start":40,"cap":50,"reserve":150,"interval":45,"wave":10,
+     "starts":[{"x":0,"z":32}],"spawns":[{"x":0,"z":32}],"route":[],
+     "vehicles":true,"replacements":4},
+    {}
+  ]
+}
+```
+
+Each omitted list of starts or gates inherits the corresponding base. Use one to eight starting positions, one to eight gates outside the ring, and up to twelve waypoints shared by that faction. The host tries physical positions around clear gates. A blocked opening retries. A missed wave waits for the next scheduled opportunity. The AI can bypass a stalled waypoint but earns no control until it actually enters the ring.
+
+The five Alpha and, in co-op, five Bravo soldiers come out of friendly starting strength. Reserve at least ten friendly seats for compatibility. The other starting troops and replacements use stable slots up to each cap. A wounded player retains a slot until death. No free player replacements are issued. Each successful deployment after opening debits one reserve soldier. Only active actors consume AI work. The director, carriers and incidents cannot bypass the clock. Carriers provide covering fire. The engine has no embarkable passenger simulation. Each support route has one initial deployment and all subsequent sorties spend a faction replacement, including helicopter returns.
+
+A zero limit means no deadline. Set `timeLimit` in whole seconds and choose `draw` or `majority`. Majority compares eligible infantry inside at expiry. Ties draw. A completed hold takes priority on the same tick. Mutual elimination with no reserves and no pending opening forces draws immediately. Elimination on one side alone does not win the mission.
+
+In Chromium the three-person South Hill reserve fell to one and then zero in two waves. A two-profile QA deployment agreed at 40 soldiers and 150 reserves per side, acknowledged Bravo input and fit 110 actor slots. A 96-second host/replica run accepted 1,440 snapshots (7,792 characters at peak). The focused tests cover full and partial waves, blocked gates, revive eligibility, vehicle budgets, timeouts, transfer and restart. Run `node --test tests/territory*.test.js tests/inferno-network.test.js` in ridgeline. Continue with the AI comparison before releasing the city configuration.
