@@ -118,10 +118,18 @@ export function reinforce(sim,f,start,preferred){
 // Prefer courtyards and building edges, leaving room on the armored lanes.
 function post(sim,u,p,defending=false){
   const {world,battlefield:b}=sim,zone=b.config.territory
+  // In a deep city one pair covers each approach while the other crosses.
+  // Watch the rear streets from inside the ring, rotating the pairs on
+  // successive orders so a section can replace the lead under pressure.
+  const base=b.config.bases[u.group.f],length=Math.hypot(base.x-p.x,base.z-p.z)||1
+  const depth=Math.max(0,zone.radius-35)
+  const guard=(u.rank>>1)===(u.group.index+Math.floor(sim.time/67))%2
+  const setback=depth*(guard ? .79 : .27)
   let best=p
   for(let i=0;i<5;i++){
     const angle=b.random()*Math.PI*2,r=(.23+b.random()*.88)*p.radius
-    const q=pos(p.x+Math.cos(angle)*r,p.z+Math.sin(angle)*r)
+    const q=pos(p.x+Math.cos(angle)*r+(base.x-p.x)*setback/length,
+      p.z+Math.sin(angle)*r+(base.z-p.z)*setback/length)
     if(dist2(q,zone)>(zone.radius-.6)**2||world.blocked(q.x,q.z,.46)||
       b.lanes.some(v=>edgeDist(v.from,v.to,q.x,q.z)<3)||
       u.group.units.some(a=>a!==u&&a.hp&&a.goal&&dist2(a.goal,q)<2.25)||!world.nav.reachable(p,q))continue
