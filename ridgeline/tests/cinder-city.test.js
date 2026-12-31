@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {checkMission,at,bearing,dist,pos,World,mapBound} from '../src/world.js'
 import {Mission,neutral} from '../src/sim.js'
+import {inRange,incomingFire} from '../src/engagement.js'
 import {validate} from '../../ghost-studio/headless/validate.mjs'
 import {readMission,exportMission} from '../../ghost-studio/src/files.js'
 
@@ -68,6 +69,22 @@ test('the showcase runs a continuous two-minute hold with two finite armies and 
   assert.deepEqual(['mortar','artillery','smoke','flare'].map(k=>barrages.filter(r=>r.kind===k).length),[2,1,2,1])
   assert.ok(events.some(e=>e.kind==='counterattack')&&events.some(e=>e.kind==='crash'))
   assert.ok(map.studioEffects.cues.length>=35)
+})
+
+test('both armies close to 100 ft unless covering as Recon or returning fire',()=>{
+  const sim=new Mission(map,{battleSeed:47}),teams=sim.battlefield.teams
+  for(const [f,team] of teams.entries()){
+    const rifle=team.find(u=>u.hp&&u.kit==='rifleman')
+    const recon=team.find(u=>u.hp&&u.kit==='recon')
+    const attacker=teams[1-f].find(u=>u.hp&&u.kit==='support')
+    assert.ok(inRange(sim,rifle,attacker,30.48**2))
+    assert.ok(!inRange(sim,rifle,attacker,30.49**2))
+    assert.ok(inRange(sim,recon,attacker,40**2))
+    incomingFire(sim,attacker,rifle)
+    assert.ok(inRange(sim,rifle,attacker,40**2))
+    sim.time+=7.1
+    assert.ok(!inRange(sim,rifle,attacker,40**2))
+  }
 })
 
 test('both armies run down their lanes, fire on the move and use nearby cover',()=>{

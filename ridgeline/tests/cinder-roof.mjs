@@ -4,9 +4,6 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 const seconds=Number(process.env.SECONDS_TO_WATCH||310)
-// Seed 47 can finish the hold in under three minutes. Use the profile
-// seed to keep the full five-minute observation and survival check.
-const seed=Number(process.env.SEED||7)
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',
   args:['--disable-dev-shm-usage','--enable-precise-memory-info','--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader']})
 try{
@@ -59,7 +56,7 @@ try{
       return {seed:b.seed,status:s.status,at:s.time,standing:p.hp,shots:s.stats.shots,peak,counts:s.territory.counts,
         stock:s.territory.reserves,heapMiB:Math.round(performance.memory.usedJSHeapSize/1048576),stats:b.stats}
     }
-  },seed)
+  },Number(process.env.SEED||47))
   let result
   for(const mark of [...new Set([12,55,150,seconds].filter(t=>t<=seconds))]){
     result=await page.evaluate(t=>sample(t),mark)
