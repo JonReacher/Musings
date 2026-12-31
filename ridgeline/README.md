@@ -7,6 +7,8 @@ Open [Ghost Commander v0.11.0](index.html) in a desktop browser for solo play an
 
 [Armory and weapon roster](ARMORY.md) · [Gunplay and suppression](GUNPLAY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
+**Campaign development:** [The Gazprimov Campaign — story, enemy, mission motivation and concept art](GAZPRIMOV_CAMPAIGN.md).
+
 ## Story prototype · Night Register
 
 [Play Cinder Lane · Night Register](https://jonragland.com/ridgeline/?mission=cinder-story) or select it under **Solo mission** or **Online co-op**. Keep scenario **1 · Night Register**. **Roll** changes the deployment. The host chooses the seed for both commanders.
