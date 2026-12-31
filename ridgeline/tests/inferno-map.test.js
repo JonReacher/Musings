@@ -32,7 +32,8 @@ test('Ash Crossing geometry plays through with ordinary version 4 case and extra
 
 test('all cases and extraction remain playable with both armies, barrages and secondary goals live',()=>{
   // This battle exercises both outcomes for the optional front objectives.
-  const sim=new Mission(checkMission(infernoMap()),{battleSeed:1})
+  const sim=new Mission(checkMission(infernoMap()),{battleSeed:5})
+  sim.order(0,0,'free')
   playCases(sim)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)
@@ -41,8 +42,9 @@ test('all cases and extraction remain playable with both armies, barrages and se
 })
 
 test('Ash Crossing can recover the last file after a helper goes down under fire',()=>{
-  // Live fire interrupts the last search with a second helper in reach.
-  const sim=new Mission(checkMission(infernoMap()),{battleSeed:92})
+  // Keep a second helper close enough to take over in the active battle.
+  const sim=new Mission(checkMission(infernoMap()),{battleSeed:126})
+  sim.order(0,0,'free')
   assert.equal(playCases(sim,true),1)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)
@@ -75,6 +77,11 @@ function playCases(sim,retry=false){
     const first=sim.nextInteraction(0)
     assert.equal(first?.action,'intel')
     sim.interact(0)
+    if(retry&&site===sim.intel.at(-1)){
+      // Exercise the real injury and interruption path independently of hit probability.
+      assert(site.search)
+      sim.damage(sim.guards.find(g=>g.hp),first.helper,first.helper.hp)
+    }
     wait(100)
     if(retry&&!site.done){
       assert.equal(site,sim.intel.at(-1))

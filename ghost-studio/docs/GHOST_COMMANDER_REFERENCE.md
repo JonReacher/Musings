@@ -21,7 +21,7 @@ Source paths refer to [`ridgeline/src/`](../../ridgeline/src/). The standalone b
 | Item `{k,x,z,r,s}` | Known kind, coordinates in metres within ±79, integer quarter turns 0–3, uniform scale 0.5–2. Coordinates and scale round to hundredths. X increases east, Z south. Y comes from terrain. |
 | Markers | Exactly one each of `alpha`, `bravo`, `prisoner`, `extract`. Optional `guard` and `patrol`. Each patrol requires `to: {x,z}` within ±79. |
 | `roads` | Up to 46 polylines of two or more `{x,z}` points, 240 points total. Imported points may extend to ±96. `road` is a tool, never an item. |
-| Optional gameplay fields | `teamRescue: true` requires a helper for the two-second release. `initialRoe: "return"` starts squads on return fire. |
+| Optional gameplay fields | `teamRescue: true` requires a helper for the two-second release. `initialRoe: "return"` selects return fire on older builds. Since 0.11.0 both squads always start on return fire. |
 | Optional terrain | `terrainPaint` encodes the existing brush mask described below. |
 
 Use `editableMap()` for editing, `exportMission()` for portable files, `editorJSON()` for full backups and the `editorFields` replacer for storage. A WeakMap preserves extra fields on the map, landform, environment, theater, items, patrol destinations and trail points. Mutate the matching draft object to keep its metadata. Plain JSON serialization of a cleaned map omits these extras. Author fields such as `terrain`, `intel` and `plan` cannot supply executable terrain, objectives or collision. Unknown item kinds and versions fail validation.

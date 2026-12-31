@@ -26,7 +26,9 @@ export function readPad(pads,index,deadzone=17){
     if(!raw&&p.mapping!=='standard'&&p.buttons.length<16)continue
     const axes=[...stick(a[0],a[1],dead),...stick(a[raw?3:2],a[raw?4:3],dead)]
     const b=buttons(p,raw)
-    const state={index:p.index??i,axes,buttons:b,active:b.some(Boolean)||axes.some(v=>Math.abs(v)>.09)}
+    const pressure=b.map(Number)
+    for(const j of [6,7])pressure[j]=raw?Math.round((a[j===6?2:5]+1)*500)/1000:p.buttons[j]?.value||Number(!!b[j])
+    const state={index:p.index??i,axes,pressure,buttons:b,active:b.some(Boolean)||axes.some(v=>Math.abs(v)>.09)}
     // A second, idle controller must neither mask nor take over the one in use.
     if(state.index===index){
       current=state

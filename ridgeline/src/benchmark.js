@@ -114,7 +114,7 @@ export class RescueTrack{
       let enemy=null,best=Infinity
       for(const g of sim.guards){
         const range=dist(p,g)
-        if(!g.hp||range>39||!sim.world.visible(p,g,eye(p),eye(g))||!clearShot(sim,p,g,up(g)))continue
+        if(!g.hp||range>(p.kit==='recon'?65:39)||!sim.world.visible(p,g,eye(p),eye(g))||!clearShot(sim,p,g,up(g)))continue
         if(g.phase!=='engage'&&Math.abs(diff(bearing(p,g),yaw))>1.3)continue
         const priority=g.id===sim.execution?.id ? .38 : g.phase==='engage' ? .72 : 1
         const score=range*priority

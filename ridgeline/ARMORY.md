@@ -170,7 +170,7 @@ Presets replace the selected firearm’s parts and finish. After applying one, y
 
 | Action | Mouse and keyboard | Xbox |
 | --- | --- | --- |
-| Swap primary and sidearm | Y | Hold LT and tap Y |
+| Swap primary and sidearm | Y | Tap Y |
 | Adjust zero / windage while aiming | ↑ ↓ / ← → | LT + D-pad up / down or left / right |
 | Change power on a variable optic | N, or scroll while aiming | Hold LT and tap View |
 | Mount at a flat ledge | Stop and aim with right click | Stop and hold LT |
@@ -178,7 +178,7 @@ Presets replace the selected firearm’s parts and finish. After applying one, y
 | Cycle ammunition and reload | I | Release LT and press X + Y |
 | Reload | R | Release LT and tap X |
 | Ready role equipment | X | Release LT and hold X |
-| Change soldier | Z without aiming or 4–7 | Release LT and tap Y |
+| Change soldier | Z without aiming or 4–7 | Double-tap Y |
 
 Variable sights use two power settings. Scroll up for high power and down for low power. Each soldier remembers their power setting during the mission. The second weapon row shows what you can draw and its ammunition.
 
@@ -199,7 +199,7 @@ Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and comp
 | PKM | Support | Belt box, carrying handle and bipod |
 | SVD | Recon | Open stock, short magazine and fixed PSO-1 sight |
 
-Riflemen watch their posts or patrol routes. Support gunners fire in short bursts. Recon soldiers take longer to line up a shot and can spot a standing soldier farther away. Crouch before the alarm to stay out of sight. Engineers investigate noises farther from their posts and react quickly at close range. They can stop to clear a visible mine. Suppression interrupts the attempt.
+Tight posts favor short carbines. A mixed patrol can field one SVD per eight guards, up to three on large maps. Those shooters need an open approach and separate firing positions. Riflemen watch their posts or patrol routes. Support gunners fire in short bursts. Recon soldiers take longer to line up a shot and can spot a standing soldier farther away. Crouch before the alarm to stay out of sight. Engineers investigate noises farther from their posts and react quickly at close range. They can stop to clear a visible mine. Suppression interrupts the attempt.
 
 ## How the counts work
 

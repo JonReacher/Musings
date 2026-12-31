@@ -1,3 +1,4 @@
+import {spots} from './engagement.js'
 import {bearing,diff,dist2} from './world.js'
 import {downed,eye,up} from './combat.js'
 import {draftEdits} from './orders.js'
@@ -112,9 +113,7 @@ export class SquadRadio {
     this.offer('order'+group,'order',key,actor,1.55,e.cmd==='suppress'?.65:.12,{group,cmd:e.cmd,tag})
   }
   canSee(a,g){
-    return standing(a)&&a.role==='ally'&&dist2(a,this.player)<25**2&&dist2(a,g)<65**2&&
-      (a.target===g.id||Math.abs(diff(bearing(a,g),a.yaw))<1.25)&&
-      this.sim.world.visible(a,g,eye(a),eye(g)-.15)
+    return a.role==='ally'&&spots(this.sim,a,g)
   }
   // Reuse the team's actual recon spot, never a guard position from fog of
   // war. The truck line belongs to Pike and replaces his arrival report.
@@ -137,7 +136,9 @@ export class SquadRadio {
   }
   danger(g,fired=false){
     const target=this.sim.units[g.target]
-    if(!standing(g)||target?.side!==this.side||!standing(target))return
+    const sighting=!fired&&!g.aim
+    if(!standing(g)||!sighting&&(target?.side!==this.side||!standing(target)))return
+    if(sighting&&(this.pending.size||this.recent('arrival',2)))return
     if(fired)this.combatUntil=this.now+4
     // Never turn a map-wide alarm, enemy tracking state, or a gunshot on
     // the far side of a wall into a directional contact report.
@@ -157,12 +158,12 @@ export class SquadRadio {
       return
     }
     this.contacts.set(g,this.now)
-    this.combatUntil=this.now+4
+    if(!sighting)this.combatUntil=this.now+4
     const earlier=this.pending.get('danger')
     if(earlier?.guard&&earlier.key!=='front')return
     // Leave enough room for one transmission already on air. The observer
     // must still see an immediate threat when the channel becomes free.
-    this.offer('danger','danger',key,witness,1.8,0,{guard:g,fired})
+    this.offer('danger','danger',key,witness,1.8,0,{guard:g,fired,sighting})
   }
   incoming(a){
     if(!this.pending.has('danger')&&!this.recent('danger',10)&&!this.recent('down',1.4)&&!this.recent('incomingFire',5))
@@ -227,8 +228,7 @@ export class SquadRadio {
     if(!standing(c.actor)||!inGroup(c.actor,group))return false
     if(guard){
       const victim=this.sim.units[guard.target]
-      if(!standing(guard)||!standing(victim)||victim.side!==this.side||
-        !guard.aim&&!c.fired||!this.canSee(a,guard))return false
+      if(!standing(guard)||!c.sighting&&(!standing(victim)||victim.side!==this.side||!c.fired&&!guard.aim)||!this.canSee(a,guard))return false
       c.key=direction(this.player,guard)
     }
     if(key==='sync'&&this.now>=c.ready&&this.sim.teams[this.side][pair(a)-1].roe!=='sync')return false
@@ -248,7 +248,7 @@ export class SquadRadio {
     for(const e of events)this.event(e)
     if(now>=this.nextScan){
       this.nextScan=now+.125
-      for(const g of this.sim.guards)if(g.aim)this.danger(g)
+      for(const g of this.sim.guards)if(g.hp>0)this.danger(g)
     }
     let next
     for(const [id,c] of this.pending){

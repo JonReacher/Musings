@@ -58,7 +58,7 @@ export function poseActors(view,p,frustum,dt,alpha=1,zoomed=false){
     const y=height(x,z)
     bounds.center.set(x,y+.83+u.lift,z)
     const seated=u.transport!=null
-    obj.root.visible=(seated||u!==p)&&range2<=(zoomed?sight:Math.max(112,sight-33))**2&&frustum.intersectsSphere(bounds)
+    obj.root.visible=u!==p&&range2<=(zoomed?sight:Math.max(112,sight-33))**2&&frustum.intersectsSphere(bounds)
     if(obj.root.visible){
       animate(obj,u,dt,clock,operatorLevel(range2,obj.level,ranges),x,z,view.settings?.motion!==false,view.settings?.combatEffects)
       if(seated)seatActor(view,obj,u)

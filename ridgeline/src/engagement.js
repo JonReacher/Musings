@@ -1,0 +1,51 @@
+import {bearing,diff,dist2,eye} from './world.js'
+
+export const squadRange=100*.3048,veteranRange=150*.3048
+const accuracy={scout:.4,regular:.55,veteran:.7}
+export const proficiency=(sim,hostile)=>hostile?accuracy[sim.difficulty]:.6
+
+// Host-only. The squad can defend its leader or a partner. Patrols and
+// independent infantry can answer only the soldier who fired at them.
+const recipient=(sim,u)=>u.side<2?sim.squads[u.side]:u
+const hostile=u=>u.side===2||u.f===1
+export function incomingFire(sim,attacker,victim){
+  if(!attacker||!victim||attacker.id==null&&attacker.index==null||victim.id==null&&victim.index==null||
+    hostile(attacker)===hostile(victim))return
+  const key=recipient(sim,victim)
+  if(!key)return
+  const incoming=sim.incoming??=new Map()
+  let threats=incoming.get(key)
+  if(!threats)incoming.set(key,threats=new Map())
+  threats.set(attacker,sim.time+7)
+}
+export const answering=(sim,u,v)=>sim.incoming?.get(recipient(sim,u))?.get(v)>sim.time
+export const directed=o=>o?.mode==='focus'||o?.mode==='suppress'||o?.mode==='move'&&o.assault
+export function inRange(sim,u,v,d=dist2(u,v)){
+  if(hostile(u)){
+    if(sim.difficulty!=='veteran'||u.kit==='recon'||d<=veteranRange**2)return true
+  }else if(d<=squadRange**2)return true
+  return answering(sim,u,v)
+}
+
+export function spots(sim,a,g){
+  return a.hp>0&&a.transport==null&&g.hp>0&&dist2(a,g)<=squadRange**2&&
+    (a.target===g.id||Math.abs(diff(bearing(a,g),a.yaw))<1.25)&&
+    sim.world.visible(a,g,eye(a),eye(g)-.1)
+}
+
+// Sample a lateral offset at the target, then convert to angular error.
+// Even at point blank the outer band clears the silhouette. The actual
+// trajectory still resolves cover, recoil, movement, wind and hit location.
+export function aimError(sim,u,w,d,aim,spread){
+  const horizontal=sim.random()*2-1,vertical=sim.random()*2-1
+  const chance=proficiency(sim,u.side===2),roll=Math.abs(horizontal)
+  const width=aim==='head'?.14:.26
+  const wide=aim?.53:w.role==='support'?1.6:1.42
+  const offset=roll<chance?width*roll/chance:.44+(wide-.44)*(roll-chance)/(1-chance)
+  const flinch=!aim&&(u.injuryTime>0||u.blastTime>0)
+  const penalty=flinch?2.4:1+u.suppression*1.4
+  const motion=aim?1:(u.moving>.35?1.55:1)*Math.max(1,d*w.aiSpread*.75)
+  const scale=motion*(roll<chance?spread:Math.max(1,spread))*penalty
+  return {yaw:Math.sign(horizontal)*Math.atan2(offset,d)*scale,
+    pitch:vertical*Math.atan2(aim?.08:.15,d)*scale}
+}

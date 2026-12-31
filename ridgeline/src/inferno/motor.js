@@ -1,3 +1,4 @@
+import {inRange,incomingFire,proficiency} from '../engagement.js'
 import {hullContains} from './hulls.js'
 import {smokeBlocks} from '../environment-smoke.js'
 import {bearing,clamp,diff,dist,dist2,edgeDist,lerp,pos} from '../world.js'
@@ -54,6 +55,7 @@ function arrive(s,v){
 }
 function hitVehicle(s,v,amount,by){
   if(!v.hp||!v.active)return
+  if(by)incomingFire(s,by,v)
   v.hp=v.integrity=Math.max(0,v.hp-amount)
   if(v.hp)return
   s.battlefield.stats.vehicles.kills++
@@ -173,7 +175,7 @@ function acquire(s,v){
     // Armoured duels take precedence. Machine guns keep the approaches
     // clear. Territorial observation range is identical for both sides.
     const reach=vehicle?110:s.territory?(o.hidden?24:o.crouch?47:62):o.side<2?25:62
-    if(d>reach**2)return
+    if(d>reach**2||!inRange(s,v,o,d))return
     if(vehicle&&o.kind==='heli'&&v.kind==='tank')return
     const priority=d*(vehicle?.045:1)*(o===v.target?.65:1)
     if(priority>=best)return
@@ -198,8 +200,12 @@ function contact(s,v,start,aim,surface){
 }
 function shoot(s,v,o){
   const b=s.battlefield,cannon=v.kind==='tank'
-  const range=dist(v,o),spread=(o.kind?(cannon?.018:.034):.041)*range
-  const start=position(v),aim={x:o.x+spread*(b.random()*2-1),z:o.z+spread*(b.random()*2-1),
+  incomingFire(s,v,o)
+  const range=dist(v,o),chance=proficiency(s,v.f===1)
+  const radius=o.kind?1.2:cannon?6:.49
+  const roll=b.random(),angle=b.random()*Math.PI*2
+  const offset=roll<chance?radius*Math.sqrt(roll/chance):radius+.1+(roll-chance)/(1-chance)*(cannon?4:1.2)
+  const start=position(v),aim={x:o.x+offset*Math.cos(angle),z:o.z+offset*Math.sin(angle),
     y:o.kind?o.y+(o.kind==='heli'?0:1):up(o)-.28}
   const end=contact(s,v,start,aim)
   const shell=b.freeSalvos.pop()||{}
@@ -266,7 +272,7 @@ export function advanceMotor(s,dt){
     if(!v.active||b.director?.armor===0)continue
     if(s.time>=v.scan)acquire(s,v)
     const target=v.target
-    if(!target?.hp||target.active===false)continue
+    if(!target?.hp||target.active===false||!inRange(s,v,target))continue
     const yaw=bearing(v,target)
     v.turret+=clamp(diff(yaw,v.turret),-dt*1.6,dt*1.6)
     if(Math.abs(diff(v.turret,yaw))<.13&&s.time>=v.fire&&b.salvos.length<32)shoot(s,v,target)

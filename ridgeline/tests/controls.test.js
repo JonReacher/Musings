@@ -73,7 +73,7 @@ test('new combat shortcuts yield to saved bindings only where their contexts ove
   assert.deepEqual(settings.bindings,{...old,'ammo.0':null,'ammo.2':null,'grenade.0':null,'leanLeft.1':null})
   assert.equal(buttonList(settings,'leanLeft',false),',')
   assert.equal(buttonList(settings,'leanRight',false),'. / Mouse 5')
-  assert.equal(buttonLabel(settings,'grenade',true),'X')
+  assert.equal(buttonLabel(settings,'grenade',true),'B')
   assert.deepEqual(cleanBindings(settings.bindings,true),settings.bindings)
   assert.deepEqual(cleanBindings({},true),{})
 })

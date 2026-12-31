@@ -193,7 +193,7 @@ test('all Siesta guards, reports, 30 mines and 72 precise route pins fit a singl
     points:route(),draft:route(),draftRoe:'return',staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
   })
   s.sync=s.players.map((_,side)=>({
-    targets:s.guards.slice(4*side,4*side+4).map((v,j)=>({id:v.id,mask:3,number:j+1})),assignments:[1,2,3,4]
+    targets:s.guards.slice(5*side,5*side+5).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:5,assignments:[1,2,3,4]
   }))
   s.reports=[...s.guards,...s.intel,{id:-1}].map(({id})=>({
     id,x:-133-Math.PI,z:141+Math.E,time:s.time,side:1,group:2,kind:id===-1?'extract':id<0?'intel':'guard'

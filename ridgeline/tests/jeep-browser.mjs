@@ -15,9 +15,9 @@ try{
   await host.evaluate(()=>{
     const pad={index:0,id:'Xbox',connected:true,mapping:'standard',axes:[0,0,0,0]}
     Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
-    window.control=(a=false,forward=0,right=0)=>{
-      pad.buttons=Array.from({length:17},(_,i)=>({pressed:i===0&&a,value:+(i===0&&a)}))
-      pad.axes=[right,-forward,0,0]
+    window.control=(a=false,forward=0,right=0,look=0)=>{
+      pad.buttons=Array.from({length:17},(_,i)=>({pressed:(i===0&&a||i===7&&forward>0||i===6&&forward<0),value:+((i===0&&a||i===7&&forward>0||i===6&&forward<0))}))
+      pad.axes=[right,-1,look,0]
       game.input.poll(1/30)
       game.checkControl()
     }
@@ -37,9 +37,19 @@ try{
       game.checkControl()
       game.view.render(.034,game.input.sample(.034))
       game.hud.draw(.034)
+      const p=game.sim.players[game.side],view=game.view
+      const eye=view.camera.position.clone().applyMatrix4(view.frames[p.transport].matrix.clone().invert())
+      if(view.people[p.id].root.visible||Math.abs(eye.x+.46)>.01||Math.abs(eye.y-1.63)>.01||Math.abs(eye.z+.18)>.01)
+        throw Error('Camera is outside the driver seat or the driver blocks the view')
       return game.sim.rosters.map((team,i)=>team.filter(u=>u.transport===i).length)
     }),[5,5])
   }
+  if(process.env.JEEP_SCREENSHOT)await host.screenshot({path:process.env.JEEP_SCREENSHOT})
+  assert.deepEqual(await host.evaluate(()=>[0,1,-1,0].map(f=>{
+    control(false,f)
+    const {z,aim,fire}=game.input.sample(.034)
+    return [z,aim,fire]
+  })),[0,1,-1,0].map(z=>[z,false,false]))
   await guest.keyboard.down('w')
   await guest.evaluate(()=>game.net.step(1/30,game.input.sample(1/30)))
   await guest.keyboard.up('w')
@@ -54,6 +64,13 @@ try{
   await wait(guest,()=>game.sim.jeeps.every(v=>v.speed>1.1))
   const remote=await guest.evaluate(()=>game.sim.jeeps.map(v=>[v.speed,v.steer,v.x,v.z]))
   remote.forEach((row,i)=>row.forEach((n,j)=>assert.ok(Math.abs(result[i][j]-n)<.01)))
+  assert.ok(await host.evaluate(()=>{
+    const v=game.sim.jeeps[0],speed=v.speed
+    control(false,0,0,.9)
+    const input=game.input.sample(1/30)
+    game.net.step(1/30,input)
+    return v.speed<speed&&input.yaw>v.yaw+.01&&!input.x
+  }),'Releasing RT brakes while RS looks independently of steering')
   await guest.keyboard.press('e')
   await wait(host,()=>game.sim.players[1].transport==null)
   await host.evaluate(()=>{control(true);control();game.net.sendState()})

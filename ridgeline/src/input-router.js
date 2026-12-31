@@ -8,7 +8,7 @@ export class InputRouter{
     this.down=new Map()
   }
   reset(){
-    this.down.clear()
+    this.down.clear();this.firstTap=null
   }
   rebuild(s){
     this.bindings=s.bindings;this.quick=s.quickButton
@@ -76,7 +76,13 @@ export class InputRouter{
       if(entry.parts.includes(modifiers[other.key]||other.key))other.used=true
       if(other.parts.includes(modifier))entry.used=true
     }
+    if(entry.double&&this.firstTap?.binding===entry.double){
+      entry.second=true
+      this.firstTap=null
+    }
     this.down.set(key,entry)
+    if(entry.tap?.action.id==='crouch'&&entry.pad&&input.aiming()&&Math.abs(input.sticks[0])>.24)
+      this.activate(entry,entry.tap)
     const immediate=entry.press||entry.toggle
     if(immediate){
       const {action}=immediate
@@ -95,9 +101,20 @@ export class InputRouter{
     if(!entry)return
     this.down.delete(key)
     const pending=entry.tap||entry.deferred
-    if(!cancel&&!entry.used&&!entry.active&&pending?.when.includes(this.input.context()))
-      this.activate(entry,pending)
+    if(!cancel&&!entry.used&&!entry.active){
+      const context=this.input.context()
+      if(entry.double?.when.includes(context)){
+        if(entry.second)this.activate(entry,entry.double)
+        else this.firstTap={entry,binding:entry.double,remaining:.29}
+      }else if(pending?.when.includes(context))this.activate(entry,pending)
+    }
     if(entry.active&&!this.held(entry.active.action.id))this.input.trigger(entry,false)
+  }
+  value(id){
+    for(const e of this.down.values())if(e.active?.action.id===id){
+      return e.pad?this.input.pressure?.[+e.key.slice(3)]??1:1
+    }
+    return 0
   }
   held(id){
     for(const entry of this.down.values())if(entry.active?.action.id===id)return true
@@ -112,12 +129,25 @@ export class InputRouter{
     return !!entry
   }
   cancelPending(){
+    this.firstTap=null
     for(const [key,entry] of this.down)if(!entry.active)this.down.delete(key)
   }
   advance(dt,buttons,rising){
+    const first=this.firstTap
+    if(first){
+      const {entry,binding}=first
+      if(this.input.app.waiting||!binding.when.includes(this.input.context()))this.firstTap=null
+      else if((first.remaining-=dt)<=0){
+        this.firstTap=null
+        if(entry.tap?.when.includes(this.input.context())){
+          this.activate(entry,entry.tap)
+          this.input.trigger(entry,false)
+        }
+      }
+    }
     for(const [key,e] of this.down){
       if(e.active||e.used)continue
-      const pending=e.hold||e.tap||e.deferred
+      const pending=e.hold||e.tap||e.double||e.deferred
       if(!pending?.when.includes(this.input.context())||this.input.app.waiting||
         e.pad&&/^Pad1[2-5]$/.test(key)&&buttons?.slice(12,16).some((v,i)=>v&&'Pad'+(i+12)!==key)||
         e.hold?.action.id==='clear'&&(this.input.app.target().id!=null||this.held('fire'))){
@@ -125,6 +155,11 @@ export class InputRouter{
         continue
       }
       if(e.pad&&(!buttons?.[+key.slice(3)]||rising?.[+key.slice(3)]))continue
+      // An aimed sideways peek owns B until release, even after the stick recentres.
+      if(e.pad&&e.tap?.action.id==='crouch'&&this.input.aiming()&&Math.abs(this.input.sticks[0])>.24){
+        this.activate(e,e.tap)
+        continue
+      }
       e.time+=dt
       if(e.hold&&e.time+1e-8>=(e.hold.action.delay??.5))this.activate(e,e.hold)
     }

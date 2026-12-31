@@ -35,8 +35,8 @@ Use **LB / RB** to move between **Primary**, **Sidearm**, **Gear** and **Enemy i
 
 | Action | Xbox |
 | --- | --- |
-| Draw the other firearm | Hold LT and tap Y |
-| Switch soldier | Release LT and tap Y |
+| Draw the other firearm | Tap Y |
+| Switch soldier | Double-tap Y |
 | Execute staged orders | Release LT and hold Y for half a second |
 | Change zero / windage on a scoped weapon | Hold LT and tap D-pad up / down or left / right |
 | Change power on a variable sight | Hold LT and tap View |
@@ -49,9 +49,9 @@ Use **LB / RB** to move between **Primary**, **Sidearm**, **Gear** and **Enemy i
 | Brace away from cover | Crouch with B and stop moving |
 | Vault low cover | A facing a barrier, sandbags, low wall or fence |
 | Cycle ammunition and reload | Release LT and press X + Y together |
-| Preview a hand grenade | Hold LT and tap X |
+| Preview a hand grenade | Hold B |
 | Choose a grenade | With the arc visible, tap D-pad left or right |
-| Throw or cancel | RT to throw, B to cancel |
+| Throw or cancel | Release B to throw, X to cancel |
 | Reload | Release LT and tap X |
 | Ready equipment | Release LT and hold X for 0.45 seconds |
 | Use or stow equipment | RT to use, B or X to stow |
@@ -59,6 +59,10 @@ Use **LB / RB** to move between **Primary**, **Sidearm**, **Gear** and **Enemy i
 In the briefing, move to **Time of day** and press D-pad left or right to choose **Day** or **Night**. In co-op the host chooses the time. In the field, holding D-pad down changes only your view. At the Armory firing ranges, release LT and LB and tap D-pad down to cycle vision. With LT held, D-pad down still adjusts the zero on a scoped weapon.
 
 The weapon display shows both firearms and their separate ammunition. A swap interrupts a reload. A scope power change stays with that soldier during the mission. On the map, **X** adds a waypoint. On the open field wheel, **X** edits the layout.
+
+## First-person driving
+
+Press **A** beside a jeep to board. Hold **RT** to accelerate and release it to brake. Hold **LT** to reverse. Steer with **LS**, look around with **RS** and press **A** again to dismount.
 
 ## Squad commands
 
@@ -82,10 +86,10 @@ The Xbox accessibility guidelines on [input](https://docs.xbox.com/build/game-pr
 - **One press for a known pair.** With LT released, tap D-pad up to change the fire rule or hold for half a second to raise binoculars. A diagonal crossing two D-pad contacts selects a recipient once. Release before changing the fire rule. Pair cycling is available in Settings.
 - **One click for the visible task.** RS performs a silent takedown while its prompt is visible. Otherwise quick order uses a forgiving targeting cone without changing weapon aim. A protected fire rule or lack of a firing line changes a guard order to Watch. The host rechecks the decision, including when a staged quick order executes. A stale casualty or guard ID cannot silently target a different person.
 - **Time to choose.** Tap LB, step with D-pad up/down and confirm with A. Centering the stick retains the highlight for as long as needed. LS selects the order on every wheel. Use the D-pad to switch pairs without changing the highlighted sector. Separate engage/release thresholds and a small angular margin resist drift along slot boundaries. Center for longer than the brief spring return to cancel a highlighted direct order, or use B to back out.
-- **One standby operation.** On the wheel, RB stages the highlighted eligible order for the selected recipients. A rejected staging gesture cannot execute a live order on LB release. A changed draft, failed path or wounded pair cannot destroy a staged plan. With LT released in the field, hold Y for half a second to execute both leaders’ staged orders. A short tap switches soldiers on release. Partial results name the affected pairs.
+- **One standby operation.** On the wheel, RB stages the highlighted eligible order for the selected recipients. A rejected staging gesture cannot execute a live order on LB release. A changed draft, failed path or wounded pair cannot destroy a staged plan. With LT released in the field, hold Y for half a second to execute both leaders’ staged orders. Tap Y to swap weapons or double-tap to switch soldiers. Partial results name the affected pairs.
 - **Three planning menus.** Y cycles Movement, Engagement and Coordination. The fixed four-way controls keep each page in reach with LS. RS moves the cursor, LT reduces its speed to 16%, RT zooms and pressing RS undoes a stop. Held controls are isolated across views.
-- **Predictable observation.** A routed pair can cross the map under Hold fire, scan at a recon stop and resume traveling. The pair reports guard counts and confirms objectives. Only player actions highlight enemies. A global alert cannot authorize an observing pair to shoot.
-- **Numbered shots.** Hold LT to aim down sights and click LS to bind an ID to the selected pair or all four. Clicking LS while moving forward without aiming starts a sprint. The simulation maximizes coverage, spreads spare rifles across targets and favors clear sightlines. Roster order breaks ties. The host checks each shot again at trigger time, including whether a teammate or the scout has crossed the firing lane. A missed ID cannot start a sprint.
+- **Predictable observation.** A routed pair can cross the map under Hold fire, scan at a recon stop and resume traveling. The pair reports guard counts and confirms objectives. Squadmates call out nearby contacts within 100 ft. A global alert cannot authorize an observing pair to shoot.
+- **Numbered shots.** Hold LT to aim down sights and click LS to bind an ID to the selected pair or all four. Clicking LS while moving forward without aiming starts a sprint. With one ID, every clear rifle shoots with you. With several, the squad reserves the target near your reticle and assigns one rifle to each remaining visible ID. You can mark up to five targets with a full squad. RB still marks a target. Roster order breaks ties. The host checks each shot again at trigger time, including whether a teammate or the scout has crossed the firing lane. A missed ID cannot start a sprint.
 - **Multiple ways to confirm.** The wheel shows the target and who is available. Text, radio acknowledgments and optional short vibration distinguish selecting from sending. The field cards and map show the resulting assignment. Vibration depends on browser and device support.
 
 ## Verification
@@ -102,7 +106,7 @@ Use a standard Xbox pad for these checks. They cover thumb travel, vibration and
 4. **Coordinate two pairs.** On the map, use X twice to plan, press RS to undo and add another stop. Add a recon stop with LS right and A. Press Y for Engagement, select Hold fire and press A. Press RB to stage the draft. Stage an order for the other pair. Close the map and check the waiting assignments before holding Y to execute. Repeat with a partner executing from the other machine.
 5. **Check recovery.** While selecting an order, press RT and cancel. Keep RT held. The rifle should fire only after release and a fresh press. Disconnect while pointing at a slot. Reconnect with the sticks centered and resume. No order should have been issued.
 6. **Check feedback.** Compare Light, Strong and Off. On a supported device, an accepted command should feel stronger than a slot change. Confirm that turning vibration and radio off leaves the text and markers sufficient to give an order.
-7. **Check assignments.** Deploy Four Pines in Solo mission. Hold LT and click LS on each of the four sentries. The HUD should show four red 1s, then 1122, 1123 and 1234. Test removing one number, joining that ID from another pair and clearing just the selected pair. Fire once and check the previous fire rules return.
+7. **Check assignments.** Deploy Four Pines in Solo mission. Hold LT and click LS on each of the four sentries. Aim at the last sentry. Check that YOU # shows your target and the other three IDs appear once each beside the assigned shooters. Test removing one number, joining that ID from another pair and clearing just the selected pair. Fire once and check the previous fire rules return.
 8. **Follow a recon route.** Plot a waypoint, a recon point and a final recon point. Check the countdown, return to the travel rule and final Defend only state. Tap RT to zoom and inspect a marker, then close the map with RT held. The rifle must remain silent.
 9. **Coordinate a loadout.** Open Squad setup on both machines. Pick an Engineer with the D-pad and cycle specialties with X. Watch the selection move on the other screen. Press LB for five identical kits, Y to undo and RB to reset. Moving between soldiers keeps Ready. Changing a kit clears it.
 10. **Try both launchers.** In Motor Pool, start with an Anti-vehicle Engineer. Assign Anti-armor to a partner in Pair 2. Release LT and hold X to raise the launcher, aim at the truck and press RT once. Keep RT held through the switch back to the primary. Check that its ammo count stays full. Order Pair 2 to Suppress the armored carrier and check its status on both maps.

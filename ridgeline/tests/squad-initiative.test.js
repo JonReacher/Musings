@@ -17,11 +17,14 @@ const ticks=(s,n)=>{for(let i=0;i<n;i++)s.step(1/30)}
 const shots=s=>s.events.filter(e=>e.type==='shot'&&s.units[e.id].role==='ally')
 const place=(u,x,z)=>Object.assign(u,pos(x,z))
 
-test('both squads start free, shoot an unaware sentry at rifle range and stop on Hold fire',()=>{
+test('both squads start on return fire and wait for permission to engage a quiet sentry',()=>{
   const m=emptyMap()
-  m.items.push(item('guard',-9,5))
+  m.items.push(item('guard',-9,35))
   const s=new Mission(m,{coop:true})
-  assert(s.teams.flat().every(o=>o.roe==='free'))
+  assert(s.teams.flat().every(o=>o.roe==='return'))
+  ticks(s,25)
+  assert.equal(shots(s).length,0)
+  s.order(0,0,'free')
   s.order(1,0,'silent')
   s.order(0,0,'hold')
   ticks(s,19)
@@ -38,6 +41,7 @@ test('the squad picks another open lane, then turns to answer a shooter behind i
   const s=field(item('guard',0,0),item('guard',8,-4),item('guard',0,36))
   const a=place(s.squads[0][0],0,16),o=s.teams[0][0]
   const [near,open,rear]=s.guards
+  s.order(0,0,'free')
   a.yaw=0
   place(s.squads[0][1],-3,16).yaw=0
   place(s.players[0],0,8)

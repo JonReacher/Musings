@@ -203,6 +203,7 @@ test('only a recon rifle covers distant sync shots and extends a pair’s observ
   for(const kit of ['recon','rifleman']){
     const s=field(['rifleman',kit,'support'],[item('guard',0,-45)])
     const p=place(s.players[0],-5,35),[a,b]=s.squads[0],g=s.guards[0]
+    s.random=()=>.5
     place(a,0,35);place(b,-2,35)
     beginRecon(s,0,0)
     assert.equal(s.reports.some(r=>r.id===g.id),kit==='recon')

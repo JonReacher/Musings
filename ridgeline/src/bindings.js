@@ -7,15 +7,15 @@ const field=all+' wheel map',menu='menu layout editor setup arm inspect range ra
 // These states have to survive a simulation sample. A tap or wheel tick
 // would turn them on and back off before the game could observe them.
 const sustained=new Set(['forward','backward','left','right','lookUp','lookDown','lookLeft','lookRight',
-  'aim','rangeAim','sprint','crouch','hud','queue','mapFine','mapFlick','leanLeft','leanRight','grenade'])
+  'aim','rangeAim','sprint','crouch','hud','queue','mapFine','mapFlick','leanLeft','leanRight','grenade','accelerate','reverse'])
 let section,context
 function group(title,when){section=title;context=when}
 function bind(id,name,keys='',pad='',options={}){
   const action={id,name,section,when:context,sustained:sustained.has(id),...options}
-  // A leading ~ defers a tap until release, ^ waits for a hold and !
+  // A leading ~ defers a tap until release, ^ waits for a hold, * for two taps and !
   // latches the state. Unmarked inputs start immediately on depression.
   action.defaults=[keys,pad].map(list=>list?list.split(' ').map(token=>{
-    const trigger=({'~':'tap','^':'hold','!':'toggle'})[token[0]]||'press'
+    const trigger=({'~':'tap','^':'hold','*':'double','!':'toggle'})[token[0]]||'press'
     return {code:trigger==='press'?token:token.slice(1),trigger}
   }):[])
   action.virtual=action.defaults[1][0]?.code
@@ -31,7 +31,7 @@ bind('backward','Move back','KeyS')
 bind('left','Strafe left','KeyA')
 bind('right','Strafe right','KeyD')
 bind('sprint','Sprint','ShiftLeft ShiftRight','!Pad10',{padWhen:'field',toggle:true})
-bind('crouch','Crouch','!KeyC !ControlLeft','!Pad1',{padWhen:rifle,toggle:true})
+bind('crouch','Crouch','!KeyC !ControlLeft','~Pad1',{padWhen:rifle,toggle:true})
 bind('vault','Vault','Space','Pad0',{when:rifle})
 bind('leanLeft','Lean left','Comma Mouse3','',{when:rifle})
 bind('leanRight','Lean right','Period Mouse4','',{when:rifle})
@@ -41,7 +41,7 @@ bind('fire','Fire weapon','Mouse0 Enter','Pad7')
 bind('aim','Aim down sights','Mouse2','Pad6',{when:rifle+' tool',toggle:true})
 bind('reload','Reload','KeyR','~Pad2',{when:rifle+' tool',padWhen:'field'})
 bind('ammo','Cycle ammunition','KeyI','Pad2+Pad3',{padWhen:'field'})
-bind('swap','Swap weapon','KeyY','Pad3',{padWhen:ads})
+bind('swap','Swap weapon','KeyY','~Pad3')
 bind('interact','Interact / revive','KeyE','Pad0',{when:rifle+' tool',padWhen:rifle})
 bind('knife','Silent takedown','KeyV','Pad11')
 bind('power','Change scope power','KeyN','Pad8',{padWhen:'variable'})
@@ -59,14 +59,17 @@ bind('binZoom','Cycle zoom','Mouse2','Pad6',{when:'bin'})
 bind('binIn','Zoom in','WheelUp','',{when:'bin'})
 bind('binOut','Zoom out','WheelDown','',{when:'bin'})
 bind('binStow','Stow binoculars','KeyB','Pad1 Pad12',{when:'bin'})
+group('Jeep driver','drive')
+bind('accelerate','Accelerate (release to brake)','','Pad7')
+bind('reverse','Reverse','','Pad6')
 group('Hand grenades','grenade')
-bind('grenade','Show throwing arc','KeyU','Pad2',{when:rifle,padWhen:ads})
+bind('grenade','Show throwing arc','KeyU','^Pad1',{when:rifle,delay:.35})
 bind('grenadeNext','Next grenade','KeyN WheelDown','Pad15')
 bind('grenadePrev','Previous grenade','WheelUp','Pad14')
-bind('grenadeThrow','Throw grenade','','Pad7')
-bind('grenadeCancel','Cancel throw','Mouse2','Pad1 Pad2')
+bind('grenadeThrow','Throw grenade early')
+bind('grenadeCancel','Cancel throw','Mouse2','Pad2')
 group('Squad orders',all)
-bind('switch','Next soldier','KeyZ','~Pad3',{when:'field tool bin down'})
+bind('switch','Next soldier','KeyZ','*Pad3',{when:'field tool bin down',padWhen:rifle+' tool bin down'})
 for(let i=0;i<4;i++)bind('soldier'+i,'Switch to squadmate '+(i+1),'Digit'+(i+4))
 bind('quick','Quick order','','Pad11',{when:rifle})
 bind('mark','Mark target','KeyF Mouse1','Pad5',{when:rifle+' tool'})
@@ -210,7 +213,7 @@ bind('markers','Toggle markers','KeyH')
 ;['KeyW','KeyS','KeyA','KeyD'].forEach((key,i)=>bind('studio'+arrows[i],'Pan '+arrows[i].toLowerCase(),key))
 
 export const deviceNames=['Mouse & keys','Xbox']
-export const gestures={press:'Press',tap:'Tap',hold:'Hold',toggle:'Toggle'}
+export const gestures={press:'Press',tap:'Tap',double:'Double tap',hold:'Hold',toggle:'Toggle'}
 const padNames=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','↑','↓','←','→','Guide']
 const names={Mouse0:'LMB',Mouse1:'MMB',Mouse2:'RMB',Mouse3:'Mouse 4',Mouse4:'Mouse 5',
   WheelUp:'Wheel ↑',WheelDown:'Wheel ↓',WheelLeft:'Wheel ←',WheelRight:'Wheel →',
@@ -234,6 +237,8 @@ export function bindingName(item,detail=true){
   return (detail&&item.trigger!=='press'?gestures[item.trigger]+' ':'')+codeName(item.code)
 }
 export function allowedTriggers(action,code=''){
+  if(action.id==='switch'&&padCode(code.split('+').at(-1)))return ['press','tap','double','hold']
+  if(action.id==='crouch'&&padCode(code))return ['press','toggle','hold','tap']
   if(action.sustained){
     if(code.includes('Wheel'))return action.toggle?['toggle']:[]
     return action.toggle?['press','toggle','hold']:['press','hold']
@@ -264,7 +269,7 @@ export function cleanBindings(raw,migrate=false){
   }
   // Existing profiles may have assigned a newly introduced shortcut.
   // Leave that action intact, including its alternate, across upgrades.
-  if(migrate)for(const id of ['leanLeft','leanRight','ammo','grenade','grenadeNext','grenadePrev','grenadeThrow','grenadeCancel']){
+  if(migrate)for(const id of ['leanLeft','leanRight','ammo','grenade','grenadeNext','grenadePrev','grenadeThrow','grenadeCancel','swap','switch','crouch','accelerate','reverse']){
     for(let i=0;i<4;i++){
       const key=id+'.'+i
       if(!Object.hasOwn(result,key)&&conflicts({bindings:result},id,i,slotDefault({},id,i)).length)result[key]=null
@@ -273,7 +278,10 @@ export function cleanBindings(raw,migrate=false){
   return result
 }
 export function contexts(action,device){
-  return (device===1&&action.padWhen||action.when).split(' ')
+  const list=(device===1&&action.padWhen||action.when).split(' ')
+  if(['forward','backward','left','right','lookUp','lookDown','lookLeft','lookRight',
+    'interact','vision','hud','map','pause','lock','stats'].includes(action.id)||!device&&action.id==='fire')list.push('drive')
+  return list
 }
 export function slotDefault(s,id,i){
   // The existing quick-order preference is a preset for these two buttons.
@@ -319,7 +327,7 @@ export function conflicts(s,id,i,value){
       if(id===other.id&&i===j)continue
       const existing=slotValue(s,other.id,j)
       if(existing?.code!==value.code)continue
-      if(id!==other.id&&['tap','hold'].includes(existing.trigger)&&['tap','hold'].includes(value.trigger)&&existing.trigger!==value.trigger)continue
+      if(id!==other.id&&['tap','double','hold'].includes(existing.trigger)&&['tap','double','hold'].includes(value.trigger)&&existing.trigger!==value.trigger)continue
       result.push({id:other.id,i:j,value:existing})
     }
   }

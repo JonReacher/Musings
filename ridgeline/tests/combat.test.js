@@ -89,6 +89,7 @@ test('a player round keeps friendly fire after the shooter hands off command in 
 test('taking over a rifle during a sync shot cannot turn its round into player friendly fire',()=>{
   const s=field([item('guard',0,-20)]),g=s.guards[0],p=place(s.players[0],5,28)
   const [a,b,c]=s.squads[0]
+  s.random=()=>.5
   place(a,0,28);b.ammo=b.reserve=0
   assert(applyCommand(s,0,'identify',[1,null,g]))
   assert.deepEqual(s.sync[0].assignments,[1,0,0,0])
@@ -154,6 +155,7 @@ test('a medic stays off the numbered firing line through treatment and rejoins o
   const s=field([item('guard',-9,18)]),p=s.players[0]
   const [a,b,c]=s.squads[0]
   s.order(0,2,'silent')
+  s.random=()=>.5
   place(a,-13,54);place(b,-4,54);place(c,-14,54)
   assert(applyCommand(s,0,'identify',[1,null,s.guards[0]]))
   assert.deepEqual(s.sync[0].assignments,[1,1,0,0])
@@ -312,6 +314,7 @@ test('a player near miss pins the threatening guard, with no suppression through
   for(const blocked of [false,true]){
     const s=field([item('guard',2,-9),...(blocked?[item('shed',2,0)]:[])])
     const g=s.guards[0],p=place(s.players[0],2,10)
+    s.order(0,0,'silent')
     s.saved=true;ticks(s,1)
     const before=s.execution.remaining
     aim(p,g,-.32);p.yaw+=.06
@@ -366,6 +369,8 @@ test('combat and prisoner threats cannot grant or renew either leader’s guard 
   for(const side of [0,1])assert.equal(guardMarker(s,side,g),null)
   assert(s.order(0,0,'mark',g))
   for(const side of [0,1])assert(guardMarker(s,side,g))
+  assert.equal(s.sync[0].targets[0].id,g.id)
+  applyCommand(s,0,'clearSync',[0])
   g.known=.2
   s.damage(p,g,1)
   s.prisonerRisk(.1)
@@ -399,6 +404,7 @@ test('binocular marks and a silent takedown leave the remaining numbered shot ar
   const s=field([item('guard',-9,54.5),item('guard',5,32)])
   const [close,far]=s.guards,p=s.players[0],[a,b]=s.squads[0]
   s.order(0,2,'silent')
+  s.random=()=>.5
   place(a,-13,54);place(b,-4,54)
   assert(applyCommand(s,0,'identify',[1,null,close]))
   assert(applyCommand(s,0,'identify',[1,null,far]))
@@ -421,7 +427,7 @@ test('binocular marks and a silent takedown leave the remaining numbered shot ar
   p.pitch=.5;s.shoot(0);resolveShot(s)
   assert.equal(s.stats.shots,1)
   assert.equal(far.hp,0)
-  assert.equal(s.teams[0][0].roe,'free')
+  assert.equal(s.teams[0][0].roe,'return')
 })
 
 test('crouching behind an unaware guard allows a silent knife takedown, only from the rear',()=>{

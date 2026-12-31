@@ -1046,8 +1046,8 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,12)
-  const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,13)
+  const plans=[[1,1,1,1],[1,0,0,0],[1,2,0,0],[1,2,3,0]]
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
     h.sendState()
@@ -1064,7 +1064,7 @@ test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t
     assert(!s.sync[1].targets.length)
     assert.deepEqual(s.sync[1].assignments,[0,0,0,0])
     const rifles=s.squads[1].map(a=>a.id)
-    assert.deepEqual(s.events.filter(e=>e.type==='shot'&&rifles.includes(e.id)).map(e=>e.id),rifles)
+    assert.deepEqual(s.events.filter(e=>e.type==='shot'&&rifles.includes(e.id)).map(e=>e.id),rifles.slice(0,3))
   }
 })
 
@@ -1081,14 +1081,14 @@ test('a delayed trigger tap cannot release an ID acquired after the shot',t=>{
   for(let i=0;i<16;i++)h.step(dt,neutral())
   for(const s of [sim,g.app.sim]){
     assert.equal(s.stats.shots,1)
-    assert.deepEqual(s.sync[1].assignments,[1,2,0,0])
+    assert.deepEqual(s.sync[1].assignments,[1,0,0,0])
     assert.equal(s.teams[1][1].roe,'return')
     assert(!s.events.some(e=>e.type==='shot'&&s.units[e.id]?.role==='ally'))
   }
   ticks(h,g,1,{...neutral(),pitch:.5,fire:true})
   ticks(h,g,1)
   assert.deepEqual(g.app.sim.sync[1].assignments,[0,0,0,0])
-  assert.equal(sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].role==='ally').length,2)
+  assert.equal(sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].role==='ally').length,1)
 })
 
 test('a congested guest channel still transmits the shot that triggers a volley',t=>{
@@ -1272,7 +1272,7 @@ function verifyStatePacket(t,map){
     points:route(),draft:route(),draftRoe:'return',staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
   })
   sim.sync=sim.players.map((_,side)=>({
-    targets:sim.guards.slice(4*side,4*side+4).map((v,j)=>({id:v.id,mask:3,number:j+1})),assignments:[1,2,3,4]
+    targets:sim.guards.slice(5*side,5*side+5).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:5,assignments:[1,2,3,4]
   }))
   sim.reports=[...sim.guards,sim.prisoner,{id:-1}].filter(Boolean).map(({id,role})=>({
     id,x:-Math.PI,z:Math.E,time:sim.time,side:1,group:2,kind:id===-1?'extract':role==='vip'?'scout':'guard'
@@ -1331,7 +1331,7 @@ test('replicas discard malformed IDs, cross-pair assignments and expired observa
     staged:{cmd:'moveRoute',points:[{x:2,z:3,recon:true}],roe:'invalid'}
   })
   assert(replica.accept(data))
-  assert.deepEqual(copy.sync[1],{targets:[{id:one.id,number:1,mask:1}],assignments:[0,1,0,0]})
+  assert.deepEqual(copy.sync[1],{player:0,targets:[{id:one.id,number:1,mask:1}],assignments:[0,1,0,0]})
   assert.deepEqual(copy.reports,[{kind:'guard',id:one.id,x:9,z:4,time:42,side:1,group:2}])
   const o=copy.teams[1][0]
   assert.equal(o.draftRoe,null)
@@ -1342,7 +1342,7 @@ test('replicas discard malformed IDs, cross-pair assignments and expired observa
   data.sync[1]={targets:[{id:{toString:null}}]}
   data.reports=null
   assert(replica.accept(data))
-  assert.deepEqual(copy.sync[1],{targets:[],assignments:[0,0,0,0]})
+  assert.deepEqual(copy.sync[1],{player:0,targets:[],assignments:[0,0,0,0]})
   assert.deepEqual(copy.reports,[])
 })
 
@@ -1421,7 +1421,7 @@ test('two simultaneous private lobbies have separate maps, actors, orders and re
   }
   for(const n of [h2,g2]){
     assert.equal(n.app.sim.teams[1][0].mode,'follow')
-    assert.equal(n.app.sim.teams[1][0].roe,'free')
+    assert.equal(n.app.sim.teams[1][0].roe,'return')
     assert.equal(n.app.sim.pings[1],null)
   }
 })
@@ -1700,7 +1700,7 @@ test('guest can free the prisoner and both clients see a victory and clean resta
   for(const n of [h,g]){
     assert.equal(n.app.sim.saved,false)
     assert.equal(n.app.sim.status,'live')
-    assert.equal(n.app.sim.teams[1][0].roe,'free')
+    assert.equal(n.app.sim.teams[1][0].roe,'return')
   }
 })
 

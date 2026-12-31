@@ -8,6 +8,7 @@ export function inputContext(input){
   if(app.screen==='game'){
     const p=app.sim.players[app.side]
     if(p.hp<=0)return 'down'
+    if(p.transport!=null)return 'drive'
     if(input.zoom)return 'bin'
     if(input.grenade!=null)return 'grenade'
     if(input.tool)return 'tool'
@@ -31,7 +32,7 @@ const dial={dialUp:12,dialDown:13,dialLeft:14,dialRight:15}
 const wheelSlot={wheelUp:0,wheelRight:2,wheelDown:4,wheelLeft:6}
 const mapSlot={mapUp:0,mapRight:1,mapDown:2,mapLeft:3}
 const mapAction={mapRoute:'route',mapAdd:'route',mapUndo:'undoPoint',mapStage:'stage',mapMove:'moveRoute',mapExecute:'go'}
-const fieldContexts=new Set(['field','ads','scope','variable','tool','bin','down','grenade'])
+const fieldContexts=new Set(['field','ads','scope','variable','tool','bin','down','grenade','drive'])
 
 // Non-field controllers use the original navigation and stick logic.
 // Feed those routines the action's logical button, independent of which
@@ -48,7 +49,7 @@ export function triggerAction(input,entry,down){
     }
     return
   }
-  if(down&&context==='field'&&app.sim.players[app.side].transport!=null&&
+  if(down&&context==='drive'&&
     !movement[id]&&!['interact','vision','hud','map','pause','lock','stats'].includes(id)){
     if(id==='fire'&&input.unlocked&&entry.key.startsWith('Mouse'))
       input.drag={x:event.clientX,y:event.clientY,travel:0,lookOnly:true}
@@ -66,7 +67,7 @@ export function triggerAction(input,entry,down){
   }
   if(id==='grenade'){
     if(down)input.readyGrenade()
-    else if(!pad&&input.grenade!=null){
+    else if(input.grenade!=null){
       if(input.context()==='grenade')input.useTool()
       if(input.grenade!=null)input.setTool(false)
     }
@@ -82,8 +83,8 @@ export function triggerAction(input,entry,down){
   }
   if(id==='crouch'||id==='aim'||id==='hud'){
     const prop=id==='aim'?'mouseAim':id==='hud'?'reveal':'crouch'
-    if(toggle){
-      if(down&&pad&&id==='crouch'&&input.aiming())input.leanButton=input.padDuck=true
+    if(toggle||id==='crouch'&&trigger==='tap'){
+      if(down&&pad&&id==='crouch'&&input.aiming()&&input.router.held('crouch'))input.leanButton=input.padDuck=true
       else if(down)input[prop]=!input[prop]
     }else input[prop]=down
     return
