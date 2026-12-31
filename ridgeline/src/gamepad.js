@@ -117,7 +117,8 @@ export function pulse(pad,strength,action,amount=1,state={},source){
   const blast=name==='blast',weight=Math.min(1,amount)
   const priority=blast&&weight<.6?2:rank
   if(state.until>now&&state.priority>priority)return
-  const scale=(strength==='strong'?1:.45)*weight
+  // Double the motor drive without stretching pulses into the next shot.
+  const scale=2*(strength==='strong'?1:.45)*weight
   const duration=blast?Math.round(length*(.4+.6*weight)):length
   try{
     const motor=pad.vibrationActuator||pad.hapticActuators?.[0]
@@ -125,13 +126,16 @@ export function pulse(pad,strength,action,amount=1,state={},source){
     const startDelay=motor.playEffect?Math.round((source?.delay||0)*1000):0
     // On Xbox the low and high motors sit in opposite grips. Lean towards
     // the incoming side without losing the bass of a right-hand explosion.
-    const pan=motor.playEffect?source?.pan||0:0
+    const pan=motor.playEffect?Math.max(-1,Math.min(1,source?.pan||0)):0
     const left=Math.max(0,-pan),right=Math.max(0,pan)
-    const strongMagnitude=scale*(low*(1-.47*right)+(1-low)*.13*left)
-    const weakMagnitude=scale*(high*(1-.56*left)+(1-high)*.23*right)
-    const tail=attack?{at:now+startDelay+attack,strong:strongMagnitude*.44,weak:weakMagnitude*.14}:null
+    // Limit before attenuating the far grip so loud hits still have a side.
+    // Scale the decay from the original signal, even when the attack clips.
+    const strong=scale*(low+(1-low)*.13*left),weak=scale*(high+(1-high)*.23*right)
+    const strongMagnitude=Math.min(1,strong)*(1-.47*right)
+    const weakMagnitude=Math.min(1,weak)*(1-.56*left)
+    const tail=attack?{at:now+startDelay+attack,strong:strong*.44*(1-.47*right),weak:weak*.14*(1-.56*left)}:null
     Object.assign(state,{motor,tail,priority,until:now+startDelay+duration})
-    drive(state,{startDelay,duration,strongMagnitude,weakMagnitude},trigger*scale)
+    drive(state,{startDelay,duration,strongMagnitude,weakMagnitude},Math.min(1,trigger*scale))
   }catch{} // Unsupported or disconnected during the poll.
 }
 

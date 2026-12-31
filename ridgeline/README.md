@@ -116,7 +116,7 @@ One soldier answers an accepted order for the selected pair or squad. Draft wayp
 
 If Pike falls, a standing teammate calls “Pike is down!” Sending a medic can get a short acknowledgment. “Reviving Pike” means treatment has started. In co-op, orders stay with the squad that received them. When one squad treats the other's casualty, both hear the medic. Each voice follows its soldier through changes of command. The recordings are embedded for offline play.
 
-In **Settings → Input → Controller vibration**, select **Off**, **Light** (default) or **Strong**. Changing strength with the controller previews a carbine pulse. Vibration works with audio muted. Support for grip and trigger motors depends on the controller, connection and browser.
+In **Settings → Input → Controller vibration**, select **Off**, **Light** (default) or **Strong**. Changing strength with the controller previews a carbine pulse. Both settings now drive the motors at twice their previous strength, up to the controller limit. Try **Armory → Test fire** to feel recoil and reloads with your selected weapon. Vibration works with audio muted. Support for grip and trigger motors depends on the controller, connection and browser.
 
 Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s quick pulses, the M249 Para’s belt feed and the Mk 13 Mod 7’s bolt between shots. Turn as someone else fires to hear their position. Incoming rounds can crack past either ear before the distant report arrives. Glass, metal, wood, stone and dirt have different impact sounds. A nearby explosion can shake your controller even when a teammate fired the launcher.
 

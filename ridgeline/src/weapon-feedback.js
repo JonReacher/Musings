@@ -108,7 +108,7 @@ export class WeaponFeedback {
     this.sound.stopWeapons()
   }
   pulse(name,amount=1,source){
-    if(this.app.screen==='game')this.app.input.rumble(name,amount,source)
+    if(this.app.screen==='game'||this.app.screen==='range')this.app.input.rumble(name,amount,source)
   }
   ready(kind,on){
     const heavy=kind==='heavyrocket'||kind==='rocket'

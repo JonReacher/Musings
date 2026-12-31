@@ -16,7 +16,9 @@ try{
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
   await page.route('https://game.test/',r=>r.fulfill({path:fixture,contentType:'text/html'}))
   await page.addInitScript(()=>{
-    const controller={id:'Xbox',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:[]}
+    window.rumbles=[]
+    const controller={id:'Xbox',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:[],
+      vibrationActuator:{effects:['trigger-rumble'],playEffect:async(name,e)=>rumbles.push({name,...e})}}
     Object.defineProperty(navigator,'getGamepads',{value:()=>[controller]})
     window.hold=(...list)=>{
       controller.buttons=Array.from({length:17},(_,i)=>({pressed:list.includes(i),value:+list.includes(i)}))
@@ -91,9 +93,10 @@ try{
   await key('o')
   await js('hold(6)')
   await wait('r().scoped&&r().power===3')
-  await js('hold(6,7)')
+  await js('rumbles.length=0;hold(6,7)')
   await wait('r().sim.stats.shots>=3')
   await js('hold(6)')
+  assert(await js("rumbles.filter(e=>e.name==='trigger-rumble'&&e.rightTrigger>.5).length>=3"))
   await image('group')
   await js('hold(6,12);hold(6)')
   assert(await js('r().p.dial.zero===150&&r().power===3'))

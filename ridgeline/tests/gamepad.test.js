@@ -100,6 +100,26 @@ test('vibration is optional, differentiated and safe on unavailable actuators',a
   await Promise.resolve()
 })
 
+test('double motor strength after recoil weighting, within the controller limits',()=>{
+  const effects=[],pad={vibrationActuator:{effects:['trigger-rumble'],
+    playEffect:(_,params)=>effects.push(params)}}
+  const levels=e=>[e.strongMagnitude,e.weakMagnitude,e.rightTrigger]
+  pulse(pad,'light','carbine')
+  pulse(pad,'strong','carbine',.25)
+  pulse(pad,'strong','carbine')
+  assert.deepEqual(levels(effects[0]),[.69,.87,.73].map(v=>v*.45*2))
+  assert.deepEqual(levels(effects[1]),[.69,.87,.73].map(v=>v*.25*2))
+  assert.deepEqual(levels(effects[2]),[1,1,1])
+  assert(effects.every(e=>e.duration===58))
+  const state={}
+  pulse(pad,'strong','heavy',1,state)
+  advancePulse(state,state.tail.at)
+  assert.equal(effects.at(-1).strongMagnitude,.88)
+  const single={hapticActuators:[{pulse:(value,duration)=>effects.push([value,duration])}]}
+  pulse(single,'light','pdw')
+  assert.deepEqual(effects.at(-1),[.69*.45*2,37])
+})
+
 test('recoil clears the automatic fire interval and a heavy shot rolls off into the grips',()=>{
   const events=[],state={}
   const pad={vibrationActuator:{effects:['dual-rumble','trigger-rumble'],
