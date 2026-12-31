@@ -13,7 +13,11 @@ with sync_playwright() as pw:
         tab.on("pageerror", lambda error: errors.append(str(error)))
         tab.route("https://ridgeline.test/", lambda route: route.fulfill(
             path=fixture, content_type="text/html; charset=utf-8"))
-        tab.add_init_script("window.requestAnimationFrame=()=>0")
+        tab.add_init_script("""
+          window.requestAnimationFrame=()=>0
+          // Classic couples the camera to the sight on the first recoil frame.
+          localStorage.setItem('ridgeline.options',JSON.stringify({bodycam:false}))
+        """)
         tab.goto("https://ridgeline.test/")
         assert tab.title().startswith("Ghost Commander")
         tab.evaluate("""backend=>{

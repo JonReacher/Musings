@@ -1,6 +1,6 @@
 import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
-import {sightAngles,recoil} from './handling.js'
+import {sightAngles,recoil,recoilStrength} from './handling.js'
 import {launch} from './ballistics.js'
 import {loadFor,loads} from './ammunition.js'
 
@@ -77,6 +77,6 @@ export function discharge(sim,p){
   const spread=shotSpread(p,w)
   const {yaw,pitch}=sightAngles(p)
   launch(sim,p,yaw+(sim.random()-.5)*spread*2,pitch+(sim.random()-.5)*spread*2)
-  recoil(p,w,p.ammo)
+  recoil(p,w,p.ammo,recoilStrength(sim,p))
   return w
 }

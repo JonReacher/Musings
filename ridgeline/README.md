@@ -47,6 +47,10 @@ In [Cinder Lane: Inferno](https://jonragland.com/ridgeline/?mission=cinder-infer
 
 **Fullscreen** starts on the first click or key press the browser allows. In browsers that grant keyboard lock, tap **Esc** to pause and hold it to leave fullscreen. You can also use **P** to pause, exit fullscreen from Settings, or turn off **Start in fullscreen** for future visits.
 
+**Camera Movement** is under **Settings → Input**, including when you pause a mission. Bodycam starts on. Small adjustments move the weapon first, and longer sweeps turn the camera. The defaults are **200% weapon inertia**, **115% camera follow**, **105% recoil**, **155% movement momentum** and **70% drift**. Changes save in this browser and take effect on deployment or resume. **Reset** in the pop-up restores those defaults. Uncheck **Enable bodycam** to use classic handling.
+
+Co-op keeps the same movement and recoil rules for both players. Each player can still tune inertia, camera follow and drift. Vehicles, binoculars and equipment keep their usual controls.
+
 **Aim expo** and **Aim deadzone** both start off. Expo reduces sensitivity for small mouse movements and light stick pressure. The aim deadzone lets the gun and reticle move inside a circle before the camera follows. The separate **Stick dead zone** filters controller drift.
 
 **Peek from cover.** Hold comma or period, or hold Shift and A or D while aiming. Your head and weapon move together, so a guard can see and hit the exposed part of your body. To mount a fitted bipod, stand close to a waist-high ledge, face the flat top and aim while still. Look for **MOUNTED**. Move, lean or lower the gun to release. A stationary crouch still braces the bipod on open ground. Sprinting with a belt-fed gun drawn is about 8% slower.
@@ -363,6 +367,16 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 From the game folder containing `package.json`, use Node 24 and run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
 Run `npm run build -- --siesta` to generate `Siesta-Village.html`, a self-contained copy that opens on the Siesta briefing. Both editions support the same missions and co-op protocol.
+
+### Bodycam demo
+
+Run `npm run build -- --bodycam` to create `Ghost-Commander-Bodycam.html`. Open it in a desktop browser and select **Deploy · Cinder Lane** for the existing rescue, or pick another solo mission. This build leaves the regular game and Studio HTML files intact.
+
+Try a small aim adjustment against a doorway, then sweep the view down the street. Fire a short burst and release movement while walking. The weapon leads the camera, the shot follows the sight, and a raised sight brings the two closer together. Press **K** to switch between Bodycam and Classic in place, or use the switch in the pause menu with a controller. Hold **J** to see the full HUD.
+
+Run `node --test tests/bodycam*.test.js` for the movement and handling checks. After `npm run build:qa`, run `node tests/camera-movement-browser.mjs` for settings and `node tests/bodycam-browser.mjs` for the demo.
+
+### Browser checks
 
 For the browser checks, install Python Playwright with `python3 -m pip install playwright` in your Python environment. Set `CHROMIUM` to the browser executable if it is outside `/usr/bin/chromium`. Run `npm run test:browser`. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer a scripted rescue and all three Siesta intel searches. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/armory-browser.mjs` for loadouts and inspection, `node tests/range-browser.mjs` for test fire, `node tests/range-coop-browser.mjs` for the four-bench UI with a local test transport or `node tests/feedback-browser.mjs` for weapon feedback.
 

@@ -24,6 +24,7 @@ import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
 import {View,PRESETS} from './view.js'
 import {assetQuality,ASSET_QUALITY} from './asset-quality.js'
 import {Controls} from './controls.js'
+import {loadTuning} from './bodycam-tuning.js'
 import {bindFullscreen} from './fullscreen.js'
 import {applyCommand} from './commands.js'
 import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief,notebookPage} from './menu.js'
@@ -41,7 +42,12 @@ import {SquadSetup} from './setup.js'
 
 class GhostCommander {
   constructor(){
-    this.settings={...defaults,...read('options',{})}
+    const saved=read('options',{})
+    this.settings={...defaults,...saved}
+    this.bodycamDemo=document.documentElement.hasAttribute('data-bodycam')
+    this.settings.bodycam=saved.bodycam!==false
+    // Import any sliders the player adjusted in the earlier private preview.
+    this.settings.cameraMovement=loadTuning(saved.cameraMovement??(this.bodycamDemo?read('bodycam.tuning.v1',{}):{}))
     for(const [key,max] of [['aimExpo',100],['aimDeadzone',8]]){
       const value=this.settings[key]
       this.settings[key]=Number.isFinite(value)?Math.max(0,Math.min(max,value)):0
@@ -73,6 +79,11 @@ class GhostCommander {
       this.beforeTrial??={}
       this.beforeTrial.assetQuality=this.settings.assetQuality
       this.settings.assetQuality=assets
+    }
+    if(this.bodycamDemo){
+      this.beforeTrial??={}
+      this.beforeTrial.hudMode=this.settings.hudMode
+      this.settings.hudMode='simple'
     }
     this.layout=validLayout(read('wheel',null))
     const squad=read('squad',null)
@@ -249,6 +260,22 @@ class GhostCommander {
     if(id.startsWith('wh-'))return this.wheelEditor.action(id,b)
     if(id.startsWith('sq-'))return this.setup.action(id,b)
     switch(id){
+      case 'bodycam-start':
+        if(this.bodycamDemo){
+          this.playtest=false
+          this.practice=null
+          this.choice='roster'+__CAMPAIGN_IDS__.indexOf('cinder-lane')
+          this.start(this.map)
+        }
+        break
+      case 'toggle-bodycam':
+        if(!this.bodycamDemo||this.sim?.coop)break
+        this.settings.bodycam=!this.settings.bodycam
+        this.persist('bodycam')
+        this.input.releaseShoulder()
+        if(this.screen==='pause')this.resume()
+        toast(this.settings.bodycam?'Bodycam handling':'Classic handling',1400)
+        break
       case 'editor':case 'online':case 'layout':case 'setup':this.visit(id);break
       case 'range-coop':this.playtest=false;this.practice=desertRange;this.rangeParty=true;this.visit('brief');break
       case 'solo':this.playtest=false;this.rangeParty=false;this.visit('brief');break
@@ -284,6 +311,7 @@ class GhostCommander {
         }
         break
       }
+      case 'camera-movement':$('#camera-movement').showModal();break
       case 'resume':this.resume();break
       case 'back':this.back();break
       case 'leave':this.leave();break
@@ -314,6 +342,8 @@ class GhostCommander {
     }
   }
   back(){
+    const tuning=$('#camera-movement[open]')
+    if(tuning)return tuning.close()
     if(this.bindingEditor.active)return this.bindingEditor.close()
     if(this.gpu.active){this.gpu.active.stop();return}
     if(this.bench.active){this.bench.stop();return}

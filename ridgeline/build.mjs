@@ -8,8 +8,9 @@ import {resolve} from 'node:path'
 import {replacements} from './tools/equipment.mjs'
 const qa=process.argv.includes('--qa')
 const inspector=process.argv.includes('--inspector')
+const bodycam=process.argv.includes('--bodycam')&&!inspector
 const siesta=process.argv.includes('--siesta')&&!qa&&!inspector
-const output=inspector?'tests/inspector.html':qa?'tests/fixture.html':siesta?'Siesta-Village.html':'index.html'
+const output=inspector?'tests/inspector.html':qa?'tests/fixture.html':bodycam?'Ghost-Commander-Bodycam.html':siesta?'Siesta-Village.html':'index.html'
 const define={__QA__:String(qa),__EQUIPMENT__:JSON.stringify(await replacements())}
 // Embed the one optional studio worker in the offline game. The same
 // rasterizer stays available on the main thread when workers are blocked.
@@ -57,7 +58,9 @@ const [markup,css]=await Promise.all([
 ])
 const licenses=await Promise.all(['three','fflate','peerjs','@fontsource/anton','@fontsource/ibm-plex-mono','@fontsource/barlow-condensed','@fontsource/barlow','@msgpack/msgpack','eventemitter3','peerjs-js-binarypack','webrtc-adapter'].map(async name=>name+'\n'+await readFile('node_modules/'+name+'/LICENSE'+(name==='webrtc-adapter'?'.md':''),'utf8')))
 licenses.unshift(await readFile('assets/CREDITS.txt','utf8'))
-const page=siesta?markup.replace('<html lang="en">','<html lang="en" data-mission="siesta">')
+const page=bodycam?markup.replace('<html lang="en">','<html lang="en" data-bodycam>')
+  .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Ghost Commander · Bodycam Demo</title>'):
+  siesta?markup.replace('<html lang="en">','<html lang="en" data-mission="siesta">')
   .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Siesta Village · Ghost Commander</title>'):markup
 async function campaigns(){
   const names=(await readdir('missions')).filter(name=>name.endsWith('.json')).sort()

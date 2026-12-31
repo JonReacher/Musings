@@ -24,10 +24,12 @@ import {PRESETS} from './view.js'
 import {ASSET_QUALITY,defaultAssets} from './asset-quality.js'
 import {setupButton,kitDebrief} from './setup.js'
 import {recoveryPanel} from './diagnostics.js'
+import {defaultTuning} from './bodycam.js'
+import {tuningPanel,bindTuning} from './bodycam-tuning.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
 export const defaults={...defaultGraphics,assetQuality:defaultAssets,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,blastHearing:true,
   voice:true,radioVolume:85,radioBrief:false,radioCaptions:false,shake:1,combatEffects:1,
-  autoFullscreen:true,aimExpo:0,aimDeadzone:0,
+  autoFullscreen:true,aimExpo:0,aimDeadzone:0,bodycam:true,cameraMovement:defaultTuning,
   bindings:{},swapSticks:false,swapMapSticks:false,swapMenuSticks:false,hudMode:'full',hudParts:{},humanSuppression:'full',aiSuppression:'full',
   sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
@@ -65,21 +67,25 @@ export function home(app){
   if(!document.documentElement.style.getPropertyValue('--grain'))distressed()
   const sound=app.settings.mute?'mute':'volume'
   const full=document.fullscreenElement
-  return `<div class="top-tools"><div class="hint pad-status">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
-    ${btn('GPU diagnostics','gpu-open','gpu','slim gpu-launch','aria-label="GPU diagnostics" title="GPU diagnostics"')}
+  const demo=app.bodycamDemo
+  const options=demo?[['play','Deploy · Cinder Lane','bodycam-start'],['map','Choose mission','solo'],['sliders','Settings','settings']]:items
+  return `<div class="top-tools">
+    ${demo?'':`<div class="hint pad-status">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
+    ${btn('GPU diagnostics','gpu-open','gpu','slim gpu-launch','aria-label="GPU diagnostics" title="GPU diagnostics"')}`}
     ${iconBtn(sound,'mute',sound==='mute'?'Enable audio':'Mute audio')}${iconBtn(full?'shrink':'full','full',full?'Exit fullscreen':'Fullscreen')}</div>
   <div class="menu-block">
     <div class="title-wrap">
-      <div class="overline">${logo}<span class="cap">Tactical co-op</span></div>
+      <div class="overline">${logo}<span class="cap">${demo?'Bodycam demo':'Tactical co-op'}</span></div>
       <h1><span>Ghost</span> <span>Commander</span></h1>
     </div>
     <nav class="menu-list" aria-label="Main menu">
-      ${items.map(([i,label,id],j)=>`<button class="menu-option ${j===(app.selected||0)?'active':''}" data-do="${id}">${ico(i,26)}<span>${label}</span></button>`).join('')}
+      ${options.map(([i,label,id],j)=>`<button class="menu-option ${j===(app.selected||0)?'active':''}" data-do="${id}">${ico(i,26)}<span>${label}</span></button>`).join('')}
     </nav>
+    ${demo?`<div class="bodycam-tip">Nudge to aim. Sweep to turn.<div class="hint">${key('K','Menu')} Toggle bodycam in mission</div></div>`:''}
   </div>
-  ${app.graphicsTrial?graphicsPreview(app.settings):
+  ${demo?'':app.graphicsTrial?graphicsPreview(app.settings):
     `<div class="flare-label">${ico('pin')}<div><b>Karska Pass</b><div class="mono">05:40 &nbsp; / &nbsp; First light</div></div></div>`}
-  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad,app.settings)}</div><div class="mono build-text">Demo &nbsp; v0.11.0</div></footer>`
+  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad,app.settings)}</div><div class="mono build-text">${demo?(app.settings.bodycam?'Bodycam':'Classic')+' handling':'Demo &nbsp; v0.11.0'}</div></footer>`
 }
 export function hints(pad,settings={}){
   return `<div class="hint">${pad?key(promptFor(settings,'navUp navDown navLeft navRight',true,'D-pad')):key(buttonLabel(settings,'navUp'))+key(buttonLabel(settings,'navDown'))} Navigate</div><div class="hint">${key(buttonLabel(settings,'confirm',pad))} Select</div><button class="hint" data-do="controls">${key(buttonLabel(settings,'guide',pad))} Controls</button>`
@@ -335,6 +341,7 @@ export function settings(app,tab='settings'){
         ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+range('deadzone','Stick dead zone',5,40,1)+toggle('invert','Invert look Y')}
         ${range('aimExpo','Aim expo',0,100,5)+range('aimDeadzone','Aim deadzone',0,8,.5)}
         <p class="muted small">Expo slows fine mouse and stick movements. Inside the aim deadzone the weapon and reticle move while your view stays still. The camera follows at the edge.</p>
+        <div class="row">${btn('Camera Movement','camera-movement','sliders','slim','aria-haspopup="dialog" aria-controls="camera-movement"')}</div>
         ${choice('rumble','Controller vibration',{off:'Off',light:'Light',strong:'Strong'})}
         <p class="muted small">Feel recoil, reloads, weapon swaps, scope changes, hits, blasts and orders on supported controllers. Vibration works with audio muted.</p>
         <div class="eyebrow gap">Squad orders</div>
@@ -349,10 +356,11 @@ export function settings(app,tab='settings'){
         ${!app.sim&&!app.net&&!app.playtest?`<div class="eyebrow gap">Graphics test</div>
         <div class="row wrap">${btn('GPU diagnostics','gpu-open','gpu')+btn('Run 60 s benchmark','bench-run','play')+btn('Camera views','bench-overlook','eye')}</div>
         <p class="muted small">Press ${key(buttonLabel(s,'stats'))} in a mission to inspect frame timing and resolution.</p>`:''}
-      </section></div>`}
+      </section></div>${tuningPanel(app)}`}
     </div>`
 }
 export function bindPreferences(app){
+  if(app.screen==='settings')bindTuning(app)
   if(app.screen==='hud')return bindHudMenu(app)
   if(app.screen==='bindings')app.bindingEditor.mount()
   if(app.side===1&&app.sim)for(const el of $$('[data-opt=humanSuppression],[data-opt=aiSuppression]'))el.disabled=true
@@ -401,7 +409,9 @@ export function pause(app){
   return `<div class="small-menu enters"><span class="eyebrow">${esc(app.map.name)} &nbsp; / &nbsp; ${app.net?.connected?'Online · Mission continues':'Solo'}</span>
     <h1 class="hero">${app.net?.connected?'Field menu':'Paused'}</h1>
     ${runSummary(app.sim)}
-    <div class="stack">${btn('Resume','resume','play','primary big')+notebookButton(app.sim)+btn('Command wheel','layout','wheel')+btn('Controls','controls','pad')+btn('Settings','settings','settings')}
+    <div class="stack">${btn('Resume','resume','play','primary big')}
+    ${app.bodycamDemo&&!app.sim.coop?btn(app.settings.bodycam?'Switch to classic':'Switch to bodycam','toggle-bodycam','eye'):''}
+    ${notebookButton(app.sim)+btn('Command wheel','layout','wheel')+btn('Controls','controls','pad')+btn('Settings','settings','settings')}
     ${app.side===0?btn('Restart mission','restart','rotate'):''}
     ${replayOptions(app)}
     ${app.playtest?app.bench.playtestButton():''}

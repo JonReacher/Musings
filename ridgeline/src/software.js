@@ -401,7 +401,7 @@ export class Software {
     const precision=Math.max(1300,this.f*4)
     // With free aim the scope moves across a stationary backdrop. Keep
     // that whole image so a cached frame never exposes a masked edge.
-    const mask=view.scoped&&!view.settings?.aimDeadzone
+    const mask=view.scoped&&!(view.aimLimit??view.settings?.aimDeadzone)
     const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0,mask?1:0].map((n,i)=>Math.round(n*(i<3?140:i<6?precision:1300))).join('/')
     // While moving continuously, fill opaque hands and rifle first. Their
     // depth rejects the scenery, grass and actors they cover. A still camera
