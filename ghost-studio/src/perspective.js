@@ -169,7 +169,6 @@ export class Perspective{
     // avoid raycasting every terrain triangle on every pointer sample.
     this.surface=new World({items:[],roads:[],terrain:world.terrain})
     this.env=environment(this.scene,{map:m,world,extract,night},assetQuality)
-    this.fireButton.hidden=!this.env.fire
     // Fire sorts its sites back to front at every frame. Keep the tour in
     // author order, starting with any buildings that have burning windows.
     this.fires=(this.env.fire?.sites??[]).map(({x,y,z,s,sills})=>{
@@ -181,10 +180,6 @@ export class Perspective{
     // A local quality switch replaces the meshes, keeping the same
     // viewpoint and the next stop on the tour, including the last stop.
     this.fireControl(sameScene?this.fireNumber:0)
-    if(!this.env.fire){
-      this.setPlaying(false)
-      this.clock=1.75
-    }
     this.lighting=lighting;this.atmosphere=atmosphere
     this.geometryKey=lastTerrain;this.seed=m.seed;this.extract=extract
     this.shapes=[]
@@ -230,10 +225,9 @@ export class Perspective{
     this.request()
   }
   setPlaying(on){
-    if(this.playing===on||this.disposed||on&&!this.env?.fire)return
+    if(this.playing===on||this.disposed||on&&this.fireButton.hidden)return
     this.playing=on
     this.lastFire=performance.now()
-    this.fireButton.querySelector('span').textContent=on?'Pause fire':'Play fire'
     this.fireButton.querySelector('path').setAttribute('d',on?'M2 1h4v12H2ZM8 1h4v12H8Z':'M2 1 13 7 2 13Z')
     this.update()
   }
@@ -281,12 +275,19 @@ export class Perspective{
       if(renderer.w!==rw||renderer.h!==rh)renderer.setSize(rw,rh,false)
       this.frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       cullEnvironment(this.env,camera,this.frustum,28,rh)
-      if(this.env.fire){
+      const fog=this.env.air?.visibility
+      this.fireButton.hidden=!this.env.fire&&!fog
+      if(this.fireButton.hidden){
+        this.setPlaying(false)
+        this.clock=1.75
+      }else{
         // The briefing uses the same saved wind as solo play. Keep it
         // outside the level and sample it again after returning to 3D.
         const {windSpeed,windDirection}=this.editor.app.settings
         this.sim={wind:windFor(windSpeed,+windDirection)}
-        const action=this.playing?'Pause at this moment':'Preview drifting embers and firelight'
+        const label=fog?(this.env.fire?'effects':'fog'):'fire'
+        this.fireButton.querySelector('span').textContent=(this.playing?'Pause ':'Play ')+label
+        const action=this.playing?'Pause at this moment':'Preview '+label
         this.fireButton.title=action+' · Wind '+windLabel(this.sim.wind)
       }
       renderer.clear()

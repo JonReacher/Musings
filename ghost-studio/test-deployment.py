@@ -54,8 +54,13 @@ def exercise(browser):
     assert draft()['environment']['sky'] == 'desert'
     click('ed-test')
     assert tab.locator('#time-of-day').input_value() == 'night'
+    assert tab.locator('#fog').input_value() == 'map'
+    assert '162 m' in tab.locator('#brief-time').text_content()
+    tab.locator('#fog').select_option(label='Dense')
+    assert '65 m' in tab.locator('#brief-time').text_content()
     assert 'chapel' not in tab.locator('.brief-desc').inner_text()
     click('back')
+    assert draft()['environment']['visibility'] == 162
     with tab.expect_download() as download:
         click('ed-export')
     exported = download.value.path().read_bytes()

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera} from 'three'
 import {applyAir,cameraAir,lampGain,skyRadius} from '../src/atmosphere.js'
 import {environmentDefaults} from '../src/environment.js'
+import {sampleMist,mistWidth,mistHeight} from '../src/mist.js'
+import {THERMAL} from '../src/vision.js'
 import {createResolve} from '../src/resolve.js'
 import {sunUniforms} from '../src/sun.js'
 import {NightLights} from '../src/night.js'
@@ -58,6 +60,7 @@ test('WebGL uses a depth texture for fog and reuses the split projection across 
   const renderer={setRenderTarget(){},render(mesh){if(mesh.isMesh)this.u=mesh.material.uniforms}}
   for(const night of [null,field])for(const enhanced of [false,true]){
     const air=cameraAir({visibility:72,exposure:125},night)
+    env.air=air;env.night=night
     const pass=createResolve(enhanced,night,air)
     pass.start(renderer,620,360,camera,hands,env)
     pass.draw(renderer)
@@ -66,6 +69,12 @@ test('WebGL uses a depth texture for fog and reuses the split projection across 
     assert.equal(u.sceneZ.value,pass.target.depthTexture)
     assert.equal(u.airGain.value,1.25)
     assert.equal(u.airDensity.value,air.density)
+    assert.equal(u.mistActive.value,true)
+    assert.equal(u.mistGrid.value.image.data,env.mist.grid)
+    const version=u.mistGrid.value.version
+    pass.draw(renderer,THERMAL)
+    assert.equal(u.mistActive.value,false)
+    assert.equal(u.mistGrid.value.version,version)
     assert.deepEqual(u.airColor.value.toArray().map(c=>Math.round(c*255)),air.color)
     assert.equal(u.handLens.value.x,.125)
     assert.equal(u.worldLens.value.x,1)
@@ -75,4 +84,28 @@ test('WebGL uses a depth texture for fog and reuses the split projection across 
   const gainOnly=createResolve(false,null,cameraAir({exposure:80},false))
   assert.equal(gainOnly.target.depthTexture,null)
   gainOnly.dispose()
+})
+
+test('banks sit over the terrain, follow the wind and stay anchored through a zoom',()=>{
+  const camera=new PerspectiveCamera(67,16/9,.055,420)
+  camera.position.set(0,2,20)
+  camera.updateMatrixWorld()
+  const env={air:cameraAir({visibility:120},false),land:{height:()=>0,bound:80}}
+  const grid=sampleMist(env,camera,0),start=grid.slice()
+  const centre=4*((mistWidth*mistHeight-1)/2)
+  const nearGround=start[centre+3]
+  assert(nearGround>start[4*(mistWidth>>1)+3])
+  camera.zoom=4;camera.updateProjectionMatrix()
+  assert.equal(sampleMist(env,camera,0),grid)
+  assert.deepEqual(grid.slice(centre,centre+4),start.slice(centre,centre+4))
+  camera.zoom=1;camera.updateProjectionMatrix()
+  const calm=sampleMist(env,camera,5).slice()
+  assert.notDeepEqual(calm,start)
+  assert.notDeepEqual(sampleMist(env,camera,5,{x:8,z:1}),calm)
+  assert.deepEqual(sampleMist(env,camera,0),start)
+  camera.position.y+=20;camera.updateMatrixWorld()
+  assert(sampleMist(env,camera,0)[centre+3]<nearGround/2)
+  const ridge={air:env.air,land:{height:()=>20,bound:80}}
+  assert(sampleMist(ridge,camera,0)[centre+3]>grid[centre+3])
+  assert.equal(sampleMist({air:cameraAir({exposure:90},false)},camera),null)
 })

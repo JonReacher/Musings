@@ -63,6 +63,14 @@ Co-op keeps the same movement and recoil rules for both players. Each player can
 
 **Listen for gunfire.** Enclosed rooms produce a short echo, tents soften it and exposed positions carry a longer tail. During heavy fighting, distant echoes fade so you can hear nearby shots and incoming rounds.
 
+## Set the fog
+
+Choose **Fog** in the mission briefing or as the co-op host. **Mission** follows the map and any weather changes during an operation. **Off** keeps normal haze. **Light** (220 m), **Medium** (120 m) and **Dense** (65 m) set visibility for the entire deployment, including restarts. Changing missions restores **Mission**.
+
+Try **Medium** on First Light and follow the trail down toward the village. Mist gathers in low ground and drifts with the wind. At night it catches the light around streetlamps. Fog affects normal sight and night vision. Thermal optics, AI detection and ballistics stay unchanged. Sierra Seca uses the same distances on its outdoor range.
+
+In Ghost Studio, open **Mission → Environment → Fog**. Choose a preset or enter 25–500 m. Select **Preview in 3D**, frame a marker and choose **Play fog** (or **Play effects** with active fires). **Apply** saves the weather with the map. You can try a different setting at the Playtest briefing without editing the mission.
+
 ## Deploy at night
 
 Choose **Night** under **Time of day** in the mission briefing. Older missions default to Day and share your choice. A classic mission from Ghost Studio starts at its saved time. You can override it in the briefing and keep your choice on restart. In a seeded operation, the plan and seed determine the time shown in the briefing. The host chooses the shared deployment in co-op. Each player controls their own optics.

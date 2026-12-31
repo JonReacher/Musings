@@ -17,7 +17,10 @@ async function tab(name){
   await page.goto('https://game.test/')
   await page.locator('[data-do=online]').click()
   await page.locator('[data-do=net-range]').click()
-  if(name==='Mesa')await page.selectOption('#time-of-day','night')
+  if(name==='Mesa'){
+    await page.selectOption('#time-of-day','night')
+    await page.selectOption('#fog','220')
+  }
   await page.locator('[data-do=deploy]').click()
   await page.evaluate(()=>{
     window.r=testGame.setup.armory.range
@@ -85,6 +88,7 @@ try{
   assert.deepEqual(await Promise.all(four.map(p=>p.evaluate('r.sim.bench'))),[0,1,2,3])
   assert.equal(await host.evaluate('room.links.size'),3)
   assert.deepEqual(await Promise.all(four.map(p=>p.evaluate('r.sim.night'))),[true,true,true,true])
+  assert.deepEqual(await Promise.all(four.map(p=>p.evaluate('r.sim.fogOverride'))),[220,220,220,220])
   await Promise.all(four.map(p=>button(p,'resume')))
   await button(host,'wind12')
   await Promise.all(four.map(p=>wait(p,'r.sim.wind.mph===1')))
@@ -120,6 +124,7 @@ try{
   await button(host,'leave')
   await wait(b,'!room.active')
   assert.equal(await b.evaluate('r.sim.night'),false)
+  assert.equal(await b.evaluate('r.sim.fogOverride'),null)
   assert.deepEqual(errors,[])
   console.log('Four browser benches, simultaneous hits, personal scores, shared wind, full range rejection, rejoin and teardown passed.')
 } catch(e){

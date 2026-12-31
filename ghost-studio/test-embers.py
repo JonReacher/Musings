@@ -58,12 +58,13 @@ def exercise(browser):
         frames(8)
         assert before == page.evaluate('presented'), 'A hidden or paused view kept painting'
 
-    def playback():
-        assert button.inner_text().lower().strip() == 'play fire'
+    def playback(subject='fire'):
+        assert button.inner_text().lower().strip() == 'play ' + subject
         before = fingerprint()
         button.focus()
         key('Enter')
         page.wait_for_function("document.querySelector('[data-do=ed-fire-preview]').textContent.includes('Pause')")
+        assert button.inner_text().lower().strip() == 'pause ' + subject
         frames()
         old = fingerprint()
         assert old[:2] == before[:2], 'Playback changed canvas dimensions'
@@ -116,6 +117,24 @@ def exercise(browser):
     button.wait_for(state='hidden')
     assert draft() == data
     print('Unapplied pack settings, extinguish, deterministic relight and cancel passed.', flush=True)
+
+    # A visibility edit reuses the existing scene. The preview should
+    # animate on its own by day and share the clock with fires at night.
+    click('mission')
+    find('[data-do=ed-mission-fog][data-visibility="120"]').click()
+    button.wait_for()
+    assert tour.is_hidden()
+    playback('fog')
+    click('fire-preview')
+    hold()
+    find('#ed-mission-time').select_option('night')
+    tour.wait_for()
+    playback('effects')
+    click('mission-cancel')
+    button.wait_for(state='hidden')
+    hold()
+    assert tour.is_hidden() and draft() == data
+    print('Fog playback, combined fire and fog, and cancellation passed.', flush=True)
 
     click('map')
     data['environment']['time'] = 'night'

@@ -1,5 +1,6 @@
 import {$,$$,btn,esc,ico,timeField,toast} from '../../ridgeline/src/ui.js'
 import {configureMission,editableMap,environmentDefaults,gridName,mapStatus} from '../../ridgeline/src/editor-state.js'
+import {fogPresets} from '../../ridgeline/src/fog.js'
 import {actors,fieldTypes,MAX_GUARDS,singles} from '../../ridgeline/src/world.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
 import {initializePack,packPreview,packSettings,packSummary,refreshPackChart} from './pack-controls.js'
@@ -18,7 +19,8 @@ export function missionButton(){
 export function missionSummary(map){
   packSummary(map)
   const summary=$('.ed-mission span')
-  if(summary)summary.textContent=(map.battlefield?.territory?'Territory':map.collectIntel?'Intel':map.teamRescue?'Team':'Solo')+' · '+(map.environment?.time==='night'?'Night':'Day')
+  if(summary)summary.textContent=(map.battlefield?.territory?'Territory':map.collectIntel?'Intel':map.teamRescue?'Team':'Solo')+
+    ' · '+(map.environment?.time==='night'?'Night':'Day')+(map.environment?.visibility?' · Fog':'')
 }
 
 export function markerList(map,bound,preview=false){
@@ -106,9 +108,16 @@ function settings(staged){
     <label class="row ed-lamps"><input id="ed-mission-fixtures" type="checkbox">Automatic night lights</label>
     <label class="field"><span class="row between">Exposure<output id="ed-mission-percent" for="ed-mission-exposure"></output></span>
       <input id="ed-mission-exposure" type="range" min="60" max="140" step="1"></label>
-    <div class="ed-fog">
-      <label class="ed-seed">Visibility (m)<input id="ed-mission-visibility" type="number" min="0" max="500" step="1" required aria-describedby="ed-fog-note"></label>
-      <small class="muted" id="ed-fog-note">0 keeps normal haze. Set 25–500 m for 95% contrast loss at that depth. AI and thermal sight stay unchanged.</small>
+    <div class="ed-fog" role="group" aria-labelledby="ed-fog-heading">
+      <div class="row between">
+        <span class="field" id="ed-fog-heading">Fog</span>
+        <label class="ed-seed">Visibility (m)<input id="ed-mission-visibility" type="number" min="0" max="500" step="1" required aria-describedby="ed-fog-note"></label>
+      </div>
+      <div class="ed-fog-presets">
+        ${fogPresets.map(({label,visibility})=>`<button data-do="ed-mission-fog" data-visibility="${visibility}"
+          title="${visibility?visibility+' m visibility':'Normal haze'}">${esc(label)}</button>`).join('')}
+      </div>
+      <small class="muted" id="ed-fog-note">0 for haze, 25–500 m for fog. AI and thermal sight stay unchanged.</small>
     </div>
     <div class="ed-horizon">
       <label class="field">Sky<select id="ed-mission-sky" aria-label="Sky panorama">
@@ -226,6 +235,8 @@ export class MissionPanel{
     const status=field('status'),apply=control('apply')
     const valid=field('visibility').checkValidity()&&(visibility===0||visibility>=25)
     field('visibility').setAttribute('aria-invalid',String(!valid))
+    for(const b of $$('[data-do=ed-mission-fog]'))
+      b.setAttribute('aria-pressed',String(visibility===Number(b.dataset.visibility)))
     try{
       if(!valid)throw Error('Use 0 for standard haze or a whole distance from 25 to 500 m.')
       // Reuse a validated preview while scrubbing exposure or fog. Rebuild
@@ -282,6 +293,7 @@ export class MissionPanel{
   action(id,b){
     const ed=this.editor
     switch(id){
+      case 'ed-mission-fog':field('visibility').value=b.dataset.visibility;this.read();break
       case 'ed-mission-reset':this.setEnvironment(environmentDefaults);this.read();break
       case 'ed-mission-view':ed.switchView(true);break
       case 'ed-mission-locate':this.frame(this.route.marker);break
