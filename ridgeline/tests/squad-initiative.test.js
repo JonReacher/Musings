@@ -82,26 +82,63 @@ test('a distant tag changes the direction of attention without granting fire per
   map.items.push(item('guard',6,9))
   const s=new Mission(map),g=s.guards[0],a=s.squads[0][0]
   s.order(0,0,'hold');s.order(0,0,'free')
+  a.yaw=-1
   s.inputs[0].yaw=-Math.PI/2
   ticks(s,30)
-  assert(Math.abs(diff(a.yaw,s.players[0].yaw))<.05)
+  assert.equal(a.yaw,-1)
   g.tagged=g.known=3
   ticks(s,36)
   assert(Math.abs(diff(a.yaw,bearing(a,g)))<.05)
+  // A sighting alone should not make a soldier backpedal on a new order.
+  assert(s.order(0,1,'move',pos(-14,60)))
+  ticks(s,10)
+  assert.equal(a.attention,g.id)
+  assert(a.moving>1&&Math.abs(diff(a.yaw,bearing(a.previous,a)))<.01)
   assert.equal(shots(s).length,0)
 })
 
-test('the squad looks promptly, ignores short glances and turns the wedge after three steady seconds',()=>{
-  const s=field(),a=s.squads[0][0],input=s.inputs[0],start=pos(a.x,a.z)
+test('idle followers keep their own heading until the wedge moves after three steady seconds',()=>{
+  const s=field(),a=s.squads[0][0],input=s.inputs[0],start=pos(a.x,a.z),initial=a.yaw
   input.yaw=Math.PI/2
   ticks(s,75)
   assert.equal(dist(a,start),0)
-  assert(Math.abs(diff(a.yaw,input.yaw))<.05)
+  assert.equal(a.yaw,initial)
   input.yaw=-Math.PI/2
   ticks(s,89)
   assert.equal(dist(a,start),0)
+  assert.equal(a.yaw,initial)
   ticks(s,20)
   assert(dist(a,start)>1)
+  assert(Math.abs(diff(a.yaw,bearing(a.previous,a)))<.01)
+})
+
+test('solo and co-op soldiers face their own steps on orders and regroup, then stay facing that way',()=>{
+  for(const coop of [false,true]){
+    const s=new Mission(emptyMap(),{coop})
+    const soldiers=s.squads.flat()
+    const forward=s.players.map(p=>p.yaw)
+    for(const cmd of ['move','follow']){
+      for(const p of s.players){
+        s.inputs[p.side].yaw=forward[p.side]
+        const goal=cmd==='move'?pos(p.x,p.z-20):null
+        assert(s.order(p.side,0,cmd,goal))
+      }
+      for(let i=0;i<30;i++){
+        ticks(s,1)
+        for(const a of soldiers){
+          assert(a.moving>1)
+          assert(Math.abs(diff(a.yaw,bearing(a.previous,a)))<.01)
+          if(cmd==='follow')assert(Math.cos(diff(a.yaw,s.players[a.side].yaw))<0)
+        }
+      }
+      ticks(s,150)
+      assert(soldiers.every(a=>!a.moving))
+      const headings=soldiers.map(a=>a.yaw)
+      for(const p of s.players)s.inputs[p.side].yaw+=p.side?-1.5:1.5
+      ticks(s,cmd==='move'?120:45)
+      assert.deepEqual(soldiers.map(a=>a.yaw),headings)
+    }
+  }
 })
 
 test('advancing in the new direction accelerates the turn, while strafing and backing up do not',()=>{

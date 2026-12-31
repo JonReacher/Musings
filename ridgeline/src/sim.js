@@ -914,10 +914,12 @@ export class Mission {
         else{
           lowerRifle(a)
           const contact=this.units[a.attention]
-          if(contact?.hp>0)turn(a,bearing(a,contact),dt)
+          // Face the actual step after collision and crossfire avoidance.
+          // Animation eases the pivot. At rest, leave the last heading alone.
+          if(a.moving>.1&&a.previous&&!a.shelter)a.yaw=bearing(a.previous,a)
+          else if(contact?.hp>0)turn(a,bearing(a,contact),dt)
           else if(o.mode==='recon')turn(a,reconHeading(this,a),dt)
           else if(a.shelter)turn(a,bearing(a,a.shelter.danger),dt)
-          else turn(a,p.yaw,dt)
         }
       }
       if(live&&arrived&&o.mode==='move'&&!o.paused){

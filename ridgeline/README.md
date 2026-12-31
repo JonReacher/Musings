@@ -185,7 +185,7 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 
 **Fire discipline.** Both squads start on **Hold fire**. Soldiers defend themselves and their squad when fired upon. **Weapons free** lets them engage visible enemies within the **Squad skill range** set under **Settings → Squad orders**. The default is 100 ft (about 30 m). The host sets the range for both co-op squads. Soldiers can return fire at more distant attackers. Numbered shots work under either rule.
 
-**Following.** Crouch to tighten the wedge. Stand to spread it out again. Soldiers watch where you look unless they see a nearby threat or tagged enemy. They wait about three seconds before repositioning around a new heading. Moving forward shortens that wait to about 0.4 seconds.
+**Following.** Crouch to tighten the wedge. Stand to spread it out again. Soldiers face their direction of travel and keep their last heading when they stop. They can still turn to watch nearby threats or tagged enemies. The wedge waits about three seconds before repositioning around a new heading. Moving forward shortens that wait to about 0.4 seconds.
 
 Veteran guards wait until you are within 150 ft unless you fire at them or they’re Recon. For clear, steady shots, the baseline hit rates are about 40% for Scout, 55% for Regular, 70% for Veteran and 60% for friendlies. Cover, movement and suppression can reduce those rates.
 
