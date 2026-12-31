@@ -1,8 +1,9 @@
+import {villageBed,villageWalk} from './canal-village.js'
 import {clamp,gridHeight,height,lerp} from './world.js'
 
 // Version 2 stores a recipe, a feature mask and only the vertices that were
 // manually graded. The generated height field never enters JSON or a packet.
-export const mapSizes=[128,160,192,224,320,512,1000,1500,2000]
+export const mapSizes=[128,160,192,224,256,320,512,1000,1500,2000]
 export const terrainBases=['alpine','flat','rolling','highlands','canyon']
 export const defaultWallSmoothing='natural'
 // The outline filter works in 2 m samples. On the seeded canyon, expand
@@ -25,6 +26,7 @@ export function cleanLandform(raw){
      !integer(raw.seed,0,4294967295)||!integer(raw.relief,50,150))
     throw Error('Invalid terrain settings. Check map size, terrain type, seed and relief.')
   const {size,base,seed,relief}=raw,recipe={size,base,seed,relief}
+  if(raw.site==='canal-village')recipe.site=raw.site
   if(Object.hasOwn(raw,'wallSmoothing')){
     if(!wallSmoothingLevels.includes(raw.wallSmoothing))throw Error('Invalid wall smoothing level.')
     recipe.wallSmoothing=raw.wallSmoothing
@@ -237,6 +239,10 @@ export function generatedTerrain(recipe,runs){
     const k=run[0]+i-1
     elevations[k%width+margin+(Math.floor(k/width)+margin)*side]=run[i]/100
   }
+  if(recipe.site==='canal-village')for(let j=0;j<width;j++)for(let i=0;i<width;i++){
+    const k=i+margin+(j+margin)*side
+    elevations[k]=villageBed(2*i-bound,2*j-bound,elevations[k],size>=256)
+  }
   for(let j=0;j<side;j++)for(let i=0;i<side;i++){
     const a=clamp(i,margin,side-1-margin),b=clamp(j,margin,side-1-margin)
     if(a===i&&b===j)continue
@@ -244,6 +250,11 @@ export function generatedTerrain(recipe,runs){
     elevations[i+j*side]=lerp(elevations[a+b*side],height(2*(i-half),2*(j-half)),fade)
   }
   lastKey=key
-  return lastTerrain={bound,span:size+36,sight:145,generated:true,painted:true,
+  lastTerrain={bound,span:size+36,sight:145,generated:true,painted:true,
     height:(x,z)=>Math.max(Math.abs(x),Math.abs(z))>2*half?height(x,z):gridHeight(elevations,half,x,z)}
+  if(recipe.site==='canal-village'){
+    lastTerrain.walk=villageWalk(lastTerrain.height,size>=256)
+    lastTerrain.districts=size>=256
+  }
+  return lastTerrain
 }

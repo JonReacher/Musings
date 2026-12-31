@@ -1,3 +1,4 @@
+import {hasVillage,villagePanels} from './canal-village.js'
 import * as T from 'three'
 import {isMission,rng,TAU,PI} from './world.js'
 import {staticBounds,CardOrder,Occluders} from './visibility.js'
@@ -25,10 +26,42 @@ import desertSoil from '../assets/siesta-soil.webp'
 import skySrc from '../assets/alps.webp'
 import pineSrc from '../assets/fir.webp'
 import grassSrc from '../assets/grass.webp'
+import villageImage from '../assets/canal-village/atlas.webp'
 const files={},detailed={}
+
+// The nine GLB images tile independently. Keep glTF's top-left UV origin
+// in all renderers and allocate the array only for maps using this site.
+function villageTextures(high){
+  const side=high?1024:512,tex=new T.DataArrayTexture(new Uint8Array(36).fill(185),1,1,9)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
+  tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true
+  const image=new Image()
+  tex.userData.loaded=new Promise(resolve=>{
+    image.onload=()=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=side
+      const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+      const data=new Uint8Array(side*side*4*9)
+      for(let i=0;i<9;i++){
+        ctx.drawImage(image,(i%3)*1024,(i/3|0)*1024,1024,1024,0,0,side,side)
+        data.set(ctx.getImageData(0,0,side,side).data,i*side*side*4)
+      }
+      tex.dispose()
+      tex.image={data,width:side,height:side,depth:9}
+      tex.userData.ready=true
+      tex.needsUpdate=true
+      resolve()
+    }
+    image.onerror=()=>{tex.userData.failed=true;resolve()}
+  })
+  image.src=villageImage
+  return tex
+}
 export function preload(map,assetQuality){
   const high=assetQuality==='high',library=high?detailed:files
   materials(high)
+  if(hasVillage(map))library.village??=villageTextures(high)
   const desert=!!map?.terrain?.arid
   const assets=desert?{desertSky,desertSoil}:{sky:skySrc,grass:grassSrc}
   if(map?.version>=3&&map.environment.sky==='desert')assets.desertSky=desertSky
@@ -144,6 +177,7 @@ export function environment(scene,sim,assetQuality='basic'){
     shadowTex:{value:shadows},grainTex:{value:detail},
     uPhoto:{value:surface},relief:{value:relief},panorama:{value:panorama},lantern:{value:new T.Vector3(0,-500,0)}}
   if(high)uniform.paintTex={value:paintedAtlas()}
+  if(hasVillage(sim.map))uniform.villageTex={value:library.village}
   const material=makeMaterial(uniform,'static'),mobile=makeMaterial(uniform,'mobile'),gun=makeMaterial(uniform,'gun')
   mobile.userData.highAssets=gun.userData.highAssets=high
   const terrain=makeTerrain(uniform,arid||sandy(settings?.region)?library.desertSoil:library.grass,rim,settings)
@@ -154,6 +188,7 @@ export function environment(scene,sim,assetQuality='basic'){
   const fire=createFire(sim,rim,high)
   if(night)night.burning=fire?.burning
   const trees=[],bushes=[],tiles=new Map(),scenery=[],lights=[],blockers=new Occluders()
+  if(hasVillage(sim.map))villagePanels(sim.map,blockers)
   function tile(x,z,kind){
     // Cull a room's contents independently of the streets and roof above.
     const room=kind==='interior'
@@ -200,7 +235,7 @@ export function environment(scene,sim,assetQuality='basic'){
       // Keep the smaller plant and street groups open for authored
       // rows of agave, flowerpots, overhead wires and other road details.
       const substantial=batch.room||kind==='rock'||batch.indexCount+batch.trim.indexCount>12000
-      finished=--batch.remaining===0&&substantial?batch:null
+      finished=kind!=='canalVillage'&&--batch.remaining===0&&substantial?batch:null
       return batch
     },trees,bushes,lights,!sim.jeeps)
     if(finished)pack(finished)
@@ -491,7 +526,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
   }
   // Keep grass geometry local to the play area. No individually animated meshes.
   function tuft(x,z,scale){
-    if(field?.edge(x,z)<1)return
+    if(field?.edge(x,z)<1||hasVillage(sim.map)&&Math.max(Math.abs(x),Math.abs(z))<bound)return
     // Don't stretch decorative grass cards up exposed rock faces.
     if(generated||soil){
       const i=Math.floor((x/span+.5)*1024)+Math.floor((z/span+.5)*1024)*1024
@@ -586,7 +621,7 @@ function addDetails(sim,r,tile,poles){
   }
   for(let i=0;i<500;i++){
     const x=(r()*2-1)*(bound-10),z=(r()*2-1)*(bound-10),y=height(x,z)
-    if(sim.world.terrain.field?.edge(x,z)<.3)continue
+    if(sim.world.terrain.field?.edge(x,z)<.3||hasVillage(sim.map)&&Math.max(Math.abs(x),Math.abs(z))<bound)continue
     const s=r()*.14+.028,tone=tint(0x7d745c,r()*.72+.7)
     if(sim.map.version>=4&&streetSurface(sim.map)&&sim.world.roadDistance(x,z)<4.15)continue
     tile(x,z).trim.at(0,0,0).use(ROCK).oval(x,y,z,s*1.4,s*.65,s,tone)

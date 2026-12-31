@@ -1,0 +1,11 @@
+{
+  "name": "Canal Village",
+  "description": "Explore the west wharf, north market, east rail works and south courts. Use Vault to climb. The original centre is 00amza’s Slum Area Village Lowpoly, scaled to 84% with adapted materials, banks and collision. CC BY 4.0. https://sketchfab.com/3d-models/slum-area-village-lowpoly-b6877a2e54b844c5b96bc5eab80f2512",
+  "size": 256,
+  "seed": 443,
+  "pack": "industry",
+  "terrain": {"base": "flat", "site": "canal-village"},
+  "theater": {"skyline": false, "ambience": false, "fire": "off"},
+  "environment": {"time": "day", "visibility": 0, "exposure": 100, "backdrop": "open"},
+  "mission": {"alpha": [4.5,29.5], "bravo": [-11,31], "prisoner": [-1.75,-11.8], "extract": [-1,31], "enemies": []}
+}

@@ -46,3 +46,10 @@ Two fictional combat voices created for Ghost Commander with OpenAI Sound. Eight
 
 Story radio
 The seven original English transmissions in story/ were created for Ghost Commander with OpenAI Sound. The lines were trimmed, filtered for radio, normalized and encoded as 24 kHz mono MP3s at 40 kbps.
+
+Canal Village
+Slum Area Village Lowpoly by 00amza (https://sketchfab.com/00amza)
+https://sketchfab.com/3d-models/slum-area-village-lowpoly-b6877a2e54b844c5b96bc5eab80f2512
+Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Adapted for Ghost Studio with rescaled and aligned geometry, new bank panels,
+repacked textures, navigation, walkable ramps, collision and map outlines.

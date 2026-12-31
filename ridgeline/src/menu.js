@@ -156,6 +156,10 @@ export function briefing(app){
             <option value="kit" ${depot?'selected':''}>${depotName} · Kit practice</option>
             <option value="range" ${range?'selected':''}>Sierra Seca · Desert range</option>
           </select></label>`:''}
+          ${app.playtest&&app.villageMode?`<label class="field">Graphics<select id="village-mode">
+            ${[['smooth','Smooth'],['low','Low power'],['saved','My settings']].map(([id,label])=>
+              `<option value="${id}" ${id===app.villageMode?'selected':''}>${label}</option>`).join('')}
+          </select></label>`:''}
           ${range?`<label class="field">Weapon<select id="range-slot">${app.squad.map((v,i)=>`<option value="${i}" ${i===slot?'selected':''}>${i+1} · ${esc(loadout(v).primary.name)}</option>`).join('')}</select></label>`:
             `<label class="field">Difficulty<select id="difficulty">${levels(op?app.operationLevel??op.level:app.settings.difficulty)}</select></label>` }
           ${app.choice==='inferno'&&!app.playtest&&map.battlefield?`<label class="field">Intensity<select id="battle-intensity">${['restrained','frontline','inferno'].map(id=>
@@ -183,6 +187,10 @@ export function drawBrief(app){
     }
     app.show('brief')
     $('#screen').scrollTop=scroll
+  })
+  $('#village-mode')?.addEventListener('change',e=>{
+    app.setVillageMode(e.target.value)
+    write('villageMode',app.villageMode)
   })
   if(!map.operation)$('#time-of-day').onchange=e=>{
     app.night=e.target.value==='night'

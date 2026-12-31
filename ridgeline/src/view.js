@@ -228,7 +228,10 @@ export class View {
     const budget=(this.renderer.software?pixels.software:pixels.webgl)[k]
     const scale=renderScale(w,h,devicePixelRatio,budget,this.budget.factor)
     if(!force&&w===this.w&&h===this.h&&Math.abs(scale-this.scale)<.008&&k===this.quality)return
-    if(k!=='native'&&this.renderer.background){
+    // Keep the separate scenery worker in the village's low-power mode.
+    // Losing the second thread can cost more time than the smaller image saves.
+    this.parallelScenery=k==='native'||k==='low'&&!!this.env?.uniforms.villageTex
+    if(!this.parallelScenery&&this.renderer.background){
       this.renderer.background.close()
       this.renderer.background=undefined
     }
@@ -340,7 +343,10 @@ export class View {
       this.eyeSpeed=(this.eyeSpeed-rate*speed*dt)*t
       if(Math.abs(this.eyeHeight-base)<.0006){this.eyeHeight=base;this.eyeSpeed=0}
     }
-    cam.position.set(px+(p.leanX||0),this.sim.world.height(px,pz)+this.eyeHeight+lift,pz+(p.leanZ||0))
+    // Interpolating the ground alone at the lip of a canal adds the
+    // entire bank height to the interpolated player for a frame.
+    const floor=this.sim.world.village?this.sim.world.height(p.x,p.z):this.sim.world.height(px,pz)
+    cam.position.set(px+(p.leanX||0),floor+this.eyeHeight+lift,pz+(p.leanZ||0))
     const {yaw,pitch}=sightAngles(p,input)
     cam.rotation.z=Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1)-.078*(p.lean||0)*motion
     if(jeep)driverCamera(this,jeep,input)
@@ -386,7 +392,7 @@ export class View {
     }
     if(this.renderer.software){
       this.renderer.clear(this.vision)
-      const job=this.renderer.renderScene(this,parallel&&this.quality==='native'&&navigator.hardwareConcurrency>=4)
+      const job=this.renderer.renderScene(this,parallel&&this.parallelScenery&&navigator.hardwareConcurrency>=4)
       if(job)return job.then(()=>{if(this.sim===sim)this.drawMs=performance.now()-started})
     }
     this.drawMs=performance.now()-started

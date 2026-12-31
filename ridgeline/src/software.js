@@ -161,6 +161,8 @@ export class Software {
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
       this.paint=this.paintCache=null
       this.fast?.preparePaint(0)
+      this.village=this.villageCache=null
+      this.fast?.prepareVillage(0,0)
     }}
     this.info={render:{calls:0,triangles:0}}
     this.missing=new Uint32Array(1024*1024);this.missing.fill(pack(97,105,65))
@@ -345,6 +347,21 @@ export class Software {
     new Uint32Array(mem.buffer,start,this.paint.length).set(this.paint)
     this.fast.preparePaint(start)
   }
+  bindVillage(texture){
+    if(!texture?.userData.ready||this.villageCache===this.cache)return
+    const {width:side,data}=texture.image
+    const pixels=new Uint32Array(data.buffer)
+    const bytes=pixels.byteLength*(1+341/1024)
+    this.village={side,pixels,bytes}
+    this.villageCache=this.cache
+    this.lastCam=''
+    if(!this.fast)return
+    const start=this.arena
+    this.arena+=bytes
+    this.reserve(this.arena)
+    new Uint32Array(this.fast.memory.buffer,start,pixels.length).set(pixels)
+    this.fast.prepareVillage(start,side)
+  }
   renderScene(view,parallel=false){
     const env=view.env
     this.night=env.night
@@ -365,6 +382,7 @@ export class Software {
     }
     if(!raw)this.surface=null
     this.bindPaint(env.uniforms.paintTex?.value)
+    this.bindVillage(env.uniforms.villageTex?.value)
     const settings=env.terrain.material.userData?.surface
     this.regional=settings?fieldSurface(settings,this.mask,this.turf,this.surface,this.regional,env.shadows.userData.soil):null
     this.fieldMode=this.regional?.street?2:this.regional?1:0
@@ -1053,6 +1071,16 @@ export class Software {
           }
           c=light(c,brightness*(this.ambient?.65+.35*(k>>16&255)/255:1))
           buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z
+        }
+      }else if(mode>=24){
+        if(!this.village)continue
+        const {pixels,side}=this.village,base=(mode-24)*side*side
+        for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
+          if(z<=depth[i])continue
+          const k=side/z,mask=side-1
+          const t=pixels[base+(Math.floor(v*k)&mask)*side+(Math.floor(u*k)&mask)]
+          buf[i]=pack((t&255)*(color&255)/229,(t>>8&255)*(color>>8&255)/229,(t>>16&255)*(color>>16&255)/229)
+          depth[i]=z
         }
       }else if(mode>=OUTFIT){
         const layer=mode-OUTFIT-1,map=layer>=0&&this.field
