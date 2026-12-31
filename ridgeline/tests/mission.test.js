@@ -152,11 +152,11 @@ test('Aimed shots, guard tags and reloads respect line of sight, head height and
   s.order(0,2,'sync')
   s.inputs[0]={...neutral(),aim:true,yaw,pitch,fire:true}
   s.step(step)
-  assert.equal(s.teams[0][0].roe,'free')
-  assert.equal(s.teams[0][1].roe,'free')
+  assert.equal(s.teams[0][0].roe,'return')
+  assert.equal(s.teams[0][1].roe,'return')
   assert.equal(p.ammo,29)
   s.inputs[0].fire=false
-  assert.equal(s.rounds.length,1)
+  assert.equal(s.rounds.length,5)
   s.step(step)
   assert.equal(g.hp,0)
   assert.equal(s.stats.hits,1)

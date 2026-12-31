@@ -47,9 +47,9 @@ A confirmed mission locks both lineups. A returning guest resumes the existing B
 
 ## In the field
 
-**Ready equipment with X on the keyboard.** On Xbox, release LT and hold X for equipment or tap X to reload. With LT held, X previews a hand grenade. Click, press Enter or pull RT to use equipment once. It stows after a valid use. Press X again to cancel, or use Esc on keyboard or B on Xbox. You can check a target without spending a charge.
+**Ready equipment with X on the keyboard.** On Xbox, release LT and hold X for equipment or tap X to reload. For a hand grenade, hold B to preview the arc and release B to throw. Press X while holding B to cancel. Click, press Enter or pull RT to use equipment once. It stows after a valid use. Press X again to cancel, or use Esc on keyboard or B on Xbox. You can check a target without spending a charge.
 
-**Swap weapons** with keyboard **Y** or Xbox **LT + Y**. Each firearm keeps its own loaded rounds and reserve. Switch power on a variable optic with **N**, the wheel while aiming or Xbox **LT + View**. For a bipod, crouch and stop moving until **BRACED** appears.
+**Swap weapons** with keyboard **Y** or tap Xbox **Y**. Double-tap Xbox **Y** to switch soldiers. Each firearm keeps its own loaded rounds and reserve. Switch power on a variable optic with **N**, the wheel while aiming or Xbox **LT + View**. For a bipod, crouch and stop moving until **BRACED** appears.
 
 The table shows chest damage against a 60 HP soldier at two distances. Damage changes continuously with projectile speed. Use the [Armory comparison](ARMORY.md#read-the-comparison) to check a customized build.
 
@@ -65,7 +65,7 @@ The table shows chest damage against a 60 HP soldier at two distances. Damage ch
 
 ### Equipment and orders
 
-In missions, both squads start on **Weapons free**. Choose **Hold fire** for a quiet approach. Four Pines and Motor Pool start on **Return fire** to give you time to prepare. Field dressings and ammo packs are available under **Hold fire** too.
+Both squads start on **Return fire**. Choose **Hold fire** for a quiet approach. Field dressings and ammo packs are available under **Hold fire** too.
 
 After contact, followers can leave formation to revive a squadmate within 25 m or bring supplies within 18 m, then regroup. Soldiers holding a position or watching a sector help within reach. A player already treating a casualty takes priority. Renewed fire interrupts automatic buddy rescues. Use **Coordination → Medic** to direct a rescue, including across squads.
 

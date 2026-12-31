@@ -6,7 +6,7 @@ import {startBarrage,advanceBarrage} from './inferno/barrage.js'
 import {advanceMotor,startMotor} from './inferno/motor.js'
 import {startBattle,advanceBattle,faction,signal} from './inferno/front.js'
 import {recoverPressure,clearPressure,setSuppression,transferPressure} from './suppression.js'
-import {advanceSight,resetSight,recoil} from './handling.js'
+import {advanceSight,resetSight,recoil,sightAngles} from './handling.js'
 import {resetStance,updateStance} from './stance.js'
 import {dialFor} from './scope.js'
 import {World, deploymentWorld, BOUND, at, actors, clamp, eyes, lerp, pos, round, point, bearing, dist, dist2, diff, rng, PI} from './world.js'
@@ -14,11 +14,12 @@ import {beginSearch,intelInteraction,interruptSearch,objectiveSite,reconArrival,
 
 import {advanceOperation,beginTask,operationInteraction,operationSlot,operationSquads,operationTarget,startOperation} from './operation.js'
 import {issue} from './commands.js'
-import {createSync,assignedGuard,updateSync,releaseSync} from './sync.js'
+import {createSync,assignedGuard,updateSync,releaseSync,scanContacts,markGuard} from './sync.js'
 import {beginRecon,updateRecon,reconHeading,reconTarget,recordIncoming,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
 import {attachSites,advanceSites,battlefieldSites} from './environment-sites.js'
 import {aimPitch} from './trajectory.js'
+import {aimError,answering,directed,incomingFire,inRange} from './engagement.js'
 import {braced} from './arsenal.js'
 import {BURST_ROUNDS,beginReload,cancelReload,countdown,tickCooldown,startCycle,advanceReload,shouldFire,discharge} from './firing.js'
 import {issueLoads,loads,loadFor} from './ammunition.js'
@@ -44,7 +45,7 @@ export const cycle=(choices,value)=>choices[(choices.indexOf(value)+1)%choices.l
 export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false,revive:null,zoom:0})
 export const groupOf=(unit)=>Math.floor(unit.slot/2)
 const pairsFor=g=>g===0?[0,1]:[g-1]
-export const orders=(roe='free')=>({mode:'follow',roe,formation:'wedge',spacing:1,sneak:false,staged:null,ready:false,points:[],draft:[],draftRoe:null,completed:0,paused:false,assault:false,mark:null,until:0,reconRule:null,reconUntil:0})
+export const orders=(roe='return')=>({mode:'follow',roe,formation:'wedge',spacing:1,sneak:false,staged:null,ready:false,points:[],draft:[],draftRoe:null,completed:0,paused:false,assault:false,mark:null,until:0,reconRule:null,reconUntil:0})
 export const LEVELS={scout:'Scout',regular:'Regular',veteran:'Veteran'}
 export const sanitizePoint=(p,bound=BOUND)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?
   pos(clamp(p.x,1-bound,bound-1),clamp(p.z,1-bound,bound-1)):null
@@ -101,7 +102,7 @@ function orderedRange(world,u){
   const gun=weaponFor(u)
   return gun.role==='recon'&&world.terrain.sniperRange||gun.range
 }
-export const focusShot=(world,u,g)=>g?.hp>0&&dist2(u,g)<orderedRange(world,u)**2&&seesTarget(world,u,g)
+export const focusShot=(world,u,g,drop)=>g?.hp>0&&dist2(u,g)<orderedRange(world,u)**2&&seesTarget(world,u,g,drop)
 export function lookPoint(sim,p,yaw=p.yaw,pitch=p.pitch){
   const found=acquire(sim,p,yaw,pitch,.43)
   if(found)return {...pos(found.hit.x,found.hit.z),id:found.hit.id}
@@ -150,10 +151,9 @@ export class Mission {
     this.dials=VITALS[this.difficulty]
     this.time=0;this.status='live';this.random=rng((plan?.seed??map.seed)+713,!!plan&&!coop)
     this.players=[];this.squads=[[],[]];this.guards=[];this.units=[]
-    // Practice drills and authored missions can start on return fire.
-    const roe=map.initialRoe==='return'?'return':'free'
-    this.teams=[[orders(roe),orders(roe)],[orders(roe),orders(roe)]]
+    this.teams=[[orders(),orders()],[orders(),orders()]]
     this.inputs=[neutral(),neutral()];this.pings=[null,null];this.lastFire=[-100,-100];this.quietAt=[0,0]
+    this.contacts=[new Map(),new Map()]
     this.sync=[createSync(),createSync()];this.reports=[]
     this.stats={shots:0,hits:0,neutralized:0,takedowns:0,alarms:0,revives:0,commands:0,
       healedHP:0,roundsShared:0,scanTags:0,blastKills:0}
@@ -415,6 +415,7 @@ export class Mission {
     let g=this.units[p.id]
     const valid=g&&g.role==='guard'&&g.hp>0&&dist2(g,p)<9&&(tagged||seesGuard(this.world,leader,g))
     if(valid){
+      if(kind==='mark')markGuard(this,side,g)
       if(tagged)g.tagged=TAG_TIME
       g.known=Math.max(g.known,tagged?TAG_TIME:14)
     }
@@ -446,6 +447,7 @@ export class Mission {
       if(cause==='shot'&&amount>0&&downed(u))this.loseCasualty(u)
       return
     }
+    if(cause==='shot')incomingFire(this,from,u)
     if(from.side===2){
       recordIncoming(this,from,u)
       if(u.side<2){
@@ -493,6 +495,7 @@ export class Mission {
   shoot(side){
     const p=this.players[side],first=!p?.burst
     if(p?.transport!=null)return
+    const angles=first&&p&&this.sync[side].targets.length?sightAngles(p):null
     const w=discharge(this,p)
     if(!w)return
     p.firedUntil=this.time+.3
@@ -504,7 +507,7 @@ export class Mission {
         o.roe='free'
         if(o.mode==='recon')o.reconRule='free'
       }
-      releaseSync(this,side)
+      releaseSync(this,side,angles)
     }
     this.quietAt[side]=this.time+AFTER_CONTACT
     this.soundAt(p,w.noise)
@@ -529,8 +532,7 @@ export class Mission {
     }
   }
   fireAI(u,v,pointTarget=null,syncAim=null,covering=false){
-    // Independent city sections share training, lane safety and angular
-    // error. The squad still fires its actual selected weapons.
+    // Recheck range on every round, including a burst already in progress.
     const guard=u.side===2&&!(u.battle&&this.territory),w=weaponFor(u)
     if(!guard&&u.cool>0||u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
     if(!u.ammo){
@@ -538,24 +540,16 @@ export class Mission {
       else this.reloadRifle(u)
       return false
     }
+    if(!syncAim&&!directed(u.role==='ally'&&this.teams[u.side][groupOf(u)])&&!inRange(this,u,v||pointTarget))return false
     const mark=pointTarget||(v.lean?eyes(v):v)
     const targetHeight=v?up(v)-(syncAim==='head'?0:aimDrop(v)):this.world.height(mark.x,mark.z)+1.1
     if(!guard&&!clearShot(this,u,mark,targetHeight))return false
     const d=dist(u,mark)
-    // Launch error is angular. Motion, pressure and experience affect the
-    // shot, then the same physics as the leader's rifle decides what it hits.
-    // Residual sway prevents point-perfect tracking even at close range.
-    const precision=u.lookout?.5:u.kit==='recon'?.72:1
-    const spread=syncAim?Math.min(.0015,w.ads*1.2):(guard?(w.aiSpread*precision+Math.atan2(.16,d))/this.dials[1]:w.aiSpread)*
-      (u.moving>.35?1.55:1)*braced(w,u)
-    // Preserve the brief flinch from an actual wound. A nearby miss can
-    // never multiply that penalty a second time.
-    const flinch=v&&!syncAim&&(u.injuryTime>0||u.blastTime>0)
-    const training=u.battle?(this.territory?2.65:guard?1.35:2.9):1
-    const error=(v?spread*training*loads[loadFor(u)].spread:Math.atan2(1.8,d))*(flinch?2.4:1+u.suppression*1.4)
+    const error=v?aimError(this,u,w,d,syncAim,braced(w,u)*loads[loadFor(u)].spread):
+      {yaw:(this.random()*2-1)*Math.atan2(1.8,d),pitch:(this.random()*2-1)*Math.atan2(1.33,d)}
     const automatic=covering&&w.automatic&&!syncAim
-    const yaw=bearing(u,mark)+(this.random()*2-1)*error+(automatic&&u.burst?u.drift||0:0)
-    const pitch=aimPitch(w,d,targetHeight-up(u))+(this.random()*2-1)*error*.74+
+    const yaw=bearing(u,mark)+error.yaw+(automatic&&u.burst?u.drift||0:0)
+    const pitch=aimPitch(w,d,targetHeight-up(u))+error.pitch+
       (automatic&&u.burst?(u.rise||0)+(u.climb||0):0)
     u.cool=guard?Math.max(w.cool,(.45+this.random()*.48)*w.aiCool/(.49*this.dials[1])):Math.max(w.cool,w.aiCool*(1+this.random()*6/7))
     if(u.battle)u.cool=(w.belt?.22:.46)+this.random()*.34
@@ -586,6 +580,7 @@ export class Mission {
     }else u.burst=0
     u.flash=.085;u.ammo--
     launch(this,u,yaw,pitch)
+    if(v)incomingFire(this,u,v)
     if(u.battle){
       this.battlefield.stats.shots[faction(u)]++
       u.firedUntil=this.time+5
@@ -601,7 +596,10 @@ export class Mission {
       recordIncoming(this,u,v)
       if(v.side<2)this.quietAt[v.side]=this.time+AFTER_CONTACT
     }
-    if(guard){this.lastFire[0]=this.time;this.lastFire[1]=this.time;u.firedUntil=this.time+5}
+    if(guard){
+      if(v?.side<2)this.lastFire[v.side]=this.time
+      u.firedUntil=this.time+5
+    }
     this.soundAt(u,guard?w.noise:w.noise-1)
     return true
   }
@@ -642,12 +640,14 @@ export class Mission {
       // An SVD patrol can pick out a standing silhouette at a distance.
       // Keep stealth routes open to a crouched squad before the alarm.
       const recon=g.kit==='recon'&&(known||!u.crouch)
-      if(d2>(g.lookout?112:recon?82:52)**2)continue
+      if(!inRange(this,g,u,d2))continue
+      const reply=this.difficulty==='veteran'&&answering(this,g,u)
+      if(!reply&&d2>(g.lookout?112:recon?82:52)**2)continue
       const d=Math.sqrt(d2)
       const radius=(u.crouch?20:32)*(g.lookout?2.25:recon?1.55:1)*(known?1.24:1)*(u.sprinting?1.25:1)*this.dials[0]*(u.hidden?(u.crouch?.4:.68):1)
-      if(d>radius||(d>3.4||u.crouch&&!known)&&Math.abs(diff(bearing(g,u),g.yaw))>(known?1.42:.91))continue
+      if(reply?d>weaponFor(g).range:d>radius||(d>3.4||u.crouch&&!known)&&Math.abs(diff(bearing(g,u),g.yaw))>(known?1.42:.91))continue
       if(!seesTarget(this.world,g,u,.15))continue
-      const rating=(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)+(g.target===u.id?.23:0)
+      const rating=reply?2:(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)+(g.target===u.id?.23:0)
       if(rating>best){best=rating;who=u}
     }
     g.sighted=!!who
@@ -666,7 +666,7 @@ export class Mission {
   // independent. Changing targets or breaking sight costs a fresh aim.
   engage(u,v,dt,prepared=false,mark=null,order=null){
     const target=v?.lean?eyes(v):v||mark
-    if(!target||v&&(!v.hp||!seesTarget(this.world,u,v))){
+    if(!target||!directed(order)&&!inRange(this,u,v||mark)||v&&(!v.hp||!seesTarget(this.world,u,v))){
       lowerRifle(u)
       return false
     }
@@ -797,16 +797,17 @@ export class Mission {
       const g=this.units[o.target]
       return focusShot(this.world,a,g)?g:null
     }
-    if(o.mode!=='suppress'&&(o.roe==='hold'||o.roe==='sync'||o.roe==='return'&&this.time-this.lastFire[a.side]>7))return null
+    if(o.mode!=='suppress'&&(o.roe==='hold'||o.roe==='sync'))return null
     let best=Infinity,which=null
-    const direct=o.mode==='suppress'||o.mode==='watch'
+    const aggressive=directed(o),direct=aggressive||o.mode==='watch'
     const reach=direct?orderedRange(this.world,a):weaponFor(a).range
     for(const g of this.guards){
       if(g.hp<=0)continue
       let d=dist2(a,g)
       const firing=g.firedUntil>this.time,active=firing||g.phase==='engage'
       if(d>reach**2||o.mode==='watch'&&Math.abs(diff(bearing(a,g),bearing(a,o.mark)))>1.02||o.mode==='suppress'&&dist2(g,o.mark)>9**2)continue
-      if(o.mode!=='suppress'&&o.roe==='return'&&!active)continue
+      if(!aggressive&&!inRange(this,a,g,d))continue
+      if(!aggressive&&o.roe==='return'&&!answering(this,a,g))continue
       if(!direct&&d>10**2&&!active&&g.known<=0&&Math.abs(diff(bearing(a,g),a.yaw))>1.88)continue
       // Respond to incoming rounds from any bearing. Prefer an established
       // sight picture over continually switching between similar threats.
@@ -883,7 +884,7 @@ export class Mission {
         if(o.preSync!=null&&!a.ammo)this.reloadRifle(a)
         // A directed move takes priority. Hold and Watch can duck in place.
         if((o.mode==='follow'||a.shelter)&&this.shelter(a,dt,o.mode==='hold'))continue
-        const assigned=o.preSync!=null?assignedGuard(this,a):null
+        const assigned=a.target==null?assignedGuard(this,a):null
         const vehicle=vehicleTarget(this,a,o)
         if(vehicle||o.preSync!=null)a.target=null
         if(think||a.aid!=null){
@@ -1071,7 +1072,10 @@ export class Mission {
     advanceEquipment(this,dt)
     if(this.thrown.length)advanceGrenades(this,dt)
     this.updateRelease(dt)
-    for(const p of this.players)updateSync(this,p.side)
+    for(const p of this.players){
+      if(think)scanContacts(this,p.side)
+      updateSync(this,p.side)
+    }
     if(this.reports.length)expireReports(this)
     this.firstPatrols=null
     this.pings.forEach((p,i)=>{if(p&&(p.life-=dt)<=0)this.pings[i]=null})

@@ -13,6 +13,7 @@ function field({coop=false,objects=[]}={}){
   for(const x of [-5,-1.75,1.75,5,8])map.items.push(item('guard',x,-7))
   map.items.push(...objects)
   const s=new Mission(map,{coop})
+  s.random=()=>.5 // Isolate visibility and assignment from the accuracy tests.
   for(const p of s.players){
     Object.assign(p,pos(0,7))
     for(const a of s.squads[p.side])Object.assign(a,pos(-3+a.slot*2,5))
@@ -31,32 +32,66 @@ function tag(s,index,group=0,side=0){
 const rules=(s,side=0)=>s.teams[side].map(o=>o.roe)
 const shots=s=>s.events.filter(e=>e.type==='shot').map(e=>e.id)
 
-test('four clear rifles split 4, 2+2, 2+1+1, then 1+1+1+1 and fire on the real leader shot',()=>{
-  const s=field(),team=s.squads[0]
+test('one mark uses every clear rifle, then the player and one rifle per other ID up to five',()=>{
+  const s=field(),team=s.squads[0],p=s.players[0],plan=s.sync[0]
   s.order(0,1,'silent')
-  for(const [i,ids] of [[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]].entries()){
+  for(const [i,ids] of [[1,1,1,1],[1,0,0,0],[1,2,0,0],[1,2,3,0],[1,2,3,4]].entries()){
+    const g=s.guards[i]
+    p.yaw=bearing(p,g);p.pitch=Math.atan2(up(g)-up(p),dist(p,g))
     assert(tag(s,i))
-    assert.deepEqual(s.sync[0].assignments,ids)
+    assert.deepEqual(plan.assignments,ids)
+    assert.equal(plan.player,i?i+1:0)
     assert.deepEqual(rules(s),['sync','sync'])
-    assert.deepEqual(team.map(a=>assignedGuard(s,a).id),ids.map(id=>s.guards[id-1].id))
+    assert.deepEqual(team.map(a=>assignedGuard(s,a)?.id),ids.map(id=>s.guards[id-1]?.id))
   }
-  assert(!tag(s,4))
-  assert.deepEqual(s.sync[0].assignments,[1,2,3,4])
   assert.deepEqual(shots(s),[])
-  s.players[0].pitch=.45
+  // Move the reticle just outside the first head on the trigger frame.
+  p.yaw=bearing(p,s.guards[0])+.025
+  p.pitch=Math.atan2(up(s.guards[0])-up(p),dist(p,s.guards[0]))
   s.shoot(0)
-  assert.deepEqual(shots(s),[s.players[0].id,...team.map(a=>a.id)])
+  assert.deepEqual(shots(s),[p.id,...team.map(a=>a.id)])
   assert.equal(s.rounds.length,5)
   assert(s.guards.every(g=>g.hp===MAX_HP))
   assert(team.every(a=>a.ammo===29))
   advanceRounds(s,step)
-  // The leader aimed high. Four actual head hits, no damage to guard 5.
-  assert.deepEqual(s.guards.map(g=>g.hp),[0,0,0,0,MAX_HP])
+  assert.deepEqual(s.guards.map(g=>g.hp),[MAX_HP,0,0,0,0])
   assert.equal(s.events.filter(e=>e.type==='damage'&&e.head).length,4)
   assert.equal(s.stats.hits,0)
-  assert.deepEqual(s.sync[0],createSync())
+  assert.deepEqual(plan,createSync())
   assert.deepEqual(rules(s),['hold','return'])
   assert.equal(releaseSync(s,0),0)
+})
+
+test('three marks release only two AI shots or one if a guard is inaccessible',()=>{
+  for(const blocked of [false,true]){
+    const s=field(),p=s.players[0],[g,h]=s.guards
+    for(const i of [0,1,2])assert(tag(s,i))
+    p.yaw=bearing(p,g);p.pitch=Math.atan2(up(g)-up(p),dist(p,g))
+    if(blocked)h.z=-70
+    s.shoot(0)
+    assert.equal(shots(s).length,blocked?2:3)
+    advanceRounds(s,step)
+    assert.deepEqual(s.guards.slice(0,3).map(g=>g.hp),[0,blocked?MAX_HP:0,0])
+  }
+})
+
+test('casualties cap the list at the number of standing members including the commander',()=>{
+  const s=field(),team=s.squads[0]
+  for(let i=0;i<5;i++)assert(tag(s,i))
+  team[1].hp=team[2].hp=0
+  updateSync(s,0)
+  assert.equal(s.sync[0].targets.length,3)
+  assert(!tag(s,4))
+  assert(tag(s,1))
+  assert(tag(s,4))
+  assert.equal(s.sync[0].targets.length,3)
+  team[0].hp=team[3].hp=0
+  updateSync(s,0)
+  assert.equal(s.sync[0].targets.length,1)
+  assert.deepEqual(s.sync[0].assignments,[0,0,0,0])
+  clearSync(s,0)
+  assert(tag(s,2))
+  assert(!tag(s,3))
 })
 
 test('a coordinated shot uses the same range curve and head hit detection as every rifle',()=>{
@@ -146,16 +181,16 @@ test('switching to an assigned soldier rechecks the replacement in the same slot
   const s=field(),p=s.players[0],[a,b,c,d]=s.squads[0]
   assert(tag(s,0,1));assert(tag(s,3,2))
   const ids=structuredClone(s.sync[0].targets)
-  assert.deepEqual(s.sync[0].assignments,[1,1,2,2])
+  assert.deepEqual(s.sync[0].assignments,[1,0,0,0])
   p.reload=1
   assert(s.switchSoldier(0,a.id))
   assert.equal(s.players[0],a)
   assert.equal(s.squads[0][0],p)
   assert.deepEqual(s.sync[0].targets,ids)
-  assert.deepEqual(s.sync[0].assignments,[0,1,2,2])
+  assert.deepEqual(s.sync[0].assignments,[0,1,0,0])
   assert.equal(assignedGuard(s,a),null)
   a.pitch=.45;s.shoot(0)
-  assert.deepEqual(shots(s),[a.id,b.id,c.id,d.id])
+  assert.deepEqual(shots(s),[a.id,b.id])
   assert.equal(p.ammo,30)
   assert.deepEqual(s.sync[0],createSync())
   assert.deepEqual(rules(s),['return','return'])
@@ -232,18 +267,18 @@ test('a moving pair can gain a shot past cover, but cannot fire through it or an
   assert.deepEqual(s.sync[0],createSync())
 })
 
-test('a blocked pair never changes targets on the trigger frame, even with a prior Weapons free rule',()=>{
+test('a blocked pair cannot fire through a crossing guard on the trigger frame',()=>{
   const s=field(),[a,b,c,d]=s.squads[0]
   assert(s.order(0,1,'free'))
   assert(s.order(0,2,'sync'))
   a.x=s.guards[1].x-.5;b.x=s.guards[1].x+.5
   assert(tag(s,1,1));assert(tag(s,3,2))
-  assert.deepEqual(s.sync[0].assignments,[1,1,2,2])
+  assert.deepEqual(s.sync[0].assignments,[1,0,0,0])
   // A closer guard crosses Pair 1's line after the last HUD update.
   Object.assign(s.guards[0],pos(s.guards[1].x,-4))
   s.clock=.12;s.inputs[0].pitch=.45;s.inputs[0].fire=true
   s.step(step)
-  assert.deepEqual(shots(s),[s.players[0].id,c.id,d.id])
+  assert.deepEqual(shots(s),[s.players[0].id,c.id])
   assert.deepEqual(rules(s),['free','sync'])
   assert.equal(s.guards[0].hp,MAX_HP)
   assert.equal(s.guards[3].hp,0)
@@ -253,21 +288,29 @@ test('a blocked pair never changes targets on the trigger frame, even with a pri
 test('a third visible guard for a two-person pair can be picked up when another assignment clears',()=>{
   const s=field()
   assert(tag(s,0,1));assert(tag(s,1,1));assert(tag(s,2,1))
-  assert.match(s.events.findLast(e=>e.type==='msg').text,/All rifles assigned/)
+  assert.match(s.events.findLast(e=>e.type==='msg').text,/Your target/)
   assert.deepEqual(s.sync[0].assignments,[1,2,0,0])
   assert(tag(s,0,1))
-  assert.deepEqual(s.sync[0].assignments,[2,3,0,0])
+  assert.deepEqual(s.sync[0].assignments,[2,0,0,0])
 })
 
 test('assignment covers constrained lines first, bypasses downed soldiers and respects rescue jobs',()=>{
   const s=field({objects:[item('rock',0,0)]}),[a,b,c,d]=s.squads[0]
-  // Vega alone can see ID 2 past the rock. Everyone can see ID 1.
+  // Crouching leaves only Vega tall enough to see ID 2 past the rock.
+  b.crouch=c.crouch=d.crouch=true
   Object.assign(s.players[0],pos(0,-2))
   s.guards[0].x=-10
   assert(tag(s,0))
   assert.deepEqual(s.sync[0].assignments,[1,1,1,1])
   assert(tag(s,1))
-  assert.deepEqual(s.sync[0].assignments,[2,1,1,1])
+  assert(tag(s,4,2))
+  s.guards[4].z=-70
+  updateSync(s,0)
+  assert.deepEqual(s.sync[0].assignments,[2,1,0,0])
+  // Standing gives Pike a head-only shot above cover.
+  b.crouch=false
+  updateSync(s,0)
+  assert.deepEqual(s.sync[0].assignments,[1,2,0,0])
   b.hp=0;c.rescue=b.id;s.release={helper:d.id}
   updateSync(s,0)
   assert.deepEqual(s.sync[0].assignments,[1,0,0,0])
@@ -282,9 +325,9 @@ test('assignment covers constrained lines first, bypasses downed soldiers and re
 test('each pair can share or remove an ID without losing the other pair or renumbering survivors',()=>{
   const s=field()
   assert(tag(s,0,1));assert(tag(s,1,2))
-  assert.deepEqual(s.sync[0].assignments,[1,1,2,2])
+  assert.deepEqual(s.sync[0].assignments,[1,0,0,0])
   assert(tag(s,0,2))
-  assert.deepEqual(s.sync[0].assignments,[1,1,2,2])
+  assert.deepEqual(s.sync[0].assignments,[1,0,0,0])
   assert.equal(s.sync[0].targets[0].mask,3)
   assert(tag(s,0,2))
   assert.equal(s.sync[0].targets[0].mask,1)

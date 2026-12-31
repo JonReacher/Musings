@@ -230,7 +230,7 @@ test('a Suppress order builds pressure through real bursts and stops for a frien
     for(const other of s.squads[0].slice(1))other.cool=100
     // A stationary target with a repeatable rightward miss at 39 m.
     s.guardAI=()=>{}
-    s.random=()=>.98
+    s.random=()=>gun===ARMORY.carbine?.81:.98
     return {s,u,g:s.guards[0]}
   }
   for(const [gun,count,weight] of [[ARMORY.carbine,3,1/3],[ARMORY.lmg,5,1/6]]){

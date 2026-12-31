@@ -1,3 +1,4 @@
+import {incomingFire} from './engagement.js'
 import {eye,up} from './combat.js'
 import {lerp} from './world.js'
 import {loads} from './ammunition.js'
@@ -100,7 +101,7 @@ export function suppressPasses(sim,targets,shot,from,to,hit,endFraction=1){
     // Infantry rounds run a separate flyby check. Keep mounted bullet
     // cracks audible as well when the player disables the aim penalty.
     const mountedPass=shot.mounted&&u.role==='leader'
-    if(!mountedPass&&!limit(sim,u))continue
+    if(!mountedPass&&!limit(sim,u)&&shot.shooter.id==null)continue
     const prev=u.previous||u
     const startX=prev.x+(prev.leanX||0),startZ=prev.z+(prev.leanZ||0)
     const endX=u.x+(u.leanX||0),endZ=u.z+(u.leanZ||0)
@@ -125,6 +126,7 @@ export function suppressPasses(sim,targets,shot,from,to,hit,endFraction=1){
     const face={x:lerp(startX,endX,f),z:lerp(startZ,endZ,f)}
     const near={x:from.x+dx*t,z:from.z+dz*t}
     if(sim.world.trace(face,near,lerp(startY,height,f),from.y+dy*t,0,false,true)<=1)continue
+    incomingFire(sim,shot.shooter,u)
     addPressure(sim,u,shot,weight)
     if(mountedPass)sim.emit('pass',{id:u.id,side:u.side,x:near.x,y:from.y+dy*t,z:near.z,weight:limit(sim,u)?weight:0})
   }

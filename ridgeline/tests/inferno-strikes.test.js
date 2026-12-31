@@ -59,7 +59,8 @@ test('a hull at the endpoint counts, a hull beyond the ray does not, and a soldi
 
 test('a gun rechecks the actual flight when an intervening hull moves after the muzzle cue',()=>{
   const s=setup('mg','mg'),b=s.battlefield,[gun,target]=b.vehicles
-  b.random=()=>.5
+  gun.z=30 // Bring the hull inside the friendly engagement radius.
+  b.random=()=>0
   gun.target=target;gun.fire=0
   advanceMotor(s,1/30)
   const launch=s.events.find(e=>e.event==='vehicle.fire')

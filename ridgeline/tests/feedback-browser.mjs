@@ -51,7 +51,7 @@ try{
   await page.evaluate(async()=>{
     const s=testGame.sound
     for(let i=0;i<250;i++){
-      if(s.audible&&Object.keys(s.buffers).length===10)return
+      if(s.audible&&['rifle','arms','reload','crack','ordnance','foot','valley','forest','siesta','radio'].every(id=>s.buffers[id]))return
       await new Promise(resolve=>setTimeout(resolve,25))
     }
     throw Error('Sound failed to start. '+s.ctx?.state+' / '+Object.keys(s.buffers))
@@ -195,7 +195,7 @@ try{
     await tick([6,8]);await tick([8]);await tick()
     const low=[g.view.power,g.input.aimGain(1),roe===g.sim.teams[0][0].roe,g.input.zoom]
     g.input.stopRumble();effects.length=heard.length=0
-    await tick([6,3]);await tick([3],8);await tick()
+    await tick([6,3]);await tick([3],8);await tick([],20)
     const drawn=[p===g.sim.players[0],p.drawn,p.stowed===ammo,g.view.gun.userData.id,
       labels.includes('LIGHT + LASER'),labels.some(t=>t.includes('SWAP')&&t.includes('SCAR')),
       heard.some(c=>c[0]==='shift')]
@@ -203,7 +203,7 @@ try{
     await tick([7],9)
     const fired=[pistol-p.ammo,heard.some(c=>c[0]==='pistolCan'),effects.some(e=>e.rightTrigger>0)]
     // RT was held at the exchange. It must be released before the primary fires.
-    await tick([6,7,3]);await tick([7],12);await tick()
+    await tick([6,7,3]);await tick([7],21);await tick()
     return {high,low,drawn,fired,back:[p.drawn,p.ammo===ammo,g.view.power,g.input.zoom]}
   },{map:emptyMap(),squad})
   assert(swap.high[0]&&swap.high[1]===4&&swap.high[2]<1&&swap.high[3])
@@ -424,7 +424,7 @@ try{
       keys('Inspect full screen'),keys('Quick order')[1],keys('Mark guard or location')[1]]
   }))
   for(const [j,keys] of bindings.entries()){
-    assert.deepEqual(keys.slice(0,4),[['Y','LT + Y'],['N / Scroll while aiming','LT + View'],['W','RT'],['F','X']])
+    assert.deepEqual(keys.slice(0,4),[['Y','Tap Y'],['N / Scroll while aiming','LT + View'],['W','RT'],['F','X']])
     assert.deepEqual(keys.slice(4),j?['RB','Press RS']:['Press RS','RB'])
   }
   assert.deepEqual(errors,[])

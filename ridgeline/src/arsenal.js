@@ -318,8 +318,7 @@ export function readBuild(key){
 export const ARMORY=Object.freeze(Object.fromEntries(list.map(p=>[p.id,configure(p.id)])))
 for(const gun of Object.values(ARMORY))issued.set(gun.key,gun)
 configs.clear()
-// Preserve the original patrol balance on large maps. A small detachment
-// has room for only one of each class before adding another rifleman.
+// Base rotation. Patrol issue adapts the final roles to terrain and force size.
 const patrol=['ak47','ak74','aks','rpk','ak47','svd','ak74','pkm']
 const detachment=['ak47','aks','svd','rpk','ak74']
 export const issueGuard=(i,count=8)=>ARMORY[count>=4&&count<=5?detachment[i]:patrol[i%8]]

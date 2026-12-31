@@ -79,7 +79,7 @@ export function home(app){
   </div>
   ${app.graphicsTrial?graphicsPreview(app.settings):
     `<div class="flare-label">${ico('pin')}<div><b>Karska Pass</b><div class="mono">05:40 &nbsp; / &nbsp; First light</div></div></div>`}
-  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad,app.settings)}</div><div class="mono build-text">Demo &nbsp; v0.10.0</div></footer>`
+  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad,app.settings)}</div><div class="mono build-text">Demo &nbsp; v0.11.0</div></footer>`
 }
 export function hints(pad,settings={}){
   return `<div class="hint">${pad?key(promptFor(settings,'navUp navDown navLeft navRight',true,'D-pad')):key(buttonLabel(settings,'navUp'))+key(buttonLabel(settings,'navDown'))} Navigate</div><div class="hint">${key(buttonLabel(settings,'confirm',pad))} Select</div><button class="hint" data-do="controls">${key(buttonLabel(settings,'guide',pad))} Controls</button>`
@@ -105,7 +105,7 @@ function missionBrief(app){
   const map=app.map
   if(map===app.original)return 'A scout is held east of the chapel. Follow the trail right through the rocks or slip through the trees. Send one pair to watch the road while the other moves in.'
   const sector=k=>gridName(at(map,k),mapBound(map))
-  const roe=map.initialRoe==='return'?'Your squad will only return fire.':'Weapons free.'
+  const roe='Your squad will only return fire.'
   if(map.collectIntel){
     const sites=map.intel.map(o=>o.code+' in '+gridName(o,mapBound(map)))
     return `Collect ${sites[0]}, ${sites[1]} and ${sites[2]}. Extract in ${sector('extract')}. ${roe}`
@@ -223,7 +223,7 @@ function bindings(s){
     if(id==='power'||id==='swap'){
       label=id==='power'?'Change scope power':'Swap primary and sidearm'
       if(id==='power')keyboard=promptFor(s,'power powerHigh powerLow',false,'N / Scroll while aiming')||keyboard
-      pad=aimedLabel(s,id,true)
+      if(id==='power')pad=aimedLabel(s,id,true)
     }
     if(id==='identify'||id==='clear'){
       if(id==='identify')keyboard=aimedLabel(s,id,false)
@@ -231,9 +231,10 @@ function bindings(s){
     }
     if(id==='grenade'){
       if(keyboard!=='—')keyboard='Hold '+keyboard
-      pad=aimedLabel(s,id,true)
     }
     if(id==='grenadeThrow'){
+      label='Throw grenade'
+      if(buttonLabel(s,'grenade',true)!=='—')pad='Release '+buttonLabel(s,'grenade',true)+(pad==='—'?'':' / '+pad)
       const ready=buttonLabel(s,'grenade')
       if(ready!=='—')keyboard='Release '+ready+(keyboard==='—'?'':' / '+keyboard)
     }
@@ -273,27 +274,27 @@ export function settings(app,tab='settings'){
       <p><b>Automatic fire.</b> The muzzle climbs during sustained fire. Short bursts give the weapon time to settle. Incoming rounds close to the face affect both aim and awareness. In Settings you can adjust suppression separately for commanders and AI.</p>
       <p><b>Field HUD.</b> ${revealHint(s)}. Use HUD to choose Full, Simple, Off or a custom mix.</p>
       <p><b>Vision.</b> Use ${keyHint(s,'vision','O','Hold ↓ without LT')} to cycle through green night vision, white-hot thermal and normal sight. Thermal shows heat from friends and enemies alike. Use binoculars to identify and tag a guard.</p>
-      ${app.sim?.notebook?`<p><b>Captain’s notebook.</b> Review orders, reports and recovered intelligence in the field menu.</p>`:app.map?.battlefield?.territory?`<p><b>Territorial Supremacy.</b> ${territoryBrief(app.map.battlefield.territory)} Use ${keyHint(s,'map','Tab','View')} to check the boundary and send a pair into the zone.</p>`:app.map?.intel?`<p><b>${app.map.collectIntel?'Intel sites':'Siesta Village'}.</b> Use ${keyHint(s,'mapZoom','Z','RT')} on the map to zoom in on doorways. With the default squad, ${keyHint(s,'soldier2','6','Tap Y to cycle','switch')} switches to Sato with the Mk 13 Mod 7.</p>
+      ${app.sim?.notebook?`<p><b>Captain’s notebook.</b> Review orders, reports and recovered intelligence in the field menu.</p>`:app.map?.battlefield?.territory?`<p><b>Territorial Supremacy.</b> ${territoryBrief(app.map.battlefield.territory)} Use ${keyHint(s,'map','Tab','View')} to check the boundary and send a pair into the zone.</p>`:app.map?.intel?`<p><b>${app.map.collectIntel?'Intel sites':'Siesta Village'}.</b> Use ${keyHint(s,'mapZoom','Z','RT')} on the map to zoom in on doorways. With the default squad, ${keyHint(s,'soldier2','6','Double tap Y to cycle','switch')} switches to Sato with the Mk 13 Mod 7.</p>
       <p><b>Copy intel.</b> Approach with a teammate, press ${keyHint(s,'interact','E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover a pair.</b> On the map, select <b>Recon point</b> in Movement. Place the last stop on a gold case and send the pair with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}
       <p><b>Squad setup.</b> Give any role to each of your five soldiers, including yourself. In co-op, both leaders see changes live. Each soldier keeps their kit, health and ammo when you switch.</p>
-      <p><b>Armory.</b> Select a soldier and press ${keyHint(s,'armory','W','RT')} to fit their primary and sidearm. In the field, swap with ${key(buttonLabel(s,'swap'),aimedLabel(s,'swap',true))}. Aim and use ${key(promptFor(s,'power powerHigh powerLow',false,'N or Scroll'),aimedLabel(s,'power',true))} to switch power on a variable scope. In ADS, use ${keyHint(s,'dialUp dialDown','↑ ↓','↑ ↓')} to set zero and ${keyHint(s,'dialLeft dialRight','← →','← →')} for windage (0.1 mil per click). Lower the rifle for squad commands. Hold aim for three seconds to settle your sights. Pace follow-up shots to let the muzzle settle.</p>
+      <p><b>Armory.</b> Select a soldier and press ${keyHint(s,'armory','W','RT')} to fit their primary and sidearm. In the field, swap with ${key(buttonLabel(s,'swap'),buttonLabel(s,'swap',true,true))}. Aim and use ${key(promptFor(s,'power powerHigh powerLow',false,'N or Scroll'),aimedLabel(s,'power',true))} to switch power on a variable scope. In ADS, use ${keyHint(s,'dialUp dialDown','↑ ↓','↑ ↓')} to set zero and ${keyHint(s,'dialLeft dialRight','← →','← →')} for windage (0.1 mil per click). Lower the rifle for squad commands. Hold aim for three seconds to settle your sights. Pace follow-up shots to let the muzzle settle.</p>
       <p><b>Ammunition.</b> On a controller, lower your sights first. Use ${keyHint(s,'ammo','I','X + Y')} to cycle loads and reload. Tracers reveal your firing lane. Match rounds tighten groups. CQB rounds do more damage up close and less at distance.</p>
       <p><b>Cover.</b> While aiming, hold ${key(buttonLabel(s,'sprint')+' + '+buttonLabel(s,'left')+' or '+buttonLabel(s,'right'),buttonLabel(s,'crouch',true)+' + '+padLayout(s).move+' ← →')} to peek. Aim while stationary at a flat ledge to mount a fitted bipod. Move, lean or lower the rifle to release it. Vault barriers and sandbags with ${keyHint(s,'vault','Space','A')} when the landing is clear.</p>
-      <p><b>Hand grenades.</b> ${key('Hold '+buttonLabel(s,'grenade'),'Press '+aimedLabel(s,'grenade',true))} to preview the arc. Use ${keyHint(s,'grenadePrev grenadeNext','Scroll or N','← →')} to select frag, smoke, incendiary or phosphorus. ${key('Release '+buttonLabel(s,'grenade'),'Press '+buttonLabel(s,'grenadeThrow',true))} to throw or use ${keyHint(s,'grenadeCancel','RMB','B')} to cancel. Check the landing area for friendlies first.</p>
-      <p><b>Squad jeeps.</b> Check the map near insertion. Press ${keyHint(s,'interact','E','A')} beside a jeep to drive. Nearby soldiers on Follow board with you. Use movement controls to accelerate, reverse and steer. Release to brake and interact again to dismount together.</p>
+      <p><b>Hand grenades.</b> ${key('Hold '+buttonLabel(s,'grenade'),buttonLabel(s,'grenade',true,true))} to preview the arc. Use ${keyHint(s,'grenadePrev grenadeNext','Scroll or N','← →')} to select frag, smoke, incendiary or phosphorus. ${key('Release '+buttonLabel(s,'grenade'),'Release '+buttonLabel(s,'grenade',true))} to throw or use ${keyHint(s,'grenadeCancel','RMB','X')} to cancel. Check the landing area for friendlies first.</p>
+      <p><b>Squad jeeps.</b> Check the map near insertion. Press ${keyHint(s,'interact','E','A')} beside a jeep to drive. Nearby soldiers on Follow board with you. From the driver’s seat, use ${key(buttonLabel(s,'forward'),buttonLabel(s,'accelerate',true))} to accelerate and ${key(buttonLabel(s,'backward'),buttonLabel(s,'reverse',true))} to reverse. Steer with ${key(buttonLabel(s,'left')+' / '+buttonLabel(s,'right'),padLayout(s).move)} and look with ${key('Mouse',padLayout(s).look)}. Release to brake and interact again to dismount together.</p>
       <p><b>Role equipment.</b> On a controller, lower your sights first. Use ${keyHint(s,'kit','X','Hold X')} to ready it. Check the target and use ${keyHint(s,'kitUse','Click','RT')} to activate. Riflemen treat wounds and Support shares ammunition across both squads. After combat, teammates revive casualties and treat wounds automatically.</p>
       <p class="pad-key"><b>Choose a pair.</b> ${s.cyclePairs?'Cycle with '+buttonLabel(s,'pair1',true)+' or '+buttonLabel(s,'pair2',true)+'.':'Use '+buttonLabel(s,'pair1',true)+' for Pair 1 and '+buttonLabel(s,'pair2',true)+' for Pair 2. Press the same button again for all four.'} ${buttonLabel(s,'hold',true,true)} stops the selection or regroups a pair already holding.</p>
       <p class="pad-key"><b>Quick order.</b> ${key(promptFor(s,'quick',true,padBindings(s).quickKey))} sends the order shown. Aim at ground to move, a casualty to send a medic or a guard to focus fire. Hold Fire, On My Shot or a blocked shot changes that to Watch.</p>
       <p><b>Command wheel.</b> Tap ${keyHint(s,'wheel','Q','LB')}, point with ${key('Mouse',padLayout(s).move)} and press ${keyHint(s,'wheelConfirm','Click','A')}. ${s.toggle?'':'Or hold the wheel button and release on an order.'}</p>
-      <p><b>Sync shots.</b> Hold ${keyHint(s,'aim','Right click','LT')} to aim down sights, then press ${keyHint(s,'identify','Z','LS')} on a guard. Each red number pairs a rifle with a guard. Mark up to four. Your next shot releases all clear rifles. Press again to remove an ID.</p>
+      <p><b>Sync shots.</b> Hold ${keyHint(s,'aim','Right click','LT')} to aim down sights, then press ${keyHint(s,'identify','Z','LS')} on a guard. Your squad calls out nearby guards and marks them within 100 ft. Mark one per standing soldier, including yourself. For one mark, every clear rifle joins your shot. With several, aim at yours and the squad divides the rest, one rifle each. Press again to remove a manual ID.</p>
       <p><b>Plan a route.</b> Open the map with ${keyHint(s,'map','Tab','View')}. Move the cursor with ${key('Mouse',padLayout(s).cursor)} and add up to six stops with ${keyHint(s,'mapRoute','X','X')}. Select <b>Recon point</b> to scan for six seconds or keep watch at the final stop. Scouts report sightings and defend themselves.</p>
       <p>Use ${keyHint(s,'mapNext','Q','Y')} for <b>Engagement</b>. Set a travel fire rule with ${keyHint(s,'mapConfirm','Enter','A')}. Return to <b>Movement</b> and select <b>Move route</b> to start, or stage the route with ${keyHint(s,'mapStage','V','RB')}. Use ${keyHint(s,'execute','G','Hold Y')} in the field to execute.</p>
       <p>Use <b>Watch sector</b> to cover a crossing. Switch to Recon to mark guards with the spotting scope. <b>Suppress</b> pins enemies. Engineers may fire rockets at marked vehicles or grenades at visible guards if allies are clear. Switch to a soldier carrying mines to place one. Only guards trigger mines. All blasts can hurt your squad.</p>
       <p><b>Assault</b> keeps the pair advancing under fire. Lead moving targets. Check your sight zero and bullet drop in Armory → Test fire.</p>
       <p>Under <b>Coordination</b>, select <b>Stand by</b> before an order. Once both leaders are ready, either can use <b>Execute</b> to start all staged orders together.</p>
-      <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your initial orders are <b>${app.map?.initialRoe==='return'?'Return fire':'Weapons free'}</b>. Use <b>Hold fire</b> for a quiet approach.</p>
-      <p>Switch to a standing squadmate with ${keyHint(s,'switch','Z without aim','Tap Y')}. Your previous soldier takes their place in the pair.</p>
+      <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your squad starts on <b>Return fire</b>. Beyond 100 ft, soldiers can return fire or follow a Focus, Suppress, Assault or sync order. Use <b>Hold fire</b> for a quiet approach.</p>
+      <p>Switch to a standing squadmate with ${keyHint(s,'switch','Z without aim','Double tap Y')}. Your previous soldier takes their place in the pair.</p>
       <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. Hold ${keyHint(s,'interact','E','A')} nearby for 5 seconds to revive within 20 seconds. Another bullet kills a downed soldier immediately. On death you take over a surviving squadmate.</p>
       <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${keyHint(s,'knife','V','RS')} to use the knife. Use ${keyHint(s,'binos','B','Hold ↑')} for binoculars and ${keyHint(s,'binTag','Click','RT')} to tag a guard. ${app.map?.battlefield?.territory?'Cover the approaches as your squad moves in.':app.map?.intel?'Mark sentries before moving a pair to a case.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>

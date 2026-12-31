@@ -119,7 +119,7 @@ export class Controls{
     }else this.updatePadStatus()
   }
   heading(p){
-    this.actor=p.id;this.transport=p.transport;this.orbit=0;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
+    this.actor=p.id;this.transport=p.transport;this.orbit=this.lookDelay=0;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
     this.reset()
   }
   // The tool is a local aiming mode. Only one deliberate trigger edge sends
@@ -211,7 +211,6 @@ export class Controls{
   swap(){
     const app=this.app,p=app.sim.players[app.side]
     if(app.waiting||p.hp<=0||p.id!==this.actor||this.zoom||this.tool||p.melee||p.vault||this.reviveId!=null)return
-    // Releasing LT before Y must never turn the draw into a soldier change.
     this.router.cancelPending()
     this.mouseFire=false;this.drag=null;app.tapFire=false
     app.command('swap')
@@ -390,7 +389,8 @@ export class Controls{
   }
   look(x,y){
     if(this.transport!=null){
-      this.orbit=(this.orbit+x)%(2*PI)
+      this.orbit=clamp(this.orbit+x,-2.18,2.18)
+      if(x||y)this.lookDelay=.8
       this.pitch=clamp(this.pitch+(this.app.settings.invert?-y:y),-.95,.32)
       return
     }
@@ -416,7 +416,8 @@ export class Controls{
     if(live&&!down){
       const [x,z,h,v]=this.sticks
       i.x=clamp(k('KeyD')-k('KeyA')+x,-1,1)
-      i.z=clamp(k('KeyW')-k('KeyS')-z,-1,1)
+      const throttle=this.transport==null?-z:this.router.value('accelerate')-this.router.value('reverse')
+      i.z=clamp(k('KeyW')-k('KeyS')+throttle,-1,1)
       i.zoom=this.zoom
       i.tool=this.tool
       if(this.grenade!=null)i.grenade=this.grenade
@@ -452,7 +453,8 @@ export class Controls{
     }
     if(actor.transport!=null){
       const speed=Math.abs(app.sim.jeeps[actor.transport].speed)
-      const follow=Math.exp(-dt*Math.min(5,speed*.85))
+      this.lookDelay=Math.max(0,this.lookDelay-dt)
+      const follow=this.lookDelay?1:Math.exp(-dt*Math.min(4,speed*.75))
       this.orbit*=follow;this.pitch*=follow
       this.yaw=actor.yaw+this.orbit
     }
@@ -565,6 +567,8 @@ export class Controls{
     if(!p){this.router.advance(dt);return}
     if(this.vibration.tail)advancePulse(this.vibration)
     const raw=p.buttons,last=this.rawWas
+    this.pressure=p.pressure
+    if(this.transport!=null)for(const i of [6,7])raw[i]=p.pressure[i]>.05
     this.rawWas=raw
     const rising=raw.map((down,i)=>down&&!last[i])
     if(p.active){
@@ -622,6 +626,8 @@ export class Controls{
     this.sticks=[this.moveBlocked?0:axes[0],this.moveBlocked?0:axes[1],this.lookBlocked?0:axes[2],this.lookBlocked?0:axes[3]]
     const tool=this.tool,zoom=!!this.zoom,actor=app.sim?.players[app.side]?.id
     this.router.advance(dt,raw,rising)
+    // Cancellation wins when B is released on the same poll that X is pressed.
+    if(this.grenade!=null)route('grenadeCancel')
     for(let i=0;i<last.length;i++)if(last[i]&&!raw[i])this.router.release('Pad'+i)
     if(screen!==app.screen)return
     for(const i of pending){

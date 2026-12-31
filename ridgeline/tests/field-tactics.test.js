@@ -28,12 +28,14 @@ function shot(sim,u,to){
   assert.equal(sim.rounds.length,0)
 }
 
-test('mixed patrols and Inferno sections have all four roles on both sides of a reconnect',()=>{
+test('small patrols favor CQB and limited Inferno marksmen survive a reconnect',()=>{
   const roles=new Set(['rifleman','recon','engineer','support'])
-  assert.deepEqual(new Set(field().guards.map(g=>g.kit)),roles)
+  assert.deepEqual(field().guards.map(g=>g.kit),['rifleman','engineer','rifleman','support'])
   const host=new Mission(infernoMap('inferno'),{coop:true,battleSeed:17})
   const guest=new Mission(infernoMap('inferno'),{coop:true,battleSeed:2})
-  for(const group of host.battlefield.groups[1])assert.deepEqual(new Set(group.units.map(u=>u.kit)),roles)
+  const army=host.battlefield.teams[1]
+  assert.deepEqual(new Set(army.map(u=>u.kit)),roles)
+  assert(army.filter(u=>u.kit==='recon').length<=2)
   for(let i=0;i<10;i++)host.step(dt)
   assert(new Replica(guest).accept(snapshot(host,0)))
   const issue=sim=>sim.guards.map(u=>[u.kit,u.primary.id,u.ammo])
@@ -43,6 +45,7 @@ test('mixed patrols and Inferno sections have all four roles on both sides of a 
 test('recon spots distant standing targets, engineers react quickly and support controls bursts',()=>{
   const s=field(),p=place(s.players[0],0,-40)
   const [rifle,engineer,recon,support]=s.guards
+  Object.assign(recon,{kit:'recon',primary:ARMORY.svd})
   for(const g of s.guards){place(g,0,0);s.perceive(g,.1)}
   assert.equal(rifle.sighted,false)
   assert.equal(recon.sighted,true)

@@ -1,3 +1,4 @@
+import {inRange} from '../engagement.js'
 import {muster,advanceEntries,marchGoal} from './entry.js'
 import {bearing,clamp,dist2,edgeDist,pos,rng} from '../world.js'
 import {seesTarget,MAX_HP} from '../combat.js'
@@ -12,10 +13,10 @@ export function signal(sim,event,data={}){
   sim.emit('battle',{event,time:sim.time,...data})
 }
 const sections=[['ak47','svd','aks','rpk'],['ak74','svd','aks','pkm']]
-// Territorial sections mirror weapons and roles on both sides. Use the
-// semi-automatic marksman build to keep the city's existing firing cadence.
+// Keep limited marksman slots stable across reinforcements and reconnects.
 const citySection=[WEAPONS.carbine,ARMORY.mk12,WEAPONS.pdw,WEAPONS.lmg]
 function equip(u,i,territory){
+  if(i===1&&!u.marksman)i=0
   if(u.side===2&&!territory)return equipGuard(u,ARMORY[sections[u.group.index%2][i]])
   if(u.side!==2)u.name='Ranger'
   u.primary=territory?citySection[i]:i===3?WEAPONS.lmg:WEAPONS.carbine
@@ -48,6 +49,7 @@ export function startBattle(sim,add,seed){
       for(let i=0;i<SIZE&&b.teams[f].length<slots;i++){
         const u=add(f?'guard':'auxiliary',f?2:4,-1,config.bases[f],f?Math.PI:0)
         u.battle=true;u.group=group;u.rank=i;u.returnAt=0
+        u.marksman=i===1&&sim.world.bound>=80&&j%3===0&&j/3<Math.min(2,Math.floor(slots/8))
         u.dead=u.waiting=true;u.hp=0
         b.units.push(u);b.teams[f].push(u);group.units.push(u)
         b.targets[1-f].push(u);sim.combatants.push(u)
@@ -87,6 +89,7 @@ function deploy(sim,group,start,initial=false,slots=SIZE){
 function activate(sim,u,q){
   const {battlefield:b,world}=sim,{f,point}=u.group
   const yaw=bearing(q,b.points[point])
+  sim.incoming?.delete(u)
   Object.assign(u,q,{hp:MAX_HP,dead:false,waiting:false,yaw,heading:yaw,home:q,previous:null,
     moving:0,stress:0,injuryTime:0,blastTime:0,pinTime:0,suppression:0,pressureHold:0,pressureTime:0,
     hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,
@@ -262,7 +265,7 @@ function choose(sim,u){
       const d=dist2(u,v)
       const range=b.director?.phase==='lull'?11:sim.territory?(v.hidden?14:v.crouch?38:48):
         v.side<2?(v.hidden?14:v.crouch?22:32)*(u.kit==='recon'?1.45:1):48
-      if(d>range*range)continue
+      if(d>range*range||!inRange(sim,u,v,d))continue
       const score=d*(v.id===u.target?.6:v.id===g.contact?.8:1)
       if(score>=best||!seesTarget(world,u,v))continue
       best=score;target=v

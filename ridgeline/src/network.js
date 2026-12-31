@@ -1,3 +1,4 @@
+import {capacity} from './sync.js'
 import {driveJeep,placeCrew,topSpeed,reverseSpeed} from './jeeps.js'
 import {packSites,readSites,validSites} from './environment-sites.js'
 import {packGrenades,readGrenades,validGrenades} from './grenades.js'
@@ -39,8 +40,8 @@ import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-// Both peers must agree on stance, ammunition and throwable state.
-const VERSION=12
+// Both peers must agree on the five sync IDs and the leader’s reserved target.
+const VERSION=13
 // The first terrain build sent boolean true. Its one-cell rock faces have
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
@@ -607,19 +608,26 @@ function readReports(sim,rows){
 }
 function readSync(sim,side,raw){
   const targets=[]
-  if(Array.isArray(raw?.targets))for(const t of raw.targets.slice(0,4)){
+  if(Array.isArray(raw?.targets))for(const t of raw.targets.slice(0,5)){
     if(!Number.isSafeInteger(t?.id))continue
     const g=sim.units[t.id]
-    if(g?.role!=='guard'||g.hp<=0||![1,2,3,4].includes(t.number)||
+    if(g?.role!=='guard'||g.hp<=0||![1,2,3,4,5].includes(t.number)||
       ![1,2,3].includes(t.mask)||targets.some(v=>v.id===t.id||v.number===t.number))continue
-    targets.push({id:t.id,number:t.number,mask:t.mask})
+    targets.push({id:t.id,number:t.number,mask:t.mask,...(t.auto===true?{auto:true}:{})})
   }
+  const limit=capacity(sim,side)
+  if(targets.length>limit)targets.length=limit
+  const player=targets.length>1&&targets.some(t=>t.number===raw.player)?raw.player:0
   const ids=Array.isArray(raw?.assignments)?raw.assignments:[]
+  const used=new Set()
   const assignments=sim.squads[side].map((a,i)=>{
     const number=ids[i]
-    return a.hp>0&&targets.some(t=>t.number===number&&(t.mask&(i<2?1:2)))?number:0
+    if(!a.hp||a.transport!=null||number===player||!targets.some(t=>t.number===number&&(t.mask&(i<2?1:2))))return 0
+    if(targets.length>1&&(used.has(number)||used.size>=targets.length-1))return 0
+    used.add(number)
+    return number
   })
-  return {targets,assignments}
+  return {targets,assignments,player}
 }
 const readStops=(v,world)=>Array.isArray(v)?v.slice(0,MAX_STOPS).map(p=>{
   if(Array.isArray(p)){

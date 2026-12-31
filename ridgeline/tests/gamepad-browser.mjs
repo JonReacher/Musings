@@ -93,13 +93,13 @@ try{
   assert(await js('player.aim && !player.sprinting && !g.sim.sync[0].targets.length && g.hud.log.some(m=>/visible guard/.test(m.text))'))
   await js('tick([],forward)')
   assert(await js('!player.sprinting'),'An aimed ID attempt must not start a sprint when LT comes up')
-  await js('tick();tap(0);tick([1],undefined,3)')
+  await js('tick();tap(0);tick([1],undefined,3);tick()')
   assert.ok(await js('g.sim.saved && player.crouch && !player.sprinting'))
   await js('tick();tap(1);tap(14);tap(13);tap(5)')
   assert.deepEqual(await js('[g.group,g.sim.teams[0][0].mode,g.sim.pings[0].kind]'),[1,'hold','mark'])
   await js('tick([12])')
-  assert.deepEqual(await js('[g.sim.teams[0][0].roe,player.zoom]'),['free',0])
-  await js('tick();tap(13)')
+  assert.deepEqual(await js('[g.sim.teams[0][0].roe,player.zoom]'),['return',0])
+  await js('tick();tap(12);tap(13)')
   assert.deepEqual(await js('[g.sim.teams[0][0].roe,g.sim.teams[0][0].mode]'),['sync','follow'])
   await js('hold490(12)')
   assert.deepEqual(await js('[g.input.zoom,g.sim.teams[0][0].roe]'),[0,'sync'])
@@ -158,7 +158,7 @@ async function fieldChecks(js){
   assert(await js('enemy.dead && g.sim.stats.takedowns===1 && g.sim.stats.commands===beforeKnife'))
   await js('tick([3])')
   assert(await js('g.sim.players[0]===lead'))
-  await js('tick()')
+  await js('tick();tap(3)')
   assert(await js('g.sim.players[0]===nextSoldier && g.input.actor===nextSoldier.id'))
 }
 
@@ -172,7 +172,7 @@ async function squadChecks(js){
   // release should change orders, recipients or binocular state.
   assert.deepEqual(await js(`poll([12]);poll([6]);poll()
     for(const n of [12,13,14,15]){poll([6,n]);poll([n]);poll()}
-    [g.group,orders(),team[0].roe,team[0].mode,i.zoom]`),[0,0,'free','follow',0])
+    [g.group,orders(),team[0].roe,team[0].mode,i.zoom]`),[0,0,'return','follow',0])
   // Down is still Hold/Follow on a tap. A long press changes the camera
   // once, consumes the release and is cancelled by raising the weapon.
   assert.deepEqual(await js('hold490(13);[g.view.vision,orders()]'),[0,0])
@@ -182,7 +182,7 @@ async function squadChecks(js){
     assert.deepEqual(await js('hold490(13);poll([13]);poll();[g.view.vision,orders(),team[0].mode]'),[mode,0,'follow'])
   }
   assert.deepEqual(await js('[push(14),g.group,push(15),g.group,push(15),g.group].filter(Number.isInteger)'),[1,2,0])
-  assert.deepEqual(await js(`poll([12,14]);poll([12]);poll();[g.group,team[0].roe,orders()]`),[1,'free',0])
+  assert.deepEqual(await js(`poll([12,14]);poll([12]);poll();[g.group,team[0].roe,orders()]`),[1,'return',0])
   await js('g.settings.cyclePairs=true;push(15)')
   assert.equal(await js('g.group'),2)
   await js('g.settings.cyclePairs=false;push(14);window.aimed=i.quick().point;tick([11],undefined,3);tick()')
@@ -229,7 +229,7 @@ async function squadChecks(js){
   assert.deepEqual(await js('[g.group,r.page,r.index,r.latched]'),[2,'contact',-1,false])
   assert.match(await js('r.info.textContent'),/release LB/)
   await js('poll([4],south);poll([],south);poll()')
-  assert.deepEqual(await js('[team[0].roe,team[1].roe,orders()]'),['free','hold',4])
+  assert.deepEqual(await js('[team[0].roe,team[1].roe,orders()]'),['return','hold',4])
   await js('poll([4,15],west);poll([4]);poll([],undefined,.06);poll()')
   assert.deepEqual(await js('[g.group,orders(),team[1].mode]'),[0,5,'hold'])
   await js('poll([4],north);poll([4]);poll([4],undefined,.1);poll([],undefined,.1)')

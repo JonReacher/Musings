@@ -364,8 +364,7 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
   }
   const long=levels.weapon==='full',swap=levels.secondary==='full',gear=levels.kit==='full'
   const fullHealth=levels.health==='full',health=levels.health==='simple'&&p.hp<MAX_HP
-  // Xbox X opens the grenade arc while aiming. Reload, kit and ammo
-  // shortcuts only apply with the sights lowered on that device.
+  // Reload, kit and ammo shortcuts apply with the sights lowered on Xbox.
   const fieldKeys=!tool&&(!pad||!input.aiming())
   const load=p.nextLoad??loadFor(p),loadName=compact&&load===0?'STD':loads[load].name.toUpperCase()
   const hand=input.grenade!=null,grenade=hand?grenades[input.grenade].name.toUpperCase():'HAND GRENADES'
@@ -420,7 +419,7 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
   }
   if(swap){
     rect(c,l,h-117,width,25,'#14282491')
-    row(h-104,tool?'—':pad?aimedLabel(settings,'swap',true).toUpperCase():button('swap','Y'),(tool?'':compact?'SWAP ':'SWAP   ')+other.name.toUpperCase(),
+    row(h-104,tool?'—':button('swap','Y'),(tool?'':compact?'SWAP ':'SWAP   ')+other.name.toUpperCase(),
       p.stowed+'/'+p.spare,tool?light:p.stowed||p.spare?white:FOE)
   }
   if(gear){
@@ -429,7 +428,7 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
     const kitKey=equipment?button('kitStow',pad?'B':'X'):fieldKeys?button('kit',pad?'HOLD X':'X'):'—'
     row(h-80,kitKey,TOOLS[kit.tool].name.toUpperCase(),
       (p.toolCool>0?p.toolCool.toFixed(1)+'s  ':'')+'×'+p.charges,equipment?GOLD:p.charges?col:light)
-    const shortcut=equipment?'—':!pad?button('grenade','U'):hand?button('grenadeThrow','RT'):aimedLabel(settings,'grenade',true).toUpperCase()
+    const shortcut=equipment?'—':!pad?button('grenade','U'):button('grenade',hand?'B':'HOLD B')
     row(h-56,shortcut,grenade,hand?left+' TOTAL':'×'+left,hand?GOLD:left?col:light)
   }
   if(fullHealth){
@@ -507,8 +506,8 @@ function toolSight(c,app,p,mx,my,h,scale,levels){
     const key=(id,original)=>promptFor(app.settings,id,pad,original).toUpperCase()
     if(hand){
       const cycle=key('grenadePrev grenadeNext',pad?'← →':'SCROLL / N')
-      const release=pad?'[ '+key('grenadeThrow','RT')+' ]  THROW':'RELEASE '+key('grenade','U')+' TO THROW'
-      const controls='[ '+cycle+' ]  TYPE    '+release+'    [ '+key('grenadeCancel',pad?'B':'RMB')+' ]  CANCEL'
+      const release='RELEASE '+buttonLabel(app.settings,'grenade',pad).toUpperCase()+' TO THROW'
+      const controls='[ '+cycle+' ]  TYPE    '+release+'    [ '+key('grenadeCancel',pad?'X':'RMB')+' ]  CANCEL'
       c.font=font(15)
       const span=c.measureText(controls).width+20
       tag(c,mx,2*mx>span+548?h-47:my-53,controls,white,Math.min(15,15*(2*mx-20)/span))
@@ -626,14 +625,14 @@ function drawGuardIDs(c,s,side,project,w,h,vision,simple){
   }
 }
 function syncBanner(c,plan,mx,pad,danger,tool,simple,settings){
-  const ready=plan.assignments.filter(Boolean),count=new Set(ready).size
+  const ready=plan.assignments.filter(Boolean),count=new Set(ready).size+Number(!!plan.player)
   if(simple){
     tag(c,mx,(mx>400?63:50)+(danger?40:0),'SYNC  '+ready.length+'  ·  '+count+'/'+plan.targets.length,count<plan.targets.length?GOLD:white,14)
     return
   }
   const action=tool?'STOW EQUIPMENT FOR SYNC SHOT':'[ '+buttonLabel(settings,'fire',pad).toUpperCase()+' ]   ON MY SHOT'
-  const text=ready.length?action+'   /   '+ready.length+' READY   /   '+count+' OF '+plan.targets.length+' COVERED':
-    'ON MY SHOT   /   NO CLEAR SHOT'
+  const text=(plan.player?'YOU #'+plan.player+'   /   ':'')+(ready.length?action+'   /   '+ready.length+' READY   /   '+count+' OF '+plan.targets.length+' COVERED':
+    'ON MY SHOT   /   NO CLEAR SHOT')
   tag(c,mx,(mx>400?88:53)+(danger?32:0),text,count<plan.targets.length?GOLD:white,mx>400?17:14)
 }
 
@@ -643,7 +642,7 @@ function idHint(c,mx,y,button,app,guardId){
   if(!mask)return
   if(!guardMarker(sim,side,sim.units[guardId]))return
   const target=sim.sync[side].targets.find(t=>t.id===guardId)
-  const action=!target?'ID TARGET':(target.mask&mask)===mask?'REMOVE ID '+target.number:'JOIN ID '+target.number
+  const action=!target?'ID TARGET':target.auto?'CONFIRM ID '+target.number:(target.mask&mask)===mask?'REMOVE ID '+target.number:'JOIN ID '+target.number
   tag(c,mx,y,'[ '+button+' ]   '+action,redID,18)
 }
 
@@ -707,7 +706,7 @@ function padOrders(c,app,mx,h,accent){
   if(mx>=565&&!aiming)hints.push([markKey,'Mark'],[key('binos','Hold ↑'),'Binos'])
   if(mx>=650&&!aiming&&!staged)hints.push([key('vision','Hold ↓'),'Vision'])
   hints.push([key('map','View'),'Map'])
-  if(!aiming)hints.push(staged?[key('execute','Hold Y'),'Execute · '+staged]:[key('switch','Y'),'Switch'])
+  if(!aiming)hints.push(staged?[key('execute','Hold Y'),'Execute · '+staged]:[key('switch','Double tap Y'),'Switch'])
   if(narrow&&armed&&aiming)hints.shift()
   fieldHints(c,mx,h,hints)
 }
@@ -1192,7 +1191,7 @@ export class HUD {
         tag(c,mx,my-39,p.dead?'KILLED IN ACTION':'DOWNED   /   '+secondsLeft(p)+' s',FOE,35)
         if(p.revive>0)reviveBar(c,mx,my+12,p,'BEING REVIVED')
         else tag(c,mx,my+12,p.dead?(s.squads[side].some(a=>!a.dead)?'SQUAD NEEDS A MEDIC':'SQUAD ELIMINATED'):'AWAITING REVIVE',white,18)
-        if(s.squads[side].some(a=>a.hp>0))tag(c,mx,my+70,('['+key('switch',pad?'Y':'Z')+']')+'  SWITCH SOLDIER',mint,19)
+        if(s.squads[side].some(a=>a.hp>0))tag(c,mx,my+70,('['+key('switch',pad?'DOUBLE TAP Y':'Z')+']')+'  SWITCH SOLDIER',mint,19)
       }
     }
     // Keep both corner readouts separated on narrow portrait displays.
@@ -1260,7 +1259,7 @@ export class HUD {
     c.restore()
     if(jeep){
       if(levels.hints==='full'&&w>780)fieldHints(c,mx,h,pad?
-        [[padLayout(settings).move,'Drive / steer'],[padLayout(settings).look,'Look'],[key('map'),'Map']]:
+        [[key('accelerate'),'Drive'],[key('reverse'),'Reverse'],[padLayout(settings).move,'Steer'],[padLayout(settings).look,'Look']]:
         [[key('forward backward'),'Drive / reverse'],[key('left right'),'Steer'],[key('map'),'Map']])
       return
     }

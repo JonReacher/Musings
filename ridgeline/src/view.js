@@ -1,4 +1,4 @@
-import {poseJeeps,drawJeeps,chaseCamera} from './jeep-model.js'
+import {poseJeeps,drawJeeps,driverCamera} from './jeep-model.js'
 import {sightAngles} from './handling.js'
 import {strength} from './suppression.js'
 import {chooseRenderer,softwareCanvas} from './software.js'
@@ -343,7 +343,7 @@ export class View {
     cam.position.set(px+(p.leanX||0),this.sim.world.height(px,pz)+this.eyeHeight+lift,pz+(p.leanZ||0))
     const {yaw,pitch}=sightAngles(p,input)
     cam.rotation.z=Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1)-.078*(p.lean||0)*motion
-    if(jeep)chaseCamera(this,jeep,input)
+    if(jeep)driverCamera(this,jeep,input)
     const low=!!(spec.sight.low&&input.lowPower)
     let fov=sightFov(this,spec,p,dt,low,ready,tool,motion)
     if(zoom)fov=360/PI*Math.atan(Math.tan((this.settings.fov||67)*PI/360)/zoom)

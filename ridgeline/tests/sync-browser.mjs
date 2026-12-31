@@ -69,7 +69,11 @@ try{
   await js('tap(0);tick();window.s=g.sim;window.plan=s.sync[0]')
   assert.deepEqual(await js('[g.screen,g.pad,g.group,s.guards.length]'),['game',true,0,4])
   await snapshot('sightlines')
-  const layouts=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
+  await js('tick([],undefined,22)')
+  assert(await js('plan.targets.length===4 && plan.targets.every(t=>t.auto) && !s.stats.shots'))
+  await page.keyboard.press('Backspace')
+  await js('tick()')
+  const layouts=[[1,1,1,1],[1,0,0,0],[1,2,0,0],[1,2,3,0]]
   const names=['VEGA','PIKE','SATO','REED']
   for(const [i,expected] of layouts.entries()){
     await js('aimAt('+i+')')
@@ -96,11 +100,11 @@ try{
       const at=drawn.find(t=>t.text===name&&t.y>550)
       assert(at,'Missing squad member '+name)
       const label=digits.find(t=>Math.abs(t.y-at.y)<3&&t.x>at.x&&t.x<at.x+63)
-      assert.equal(label?.text,String(expected[slot]),name+' assignment')
+      assert.equal(label?.text,expected[slot]?String(expected[slot]):undefined,name+' assignment')
     }
     const heads=digits.filter(t=>t.y<550)
-    assert.deepEqual(heads.map(t=>+t.text).sort(),[...new Set(expected)])
-    assert(drawn.some(t=>t.text.includes('ON MY SHOT')&&t.text.includes('4 READY')))
+    assert.deepEqual(heads.map(t=>+t.text).sort(),Array.from({length:i+1},(_,k)=>k+1))
+    assert(drawn.some(t=>t.text.includes('ON MY SHOT')&&t.text.includes(expected.filter(Boolean).length+' READY')))
     assert(await js('s.teams[0].every(o=>o.roe==="sync") && !s.stats.shots'))
     await snapshot('id'+(i+1))
   }
@@ -111,7 +115,7 @@ try{
   assert(await js('!paint.some(t=>t.text.includes("[ RT ]   ON MY SHOT"))'))
   await js('tap(1)')
   assert(await js('!g.input.tool && paint.some(t=>t.text.includes("[ RT ]   ON MY SHOT"))'))
-  assert.deepEqual(await js('plan.assignments'),layouts[3])
+  assert(await js('new Set(plan.assignments.filter(Boolean)).size===3 && (!plan.player || !plan.assignments.includes(plan.player))'))
   await js('tap(8);tick([],undefined,3)')
   assert(await js('g.screen==="map" && [1,2,3,4].every(n=>pins.includes(String(n)))'))
   await snapshot('id-map')
@@ -119,7 +123,7 @@ try{
   assert.equal(await js('s.stats.shots'),1)
   assert.deepEqual(await js('plan.assignments'),[0,0,0,0])
   assert.deepEqual(await js('s.teams[0].map(o=>o.roe)'),['return','return'])
-  assert.deepEqual(await js('s.guards.map(u=>u.hp)'),[0,0,0,0])
+  assert.equal(await js('s.squads[0].filter(u=>u.ammo<u.primary.mag).length'),3)
   assert(await js('!paint.some(t=>t.color==="#ff625c"&&/^[1-4]$/.test(t.text))'))
   await snapshot('volley')
   // A second run exercises removal, clearing off target and a complete

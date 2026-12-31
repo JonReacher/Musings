@@ -1,9 +1,10 @@
 import {bearing,clamp,diff,dist,dist2,lerp,point} from './world.js'
 import {base,eye,up,MAX_HP,assisting} from './combat.js'
 import {contact,GRAVITY} from './ballistics.js'
-import {KITS,TOOLS,VEHICLES,normalizeSquad,loadout,weaponFor,equipGuard} from './kits.js'
+import {KITS,TOOLS,VEHICLES,normalizeSquad,loadout,weaponFor} from './kits.js'
 
-import {issueGuard} from './arsenal.js'
+import {markGuard} from './sync.js'
+import {issuePatrol} from './patrol.js'
 import {hullContains,hullAim,hullFace,mobileLabel} from './inferno/hulls.js'
 
 export const MEDICAL_HP=30,AMMO_MAGS=3,SCAN_SECONDS=18,ARM_SECONDS=1.5
@@ -25,7 +26,7 @@ export function issueEquipment(sim,squads){
       u.charges=KITS[u.kit].charges;u.toolCool=0
     }
   }
-  for(const [i,u] of sim.guards.entries())equipGuard(u,issueGuard(i,sim.guards.length))
+  issuePatrol(sim)
   sim.vehicles=sim.world.solids.filter(s=>Object.hasOwn(VEHICLES,s.k))
   for(const vehicle of sim.vehicles)vehicle.integrity=VEHICLES[vehicle.k].integrity
   sim.mines=[];sim.shells=[]
@@ -258,7 +259,10 @@ function commit(sim,u,{kind,targets,preview:p,shot}){
     const who=targets.length>2?targets.length+' soldiers':targets.map(v=>v.name).join(', ')
     label=(kind==='medkit'?'Treated ':'Resupplied ')+who
   }else if(kind==='scanner'){
-    for(const g of targets)g.known=g.tagged=Math.max(SCAN_SECONDS,g.known,g.tagged)
+    for(const g of targets){
+      g.known=g.tagged=Math.max(SCAN_SECONDS,g.known,g.tagged)
+      markGuard(sim,u.side,g)
+    }
     sim.stats.scanTags+=targets.length
     label='Tagged '+targets.length+(targets.length===1?' guard':' guards')
   }else if(kind==='mine'){

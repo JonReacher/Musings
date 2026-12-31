@@ -799,22 +799,30 @@ async function planAndSync(h,g){
   assert.equal(pair().roe,'hold')
   assert.deepEqual(guest.reports,s.reports)
   assert.equal(guest.reports.filter(r=>r.kind==='guard').length,4)
-  const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
+  // Clear any passive sightings before assigning one ID at a time.
+  g.command('clearSync',[0])
+  await until(()=>!s.sync[1].targets.length)
   for(const [i,{id,x,z}] of guest.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
     await until(()=>s.sync[1].targets.length===i+1)
     h.sendState()
     await until(()=>guest.sync[1].targets.length===i+1)
-    assert.deepEqual(guest.sync[1].assignments,plans[i])
+    assert.deepEqual(guest.sync[1],s.sync[1])
+    const ids=guest.sync[1].assignments.filter(Boolean)
+    assert.equal(ids.length,i||4)
+    if(i)assert.equal(new Set(ids).size,i)
   }
-  g.step(dt,{...neutral(),fire:true,pitch:.5})
+  const p=s.players[1],target=s.guards[2]
+  g.step(dt,{...neutral(),fire:true,yaw:bearing(p,target),pitch:Math.atan2(up(target)-up(p),dist(p,target))})
   await until(()=>h.queue.some(i=>i.fire))
   h.step(dt,neutral());h.sendState()
   await until(()=>guest.stats.shots===1)
   assert(s.players[1].rise>0&&Math.abs(guest.players[1].rise-s.players[1].rise)<1e-6)
   for(const sim of [s,guest]){
     const shots=sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].side===1)
-    assert.deepEqual(shots.map(e=>e.id),[sim.players[1].id,...sim.squads[1].map(a=>a.id)])
+    assert.equal(shots[0].id,sim.players[1].id)
+    assert.equal(shots.length,4)
+    assert.equal(new Set(shots.map(e=>e.id)).size,4)
     assert.equal(sim.sync[1].targets.length,0)
   }
   console.log('Staged travel fire rule, recon reports, four guest IDs and synchronized volley passed.')
@@ -851,7 +859,7 @@ async function broker(){
   assert.match(extra.lastError,/two players/);assert.equal(extra.map,null)
   console.log('A third player was denied with no mission transfer.')
   b.command('order',[2,'silent'])
-  d.command('order',[1,'return'])
+  d.command('order',[1,'free'])
   // First Light starts Bravo at z=63 behind cover. Compare both networked
   // paths with local movement from the real spawn, including collisions.
   const forward={...a.app.sim.players[1]},right={...c.app.sim.players[1]}
@@ -866,9 +874,9 @@ async function broker(){
     await wait(18)
   }
   assert.equal(a.app.sim.teams[1][1].roe,'hold')
-  assert.equal(c.app.sim.teams[1][1].roe,'free')
-  assert.equal(a.app.sim.teams[1][0].roe,'free')
-  assert.equal(c.app.sim.teams[1][0].roe,'return')
+  assert.equal(c.app.sim.teams[1][1].roe,'return')
+  assert.equal(a.app.sim.teams[1][0].roe,'return')
+  assert.equal(c.app.sim.teams[1][0].roe,'free')
   assert.equal(a.app.sim.stats.shots,1);assert.equal(c.app.sim.stats.shots,0)
   assert.equal(b.app.sim.stats.shots,1);assert.equal(d.app.sim.stats.shots,0)
   for(const [h,g,expected] of [[a,b,forward],[c,d,right]]){

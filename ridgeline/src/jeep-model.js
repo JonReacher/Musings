@@ -1,7 +1,7 @@
 import {Matrix4,Vector3} from 'three'
 import {Batch} from './mesh.js'
 import {slopeMatrix} from './vehicle-ground.js'
-import {clamp,diff,lerp,point} from './world.js'
+import {clamp,diff,lerp} from './world.js'
 import {localPoint,seats} from './jeeps.js'
 
 const paint=0x63704b,edge=0x89916a,shade=0x424b35,rail=0x363e32,steel=0x292e2d
@@ -113,7 +113,7 @@ function chassis(high){
 }
 
 // Cache each frame separately from simulation state. All occupants, wheels
-// and the chase camera sample the same interpolated chassis on both renderers.
+// and the driver camera sample the same interpolated chassis on both renderers.
 const corner=new Matrix4(),spin=new Matrix4(),offset=new Vector3()
 export function poseJeeps(view,alpha){
   const h=view.sim.world.meshGround
@@ -176,25 +176,13 @@ export function drawJeeps(view){
   if(contacts.count&&!view.renderer.software)contacts.instanceMatrix.needsUpdate=true
 }
 
-export function chaseCamera(view,v,input){
-  const f=view.frames[v.id],cam=view.camera,w=view.sim.world
-  const yaw=f.yaw+diff(input.yaw,v.yaw)
-  const end=point(f,yaw,-6.55),base=f.y+2.22
-  const target=Math.max(w.meshGround(end.x,end.z)+1.3,base+1.68-input.pitch*4)
-  // Contract the boom against cover, but stay above the occupants when
-  // backed against a wall. Ignore only the jeep carrying this camera.
-  const hit=w.trace(f,end,base,target,0,false,false,null,v)
-  let t=clamp(hit-.065,0,1)
-  // Fir branches reach well past the solid trunk. Bring the camera
-  // forward progressively as the end of the boom enters the canopy.
-  for(const tree of w.trees){
-    const dx=tree.x-end.x,dz=tree.z-end.z,r=tree.w*4.8
-    if(Math.abs(dx)>r||Math.abs(dz)>r)continue
-    const pull=clamp(r-Math.sqrt(dx*dx+dz*dz),0,2)
-    t=Math.min(t,1-pull/6.55)
-  }
-  const x=lerp(f.x,end.x,t),z=lerp(f.z,end.z,t)
-  const y=Math.max(w.meshGround(x,z)+.6,lerp(base,target,t)+(1-t)*.53)
-  cam.position.set(x,y,z)
-  cam.rotation.set(-Math.atan2(y-f.y-1.2,6.55*t+2.2),-yaw,0,'YXZ')
+// Set the eye slightly behind the steering rim and follow the chassis on slopes.
+// Local look offsets stay independent of steering and network interpolation.
+export function driverCamera(view,v,input){
+  const {matrix}=view.frames[v.id],cam=view.camera
+  const [x,z]=seats[0]
+  cam.position.set(x,1.63,z+.05).applyMatrix4(matrix)
+  cam.quaternion.setFromRotationMatrix(matrix)
+  cam.rotateY(-diff(input.yaw,v.yaw))
+  cam.rotateX(input.pitch-.085)
 }
