@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#080a09">
+<title>Ghost Commander — Gazprimov Campaign</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="wordmark" href="#intro" id="home">GHOST<span>COMMANDER</span></a><nav aria-label="Campaign preview"><button id="nav-intro" class="nav active">Introduction</button><button id="nav-map" class="nav">Intelligence map</button></nav></header>
+<main>
+<section id="intro" class="screen">
+<div class="cinema" id="cinema">
+<img id="still" src="assets/origins.jpg" alt="A post-Soviet industrial district in winter">
+<div class="vignette"></div>
+<div class="film-top"><span id="scene-era">1990s</span><span class="counter" id="scene-index">01 / 07</span></div>
+<div class="cinema-text"><div class="eyebrow" id="scene-heading">The origins</div><p id="narration"></p></div>
+</div>
+<div class="film-progress" id="film-progress" aria-label="Introduction chapters"></div>
+<div class="transport">
+<div class="transport-left"><button class="secondary" id="prev" aria-label="Previous chapter">Previous</button><button class="primary" id="play">Play introduction</button><button class="secondary" id="next">Next</button></div>
+<button class="secondary" id="skip">Skip to intelligence map</button>
+</div>
+</section>
+<section id="map-screen" class="screen" hidden>
+<div class="map-head"><div><p class="eyebrow">Ghost Actual / intelligence assessment</p><h1>GAZPRIMOV NETWORK</h1><p class="quiet">Known extent of influence · Fictional campaign scenario</p></div><div class="map-count"><strong id="known-count">02</strong><span>Known theaters</span></div></div>
+<div class="map-layout">
+<div class="map-panel">
+<div class="map-toolbar"><span class="legend"><span class="swatch"></span> Identified Gazprimov control</span><button id="world-view" class="small active">World</button><button id="europe-view" class="small">Europe</button></div>
+<div class="map-canvas" id="map-canvas"><svg id="worldmap" viewBox="0 0 1152 470" xmlns="http://www.w3.org/2000/svg" aria-label="World map of known fictional Gazprimov control"><g id="countries"></g><g id="labels"></g></svg><div class="map-caption">Campaign geography · Not a depiction of real-world control</div></div>
+<div class="known-countries" id="known-countries"></div>
+</div>
+<aside class="intel-panel">
+<p class="eyebrow">Captain's notebook</p><h2>INTELLIGENCE REPORTS</h2><div class="intel-report" id="intel-report" aria-live="polite"></div>
+<button class="primary" id="reveal">Review recovered intelligence</button><button class="secondary" id="reset">Reset demo intelligence</button>
+<p class="fine">Preview only: reports simulate mission rewards. Unrevealed countries remain unmarked until supported by intelligence.</p>
+</aside>
+</div>
+<div class="operations-head"><div><p class="eyebrow">Available operations</p><h2 id="region-name">MEXICO</h2></div><span id="region-count" class="quiet"></span></div>
+<div class="operations" id="operations"></div><div id="operation-detail" class="operation-detail" hidden aria-live="polite"></div>
+<footer>Provisional theater assignments for Ghost Commander. Map geometry: <a href="https://github.com/johan/world.geo.json" target="_blank" rel="noopener">world.geo.json (public domain)</a>.</footer>
+</section>
+</main><script src="app.js" defer></script>
+</body></html>

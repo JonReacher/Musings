@@ -1,0 +1,3 @@
+World outline geometry derived from https://github.com/johan/world.geo.json/blob/master/countries.geo.json
+Source repository license: Unlicense (public domain).
+Projection and styling modified for Ghost Commander. Map boundaries are illustrative and do not imply a position on any border dispute or any claims about real countries.

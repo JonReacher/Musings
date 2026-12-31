@@ -109,3 +109,7 @@ The campaign can begin with a modest intelligence assignment and progressively r
 Cinder Lane: Night Register can remain an existing prototype for the intelligence-recovery and independent territorial battle mechanics. Its integration into the new story is a future authoring decision, not an instruction to change the working mission now.
 
 The campaign's distinctive promise is that the player participates in a larger evolving conflict: deployments are motivated by intelligence and regional needs, the opposition has a recognizable identity, and earlier decisions can be felt in later operations.
+
+## 8. Opening cinematic and strategic map prototype
+
+See [Campaign introduction and intelligence map](CAMPAIGN_INTRO.md) for the approved opening narration, cinematic artwork, the proposed country-to-mission assignments, and the interactive standalone prototype. It demonstrates progressive intelligence reveals without changing the existing live game.
