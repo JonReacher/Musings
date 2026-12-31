@@ -25,6 +25,7 @@ import belfry from '../examples/belfry-crossing.json'
 import cinder from '../examples/cinder-lane.json'
 import cinderInferno from '../../ridgeline/missions/cinder-inferno.json' with {type:'json'}
 import relay from '../examples/relay-station.json'
+import priorVillage from '../examples/canal-village/previous.json'
 import originalVillage from '../examples/canal-village/original.json'
 import canalVillage from '../examples/canal-village/canal-village.json'
 import junction from '../examples/iron-junction.json'
@@ -74,7 +75,7 @@ export class Editor extends MissionEditor{
     // Upgrade the untouched starter only. Personal drafts stay exactly
     // where their author left them, with the new map available in Open.
     const upgrade=village&&this.lastDraft!=null&&this.map.landform?.site==='canal-village'&&
-      editorJSON(this.map)===editorJSON(new MapEdits(originalVillage).map)
+      [originalVillage,priorVillage].some(starter=>editorJSON(this.map)===editorJSON(new MapEdits(starter).map))
     if(village&&(this.lastDraft===null||upgrade))this.state=new MapEdits(canalVillage)
     if(village&&this.map.landform?.site==='canal-village'){
       this.restore3D=true
@@ -809,7 +810,7 @@ export class Editor extends MissionEditor{
       [foundry,'Industrial district · Machine halls and a freight yard'],
       [hollowGrove,'Tropical settlement · A camp in the palms'],
       [quay,'Coastal harbor · Reach the boats on the north shore'],
-      [canalVillage,'256 m · Market, wharf, rail works and south courts'],
+      [canalVillage,'512 m · Jungle insertion, canal maze and extraction'],
       [junction,'Five operations · Search, defend, sabotage, split up or survive'],
       [infernoMap(),'Inferno · Territory, armor, barrages and events'],
       [emberSquare,'Inferno · A burning avenue under heavy combined-arms fire'],

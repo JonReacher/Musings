@@ -51,5 +51,6 @@ Canal Village
 Slum Area Village Lowpoly by 00amza (https://sketchfab.com/00amza)
 https://sketchfab.com/3d-models/slum-area-village-lowpoly-b6877a2e54b844c5b96bc5eab80f2512
 Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-Adapted for Ghost Studio with rescaled and aligned geometry, new bank panels,
-repacked textures, navigation, walkable ramps, collision and map outlines.
+Adapted for Ghost Studio with rescaled and repaired geometry, cut doorways,
+new canal quarters assembled from source meshes, repacked textures, walkable
+ramps and raised streets, collision, navigation and map outlines.

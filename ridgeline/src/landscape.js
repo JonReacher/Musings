@@ -1,4 +1,4 @@
-import {hasVillage,villagePanels} from './canal-village.js'
+import {hasVillage,villagePanels,villageStreet} from './canal-village.js'
 import * as T from 'three'
 import {isMission,rng,TAU,PI} from './world.js'
 import {staticBounds,CardOrder,Occluders} from './visibility.js'
@@ -526,7 +526,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
   }
   // Keep grass geometry local to the play area. No individually animated meshes.
   function tuft(x,z,scale){
-    if(field?.edge(x,z)<1||hasVillage(sim.map)&&Math.max(Math.abs(x),Math.abs(z))<bound)return
+    if(field?.edge(x,z)<1||villageStreet(sim.map,x,z))return
     // Don't stretch decorative grass cards up exposed rock faces.
     if(generated||soil){
       const i=Math.floor((x/span+.5)*1024)+Math.floor((z/span+.5)*1024)*1024
@@ -621,7 +621,7 @@ function addDetails(sim,r,tile,poles){
   }
   for(let i=0;i<500;i++){
     const x=(r()*2-1)*(bound-10),z=(r()*2-1)*(bound-10),y=height(x,z)
-    if(sim.world.terrain.field?.edge(x,z)<.3||hasVillage(sim.map)&&Math.max(Math.abs(x),Math.abs(z))<bound)continue
+    if(sim.world.terrain.field?.edge(x,z)<.3||villageStreet(sim.map,x,z))continue
     const s=r()*.14+.028,tone=tint(0x7d745c,r()*.72+.7)
     if(sim.map.version>=4&&streetSurface(sim.map)&&sim.world.roadDistance(x,z)<4.15)continue
     tile(x,z).trim.at(0,0,0).use(ROCK).oval(x,y,z,s*1.4,s*.65,s,tone)

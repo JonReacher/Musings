@@ -11,6 +11,8 @@ import zlib
 import numpy as np
 from PIL import Image, ImageDraw
 
+from core import grade, level, quay, restore
+
 out = Path(__file__).resolve().parents[3] / 'ridgeline/assets/canal-village'
 source = Path(sys.argv[1]).read_bytes()
 if sha256(source).hexdigest() != 'c08c95b7edacfa48ac2a293b9f5f1fd6abfb356b8c6a82f6e8033697c967935a':
@@ -59,44 +61,57 @@ def visit(index, parent):
 scale = .84
 origin = np.array([11.5, 0., 42.5])
 pieces = list(visit(0, np.eye(4)))
-channels = [[-3.5,-3.5,2.5,26.5], [14.5,14.5,20.5,44.5], [20.5,38.5,38.5,44.5],
+channels = [[-3.5,-3.5,2.5,26.5], [14.5,14.5,20.5,44.5], [20.5,38.5,26.5,44.5],
             [32.5,44.5,38.5,50.5], [-15.5,32.5,-9.5,38.5], [-15.5,38.5,2.5,52.5],
             [2.5,44.5,8.5,50.5]]
-# Fill just underneath the street tiles around the cut banks. Several
-# backdrop huts have no bottom and would otherwise reveal the terrain cut.
-xs = sorted({x + i for r in channels for x in r[::2] for i in (-6,0,6)})
-zs = sorted({z + i for r in channels for z in r[1::2] for i in (-6,0,6)})
-for x, u in zip(xs, xs[1:]):
-    for z, t in zip(zs, zs[1:]):
-        if any(x >= a and z >= b and u <= c and t <= d for a,b,c,d in channels):
-            continue
-        if not any(x < c+5 and z < d+5 and u > a-5 and t > b-5 for a,b,c,d in channels):
-            continue
-        p = np.array([[x,-.045,z],[x,-.045,t],[u,-.045,t],[u,-.045,z]])
-        pieces.append(('bank', 2, p, np.tile([0,1,0], (4,1)), (p[:,[0,2]]+3.5)/6, np.array([[0,1,2],[2,3,0]])))
+# The source floors overlap, stop short of the edge and leave open
+# undersides at the raised southern street. Stitch the tiles together,
+# keeping the source material assignment, ramps and exact canal cuts.
+scene = [part for part in pieces if not part[0].startswith(('floor_', 'NON_floor', 'lavka_sestup_2_')) and part[1] != 6]
+scene.extend(quay(pieces, channels, origin, scale))
 
-# Landing boards and sloped ways out of each cut. They are real boards
-# both in the render and the surface index. Clear the north fence at the lip.
-for x,z,w,d,base,top in [
-    (1.33,-2.61,1.04,4.43,.04,1.67),
-    (-11.26,-38.84,2.45,5.7,.015,-1.68),
-    (-10.89,-22.28,1.91,5.54,-1.68,.008),
-    (3.34,-23.69,1.74,4.4,.015,-1.68),
-    (5.08,-22.08,1.62,4.38,-1.68,.025),
-    (14.24,-3.61,2.0,4.88,.008,-1.68),
-    (17.76,-2.44,2.01,4.52,-1.68,.012)]:
-    p = np.array([[x,base,z],[x,top,z+d],[x+w,top,z+d],[x+w,base,z]])
+
+def plank(points, layer=3, uv=((.86,.88),(.93,.88),(.93,.05),(.86,.05))):
+    p = np.array(points)
     n = np.cross(p[1]-p[0],p[2]-p[0])
-    n /= np.linalg.norm(n)
-    pieces.append(('lavka_ramp',1,p/scale+origin,np.tile(n,(4,1)),
-        np.array([[.01,.02],[.45,.02],[.45,.4],[.01,.4]]),np.array([[0,1,2],[2,3,0]])))
+    scene.append(('lavka_ramp',layer,p/scale+origin,np.tile(n/np.linalg.norm(n),(4,1)),
+                  np.asarray(uv),np.array([[0,1,2],[2,3,0]])))
 
 
-# Return from the east gallery to the street, clear of the rail posts.
-p = np.array([[13.14,.02,22.29],[13.14,.02,23.29],[17.43,1.68,23.29],[17.43,1.68,22.29]])
-n = np.cross(p[1]-p[0],p[2]-p[0])
-pieces.append(('lavka_ramp',1,p/scale+origin,np.tile(n/np.linalg.norm(n),(4,1)),
-    np.array([[.01,.02],[.01,.4],[.45,.4],[.45,.02]]),np.array([[0,1,2],[2,3,0]])))
+def boards(x, u, z, t, nw, se, along_x=False):
+    ne,sw = (se,nw) if along_x else (nw,se)
+    p = np.array([[x,nw,z],[x,sw,t],[u,se,t],[u,ne,z]])
+    uv = np.array([[.01,.02],[.45,.02],[.45,.4],[.01,.4]])
+    plank(p,1,uv[[0,3,2,1]] if along_x else uv)
+    # Solid-looking edges at eye level when approaching along the bed.
+    for a,b in ((p[0],p[1]),(p[2],p[3])) if not along_x else ((p[1],p[2]),(p[3],p[0])):
+        plank([a,a-[0,.086,0],b-[0,.086,0],b])
+
+
+# Carry the gate over the footprint of a collapsed stair, with the
+# landing at the same level on either side of the turn.
+boards(-20.59,-17.84,-8.53,-4.13,.038,.038,True)
+boards(-22.75,-20.59,-8.53,-2.0,.038,.038)
+boards(-22.23,-20.61,-2.0,1.8,.038,.038)
+boards(-22.16,-20.01,1.8,8.46,.038,.038)
+boards(-20.61,-16.71,-1.93,-.29,.05,-1.68,True)
+# The north lip of this ramp is too high to step over from mid-channel.
+# Mark its actual side in the squad grid, keeping the foot clear.
+west_lip = [-20.61,-1.93,-16.71,-1.93]
+for x,z in [(-20.67,-2.18),(-17.93,-4.25),(-22.08,1.91),(-20.14,1.91),(-20.14,5.65)]:
+    for a,b in [(.075,.075),(-.075,.075)]:
+        plank([(x-a,-1.68,z-b),(x+a,-1.68,z+b),(x+a,.115,z+b),(x-a,.115,z-b)])
+boards(-18.74,-17.19,2.31,7.59,-1.68,.025)
+# Both ends of the north cut and the two arms of the eastern drain.
+boards(-11.26,-8.81,-38.84,-33.14,.015,-1.68)
+boards(-11.78,-10.23,-22.28,-16.74,-1.68,.045)
+boards(3.34,5.08,-23.69,-19.29,.015,-1.68)
+boards(5.29,6.89,-22.08,-17.92,-1.68,.068)
+boards(3.88,5.48,-4.13,1.84,-1.68,.016)
+boards(18.04,22.83,5.37,6.61,-1.68,.026,True)
+# The two galleries carry a second, independent walkable layer.
+boards(1.33,2.37,-2.61,1.82,.04,1.67)
+boards(13.14,17.43,22.29,23.29,.02,1.68,True)
 
 # Sample the standing body against the real wall and prop triangles, then
 # merge identical runs vertically into the engine's padded walk rectangles.
@@ -139,6 +154,13 @@ def rects(image):
 # door jambs. The original millimetre precision is retained at each seam.
 # (normal axis, plane, centre along the wall, half-width, lintel height)
 openings = [
+    # The restored warehouse backs meet the gallery and two outer lanes.
+    (0, 17.64, 22.96, 1.08, 3.77), (0, 17.64, 32.59, 1.3, 2.47),
+    (2, 36.96, 12.3, 1.56, 2.45), (0, -27.72, -18.34, 1.14, 2.48),
+    (2, -28.56, -21, 1.31, 2.46), (0, -17.64, -26.3, 1.21, 2.42),
+    (0, 22.68, 5.97, .86, 2.39), (0, 27.72, -.3, 1.47, 2.38), (0, -28.56, -5.53, 1.36, 2.42),
+    (2, 36.96, -10.1, 1.28, 3.25), (2, -37.8, -3.5, 1.16, 2.41),
+    (2, -9.24, 20.65, 1.2, 2.4), (0, 30.63, 4.85, 1.2, 2.38),
     (2, -38.58, -10.1, 1.5, 2.42),
     (0, -23.52, -4.75, 1.50, 2.45), (0, 22.68, -.40, 1.58, 2.45),
     (0, 17.64, 19.25, 1.64, 2.5), (0, -12.60, 29.65, 1.37, 3.27),
@@ -166,9 +188,9 @@ def trim(poly, axis, cut, direction):
     return out
 
 
-def doors(v, normal, uv, faces):
+def doors(v, normal, uv, faces, cuts):
     packed = np.column_stack(((v-origin)*scale, normal, uv))
-    for axis, plane, center, half, lintel in openings:
+    for axis, plane, center, half, lintel in cuts:
         side = 2-axis
         if abs(packed[:,axis]-plane).min() > .65:
             continue
@@ -191,20 +213,40 @@ def doors(v, normal, uv, faces):
     return packed[:,:3]/scale+origin,packed[:,3:6],packed[:,6:],faces
 
 
+# Cut handrail gaps where the new ramps reach the existing decks.
+landings = [(2,7.34,-17.965,.83,1.6), (2,-16.87,-11.005,.85,1.6),
+            (2,-18.12,6.09,.86,1.6)]
+
+
 payload = bytearray()
 chart = []
 count = 0
-for name, layer, vertices, normal, uv, faces in pieces:
+for name, layer, vertices, normal, uv, faces in scene:
     v = vertices.copy()
-    if name.startswith('hut_') and v[:,1].min() > 1.2:
-        # Two distant set pieces were hanging above the source's perimeter.
+    # Register tilted perimeter scenery with the nearest level pad. Pull
+    # the two outlying huts back within the complete street surface.
+    if name.startswith('hut_WOODEN_kulisa'):
+        if name.startswith('hut_WOODEN_kulisa_8_'):
+            v[:,0] += 1
+            v[:,2] -= 21.35
+        x,_,z = (v.mean(0)-origin)*scale
+        v[:,1] += level(x,z)/scale - v[:,1].min()
+    if name.startswith('boxes_wooden_15_'):
         v[:,1] -= v[:,1].min()
-    if name.startswith('NON_floor') and .6 < v[:,1].min() < .8:
-        v[:,1] = 1
-    if name.startswith('hut_WOODEN_kulisa') and v[:,2].mean() > 75 and v[:,0].mean() < -10:
-        v[:,1] += 1-v[:,1].min()
-    if name.startswith(('hut','plot','zataras')):
-        result = doors(v,normal,uv,faces)
+    if name.startswith('kce_CHS_'):
+        # The awning next to the high street stands over the lower lane.
+        # Extend its posts to the street without lowering the headroom.
+        v[v[:,1] < 1.1,1] -= 1
+    if name.startswith('plech_15_'):
+        # Keep the discarded sheet beside the north ramp, clear of its foot.
+        v[:,0] += .8
+    if name.startswith('hut_kulisa_10_'):
+        v[:,0] -= 1.5
+    if name.startswith('hut_'):
+        v,normal,uv,faces = restore(name,v,normal,uv,faces)
+    if name.startswith(('hut','plot','zataras','lavka_bok','lavka_uzka')):
+        cuts = landings if name.startswith('lavka') else openings
+        result = doors(v,normal,uv,faces,cuts)
         if result is None:
             continue
         v, normal, uv, faces = result
@@ -219,10 +261,10 @@ for name, layer, vertices, normal, uv, faces in pieces:
             a,b,c = (tri-origin)[:,[0,2]]*scale
             if abs(np.linalg.det([b-a,c-a])) > .8:
                 chart.append([category,*np.round([*a,*b,*c],2).tolist()])
-    if layer != 6 and name not in ('bank','lavka_ramp') and ('floor' not in name or 'WATER' in name and v[:,1].max() > .5):
+    if layer != 6 and name not in ('bank','bed','lavka_ramp') and ('floor' not in name or 'WATER' in name and v[:,1].max() > .5):
         for tri in v[faces]:
             x,_,z = tri.mean(0)
-            floor = 0 if 'WATER' in name else 1 if -40 < x < 20.5 and z >= (68.5 if x < 14.5 else 74.5) else 0
+            floor = 0 if 'WATER' in name else level((x-origin[0])*scale,(z-origin[2])*scale)/scale
             if tri[:,1].max() < floor+.32 or tri[:,1].min() > floor+1.8:
                 continue
             poly = clip(clip(list(tri),floor+.32,1),floor+1.8,-1)
@@ -232,6 +274,7 @@ for name, layer, vertices, normal, uv, faces in pieces:
     # Quantise positions to millimetres, UVs to 1/4096 and normals to snorm16.
     # Each source part keeps its own bounds for projectile and view queries.
     p = np.rint((v-origin)*scale*1000).astype('<i4')
+    assert (abs(p[:,0]) <= 42840).all() and p[:,2].min() >= -43680 and p[:,2].max() <= 47040, name
     n = np.rint(normal*32767).astype('<i2')
     st = np.rint(uv*4096).astype('<i4')
     payload += struct.pack('<4H',len(p),faces.size,layer,0)
@@ -240,10 +283,13 @@ for name, layer, vertices, normal, uv, faces in pieces:
     count += len(faces)
 
 out.mkdir(exist_ok=True, parents=True)
-data = dict(scale=scale, origin=origin.tolist(), channels=channels, chart=chart,
-            walls=rects(walls), triangles=count,
+data = dict(scale=scale, origin=origin.tolist(), channels=channels, grade=grade, chart=chart,
+            walls=rects(walls)+[west_lip], triangles=count,
             geometry=base64.b64encode(zlib.compress(payload, 9)).decode())
 (out/'site.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
+print(len(scene), 'parts,', count, 'faces,', len(data['walls']), 'navigation rectangles')
+if '--site-only' in sys.argv:
+    sys.exit(0)
 # Each tile becomes a separate repeating layer, including the UVs outside
 # the unit square. The source declares opaque materials even for RGBA PNGs.
 atlas = Image.new('RGB',(3072,3072))
@@ -251,6 +297,6 @@ for i, tex in enumerate(doc['textures']):
     img = Image.open(io.BytesIO(view(doc['images'][tex['source']]['bufferView']))).convert('RGB')
     atlas.paste(img.resize((1024,1024),Image.Resampling.LANCZOS), (i%3*1024,i//3*1024))
 atlas.save(out/'atlas.webp', quality=90, method=5)
-print(len(pieces), 'parts,', count, 'faces,', len(data['walls']), 'navigation rectangles')
-from districts import build
+
+from settlement import build
 build(out, pieces)

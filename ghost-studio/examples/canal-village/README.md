@@ -1,45 +1,67 @@
 # Canal Village
 
-Open **Canal Village** in Ghost Studio under **Open → Environment packs**, or launch the packaged **Canal-Village.html** to start directly in the 3D editor. Choose **Playtest** in the toolbar and **Playtest** again on the briefing screen. Use WASD to walk and the mouse to look around. Esc returns to the pause menu.
+Open **Canal Village** in Ghost Studio under **Open → Environment packs**, or open `Canal-Village.html` in a desktop browser. Select **Playtest**, choose a **Scenario** on the briefing screen and select **Playtest** again. Use WASD and the mouse to move and look around. Press E to start a search and stay near the objective until it finishes. Esc pauses the game.
 
-The standalone briefing defaults to **Smooth**. It tries hardware rendering and adjusts the internal resolution as you move. On slower devices, choose **Low power** to reduce the pixel budget further. **My settings** restores the render settings from the pause menu. The graphics choice is local to this browser and leaves the map unchanged.
+![The south approach and the lanes beyond it](overview.jpg)
 
-The daylight map covers 256 × 256 m, four times the original 128 × 128 m area. The same four mission markers keep the centre playable as a short rescue. Alpha starts on the raised southern street. There are no guards or parked jeeps.
+## From the jungle to the north clearing
 
-## Exploring the districts
+Both squads insert in the south woods. Follow the dirt trail north as it bends right around the rocks. The covered walkway at the tree line leads into South Steps. The extraction clearing is about 470 m north of insertion, beyond the Red Cut. Look for the dirt trail leading away from the paving. The route through the village depends on the scenario.
 
-- **West** has a striped lighthouse overlooking a tidal inlet. Follow the piers past fishing boats and blue workshops. The sloping shore and timber slipways lead back to dry land.
-- **North** has a market with stalls, flags, parasols and an open arch beneath the clock.
-- **East** has a gantry crane, freight sheds and a water tower. Take either ramp up the rail bridge or walk below it along the tracks.
-- **South** has a painted court, stepped seating, a palm plaza and a roofed bandstand.
+| Scenario | Assignment |
+| --- | --- |
+| **1 · Paper Trail** (default) | Find the ledger at South Steps, search the long hall in the old village and recover the radio codes before heading north. |
+| **2 · East Bank Blackout** | Retrieve the watch list at the Kilns, hold Tin Row for the transmission and search the dock office. Press O to cycle night vision, thermal and normal sight. |
+| **3 · West Bank Sweep** | Look for the boat register at Ropewalk, clear the hall at Blue Bend and retrieve the manifests in the northern yards. |
+| **0 · Classic** | Explore without opposition, free the prisoner in the original village and escort them through the maze to extraction. |
 
-Follow the board ramps into and out of the canals. The character ducks automatically under low planks. Face a ledge and use **Vault** (Space by default) for a clear landing. A narrow opening still needs enough space for the character. The continuous timber fence marks the edge of the level.
+[Field map](map.jpg) · [Skyline](skyline.jpg) · [Insertion](spawn.jpg) · [South gate](gate.jpg) · [Footbridge](canal.jpg) · [Raised street](steps.jpg) · [Old village](old.jpg) · [Way out](exit.jpg) · [Studio](studio.jpg)
 
-## Scale and editing
+The 512 × 512 m map has a roughly 378 × 383 m settlement with eight named quarters around the original centre. The outer lanes weave between 691 timber houses, 293 corner shops, 48 halls and 72 covered stalls. Try cutting through a house when the next street is watched. The 19 raised walks have ramps at both ends and cross streets underneath. The new canals have 90 bridges and 111 ramps out of the water. The character ducks under low planks automatically. Face the bank and use **Vault** (Space by default) where there is a clear landing.
 
-One source unit is 0.84 m. A 1.14-unit drum stands 96 cm tall and a 2.94-unit doorway is 2.47 m high. The central model spans about 87 × 85 m. The outer areas use new street layouts, buildings and landmarks. They share the original material sheets and a few small props. The map uses a fixed site. Add or edit normal Studio props and markers around it. Its individual buildings are part of the site. Keep the original terrain under the site.
+Player movement and shots use the actual triangles. Squad pathfinding uses a single level at each location and favours bridge decks. Companions may take a different route when you wade or climb.
 
-Player clearance, climbing and foot placement use the model triangles. Squad pathfinding uses a simplified, single-level grid. The squad can take a different route when you climb. Shots use the actual geometry.
+## Settings and drafts
 
-The mission JSON selects the bundled site by name. Use the accompanying Studio or Commander build. Older versions lack the extra districts. The packaged editor updates an untouched starter draft and restores personal edits on reload. To start fresh, save any edits and reopen **Canal Village** under **Environment packs**. The 128 m original is kept in `original.json` for identifying unmodified drafts.
+The standalone briefing defaults to **Smooth**, which tries hardware rendering and adjusts internal resolution. **Low power** reduces the pixel budget. **My settings** uses the preferences saved in the pause menu. Switching presets leaves those preferences intact. This large scene is demanding at full resolution on the software renderer.
 
-## Rebuild
+The standalone keeps the existing `canalVillage` browser storage keys, separate from the main Studio. Reuse the same browser profile and location for local settings and edits. Untouched 128 m and 256 m starter drafts open on the new map. If a custom draft is still open, save it before selecting **Open → Environment packs → Canal Village**. `original.json` and `previous.json` identify those two unmodified starters. Older edited drafts keep their footprint. The 256 m version still uses the legacy scenery from `districts.json`.
 
-Run from the repository root with Node 24. Install dependencies once with `npm --prefix ridgeline ci`. The prepared site data is included in `ridgeline/assets/canal-village/`. Only to regenerate that data, run `python3 ghost-studio/examples/canal-village/bake.py /path/to/slum_area_village_lowpoly.glb` with NumPy and Pillow. The conversion targets the supplied GLB and calls `districts.py` to build the surrounding streets.
+## Editing and rebuilding
+
+Use the accompanying Studio build. The mission JSON references the bundled site. Jungle props, terrain brushes, routes, mission markers and operations are editable in Studio. The buildings and canals form a fixed site. Keep the settlement floor at its original grade. Edit `settlement.py` to change streets, waterways, crossings and building placement, and `kit.py` for the source mesh cuts and navigation masks. `core.py` repairs the original centre and provides the street grades.
+
+Run from the repository root with Node 24 and install dependencies once with `npm --prefix ridgeline ci`. The prepared assets are included. To regenerate them, run the following command with NumPy, Pillow and the original GLB. The source hash is checked before reading the mesh indices.
 
 ```sh
 site=ghost-studio/examples/canal-village
-node ghost-studio/level.mjs verify "$site/canal-village.json"
-node ghost-studio/level.mjs validate "$site/canal-village.json"
-node --test ghost-studio/test-canal-village.mjs
+python3 -B "$site/bake.py" /path/to/slum_area_village_lowpoly.glb
+```
+
+One source unit is 0.84 m. The bake rebuilds `site.json`, `atlas.webp` and `settlement.json` under `ridgeline/assets/canal-village/`. The old `districts.py` generator is unused by the new site.
+
+To revise the mission, edit `recipe.json`, build to a fresh path with `node ghost-studio/level.mjs build "$site/recipe.json" -o village-revision.json` and review the result before replacing the template.
+
+```sh
+site=ghost-studio/examples/canal-village
+mission="$site/canal-village.json"
+node ghost-studio/level.mjs verify "$mission"
+node ghost-studio/level.mjs validate "$mission"
+node --test ghost-studio/test-canal-village.mjs ridgeline/tests/village-traversal.test.js ridgeline/tests/visibility.test.js
+for op in 1 2 3
+do
+  node ghost-studio/level.mjs walk "$mission" --operation "$op"
+  node ghost-studio/level.mjs walk "$mission" --operation "$op" --coop
+done
+node ridgeline/tests/check-mission-coop.mjs "$mission"
 npm --prefix ridgeline run build
 node "$site/standalone.mjs" Canal-Village.html
 npm --prefix ridgeline run build:qa
-python3 ghost-studio/headless/browser.py "$site/canal-village.json" --coop --interact --out village-shots --views map,spawn,objective,street
+python3 -B ghost-studio/headless/browser.py "$mission" --operation 1 --coop --interact --out village-shots --views map,aerial,spawn,objective-1,street
 ```
 
-For a new revision use `node ghost-studio/level.mjs build "$site/recipe.json" -o village-revision.json` and check the output before replacing the template.
+The controlled walks disable hostiles to test objectives and extraction. The two-profile test uses an ordered in-memory channel. Test combat difficulty and live network play separately.
 
 ## Source
 
-[Slum Area Village Lowpoly](https://sketchfab.com/3d-models/slum-area-village-lowpoly-b6877a2e54b844c5b96bc5eab80f2512) by [00amza](https://sketchfab.com/00amza), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include scale, alignment, cut doorways, new ramps, bank panels, texture reuse, new districts, mesh packing, collision, navigation and map outlines.
+[Slum Area Village Lowpoly](https://sketchfab.com/3d-models/slum-area-village-lowpoly-b6877a2e54b844c5b96bc5eab80f2512) by [00amza](https://sketchfab.com/00amza), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include scale, alignment, restored roofs and walls, cut doorways, continuous paving, ramps, canal banks, reuse and rearrangement of meshes and textures, collision, navigation and map outlines.

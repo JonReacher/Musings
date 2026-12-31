@@ -3,9 +3,13 @@ import assert from 'node:assert/strict'
 import {at,bearing,checkMission,dist,World} from '../ridgeline/src/world.js'
 import {Mission,movePlayer,neutral} from '../ridgeline/src/sim.js'
 import {validate} from './headless/validate.mjs'
-import village from './examples/canal-village/canal-village.json' with {type:'json'}
+import {villageSurface} from '../ridgeline/src/canal-village.js'
+import {walk as runOperation} from './headless/walk.mjs'
+import settlement from '../ridgeline/assets/canal-village/settlement.json' with {type:'json'}
+import village from './examples/canal-village/previous.json' with {type:'json'}
+import maze from './examples/canal-village/canal-village.json' with {type:'json'}
 
-test('Canal Village quadruples the map area and leaves ordinary flat maps empty',()=>{
+test('The legacy 256 m template still opens and leaves ordinary flat maps empty',()=>{
   const result=validate(village)
   assert.deepEqual(result.issues,[])
   assert.ok(result.metrics.coop&&result.metrics.triangles>30000)
@@ -24,12 +28,12 @@ test('Canal Village walls stop movement and shots, and plank decks stand above t
   assert.ok(w.clear(p,north,.35)&&w.trace(p,north,2.2,2.2)>1)
   assert.ok(!w.clear(p,east,.35)&&w.trace(p,east,2.2,2.2)<1)
   assert.equal(w.blocked(-10,-24),false)
-  assert.equal(w.height(-10,-24),-1.68)
+  assert.equal(w.height(-10,-24),Math.fround(-1.68))
   assert.equal(w.blocked(-10,-15),false)
   assert.ok(Math.abs(w.meshGround(-10,-15))<.05)
   assert.ok(w.gridGround(-10,-15)<-1)
   assert.equal(w.blocked(-20,0),false)
-  assert.equal(w.height(-20,0),-1.68)
+  assert.equal(w.height(-20,0),Math.fround(-1.68))
   // Vertical sweeps should find actual geometry under the whole squad.
   const s=new Mission(map,{coop:true})
   for(const u of s.units){
@@ -38,9 +42,9 @@ test('Canal Village walls stop movement and shots, and plank decks stand above t
   }
 })
 
-for(const [side,name] of ['Alpha','Bravo'].entries()){
-  test('Canal Village · '+name+' crosses the village, frees the prisoner and extracts',()=>{
-    const s=new Mission(checkMission(village),{coop:!!side})
+for(const layout of [village,maze])for(const [side,name] of ['Alpha','Bravo'].entries()){
+  test(layout.landform.size+' m Classic · '+name+' crosses the village, frees the prisoner and extracts',()=>{
+    const s=new Mission(checkMission(layout),{coop:!!side,selection:{index:0,seed:443}})
     assert.equal(s.guards.length,0)
     assert.equal(s.jeeps.length,0)
     const player=s.players[side],world=s.world
@@ -76,8 +80,8 @@ for(const [side,name] of ['Alpha','Bravo'].entries()){
 
 // Follow the actual simulation input path. Checking a navigation cell on
 // either side of a door will not detect a thin sheet closing the doorway.
-function walker(){
-  const s=new Mission(checkMission(village)),p=s.players[0],w=s.world
+function walker(layout=village){
+  const s=new Mission(checkMission(layout)),p=s.players[0],w=s.world
   function place(x,z){
     Object.assign(p,{x,z,lift:0,fallSpeed:0,crouch:false,vault:null})
   }
@@ -93,7 +97,7 @@ function walker(){
   return {s,w,p,place,walk}
 }
 
-test('Canal Village · walk from Alpha to every district and the four outer corners',()=>{
+test('Legacy village · walk from Alpha to every district and the four outer corners',()=>{
   const {s,w,p,place,walk}=walker()
   const a=at(s.map,'alpha')
   for(const [x,z] of [[0,-85],[-110,-70],[-90,10],[89,-17],[-5,95],[91,19],
@@ -106,7 +110,7 @@ test('Canal Village · walk from Alpha to every district and the four outer corn
   }
 })
 
-test('Canal Village · cross the rail bridge on top and below, climb the gallery and run a pier',()=>{
+test('Legacy village · cross the rail bridge on top and below, climb the gallery and run a pier',()=>{
   const {place,walk}=walker()
   place(51,19)
   assert.ok(Math.abs(walk(95,19)-4.25)<.02)
@@ -131,7 +135,14 @@ test('Canal Village · formerly blocked water has both walking and vault exits',
   walk(-7.9,-24)
   assert.ok(s.vault(0,Math.PI/2))
   for(let i=0;i<30;i++)movePlayer(w,p,neutral(),1/30)
-  assert.ok(walk(-5,-24)>-.1)
+  // The vault clears the bank. The hut behind it has a solid west
+  // wall here. Run along the narrow quay and round its north corner.
+  assert.ok(walk(-7.1,-24)>-.1)
+  assert.ok(w.trace(p,{x:-5,z:-24},1.48,1.48)<1)
+  for(let i=0;i<20;i++)movePlayer(w,p,{...neutral(),yaw:Math.PI/2,z:1},1/30)
+  assert.ok(p.x< -6.72)
+  assert.ok(walk(-7.12,-34.4)>-.1)
+  assert.ok(walk(-5,-34.4)>-.1)
 })
 
 test('Canal Village · new openings in the centre admit both movement and shots',()=>{
@@ -142,3 +153,97 @@ test('Canal Village · new openings in the centre admit both movement and shots'
     walk(u,v)
   }
 })
+
+test('The forest approaches bracket a traversable 512 m settlement',()=>{
+  const result=validate(maze)
+  assert.deepEqual(result.issues,[])
+  assert.ok(result.metrics.coop)
+  assert.equal(maze.landform.size,512)
+  assert.equal(maze.operations.length,3)
+  for(const op of maze.operations){
+    assert.ok(op.alpha.z>210&&op.bravo.z>210&&op.exit.z< -210)
+    assert.ok(op.posts.length>0)
+  }
+
+  const {s,w}=walker(maze)
+  const start=at(s.map,'alpha'),nav=w.nav
+  assert.ok(nav.reachable(start,at(s.map,'extract')))
+  const connected=nav.areas[nav.closest(start)],sectors=new Set()
+  for(let i=0;i<nav.mask.length;i++){
+    if(nav.mask[i]||nav.areas[i]!==connected)continue
+    const {x,z}=nav.xyOf(i),y=w.height(x,z)
+    const floor=Math.max(w.gridGround(x,z),w.village.floor(x,z,-Infinity,y+.01))
+    assert.ok(y-floor<.1,'Missing floor at '+[x,z])
+    sectors.add(Math.floor((x+256)/32)+','+Math.floor((z+256)/32))
+  }
+  assert.equal(sectors.size,16*16)
+})
+
+test('The outer paving and canal bed meet at every tile, with roofs over the houses and halls',()=>{
+  const surface=villageSurface(maze)
+  const {rows,step,origin:[west,north]}=settlement
+  const inset=step/2-.001
+  for(const [j,row] of rows.entries())for(const [i,kind] of [...row].entries()){
+    if(kind===' '||kind==='O')continue
+    const x=west+(i+.5)*step,z=north+(j+.5)*step
+    // Inside the core, infill shares the original stepped paving.
+    if(Math.abs(x)<42.84&&z>=-43.68&&z<=47.04)continue
+    const level='|-~>v<^'.includes(kind)?-1.68:0
+    for(const dx of [-inset,0,inset])for(const dz of [-inset,0,inset]){
+      const floor=surface.floor(x+dx,z+dz,-Infinity,level+.01)
+      assert.ok(Math.abs(floor-level)<.01,'Missing ground near '+[x+dx,z+dz])
+    }
+    if(kind==='H'||kind==='T')for(const dx of [-1.5,0,1.5])for(const dz of [-1.5,0,1.5]){
+      const roof=surface.floor(x+dx,z+dz,-Infinity,10)
+      assert.ok(roof>=(kind==='H'?4:2.3),'Missing roof near '+[x+dx,z+dz])
+    }
+  }
+})
+
+test('Both directions across every new bridge, ramp and overhead walkway',()=>{
+  const {place,walk}=walker(maze)
+  const {rows,step,origin:[west,north]}=settlement
+  const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
+  let bridges=0,ramps=0,galleries=0
+  const level=(y,h)=>assert.ok(Math.abs(y-h)<.16,'Expected '+h+' m, got '+y)
+  for(const [j,row] of rows.entries())for(const [i,kind] of [...row].entries()){
+    const x=west+(i+.5)*step,z=north+(j+.5)*step
+    if('-|'.includes(kind)){
+      const [dx,dz]=dirs['-|'.indexOf(kind)]
+      for(const sign of [-1,1]){
+        place(x-sign*dx*2.85,z-sign*dz*2.85)
+        level(walk(x,z),0)
+        level(walk(x+sign*dx*2.85,z+sign*dz*2.85),0)
+      }
+      bridges++
+    }else if('>v<^'.includes(kind)){
+      const [dx,dz]=dirs['>v<^'.indexOf(kind)]
+      place(x-dx*2.2,z-dz*2.2)
+      level(walk(x+dx*2.8,z+dz*2.8),0)
+      level(walk(x-dx*2.2,z-dz*2.2),-1.68)
+      ramps++
+    }else if(kind==='G'){
+      for(const [dx,dz] of dirs.slice(0,2)){
+        if(rows[j-dz][i-dx]==='G'||rows[j+dz][i+dx]!=='G')continue
+        let n=1
+        while(rows[j+n*dz][i+n*dx]==='G')n++
+        const mid=(n-1)*step/2
+        for(const sign of [-1,1]){
+          const from=mid-sign*(mid+2.65),to=mid+sign*(mid+2.65)
+          place(x+dx*from,z+dz*from)
+          level(walk(x+dx*mid,z+dz*mid),2.56)
+          level(walk(x+dx*to,z+dz*to),0)
+        }
+        galleries++
+      }
+    }
+  }
+  assert.deepEqual({bridges,ramps,galleries},{bridges:90,ramps:111,galleries:19})
+})
+
+for(const [i,op] of maze.operations.entries()){
+  test(op.name+' · both squads can reach the objectives and extract with threats disabled',()=>{
+    const report=runOperation(maze,{index:i+1,coop:true})
+    assert.ok(report.ok,JSON.stringify(report))
+  })
+}

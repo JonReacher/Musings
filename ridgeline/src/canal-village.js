@@ -3,6 +3,7 @@
 import {BufferGeometry,BufferAttribute} from 'three'
 import {unzlibSync} from 'fflate'
 import {VillageSurface} from './village-traversal.js'
+import settlement from '../assets/canal-village/settlement.json' with {type:'json'}
 import districts from '../assets/canal-village/districts.json' with {type:'json'}
 import site from '../assets/canal-village/site.json' with {type:'json'}
 
@@ -10,51 +11,95 @@ export const hasVillage=map=>map?.landform?.site==='canal-village'
 export const villageLayer=18 // modes 24..32, beyond the equipment atlas
 const {scale,origin,channels,walls,chart}=site
 const metreX=x=>(x-origin[0])*scale,metreZ=z=>(z-origin[2])*scale
-const expanded=map=>map.landform.size>=256
-const outlines=walls.concat(districts.walls)
+// Saved 128 m and 256 m maps retain their original footprint. Only the
+// new 512 m template has room for the full settlement and forest.
+const district=size=>size>=512?settlement:size>=256?districts:null
+const outer=map=>district(map.landform.size)
+const {rows,step,origin:[left,top]}=settlement
+const block=(x,z)=>rows[Math.floor((z-top)/step)]?.[Math.floor((x-left)/step)]??' '
+const wet=kind=>'~|-<>^v'.includes(kind)
+export function villageStreet(map,x,z){
+  return hasVillage(map)&&(outer(map)===settlement?block(x,z)!==' ':Math.max(Math.abs(x),Math.abs(z))<map.landform.size/2)
+}
+
+const outlines=new Map([[null,walls],[districts,walls.concat(districts.walls)]])
+function streets(map){
+  const area=outer(map)
+  if(!outlines.has(area)){
+    const boxes=walls.slice()
+    for(const [key,u,,v] of area.instances){
+      const x=u/1000,z=v/1000
+      for(const [a,b,c,d] of area.masks[key])boxes.push([a+x,b+z,c+x,d+z])
+    }
+    outlines.set(area,boxes)
+  }
+  return outlines.get(area)
+}
+
+// The one-storey squad search crosses the centre of the timber bridges.
+// Wading and walking under a bridge remain available to the player.
+const banks=[]
+for(const [j,row] of rows.entries())for(const [i,ch] of [...row].entries()){
+  if(!wet(ch))continue
+  const x=left+i*step,z=top+j*step
+  if(ch==='-')banks.push([x,z,x+step,z+1.14],[x,z+step-1.14,x+step,z+step])
+  else if(ch==='|')banks.push([x,z,x+1.14,z+step],[x+step-1.14,z,x+step,z+step])
+  else banks.push([x,z,x+step,z+step])
+}
 export const villageCost=map=>({
-  triangles:(site.triangles+(expanded(map)?districts.triangles:0))*2,
-  boxes:expanded(map)?outlines.length:walls.length
+  triangles:(site.triangles+(outer(map)?.triangles??0))*2,
+  boxes:streets(map).length+(outer(map)===settlement?banks.length:0)
 })
 
-// Lower the backing terrain one grid cell beyond each canal so its diagonal
-// triangles never emerge through a bank. The model supplies the actual quays.
-export function villageBed(x,z,y,large){
-  // A sloped tidal basin. The two long shores and both ends are walkable.
-  if(large&&x< -86)return Math.min(y,Math.max(-1.24,.31*Math.max(-120-x,x+86,Math.abs(z)-74)))
-  const u=x/scale+origin[0],v=z/scale+origin[2]
-  if(u< -42||u>65||v< -11||v>95)return y
-  const margin=2.02/scale
-  for(const [a,b,c,d] of channels)
-    if(u>a-margin&&u<c+margin&&v>b-margin&&v<d+margin)return -2.1*scale
-  // Leave a small clearance under the ground sheets, including the side
-  // lanes without a floor. Ease the raised district back into the field.
-  return villageLevel(u,v)-.065
-}
-
-function villageLevel(x,z){
-  const ramp=x<2.5?65.5:x<8.5?62.5:x<14.5?68.5:71.5
-  const rise=Math.min(1,(z-ramp)/3,(z-62)/6,(24.5-x)/4,(100-z)/7,(x+41)/6)
-  return Math.max(0,rise)*scale
-}
-
-export function villageWalk(height,large){
-  const surface=surfaces(large)
-  return (x,z)=>{
-    const u=x/scale+origin[0],v=z/scale+origin[2]
-    if(u< -42||u>65||v< -11||v>95){
-      const ground=height(x,z)
-      return large?surface.floor(x,z,ground,Math.max(.16,ground+.15)):ground
-    }
+// Clear the entire 2 m terrain grid cell under each bank, including its
+// diagonal, while preserving the sculpted terrain on the jungle approaches.
+export function villageBed(x,z,y,size){
+  const area=district(size)
+  if(area===districts&&x< -86)return Math.min(y,Math.max(-1.24,.31*Math.max(-120-x,x+86,Math.abs(z)-74)))
+  if(Math.abs(x)<45&&z> -46&&z<50){
+    const u=x/scale+origin[0],v=z/scale+origin[2],margin=2.02/scale
     for(const [a,b,c,d] of channels)
-      if(u>=a&&u<=c&&v>=b&&v<=d)return surface.floor(x,z,-2*scale,.12)
-    const y=villageLevel(u,v)
-    return surface.floor(x,z,y,y+.21)
+      if(u>a-margin&&u<c+margin&&v>b-margin&&v<d+margin)return -2.1*scale
+    return -.065
+  }
+  if(area===settlement){
+    let street=false
+    for(const dx of [-2.02,2.02])for(const dz of [-2.02,2.02]){
+      const kind=block(x+dx,z+dz)
+      if(wet(kind))return -2.1*scale
+      if(kind!==' ')street=true
+    }
+    if(street)return -.065
+  }
+  return y
+}
+
+export function villageWalk(height,size){
+  const area=district(size),surface=surfaces(area)
+  const water=(x,z)=>Math.max(-1.68,surface.floor(x,z,-1.68,.12))
+  return (x,z)=>{
+    if(Math.abs(x)<=42.84&&z>=-43.68&&z<=47.04){
+      const u=x/scale+origin[0],v=z/scale+origin[2]
+      for(const [a,b,c,d] of channels)
+        if(u>=a&&u<=c&&v>=b&&v<=d)return water(x,z)
+      let y=0
+      for(const [a,b,c,d,lo,hi] of site.grade){
+        if(x>=a&&x<c&&z>=b&&z<d){y=lo+(hi-lo)*(z-b)/(d-b);break}
+      }
+      return surface.floor(x,z,y,y+.21)
+    }
+    if(area===settlement){
+      const kind=block(x,z)
+      if(wet(kind))return water(x,z)
+      if(kind!==' ')return surface.floor(x,z,0,.21)
+    }
+    const ground=height(x,z)
+    return area===districts?surface.floor(x,z,ground,Math.max(.16,ground+.15)):ground
   }
 }
 
 export function villageObstacles(solids,height,map){
-  for(const [a,b,c,d] of expanded(map)?outlines:walls){
+  for(const list of outer(map)===settlement?[streets(map),banks]:[streets(map)])for(const [a,b,c,d] of list){
     const x=(a+c)/2,z=(b+d)/2
     // Make even a sheet wall span a nav cell with the usual 40 cm pad.
     // Otherwise A* may send squadmates between two nodes across a fence.
@@ -66,7 +111,21 @@ export function villageObstacles(solids,height,map){
 }
 
 export function villagePlan(ctx,X,map){
-  if(expanded(map)){
+  if(outer(map)===settlement){
+    const colors={'~':'#305869','.':'#bfad90','G':'#f4cd91','T':'#867564','h':'#93826c','H':'#6c6359','S':'#ab977d'}
+    for(const [j,row] of rows.entries())for(let i=0;i<row.length;i++){
+      const kind=row[i]
+      if(kind===' '||kind==='O')continue
+      const x=left+i*step,z=top+j*step
+      ctx.fillStyle=colors[kind]??colors['~']
+      ctx.fillRect(X(x),X(z),X(x+step)-X(x)+.3,X(z+step)-X(z)+.3)
+      if(kind==='-'||kind==='|'){
+        const u=kind==='|'?1.12:0,v=kind==='-'?1.12:0
+        ctx.fillStyle='#ffd99b'
+        ctx.fillRect(X(x+u),X(z+v),X(x+step-u)-X(x+u),X(z+step-v)-X(z+v))
+      }
+    }
+  }else if(outer(map)===districts){
     ctx.fillStyle='#376577'
     ctx.fillRect(X(-118),X(-72),X(-88)-X(-118),X(72)-X(-72))
     for(const [x,z,w,d,c] of districts.plan){
@@ -95,13 +154,13 @@ export function villagePlan(ctx,X,map){
   faces(1,'#ddbc86')
   faces(2,'#897c69')
   ctx.fillStyle='#3a342c'
-  for(const [a,b,c,d] of expanded(map)?outlines:walls)ctx.fillRect(X(a),X(b),Math.max(.9,X(c)-X(a)),Math.max(.9,X(d)-X(b)))
-  if(expanded(map)){
+  for(const [a,b,c,d] of streets(map))ctx.fillRect(X(a),X(b),Math.max(.9,X(c)-X(a)),Math.max(.9,X(d)-X(b)))
+  if(outer(map)){
     ctx.save()
     ctx.textAlign='center';ctx.textBaseline='middle'
     ctx.font='700 '+Math.min(24,Math.max(12,4.9*(X(1)-X(0))))+'px sans-serif'
     ctx.lineWidth=4;ctx.strokeStyle='#1d2529';ctx.fillStyle='#fff4d4'
-    for(const [name,x,z] of [['WHARF',-104,-35],['MARKET',0,-82],['RAIL WORKS',93,-21],['COURTS',-5,96]]){
+    for(const [name,x,z] of outer(map)===settlement?settlement.names:[['WHARF',-104,-35],['MARKET',0,-82],['RAIL WORKS',93,-21],['COURTS',-5,96]]){
       ctx.strokeText(name,X(x),X(z));ctx.fillText(name,X(x),X(z))
     }
     ctx.restore()
@@ -113,21 +172,37 @@ export function villageShadows(ao,shade,map){
   for(const [ctx,color,dx,dz] of [[ao,'#0006',0,0],[shade,'#0007',-1.4,3.6]]){
     ctx.fillStyle=color
     ctx.beginPath()
-    for(const [a,b,c,d] of expanded(map)?outlines:walls)ctx.rect(a+dx-.11,b+dz-.11,c-a+.22,d-b+.22)
+    for(const [a,b,c,d] of streets(map))ctx.rect(a+dx-.11,b+dz-.11,c-a+.22,d-b+.22)
     ctx.fill()
   }
 }
 
-let core,all
-const cache=[]
-function parts(large){
+let core
+const meshes=new Map(),cache=new Map()
+function parts(area){
   core??=decode(site)
-  return large?(all??=core.concat(decode(districts))):core
+  if(!area)return core
+  if(!meshes.has(area)){
+    const kit=decode(area)
+    // Reuse the GLB mesh for rendering. Only positions for the movement
+    // index and projectile surfaces have to be in world coordinates.
+    const extra=area.instances?.map(([key,x,y,z,color])=>{
+      const {page,g,body:template,fine}=kit[key]
+      x/=1000;y/=1000;z/=1000
+      const source=template.attributes.position.array,p=new Float32Array(source.length)
+      for(let i=0;i<p.length;i+=3){p[i]=source[i]+x;p[i+1]=source[i+1]+y;p[i+2]=source[i+2]+z}
+      const body={attributes:{position:new BufferAttribute(p,3)},index:template.index}
+      return {x,y,z,page,g,body,fine,color}
+    })??kit
+    meshes.set(area,core.concat(extra))
+  }
+  return meshes.get(area)
 }
-function surfaces(large){
-  return cache[+large]??=new VillageSurface(parts(large))
+function surfaces(area){
+  if(!cache.has(area))cache.set(area,new VillageSurface(parts(area)))
+  return cache.get(area)
 }
-export const villageSurface=map=>surfaces(expanded(map))
+export const villageSurface=map=>surfaces(outer(map))
 function decode(site){
   const bytes=unzlibSync(Uint8Array.from(atob(site.geometry),c=>c.charCodeAt(0)))
   const result=[]
@@ -144,7 +219,10 @@ function decode(site){
     // Studio culls back faces. Supply the reverse winding and normal for
     // the source's double-sided sheets, but trace each face just once.
     const g=new BufferGeometry(),index=new Uint16Array(count*2)
-    const positions=new Float32Array(n*6),normals=new Float32Array(n*6),coords=new Float32Array(n*4)
+    // Round to float32 only after translation into world space. Shared
+    // paving edges then round alike on both sides of a tile boundary.
+    const positions=site.instances?new Float64Array(n*6):new Float32Array(n*6)
+    const normals=new Float32Array(n*6),coords=new Float32Array(n*4)
     for(let i=0;i<p.length;i++){
       positions[i]=positions[3*n+i]=p[i]/1000
       normals[i]=normal[i]/32767
@@ -168,13 +246,15 @@ function decode(site){
 }
 
 export function buildVillage(tile,map){
-  for(const {x,z,page,g,body,color,fine} of parts(expanded(map))){
-    const group=tile(x,z,'canalVillage').at(0,0,0)
+  for(const {x,y,z,page,g,body,color,fine} of parts(outer(map))){
+    const group=tile(x,z,'canalVillage')
+    if(y===undefined||group.collision)group.at(0,0,0)
+    else group.at(x,y,z)
     const batch=fine&&group.fine?group.fine():group
     const material=page===3?2:page===0?-4:4 // timber, metal or masonry
     // The open harbour uses the blue sheet, the smaller drainage
     // channels retain the source's reed-covered surface.
-    const layer=page===6&&x< -80?7:page
+    const layer=page===6&&outer(map)===districts&&x< -80?7:page
     batch.use(material,1,villageLayer+layer).put(batch.collision?body:g,0,0,0,1,1,1,color)
   }
 }
@@ -183,8 +263,20 @@ export function buildVillage(tile,map){
 // Match complementary triangles on their shared diagonal. A wall with a
 // cut doorway contributes smaller panels on either side of the opening.
 export function villagePanels(map,blockers){
+  const area=outer(map)
+  if(area===settlement){
+    // Baked clipped walls include the door jambs even where three or
+    // more source triangles meet. Leave clearance at all four edges.
+    for(const [key,x,y,z] of area.instances){
+      for(const [axis,d,l,r,h] of area.panels[key]){
+        const min={x:(x+(axis?l:d))/1000,y:(y+240)/1000,z:(z+(axis?d:l))/1000}
+        const max={x:(x+(axis?r:d))/1000,y:(y+h)/1000,z:(z+(axis?d:r))/1000}
+        blockers.boxes.push({min,max})
+      }
+    }
+  }
   const pairs=new Map()
-  for(const {body,fine} of parts(expanded(map))){
+  for(const {body,fine} of parts(area===settlement?null:area)){
     if(fine)continue
     const p=body.attributes.position.array,ix=body.index.array
     for(let i=0;i<ix.length;i+=3){

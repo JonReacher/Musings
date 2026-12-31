@@ -241,7 +241,7 @@ export function generatedTerrain(recipe,runs){
   }
   if(recipe.site==='canal-village')for(let j=0;j<width;j++)for(let i=0;i<width;i++){
     const k=i+margin+(j+margin)*side
-    elevations[k]=villageBed(2*i-bound,2*j-bound,elevations[k],size>=256)
+    elevations[k]=villageBed(2*i-bound,2*j-bound,elevations[k],size)
   }
   for(let j=0;j<side;j++)for(let i=0;i<side;i++){
     const a=clamp(i,margin,side-1-margin),b=clamp(j,margin,side-1-margin)
@@ -253,7 +253,7 @@ export function generatedTerrain(recipe,runs){
   lastTerrain={bound,span:size+36,sight:145,generated:true,painted:true,
     height:(x,z)=>Math.max(Math.abs(x),Math.abs(z))>2*half?height(x,z):gridHeight(elevations,half,x,z)}
   if(recipe.site==='canal-village'){
-    lastTerrain.walk=villageWalk(lastTerrain.height,size>=256)
+    lastTerrain.walk=villageWalk(lastTerrain.height,size)
     lastTerrain.districts=size>=256
   }
   return lastTerrain
