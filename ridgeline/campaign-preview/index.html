@@ -12,13 +12,13 @@
 <div class="cinema" id="cinema">
 <img id="still" src="assets/origins.jpg" alt="A post-Soviet industrial district in winter">
 <div class="vignette"></div>
-<div class="film-top"><span id="scene-era">1990s</span><span class="counter" id="scene-index">01 / 07</span></div>
-<div class="cinema-text"><div class="eyebrow" id="scene-heading">The origins</div><p id="narration"></p></div>
+<div class="cinema-title" id="cinema-title" hidden>GHOST COMMANDER</div>
 </div>
+<audio id="voiceover" preload="metadata" src="assets/narration.mp3"></audio>
 <div class="film-progress" id="film-progress" aria-label="Introduction chapters"></div>
 <div class="transport">
 <div class="transport-left"><button class="secondary" id="prev" aria-label="Previous chapter">Previous</button><button class="primary" id="play">Play introduction</button><button class="secondary" id="next">Next</button></div>
-<button class="secondary" id="skip">Skip to intelligence map</button>
+<span class="quiet film-status" id="film-status" aria-live="polite">00:00 / 00:00</span><button class="secondary" id="skip">Skip to intelligence map</button>
 </div>
 </section>
 <section id="map-screen" class="screen" hidden>
@@ -39,5 +39,5 @@
 <div class="operations" id="operations"></div><div id="operation-detail" class="operation-detail" hidden aria-live="polite"></div>
 <footer>Provisional theater assignments for Ghost Commander. Map geometry: <a href="https://github.com/johan/world.geo.json" target="_blank" rel="noopener">world.geo.json (public domain)</a>.</footer>
 </section>
-</main><script src="app.js" defer></script>
+</main><script src="assets/narration-cues.js" defer></script><script src="app.js" defer></script>
 </body></html>

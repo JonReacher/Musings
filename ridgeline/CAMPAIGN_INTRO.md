@@ -6,7 +6,7 @@ Open [the standalone preview source](campaign-preview/index.html) using a local 
 
 ## Opening cinematic script
 
-Show documentary-style photorealistic stills with restrained camera motion, fades, and the following narration/captions. No mandatory video or cutscene engine is required. The preview provides autoplay, pause, chapter navigation and skip. It does not yet contain a recorded narrator or soundtrack.
+Show documentary-style photorealistic stills with restrained camera motion, fades, and the following narration. No mandatory video or cutscene engine is required. The preview provides play, pause, chapter navigation and skip. The 2:17 narration is delivered in the style of a senior female military intelligence officer. Image changes follow the audio clock and no on-image captions are displayed. The final aircraft scene has an all-male team, with the nearest soldier looking down. The audio is original synthesized speech; no soundtrack has been added.
 
 ### The origins — 1990s
 
@@ -71,6 +71,8 @@ Their mandate: gather intelligence, disrupt Gazprimov's operations and assist fr
 > Good luck, Captain.
 
 The world map opens. The Captain may select any known available operation.
+
+**Recorded version:** The second quoted paragraph of the initial briefing was not rendered by the audio service; the full planned script is preserved above. The remaining eight narrated sections and the silent title card are synchronized via `assets/narration-cues.js`. The source repository contains a compact mono MP3 for efficient delivery. Browser playback, chapter seeking and image timing were checked; pronunciation and performance have not been independently auditioned.
 
 ## Strategic world map design
 
