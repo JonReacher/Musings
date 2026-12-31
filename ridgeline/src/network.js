@@ -18,9 +18,10 @@ import {issuedSquad} from './operation-plan.js'
 import {cleanSelection} from './operation-format.js'
 import {operationLegend} from './operation-ui.js'
 import {operationFields,bindOperationFields,operationBrief,objectiveHint} from './operation-picker.js'
-import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint,BURST_ROUNDS,BURST_RECOVERY} from './sim.js'
+import {LEVELS,neutral,movePlayer,orders,roes,modes,sanitizePoint,BURST_ROUNDS,BURST_RECOVERY} from './sim.js'
 import {setLean} from './stance.js'
-import {actions,canStage,MAX_STOPS} from './orders.js'
+import {normalizeSquadRange} from './engagement.js'
+import {actions,MAX_STOPS} from './orders.js'
 import {applyCommand,commandTypes} from './commands.js'
 import {REPORT_SECONDS} from './recon.js'
 import {SEARCH_SECONDS} from './intel.js'
@@ -41,8 +42,8 @@ import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-// Both peers must agree on roster sizes and the resulting unit IDs.
-const VERSION=14
+// Both peers must agree on movement intent, sync IDs and the two fire rules.
+const VERSION=15
 // The first terrain build sent boolean true. Its one-cell rock faces have
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
@@ -216,12 +217,10 @@ function packUnit(u){
       quant(u.lean,1000),quant(u.mountHeight,1000)]:rifleAI(u)?[u.ammo,quant(u.reload,1000)]:[]),
     ...(u.vault?[quant(u.vault.start.x),quant(u.vault.start.z),quant(u.vault.end.x),quant(u.vault.end.z),quant(u.vault.lift),quant(u.vault.elapsed)]:[])]
 }
-// A full set of 72 route stops and all sightings must fit in one relay
-// packet. Keep the coordinates exact so live and staged routes still match.
+// Keep active and planned stops compact without rounding their coordinates.
 const packStops=points=>points.map(p=>p.recon?[p.x,p.z,1]:[p.x,p.z])
 function packOrders(o){
-  return {...o,points:packStops(o.points),draft:packStops(o.draft),
-    staged:o.staged?.points?{...o.staged,points:packStops(o.staged.points)}:o.staged}
+  return {...o,points:packStops(o.points),draft:packStops(o.draft)}
 }
 function packCase({done,search:t}){
   return done?1:t?[t.side,t.lead,t.helper,t.pair,quant(t.elapsed),+t.blocked]:0
@@ -527,7 +526,7 @@ export function snapshot(sim,ack){
   const sight=p&&[quant(p.sightTime,1000),quant(p.rise,1e6),quant(p.drift,1e6),
     quant(p.climb,1e6),quant(p.restPitch,1e6),quant(p.follow,1e6),quant(p.cool,1e9),
     quant(p.suppression,1e5),quant(p.pressureHold,1e5),quant(p.pressureTime,1e5)]
-  return {t:'state',ack,sight,pressure:[sim.humanSuppression,sim.aiSuppression],wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
+  return {t:'state',ack,sight,squadRange:sim.squadRange,pressure:[sim.humanSuppression,sim.aiSuppression],wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     sites:packSites(sim.environmentFx),loads:sim.friendlies.map(packLoads),
     grenades:packGrenades(sim),
     ...(sim.jeeps.length?{jeeps:sim.jeeps.map(v=>packJeep(sim,v))}:{}),
@@ -614,7 +613,7 @@ function readSync(sim,side,raw){
     const g=sim.units[t.id]
     if(g?.role!=='guard'||g.hp<=0||!Number.isInteger(t.number)||t.number<1||t.number>size||
       ![1,2,3].includes(t.mask)||targets.some(v=>v.id===t.id||v.number===t.number))continue
-    targets.push({id:t.id,number:t.number,mask:t.mask,...(t.auto===true?{auto:true}:{})})
+    targets.push({id:t.id,number:t.number,mask:t.mask})
   }
   const limit=capacity(sim,side)
   if(targets.length>limit)targets.length=limit
@@ -642,29 +641,13 @@ const readStops=(v,world)=>Array.isArray(v)?v.slice(0,MAX_STOPS).map(p=>{
 function readOrders(raw,world){
   const o=orders()
   if(!raw)return o
-  o.mode=oneOf(raw.mode,modes,'hold');o.formation=oneOf(raw.formation,formations,'wedge')
-  o.roe=oneOf(raw.roe,roes,o.roe);o.spacing=num(raw.spacing,.5,2,1)
-  o.draftRoe=oneOf(raw.draftRoe,roes,null)
-  if(o.roe==='sync'&&oneOf(raw.preSync,roes,null))o.preSync=raw.preSync
+  o.mode=oneOf(raw.mode,modes,'hold')
+  o.roe=oneOf(raw.roe,roes,o.roe)
+  if(oneOf(raw.preSync,roes,null))o.preSync=o.roe
   o.reconUntil=o.mode==='recon'?num(raw.reconUntil,0,1e8):0
-  o.reconRule=o.mode==='recon'?oneOf(raw.reconRule,roes,null):null
-  for(const key of ['sneak','ready','cover','deployed','assault','paused'])o[key]=!!raw[key]
-  o.mark=sanitizePoint(raw.mark,world.bound);o.until=num(raw.until,0,1e8)
+  o.deployed=!!raw.deployed
   o.points=readStops(raw.points,world);o.draft=readStops(raw.draft,world)
   o.completed=Math.floor(num(raw.completed,0,MAX_STOPS))
-  if(raw.staged&&canStage(raw.staged.cmd)){
-    o.staged={cmd:raw.staged.cmd,p:sanitizePoint(raw.staged.p,world.bound)}
-    if(o.staged.cmd==='focus'&&o.staged.p){
-      if(Number.isSafeInteger(raw.staged.p.id))o.staged.p.id=raw.staged.p.id
-      if(raw.staged.quick===true)o.staged.quick=true
-    }
-    if(o.staged.cmd==='moveRoute'){
-      o.staged.points=readStops(raw.staged.points,world)
-      o.staged.roe=oneOf(raw.staged.roe,roes,null)
-    }
-    if(o.staged.cmd==='pauseRoute')o.staged.paused=!!raw.staged.paused
-  }
-  if(Number.isInteger(raw.target))o.target=raw.target
   return o
 }
 // The host is authoritative for movement, ammo, stealth, AI and objectives.
@@ -823,6 +806,7 @@ export class Replica {
     if(data.director)readDirector(sim.battlefield.director,data.director)
     if(sim.battlefield?.config.events?.length)readIncidents(sim.battlefield,data)
     if(territory)Object.assign(sim.territory,territory)
+    sim.squadRange=normalizeSquadRange(data.squadRange)
     sim.humanSuppression=strengthName(data.pressure?.[0])
     sim.aiSuppression=strengthName(data.pressure?.[1])
     sim.seen=!!data.seen
@@ -1744,7 +1728,7 @@ export class Online {
       if(e.type==='blast'&&(tool!=='mine'&&!launchesShell(tool)||!eventPoint(e,bound)))return
     }
     if(e.type==='msg'&&(typeof e.text!=='string'||e.text.length>240))return
-    if(e.type==='order'&&!oneOf(e.cmd,actions,null))return
+    if(e.type==='order'&&e.cmd!=='sync'&&!oneOf(e.cmd,actions,null))return
     if(e.type==='pass'&&(e.side!==1||e.id!==sim.players[1]?.id||!eventPoint(e,bound+3)||
       e.weight!==undefined&&![0,.5,1].includes(e.weight)))return
     if(e.type==='armed'&&(KITS[sim.units[e.id]?.kit]?.tool!=='mine'||!eventPoint(e,bound)))return

@@ -6,6 +6,7 @@ import {incidentKinds,taskKinds} from '../src/inferno/config.js'
 import {Online,Replica,snapshot} from '../src/network.js'
 import {Mission,neutral} from '../src/sim.js'
 import {checkMission,emptyMap,item} from '../src/world.js'
+import {placeSite} from '../src/environment-sites.js'
 import {MAX_STOPS} from '../src/orders.js'
 
 // Use the ordered channel API, including version negotiation and guest
@@ -71,13 +72,13 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
   assert.match(g.lastError,/invalid mission/i)
 })
 
-test('protocol 13 guests with older battlefield support can play classic maps only',t=>{
+test('protocol 15 guests with older battlefield support can play classic maps only',t=>{
   for(const active of [false,true])for(const inferno of [undefined,1,2,3,4]){
     const net=client(t),channel=new EventEmitter(),packets=[]
     if(!active)net.map=emptyMap()
     Object.assign(channel,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
     net.bind(channel)
-    net.receive(channel,{t:'ask',v:14,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1,inferno})
+    net.receive(channel,{t:'ask',v:15,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1,inferno})
     net.accept()
     if(active)assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
     else assert.equal(packets[0].t,'manifest')
@@ -235,7 +236,7 @@ test('a full territorial roster fits the relay and a new Bravo gets the live res
   assert.deepEqual(copy.territory.reserves,[140,140])
   assert.deepEqual(copy.territory.active,[50,50])
   // Stress the relay budget with all 18 mines, 12 craters, 50 sightings
-  // and both commanders' live, draft and queued orders.
+  // and both commanders' active and planned routes.
   for(const u of s.friendlies){
     for(let j=0;j<u.charges;j++)s.mines.push({owner:u.id,x:-40+u.id,z:-60+j,arm:1.5})
     u.charges=0;u.toolCool=1.5
@@ -244,23 +245,22 @@ test('a full territorial roster fits the relay and a new Bravo gets the live res
   for(const u of s.units)Object.assign(u,{moving:2.9,alert:1,hit:.3,known:19,target:28,flash:.18,reload:1.2})
   const route=()=>Array.from({length:MAX_STOPS},(_,j)=>({x:-Math.PI/(j+1),z:-Math.E*(j+1),recon:true}))
   for(const o of s.teams.flat())Object.assign(o,{
-    mode:'recon',roe:'sync',preSync:'return',paused:true,reconRule:'return',reconUntil:s.time+6,
-    points:route(),draft:route(),staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
+    mode:'recon',roe:'hold',preSync:'hold',reconUntil:s.time+6,
+    points:route(),draft:route()
   })
   s.sync=s.players.map((_,side)=>({
     targets:s.guards.slice(3*side,3*side+3).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:3,assignments:[1,2]
   }))
   s.reports=s.guards.map(({id,x,z})=>({id,x,z,time:s.time,side:1,group:2}))
   s.territory.replacements[1]--
-  // A full set of thrown grenades takes the smaller squads past the
-  // compression threshold even before the final battle report.
+  // Also round-trip the maximum number of thrown grenades.
   for(const u of s.friendlies){
     u.grenades=0
     for(let index=0;index<4;index++)s.thrown.push({owner:u.id,index,x:u.x,y:1.5,z:u.z,age:.75})
   }
   h.sendState()
   const packet=h.partner.packets.at(-1)
-  assert(packet.packed&&Buffer.byteLength(JSON.stringify(packet))<15900)
+  assert(Buffer.byteLength(JSON.stringify(packet))<15900)
   const ledger=snapshot(s,0).territory
   assert.deepEqual(snapshot(copy,0).territory,ledger)
   assert.equal(copy.reports.length,50)
@@ -279,7 +279,7 @@ test('a full territorial roster fits the relay and a new Bravo gets the live res
   s.territory.report.samples=rows
   h.sendState()
   const final=h.partner.packets.at(-1)
-  assert(final.packed&&Buffer.byteLength(JSON.stringify(final))<15900)
+  assert(Buffer.byteLength(JSON.stringify(final))<15900)
   assert.deepEqual(fresh.app.sim.territory.report.samples,rows)
   h.restart()
   assert.deepEqual(fresh.app.sim.territory.reserves,[150,150])
@@ -622,7 +622,7 @@ test('battlefields preserve valid impact and blast normals and mobile slots and 
   assert.deepEqual(copy.events.map(e=>[e.type,e.normal,e.sourceMobile]),[['impact',normal,0],['blast',normal,0]])
 })
 
-test('full battlefield, 18 mines, guard reports and 72 route pins still fit the relay',t=>{
+test('full battlefield, 18 mines, guard reports and 48 route pins still fit the relay',t=>{
   const h=client(t)
   h.map=infernoMap()
   h.map.battlefield.squads=8
@@ -647,8 +647,8 @@ test('full battlefield, 18 mines, guard reports and 72 route pins still fit the 
   s.battlefield.incident={point:1,until:13466.55,kind:'contested'}
   for(let i=0;i<12;i++)s.battlefield.craters.push({x:-400+i,z:-405+i,radius:12,until:s.time+20})
   for(const o of s.teams.flat())Object.assign(o,{
-    mode:'recon',roe:'sync',preSync:'return',paused:true,reconRule:'return',reconUntil:s.time+6,
-    points:route(),draft:route(),draftRoe:'return',staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
+    mode:'recon',roe:'hold',preSync:'hold',reconUntil:s.time+6,
+    points:route(),draft:route()
   })
   s.reports=[...s.guards,...s.intel,{id:-1}].map(({id})=>({
     id,x:-13-Math.PI,z:14+Math.E,time:s.time,side:1,group:2
@@ -656,6 +656,15 @@ test('full battlefield, 18 mines, guard reports and 72 route pins still fit the 
   s.sync=s.players.map((_,side)=>({
     targets:s.guards.slice(3*side,3*side+3).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:3,assignments:[1,2]
   }))
+  // Large world coordinates, dense reports and a full grenade belt in play
+  // exercise the compression path even with only two route lists per group.
+  for(const u of s.friendlies){
+    u.grenades=0
+    for(let index=0;index<4;index++)s.thrown.push({owner:u.id,index,x:u.x,y:1.5,z:u.z,age:.75})
+  }
+  for(const [kind,count] of [['smoke',6],['structure',4],['wreck',4],['flare',1]])
+    for(let i=0;i<count;i++)placeSite(s.environmentFx,'environment.'+kind,{x:-410+i*8,z:400,y:1})
+  for(const u of s.guards)Object.assign(u,{crouch:true,aim:true,flash:.17,tagged:15,reload:1.75})
   assert(JSON.stringify(snapshot(s,43512)).length>15900)
   h.sendState()
   const packet=h.partner.packets.at(-1)
@@ -667,7 +676,7 @@ test('full battlefield, 18 mines, guard reports and 72 route pins still fit the 
   assert.deepEqual(copy.mines,s.mines)
   assert.deepEqual(snapshot(copy,0).craters,snapshot(s,0).craters)
   for(const field of ['task','outage','incident'])assert.deepEqual(copy.battlefield[field],s.battlefield[field])
-  for(const o of copy.teams.flat())for(const stops of [o.points,o.draft,o.staged.points])assert.deepEqual(stops,route())
+  for(const o of copy.teams.flat())for(const stops of [o.points,o.draft])assert.deepEqual(stops,route())
 })
 
 test('Bravo restores active craters before movement prediction and clears expired zones on restart',t=>{

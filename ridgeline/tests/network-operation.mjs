@@ -7,7 +7,7 @@ import {createOperation,createStage,createGoal,createPost,zone} from '../src/ope
 
 export function cooperativeMap(){
   const m=emptyMap()
-  m.name='Kiln Road';m.initialRoe='return'
+  m.name='Kiln Road'
   Object.assign(at(m,'alpha'),pos(-8,16))
   Object.assign(at(m,'bravo'),pos(8,16))
   Object.assign(at(m,'extract'),pos(0,-12))

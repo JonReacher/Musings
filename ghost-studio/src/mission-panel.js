@@ -97,7 +97,7 @@ function settings(staged){
       <option value="territory"${staged?' disabled':''}>Territorial Supremacy</option>
     </select></label>
     ${staged?'<small>Territorial Supremacy requires a copy without staged operations.</small>':''}
-    <label class="field" title="This setting is for older releases. Both squads now start on Return fire.">Legacy fire orders<select id="ed-mission-roe">
+    <label class="field" title="This setting is for older releases. Both squads now start on Hold fire.">Legacy fire orders<select id="ed-mission-roe">
       <option value="free">Weapons free</option><option value="return">Return fire</option>
     </select></label>
     <div class="row between ed-light-heading"><h3>Environment</h3>

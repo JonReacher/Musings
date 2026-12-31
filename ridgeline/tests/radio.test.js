@@ -5,6 +5,7 @@ import {Mission,names,leaders} from '../src/sim.js'
 import {emptyMap,item,pos,bearing} from '../src/world.js'
 import {SquadRadio} from '../src/radio.js'
 import {Replica,snapshot} from '../src/network.js'
+import {identify} from '../src/sync.js'
 import {beginRecon} from '../src/recon.js'
 import {eye} from '../src/combat.js'
 import {siestaMap} from '../src/siesta.js'
@@ -89,18 +90,18 @@ test('One living recipient acknowledges an order. Quick corrections replace stal
     if(i>=2&&i<=5)s.order(0,0,'move',pos(-9,36))
     if(i===30)s.order(0,0,'move',pos(-9,36))
     if(i===76)s.order(0,1,'hold')
-    if(i===140)s.order(0,2,'sync')
+    if(i===140)s.order(0,2,'free')
   })
-  assert.deepEqual(lines.map(x=>x[2]),['move','hold','sync'])
+  assert.deepEqual(lines.map(x=>x[2]),['move','hold','free'])
   assert.deepEqual(lines.map(x=>x[1]),[vega.name,pike.name,'Sato'])
 })
 
-test('A staged order is acknowledged only by the soldier that executed, even on the guest',()=>{
+test('An order is acknowledged only by the selected soldier, even on the guest',()=>{
   const {s,r}=field(true),guest=new SquadRadio(s,1)
-  s.order(1,2,'hold',null,false,'standby')
+  s.order(1,1,'hold')
   assert.equal(guest.step(s.events.splice(0),0),undefined)
-  assert.equal(guest.step([], .14).key,'stage')
-  s.order(0,0,'go')
+  assert.equal(guest.step([], .14).actor.name,'Vale')
+  s.order(1,2,'move',pos(12,41))
   const events=s.events.splice(0)
   assert.equal(guest.step(events,2),undefined)
   assert.equal(guest.step([],2.2).actor.name,'Knox')
@@ -122,19 +123,19 @@ test('The person, not the slot, owns the voice across soldier switches',()=>{
   assert.equal(line.actor,pike)
 })
 
-test('A real down, medic assignment, five seconds of treatment and recovery produce one report each',()=>{
+test('A real down, automatic treatment and recovery produce one report each',()=>{
   const {s,r,team:[vega,pike],lead}=field()
-  Object.assign(vega,pos(pike.x+13,pike.z))
+  s.order(0,0,'hold');s.events.length=0
+  Object.assign(vega,pos(pike.x+1,pike.z))
   s.quietAt[0]=4
   const lines=scene(s,r,12,i=>{
     if(!i)s.damage(lead,pike,60)
-    if(i===38)assert(s.order(0,1,'help'))
     s.step(1/30)
   })
   assert.equal(pike.hp,60)
   assert.equal(s.stats.revives,1)
   assert.deepEqual(lines.map(([,actor,key])=>[actor,key]),[
-    ['Vega','downPike'],['Vega','help'],['Vega','revivePike'],['Pike','up']
+    ['Vega','downPike'],['Vega','revivePike'],['Pike','up']
   ])
   assert(lines[2][0]>lines[1][0])
 })
@@ -251,13 +252,13 @@ test('A prolonged exchange has one directional report and occasional real reload
   assert(lines.length<=5,JSON.stringify(lines))
 })
 
-test('The first suppressing shot answers the command. No per-burst repeats.',()=>{
+test('Weapons free gets one acknowledgment without per-burst repeats',()=>{
   const {s,r,team:[a]}=field()
   const lines=scene(s,r,9,i=>{
-    if(!i)assert(s.order(0,1,'suppress',pos(-9,48)))
+    if(!i)assert(s.order(0,1,'free'))
     if(i>=8&&i<210&&i%4===0)s.emit('shot',{id:a.id})
   })
-  assert.deepEqual(lines.map(x=>x[2]),['suppress'])
+  assert.deepEqual(lines.map(x=>x[2]),['free'])
 })
 
 test('Urgent-only keeps casualties and warnings above ordinary speech, including in a mixed frame',()=>{
@@ -321,14 +322,13 @@ test('Pike sees the guard but leaves a hidden truck out of his recon call',()=>{
   }
 })
 
-test('A speeding or slowed wheel cannot repeat a burst receipt, and a blocked shot does not claim suppressing fire',()=>{
-  const {s,r,team:[a]}=field()
-  const lines=scene(s,r,24,i=>{
-    if(!i)assert(s.order(0,1,'suppress',pos(-9,48)))
-    if(i>=8&&i<=570&&i%4===0)s.emit('shot',{id:a.id})
-    if(i===600){s.time=8;assert(s.order(0,1,'suppress',pos(-9,42)))}
+test('the first numbered ID is acknowledged and subsequent edits stay quiet',()=>{
+  const {s,r}=field(false,item('guard',-9,10),item('guard',-13,10))
+  const lines=scene(s,r,6,i=>{
+    if(!i)assert(identify(s,0,1,s.guards[0]))
+    if(i===90)assert(identify(s,0,1,s.guards[1]))
   })
-  assert.deepEqual(lines.map(x=>x[2]),['suppress','copy'])
+  assert.deepEqual(lines.map(x=>x[2]),['sync'])
 })
 
 test('A quiet reload or a friendly hit stays off the net. Launcher callouts identify the shooter and weapon.',()=>{
@@ -353,7 +353,6 @@ test('A medic already treating Pike gives the treatment call, with no travel rec
   s.damage(lead,pike,60)
   assert.equal(tick(0).key,'downPike')
   Object.assign(a,pos(pike.x+1,pike.z))
-  assert(s.order(0,1,'help'))
   assert(s.treat(a,pike,.4))
   assert(!tick(1.2))
   assert.equal(tick(1.5).key,'revivePike')
@@ -373,9 +372,9 @@ test('An earlier assignment cannot keep a fresh treatment by the same medic sile
   assert.equal(tick(2.4).key,'revivePike')
 })
 
-test('Mixed standby answers come from the pair moving now',()=>{
+test('A partial order gets an answer from the surviving pair',()=>{
   const {s,tick}=field()
-  s.order(0,1,'stage')
+  for(const a of s.squads[0].slice(0,2))Object.assign(a,{hp:0,dead:true})
   s.order(0,0,'move',pos(-9,40))
   tick(0)
   const answer=tick(.2)
@@ -400,8 +399,8 @@ test('A persistent flank warning survives one busy channel, but an abandoned att
 })
 
 test('The radio stays quiet about a synchronized shot once the player has fired it',()=>{
-  const {s,tick}=field()
-  s.order(0,0,'sync')
+  const {s,tick}=field(false,item('guard',-9,10))
+  assert(identify(s,0,0,s.guards[0]))
   tick(0,false)
   s.shoot(0)
   assert(!tick(.3))

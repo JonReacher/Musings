@@ -7,7 +7,7 @@ export const hudGroups={
     front:['Battlefield status','Control timer and force counts, or the active field task'],
     goals:['Objective markers','Small diamonds on active goals'],
     routes:['Routes & waypoints','Next stop for the selected team'],
-    pings:['Shared marks','Colored diamonds without names'],
+    pings:['Friendly mines','Small diamonds without labels'],
     stealth:['Detection','Only suspicion or contact']
   },
   'Soldier & equipment':{

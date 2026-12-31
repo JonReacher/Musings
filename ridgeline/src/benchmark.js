@@ -96,16 +96,16 @@ export class RescueTrack{
     const sim=this.sim,k=this.tick++,t=k*STEP,p=this.lead
     const order=(id,g=0,at=null)=>{if(sim.order(0,g,id,at))this.events.orders++}
     if(k===18)order('silent')
-    if(k===120)order('line')
+    if(k===120)order('hold')
     if(k===240)order('free')
-    if(k===357)order('wedge')
-    if(k===555)order('line')
+    if(k===357)order('follow')
+    if(k===555)order('hold',1)
     if(k===626)order('follow',1)
     if(k===735)order('move',1,sim.prisoner)
-    if(k===793)order('tight')
+    if(k===793)order('hold',2)
     if(k===990)order('follow')
-    if(k===1365)order('spread')
-    if(k===1554)order('watch',2,this.captive)
+    if(k===1365)order('silent')
+    if(k===1554)order('move',2,this.captive)
     const [yaw,pitch]=this.heading(t)
     const i={...neutral(),yaw,pitch}
     // Clear the approach before the two-person release. Follow moving

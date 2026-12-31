@@ -426,20 +426,15 @@ try{
   assert(audio.accepted&&audio.voices===48)
   assert(audio.left>.3&&audio.pre<.0001&&audio.right<.0001&&audio.gap<.0001)
   assert(audio.volley>.85&&audio.volley<.95&&audio.end<.0001)
-  const bindings=await page.evaluate(()=>['rs','rb'].map(button=>{
-    g.action('settings')
-    const option=document.querySelector('[data-opt="quickButton"]')
-    option.value=button;option.dispatchEvent(new Event('input'))
+  const bindings=await page.evaluate(()=>{
     g.action('controls')
     const rows=Array.from(document.querySelectorAll('.binding'),row=>Array.from(row.children,el=>el.textContent))
     const keys=label=>rows.find(row=>row[0]===label).slice(1)
     return [keys('Swap primary and sidearm'),keys('Change scope power'),keys('Open from Squad setup'),
-      keys('Inspect full screen'),keys('Quick order')[1],keys('Mark guard or location')[1]]
-  }))
-  for(const [j,keys] of bindings.entries()){
-    assert.deepEqual(keys.slice(0,4),[['Y','Tap Y'],['N / Scroll while aiming','LT + View'],['W','RT'],['F','X']])
-    assert.deepEqual(keys.slice(4),j?['RB','Press RS']:['Press RS','RB'])
-  }
+      keys('Inspect full screen'),keys('Move here / move route'),keys('Assign / remove ID')]
+  })
+  assert.deepEqual(bindings,[['Y','Tap Y'],['N / Scroll while aiming','LT + View'],['W','RT'],['F','X'],
+    ['F / MMB','LT + RS'],['RMB + Z','LT + LS']])
   assert.deepEqual(errors,[])
   console.log('Weapon banks, channel reuse, recoil, swaps, variable scopes, binocular ID, dry fire, launchers, mine, knife, reload, mute, disconnect, spatial timing and overload mix passed.')
 }finally{await browser.close()}

@@ -57,16 +57,13 @@ test('The whole squad can follow through every village door in both directions',
   }
 })
 
-test('Follow brings all four inside every intel room and keeps outdoor orders intact',()=>{
-  for(const [i,formation] of ['wedge','column','line'].entries()){
+test('Follow brings all four inside every intel room and regroups outside',()=>{
+  for(let i=0;i<3;i++){
     const s=approach(i),site=s.intel[i],squad=s.squads[0],p=s.players[0]
     const room=s.world.roomAt(site.x,site.z)
     assert(room)
     const inside=a=>s.world.roomAt(a.x,a.z)===room
     assert(s.friendlies.every(a=>!inside(a)))
-    assert(s.order(0,0,formation))
-    assert(s.order(0,0,'spread'))
-    const spacing=s.teams[0][0].spacing
     walk(s,site)
     const ready=a=>inside(a)&&dist(a,site)<3.35&&s.world.clear(a,p,.1)
     waitFor(s,()=>squad.every(ready),site.name+' entry')
@@ -75,10 +72,7 @@ test('Follow brings all four inside every intel room and keeps outdoor orders in
     waitFor(s,()=>site.done,site.name+' copy')
     walk(s,p.home)
     waitFor(s,()=>squad.every(a=>!inside(a)),site.name+' exit')
-    for(const pair of s.teams[0]){
-      assert.equal(pair.formation,formation)
-      assert.equal(pair.spacing,spacing)
-    }
+    assert(s.teams[0].every(o=>o.mode==='follow'))
   }
 })
 

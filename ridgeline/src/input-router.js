@@ -11,7 +11,7 @@ export class InputRouter{
     this.down.clear();this.firstTap=null
   }
   rebuild(s){
-    this.bindings=s.bindings;this.quick=s.quickButton
+    this.bindings=s.bindings
     this.index=new Map();this.prefixes=new Map()
     for(const action of actions)for(const device of [0,1]){
       for(const binding of slots(s,action.id,device)){
@@ -30,7 +30,7 @@ export class InputRouter{
   }
   lookup(key,context,held){
     const s=this.input.app.settings
-    if(!this.index||this.bindings!==s.bindings||this.quick!==s.quickButton)this.rebuild(s)
+    if(!this.index||this.bindings!==s.bindings)this.rebuild(s)
     let list=this.index.get(key)
     // Both Ctrl keys crouched in older layouts. Preserve that convenience
     // until the user binds Right Ctrl separately or changes crouch.
@@ -52,10 +52,6 @@ export class InputRouter{
     let list=this.lookup(key,context,held)
     if(!list.length)return false
     const input=this.input,active=id=>list.some(c=>c.action.id===id)
-    if(active('knife')&&list.length>1){
-      const knife=!!input.knife()
-      list=list.filter(c=>(c.action.id==='knife')===knife)
-    }
     if(active('vault')&&active('interact')){
       const interact=!!input.app.sim.nextInteraction(input.app.side)
       list=list.filter(c=>c.action.id===(interact?'interact':'vault'))

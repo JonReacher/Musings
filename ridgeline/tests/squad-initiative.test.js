@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mission} from '../src/sim.js'
-import {emptyMap,item,pos,dist} from '../src/world.js'
+import {emptyMap,item,pos,dist,bearing,diff} from '../src/world.js'
 import {DEFAULT_SQUAD} from '../src/kits.js'
 import {MAX_HP} from '../src/combat.js'
 import {applyCommand} from '../src/commands.js'
@@ -17,11 +17,12 @@ const ticks=(s,n)=>{for(let i=0;i<n;i++)s.step(1/30)}
 const shots=s=>s.events.filter(e=>e.type==='shot'&&s.units[e.id].role==='ally')
 const place=(u,x,z)=>Object.assign(u,pos(x,z))
 
-test('both squads start on return fire and wait for permission to engage a quiet sentry',()=>{
+test('both squads start on Hold fire and wait for permission to engage a quiet sentry',()=>{
   const m=emptyMap()
   m.items.push(item('guard',-9,35))
   const s=new Mission(m,{coop:true})
-  assert(s.teams.flat().every(o=>o.roe==='return'))
+  s.guards[0].cool=10 // Keep this sentry from firing back.
+  assert(s.teams.flat().every(o=>o.roe==='hold'))
   ticks(s,25)
   assert.equal(shots(s).length,0)
   s.order(0,0,'free')
@@ -38,7 +39,7 @@ test('both squads start on return fire and wait for permission to engage a quiet
 })
 
 test('the squad picks another open lane, then turns to answer a shooter behind it',()=>{
-  const s=field(item('guard',0,0),item('guard',8,-4),item('guard',0,36))
+  const s=field(item('guard',0,0),item('guard',8,-4),item('guard',0,42))
   const a=place(s.squads[0][0],0,16),o=s.teams[0][0]
   const [near,open,rear]=s.guards
   s.order(0,0,'free')
@@ -49,28 +50,130 @@ test('the squad picks another open lane, then turns to answer a shooter behind i
   place(s.players[0],6,10)
   assert.equal(s.squadTarget(a,o),near)
   s.order(0,0,'hold')
-  s.order(0,1,'return');s.order(0,2,'silent')
+  s.order(0,0,'silent')
   assert.equal(s.squadTarget(a,o),null)
+  for(const u of s.squads[0].slice(2))u.cool=2
   s.damage(rear,s.players[0],10)
   assert.equal(s.squadTarget(a,o),rear)
   ticks(s,36)
   assert(shots(s).some(e=>e.id===a.id&&Math.cos(e.yaw)<-.99))
-  assert(shots(s).every(e=>s.units[e.id].slot<2))
+  assert(shots(s).every(e=>Math.cos(e.yaw)<0))
 })
 
-test('Hold fire and On my shot stay silent even when hit, including after suppression expires',()=>{
-  const s=field(item('guard',-9,29)),g=s.guards[0]
-  s.order(0,1,'silent');s.order(0,2,'sync')
-  s.damage(g,s.players[0],5)
+test('Hold fire watches the closest visible contact but only shoots an attacker',()=>{
+  const s=field(item('guard',-10,39),item('guard',4,38)),[quiet,attacker]=s.guards
+  const a=s.squads[0][0],o=s.teams[0][0]
+  s.order(0,0,'hold')
+  s.inputs[0].yaw=Math.PI
+  ticks(s,18)
+  assert(Math.abs(diff(a.yaw,bearing(a,quiet)))<.05)
+  assert.equal(shots(s).length,0)
+  s.damage(attacker,s.players[0],5)
+  assert.equal(s.squadTarget(a,o),attacker)
+  ticks(s,40)
+  assert(shots(s).length)
+  assert.equal(quiet.hp,MAX_HP)
+  s.time+=8
+  assert.equal(s.squadTarget(a,o),null)
+})
+
+test('a distant tag changes the direction of attention without granting fire permission',()=>{
+  const map=emptyMap()
+  map.items.push(item('guard',6,9))
+  const s=new Mission(map),g=s.guards[0],a=s.squads[0][0]
+  s.order(0,0,'hold');s.order(0,0,'free')
+  s.inputs[0].yaw=-Math.PI/2
+  ticks(s,30)
+  assert(Math.abs(diff(a.yaw,s.players[0].yaw))<.05)
+  g.tagged=g.known=3
   ticks(s,36)
+  assert(Math.abs(diff(a.yaw,bearing(a,g)))<.05)
   assert.equal(shots(s).length,0)
-  s.order(0,1,'suppress',g)
-  const a=s.squads[0][0]
-  Object.assign(a,{aim:true,aimTarget:g.id,target:g.id,settle:0,cool:0})
-  s.teams[0][0].until=s.time
-  ticks(s,1)
-  assert.equal(a.target,null)
-  assert.equal(shots(s).length,0)
+})
+
+test('the squad looks promptly, ignores short glances and turns the wedge after three steady seconds',()=>{
+  const s=field(),a=s.squads[0][0],input=s.inputs[0],start=pos(a.x,a.z)
+  input.yaw=Math.PI/2
+  ticks(s,75)
+  assert.equal(dist(a,start),0)
+  assert(Math.abs(diff(a.yaw,input.yaw))<.05)
+  input.yaw=-Math.PI/2
+  ticks(s,89)
+  assert.equal(dist(a,start),0)
+  ticks(s,20)
+  assert(dist(a,start)>1)
+})
+
+test('advancing in the new direction accelerates the turn, while strafing and backing up do not',()=>{
+  for(const [x,z] of [[1,0],[0,-1],[0,1]]){
+    const s=field(),initial=s.players[0].yaw
+    Object.assign(s.inputs[0],{x,z,yaw:Math.PI/2})
+    ticks(s,16)
+    assert.equal(s.formation[0].heading,z===1?Math.PI/2:initial)
+  }
+})
+
+test('crouching tightens each wedge independently in solo and co-op',()=>{
+  for(const coop of [true,false]){
+    const s=new Mission(emptyMap(),{coop}),team=s.squads[0],p=s.players[0]
+    const other=s.squads[1].map(a=>pos(a.x,a.z))
+    s.inputs[0].crouch=true
+    ticks(s,120)
+    const tight=team.map(a=>dist(a,p))
+    assert(team.every(a=>a.crouch&&a.z>p.z))
+    assert(team[0].x<p.x&&team.at(-1).x>p.x)
+    if(coop)assert(s.squads[1].every((a,j)=>dist(a,other[j])===0))
+    s.inputs[0].crouch=false
+    ticks(s,90)
+    assert(team.every((a,j)=>!a.crouch&&dist(a,p)>tight[j]+.3))
+  }
+})
+
+test('Move Here and Move Route keep each fire rule while moving and on arrival',()=>{
+  for(const route of [false,true])for(const free of [false,true]){
+    const s=field(item('guard',-7,31)),o=s.teams[0][0],g=s.guards[0],pin=pos(-14,42)
+    g.cool=20
+    s.order(0,0,'hold')
+    if(free)assert(s.order(0,1,'free'))
+    if(route){
+      assert(s.order(0,1,'route',pin))
+      assert(s.order(0,1,'moveRoute'))
+    }else assert(s.order(0,1,'move',pin))
+    ticks(s,32)
+    assert.equal(o.mode,'move')
+    assert.equal(shots(s).length>0,free)
+    assert(shots(s).every(e=>s.units[e.id].slot<2))
+    ticks(s,160)
+    assert.equal(o.mode,'hold')
+    assert.equal(o.roe,free?'free':'hold')
+    assert.equal(g.hp===MAX_HP,!free)
+  }
+})
+
+test('after a route the selected pair follows in formation while holding a numbered volley',()=>{
+  const s=field(item('guard',-16,31)),g=s.guards[0],p=s.players[0],o=s.teams[0][0]
+  const [a,b]=s.squads[0]
+  g.cool=20
+  s.order(0,0,'hold')
+  assert(s.order(0,1,'free'))
+  assert(s.order(0,1,'route',pos(-13,43)))
+  assert(applyCommand(s,0,'identify',[1,null,g]))
+  assert(s.order(0,1,'moveRoute'))
+  ticks(s,160)
+  assert.equal(o.mode,'hold')
+  assert.equal(o.roe,'free')
+  assert(dist(a,p)>10&&dist(b,p)>10)
+  assert(s.order(0,1,'follow'))
+  s.inputs[0].crouch=true
+  ticks(s,240)
+  assert([a,b].every(u=>u.crouch&&u.z>p.z&&u.x<p.x&&dist(u,p)<5))
+  assert(!shots(s).length)
+  assert(s.sync[0].assignments.slice(0,2).includes(1))
+  p.pitch=.6;s.shoot(0)
+  assert(shots(s).length)
+  assert.equal(o.roe,'free')
+  assert.equal(o.mode,'follow')
+  assert.equal(s.teams[0][1].mode,'hold')
 })
 
 test('two fallen squadmates get separate rescuers and five full seconds of aid without a Medic order',()=>{
@@ -157,5 +260,5 @@ test('automatic aid respects assigned pairs and never takes over a player reviva
   ticks(s,4)
   assert.equal(a.attending,null);assert.equal(b.attending,null)
   assert.equal(d.attending,c.id)
-  assert.equal(s.teams[0][0].roe,'sync')
+  assert.equal(s.teams[0][0].preSync,'hold')
 })

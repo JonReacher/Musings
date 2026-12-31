@@ -3,11 +3,11 @@
 // the canonical events understood by existing menu, map and editor code.
 export const actions=[],byId=Object.create(null)
 const all='field ads scope variable tool bin down grenade',rifle='field ads scope variable',ads='ads scope variable'
-const field=all+' wheel map',menu='menu layout editor setup arm inspect range rangeAds lobby'
+const field=all+' wheel map',menu='menu editor setup arm inspect range rangeAds lobby'
 // These states have to survive a simulation sample. A tap or wheel tick
 // would turn them on and back off before the game could observe them.
 const sustained=new Set(['forward','backward','left','right','lookUp','lookDown','lookLeft','lookRight',
-  'aim','rangeAim','sprint','crouch','hud','queue','mapFine','mapFlick','leanLeft','leanRight','grenade','accelerate','reverse'])
+  'aim','rangeAim','sprint','crouch','hud','mapFine','leanLeft','leanRight','grenade','accelerate','reverse'])
 let section,context
 function group(title,when){section=title;context=when}
 function bind(id,name,keys='',pad='',options={}){
@@ -43,7 +43,7 @@ bind('reload','Reload','KeyR','~Pad2',{when:rifle+' tool',padWhen:'field'})
 bind('ammo','Cycle ammunition','KeyI','Pad2+Pad3',{padWhen:'field'})
 bind('swap','Swap weapon','KeyY','~Pad3')
 bind('interact','Interact / revive','KeyE','Pad0',{when:rifle+' tool',padWhen:rifle})
-bind('knife','Silent takedown','KeyV','Pad11')
+bind('knife','Silent takedown','KeyV','Pad11',{padWhen:'field'})
 bind('power','Change scope power','KeyN','Pad8',{padWhen:'variable'})
 bind('powerHigh','Increase magnification','WheelUp','',{when:'variable'})
 bind('powerLow','Decrease magnification','WheelDown','',{when:'variable'})
@@ -71,13 +71,11 @@ bind('grenadeCancel','Cancel throw','Mouse2','Pad2')
 group('Squad orders',all)
 bind('switch','Next soldier','KeyZ','*Pad3',{when:'field tool bin down',padWhen:rifle+' tool bin down'})
 for(let i=0;i<4;i++)bind('soldier'+i,'Switch to squadmate '+(i+1),'Digit'+(i+4))
-bind('quick','Quick order','','Pad11',{when:rifle})
-bind('mark','Mark target','KeyF Mouse1','Pad5',{when:rifle+' tool'})
+bind('quick','Move here / move route','KeyF Mouse1','Pad11',{when:rifle,padWhen:ads})
 bind('identify','Assign / remove ID','KeyZ','Pad10',{when:ads})
 bind('clear','Clear sync IDs','Backspace','^Pad10',{padWhen:ads,delay:.55})
 bind('hold','Hold / regroup','KeyH','~Pad13',{padWhen:'field'})
 bind('roe','Change fire rule','KeyT','~Pad12',{padWhen:'field tool'})
-bind('execute','Execute staged orders','KeyG','^Pad3',{padWhen:'field tool bin down'})
 bind('all','Select all','Digit1','',{when:field})
 bind('pair1','Select pair 1','Digit2','Pad14',{when:field,padWhen:'field tool bin down wheel map'})
 bind('pair2','Select pair 2','Digit3','Pad15',{when:field,padWhen:'field tool bin down wheel map'})
@@ -94,34 +92,24 @@ group('Command wheel','wheel')
 bind('wheelConfirm','Confirm','Mouse0 Enter','Pad0')
 bind('wheelSelect','Alternate confirm','Space')
 bind('wheelBack','Back / cancel','Mouse2','Pad1')
-bind('wheelNext','Next page','KeyR','Pad3')
-bind('wheelEdit','Configure wheel','KeyV','Pad2')
-bind('wheelStage','Stage order','','Pad5')
 bind('wheelPrevItem','Previous order','','Pad12')
 bind('wheelNextItem','Next order','','Pad13')
 bind('wheelPrevPair','Previous group','WheelUp')
 bind('wheelNextPair','Next group','WheelDown')
-bind('queue','Queue movement','ShiftLeft ShiftRight')
-directions('wheel',['Top slot','Bottom slot','Left slot','Right slot'],true,false)
+directions('wheel',['Hold position','Regroup','Hold fire','Weapons free'],true,false)
 group('Tactical map','map')
 bind('mapClose','Close map','','Pad1')
-bind('mapNext','Next menu','KeyQ KeyY','Pad3')
 bind('mapConfirm','Issue order','Enter Space','Pad0')
-bind('mapMove','Move route now','KeyR')
 bind('mapRoute','Add waypoint','KeyX Shift+Mouse0','Pad2')
 bind('mapAdd','Add waypoint with confirm','Shift+Enter Shift+Space')
 bind('mapPoint','Select pair / place point','Mouse0')
-bind('mapMark','Mark target','KeyF')
-bind('mapPan','Pan or mark','Mouse2 Mouse1')
+bind('mapPan','Pan map','Mouse2 Mouse1')
 bind('mapUndo','Undo waypoint','Backspace','Pad11')
-bind('mapStage','Stage route','KeyV','Pad5')
-bind('mapExecute','Execute staged orders','KeyG')
 bind('mapZoom','Zoom map','KeyZ','Pad7')
 bind('mapFine','Fine cursor movement','','Pad6')
-bind('mapFlick','Hold for quick order','','Pad4')
 bind('mapPrevItem','Previous order','WheelUp','Pad12')
 bind('mapNextItem','Next order','WheelDown','Pad13')
-directions('map',['Top order','Bottom order','Left order','Right order'],true,false)
+directions('map',['Select waypoint','Select clear draft','Select undo last','Select recon point'],true,false)
 group('Squad setup','setup')
 directions('setup',['Previous soldier','Next soldier','Previous role','Next role'])
 bind('specialty','Cycle specialty','KeyE','Pad2')
@@ -173,18 +161,12 @@ directions('rangeDial',['Raise zero','Lower zero','Windage left','Windage right'
 ;['BracketRight','BracketLeft','Comma','Period'].forEach((code,i)=>
   bind('wind'+arrows[i],['More wind','Less wind','Wind left','Wind right'][i],code,'Pad4+Pad'+(12+i)))
 group('Menus','menu')
-directions('nav',arrows.map(dir=>'Navigate '+dir.toLowerCase()),true,true,{when:'menu layout editor lobby'})
-bind('confirm','Select / confirm','Enter NumpadEnter','Pad0',{when:'menu layout editor lobby range rangeAds setup',padWhen:'menu layout editor lobby'})
+directions('nav',arrows.map(dir=>'Navigate '+dir.toLowerCase()),true,true,{when:'menu editor lobby'})
+bind('confirm','Select / confirm','Enter NumpadEnter','Pad0',{when:'menu editor lobby range rangeAds setup',padWhen:'menu editor lobby'})
 bind('guide','Controls guide','F1','Pad3')
 bind('resume','Resume from pause','','Pad9')
 bind('focusNext','Next armory control','Tab','',{when:'arm inspect range rangeAds lobby'})
 bind('focusPrev','Previous armory control','Shift+Tab','',{when:'arm inspect range rangeAds lobby'})
-group('Wheel editor','layout')
-bind('layoutPage','Next page','KeyR','Pad3')
-bind('layoutUndo','Undo layout','Ctrl+KeyZ','Pad2')
-bind('layoutSelect','Select slot','Space')
-bind('layoutPrev','Previous filter','','Pad4')
-bind('layoutNext','Next filter','','Pad5')
 group('Mission editor','editor')
 bind('undo','Undo','Ctrl+KeyZ','Pad2')
 bind('redo','Redo','Ctrl+KeyY Ctrl+Shift+KeyZ')
@@ -269,7 +251,7 @@ export function cleanBindings(raw,migrate=false){
   }
   // Existing profiles may have assigned a newly introduced shortcut.
   // Leave that action intact, including its alternate, across upgrades.
-  if(migrate)for(const id of ['leanLeft','leanRight','ammo','grenade','grenadeNext','grenadePrev','grenadeThrow','grenadeCancel','swap','switch','crouch','accelerate','reverse']){
+  if(migrate)for(const id of ['leanLeft','leanRight','ammo','grenade','grenadeNext','grenadePrev','grenadeThrow','grenadeCancel','swap','switch','crouch','accelerate','reverse','quick']){
     for(let i=0;i<4;i++){
       const key=id+'.'+i
       if(!Object.hasOwn(result,key)&&conflicts({bindings:result},id,i,slotDefault({},id,i)).length)result[key]=null
@@ -284,8 +266,6 @@ export function contexts(action,device){
   return list
 }
 export function slotDefault(s,id,i){
-  // The existing quick-order preference is a preset for these two buttons.
-  if(i===2&&s.quickButton==='rb'&&(id==='mark'||id==='quick'))id=id==='mark'?'quick':'mark'
   return byId[id].defaults[i>>1][i&1]||null
 }
 export function slotValue(s,id,i){
@@ -311,11 +291,10 @@ function compatible(a,b,device,code){
   const other=contexts(b,device)
   if(!contexts(a,device).some(ctx=>other.includes(ctx)))return true
   // The existing contextual shortcuts have an unambiguous priority.
-  // Press A at an action before vaulting, RS at a takedown before a mark,
+  // Press A at an action before vaulting,
   // LS on a guard before holding to clear IDs off target.
   const pair=[a.id,b.id].sort().join('/')
   return !!device&&(pair==='interact/vault'&&code==='Pad0'||
-    ['knife/quick','knife/mark'].includes(pair)&&code==='Pad11'||
     pair==='clear/identify'&&code==='Pad10')
 }
 export function conflicts(s,id,i,value){
@@ -332,12 +311,6 @@ export function conflicts(s,id,i,value){
     }
   }
   return result
-}
-// Once either base button is explicitly remapped, the two-choice preset
-// cannot describe the layout. A tool-only shortcut can also block a swap.
-export function canSwapQuick(s){
-  const other={...s,quickButton:s.quickButton==='rb'?'rs':'rb'}
-  return ['mark','quick'].every(id=>!isCustom(s,id,true)&&!conflicts(other,id,2,slotDefault(other,id,2)).length)
 }
 // Apply a whole edit at once. A swap can expose a conflict in an additional
 // context of the displaced action. Do not silently clear that third binding.

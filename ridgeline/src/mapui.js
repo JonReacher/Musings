@@ -1,44 +1,30 @@
 import {territoryStatus} from './inferno/strip.js'
-import {padLayout,promptFor} from './bindings.js'
+import {aimedLabel,padLayout,promptFor} from './bindings.js'
 import {$,ico,key,logo,esc} from './ui.js'
 import {Chart,CHART_SIZE,ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
 import {currentStage,goalStatus,goalTask,goalHint,goalRadius,operationClock,reserveLabel,stageRule} from './operation-ui.js'
 import {MAX_HP} from './combat.js'
 import {KITS,TOOLS,VEHICLES,kitCode,kitName} from './kits.js'
-import {modes,leaders,roes,groupOf,lookPoint,activeRule} from './sim.js'
+import {modes,leaders,groupOf,lookPoint,activeRule} from './sim.js'
 import {groupMembers,groupName} from './squad.js'
-import {dist,dist2,pos,bearing,clamp,BOUND,fieldTypes} from './world.js'
-import {actions,unavailable,MAX_STOPS,routeRule,stagedLabel,sameRoute,selectedPairs,squadRoutes,canChangeStop} from './orders.js'
+import {dist,dist2,pos,clamp,BOUND,fieldTypes} from './world.js'
+import {actions,unavailable,MAX_STOPS,squadRoutes,canChangeStop} from './orders.js'
 import {livePairs} from './commands.js'
-import {flankPoint,waypoint} from './tactics.js'
+import {waypoint} from './tactics.js'
 import {groupButtons,refreshGroupButtons,dial,selectSector} from './wheel.js'
 
 import {wheelDirection} from './gamepad.js'
 import {RECON_SECONDS} from './recon.js'
 import {SEARCH_SECONDS,intelCount,intelExit,intelLabel,nearCase} from './intel.js'
 
-export const planPages=[
-  {label:'Movement',ids:['route','recon','moveRoute','undoPoint']},
-  {label:'Engagement',ids:['free','sync','silent','return']},
-  {label:'Coordination',ids:['go','stage','clear','clearDraft']}
-]
+const planTools=['route','recon','clearDraft','undoPoint']
 const planText={
-  route:{label:'Waypoint',verb:'Add stop',help:'Plot a stop. Set the travel fire rule in Engagement, then use Move route.'},
-  recon:{verb:'Add recon',help:'Scan for '+RECON_SECONDS+' s en route or stay at the last stop. Report sightings and defend only.'},
-  moveRoute:{verb:'Send',help:'Start the route with its travel rule. A final recon point stays on watch.'},
-  undoPoint:{verb:'Undo',help:'Remove the last planned point. Staged routes stay intact.'},
-  free:{verb:'Set rule',help:'Travel rule · Engage visible threats on the way. Recon stops defend only.'},
-  sync:{verb:'Set rule',help:'Travel rule · Wait for your shot. ID guards in the field for assigned shots.'},
-  silent:{verb:'Set rule',help:'Travel rule · Stay silent even under fire on the way. Recon stops defend only.'},
-  return:{verb:'Set rule',help:'Travel rule · Fire back only after the enemy shoots. Recon stops defend only.'},
-  go:{verb:'Execute',help:'Send all staged orders for both leaders together. Unstaged drafts stay put.'},
-  stage:{label:'Stage route',verb:'Stage',help:'Save a copy of the stops and fire rule. Use Execute to send it later.'},
-  clear:{label:'Unstage',verb:'Unstage',help:'Cancel standby for this selection. Keep the planned stops.'},
-  clearDraft:{verb:'Clear',help:'Remove draft stops and the travel rule. Keep active and staged orders.'}
+  route:{label:'Waypoint',verb:'Add stop',help:'Plot up to '+MAX_STOPS+' stops. Move route follows them in order using the current fire rule.'},
+  recon:{verb:'Add recon',help:'Observe for '+RECON_SECONDS+' s along a route or stay at the last stop to report sightings.'},
+  clearDraft:{verb:'Clear',help:'Remove all planned stops for the selection. Any route in progress continues.'},
+  undoPoint:{verb:'Undo',help:'Remove the last planned stop for the selection.'}
 }
-const travelKeys={free:'free',sync:'sync',silent:'hold',return:'return'}
 const routeEdit=id=>id==='route'||id==='recon'
-const ruleName=o=>roes[routeRule(o)]
 const commandName=id=>planText[id].label||actions[id][0]
 const countStops=n=>n+(n===1?' stop':' stops')
 export function gridRef(p,bound=BOUND){
@@ -77,7 +63,7 @@ function partnerPanel(sim,side){
   const lead=sim.players[other]
   return `<div class="tm-other ${other?'sky':'sea'}">
     ${ico('radio',19)} <b title="${equipment(lead)}">${leaders[other]} · ${kitCode(lead)}</b>
-    ${lead.hp<=0?'<span class="red">Leader down</span>':sim.teams[other].map((o,k)=>`<span>${groupName(sim,other,k+1)} · ${sim.squads[other][k].waiting?reserveLabel(sim.operation):o.ready?'Stand by':o.staged?'Staged':modes[o.mode]}</span>`).join('')}
+    ${lead.hp<=0?'<span class="red">Leader down</span>':sim.teams[other].map((o,k)=>`<span>${groupName(sim,other,k+1)} · ${modes[o.mode]}</span>`).join('')}
   </div>`
 }
 function routeLine(c,px,route,color,scale){
@@ -112,26 +98,6 @@ function labelHeight(px,cursor,sim,x,w,top,bottom,scale,room,labels){
   }
   return z+(z>bottom-70*scale?-43:43)*scale
 }
-function fan(c,{X:px,S},origin,mark,color){
-  const angle=bearing(origin,mark)-Math.PI*.5
-  const x=px(origin.x),z=px(origin.z),r=18*S
-  c.save()
-  c.strokeStyle=color;c.lineWidth=1.9
-  c.beginPath();c.moveTo(x,z);c.arc(x,z,r,angle-1.02,angle+1.02);c.closePath()
-  const gradient=c.createRadialGradient(x,z,0,x,z,r)
-  gradient.addColorStop(0,color+'56');gradient.addColorStop(1,color+'05')
-  c.fillStyle=gradient;c.fill();c.globalAlpha=.55;c.stroke()
-  c.restore()
-}
-export function nearestGuard(sim,p){
-  let guard=null,range=2.6**2
-  for(const g of sim.guards){
-    if(g.hp<=0||g.known<=0)continue
-    const d=dist2(g,p)
-    if(d<range){guard=g;range=d}
-  }
-  return guard?{...p,id:guard.id}:p
-}
 function soldierAt(sim,side,p){
   let nearest=1.62**2,soldier=null
   for(const u of sim.squads[side]){
@@ -150,39 +116,19 @@ export function previewRoute(sim,side,k,dest,tool){
   const o=sim.teams[side][k]
   const first=sim.squads[side].find(a=>groupOf(a)===k&&a.hp>0)
   if(!first)return []
-  if(routeEdit(tool)&&o.draft.length>=MAX_STOPS)return []
-  const from=routeEdit(tool)&&o.draft.length?o.draft.at(-1):pos(first.x,first.z)
-  const goal=routeEdit(tool)?routeGoal(sim,dest,tool):sim.world.safe(dest)
-  if(!goal)return []
-  if(routeEdit(tool)&&o.draft.length&&dist2(from,goal)<.25)return []
-  let waypoints=[]
-  if(tool==='flankL'||tool==='flankR'){
-    const via=flankPoint(sim.world,from,goal,tool==='flankR')
-    if(via)waypoints=[via]
-  }
-  const route=[from]
-  for(const stop of [...waypoints,goal]){
-    const path=sim.world.nav.path(route.at(-1),stop)
-    if(!path.length)return []
-    route.push(...path)
-  }
-  return route
+  if(o.draft.length>=MAX_STOPS)return []
+  const from=o.draft.at(-1)??pos(first.x,first.z)
+  const goal=routeGoal(sim,dest,tool)
+  if(!goal||o.draft.length&&dist2(from,goal)<.25)return []
+  const path=sim.world.nav.path(from,goal)
+  return path.length?[from,...path]:[]
 }
 
-// The immediate field order, an editable route and a frozen standby order
-// can coexist. Show which plan a change affects before the player commits.
 function pairPlan(o,time){
   const live=o.mode==='recon'?'Recon'+(o.reconUntil?' '+Math.max(0,Math.ceil(o.reconUntil-time))+'s':''):
-    o.mode==='move'?(o.paused?'Paused':'Moving')+' · '+countStops(o.points.length):modes[o.mode]
-  const draft=o.draft.length?countStops(o.draft.length)+(o.draft.some(p=>p.recon)?' · Recon':''):'Draft'
-  const staged=o.staged
-  if(staged){
-    const saved=staged.points?countStops(staged.points.length)+' · '+roes[staged.roe]:stagedLabel(staged)
-    const fresh=staged.points&&sameRoute(o.draft,staged.points)&&routeRule(o)===staged.roe
-    return '<span class="orange">Staged · '+saved+'</span>'+(!fresh&&(o.draft.length||o.draftRoe)?' <i>Draft changed</i>':'')
-  }
-  if(o.draft.length||o.draftRoe)return (o.ready?'Standby · ':'')+draft+' · '+ruleName(o)
-  return (o.ready?'Standby':live)+' · '+activeRule(o)
+    o.mode==='move'?'Moving · '+countStops(o.points.length):modes[o.mode]
+  const draft=o.draft.length?countStops(o.draft.length)+(o.draft.some(p=>p.recon)?' · Recon':''):''
+  return (draft||live)+' · '+activeRule(o)
 }
 function pairStatus(sim,side,k,o,members){
   if(members[0].waiting)return reserveLabel(sim.operation)
@@ -212,15 +158,14 @@ function shared(pairs,fn,mixed='Mixed'){
 
 export class MapUI{
   constructor(app){this.app=app;this.cursor=pos(0,0)}
-  get ids(){return planPages[this.page].ids}
-  get tool(){return this.ids[this.slot]}
+  get tool(){return planTools[this.slot]}
   show(){
     const app=this.app,{sim,side}=app
     if(this.currentSim!==sim){
       const {yaw,pitch}=app.input.sight()
       this.currentSim=sim;this.cursor=lookPoint(sim,sim.players[side],yaw,pitch)
     }
-    this.page=0;this.slot=0;this.axis=-1;this.waitCenter=false;this.cancelFlick()
+    this.slot=0;this.axis=-1;this.waitCenter=false
     this.zoom=1;this.focus=pos(0,0);this.pan=null
     this.pointerInside=false;this.preview=[null,null];this.timer=0
     $('#screen').innerHTML=`
@@ -246,12 +191,8 @@ export class MapUI{
           <div class="tm-orders"></div>
           <div class="tm-partner"></div>
         </section>
-        <section class="tm-control" aria-label="Plan squad orders">
+        <section class="tm-control" aria-label="Plan waypoints">
           <div class="tm-groupbar"><div class="tm-groups"></div><span class="tm-pad-pair hint"></span></div>
-          <div class="tm-pages rw-pages" role="group" aria-label="Planning menus">
-            ${planPages.map((p,i)=>`<button data-do="map-page" data-page="${i}">${p.label}</button>`).join('')}
-            <button class="tm-next" data-do="map-next"></button>
-          </div>
           <div class="tm-plan"></div>
           <div class="tm-dial"></div>
           <div class="tm-detail" aria-live="polite"></div>
@@ -294,22 +235,19 @@ export class MapUI{
       const node=e.target.closest('[data-slot]')
       if(node&&e.pointerType==='mouse')this.select(+node.dataset.slot,false)
     })
-    this.paintWheel();this.update()
+    this.dial.innerHTML=dial(planTools,{planning:planText,selection:this.slot})
+    this.center=this.dial.querySelector('.rw-center')
+    this.sectors=[...this.dial.querySelectorAll('.rw-sector')]
+    selectSector(this.dial,this.slot)
+    this.update()
   }
   panInput(down,e,tap){
-    const {app}=this,sim=app.sim
-    if(!down){
-      if(this.pan&&!this.pan.drag)app.order('mark',this.cursor)
-      this.pan=null
-      return
-    }
-    // A key held over the map drags from the current pointer, just like
-    // a mouse button. Tap actions are resolved after pointer release.
-    if(!tap&&this.pointerInside&&(sim.intel||sim.operation||this.chart.wide)&&this.zoom>1){
+    if(!down){this.pan=null;return}
+    if(!tap&&this.pointerInside&&this.zoom>1){
       const id=e?.pointerId
       this.pan={id,x:this.pointerX,y:this.pointerY,focus:this.focus}
       if(id!=null)e.target.setPointerCapture(id)
-    }else app.order('mark',this.cursor)
+    }
   }
   pointerAction(){
     const group=this.pickPair(false)
@@ -323,46 +261,22 @@ export class MapUI{
     this.groups.innerHTML=groupButtons(app,'map')
     const cycle=app.sim.coop?' Cycle soldiers':' Cycle pairs'
     $('.tm-pad-pair').innerHTML=app.pad?(app.settings.cyclePairs?key(promptFor(app.settings,'pair1 pair2',true,'← →'))+cycle:app.sim.coop?'Repeat for both':'Repeat for all'):''
-    $('.tm-next').innerHTML=key(app.input.label('mapNext'))+' Next menu'
     this.zoomLabel()
     $('#tm-back-key').textContent=app.input.label(app.pad?'mapClose':'map')
     this.frame(.1)
-  }
-  paintWheel(){
-    for(const button of document.querySelectorAll('.tm-pages [data-page]')){
-      const current=+button.dataset.page===this.page
-      button.classList.toggle('current',current)
-      button.setAttribute('aria-pressed',String(current))
-    }
-    this.dial.innerHTML=dial(this.ids,{planning:planText,selection:this.slot})
-    this.center=this.dial.querySelector('.rw-center')
-    this.sectors=[...this.dial.querySelectorAll('.rw-sector')]
-    this.cache.center=null
-    selectSector(this.dial,this.slot)
   }
   action(id,b){
     switch(id){
       case 'map-group':this.app.setGroup(+b.dataset.group);break
       case 'map-resume':this.app.toggleMap();break
-      case 'map-page':this.nextPage(+b.dataset.page);break
-      case 'map-next':this.nextPage();break
       case 'map-zoom':this.toggleZoom();break
       case 'map-goal':this.locateGoal(+b.dataset.goal);break
       case 'map-confirm':this.issue();break
       case 'map-order':this.select(+b.dataset.slot,false);this.issue();break
     }
   }
-  nextPage(page=(this.page+1)%planPages.length){
-    this.cancelFlick()
-    this.waitCenter||=this.axis>=0
-    this.page=page;this.slot=0
-    const {sim,side,group}=this.app,pairs=livePairs(sim,side,group)
-    if(page===1&&pairs.length)this.slot=Math.max(0,this.ids.findIndex(id=>travelKeys[id]===routeRule(pairs[0])))
-    if(page===2&&!sim.teams.some(team=>team.some(o=>o.staged)))this.slot=1
-    this.paintWheel();this.app.sound.tick();this.frame(.1)
-  }
   select(slot,rumble=true){
-    if(!this.ids[slot]||slot===this.slot)return
+    if(!planTools[slot]||slot===this.slot)return
     this.slot=slot;this.app.sound.tick()
     if(rumble)this.app.input.rumble()
     selectSector(this.dial,slot)
@@ -387,8 +301,8 @@ export class MapUI{
     button.setAttribute('aria-pressed',String(this.zoom>1))
     $('.tm-hints').innerHTML=hints(this.app.pad?
       [[padLayout(settings).cursor,'Cursor'],[hint('mapFine','LT'),'Fine'],[hint('mapRoute','X'),'Waypoint'],[hint('mapUndo','Press RS'),'Undo']]:
-      [[hint('mapPoint','Click'),'Plot stop'],[hint('mapRoute','Shift + click'),'Waypoint'],
-        large&&this.zoom>1?[hint('mapPan','Right drag'),'Pan']:[hint('mapPan','Right click'),'Mark']])
+      [[hint('mapPoint','Click'),'Plot stop'],[hint('mapUndo','Backspace'),'Undo'],
+        this.zoom>1?[hint('mapPan','Right drag'),'Pan']:[hint('mapRoute','Shift + click'),'Waypoint']])
   }
   toggleZoom(){
     this.pan=null
@@ -419,7 +333,7 @@ export class MapUI{
   }
   aim(p){
     if(this.cursor.x!==p.x||this.cursor.z!==p.z)this.moved=true
-    this.cursor=nearestGuard(this.app.sim,p)
+    this.cursor=p
     // In the close view keep a generous margin for the cursor and its
     // label. Analog precision stays constant in screen pixels per second.
     if(this.zoom>1&&this.app.pad)for(const axis of ['x','z']){
@@ -428,62 +342,39 @@ export class MapUI{
     }
     if(this.chart)this.cursorLabel.textContent=gridRef(p,this.chart.bound)+'  /  '+Math.round(dist(this.app.sim.players[this.app.side],p))+' m'
   }
-  cancelFlick(){this.holding=false;this.flick=false}
   pad([x,y,h,v],b,press,off,direction,dt,blockLeft,blockRight){
-    // The open dial is latched by default. LB is an optional hold / release
-    // shortcut. It must never send a highlighted item left over from a tap.
     if(press(7))this.toggleZoom()
     if(!blockRight&&(h||v))this.aim(stickMove(this.cursor,h,v,dt*(b[6]?.16:1)/this.zoom,this.chart.bound))
-    if(press(3)){
-      this.waitCenter||=Math.hypot(x,y)>.2
-      this.nextPage();return
-    }
-    if(press(4)&&!this.app.settings.toggle){this.holding=true;this.flick=false}
     if(Math.hypot(x,y)<.2)this.waitCenter=false
     const previous=this.axis
     this.axis=blockLeft||this.waitCenter?-1:wheelDirection(x,y,this.axis,4)
-    if(this.axis>=0&&this.axis!==previous){
-      this.flick=this.holding
-      if(this.axis===this.slot&&this.flick)this.frame(.1)
-      else this.select(this.axis)
-    }
+    if(this.axis>=0&&this.axis!==previous)this.select(this.axis)
     if(direction===12||direction===13){
-      this.waitCenter||=this.axis>=0;this.flick=this.holding
+      this.waitCenter||=this.axis>=0
       this.cycle(direction===12?-1:1)
     }
-    if(press(5))this.issue('stage')
-    else if(press(11))this.issue('undoPoint')
+    if(press(11))this.issue('undoPoint')
     else if(press(2))this.issue('route')
-    else if(press(0)||off(4)&&this.flick)this.issue()
-    if(off(4))this.cancelFlick()
+    else if(press(0))this.issue()
   }
   pickPair(add){
-    if(add||this.app.pad||!this.pointerInside||this.cursor.id!=null)return -1
+    if(add||this.app.pad||!this.pointerInside)return -1
     if(snapSite(this.app.sim,this.cursor,this.tool))return -1
     return friendlyIcon(this.app.sim,this.app.side,this.cursor)
   }
   problem(id,pairs){
-    const {sim,side,group}=this.app
+    const {sim,side}=this.app
     if(!sim.players[side].hp)return 'Wait for a revive.'
-    if(id==='go')return sim.teams.some(team=>team.some(o=>o.staged))?'':'Stage an order first.'
-    if(id==='clear')return selectedPairs(sim.teams[side],group).some(o=>o.ready||o.staged)?'':'Nothing on standby.'
     if(!pairs.length)return sim.coop?'No soldier available. Change selection.':'No soldier available. Select another pair.'
-    return unavailable(id==='stage'?'moveRoute':id,pairs,routeEdit(id)?routeGoal(sim,this.cursor,id):null)
+    return unavailable(id,pairs,routeEdit(id)?routeGoal(sim,this.cursor,id):null)
   }
   issue(id=this.tool){
-    this.cancelFlick()
     const app=this.app,{sim,side,group}=app
-    if(app.waiting)return
+    if(app.waiting||!planTools.includes(id))return
     const pairs=livePairs(sim,side,group)
     const why=this.problem(id,pairs)
     if(why){this.feedback(why);this.frame(.1);return}
-    if(Object.hasOwn(travelKeys,id))app.command('planRoe',group,travelKeys[id])
-    else if(id==='stage')app.order('moveRoute',null,false,true)
-    else app.order(id,routeEdit(id)?this.cursor:null)
-    if(id==='moveRoute'&&this.tool===id&&!pairs.some(o=>o.ready)){
-      this.waitCenter||=this.axis>=0
-      this.slot=0;selectSector(this.dial,0)
-    }
+    app.order(id,routeEdit(id)?this.cursor:null)
     this.frame(.1)
   }
   feedback(message){
@@ -491,28 +382,25 @@ export class MapUI{
     this.receiptTime=2.7
   }
   describe(sim,side,group,pad,pairs){
-    const staged=sim.teams.flat().filter(o=>o.staged).length
-    const travel=pairs.length?shared(pairs,ruleName):'Unavailable'
     const steps=pairs.length?shared(pairs,o=>countStops(o.draft.length)+(o.draft.some(p=>p.recon)?' · '+o.draft.filter(p=>p.recon).length+' recon':''),'Split routes'):'—'
-    this.html('plan',`<span>${ico('route',18)} ${steps}</span><span>Travel <b>${travel}</b></span><span class="${staged?'orange':''}">${staged} staged</span>`)
+    const label=(id,original)=>promptFor(this.app.settings,id,pad,original)
+    const move=pad?aimedLabel(this.app.settings,'quick',true):label('quick','F')
+    const start=pairs.some(o=>o.draft.length)?'Move route':'Move here'
+    this.html('plan',`<span>${ico('route',18)} ${steps}</span><span>In field ${key(move)} <b>${start}</b></span>`)
     const id=this.tool,choice=planText[id]
     for(const [i,node] of this.sectors.entries()){
-      const cmd=this.ids[i],disabled=!!this.problem(cmd,pairs)
+      const cmd=planTools[i],disabled=!!this.problem(cmd,pairs)
       if(node.getAttribute('aria-disabled')!==String(disabled))node.setAttribute('aria-disabled',String(disabled))
-      node.classList.toggle('tm-applied',this.page===1&&pairs.some(o=>routeRule(o)===travelKeys[cmd]))
     }
-    const ready=pairs.filter(o=>o.ready).length
     const why=this.problem(id,pairs)
     const changing=routeEdit(id)&&pairs.length&&pairs.every(o=>canChangeStop(o,id,routeGoal(sim,this.cursor,id)))
     let verb=why?'Locked':choice.verb
     if(!why&&changing)verb='Change'
-    if(!why&&id==='moveRoute'&&ready)verb=ready===pairs.length?'Stage':'Split'
     const heading=commandName(id)
-    const label=(id,original)=>promptFor(this.app.settings,id,pad,original)
     const select=padLayout(this.app.settings).select
-    const confirm=this.flick?label('mapFlick',pad?'LB':'—'):label('mapConfirm',pad?'A':'Enter')
+    const confirm=label('mapConfirm',pad?'A':'Enter')
     this.html('center',`<button class="tm-${confirm.toLowerCase().replace(/[^a-z]/g,'')}" data-do="map-confirm" aria-label="${esc(verb+' · '+heading)}" ${why?'disabled':''}>
-      <small>${groupName(sim,side,group)}</small>${why?ico('lock',26):key(confirm)}<strong>${this.flick&&!why?'Release':verb}</strong></button>`)
+      <small>${groupName(sim,side,group)}</small>${why?ico('lock',26):key(confirm)}<strong>${verb}</strong></button>`)
     let hint=why||choice.help
     if(!why&&changing)hint=id==='recon'?'Turn the last waypoint into a recon point. Keep its place in the route.':
       'Turn the last recon point into a regular waypoint and pass through without stopping.'
@@ -529,16 +417,11 @@ export class MapUI{
         hint='Copying needs two soldiers in the same pair. Revive a casualty, switch pairs or go with a teammate.'
     }
     if(!why&&!changing&&sim.intel&&!sim.saved&&id==='route')
-      hint=(pad?'Select Recon point':'Press '+label('mapRight','→')+' for Recon')+' on a gold case to send '+(sim.coop?'both soldiers':'a pair')+' to copy it. Use Move route to start.'
-    if(!why&&id==='moveRoute'){
-      if(ready)hint=ready===pairs.length?'On standby. This route will wait for Execute.':'Split orders. Only the '+(sim.coop?'soldier':'pair')+' on standby will wait.'
-      else if(pairs.some(o=>o.staged?.points))hint='Start this draft now. It replaces the staged route for this selection.'
-    }
+      hint=(pad?'Select Recon point':'Press '+label('mapRight','→')+' for Recon')+' on a gold case to send '+(sim.coop?'both soldiers':'a pair')+' to copy it.'
     this.html('detail',`<strong class="${why?'muted':''}">${heading}</strong><span>${hint}</span>`)
     this.html('keys',hints(pad?[
-      [select,'Select'],[label('mapPrevItem mapNextItem','↑ ↓'),'Step'],[label('mapConfirm','A'),why?'Confirm':verb],
-      [label('mapStage','RB'),'Stage route'],...this.app.settings.toggle?[]:[[label('mapFlick','LB'),this.flick?'Release':'Flick '+select]]
-    ]:[[label('mapUp mapDown mapLeft mapRight','Arrows'),'Select'],[confirm,'Confirm'],[label('mapStage','V'),'Stage route'],[label('mapMove','R'),'Move route']]))
+      [select,'Select'],[label('mapPrevItem mapNextItem','↑ ↓'),'Step'],[confirm,why?'Confirm':verb]
+    ]:[[label('mapUp mapDown mapLeft mapRight','Arrows'),'Select'],[confirm,'Confirm']]))
   }
   operationPanel(sim,side,pad){
     const op=sim.operation,stage=currentStage(op),player=sim.players[side]
@@ -631,11 +514,10 @@ export class MapUI{
     const selected=this.pickPair(shift)
     const blocked=[]
     const plot=routeEdit(tool)||this.pointerInside&&!pad
-    for(let i=0;i<sim.players.length;i++)for(let k=0;k<2;k++){
-      const o=sim.teams[i][k],u=sim.squads[i].find(a=>groupOf(a)===k&&a.hp>0)
+    if(plot&&selected<0)for(let k=0;k<2;k++){
+      if(group&&group!==k+1)continue
+      const o=sim.teams[side][k],u=sim.squads[side].find(a=>groupOf(a)===k&&a.hp>0)
       if(!u)continue
-      if(o.mode==='watch'&&o.mark)fan(c,this.chart,u,o.mark,i?BRAVO:ALPHA)
-      if(i!==side||group&&group!==k+1||!plot||selected>=0)continue
       const key=[site?.code,Math.round(cursor.x*4),Math.round(cursor.z*4),Math.round(u.x),Math.round(u.z),o.draft.length,o.draft.at(-1)?.x,o.draft.at(-1)?.z].join('/')
       if(this.preview[k]?.key!==key)this.preview[k]={key,path:previewRoute(sim,side,k,cursor,tool==='recon'?'recon':'route')}
       if(!this.preview[k].path.length)blocked.push(k+1)

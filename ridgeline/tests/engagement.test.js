@@ -5,16 +5,17 @@ import {advanceRounds,launch} from '../src/ballistics.js'
 import {alpine,bearing,dist,emptyMap,item,rng,up} from '../src/world.js'
 import {aimPitch} from '../src/trajectory.js'
 import {SquadRadio} from '../src/radio.js'
-import {identify,updateSync} from '../src/sync.js'
+import {identify,updateSync,guardMarker} from '../src/sync.js'
 import {Replica,snapshot} from '../src/network.js'
+import {DEFAULT_SQUAD_RANGE,normalizeSquadRange} from '../src/engagement.js'
 import {equipGuard} from '../src/kits.js'
 import {ARMORY} from '../src/arsenal.js'
 
-function field(n=1,difficulty='regular',coop=false){
+function field(n=1,difficulty='regular',coop=false,squadRange,kit='rifleman'){
   const map=emptyMap()
   map.terrain={...alpine,height:()=>0}
   for(let i=0;i<n;i++)map.items.push(item('guard',i*4,-15))
-  const s=new Mission(map,{difficulty,coop,jeeps:false})
+  const s=new Mission(map,{difficulty,coop,jeeps:false,squadRange,squads:[['rifleman',kit]]})
   for(const u of s.friendlies)Object.assign(u,{x:28+u.id*2,z:32,yaw:0})
   Object.assign(s.players[0],{x:-5,z:4,yaw:0})
   Object.assign(s.squads[0][0],{x:0,z:0})
@@ -98,43 +99,94 @@ test('Veterans wait beyond 150 ft except for recon or a shot passing them with s
   assert(s.engage(g,a,1/30))
 })
 
-test('focus, suppress, assault and a numbered sync shot reach past 100 ft',()=>{
-  for(const cmd of ['focus','suppress','push','identify']){
-    const s=field(),a=s.squads[0][0],g=s.guards[0],o=s.teams[0][0]
-    g.z=-40
-    if(cmd==='identify'){
-      assert(identify(s,0,1,g))
-      assert(!s.rounds.length)
-      s.shoot(0)
-    }else{
-      assert(s.order(0,1,cmd,g))
-      assert.equal(s.squadTarget(a,o),g)
-      a.aimTarget=g.id
-      s.engage(a,g,.1,true,null,o)
-    }
-    assert(s.rounds.some(r=>r.shooter===a),cmd)
+test('the chosen skill range governs routine fire, callouts and the guest snapshot',()=>{
+  assert.equal(normalizeSquadRange(NaN),DEFAULT_SQUAD_RANGE)
+  assert.equal(normalizeSquadRange(-1),5)
+  assert.equal(normalizeSquadRange(1e6),150)
+  for(const range of [8,48,90]){
+    const s=field(1,'regular',true,range),a=s.squads[0][0],g=s.guards[0],o=s.teams[0][0]
+    assert(s.order(0,1,'free'))
+    g.z=-range-.1
+    assert(!s.squadTarget(a,o))
+    assert(!new SquadRadio(s,0).step([],0))
+    g.z=-range
+    assert.equal(s.squadTarget(a,o),g)
+    assert.equal(new SquadRadio(s,0).step([],0)?.actor,a)
+    a.aimTarget=g.id
+    assert(s.engage(a,g,1/30,false,null,o))
+    assert(s.rounds.some(r=>r.shooter===a))
+    const copy=field(1,'regular',true)
+    assert(new Replica(copy).accept(snapshot(s,0)))
+    assert.equal(copy.squadRange,range)
   }
 })
 
-test('passive sightings create IDs, require a real shot and do not immediately re-arm',()=>{
-  const s=field(2),p=s.players[0],a=s.squads[0][0]
-  s.order(0,0,'hold')
-  for(let i=0;i<22;i++)s.step(1/30)
-  assert(s.sync[0].targets.every(t=>t.auto))
-  assert.equal(s.sync[0].targets.length,2)
-  assert.equal(a.ammo,30)
-  const g=s.guards[0]
-  p.yaw=bearing(p,g);p.pitch=Math.atan2(up(g)-up(p),dist(p,g))
+test('a numbered sync shot reaches past the normal skill range under either fire rule',()=>{
+  for(const cmd of ['silent','free']){
+    const s=field(1,'regular',false,8),a=s.squads[0][0],g=s.guards[0]
+    g.z=-40
+    assert(s.order(0,1,cmd))
+    assert(identify(s,0,1,g))
+    assert(!s.rounds.length)
+    s.shoot(0)
+    assert(s.rounds.some(r=>r.shooter===a))
+  }
+})
+
+test('extending skill range also lets a numbered rifle take a normally available shot',()=>{
+  const s=field(1,'regular',false,90),a=s.squads[0][0],g=s.guards[0]
+  g.z=-90
+  assert(s.order(0,1,'free'))
+  assert.equal(s.squadTarget(a,s.teams[0][0]),g)
+  assert(identify(s,0,1,g))
+  assert.equal(s.sync[0].assignments[0],1)
   s.shoot(0)
-  assert.equal(a.ammo,29)
-  assert.equal(s.sync[0].targets.length,0)
-  for(let i=0;i<15;i++)s.step(1/30)
-  assert.equal(s.sync[0].targets.length,0)
+  assert(s.rounds.some(r=>r.shooter===a))
+})
+
+test('a visible numbered target beyond rifle range gets attention from its selected group',()=>{
+  const s=field(1,'regular',true),[a,b]=s.squads[0],g=s.guards[0]
+  Object.assign(b,{x:3,z:0})
+  g.z=-90
+  assert(identify(s,0,1,g))
+  assert.deepEqual(s.sync[0].assignments,[0,0])
+  assert(!s.squadTarget(a,s.teams[0][0]))
+  assert.equal(a.attention,g.id)
+  assert(!s.squadTarget(b,s.teams[0][1]))
+  assert.equal(b.attention,null)
+})
+
+test('only Recon specialists automatically tag sightings, without charges or numbered targets',()=>{
+  for(const kit of ['rifleman','recon']){
+    const s=field(2,'regular',false,8,kit),a=s.squads[0][0],[g,h]=s.guards
+    const ammo=a.ammo,charges=a.charges
+    s.order(0,0,'hold')
+    h.z=-101
+    for(let i=0;i<20;i++)s.step(1/30)
+    assert.deepEqual(guardMarker(s,0,g),kit==='recon'?{number:0}:null)
+    assert(!guardMarker(s,0,h))
+    assert.equal(s.stats.scanTags,kit==='recon'?1:0)
+    assert.equal(s.sync[0].targets.length,0)
+    assert.equal(a.charges,charges)
+    assert.equal(a.ammo,ammo)
+    s.shoot(0)
+    assert.equal(a.ammo,ammo)
+    if(kit==='recon'){
+      s.world.visible=()=>false
+      g.known=g.tagged=.1
+      for(let i=0;i<10;i++)s.step(1/30)
+      assert(!guardMarker(s,0,g))
+      a.hp=0
+      s.world.visible=()=>true
+      for(let i=0;i<10;i++)s.step(1/30)
+      assert(!guardMarker(s,0,g))
+    }
+  }
 })
 
 test('the third mark and the player’s reticle reservation survive a co-op snapshot',()=>{
   const s=field(5,'regular',true),copy=field(5,'regular',true)
-  for(const g of s.guards)s.order(0,0,'mark',g)
+  for(const g of s.guards)identify(s,0,0,g)
   const p=s.players[0],g=s.guards[2]
   p.yaw=bearing(p,g);p.pitch=Math.atan2(up(g)-up(p),dist(p,g))
   updateSync(s,0)

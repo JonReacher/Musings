@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Mission,neutral,up,acquire,lookPoint,EXFIL,RELOAD} from '../src/sim.js'
+import {identify} from '../src/sync.js'
 import {MAX_HP} from '../src/combat.js'
 import {actors,bearing,checkMission,defaultMap,dist,emptyMap,item,pos,rng} from '../src/world.js'
 
@@ -34,9 +35,7 @@ test('First Light requires help and can be completed silently with one pair',()=
   s.order(0,0,'hold')
   s.order(0,0,'silent')
   s.inputs[0].crouch=true
-  run(s,11)
-  s.order(0,1,'tight')
-  s.order(0,1,'column')
+  run(s,8)
   s.order(0,1,'follow')
   const approach=[[-48,35],[-54,14],[-52,-28],[-38,-49],[-12,-52],[0,-35],
     [1.5,-24],[4.5,-20.6],[4.6,-16.1]]
@@ -45,8 +44,8 @@ test('First Light requires help and can be completed silently with one pair',()=
   assert.equal(s.nextInteraction(0)?.action,'needHelp')
   s.interact(0)
   assert.equal(s.saved,false)
-  s.order(0,1,'slip',pos(5.1,-14.65))
-  run(s,1.5)
+  s.order(0,1,'move',pos(5.1,-14.65))
+  for(let j=0;j<180&&s.nextInteraction(0)?.action!=='vip';j++)s.step(step)
   assert.equal(s.nextInteraction(0)?.action,'vip')
   s.interact(0)
   assert.equal(s.release.helper,s.squads[0][0].id)
@@ -128,7 +127,7 @@ test('Patrol cones, concealment and solid cover change detection, with recovery 
   assert.ok(s.alertUntil<s.time)
 })
 
-test('Hearing a sprint causes investigation. A silent pair never starts shooting',()=>{
+test('Hearing a sprint causes investigation. Hold fire waits for hostile fire',()=>{
   const s=field([item('guard',-9,46,0)])
   s.order(0,0,'silent')
   s.inputs[0]={...neutral(),yaw:0,z:1,sprint:true}
@@ -136,7 +135,9 @@ test('Hearing a sprint causes investigation. A silent pair never starts shooting
   assert.equal(s.guards[0].phase,'search')
   s.inputs[0]=neutral()
   run(s,5)
-  assert.equal(s.events.some(e=>e.type==='shot'&&s.units[e.id].role==='ally'),false)
+  const shots=s.events.filter(e=>e.type==='shot')
+  assert.equal(s.units[shots[0].id].role,'guard')
+  assert(shots.some(e=>s.units[e.id].role==='ally'))
 })
 
 test('Aimed shots, guard tags and reloads respect line of sight, head height and spare ammo',()=>{
@@ -146,14 +147,12 @@ test('Aimed shots, guard tags and reloads respect line of sight, head height and
   const target=lookPoint(s,p,yaw,pitch)
   assert.equal(target.id,g.id)
   assert.equal(acquire(s,p,yaw,pitch).head,true)
-  s.order(0,0,'mark',target)
-  assert.equal(s.pings[0].id,g.id)
-  assert.ok(g.known>10)
-  s.order(0,2,'sync')
+  assert(identify(s,0,0,target))
+  assert.equal(s.sync[0].targets[0].id,g.id)
   s.inputs[0]={...neutral(),aim:true,yaw,pitch,fire:true}
   s.step(step)
-  assert.equal(s.teams[0][0].roe,'return')
-  assert.equal(s.teams[0][1].roe,'return')
+  assert.equal(s.teams[0][0].roe,'hold')
+  assert.equal(s.teams[0][1].roe,'hold')
   assert.equal(p.ammo,29)
   s.inputs[0].fire=false
   assert.equal(s.rounds.length,5)
@@ -170,27 +169,22 @@ test('Aimed shots, guard tags and reloads respect line of sight, head height and
   assert.equal(s.pings[0],null)
 })
 
-test('Squads keep independent plans until either leader gives Execute',()=>{
+test('Each leader starts only the selected soldier’s route',()=>{
   const s=field([],{coop:true})
   const dest=pos(-14,40),second=pos(-27,39),other=pos(31,26)
   for(const side of [0,1])s.order(side,0,'hold')
-  assert.equal(s.order(0,1,'stage'),true)
-  s.order(0,1,'slip',dest)
-  s.order(1,2,'stage')
-  s.order(1,2,'flankR',other)
+  s.order(0,1,'route',dest)
+  s.order(1,2,'route',other)
   run(s,2)
-  assert.equal(s.teams[0][0].mode,'hold')
-  assert.equal(s.teams[1][1].mode,'hold')
-  assert.equal(s.teams[1][1].staged.cmd,'flankR')
-  s.order(1,0,'go')
   const [a,b]=s.teams
+  assert(s.order(0,1,'moveRoute'))
+  assert.equal(b[1].mode,'hold')
+  assert(s.order(1,2,'moveRoute'))
   assert.equal(a[0].mode,'move')
   assert.equal(a[0].roe,'hold')
-  assert.equal(a[0].sneak,true)
   assert.equal(a[1].mode,'hold')
   assert.equal(b[0].mode,'hold')
-  assert.equal(b[1].points.length,2)
-  assert.ok(b[1].points[0].x>23)
+  assert.deepEqual(b[1].points,[other])
   s.order(0,1,'route',dest)
   s.order(0,1,'route',second)
   assert.deepEqual(a[0].points,[dest])
@@ -210,11 +204,6 @@ test('Six-stop route cap, cancel and unsupported orders leave the active route i
   const s=field(),o=s.teams[0][0]
   for(let i=0;i<6;i++)assert.equal(s.order(0,1,'route',pos(-10,44-i*2)),true)
   assert.equal(s.order(0,1,'route',pos(-12,26)),false)
-  s.order(0,1,'stage')
-  s.order(0,1,'push',pos(23,38))
-  s.order(0,1,'clear')
-  s.order(0,0,'go')
-  assert.equal(o.staged,null)
   assert.equal(o.points.length,0)
   assert.equal(o.draft.length,6)
   assert.equal(s.order(0,1,'moveRoute'),true)
@@ -227,34 +216,9 @@ test('Six-stop route cap, cancel and unsupported orders leave the active route i
   assert.equal(o.points.length,6)
 })
 
-test('Watch, focused fire and suppression use the chosen sector and stop when complete',()=>{
-  const s=field([item('guard',-9,30),item('guard',-35,53,3)])
-  const [front,left]=s.guards,a=s.squads[0][0],o=s.teams[0][0]
-  s.order(0,0,'hold')
-  s.order(0,1,'free')
-  s.order(0,2,'silent')
-  s.order(0,1,'watch',left)
-  assert.equal(s.squadTarget(a,o),left)
-  s.order(0,1,'focus',front)
-  assert.equal(s.squadTarget(a,o),front)
-  run(s,9)
-  assert.equal(front.hp,0)
-  assert.equal(left.hp,MAX_HP)
-  assert.equal(o.mode,'hold')
-  assert.equal(o.roe,'hold')
-  s.order(0,1,'suppress',pos(-5,43))
-  run(s,7.2)
-  assert.equal(o.mode,'hold')
-  const shots=s.events.filter(e=>e.type==='shot'&&s.units[e.id].role==='ally').length
-  assert.ok(shots>6)
-  run(s,2)
-  assert.equal(s.events.filter(e=>e.type==='shot'&&s.units[e.id].role==='ally').length,shots)
-})
-
 test('A medic can bring back a soldier and a leader. Losing every rescuer ends the mission',()=>{
   const s=field(),p=s.players[0],unit=s.squads[0][0]
   s.damage(p,unit,100)
-  assert.equal(s.order(0,2,'help'),true)
   run(s,7)
   assert.equal(unit.hp,MAX_HP)
   s.damage(unit,p,100)
@@ -269,16 +233,12 @@ test('A medic can bring back a soldier and a leader. Losing every rescuer ends t
 
 test('Navigation around obstacles and formation spacing keep live actors on passable ground',()=>{
   const s=new Mission(quiet()),p=s.players[0]
-  for(const formation of ['column','line','wedge']){
-    s.order(0,0,formation)
-    s.order(0,0,'spread')
-    run(s,6)
-    assert.ok(s.squads[0].every(a=>!s.world.blocked(a.x,a.z,.349)))
-    const wide=s.squads[0].reduce((n,u)=>n+dist(u,p),0)
-    s.order(0,0,'tight')
-    run(s,6)
-    assert.ok(s.squads[0].reduce((n,u)=>n+dist(u,p),0)<wide)
-  }
+  run(s,6)
+  assert.ok(s.squads[0].every(a=>!s.world.blocked(a.x,a.z,.349)))
+  const wide=s.squads[0].reduce((n,u)=>n+dist(u,p),0)
+  s.inputs[0].crouch=true
+  run(s,6)
+  assert.ok(s.squads[0].reduce((n,u)=>n+dist(u,p),0)<wide)
   const random=rng(667)
   let a=p
   for(let j=0;j<50;j++){
@@ -296,7 +256,7 @@ test('Both covered starts hide every friendly from every guard',()=>{
   }
 })
 
-test('The opening route waits for Move route, pauses in place, then reaches each stop in sequence',()=>{
+test('The opening route waits for Move route, then reaches each stop in sequence',()=>{
   const s=new Mission(firstLight),o=s.teams[0][0]
   const start=s.squads[0].map(u=>pos(u.x,u.z))
   s.order(0,0,'hold')
@@ -310,12 +270,6 @@ test('The opening route waits for Move route, pauses in place, then reaches each
   assert(s.order(0,0,'moveRoute',pos(14,9)))
   assert.deepEqual(o.points,stops)
   assert(!o.draft.length)
-  run(s,1)
-  s.order(0,1,'pauseRoute')
-  const frozen=s.squads[0].map(u=>pos(u.x,u.z))
-  run(s,2)
-  assert(s.squads[0].every((u,i)=>!dist(u,frozen[i])))
-  s.order(0,1,'pauseRoute')
   let completed=0
   for(let i=0;i<270;i++){
     s.step(step)
@@ -330,33 +284,19 @@ test('The opening route waits for Move route, pauses in place, then reaches each
   assert(s.squads[0].slice(2).every((u,i)=>!dist(u,start[i+2])))
 })
 
-test('Planning preserves a medic task, active path, fire rule and an independent standby copy',()=>{
-  const s=field([],{coop:true}),o=s.teams[0][0]
+test('Planning preserves the active path and its fire rule. Hold keeps the next draft',()=>{
+  const s=field([],{coop:true}),o=s.teams[0][0],soldier=s.squads[0][0]
   const first=pos(0,30),second=pos(0,22)
-  s.order(0,1,'silent')
+  s.order(0,1,'free')
   s.order(0,1,'move',first)
-  s.squads[0][1].hp=0
-  s.order(0,1,'help')
-  const medic=s.squads[0].find(a=>a.rescue!=null)
-  assert(medic)
   run(s,.1)
-  const previous=medic.path
-  s.order(0,1,'stage')
-  s.order(0,1,'move',first,true)
+  const previous=soldier.path
   s.order(0,1,'route',second)
-  assert(o.ready)
-  s.order(0,1,'moveRoute')
-  s.order(0,1,'undoPoint')
-  assert.deepEqual(o.staged.points,[first,second])
-  assert.equal(medic.rescue,s.squads[0][1].id)
-  assert.equal(previous,medic.path)
+  assert.equal(previous,soldier.path)
   assert.deepEqual(o.points,[first])
-  assert(s.order(1,0,'go'))
-  assert.deepEqual(o.points,[first,second])
-  assert.deepEqual(o.draft,[first])
-  assert.equal(o.roe,'hold')
+  assert.equal(o.roe,'free')
   s.order(0,1,'hold')
-  assert.deepEqual(o.draft,[first])
+  assert.deepEqual(o.draft,[second])
   assert(!o.points.length)
   s.order(0,1,'clearDraft')
   assert(!o.draft.length)

@@ -23,15 +23,15 @@ export function inputContext(input){
     if(r.lobby.visible)return 'lobby'
     return r.right||r.latch||input.router.held('rangeAim')?'rangeAds':'range'
   }
-  return ['layout','editor','map'].includes(app.screen)?app.screen:'menu'
+  return ['editor','map'].includes(app.screen)?app.screen:'menu'
 }
 
 const movement={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',
   lookUp:'ArrowUp',lookDown:'ArrowDown',lookLeft:'ArrowLeft',lookRight:'ArrowRight'}
 const dial={dialUp:12,dialDown:13,dialLeft:14,dialRight:15}
-const wheelSlot={wheelUp:0,wheelRight:2,wheelDown:4,wheelLeft:6}
+const wheelSlot={wheelUp:0,wheelRight:1,wheelDown:2,wheelLeft:3}
 const mapSlot={mapUp:0,mapRight:1,mapDown:2,mapLeft:3}
-const mapAction={mapRoute:'route',mapAdd:'route',mapUndo:'undoPoint',mapStage:'stage',mapMove:'moveRoute',mapExecute:'go'}
+const mapAction={mapRoute:'route',mapAdd:'route',mapUndo:'undoPoint'}
 const fieldContexts=new Set(['field','ads','scope','variable','tool','bin','down','grenade','drive'])
 
 // Non-field controllers use the original navigation and stick logic.
@@ -126,14 +126,6 @@ export function triggerAction(input,entry,down){
     }else range.right=down
     return
   }
-  if(id==='mapFlick'){
-    const map=app.mapUI
-    if(app.screen!=='map'||app.settings.toggle)return
-    if(down){map.holding=true;map.flick=false}
-    else if(map.flick)map.issue()
-    else map.cancelFlick()
-    return
-  }
   if(id==='mapPan'){
     if(app.screen==='map')app.mapUI.panInput(down,event,trigger==='tap')
     return
@@ -159,10 +151,7 @@ export function triggerAction(input,entry,down){
   if(!down)return
   if(dial[id])return input.adjustScope(dial[id])
   if(wheelSlot[id]!=null)return app.radial.hover(wheelSlot[id])
-  if(mapSlot[id]!=null){
-    app.mapUI.flick=app.mapUI.holding
-    return app.mapUI.select(mapSlot[id])
-  }
+  if(mapSlot[id]!=null)return app.mapUI.select(mapSlot[id])
   if(mapAction[id])return app.mapUI.issue(mapAction[id])
   if(id.startsWith('soldier')){
     const soldier=app.sim.squads[app.side][+id.at(-1)]
@@ -197,8 +186,6 @@ export function triggerAction(input,entry,down){
     case 'vision':return input.cycleVision()
     case 'hold':return app.hold()
     case 'roe':return app.order('roe')
-    case 'execute':return app.order('go')
-    case 'mark':case 'mapMark':return app.order('mark')
     case 'quick':{
       const order=input.quick()
       if(order.reason)return app.feedback(order.reason)
@@ -215,24 +202,18 @@ export function triggerAction(input,entry,down){
     case 'grenadeCancel':return input.setTool(false)
     case 'wheelConfirm':case 'wheelSelect':return app.radial.choose()
     case 'wheelBack':return app.radial.back()
-    case 'wheelNext':return app.radial.nextPage()
-    case 'wheelEdit':return app.radial.configure()
-    case 'wheelStage':return app.radial.stage()
     case 'wheelPrevItem':case 'wheelNextItem':return app.radial.cycle(id==='wheelPrevItem'?-1:1)
     case 'wheelPrevPair':case 'wheelNextPair':return app.groupBy(id==='wheelPrevPair'?-1:1)
-    case 'mapNext':return app.mapUI.nextPage()
     case 'mapZoom':return app.mapUI.toggleZoom()
     case 'mapConfirm':return app.mapUI.issue()
     case 'mapPrevItem':case 'mapNextItem':
-      app.mapUI.flick=app.mapUI.holding
       return app.mapUI.cycle(id==='mapPrevItem'?-1:1)
     case 'mapPoint':return app.mapUI.pointerAction()
-    case 'mapFine':case 'queue':return
+    case 'mapFine':return
     case 'armScrollIn':case 'armScrollOut':return app.setup.armory.stage.scroll(id==='armScrollIn',event)
     case 'editScrollIn':case 'editScrollOut':return app.editor.scroll(id==='editScrollIn',event)
     case 'setupAll':case 'setupReset':return $(id==='setupAll'?'[data-do="sq-all"]':'[data-do="sq-default"]').click()
     case 'setupDone':return app.back()
-    case 'layoutPrev':case 'layoutNext':return app.wheelEditor.stepFilter(id==='layoutPrev'?-1:1)
     case 'rangeHigh':case 'rangeLow':{
       const r=app.setup.armory.range
       if(r.spec.sight.low&&r.low!==(id==='rangeLow'))r.action('power')
@@ -266,7 +247,6 @@ export function sendShortcut(input,entry){
   }
   if(app.setup.active&&app.setup.key(e))return
   if(app.screen==='editor'&&app.editor.key(e))return
-  if(app.screen==='layout'&&app.wheelEditor.key(e))return
   if(code.startsWith('Arrow'))input.nav(code.slice(5))
   else if(code==='Enter'&&!e.repeat)input.pressNav()
 }

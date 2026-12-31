@@ -1,13 +1,15 @@
 import {groupOf,groupName,groupMembers} from './squad.js'
 import {dist2,PI,TAU} from './world.js'
-import {eye,focusShot,roes} from './sim.js'
+import {eye,roes} from './sim.js'
+import {spots} from './engagement.js'
+import {SCAN_SECONDS} from './equipment.js'
 import {assisting} from './combat.js'
 import {TOOLS} from './kits.js'
 
 export const RECON_SECONDS=6,REPORT_SECONDS=18,RECON_RANGE=60
-const SCAN_INTERVAL=.5,REPLY_SECONDS=5
+const SCAN_INTERVAL=.5
 
-// Only the host needs the scan clock and incoming fire history. A fresh
+// Only the host needs the scan clock. A fresh
 // assignment to the same pair starts a new observation, even at the same pin.
 const posts=new WeakMap()
 const available=(s,a)=>a.hp>0&&a.rescue==null&&a.attending==null&&!assisting(s,a)
@@ -59,13 +61,13 @@ function resetAim(s,side,k){
 }
 
 // The reached waypoint has already been removed. Leave the travel fire
-// rule, the remaining route, draft and staged orders untouched.
+// rule, the remaining route and draft untouched.
 export function beginRecon(s,side,k){
   const o=s.teams[side][k]
-  o.mode='recon';o.reconRule=null
+  o.mode='recon'
   o.reconUntil=o.points.length?s.time+RECON_SECONDS:0
   resetAim(s,side,k)
-  const post={start:s.time,heading:groupMembers(s,side,k)[0].yaw,incoming:new Map()}
+  const post={start:s.time,heading:groupMembers(s,side,k)[0].yaw}
   posts.set(o,post)
   s.emit('arrive',{side,group:k+1})
   scan(s,side,k,post,true)
@@ -78,7 +80,7 @@ export function updateRecon(s,side,k,dt){
   if(o.paused&&o.reconUntil)o.reconUntil+=dt
   if(!o.paused&&o.reconUntil&&s.time+1e-8>=o.reconUntil){
     posts.delete(o)
-    o.mode='move';o.reconUntil=0;o.reconRule=null
+    o.mode='move';o.reconUntil=0
     resetAim(s,side,k)
     s.message(groupName(s,side,k+1)+' · Route resumed · '+roes[o.roe],side)
   }else if(s.time+1e-8>=post.next)scan(s,side,k,post)
@@ -92,25 +94,18 @@ export function reconHeading(s,a){
   return post.heading+(a.slot%2?1:-1)*(s.coop?phase:PI*.5*(1-Math.cos(phase)))
 }
 
-// Global alarms or a shot at the other pair do not authorize a response.
-// Register both the intended victim of a shot and anyone actually struck.
-export function recordIncoming(s,guard,victim){
-  if(guard.role!=='guard'||victim.role!=='ally')return
-  const o=s.teams[victim.side][groupOf(victim)]
-  if(o.mode==='recon')posts.get(o)?.incoming.set(guard.id,s.time+REPLY_SECONDS)
-}
-
-export function reconTarget(s,a){
-  const o=s.teams[a.side][groupOf(a)],post=posts.get(o)
-  if(o.mode!=='recon'||!post||!available(s,a))return null
-  let best=Infinity,target=null
-  for(const [id,until] of post.incoming){
-    const g=s.units[id]
-    if(s.time>=until||!g?.hp){post.incoming.delete(id);continue}
-    const d=dist2(a,g)
-    if(d<best&&focusShot(s.world,a,g)){best=d;target=g}
+// Recon specialists share sightings at any time. This never spends a
+// scope charge or assigns a numbered target for a coordinated shot.
+export function tagContacts(s,side){
+  for(const a of s.squads[side]){
+    if(a.kit!=='recon'||!available(s,a)||a.transport!=null)continue
+    for(const g of s.guards){
+      if(!spots(s,a,g,TOOLS.scanner.radius))continue
+      if(!g.tagged)s.stats.scanTags++
+      g.tagged=Math.max(g.tagged,SCAN_SECONDS)
+      g.known=Math.max(g.known,g.tagged)
+    }
   }
-  return target
 }
 
 export function expireReports(s){

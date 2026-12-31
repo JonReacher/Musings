@@ -528,16 +528,16 @@ function intel(c,X,sim,side){
     c.restore()
   }
 }
-function routeStop(c,X,p,n,col,waiting,draft){
-  const x=X(p.x),z=X(p.z),edge=waiting?GOLD:col
+function routeStop(c,X,p,n,col,draft){
+  const x=X(p.x),z=X(p.z)
   const ink=draft?col:'#10201e',bg=draft?'#091617':col
   if(p.recon){
     // An eye and R prefix survive downscaling and distinguish a scan
     // from a move even when its colour is shared by both pairs.
     c.beginPath();c.moveTo(x-28,z)
     c.quadraticCurveTo(x,z-36,x+28,z);c.quadraticCurveTo(x,z+36,x-28,z)
-    c.fillStyle=bg;c.fill();c.lineWidth=3;c.strokeStyle=edge;c.stroke()
-  }else ring(c,x,z,14,edge,2.75,bg)
+    c.fillStyle=bg;c.fill();c.lineWidth=3;c.strokeStyle=col;c.stroke()
+  }else ring(c,x,z,14,col,2.75,bg)
   label(c,x,z+.6,(p.recon?'R':'')+n,ink,'center','600 23px Condensed',false)
 }
 export class Chart {
@@ -768,7 +768,7 @@ export class Chart {
         const groups=sim.teams[i].map((_,j)=>groupMembers(sim,i,j))
         const callSign=group=>sim.coop?groupName(sim,i,group).toUpperCase():(i?'B':'A')+group
         for(let j=0;j<2;j++){
-          const o=sim.teams[i][j],who=groups[j][0]
+          const o=sim.teams[i][j]
           if(groups[j].every(u=>u.waiting))continue
           if(o.mode==='recon'){
             const center=groups[j].find(u=>u.hp)
@@ -781,27 +781,25 @@ export class Chart {
               label(c,x+direction*87,clamp(z,16,limit-16),callSign(j+1)+' · RECON',col)
             }
           }
-          if(o.mark)route(c,X,[who,o.mark],o.mode==='suppress'?FOE:col,2,[3,6])
-          if(o.staged?.p){route(c,X,[who,o.staged.p],GOLD,2,[10,8]);ring(c,X(o.staged.p.x),X(o.staged.p.z),9,GOLD,2)}
         }
         for(const {pair,kind,points,first} of squadRoutes(sim.teams[i])){
           const selected=side===i&&(!pair||!group||group===pair)
-          const draft=kind==='draft',staged=kind==='staged',paused=kind==='paused'
+          const draft=kind==='draft'
           c.save()
           c.globalAlpha=selected?1:.78
           for(const j of pair?[pair-1]:[0,1]){
             const origin=groups[j].find(u=>u.hp)
             if(origin){
               const path=arid?this.plannedPath(sim.world,origin,points):[origin,...points]
-              route(c,X,path,col,selected?3.4:2,draft?[8,6]:staged?[3,6]:[])
+              route(c,X,path,col,selected?3.4:2,draft?[8,6]:[])
             }
           }
           points.forEach((q,k)=>{
             const x=X(q.x),y=X(q.z)
-            routeStop(c,X,q,first+k,col,staged||paused,draft||staged)
+            routeStop(c,X,q,first+k,col,draft)
             if(!k){
               label(c,clamp(x,56,limit-56),y<48?y+34:y-34,
-                (pair?callSign(pair):leaders[i].toUpperCase())+(paused?' Ⅱ':staged?' · WAIT':''),col)
+                pair?callSign(pair):leaders[i].toUpperCase(),col)
             }
           })
           c.restore()
@@ -815,8 +813,6 @@ export class Chart {
         }
         if(side===i)ring(c,X(p.x),X(p.z),20,col,2)
         arrow(c,X(p.x),X(p.z),p.yaw,col,1.37)
-        const ping=sim.pings[i]
-        if(ping)objective(c,X,ping,ping.kind.toUpperCase(),ping.kind==='danger'?FOE:col,false,limit)
       })
       intel(c,X,sim,side)
     }

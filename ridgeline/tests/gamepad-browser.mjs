@@ -96,21 +96,23 @@ try{
   await js('tick();tap(0);tick([1],undefined,3);tick()')
   assert.ok(await js('g.sim.saved && player.crouch && !player.sprinting'))
   await js('tick();tap(1);tap(14);tap(13);tap(5)')
-  assert.deepEqual(await js('[g.group,g.sim.teams[0][0].mode,g.sim.pings[0].kind]'),[1,'hold','mark'])
+  assert.deepEqual(await js('[g.group,g.sim.teams[0][0].mode,g.sim.stats.commands]'),[1,'hold',1])
   await js('tick([12])')
-  assert.deepEqual(await js('[g.sim.teams[0][0].roe,player.zoom]'),['return',0])
-  await js('tick();tap(12);tap(13)')
-  assert.deepEqual(await js('[g.sim.teams[0][0].roe,g.sim.teams[0][0].mode]'),['sync','follow'])
+  assert.deepEqual(await js('[g.sim.teams[0][0].roe,player.zoom]'),['hold',0])
+  await js('tick()')
+  assert.equal(await js('g.sim.teams[0][0].roe'),'free')
+  await js('tap(12);tap(13)')
+  assert.deepEqual(await js('[g.sim.teams[0][0].roe,g.sim.teams[0][0].mode]'),['hold','follow'])
   await js('hold490(12)')
-  assert.deepEqual(await js('[g.input.zoom,g.sim.teams[0][0].roe]'),[0,'sync'])
+  assert.deepEqual(await js('[g.input.zoom,g.sim.teams[0][0].roe]'),[0,'hold'])
   await js('poll([12],undefined,.01)')
   assert.equal(await js('g.input.zoom'),3)
   await js('tick([12],undefined,6);tick()')
-  assert.deepEqual(await js('[player.zoom,g.sim.teams[0][0].roe]'),[3,'sync'])
+  assert.deepEqual(await js('[player.zoom,g.sim.teams[0][0].roe]'),[3,'hold'])
   await js('tap(1)')
   assert.deepEqual(await js('[player.zoom,player.crouch]'),[0,false])
   await js('tick([12],undefined,6);tick();tap(12)')
-  assert.deepEqual(await js('[player.zoom,g.sim.teams[0][0].roe]'),[0,'sync'])
+  assert.deepEqual(await js('[player.zoom,g.sim.teams[0][0].roe]'),[0,'hold'])
   await js('tick([4]);tick([4,7],[-1,0,1,0]);tick([7],[-1,0,1,0],2)')
   assert.deepEqual(await js('[g.radial.active,player.yaw,player.ammo]'),[false,0,30])
   await js('tick();tick([6,7],[0,0,.5,-.5])')
@@ -140,7 +142,7 @@ try{
   await fieldChecks(js)
   await squadChecks(js)
   assert.deepEqual(errors,[])
-  console.log('Xbox sprint, IDs, switching, optics, knife, LS wheel, recon routes, staged orders, reconnect and rescue passed.')
+  console.log('Xbox sprint, IDs, switching, optics, knife, LS wheel, recon routes, aimed movement, reconnect and rescue passed.')
 }finally{await browser.close()}
 
 async function fieldChecks(js){
@@ -153,7 +155,7 @@ async function fieldChecks(js){
   await js('poll();g.input.sample(.02);poll([6]);poll([6,10],forward)')
   assert(await js('!g.input.sample(.02).sprint && g.sim.sync[0].targets[0]?.id===enemy.id'))
   // Resolve this encounter before the guard has time to notice the player.
-  // A knife opportunity takes priority over the usual RS quick order.
+  // The same stick click is a takedown once the sights are lowered.
   await js('poll();window.beforeKnife=g.sim.stats.commands;push(11)')
   assert(await js('enemy.dead && g.sim.stats.takedowns===1 && g.sim.stats.commands===beforeKnife'))
   await js('tick([3])')
@@ -172,7 +174,7 @@ async function squadChecks(js){
   // release should change orders, recipients or binocular state.
   assert.deepEqual(await js(`poll([12]);poll([6]);poll()
     for(const n of [12,13,14,15]){poll([6,n]);poll([n]);poll()}
-    [g.group,orders(),team[0].roe,team[0].mode,i.zoom]`),[0,0,'return','follow',0])
+    [g.group,orders(),team[0].roe,team[0].mode,i.zoom]`),[0,0,'hold','follow',0])
   // Down is still Hold/Follow on a tap. A long press changes the camera
   // once, consumes the release and is cancelled by raising the weapon.
   assert.deepEqual(await js('hold490(13);[g.view.vision,orders()]'),[0,0])
@@ -182,18 +184,21 @@ async function squadChecks(js){
     assert.deepEqual(await js('hold490(13);poll([13]);poll();[g.view.vision,orders(),team[0].mode]'),[mode,0,'follow'])
   }
   assert.deepEqual(await js('[push(14),g.group,push(15),g.group,push(15),g.group].filter(Number.isInteger)'),[1,2,0])
-  assert.deepEqual(await js(`poll([12,14]);poll([12]);poll();[g.group,team[0].roe,orders()]`),[1,'return',0])
+  assert.deepEqual(await js(`poll([12,14]);poll([12]);poll();[g.group,team[0].roe,orders()]`),[1,'hold',0])
   await js('g.settings.cyclePairs=true;push(15)')
   assert.equal(await js('g.group'),2)
-  await js('g.settings.cyclePairs=false;push(14);window.aimed=i.quick().point;tick([11],undefined,3);tick()')
+  // A point order requires the sights on Xbox. Pressing LT and RS in
+  // the same sample should be enough, even with the stick held down.
+  await js('g.settings.cyclePairs=false;push(14);push(11);push(5)')
+  assert.equal(await js('orders()'),0)
+  await js('window.aimed=i.quick().point;poll([6,11]);poll([6,11]);poll()')
   assert.equal(await js('orders()'),1)
   assert.deepEqual(await js('[team[0].points[0],team[1].mode]'),[await js('aimed'),'follow'])
+  await js('tick()')
   assert(await js('effects.includes(32)&&effects.includes(78)'))
-  await js(`g.settings.quickButton='rb';tap(11);tap(5)`)
-  assert.deepEqual(await js('[g.sim.pings[0].kind,orders()]'),['mark',2])
-  await js(`g.settings.quickButton='rs';g.settings.rumble='off';effects.length=0
-    i.pitch=1;push(11);i.pitch=-.52;g.waiting=true;poll([4,7,11,15],north);g.waiting=false;poll([7]);poll()`)
-  assert.deepEqual(await js('[r.active,g.group,orders(),g.tapFire]'),[false,1,2,false])
+  await js(`g.settings.rumble='off';effects.length=0
+    g.waiting=true;poll([4,7,11,15],north);g.waiting=false;poll([7]);poll()`)
+  assert.deepEqual(await js('[r.active,g.group,orders(),g.tapFire]'),[false,1,1,false])
 
   // A latched selection survives the trip to A. RS alone cannot select or
   // replace an order, even when held all the way to the edge.
@@ -202,73 +207,53 @@ async function squadChecks(js){
   assert.match(await js('r.hints.textContent'),/LS\s*Point/)
   assert.equal(await js('tick([],[0,0,-1,0]);r.index'),-1)
   const before=await js('g.sim.time')
-  await js('tick([],west);tick([],[0,0,1,0],9)')
+  await js('tick([],north);tick([],[0,0,1,0],9)')
   assert(Math.abs(await js('g.sim.time')-before-.25)<.034)
-  assert.deepEqual(await js('[r.active,r.latched,r.index]'),[true,true,6])
+  assert.deepEqual(await js('[r.active,r.latched,r.index]'),[true,true,0])
   await js('tap(0)')
-  assert.deepEqual(await js('[r.active,team[0].mode,orders()]'),[false,'hold',3])
+  assert.deepEqual(await js('[r.active,team[0].mode,orders()]'),[false,'hold',2])
   await js('g.settings.wheelSlow=false;tap(4)')
   assert.equal(await js('r.slow'),false)
   await js('g.settings.wheelSlow=true;push(1)')
 
   // Ignore a held stride until LS centers. A digital choice must stay
   // selected even while both sticks are held.
-  await js(`window.both=[1,0,-1,0];poll([],both);poll([4],both)`)
+  await js('window.both=[1,0,-1,0];poll([],both);poll([4],both)')
   assert.deepEqual(await js('[g.group,r.index]'),[1,-1])
   await js('poll([4,13],both);poll([4],both);poll([4,13],both);poll([4],both)')
   assert.equal(await js('r.index'),1)
   await js('poll([1],both);poll()')
-  assert.deepEqual(await js('[r.active,orders()]'),[false,3])
+  assert.deepEqual(await js('[r.active,orders()]'),[false,2])
   await js('poll([4],[0,1,0,-1])')
-  assert.deepEqual(await js('[g.group,r.index]'),[1,4])
+  assert.deepEqual(await js('[g.group,r.index]'),[1,2])
   await js('poll([1]);poll()')
 
-  // D-pad selects the recipient. Flick LS right, center, then point down
-  // and release LB to issue Hold fire without a face-button press.
-  await js('poll([4,15],[1,0,-1,0]);poll([4])')
-  assert.deepEqual(await js('[g.group,r.page,r.index,r.latched]'),[2,'contact',-1,false])
-  assert.match(await js('r.info.textContent'),/release LB/)
-  await js('poll([4],south);poll([],south);poll()')
-  assert.deepEqual(await js('[team[0].roe,team[1].roe,orders()]'),['return','hold',4])
-  await js('poll([4,15],west);poll([4]);poll([],undefined,.06);poll()')
-  assert.deepEqual(await js('[g.group,orders(),team[1].mode]'),[0,5,'hold'])
-  await js('poll([4],north);poll([4]);poll([4],undefined,.1);poll([],undefined,.1)')
-  assert.deepEqual(await js('[r.active,orders()]'),[false,5])
+  // D-pad changes the recipient while the wheel is open. A brief spring
+  // return may precede LB release, but a deliberate return cancels.
+  await js('poll([4,15],east);poll([4]);poll([],undefined,.06);poll()')
+  assert.deepEqual(await js('[g.group,team[0].roe,team[1].roe,orders()]'),[2,'hold','free',3])
+  await js('poll([4,15],north);poll([],north);poll()')
+  assert.deepEqual(await js('[g.group,orders(),team[1].mode,team[1].roe]'),[0,4,'hold','free'])
+  await js('poll([4],south);poll([4]);poll([4],undefined,.1);poll([],undefined,.1)')
+  assert.deepEqual(await js('[r.active,orders()]'),[false,4])
 
-  // Test complete one-poll gestures, including accidental trigger pressure.
+  // One-poll gestures, including accidental trigger pressure.
   await js(`window.pitch=i.pitch;poll([1,4,7],north);poll([7],north);window.cancelled=i.sample(.1);poll()
-    poll([4,5,7,10,15],[0,-1,0,-1]);window.leak=i.sample(.1);poll([7,10],[0,-1,0,-1]);window.held=i.sample(.1);poll()`)
+    poll([4,5,7,10,15],[0,1,0,-1]);window.leak=i.sample(.1);poll([7,10],[0,1,0,-1]);window.held=i.sample(.1);poll()`)
   assert(await js('[cancelled,leak,held].every(u=>!u.fire&&!u.sprint&&!u.x&&!u.z&&u.pitch===pitch)'))
-  assert.deepEqual(await js('[r.active,g.group,team[1].mode,team[1].staged.cmd,team[0].staged,orders()]'),
-    [false,2,'hold','move',null,6])
-  await js('poll([4,5]);poll([4],north);poll([],north);poll()')
-  assert.deepEqual(await js('[r.active,r.latched,orders()]'),[true,true,6])
-  // No RB gesture may release into a non-stageable command like Execute.
-  await js(`push(1);g.layout.main[0]='go';poll([4],north);poll([5],north);poll()`)
-  assert.match(await js('r.info.textContent'),/Cannot stage/)
-  assert.equal(await js('team[1].mode'),'hold')
-  await js(`push(1);g.layout.main[0]='move'
-    poll([3]);poll([3,8]);poll([3]);poll([3,1]);poll()
+  assert.deepEqual(await js('[r.active,g.group,team[1].mode,team[1].roe,orders()]'),
+    [false,2,'follow','free',5])
+  await js(`poll([3]);poll([3,8]);poll([3]);poll([3,1]);poll()
     poll([12]);poll([12,4]);poll([12,1]);poll()
     poll([13]);poll([13,4]);poll([13,1]);poll()`)
   assert.deepEqual(await js('[g.screen,r.active,g.sim.players[0]===commander,team[1].roe,i.zoom,orders()]'),
-    ['game',false,true,'hold',0,6],'Opening the map or wheel must cancel pending field taps')
-  await js('hold490(3)')
-  assert.deepEqual(await js('[team[1].mode,team[1].staged.cmd,orders()]'),['hold','move',6])
-  await js('poll([3],undefined,.01)')
-  assert.deepEqual(await js('[team[1].mode,team[1].staged,orders()]'),['move',null,7])
-  await js('poll([3],undefined,.1);poll()')
-  assert(await js('g.sim.players[0]===commander && orders()===7'),'Releasing Execute must not switch soldiers')
+    ['game',false,true,'free',0,5],'Opening the map or wheel must cancel pending field taps')
 
   await js(`g.settings.toggle=true;poll([4],west);poll();poll()
     dispatchEvent(new MouseEvent('mousemove',{movementX:91,movementY:8}))`)
-  assert.deepEqual(await js('[r.active,r.index,g.pad,orders()]'),[true,6,true,7])
-  await js('push(4);g.settings.toggle=false;poll([4]);poll([3]);poll()')
-  assert.deepEqual(await js('[team[1].mode,r.page,r.latched]'),['hold','movement',true])
-  await js('push(1);push(1);push(4);push(13);push(12);push(0)')
-  assert.equal(await js('r.page'),'movement')
-  await js('push(1);push(1)')
-  assert.deepEqual(await js('[r.active,orders(),effects.length]'),[false,8,0])
+  assert.deepEqual(await js('[r.active,r.index,g.pad,orders()]'),[true,3,true,5])
+  await js('push(4);g.settings.toggle=false')
+  assert.deepEqual(await js('[r.active,team[1].roe,orders(),effects.length]'),[false,'hold',6,0])
 
   await planningChecks(js)
   // Held sticks, triggers and LS click must not bleed into the field,
@@ -276,32 +261,14 @@ async function squadChecks(js){
   await js(`poll([10],[0,-1,0,0]);poll([6,10],[0,-1,0,0]);poll([1,6,10,7],[0,-1,1,0])
     poll([6,7,10],[0,-1,1,0]);window.exit=i.sample(.1)`)
   assert.deepEqual(await js('[g.screen,team[1].mode,team[1].draft.length,exit.z,exit.sprint,exit.fire,exit.aim,i.yaw]'),
-    ['game','move',0,0,false,false,false,0])
-  await js('poll();poll([6,7],[0,-1,0,0])')
+    ['game','hold',3,0,false,false,false,0])
+  await js('poll();poll([6]);poll([6,11]);poll()')
+  assert.deepEqual(await js('[team[0].mode,pair.mode,pair.roe,pair.points.map(p=>!!p.recon),pair.draft.length]'),
+    ['hold','move','hold',[false,true,false],0])
+  await js('poll([6,7],[0,-1,0,0])')
   assert(await js('i.sample(.02).fire&&i.sample(.02).aim&&i.sample(.02).z===1'))
   await js('poll([6]);poll([4,6]);poll([1,6]);poll([6])')
   assert(await js('i.sample(.02).aim'))
-
-  // With two casualties the field prompt and wheel must name the same one.
-  // If the selected casualty gets up mid-gesture, don't send another medic.
-  await js(`poll();push(14);window.unit=g.sim.squads[0]
-    Object.assign(unit[2],{...unit[0].home,hp:0})
-    Object.assign(unit[3],{x:0,z:4,hp:0})
-    for(i.pitch=-1;i.pitch<.5&&i.quick().id!=='help';i.pitch+=.02){}
-    window.medicWheel=()=>{poll([4],[1,1,0,0]);poll([4]);poll([4],west)}
-    medicWheel()`)
-  assert.equal(await js('i.quick().label'),'Revive Reed')
-  assert.match(await js('r.info.textContent'),/Revive Reed/)
-  await js('unit[3].hp=60;r.frame(.2)')
-  assert.match(await js('r.info.textContent'),/already revived/)
-  await js('poll([],west);poll()')
-  assert(await js('unit.every(u=>u.rescue==null)'))
-  await js('unit[3].hp=0;medicWheel();unit[3].dead=true;r.frame(.2)')
-  assert.match(await js('r.info.textContent'),/Teammate lost/)
-  await js('poll([],west);poll()')
-  assert(await js('unit.every(u=>u.rescue==null)'))
-  await js('unit[3].dead=false;medicWheel();poll([],west);poll()')
-  assert.deepEqual(await js('unit.filter(u=>u.rescue!=null).map(u=>u.rescue)'),[await js('unit[3].id')])
 
   // A replacement pad with a button held cannot accept Resume on disconnect.
   await js(`poll();poll([4],north)
@@ -314,7 +281,7 @@ async function squadChecks(js){
 async function planningChecks(js){
   // Walking and turning when View opens the map must not choose or plot an
   // order. Both sticks become active again after their own neutral sample.
-  await js(`poll([],both);poll([8],both);window.mapUI=g.mapUI;window.pair=team[1]
+  await js(`push(13);poll([],both);poll([8],both);window.mapUI=g.mapUI;window.pair=team[1]
     window.startPoint={...mapUI.cursor};poll([],both)`)
   assert(await js('g.screen==="map" && mapUI.tool==="route" && mapUI.cursor.x===startPoint.x && mapUI.cursor.z===startPoint.z'))
   await js(`poll();window.keysIn=s=>[...document.querySelectorAll(s+' kbd')].filter(k=>{
@@ -327,17 +294,12 @@ async function planningChecks(js){
   assert.deepEqual(await js('keysIn(".tm-hints")'),['RS','LT','X','Press RS'])
   assert.deepEqual(await js('keysIn(".tm-heading")'),['RT'])
   assert.deepEqual(await js('keysIn(".tm-header")'),['B'])
-  const menu=async(name,commands,selected,verb)=>{
-    assert.deepEqual(await js(`Array.from(document.querySelectorAll('.tm-pages [aria-pressed=true]'),el=>el.textContent)`),[name])
-    assert.deepEqual(await js('mapUI.sectors.map(el=>el.dataset.cmd)'),commands)
-    assert.deepEqual(await js('mapUI.sectors.filter(el=>el.classList.contains("is-picked")).map(el=>el.dataset.cmd)'),[selected])
-    assert.deepEqual(await js('keysIn(".tm-next")'),['Y'])
-    assert.match(await js('document.querySelector(".tm-next").textContent'),/Next menu/i)
-    assert.deepEqual(await js('keysIn(".tm-keys")'),['LS','↑ ↓','A','RB','LB'])
-    assert.deepEqual(await js('keysIn(".tm-dial .rw-center")'),['A'])
-    assert.equal(await js('mapUI.center.querySelector("strong").textContent'),verb)
-  }
-  await menu('Movement',['route','recon','moveRoute','undoPoint'],'route','Add stop')
+  assert.deepEqual(await js('mapUI.sectors.map(el=>el.dataset.cmd)'),['route','recon','clearDraft','undoPoint'])
+  assert.deepEqual(await js('mapUI.sectors.filter(el=>el.classList.contains("is-picked")).map(el=>el.dataset.cmd)'),['route'])
+  assert.deepEqual(await js('keysIn(".tm-keys")'),['LS','↑ ↓','A'])
+  assert.deepEqual(await js('keysIn(".tm-dial .rw-center")'),['A'])
+  assert.equal(await js('mapUI.center.querySelector("strong").textContent'),'Add stop')
+  assert.match(await js('mapUI.plan.textContent'),/Move here/)
   assert.deepEqual(await js('[push(14),g.group,push(15),g.group].filter(Number.isInteger)'),[1,2])
   assert.equal(await js('push(12);mapUI.tool'),'undoPoint')
   await js('poll([],south);poll([13],south);poll([],south);poll([13],south);poll([],south);poll()')
@@ -349,17 +311,14 @@ async function planningChecks(js){
   await js('tick([],undefined,37)')
   assert.equal(await js('g.hud.log.length'),0)
 
-  // X and Press RS are shortcuts. LS selects a recon stop independently
-  // of RS cursor travel. Only a fresh LB gesture can commit on release.
+  // X plots a regular stop, RS click undoes it and south clears the draft.
+  // Selecting a tool with LS cannot give an order until A confirms it.
+  await js('push(2);poll([],south);push(0)')
+  assert.deepEqual(await js('[pair.draft.length,pair.mode,mapUI.tool]'),[0,'hold','clearDraft'])
   await js('push(2);poll([],rsNorth,.1);poll();push(2);push(11);poll([],east);poll();push(4)')
   assert.deepEqual(await js('[team[0].draft.length,pair.draft.length,pair.mode,mapUI.tool]'),[0,1,'hold','recon'])
   assert.match(await js('mapUI.center.textContent'),/Add recon/)
-  // The very first frame must say Release LB, even if the new flick
-  // highlights the same stop as before.
-  await js('poll([4],[1,0,0,-1]);mapUI.frame(.016)')
-  assert.deepEqual(await js('keysIn(".tm-dial .rw-center")'),['LB'])
-  assert.match(await js('mapUI.center.textContent'),/Release/)
-  await js('tick();poll([],[0,-1,0,-1],.1);poll();push(0)')
+  await js('push(0);poll([],[0,-1,0,-1],.1);poll();push(0)')
   assert.deepEqual(await js('pair.draft.map(p=>!!p.recon)'),[false,true,false])
   assert.match(await js('mapUI.plan.textContent'),/3 stops · 1 recon/)
   await js('poll([],east);poll()')
@@ -369,30 +328,9 @@ async function planningChecks(js){
   await js('push(2)')
   assert.deepEqual(await js('pair.draft.map(p=>!!p.recon)'),[false,true,false])
 
-  // Y opens one menu. A held LS must recenter before it can switch from
-  // Recon point (east) to On my shot (east) on the next page.
-  await js('poll([],east);poll([3],east);poll([],east);poll()')
-  await menu('Engagement',['free','sync','silent','return'],'silent','Set rule')
-  await js('poll([],north);push(0)')
-  assert.deepEqual(await js('[pair.draftRoe,pair.roe,pair.mode,team[0].draftRoe]'),['free','hold','hold',null])
-  assert.match(await js('mapUI.plan.textContent'),/Travel Weapons free/)
-  await js('push(3);poll([],east);poll()')
-  await menu('Coordination',['go','stage','clear','clearDraft'],'stage','Stage')
-  await js('push(0)')
-  assert.deepEqual(await js('[pair.staged.cmd,pair.staged.roe,pair.staged.points[1].recon,pair.mode]'),['moveRoute','free',true,'hold'])
-  await js('poll([],south);push(0)')
-  assert.equal(await js('pair.staged'),null)
-
-  // Stage again with RB. Edit the draft without mutating that saved order,
-  // execute it, then send the revised route immediately from Movement.
-  await js(`push(5);poll([],south)
-    poll([3],south);poll([],south);poll([3],south);poll([],south);poll()`)
-  assert.equal(await js('mapUI.tool'),'free','Holding LS through two Y presses must not select Hold fire')
-  await js('poll([],west);push(0)')
-  assert.deepEqual(await js('[pair.staged.roe,pair.draftRoe,pair.mode]'),['free','return','hold'])
-  assert.match(await js('mapUI.summary.textContent'),/Draft changed/)
-  await js('push(3);poll([],north);push(0)')
-  assert.deepEqual(await js('[pair.mode,pair.roe,pair.points[1].recon,pair.staged,pair.draft.length]'),['move','free',true,null,3])
-  await js('push(3);poll([],south);push(0)')
-  assert.deepEqual(await js('[pair.roe,pair.draftRoe,pair.points.length,pair.draft.length]'),['return',null,3,0])
+  assert.match(await js('mapUI.plan.textContent'),/Move route/)
+  await js('push(14)')
+  assert.match(await js('mapUI.plan.textContent'),/Move here/)
+  await js('push(15);push(3);push(5)')
+  assert.deepEqual(await js('[g.group,mapUI.tool,pair.mode,pair.roe,pair.draft.length]'),[2,'recon','hold','hold',3])
 }

@@ -13,8 +13,11 @@ import {siestaMap} from '../src/siesta.js'
 const args=process.argv.slice(2),verbose=args.includes('--verbose')
 const difficulty=args.find(a=>a!=='--verbose')??'regular',dt=1/30
 assert(Object.hasOwn(LEVELS,difficulty))
-const squads=[[seat(KITS.recon,ARMORY.m110),'rifleman','support','rifleman','recon']]
-const s=new Mission(checkMission(siestaMap()),{difficulty,squads})
+// Take a marksman in each pair against the longer sight lines on Regular
+// and Veteran. Cover the approach at Veteran patrol range on that difficulty.
+const squads=[[seat(KITS.recon,ARMORY.m110),difficulty==='scout'?'rifleman':'recon','support','rifleman','recon']]
+const squadRange=difficulty==='veteran'?45:undefined
+const s=new Mission(checkMission(siestaMap()),{difficulty,squads,squadRange})
 const p=s.players[0],[hacienda,mercado,radio]=s.intel,w=s.world
 const log=(...args)=>console.log(s.time.toFixed(1)+'s',...args)
 const where=u=>'('+u.x.toFixed(1)+', '+u.z.toFixed(1)+')'
@@ -22,21 +25,19 @@ const summary=()=>s.friendlies.map(u=>u.name+':'+u.hp+where(u)).join(' ')
 const origins=[],closeContacts=new Set()
 let longest=0,assisted=0,kills=0
 
-function order(group,cmd,target,kind='order'){
+function order(group,cmd,target){
+  const kind=cmd==='move'||cmd==='moveRoute'?'quick':'order'
   assert(applyCommand(s,0,kind,[group,cmd,target]),cmd+' refused: '+s.events.at(-1)?.text)
 }
 
 function tick(input){
-  const revives=s.stats.revives
   s.inputs[0]={...neutral(),yaw:p.yaw,...input}
   s.step(dt)
-  let casualty=false
   for(const e of s.events){
     if(e.type==='msg'&&verbose)log(e.text)
     if(e.type==='shot')origins[e.id]=e.start
     if(e.type!=='damage')continue
     const u=s.units[e.id],a=s.units[e.by],d=dist(u,origins[e.by]??a)
-    if(e.down&&u.role==='ally')casualty=true
     if(e.down&&u.role==='guard'){
       if(d<35){
         if(u.z>160)closeContacts.add('camp')
@@ -49,7 +50,6 @@ function tick(input){
     if(verbose&&(e.down||u.side<2))log(a.name+where(a),e.down?'downed':'hit',u.name+where(u),Math.round(d)+'m')
   }
   s.events.length=0
-  if((casualty||s.stats.revives>revives)&&p.hp&&s.squads[0].some(downed))applyCommand(s,0,'order',[0,'help'])
 }
 
 function until(label,done,act){
@@ -111,7 +111,7 @@ function overwatch(){
 
 function search(site,pair){
   let retry=s.time
-  // Regroup cancels ongoing rescue orders. Wait for the medics first.
+  // Let automatic rescues finish before regrouping.
   until('Copy '+site.file,()=>site.done&&!s.friendlies.some(downed),()=>{
     // A casualty can miss the last waypoint while their partner arrives.
     if(pair&&s.time>=retry&&!site.search&&!s.friendlies.some(downed)&&s.teams[0][pair-1].mode==='recon'){
@@ -160,16 +160,15 @@ walk(-27,85)
 walk(-19,77)
 overwatch()
 
-// Execute a staged search and watch order from the loading wall.
+// Send one pair to search while the other covers the loading wall.
 walk(-31,60)
 walk(-37,41)
 overwatch()
 walk(-47,21)
 until('Regroup',()=>s.friendlies.every(u=>u.hp&&dist(u,p)<12),()=>tick())
 order(1,'recon',hacienda)
-order(1,'moveRoute',null,'standby')
-order(2,'watch',hacienda,'standby')
-order(0,'go')
+order(2,'hold')
+order(1,'moveRoute')
 walk(-47,17)
 search(hacienda,1)
 
@@ -178,7 +177,7 @@ walk(-27,19)
 walk(-24,-5)
 walk(-3,-5)
 walk(16,-7)
-order(2,'push',mercado)
+order(2,'move',mercado)
 walk(31,-7,23)
 walk(mercado.x,mercado.z,23)
 search(mercado)
@@ -197,15 +196,14 @@ walk(-6,-49)
 order(1,'route',pos(-26,-58))
 order(1,'recon',radio)
 order(1,'moveRoute')
-order(2,'push',pos(-25.5,-75))
+order(2,'move',pos(-25.5,-75))
 walk(-25,-55)
 walk(-29,-64)
 walk(-24,-75)
 search(radio,1)
 assert(s.saved)
 
-// Advance in line through both roadblocks and hold the northern LZ.
-order(0,'line')
+// Advance through both roadblocks and hold the northern LZ.
 walk(-25,-81)
 walk(-20,-85)
 overwatch()

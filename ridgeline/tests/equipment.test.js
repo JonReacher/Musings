@@ -4,7 +4,6 @@ import {emptyMap,item,bearing,dist,height,defaultMap,cleanMap} from '../src/worl
 import {Mission,up,lookPoint} from '../src/sim.js'
 import {KITS,DEFAULT_SQUAD,weaponFor} from '../src/kits.js'
 import {applyCommand} from '../src/commands.js'
-import {orderProblem} from '../src/command-target.js'
 import {launch,advanceRounds} from '../src/ballistics.js'
 import {beginRecon} from '../src/recon.js'
 import {advanceEquipment,toolPreview,vehicleAt} from '../src/equipment.js'
@@ -58,10 +57,10 @@ test('every specialist can fill all six co-op seats and an edited lobby cannot c
   assert.deepEqual(mixed.friendlies.map(u=>u.kit),['rifleman','rifleman','miner','rifleman','rifleman'])
 })
 
-test('First Light stays playable with the mixed roster and every single-specialty roster',()=>{
+test('First Light supports the mixed roster and every single-specialty roster at 45 m',()=>{
   const map=defaultMap()
   for(const squad of [DEFAULT_SQUAD,...Object.keys(KITS).map(five)]){
-    const s=new Mission(map,{difficulty:'scout',squads:[squad]})
+    const s=new Mission(map,{difficulty:'scout',squads:[squad],squadRange:45})
     new RescueTrack(s).advance(60)
     assert.equal(s.status,'won',squad.join(', '))
   }
@@ -395,70 +394,48 @@ test('nearby AI use limited supplies for urgent needs, skip active sync marks an
   assert.deepEqual([a.x,b.x],[-1,1])
 })
 
-test('Watch never auto-tags and Suppress uses one specialist tool even with duplicates',()=>{
-  for(const kit of ['recon','engineer','heavy','grenadier']){
-    const at=kit==='engineer'||kit==='heavy',scout=kit==='recon'
-    const s=field(['rifleman',kit,kit],[item(kit==='heavy'?'armor':at?'truck':'guard',0,-8)])
-    const [a,b]=s.squads[0],target=at?s.vehicles[0]:s.guards[0]
+test('AI Recon specialists share tags without spending charges or reserving rifles',()=>{
+  const s=field(['rifleman','recon','recon'],[item('guard',0,-8)])
+  const [a,b]=s.squads[0],g=s.guards[0]
+  place(a,0,10);place(b,2,10);place(s.players[0],-4,10)
+  a.yaw=b.yaw=0
+  ticks(s,30)
+  assert(g.tagged>17&&g.known>17)
+  assert.equal(s.stats.scanTags,1)
+  assert.equal(a.charges+b.charges,KITS.recon.charges*2)
+  assert.equal(s.sync[0].targets.length,0)
+  assert.equal(s.events.filter(e=>e.type==='shot').length,0)
+  assert(s.order(0,1,'free'))
+  ticks(s,40)
+  assert(s.events.some(e=>e.type==='shot'&&[a.id,b.id].includes(e.id)))
+  assert.equal(tools(s).length,0)
+})
+
+test('Weapons free uses rifles without spending grenades or rockets near friendly troops',()=>{
+  for(const kit of ['engineer','heavy','grenadier']){
+    const s=field(['rifleman',kit,kit],[item('armor',0,-8),item('guard',6,-8)],DEFAULT_SQUAD)
+    const [a,b]=s.squads[0]
     place(a,0,10);place(b,2,10);place(s.players[0],-4,10)
+    place(s.players[1],2,-8)
     a.yaw=b.yaw=0
-    s.order(0,1,'silent')
-    ticks(s,12)
+    assert(s.order(0,0,'free'))
+    ticks(s,90)
+    assert.equal(s.vehicles[0].integrity,2)
+    assert.equal(a.charges+b.charges,KITS[kit].charges*2)
     assert.equal(tools(s).length,0)
-    s.order(0,1,'stage')
-    s.order(0,1,scout?'watch':'suppress',target)
-    ticks(s,12)
-    assert.equal(tools(s).length,0)
-    assert(s.order(0,1,'go'))
-    ticks(s,120)
-    assert.deepEqual(tools(s).map(e=>e.kind),scout?[]:[KITS[kit].tool])
-    assert.equal(a.charges+b.charges,KITS[kit].charges*2-(scout?0:1))
-    if(scout){
-      assert.equal(target.tagged,0)
-      assert.equal(target.known,0)
-      assert.equal(s.events.filter(e=>e.type==='shot').length,0)
-    }else if(at)assert.equal(target.integrity,0)
-    else assert(target.dead)
+    assert(s.events.some(e=>e.type==='shot'&&[a.id,b.id].includes(e.id)))
   }
 })
 
-test('mixed launchers prioritize a matching safe shot with fallback for blocked or unavailable partners',()=>{
-  for(const [type,hp,first,second,condition,expected] of [
-    ['armor',2,'engineer','heavy','turning','heavyrocket'],
-    ['armor',1,'heavy','engineer','turning','rocket'],
-    ['truck',1,'heavy','engineer','clear','rocket'],
-    ['armor',2,'engineer','heavy','blocked','rocket'],
-    ['truck',1,'heavy','engineer','blocked','heavyrocket'],
-    ['armor',2,'engineer','heavy','empty','rocket'],
-    ['armor',2,'engineer','heavy','down','rocket'],
-    ['armor',2,'engineer','heavy','unselected','rocket']
-  ]){
-    const s=field(['rifleman',first,'grenadier',second],[item(type,0,-8),...(condition==='blocked'?[item('shed',5,4)]:[])])
-    const [a,,b]=s.squads[0],v=s.vehicles[0],lead=s.players[0]
-    v.integrity=hp
-    place(a,0,10);place(b,6,10);place(lead,-4,10)
-    aim(a,v);aim(b,v);aim(lead,v)
-    if(condition==='turning')b.yaw+=Math.PI
-    if(condition==='empty')b.charges=0
-    if(condition==='down')s.damage(lead,b,60)
-    const group=condition==='unselected'?1:0
-    assert(s.order(0,group,'suppress',lookPoint(s,lead)))
-    ticks(s,220)
-    assert.deepEqual(tools(s).map(e=>e.kind),[expected],condition)
-    assert.equal(v.integrity,expected==='heavyrocket'?0:hp-1)
-  }
-})
-
-test('a second Suppress order can finish armor and the hull shields a guard until disabled',()=>{
+test('two engineers under player control can finish armor and the hull shields a guard until disabled',()=>{
   const s=field(['rifleman','engineer','engineer'],[item('armor',0,-8),item('guard',0,-12)])
   const [a,b]=s.squads[0],guard=s.guards[0],v=s.vehicles[0]
   place(a,0,10);place(b,2,10);place(s.players[0],-4,10)
-  a.yaw=b.yaw=0
-  // Isolate hull shielding from incoming rifle fire that could down the leader.
-  guard.ammo=guard.reserve=0
-  for(const remaining of [1,0]){
-    assert(s.order(0,1,'suppress',v))
-    ticks(s,220)
+  for(const [soldier,remaining] of [[a,1],[b,0]]){
+    assert(s.switchSoldier(0,soldier.id))
+    aim(soldier,v)
+    assert(s.useTool(0))
+    finishFlight(s)
     assert.equal(v.integrity,remaining)
     assert.equal(a.charges+b.charges,2+remaining)
     assert.equal(guard.hp,remaining?60:0)
@@ -466,18 +443,7 @@ test('a second Suppress order can finish armor and the hull shields a guard unti
   assert.deepEqual(blasts(s).map(e=>e.kind),['rocket','armor'])
 })
 
-test('the marked truck gets the AT shot even with a grenadier and a nearby guard',()=>{
-  const s=field(['rifleman','grenadier','engineer'],[item('truck',0,-8),item('guard',6,-8)])
-  const [a,b]=s.squads[0]
-  place(a,3,10);place(b,0,10);place(s.players[0],-4,10)
-  a.yaw=b.yaw=0
-  assert(s.order(0,1,'suppress',s.vehicles[0]))
-  ticks(s,90)
-  assert.deepEqual(tools(s).map(e=>e.kind),['rocket'])
-  assert.equal(s.vehicles[0].integrity,0)
-})
-
-test('a field Suppress order on the exterior of a First Light truck reaches the engineer',()=>{
+test('taking over an engineer allows a shot at the exterior of a First Light truck',()=>{
   const s=new Mission(defaultMap(),{squads:[DEFAULT_SQUAD]})
   s.order(0,0,'hold')
   const truck=s.vehicles[0],lead=place(s.players[0],-5,-7),a=place(s.squads[0][3],-7,-7)
@@ -485,15 +451,15 @@ test('a field Suppress order on the exterior of a First Light truck reaches the 
   const mark=lookPoint(s,lead)
   // The front grille extends slightly beyond the navigation hull.
   assert(mark.z<truck.top&&mark.z>truck.top-.1)
-  assert.equal(orderProblem(s,0,2,'suppress',mark),'')
-  assert(applyCommand(s,0,'order',[2,'suppress',mark,false]))
-  ticks(s,36)
+  assert(s.switchSoldier(0,a.id))
+  assert(s.useTool(0))
+  finishFlight(s)
   assert.deepEqual(tools(s).map(e=>[e.id,e.kind]),[[a.id,'rocket']])
   assert.equal(a.charges,1)
   assert.equal(truck.integrity,0)
 })
 
-test('empty tools leave guard vision, damage and squad fire orders intact for all kits',()=>{
+test('empty tools leave guard vision, damage and defensive fire intact for all kits',()=>{
   for(const kit of Object.keys(KITS)){
     const s=field(five(kit),[item('guard',0,-8)])
     const [a,b]=s.squads[0],guard=s.guards[0]
@@ -503,28 +469,13 @@ test('empty tools leave guard vision, damage and squad fire orders intact for al
     guard.heading=guard.yaw=Math.PI
     a.yaw=b.yaw=0
     assert(s.order(0,0,'silent'))
-    ticks(s,60)
-    assert(guard.sighted&&guard.phase==='engage',kit)
-    assert(a.hp>0&&a.hp<60,kit)
-    assert.equal(a.ammo,weaponFor(a).mag)
-    assert.equal(guard.hp,60)
-    assert(s.order(0,1,'suppress',guard))
     ticks(s,220)
+    const shots=s.events.filter(e=>e.type==='shot')
+    assert.equal(shots[0]?.id,guard.id,kit)
+    assert(s.events.some(e=>e.type==='damage'&&e.by===guard.id),kit)
     assert(guard.dead,kit)
-    assert(a.ammo<weaponFor(a).mag&&b.ammo<weaponFor(b).mag,kit)
+    assert(shots.some(e=>e.id===a.id||e.id===b.id),kit)
     assert.equal(s.teams[0][0].mode,'hold')
     assert.equal(tools(s).length,0)
   }
-})
-
-test('an AI launcher holds ordnance if a squadmate is at the target',()=>{
-  const s=field(['rifleman','engineer','engineer'],[item('truck',0,-8)],DEFAULT_SQUAD)
-  place(s.squads[0][0],0,10);place(s.squads[0][1],2,10)
-  place(s.players[0],-4,10)
-  place(s.players[1],2,-8)
-  assert(s.order(0,1,'suppress',s.vehicles[0]))
-  ticks(s,160)
-  assert.equal(tools(s).length,0)
-  assert.equal(s.vehicles[0].integrity,1)
-  for(const u of s.squads[0].slice(0,2))assert.equal(u.charges,KITS.engineer.charges)
 })

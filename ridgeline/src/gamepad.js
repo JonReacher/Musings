@@ -57,18 +57,13 @@ export function padGroup(group,direction,cycle){
 
 // The stick has already passed the player's radial dead zone. Use separate
 // thresholds on the way out and back, and a small detent at sector borders.
-export function wheelDirection(x,y,previous=-1,count=8){
+export function wheelDirection(x,y,previous=-1,count=4){
   const length=Math.hypot(x,y)
   if(length<.2)return -1
   if(length<.38)return previous
   const angle=Math.atan2(x,-y)*count/(2*Math.PI)
   if(previous>=0&&Math.abs((angle-previous+count*1.5)%count-count*.5)<.5+.015*count)return previous
   return (Math.round(angle)+count)%count
-}
-
-export function padBindings(settings){
-  const bumper=settings.quickButton==='rb'
-  return {quick:bumper?5:11,mark:bumper?11:5,quickKey:bumper?'RB':'Press RS',markKey:bumper?'Press RS':'RB'}
 }
 
 // Milliseconds, low-frequency motor, high-frequency motor, right trigger,

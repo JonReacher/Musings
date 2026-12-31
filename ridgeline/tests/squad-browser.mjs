@@ -244,25 +244,24 @@ try{
     assert.deepEqual(await page.evaluate('g.sim.rosters.map(t=>t.map(u=>u.kit))'),[alpha,bravo])
     assert.deepEqual(await page.evaluate('[g.sim.mines.length,g.sim.vehicles.map(v=>v.integrity),g.sim.players[1].charges]'),[0,[1,2],3])
   }
-  // Aim at the exposed end of the carrier, clear of its sentry. Request
-  // fire from Pike using the ordinary Engagement wheel on the host.
-  const lead=await a.evaluate('g.sim.players[0]'),hull={x:v.x+2,z:v.z}
-  await a.evaluate(({yaw,pitch})=>{Object.assign(g.input,{yaw,pitch});advance()},
-    {yaw:bearing(lead,hull),pitch:Math.atan2(v.y+1.3-up(lead),dist(lead,hull))})
-  for(const key of ['3','q','ArrowRight','Enter','ArrowRight'])await a.keyboard.press(key)
-  assert.equal(await a.evaluate('g.radial.page'),'contact')
+  // Set Pike's fire rule without changing Vega's, then use Alpha's light AT.
+  for(const key of ['3','q','ArrowRight'])await a.keyboard.press(key)
   assert.deepEqual(await a.locator('#wheel .rw-pair:not([data-group="0"]) span').allTextContents(),['Vega','Pike'])
-  assert.match(await a.locator('#wheel').innerText(),/Heavy AT/i)
-  await a.evaluate('advance()')
-  await a.screenshot({path:output+'/suppress.png'})
+  assert.deepEqual(await a.locator('#wheel .rw-sector').evaluateAll(nodes=>nodes.map(n=>n.dataset.cmd)),['hold','free','follow','silent'])
+  await a.screenshot({path:output+'/fire-rule.png'})
   await a.keyboard.press('Enter')
-  await a.evaluate('advance(18)')
-  await until(b,'g.sim.vehicles[1].integrity===0')
+  await a.evaluate('advance(2)')
+  await until(b,'g.sim.teams[0][1].roe==="free"')
+  for(const page of [a,b])assert.deepEqual(await page.evaluate('g.sim.teams[0].map(o=>o.roe)'),['hold','free'])
+  await a.keyboard.press('x')
+  await a.keyboard.press('Enter')
+  await a.evaluate('advance(7)')
+  await until(b,'g.sim.vehicles[0].integrity===0')
   for(const page of [a,b]){
-    assert.deepEqual(await page.evaluate('[g.sim.players[0].charges,g.sim.squads[0][1].charges,g.sim.vehicles[0].integrity]'),[2,0,1])
+    assert.deepEqual(await page.evaluate('[g.sim.players[0].charges,g.sim.squads[0][1].charges,g.sim.vehicles[1].integrity]'),[1,1,2])
   }
   // Fast-forward the rescue to the last step of extraction and let the
-  // live simulation finish it. Both debriefs should count the AI shot.
+  // live simulation finish it. Both debriefs should count the rocket.
   await a.evaluate(()=>{
     const s=g.sim,{x,z}=s.extract
     for(const u of [s.players[0],s.prisoner])Object.assign(u,{x,z})
@@ -278,7 +277,7 @@ try{
   assert.equal(await summary(b),result)
   await a.screenshot({path:output+'/results.png'})
   assert.deepEqual(errors,[])
-  console.log('Mixed High and Basic deployment, light and heavy AT, guest mine, handoff, tactical map, restart, ordered anti-armor fire and debrief passed')
+  console.log('Mixed High and Basic deployment, light and heavy AT, guest mine, handoff, tactical map, restart, independent fire rules and debrief passed')
 }finally{
   if(errors.length)console.error(errors)
   for(const pc of pcs)pc.close()

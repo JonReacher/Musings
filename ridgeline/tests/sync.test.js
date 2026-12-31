@@ -18,7 +18,6 @@ function field({coop=false,objects=[]}={}){
     Object.assign(p,pos(0,7))
     for(const a of s.squads[p.side])Object.assign(a,pos(-3+a.slot*2,5))
     s.order(p.side,0,'hold')
-    s.order(p.side,0,'return') // Keep unassigned rifles quiet for the drill.
   }
   return s
 }
@@ -30,6 +29,7 @@ function tag(s,index,group=0,side=0){
   return applyCommand(s,side,'identify',[group,null,point])
 }
 const rules=(s,side=0)=>s.teams[side].map(o=>o.roe)
+const reserved=(s,side=0)=>s.teams[side].map(o=>o.preSync!=null)
 const shots=s=>s.events.filter(e=>e.type==='shot').map(e=>e.id)
 
 test('one mark uses every clear rifle, then the player and one rifle per other ID up to five',()=>{
@@ -41,7 +41,7 @@ test('one mark uses every clear rifle, then the player and one rifle per other I
     assert(tag(s,i))
     assert.deepEqual(plan.assignments,ids)
     assert.equal(plan.player,i?i+1:0)
-    assert.deepEqual(rules(s),['sync','sync'])
+    assert.deepEqual(reserved(s),[true,true])
     assert.deepEqual(team.map(a=>assignedGuard(s,a)?.id),ids.map(id=>s.guards[id-1]?.id))
   }
   assert.deepEqual(shots(s),[])
@@ -58,7 +58,7 @@ test('one mark uses every clear rifle, then the player and one rifle per other I
   assert.equal(s.events.filter(e=>e.type==='damage'&&e.head).length,4)
   assert.equal(s.stats.hits,0)
   assert.deepEqual(plan,createSync())
-  assert.deepEqual(rules(s),['hold','return'])
+  assert.deepEqual(rules(s),['hold','hold'])
   assert.equal(releaseSync(s,0),0)
 })
 
@@ -193,7 +193,7 @@ test('switching to an assigned soldier rechecks the replacement in the same slot
   assert.deepEqual(shots(s),[a.id,b.id])
   assert.equal(p.ammo,30)
   assert.deepEqual(s.sync[0],createSync())
-  assert.deepEqual(rules(s),['return','return'])
+  assert.deepEqual(rules(s),['hold','hold'])
 })
 
 test('an empty pair after takeover drops only its own IDs, even before the next tick',()=>{
@@ -204,7 +204,7 @@ test('an empty pair after takeover drops only its own IDs, even before the next 
   assert(s.switchSoldier(0,a.id))
   assert.deepEqual(s.sync[0].targets,[{id:s.guards[3].id,number:2,mask:2}])
   assert.deepEqual(s.sync[0].assignments,[0,0,2,2])
-  assert.deepEqual(rules(s),['hold','sync'])
+  assert.deepEqual(reserved(s),[false,true])
 })
 
 test('a guard killed in a volley still blocks the remaining rounds in that same tick',()=>{
@@ -222,19 +222,18 @@ test('a guard killed in a volley still blocks the remaining rounds in that same 
   assert.equal(s.events.filter(e=>e.type==='impact'&&e.hit).length,4)
 })
 
-test('confirming On my shot directly or on standby keeps the numbered volley',()=>{
+test('changing fire rules or movement preserves the numbered volley',()=>{
   const s=field()
   assert(tag(s,0))
-  assert(s.order(0,1,'sync'))
-  assert(s.order(0,2,'sync',null,false,'standby'))
-  assert(s.order(0,0,'go'))
+  assert(s.order(0,1,'free'))
+  assert(s.order(0,2,'move',pos(4,1)))
   assert.deepEqual(s.sync[0].assignments,[1,1,1,1])
   s.shoot(0)
   assert.deepEqual(shots(s),[0,1,2,3,4])
-  assert.deepEqual(rules(s),['return','return'])
+  assert.deepEqual(rules(s),['free','hold'])
 })
 
-test('cycling All four into On my shot preserves IDs already armed on one pair',()=>{
+test('cycling the whole squad to Hold fire preserves IDs already armed on one pair',()=>{
   const s=field()
   assert(s.order(0,1,'free'))
   assert(tag(s,1,2))
@@ -242,7 +241,7 @@ test('cycling All four into On my shot preserves IDs already armed on one pair',
   assert.deepEqual(s.sync[0].assignments,[0,0,1,1])
   s.shoot(0)
   assert.deepEqual(shots(s),[0,3,4])
-  assert.deepEqual(rules(s),['free','return'])
+  assert.deepEqual(rules(s),['hold','hold'])
 })
 
 test('a moving pair can gain a shot past cover, but cannot fire through it or another guard',()=>{
@@ -263,14 +262,13 @@ test('a moving pair can gain a shot past cover, but cannot fire through it or an
   Object.assign(s.guards[0],pos(g.x,-4))
   assert.equal(releaseSync(s,0),0)
   assert.deepEqual(shots(s),[])
-  assert.deepEqual(rules(s),['return','return'])
+  assert.deepEqual(rules(s),['hold','hold'])
   assert.deepEqual(s.sync[0],createSync())
 })
 
 test('a blocked pair cannot fire through a crossing guard on the trigger frame',()=>{
   const s=field(),[a,b,c,d]=s.squads[0]
   assert(s.order(0,1,'free'))
-  assert(s.order(0,2,'sync'))
   a.x=s.guards[1].x-.5;b.x=s.guards[1].x+.5
   assert(tag(s,1,1));assert(tag(s,3,2))
   assert.deepEqual(s.sync[0].assignments,[1,0,0,0])
@@ -279,7 +277,7 @@ test('a blocked pair cannot fire through a crossing guard on the trigger frame',
   s.clock=.12;s.inputs[0].pitch=.45;s.inputs[0].fire=true
   s.step(step)
   assert.deepEqual(shots(s),[s.players[0].id,c.id])
-  assert.deepEqual(rules(s),['free','sync'])
+  assert.deepEqual(rules(s),['free','hold'])
   assert.equal(s.guards[0].hp,MAX_HP)
   assert.equal(s.guards[3].hp,0)
   assert.deepEqual(s.sync[0],createSync())
@@ -333,17 +331,17 @@ test('each pair can share or remove an ID without losing the other pair or renum
   assert.equal(s.sync[0].targets[0].mask,1)
   assert(applyCommand(s,0,'clearSync',[1]))
   assert.deepEqual(s.sync[0].assignments,[0,0,2,2])
-  assert.deepEqual(rules(s),['return','sync'])
+  assert.deepEqual(reserved(s),[false,true])
   assert(tag(s,2,1))
   assert.deepEqual(s.sync[0].targets.map(t=>[t.id,t.number]),[[s.guards[2].id,1],[s.guards[1].id,2]])
   s.guards[2].hp=0
   s.step(step)
   assert.deepEqual(s.sync[0].assignments,[0,0,2,2])
-  assert.deepEqual(rules(s),['return','sync'])
+  assert.deepEqual(reserved(s),[false,true])
   s.players[0].hp=0
   s.step(step)
   assert.deepEqual(s.sync[0],createSync())
-  assert.deepEqual(rules(s),['return','return'])
+  assert.deepEqual(rules(s),['hold','hold'])
 })
 
 test('the two leaders own independent number spaces, trigger pulls and cancellations',()=>{
@@ -356,29 +354,26 @@ test('the two leaders own independent number spaces, trigger pulls and cancellat
   assert.equal(s.rounds.filter(r=>r.shooter.side===1).length,0)
   assert(clearSync(s,1,2))
   assert.deepEqual(s.sync[1].assignments,[1,0])
-  assert.deepEqual(rules(s,1),['sync','return'])
+  assert.deepEqual(reserved(s,1),[true,false])
   assert(clearSync(s,1))
   assert(!clearSync(s,1))
   assert.deepEqual(s.sync[1],createSync(2))
 })
 
-test('IDs stop an existing focus and suppression. New live fire orders cancel only their recipients',()=>{
+test('marked soldiers hold a clear shot through fire rule changes until the leader fires',()=>{
   const s=field()
-  assert(s.order(0,1,'focus',s.guards[1]))
-  assert(s.order(0,2,'suppress',s.guards[2]))
+  assert(s.order(0,0,'free'))
   for(const a of s.squads[0])a.target=a.aimTarget=s.guards[0].id
   assert(tag(s,3))
   assert(s.squads[0].every(a=>a.target===null))
+  assert(s.order(0,2,'silent'))
   for(let n=0;n<30;n++)s.step(step)
   assert(!shots(s).some(id=>s.units[id].role==='ally'))
-  assert(s.order(0,2,'silent',null,false,'standby'))
   assert.deepEqual(s.sync[0].assignments,[1,1,1,1])
-  assert(s.order(0,0,'go'))
-  assert.deepEqual(s.sync[0].assignments,[1,1,0,0])
-  assert.deepEqual(rules(s),['sync','hold'])
-  assert(s.order(0,1,'free'))
-  assert.deepEqual(s.sync[0],createSync())
+  s.shoot(0)
+  assert.deepEqual(shots(s),[0,1,2,3,4])
   assert.deepEqual(rules(s),['free','hold'])
+  assert.deepEqual(s.sync[0],createSync())
 })
 
 test('numbering preserves route drafts, and clearing restores the travel rule selected since tagging',()=>{
@@ -386,24 +381,25 @@ test('numbering preserves route drafts, and clearing restores the travel rule se
   assert(s.order(0,1,'route',pos(7,3)))
   assert(tag(s,0,1))
   assert.equal(o.draft.length,1)
-  assert(applyCommand(s,0,'planRoe',[1,'hold']))
+  assert(s.order(0,1,'silent'))
   assert(s.order(0,1,'moveRoute'))
-  assert.equal(o.roe,'sync')
+  assert.equal(o.roe,'hold')
+  assert.deepEqual(reserved(s),[true,false])
   assert(clearSync(s,0,1))
   assert.equal(o.roe,'hold')
   assert.equal(o.mode,'move')
   assert.equal(o.points.length,1)
 })
 
-test('a numbered volley and the plain On my shot rule coexist on two independent routes',()=>{
+test('a numbered volley keeps both routes and their independent firing rules',()=>{
   const s=field(),[one,two]=s.teams[0]
   assert(s.order(0,1,'route',pos(-7,-1)))
   assert(s.order(0,2,'route',pos(7,-1)))
-  assert(applyCommand(s,0,'planRoe',[1,'hold']))
-  assert(applyCommand(s,0,'planRoe',[2,'sync']))
+  assert(s.order(0,1,'silent'))
+  assert(s.order(0,2,'free'))
   assert(s.order(0,0,'moveRoute'))
   assert(tag(s,0,1))
-  assert.deepEqual(rules(s),['sync','sync'])
+  assert.deepEqual(reserved(s),[true,false])
   const routes=structuredClone([one.points,two.points])
   s.step(step)
   assert(s.squads[0].every(a=>a.moving>0))
@@ -421,6 +417,8 @@ test('a numbered volley and the plain On my shot rule coexist on two independent
 test('a recon pair stays on its assigned ID under fire, then returns to observation',()=>{
   const s=field(),o=s.teams[0][0],[a,b]=s.squads[0],attacker=s.guards[1],target=s.guards[2]
   s.order(0,0,'silent')
+  // Only the first pair can reply. The other pair is reloading.
+  for(const a of s.squads[0].slice(2))a.reload=5
   assert(s.order(0,1,'recon',pos(-1,2)))
   assert(s.order(0,1,'moveRoute'))
   for(let i=0;i<60;i++)s.step(step)
@@ -428,8 +426,7 @@ test('a recon pair stays on its assigned ID under fire, then returns to observat
   s.fireAI(attacker,a)
   assert.equal(s.squadTarget(b,o),attacker)
   assert(tag(s,2,1))
-  assert(s.order(0,1,'sync'))
-  assert.equal(o.reconRule,null)
+  assert.deepEqual(reserved(s),[true,false])
   for(let i=0;i<18;i++)s.step(step)
   assert.equal(s.squadTarget(b,o),null)
   assert([a,b].every(u=>u.aim&&u.aimTarget===target.id))

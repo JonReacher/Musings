@@ -45,7 +45,7 @@ def test_commands(p):
 
     def slot(n):
         box = tab.locator('.rw-disc').bounding_box()
-        a = math.pi * n / 4
+        a = math.pi * n / 2
         return (box['x'] + box['width']*(.5 + .35*math.sin(a)),
                 box['y'] + box['height']*(.5 - .35*math.cos(a)))
 
@@ -64,109 +64,42 @@ def test_commands(p):
                 assert overflow == [0, 0], (w, h, selector, overflow)
         tab.set_viewport_size({'width': 1366, 'height': 768})
 
-    click('[data-do=layout]')
-    for category in ['movement','contact','formation','signals','menus']:
-        click(f'[data-filter={category}]')
-        fit('#screen,.wh-catalog')
-    mouse.click(*slot(7))
-    assert js('g.wheelEditor.slot') == 7
-    click('[data-filter=formation]')
-    click('[data-order=sneak]')
-    assert js('g.layout.main[7]') == 'sneak'
-    assert js("JSON.parse(localStorage.getItem('ridgeline.wheel')).main[7]") == 'sneak'
-    mouse.move(*slot(0))
-    mouse.down()
-    mouse.move(*slot(4), steps=8)
-    mouse.up()
-    assert js('[g.layout.main[0],g.layout.main[4]]') == ['moveRoute','move']
-    keys.press('Control+z')
-    assert js('[g.layout.main[0],g.layout.main[4]]') == ['move','moveRoute']
-    click('[data-do=wh-reset]')
-    click('[data-preset=Stealth]')
-    assert js('g.layout.main[0]') == 'slip'
-    click('[data-do=wh-undo]')
-    assert js('g.layout.main[0]') == 'move'
-    click('[data-page=contact]')
-    click('[data-filter=movement]')
-    mouse.move(*center('[data-order=flankL]'))
-    mouse.down()
-    mouse.move(*slot(5), steps=10)
-    mouse.move(*slot(5))
-    mouse.up()
-    assert js('g.layout.contact[5]') == 'flankL'
-    click('[data-do=wh-default]')
-    assert js('g.layout.contact[5]') == 'return'
-    before = js('g.wheelEditor.slot')
-    poll([], [0,0,1,0])
-    assert js('g.wheelEditor.slot') == before
-    poll([], [1,0,0,0])
-    assert js('g.wheelEditor.slot') == 2
-    pad(3)
-    assert js('g.wheelEditor.page') == 'formation'
-    pad(5)
-    assert js('g.wheelEditor.filter') == 'signals'
-    pad(15)
-    assert js('document.activeElement.dataset.order') == 'danger'
-    pad(0)
-    assert js('g.layout.formation[0]') == 'danger'
-    pad(2)
-    assert js('g.layout.formation[0]') == 'wedge'
-    pad(1)
-    assert js('g.screen') == 'menu'
-    print('Layout passed. Assignment, drag, swap, presets, undo, storage and Xbox controls.')
-
     click('[data-do=solo]')
     click('[data-do=deploy]')
     assert js('g.screen') == 'game'
     keys.press('q')
     assert js('g.radial.active && g.radial.latched')
+    assert js('[...document.querySelectorAll("#wheel [data-cmd]")].map(s=>s.dataset.cmd)') == ['hold','free','follow','silent']
     fit('#wheel')
-    mouse.click(*slot(2))
-    assert js('[g.radial.active,g.radial.page]') == [True, 'contact']
-    mouse.click(*slot(4))
-    assert js('g.sim.teams[0].every(o=>o.roe==="hold")')
+    mouse.click(*slot(1))
+    assert js('!g.radial.active && g.sim.teams[0].every(o=>o.roe==="free")')
     keys.down('q')
     keys.press('2')
-    mouse.move(*slot(6))
+    mouse.move(*slot(0))
     keys.up('q')
     assert js('g.sim.teams[0].map(o=>o.mode)') == ['hold', 'follow']
     # Locked pointer movement is relative to the previous sample, independent of screen location.
     js('g.input.locked=true')
     keys.down('q')
-    js('window.dispatchEvent(new MouseEvent("mousemove",{movementX:60,movementY:0}))')
+    js('window.dispatchEvent(new MouseEvent("mousemove",{movementX:-60,movementY:0}))')
     keys.up('q')
-    assert js('[g.radial.active,g.radial.page]') == [True,'contact']
-    js('window.dispatchEvent(new MouseEvent("mousemove",{movementX:0,movementY:-65}))')
-    js('window.dispatchEvent(new MouseEvent("mousedown",{button:0}))')
-    assert js('g.sim.teams[0].map(o=>o.roe)') == ['free','hold']
+    assert js('g.sim.teams[0].map(o=>o.roe)') == ['hold','free']
     js('g.input.locked=false')
-    keys.press('q')
-    keys.press('r')
-    mouse.move(*slot(3))
-    keys.press('v')
-    assert js('[g.screen,g.wheelEditor.page,g.wheelEditor.slot]') == ['layout','movement',3]
-    keys.press('Escape')
-    assert js('g.screen') == 'game'
-    js("g.order('route',{x:-6,z:60})")
     poll([4])
     poll([4], [0,1,0,0])
     poll([], [0,1,0,0])
-    assert js('!g.radial.active && g.sim.teams[0][0].mode==="move" && !g.sim.teams[0][0].draft.length')
+    assert js('!g.radial.active && g.sim.teams[0][0].mode==="follow"')
     pad(4)
     pad(15)
     assert js('g.radial.active && g.group===2')
-    pad(3)
-    assert js('g.radial.page') == 'movement'
-    pad(1)
-    assert js('g.radial.page') == 'main'
     pad(1)
     assert js('!g.radial.active')
     js('g.settings.toggle=true')
     keys.down('q')
-    mouse.move(*slot(6))
+    mouse.move(*slot(0))
     keys.up('q')
     assert js('g.radial.active')
-    mouse.click(*slot(6))
+    mouse.click(*slot(0))
     assert js('!g.radial.active && g.sim.teams[0][1].mode==="hold"')
     js('g.settings.toggle=false')
     for confirm in ['Space', 'Enter']:
@@ -175,7 +108,8 @@ def test_commands(p):
         keys.down(confirm)
         assert js('!g.radial.active && !g.input.sample(.02).fire && !g.tapFire')
         keys.up(confirm)
-    print('Radial passed. Latch, hold, submenus, relative and absolute pointing, edit and Xbox.')
+    assert js('g.sim.teams[0][1].roe==="hold"')
+    print('Radial passed. Four orders, latch, hold, relative and absolute pointing and Xbox.')
 
     js('g.start(g.map,0,true)')
     keys.press('Tab')
@@ -214,32 +148,23 @@ def test_commands(p):
     point(-.6,51)
     click('[data-cmd=recon]')
     assert js('g.sim.teams[0][0].draft[2].recon')
-    click('[data-do=map-page][data-page="1"]')
-    assert tab.locator('[data-do=map-order]').count() == 4
-    assert not tab.locator('[data-cmd=recon]').count()
-    click('[data-cmd=silent]')
-    assert js('[g.sim.teams[0][0].roe,g.sim.teams[0][0].draftRoe]') == ['free','hold']
-    click('[data-do=map-page][data-page="0"]')
-    click('[data-cmd=moveRoute]')
-    assert js('g.sim.teams[0].map(o=>[o.points.length,o.draft.length,o.roe])') == [[3,0,'hold'],[0,0,'free']]
+    assert js('[...document.querySelectorAll("[data-do=map-order]")].map(s=>s.dataset.cmd)') == ['route','recon','clearDraft','undoPoint']
+    assert 'Move route' in tab.locator('.tm-plan').text_content()
+    keys.press('Tab')
+    keys.press('f')
+    assert js('g.sim.teams[0].map(o=>[o.points.length,o.draft.length,o.roe])') == [[3,0,'hold'],[0,0,'hold']]
     assert js('g.sim.teams[0][0].points[2].recon')
+    keys.press('Tab')
+    before = js('g.sim.stats.commands')
     mouse.click(cx-50,cy+60,button='right')
-    assert js('g.sim.pings[0].kind') == 'mark'
+    assert js('g.sim.stats.commands') == before
     click('.tm-groups [data-group="2"]')
+    assert 'Move here' in tab.locator('.tm-plan').text_content()
     plot(-6,60)
     keys.press('q')
-    assert js('!g.radial.active && g.mapUI.page===1')
-    keys.press('ArrowUp')
-    keys.press('Enter')
-    keys.press('q')
-    click('[data-cmd=stage]')
-    assert js('g.sim.teams[0][1].staged.roe') == 'free'
+    assert js('!g.radial.active && g.sim.teams[0][1].draft.length===1')
     click('[data-cmd=clearDraft]')
-    assert js('g.sim.teams[0][1].draft.length') == 0
-    click('[data-cmd=go]')
-    assert js('g.sim.teams[0][1].points.length') == 1
-    assert js("g.sim.teams[0][1].roe") == 'free'
-    keys.press('q')
+    assert js('g.sim.teams[0].map(o=>[o.points.length,o.draft.length])') == [[3,0],[0,0]]
     point(-6,60)
     old_x = js('g.mapUI.cursor.x')
     poll([], [1,0,0,0])
@@ -254,19 +179,21 @@ def test_commands(p):
     assert js('g.sim.teams[0][1].draft.length') == 2
     pad(11)
     assert js('g.sim.teams[0][1].draft.length') == 1
-    poll([], [0,1,0,0])
-    pad(0)
+    pad(1)
+    poll([6])
+    poll([6,11])
+    poll()
     assert js('g.sim.teams[0][1].points[0].recon')
     assert js('g.sim.teams[0][1].mode') == 'move'
     # Controller views have no spare scrolling stick. Keep the chart, route
-    # controls, receipt and held-wheel shortcuts visible together.
-    js('g.mapUI.feedback("Pair 1 · Move here on standby  /  Pair 2 · No route to that position")')
-    poll([4], [0,-1,0,0])
+    # controls, receipt and shortcuts visible together.
+    pad(8)
+    js('g.mapUI.feedback("Vega · Move route  /  Pike · No route to that position")')
     js('document.fonts.ready')
     for w, h in [(1920,1080),(1366,768),(1280,720),(1024,640),(960,540),(860,580),(800,600),(640,360)]:
         tab.set_viewport_size({'width':w, 'height':h})
         clipped = js("""[...document.querySelectorAll(
-          '#tm-canvas,.tm-heading,.tm-hints,.tm-control,.tm-pages,.tm-plan,.tm-receipt,.tm-keys,.rw-disc,.tm-detail'
+          '#tm-canvas,.tm-heading,.tm-hints,.tm-control,.tm-plan,.tm-receipt,.tm-keys,.rw-disc,.tm-detail'
         )].filter(el=>{
           const r=el.getBoundingClientRect()
           return r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1||
@@ -283,7 +210,7 @@ def test_commands(p):
         assert js('g.screen') == 'game'
         assert js('!g.input.sample(.02).fire && !g.tapFire')
         keys.up(confirm)
-    print('Map passed. Co-op, planning wheel, recon, travel rules, frozen staging, execute and Xbox.')
+    print('Map passed. Co-op, waypoint planning, recon and independent keyboard and Xbox route starts.')
     browser.close()
     assert not errors, errors
 

@@ -17,10 +17,9 @@ import {MAX_HP,REVIVE_TIME,secondsLeft,seesTarget,up} from './combat.js'
 import {smokeBlocks,smokeHaze} from './environment-smoke.js'
 import {ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
 import {currentStage,available,atGoal,goalStatus,goalTask,operationClock,reserveLabel,stageRule,placeLabel} from './operation-ui.js'
-import {stagedLabel,fieldPins} from './orders.js'
-import {padBindings} from './gamepad.js'
+import {squadRoutes} from './orders.js'
 import {padLayout,aimedLabel,buttonLabel,codeName,promptFor} from './bindings.js'
-import {holdOrder} from './commands.js'
+import {holdOrder,livePairs} from './commands.js'
 import {liveMask,guardMarker} from './sync.js'
 import {clockText} from './menu.js'
 import {visionNames,NIGHT,THERMAL} from './vision.js'
@@ -557,12 +556,11 @@ function idBadge(c,x,y,number,r,ready=true){
 function squadCard(c,x,y,j,o,members,focused,accent,compact,time,shortcut,assignments,op){
   const w=compact?212:254
   const single=members.length===1
-  const active=o.paused?'PAUSED':o.mode==='recon'&&o.reconUntil?'RECON · '+Math.ceil(o.reconUntil-time)+' S':
-    o.assault&&o.mode==='move'?'ASSAULT':o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
+  const active=o.mode==='recon'&&o.reconUntil?'RECON · '+Math.ceil(o.reconUntil-time)+' S':
+    o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
   const aboard=members.every(u=>u.transport!=null)
-  const lbl=aboard?'ABOARD':members.some(u=>u.transport!=null)?'1 ABOARD':o.ready?'STAND BY':o.staged?'WAIT · '+stagedLabel(o.staged).toUpperCase():active+(o.draft.length?' · '+o.draft.length+' PLANNED':'')
-  const state=aboard?'WEAPONS SAFE':members.some(u=>u.rescue!=null)?'MEDIC OUT':o.mode==='suppress'?'FIRING · '+Math.max(0,Math.ceil(o.until-time))+' S':
-    o.mode==='focus'?'TARGET ONLY':activeRule(o).toUpperCase()
+  const lbl=aboard?'ABOARD':members.some(u=>u.transport!=null)?'1 ABOARD':active+(o.draft.length?' · '+o.draft.length+' PLANNED':'')
+  const state=aboard?'WEAPONS SAFE':members.some(u=>u.rescue!=null)?'MEDIC OUT':activeRule(o).toUpperCase()
   rect(c,x,y,w,58,focused?'#0c1919c9':'#0b1513a3')
   rect(c,x,y,3,58,focused?accent:'#a3b0a96d')
   const heading=single?members[0].name.toUpperCase():'0'+(j+1)
@@ -586,7 +584,7 @@ function squadCard(c,x,y,j,o,members,focused,accent,compact,time,shortcut,assign
     rect(c,xx,y+52,cols-12,2,'#acb1aa53');rect(c,xx,y+52,(cols-12)*u.hp/MAX_HP,2,col)
     if(u.revive>0)rect(c,xx,y+52,(cols-12)*u.revive/REVIVE_TIME,2,mint)
   }
-  text(c,x+w-10,y+13,lbl,o.staged||o.ready?GOLD:focused?white:light,14,'right')
+  text(c,x+w-10,y+13,lbl,focused?white:light,14,'right')
   text(c,x+w-10,y+37,state,o.preSync!=null?redID:state==='WEAPONS FREE'?GOLD:light,compact?11.5:13,'right')
 }
 
@@ -633,9 +631,9 @@ function syncBanner(c,plan,mx,pad,danger,tool,simple,settings){
     tag(c,mx,(mx>400?63:50)+(danger?40:0),'SYNC  '+ready.length+'  ·  '+count+'/'+plan.targets.length,count<plan.targets.length?GOLD:white,14)
     return
   }
-  const action=tool?'STOW EQUIPMENT FOR SYNC SHOT':'[ '+buttonLabel(settings,'fire',pad).toUpperCase()+' ]   ON MY SHOT'
+  const action=tool?'STOW EQUIPMENT FOR SYNC SHOT':'[ '+buttonLabel(settings,'fire',pad).toUpperCase()+' ]   SYNC SHOT'
   const text=(plan.player?'YOU #'+plan.player+'   /   ':'')+(ready.length?action+'   /   '+ready.length+' READY   /   '+count+' OF '+plan.targets.length+' COVERED':
-    'ON MY SHOT   /   NO CLEAR SHOT')
+    'SYNC SHOT   /   NO CLEAR SHOT')
   tag(c,mx,(mx>400?88:53)+(danger?32:0),text,count<plan.targets.length?GOLD:white,mx>400?17:14)
 }
 
@@ -645,24 +643,21 @@ function idHint(c,mx,y,button,app,guardId){
   if(!mask)return
   if(!guardMarker(sim,side,sim.units[guardId]))return
   const target=sim.sync[side].targets.find(t=>t.id===guardId)
-  const action=!target?'ID TARGET':target.auto?'CONFIRM ID '+target.number:(target.mask&mask)===mask?'REMOVE ID '+target.number:'JOIN ID '+target.number
+  const action=!target?'ID TARGET':(target.mask&mask)===mask?'REMOVE ID '+target.number:'JOIN ID '+target.number
   tag(c,mx,y,'[ '+button+' ]   '+action,redID,18)
+  return true
 }
 
-// Keep the sight clear for ordinary movement. Bring an identified task
-// closer to the reticle, where a change of verb matters before committing.
-function padOrders(c,app,mx,h,accent){
-  const {sim,side,group,input,settings,view}=app
-  const key=(id,original)=>promptFor(settings,id,true,original)
-  const defaults=padBindings(settings),quickKey=key('quick',defaults.quickKey),markKey=key('mark',defaults.markKey)
-  const staged=sim.teams.reduce((n,team)=>n+team.filter(o=>o.staged).length,0)
+function orderHints(c,app,mx,h,accent,simple){
+  const {sim,side,group,input,settings,pad}=app
+  const key=(id,original)=>promptFor(settings,id,pad,original)
   const aiming=input.aiming()
   // Show what a hold will do before it commits, without obscuring the sight.
   const pending=input.router.pending
   if(pending){
     const {time,hold,tap}=pending
-    const verbs={kit:'USE KIT',execute:'EXECUTE',binos:'USE OPTICS',vision:'CHANGE VISION',clear:'CLEAR IDs',
-      reload:'RELOAD',switch:'SWITCH',roe:'CYCLE FIRE RULE',hold:holdOrder(sim,side,group)==='follow'?'REGROUP':'HOLD POSITION'}
+    const verbs={kit:'USE KIT',binos:'USE OPTICS',vision:'CHANGE VISION',clear:'CLEAR IDs',
+      reload:'RELOAD',switch:'SWITCH',roe:'TOGGLE FIRE RULE',hold:holdOrder(sim,side,group)==='follow'?'REGROUP':'HOLD POSITION'}
     const verb=item=>verbs[item.action.id]||item.action.name.toUpperCase()
     const caption=codeName(hold.code)+'   /   '+(tap?'RELEASE TO '+verb(tap)+'   ·   ':'')+'HOLD TO '+verb(hold)
     tag(c,mx,h-83,caption,white,16)
@@ -670,14 +665,30 @@ function padOrders(c,app,mx,h,accent){
     rect(c,mx-111,h-67,222*clamp(time/(hold.action.delay??.5),0,1),4,accent)
     return
   }
-  const order=input.quick()
-  const identified=order.point?.id!=null&&guardMarker(sim,side,sim.units[order.point.id])
-  const narrow=mx<425
-  const y=identified&&view.aim<.5?Math.min(h/2+126,h-89):h-89
+  if(!aiming){
+    if(simple)return
+    const move=livePairs(sim,side,group).some(o=>o.draft.length)?'Move route':'Move here'
+    const hints=[[key('wheel'),'Orders'],[key('map'),'Map'],[pad?aimedLabel(settings,'quick',true):key('quick'),move],
+      [aimedLabel(settings,'identify',pad),'ID'],[key('switch',pad?'Double tap Y':'Z'),'Switch']]
+    if(mx>=565)hints.push([key('binos'),'Binos'])
+    if(mx>=650)hints.push([key('vision'),'Vision'])
+    return fieldHints(c,mx,h,hints)
+  }
+  // Movement and ID assignment use independent targets. A plotted route
+  // may be ready even while the sights are on a guard or above the horizon.
+  const id=app.target().id
+  const identified=id!=null&&idHint(c,mx,h-50,key('identify'),app,id)
+  if(!identified&&!simple){
+    const armed=sim.sync[side].targets.some(t=>t.mask&(group||3))
+    fieldHints(c,mx,h,[armed?[key('clear'),'Clear IDs']:[key('identify'),'Assign ID']])
+  }
+  const order=input.quick(),quickKey=key('quick')
+  if(simple&&order.reason)return
+  const narrow=mx<425,y=h-89
   const recipient=groupName(sim,side,group).toUpperCase()
   const action=(order.reason||order.label).toUpperCase()
-  const tint=order.reason?light:order.id==='focus'&&identified?FOE:order.id==='help'?GOLD:accent
-  const range=order.reason||narrow?'':order.range+' M'
+  const tint=order.reason?light:accent
+  const range=narrow||!Number.isFinite(order.range)?'':order.range+' M'
   c.font=font(13,true)
   const keyW=c.measureText(quickKey.toUpperCase()).width+15
   const distanceW=range?c.measureText(range).width+18:0
@@ -696,22 +707,6 @@ function padOrders(c,app,mx,h,accent){
   }
   text(c,x+keyW+whoW+20,y,action,order.reason?light:white,19)
   if(range)text(c,x+width-11,y,range,tint,13,'right',true)
-  if(identified){
-    idHint(c,mx,y+35,aiming?key('identify','PRESS LS'):'HOLD '+aimedLabel(settings,'identify',true),app,order.point.id)
-    if(staged&&y<h-115)tag(c,mx,h-42,'[ '+key('execute','HOLD Y')+' ]   EXECUTE · '+staged,GOLD)
-    return
-  }
-  const armed=sim.sync[side].targets.some(t=>t.mask&(group||3))
-  if(view.aim>.55&&!staged&&!armed)return
-  const hints=[[key('wheel','LB'),'Orders']]
-  if(armed&&aiming)hints.push([key('clear','Hold LS'),'Clear IDs'])
-  else if(!narrow)hints.push([aimedLabel(settings,'identify',true),'ID'])
-  if(mx>=565&&!aiming)hints.push([markKey,'Mark'],[key('binos','Hold ↑'),'Binos'])
-  if(mx>=650&&!aiming&&!staged)hints.push([key('vision','Hold ↓'),'Vision'])
-  hints.push([key('map','View'),'Map'])
-  if(!aiming)hints.push(staged?[key('execute','Hold Y'),'Execute · '+staged]:[key('switch','Double tap Y'),'Switch'])
-  if(narrow&&armed&&aiming)hints.shift()
-  fieldHints(c,mx,h,hints)
 }
 function fieldHints(c,mx,h,hints){
   let left=mx
@@ -731,9 +726,9 @@ function arcAlert(c,x,y,direction,r,alpha){
 }
 function drawWaypoints(c,sim,project,side,group,w,h,simple){
   const used=[]
-  for(const {side:i} of sim.players)for(const track of fieldPins(sim.teams[i])){
-    const {kind,points,first,pair,order}=track
-    const col=i?BRAVO:ALPHA,draft=kind==='draft'||kind==='staged'
+  for(const {side:i} of sim.players)for(const track of squadRoutes(sim.teams[i])){
+    const {kind,points,first,pair}=track
+    const col=i?BRAVO:ALPHA,draft=kind==='draft'
     const chosen=i===side&&(!pair||!group||pair===group)
     if(simple){
       if(!chosen||!points.length)continue
@@ -747,9 +742,7 @@ function drawWaypoints(c,sim,project,side,group,w,h,simple){
     c.save()
     c.globalAlpha=chosen?.96:.62
     const id=sim.coop&&pair?groupName(sim,i,pair).toUpperCase():(i?'B':'A')+(pair||'')
-    const caption=order?id+' · '+stagedLabel(order).toUpperCase():''
-    c.font=font(15)
-    const half=order?c.measureText(caption).width/2+17:id.length>2?40:26
+    const half=id.length>2?40:26
     for(let j=0;j<points.length;j++){
       const p=points[j],v=project(p,.23)
       if(!v||v.x<38||v.x>w-38||v.y<110||v.y>h-32)continue
@@ -763,17 +756,11 @@ function drawWaypoints(c,sim,project,side,group,w,h,simple){
       line(c,v.x,v.y,x,y,col,1.6)
       c.setLineDash([])
       dot(c,v.x,v.y,2.7,col)
-      if(order){
-        rect(c,x-half,y-11,2*half,22,'#101b18ed')
-        for(const dx of [6,12])rect(c,x-half+dx,y-5,3,10,GOLD)
-        text(c,x+6,y,caption,GOLD,15,'center')
-        continue
-      }
       const stop=x+half-23
       rect(c,x-half,y-10,2*half,20,dark)
       text(c,x-11,y,id,col,13,'center',true)
       rect(c,stop,y-10,23,20,draft?dark:col)
-      c.strokeStyle=kind==='staged'||kind==='paused'?GOLD:col
+      c.strokeStyle=col
       c.lineWidth=1.5;c.strokeRect(stop,y-10,23,20)
       text(c,stop+11.5,y,(p.recon?'R':'')+(first+j),draft?col:dark,16,'center')
     }
@@ -955,7 +942,7 @@ export class HUD {
     if(group!==this.lastGroup){this.lastGroup=group;this.orderTime=2.5}
     if(p.reload)this.ammoTime=1.65
     const levels=hudLevels(settings,input.reveal)
-    // Even temporary HUD reveal keeps discovery unaided. Routes and pings
+    // Even temporary HUD reveal keeps discovery unaided. Routes and mines
     // still use the commander's own settings.
     const goalLevel=!s.notebook&&levels.goals,objectiveLevel=!s.notebook&&levels.objective
     const key=(id,original)=>promptFor(settings,id,pad,original).toUpperCase()
@@ -983,7 +970,7 @@ export class HUD {
     }
     const wheel=radial?.active
     const treating=s.friendlies.find(u=>u.reviver===p.id)
-    const knife=!wheel&&!this.app.waiting&&input.knife()
+    const knife=!wheel&&!this.app.waiting&&(!pad||!input.aiming())&&input.knife()
     const showInteraction=!wheel&&!jeep&&levels.interact&&p.hp>0&&!tool&&!p.zoom&&!p.vault&&!p.melee
     const interaction=showInteraction?s.nextInteraction(side):null
     const project=(o,offset)=>{const q=view.project(o.x,s.world.height(o.x,o.z)+offset,o.z);return q&&{x:q.x/scale,y:q.y/scale}}
@@ -1069,7 +1056,6 @@ export class HUD {
         diamond(c,q.x,q.y,5,color)
         if(levels.pings==='full'&&dist2(p,mine)<8**2)tag(c,q.x,q.y-19,mine.arm?'ARMING':'MINE',color,13,w)
       }
-      for(const [j,ping] of s.pings.entries())if(ping&&ping.id===null)mark(ping,leaders[j].toUpperCase()+' · '+ping.kind.toUpperCase(),ping.kind==='danger'?FOE:j===0?ALPHA:BRAVO,1.65,true,levels.pings)
       if(s.prisoner&&!s.saved&&s.time<1.7&&distance<=3.35)mark(s.prisoner,'PRISONER',GOLD)
       if(levels.damage&&p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
       if(!jeep&&levels.reticle&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped){
@@ -1225,7 +1211,7 @@ export class HUD {
         for(let j=0;j<2;j++){
           const members=groupMembers(s,side,j),down=members.find(u=>!u.hp&&!u.dead)
           if(!this.orderTime&&!down)continue
-          const cmd=orders[j].staged?'STAGED':(modes[orders[j].mode]||'').toUpperCase()
+          const cmd=(modes[orders[j].mode]+' · '+activeRule(orders[j])).toUpperCase()
           const label=down?'+ '+secondsLeft(down)+'s':cmd
           const y=h-67+24*j,accent=down?FOE:group&&group!==j+1?light:col
           text(c,left,y,s.coop?members[0].name.toUpperCase():'0'+(j+1),accent,13,'left',true,true)
@@ -1270,24 +1256,7 @@ export class HUD {
       return
     }
     if(tool||!levels.hints)return
-    if(levels.hints==='simple'){
-      if(input.aiming()){
-        const id=this.app.target().id
-        if(id!=null)idHint(c,mx,h-50,key('identify'),this.app,id)
-      }
-      return
-    }
-    if(pad&&w>680&&!knife&&!p.melee&&!p.vault&&!treating&&!this.app.waiting)padOrders(c,this.app,mx,h,col)
-    else if(!pad&&w>835){
-      if(input.aiming()){
-        const point=this.app.target()
-        if(point.id!=null)idHint(c,mx,h-60,key('identify'),this.app,point.id)
-      }else if(view.aim<.4){
-        const hints=[[key('wheel'),'Orders'],[key('map'),'Map'],[aimedLabel(settings,'identify',false),'ID'],[key('switch'),'Switch']]
-        if(!compact)hints.push([key('mark'),'Mark'],[key('binos'),'Binos'])
-        if(w>=1170)hints.push([key('vision'),'Vision'])
-        fieldHints(c,mx,h,hints)
-      }
-    }
+    if(w>680&&!knife&&!p.melee&&!p.vault&&!treating&&!this.app.waiting&&input.grenade==null)
+      orderHints(c,this.app,mx,h,col,levels.hints==='simple')
   }
 }

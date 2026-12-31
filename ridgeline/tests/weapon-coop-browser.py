@@ -93,7 +93,7 @@ def check(browser):
     advance()
     assert guest.evaluate('g.view.power===1&&!g.input.zoom')
     for page in (host, guest):
-        assert page.evaluate('g.sim.teams[1][0].roe==="return"')
+        assert page.evaluate('g.sim.teams[1][0].roe==="hold"')
     # Release LT before Y. Neither a switch nor an execute order should leak
     # out of this chord while the guest is waiting for the host's response.
     advance([6, 3])
