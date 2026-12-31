@@ -124,11 +124,11 @@ The 27 December 2026 follow-up compares **squad setup → squad setup with field
 
 | Test | Average FPS | Moving or aiming FPS | Slowest 10 s FPS | Frame p95, ms | Median pixels |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| High · Fast, default adaptive | 49.79 → 50.50 | 47.93 → 48.73 | 46.13 → 48.26 | 28.5 → 29.4 | 1,115,136 → 1,016,064 |
+| High · Fast, adaptive | 49.79 → 50.50 | 47.93 → 48.73 | 46.13 → 48.26 | 28.5 → 29.4 | 1,115,136 → 1,016,064 |
 | High · Fast, fixed 1920 × 1080 | 36.67 → 35.38 | 33.61 → 32.84 | 31.92 → 31.25 | 40.8 → 43.4 | 2,073,600 → 2,073,600 |
 | Balanced, Automatic, adaptive | 56.69 → 56.66 | 54.40 → 54.50 | 54.41 → 54.35 | 25.1 → 25.1 | 400,363 → 379,302 |
 
-With the new characters, default average FPS was 1.4% higher. The mean of the two median pixel counts was 8.9% lower. At fixed 1080p, average FPS was 3.5% lower and the slowest ten-second window across both character runs averaged 30.99 FPS. None of the 12 runs had a one-second stall.
+With the new characters, average FPS on adaptive High · Fast was 1.4% higher. The mean of the two median pixel counts was 8.9% lower. At fixed 1080p, average FPS was 3.5% lower and the slowest ten-second window across both character runs averaged 30.99 FPS. None of the 12 runs had a one-second stall.
 
 Balanced averaged 56.66 FPS with the new characters and 56.69 FPS on #90. The mean of the two median pixel counts was 5.3% lower with the new characters. Each build recorded one 16.8 ms and one 33.3 ms 95th-percentile frame interval. The table shows the mean of those two readings.
 
@@ -140,14 +140,14 @@ Each pair shows **graphics update → field characters**. The 27 December 2026 c
 
 | Test | Average FPS | Moving or aiming FPS | Slowest 10 s FPS | Frame p95, ms | Median pixels |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| High · Fast, default adaptive | 50.30 → 50.46 | 48.21 → 48.52 | 45.85 → 47.47 | 28.8 → 29.0 | 1,065,600 → 1,166,976 |
+| High · Fast, adaptive | 50.30 → 50.46 | 48.21 → 48.52 | 45.85 → 47.47 | 28.8 → 29.0 | 1,065,600 → 1,166,976 |
 | High · Fast, fixed 1920 × 1080 | 37.85 → 35.42 | 34.88 → 32.89 | 33.21 → 31.65 | 39.4 → 42.9 | 2,073,600 → 2,073,600 |
 | High · Fast, fixed 1920 × 974 | 38.95 → 38.40 | 35.95 → 35.61 | 35.29 → 34.42 | 39.1 → 39.1 | 1,870,080 → 1,870,080 |
 | Balanced, Automatic, adaptive | 57.03 → 56.55 | 54.71 → 54.55 | 53.85 → 53.60 | 16.8 → 33.3 | 420,936 → 375,380 |
 | High · Fast, adaptive, 2× CPU slowdown | 39.95 → 38.44 | 38.55 → 37.21 | 37.23 → 33.23 | 35.3 → 39.1 | 451,584 → 451,584 |
 | High · Fast, fixed, emulated WebGL 2 | 1.75 → 1.66 | 1.75 → 1.66 | 1.40 → 1.37 | 800.0 → 916.6 | 2,073,600 → 2,073,600 |
 
-On the default High · Fast software setting, the 0.16 FPS difference was smaller than the variation between passes. The mean of the two median pixel counts rose 9.5% on the new build. With adaptive resolution off, average FPS fell 6.4% at 1080p and 1.4% at the original 1920 × 974 laptop viewport. The slowest ten-second window in either fixed 1080p run with the new characters averaged 31.02 FPS.
+On High · Fast with adaptive software rendering, the 0.16 FPS difference was smaller than the variation between passes. The mean of the two median pixel counts rose 9.5% on the new build. With adaptive resolution off, average FPS fell 6.4% at 1080p and 1.4% at the original 1920 × 974 laptop viewport. The slowest ten-second window in either fixed 1080p run with the new characters averaged 31.02 FPS.
 
 On Balanced, both builds had a median of 59.88 FPS and a 99th-percentile frame interval of 33.4 ms in each run. The 95th percentile shifted from 16.8 ms to 33.3 ms with the new characters, while the median CPU time remained within 0.1 ms of the earlier build.
 
@@ -161,7 +161,9 @@ To repeat a pair from `ridgeline/`, use `git show 8967f28:ridgeline/index.html >
 
 ## Testing motion on laptops that stall in WebGL
 
-The regular game link defaults to **High · Fast**, **Software**, **Adaptive resolution** and **Show performance**. This avoids the initial WebGL probe. If you have saved other settings, `?profile=laptop` applies the default graphics for one session. Use **F3** while playing, or run the 60-second benchmark from Settings. Look at the moving or aiming rate, the slowest ten seconds, and the median resolution. Each includes the cost of waiting for software rendering to finish. A stationary camera can reuse the scenery, so its frame rate can be higher.
+The regular game defaults to **Enhanced** and **WebGL 2** with **Adaptive resolution** off and **Show performance** on. To skip the initial WebGL probe, open [the laptop profile](index.html?profile=laptop). It uses **High · Fast** and **Software** with adaptive resolution and the performance display enabled for one session.
+
+Use **F3** while playing, or run the 60-second benchmark from Settings. Look at the moving or aiming rate, the slowest ten seconds, and the median resolution. Each includes the cost of waiting for software rendering to finish. A stationary camera can reuse the scenery, so its frame rate can be higher.
 
 The reference laptop's Automatic run switched to WebAssembly 3.05 seconds into the timed route. It averaged 32.81 FPS, with 21.11 FPS in the slowest ten seconds and two gaps of at least one second. Its 451,584 median pixels equal 896 × 504 at 16:9. The last frame was 819 × 461. The new adaptive software preset starts at that median area and changes it in small steps based on redraws. It ignores cached scenery when deciding how much detail to add. It normally protects 832 × 468 pixels and allows a lower emergency budget under sustained overload. Dimensions here assume a 16:9 viewport large enough for the chosen budget.
 
