@@ -40,6 +40,16 @@ export function preparePaint(base:i32):void{
   fadeEnd=base?.012:.024
   if(base)mipChain(base,base+4194304,1024,0,true)
 }
+// The site atlas lives in the optional scene arena. All nine full-size
+// layers come first, followed by the separate five-level mip chains.
+let village:i32=0,villageSide:i32=0
+export function prepareVillage(base:i32,side:i32):void{
+  village=base
+  villageSide=side
+  if(!base)return
+  const bytes=side*side*4
+  for(let i=0;i<9;i++)mipChain(base+i*bytes,base+9*bytes+i*(bytes>>10)*341,side,0,true)
+}
 export function prepareField():void{
   for(let layer=0;layer<7;layer++){
     mipChain(FIELD+(layer<<20),FIELD_MIP+layer*PAGE_MIP,512,0,true)
@@ -996,6 +1006,7 @@ class Ground{}
 class Cutout{}
 class Photo{}
 class Painted{}
+class Tiled{}
 class Boulder{}
 class Overlay{}
 // Curved rocks share the standard material sampler. Only their close faces
@@ -1019,6 +1030,7 @@ class Overlay{}
 export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32):void{
   if(mode==1)return raster<Ground>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   if(mode==2||mode==3||mode==15)return raster<Cutout>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
+  if(mode>=24&&mode<=32)return raster<Tiled>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   if(mode==13||mode==14)return raster<Painted>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   if(mode>=6)return raster<Photo>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   raster<Overlay>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
@@ -1026,7 +1038,8 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
 function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32,stops:u32=0):void{
   const ground=idof<T>()==idof<Ground>()
   const card=idof<T>()==idof<Cutout>()
-  const painted=idof<T>()==idof<Painted>()
+  const tiled=idof<T>()==idof<Tiled>()
+  const painted=tiled||idof<T>()==idof<Painted>()
   const curved=idof<T>()==idof<Boulder>()
   const photo=idof<T>()==idof<Photo>()||curved
   const overlay=idof<T>()==idof<Overlay>()
@@ -1035,7 +1048,7 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
   if(y0>=y1)return
   const dx1:f32=bx-ax,dx2:f32=cx-ax,dy1:f32=by-ay,dy2:f32=cy-ay,area:f32=dx1*dy2-dy1*dx2
   if(Mathf.abs(area)<.1)return
-  if(mode>=16){
+  if(mode>=16&&!painted){
     // Only near-plane clipped triangles enter here from the JS wrapper.
     const tint=(color&0xfefefe)>>1
     dressed(mode-17,tint,tint,tint,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv,area,0,(~color)&0xff000000)
@@ -1073,7 +1086,15 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
   }
   let paintWidth:i32=0
   const glowing=painted&&mode==14&&color>>>24==253
-  if(painted){
+  if(tiled){
+    if(!village)return
+    const u=au/az,v=av/az,layer=mode-24,bytes=villageSide*villageSide*4
+    const ratio=Mathf.abs(((bu/bz-u)*(cv/cz-v)-(bv/bz-v)*(cu/cz-u))/area)*f32(bytes/4)
+    level=ratio<3?0:ratio<12?1:ratio<48?2:ratio<192?3:ratio<768?4:5
+    page=levelAddress(village+layer*bytes,village+9*bytes+layer*(bytes>>10)*341,villageSide,level)
+    texSide=villageSide>>level
+    fog=min<u32>(158,u32(2.61/(az+bz+cz+.001)))
+  }else if(painted){
     // Estimate the texel footprint from the projected area. All of a
     // planar quad uses one of six filtered levels. Clamp the footprint
     // to the 4 x 4 atlas cell so even a tiny clock never samples a tyre.
@@ -1123,7 +1144,7 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
     let i:i32=(y*width+left)<<2
     // Keep the tiny glass and shadow overlays scalar. Never read the
     // next scanline to fill a vector, including at odd adaptive widths.
-    if(ASC_FEATURE_SIMD&&!overlay&&!painted&&i+16<=stop){
+    if(ASC_FEATURE_SIMD&&!overlay&&(!painted||tiled)&&i+16<=stop){
       let zz=span4(z,dzdx),uu=span4(u,dudx),vv=span4(v,dvdx)
       const stepZ=float4(4*dzdx),stepU=float4(4*dudx),stepV=float4(4*dvdx)
       for(;i+16<=stop;i+=16,zz=f32x4.add(zz,stepZ),uu=f32x4.add(uu,stepU),vv=f32x4.add(vv,stepV)){
@@ -1134,7 +1155,17 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
         if(!v128.any_true(pass))continue
         let out:v128
         if(ground)out=field4(zz,uu,vv,page,level,i,y)
-        else if(card){
+        else if(tiled){
+          // The village covers most of the frame. Reuse the depth mask
+          // and light four neighbouring texels together, including at
+          // wrapped UVs below zero. The scalar tail handles odd widths.
+          const scale=f32x4.div(float4(f32(texSide)),zz),mask=int4(texSide-1)
+          const x=v128.and(mask,round4(f32x4.floor(f32x4.mul(uu,scale))))
+          const t=v128.and(mask,round4(f32x4.floor(f32x4.mul(vv,scale))))
+          const samples=sample4(texel4(page,x,t,ctz(texSide)))
+          out=illuminate4(samples,float4(f32(color&255)*.56),float4(f32(color>>8&255)*.56),float4(f32(color>>16&255)*.56))
+          out=mix4(out,int4(haze),int4(fog))
+        }else if(card){
           out=leaves4(zz,uu,vv,tex,texSide)
           pass=v128.and(pass,i32x4.ne(out,int4(0)))
           if(!v128.any_true(pass))continue
@@ -1161,7 +1192,8 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
         const scale=f32(texSide)/z
-        const x=max(tex,min(lastU,sampleFloor(u*scale))),t=max(pageBase,min(lastV,sampleFloor(v*scale)))
+        const x=tiled?i32(Mathf.floor(u*scale))&(texSide-1):max(tex,min(lastU,sampleFloor(u*scale)))
+        const t=tiled?i32(Mathf.floor(v*scale))&(texSide-1):max(pageBase,min(lastV,sampleFloor(v*scale)))
         const sample=load<u32>(page+((x+t*texSide)<<2))
         const value=illuminate(sample,f32(color&255)*.56,f32(color>>8&255)*.56,f32(color>>16&255)*.56)
         store<u32>(RGB+i,glowing?value^0x02000000:mix(value,haze,fog))
@@ -1596,7 +1628,7 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
         continue
       }
       shade=kind?surfaceColor(kind,colors+12*vid,colors+12*(n+vid)):load<u32>(colors+(j/3)*4)
-      if(kind==0&&grain&&paint&&load<f32>(grain+12*vid+8)>=7.){
+      if(kind==0&&grain&&(paint||village)&&load<f32>(grain+12*vid+8)>=7.){
         const va=grain+12*vid,vb=grain+12*load<i32>(src+4),vc=grain+12*load<i32>(src+8)
         triangle(6+i32(load<f32>(va+8)),shade,x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
           x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+4)*z2,x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+4)*z3)

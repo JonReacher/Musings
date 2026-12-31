@@ -155,13 +155,14 @@ function edge(x,dx){
 }
 function groundHit(world,x,z,y,dx,dz,dy,limit){
   x*=.5;z*=.5;dx*=.5;dz*=.5
-  let prev=0,h=y-world.meshGround(x*2,z*2)
+  const ground=world.gridGround??world.meshGround
+  let prev=0,h=y-ground(x*2,z*2)
   if(h<=0)return 0
   let tx=edge(x,dx),tz=edge(z,dz),td=edge(x+z,dx+dz)
   const sx=1/Math.abs(dx),sz=1/Math.abs(dz),sd=1/Math.abs(dx+dz)
   while(prev<limit){
     const t=Math.min(tx,tz,td,limit)
-    const next=y+t*dy-world.meshGround(2*(x+dx*t),2*(z+dz*t))
+    const next=y+t*dy-ground(2*(x+dx*t),2*(z+dz*t))
     if(next<=0)return prev+(t-prev)*h/(h-next)
     if(tx===t)tx+=sx
     if(tz===t)tz+=sz
@@ -177,9 +178,10 @@ function groundHit(world,x,z,y,dx,dz,dy,limit){
 function highest(world,col,row,width,size){
   if(!col||!row||col===width-1||row===width-1)return Infinity
   const x=(col-width/2)*size,z=(row-width/2)*size
+  const ground=world.gridGround??world.meshGround
   let top=-Infinity
   for(let i=0;i<=size;i+=2)for(let j=0;j<=size;j+=2)
-    top=Math.max(top,world.meshGround(x+i,z+j))
+    top=Math.max(top,ground(x+i,z+j))
   return top
 }
 

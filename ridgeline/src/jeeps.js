@@ -1,3 +1,4 @@
+import {hasVillage} from './canal-village.js'
 import {at,bearing,clamp,diff,dist2,point} from './world.js'
 import {utilityPoles} from './roadside.js'
 import {hullContains} from './inferno/hulls.js'
@@ -67,7 +68,8 @@ export function startJeeps(sim,enabled){
   sim.world.poleLines=utilityPoles(sim)
   sim.world.posts=sim.world.poleLines.flat()
   // Once an author sets parking, use exactly those vehicles in file order.
-  if(sim.jeeps.length)return
+  // Leave the village's narrow wooden approaches free of automatic parking.
+  if(sim.jeeps.length||hasVillage(sim.map))return
   // Keep the operation's rolled points free even where no unit is
   // standing yet, including Bravo's insertion in a solo deployment.
   const starts=['alpha','bravo'].map(key=>at(sim.map,key))

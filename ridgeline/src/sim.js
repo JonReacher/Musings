@@ -1,3 +1,4 @@
+import {hasVillage} from './canal-village.js'
 import {startJeeps,jeepInteraction,enterJeep,exitJeep,driveJeep,boardingPoint} from './jeeps.js'
 import {startTerritory,advanceTerritory,countForces} from './inferno/territory.js'
 import {startIncidents,advanceIncidents} from './inferno/incidents.js'
@@ -77,7 +78,9 @@ export function movePlayer(world,p,i,dt){
   const speed=p.zoom||p.melee?1.25:(p.crouch?(i.aim?1.35:2.25):p.sprinting?sprintSpeed:i.aim?2.25:3.95)
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
   const x=p.x,z=p.z
-  world.move(p,(s*i.z+c*i.x)*speed*dt/l,(-c*i.z+s*i.x)*speed*dt/l)
+  const dx=(s*i.z+c*i.x)*speed*dt/l,dz=(-c*i.z+s*i.x)*speed*dt/l
+  if(world.village)world.village.move(world,p,dx,dz,dt)
+  else world.move(p,dx,dz)
   p.moving=Math.hypot(p.x-x,p.z-z)/dt
   updateStance(world,p,i,dt)
 }
@@ -176,7 +179,7 @@ export class Mission {
       this.players.push(leader)
       for(let j=0;j<4;j++){
         let p=j%2===0?offset(leader,j===0?-3.2:3.2,-4.45,leader.yaw):formationPoint(leader,j,'wedge')
-        p=plan?operationSlot(this.world,start,p,this.units):this.world.safe(p)||start
+        p=plan||hasVillage(map)?operationSlot(this.world,start,p,this.units):this.world.safe(p)||start
         this.squads[side].push(add('ally',side,j,p,leader.yaw))
       }
     }

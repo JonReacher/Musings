@@ -2,6 +2,7 @@
 // Compare equal-size views, stepping one of landscape.js's 27 m scenery
 // tiles at a time. Include a square against each map edge so an author
 // near the boundary is compared with the same area as one in the centre.
+import {hasVillage,villageCost} from '../../ridgeline/src/canal-village.js'
 import {clamp,fieldTypes,isSolid,item,mapBound,rng} from '../../ridgeline/src/world.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
 import {Batch} from '../../ridgeline/src/mesh.js'
@@ -99,6 +100,7 @@ export function performanceReview(map,focus={x:0,z:0},assets){
   const fixtures=night&&map.environment.fixtures
   const active=firesEnabled(map,night)
   const theater=map.version>=4?map.theater:null,types=new Map()
+  if(hasVillage(map))Object.assign(all,villageCost(map))
   let copies=0
   for(let index=0;index<map.items.length;index++){
     const {k,x,z,r,s}=map.items[index]
@@ -148,7 +150,8 @@ export function performanceReview(map,focus={x:0,z:0},assets){
   }
   // Use the runtime ceiling, including ember trails and any sills.
   // The distant skyline has a separate budget.
-  return {quality,bound,night,fixtures,active,skyline:active&&theater.skyline,
+  const siteBytes=hasVillage(map)?9*4*(quality==='high'?1024:512)**2:0
+  return {quality,siteBytes,bound,night,fixtures,active,skyline:active&&theater.skyline,
     sprites:active?particleLimit(theater.detail==='high'):0,all,areas,copies,overlaps}
 }
 

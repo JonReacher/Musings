@@ -344,6 +344,31 @@ test('Wasm spans preserve coverage and depth across mip boundaries and odd row e
   }
 })
 
+test('village SIMD samples all nine layers, wrapped UVs, masked depths and odd row ends like scalar',()=>{
+  // Build the texture in unused equipment memory, away from the framebuffer.
+  const side=64
+  for(const {wasm,mem} of kernels){
+    const start=wasm.fieldAddress()
+    const pixels=new Uint32Array(mem,start,9*side*side)
+    for(let i=0;i<pixels.length;i++)pixels[i]=0xff000000|Math.imul(i,0x7aa213)
+    wasm.prepareVillage(start,side)
+  }
+  try{
+    for(let mode=24;mode<=32;mode++)for(const step of [.25,1,8]){
+      for(const {wasm,rgb,depth} of kernels){
+        rgb.fill(blank);depth.fill(0)
+        for(let i=0;i<count;i+=5)depth[i]=2
+        wasm.triangle(mode,0xffb0f085,0,0,.5,-.25,-1,32,0,.5,step-.25,-1,0,32,.5,-.25,step-1)
+        assert(rgb.some(c=>c!==blank))
+        for(let i=0;i<count;i+=5)assert.equal(rgb[i],blank)
+      }
+      compare()
+    }
+  }finally{
+    for(const {wasm} of kernels)wasm.prepareVillage(0,0)
+  }
+})
+
 test('foliage holes accept the sky, solid samples block it, nearer geometry wins',()=>{
   for(const {wasm,mem,rgb,depth} of kernels){
     const card=new Uint32Array(mem,tuft,256**2)

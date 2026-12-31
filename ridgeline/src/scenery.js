@@ -1,3 +1,4 @@
+import {hasVillage,buildVillage} from './canal-village.js'
 // Rendering and collision use the same seeded geometry, including the
 // rotations of irregular rocks. Foliage and decorative grass stay permeable.
 import * as T from 'three'
@@ -38,6 +39,7 @@ function variation(seed,x,z){
 }
 export function populate(map,random,tile,trees=[],bushes=[],lights=[],showJeeps=true){
   const terrain=map.terrain,ground=isMission(map)?meshGround(terrain):null
+  if(hasVillage(map))buildVillage(tile,map)
   for(const o of map.items){
     const {k,x,z,s}=o
     const fit=ground?placement(o,ground):null

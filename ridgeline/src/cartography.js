@@ -1,3 +1,4 @@
+import {hasVillage,villagePlan} from './canal-village.js'
 import {heightRows,at,fieldTypes,types,size,PI,TAU,rng,actors,clamp,pos,alpine} from './world.js'
 import {EXFIL,leaders} from './sim.js'
 import {squadRoutes} from './orders.js'
@@ -218,6 +219,7 @@ function landscape({map,X,S,terrain,live},canvas=mapCanvas(),viewport){
     S=viewport.S;X=viewport.X
   }else c.drawImage(contours(terrain,S),0,0)
   c.lineJoin='round';c.lineCap='round'
+  if(hasVillage(map))villagePlan(c,X,map)
   if(streetSurface(map)){
     for(const r of map.roads)route(c,X,r,'#bfb39f',8*S)
     for(const r of map.roads)route(c,X,r,'#626362',5.6*S)

@@ -68,6 +68,11 @@ class GhostCommander {
       this.beforeTrial=Object.fromEntries(Object.keys(trial).map(k=>[k,this.settings[k]]))
       Object.assign(this.settings,trial)
     }
+    // The standalone village can inherit a locked 1080p software profile.
+    // Start it adaptively without overwriting the player's saved settings.
+    if(document.documentElement.hasAttribute('data-village')&&!profile){
+      this.setVillageMode(read('villageMode','smooth'))
+    }
     const assets=params.get('assets')
     if(Object.hasOwn(ASSET_QUALITY,assets)){
       this.beforeTrial??={}
@@ -153,7 +158,26 @@ class GhostCommander {
     return this.sim?.map||this.playtest&&this.editor?.map||this.practice||
       selectedMap(this)||this.original
   }
+  setVillageMode(mode){
+    const {backend,quality,adaptive}=read('options',{})??{}
+    this.villageMode=mode==='saved'||mode==='low'?mode:'smooth'
+    const saved={backend:backend??defaults.backend,quality:quality??defaults.quality,adaptive:adaptive??defaults.adaptive}
+    this.beforeTrial??={}
+    if(this.villageMode==='saved'){
+      Object.assign(this.settings,saved)
+      for(const k of Object.keys(saved))delete this.beforeTrial[k]
+    }else{
+      Object.assign(this.beforeTrial,saved)
+      Object.assign(this.settings,{backend:'auto',quality:this.villageMode==='low'?'low':'native',adaptive:true})
+    }
+  }
   persist(changed){
+    if(this.villageMode&&['quality','backend','adaptive','resetSettings'].includes(changed)){
+      // Explicit display edits in the pause menu opt out of the preset.
+      this.villageMode='saved'
+      write('villageMode','saved')
+      if(this.beforeTrial)for(const key of ['quality','backend','adaptive'])delete this.beforeTrial[key]
+    }
     if(this.beforeTrial&&changed)delete this.beforeTrial[changed]
     if(changed==='bindings')this.input.backHint()
     if(this.sim&&!this.side){
