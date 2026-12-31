@@ -7,7 +7,13 @@ Open [Ghost Commander v0.11.0](index.html) in a desktop browser for solo play an
 
 [Armory and weapon roster](ARMORY.md) · [Gunplay and suppression](GUNPLAY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
-**Campaign development:** [The Gazprimov Campaign — story, enemy, mission motivation and concept art](GAZPRIMOV_CAMPAIGN.md).
+## Gazprimov campaign
+
+Select **Campaign** to watch the intelligence briefing. Press **Space** to pause, **Left / Right** to seek, **M** to mute or **Esc** to skip. On the map, select **Mexico → Siesta Village** for a three-site search or **Romania → Night Register** to recover a dispatch register. You can also choose either of the other Romanian operations. Use **Europe** to enlarge the region.
+
+Review the orders, configure the squad and select **Deploy Squad**. Each new intelligence report reveals a theater. Recover the evidence and extract to earn the report. Open the Captain’s notebook on the map to review discoveries. Progress saves in this browser. Solo, online co-op and editor sessions are independent.
+
+[Opening script and campaign rules](CAMPAIGN_INTRO.md) · [Story and concept art](GAZPRIMOV_CAMPAIGN.md)
 
 ## Story prototype · Night Register
 
@@ -366,6 +372,8 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 
 From the game folder containing `package.json`, use Node 24 and run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
+Use `node build.mjs --commander` to rebuild only the self-contained game. For a static host, run `node build.mjs --commander --site` and deploy the complete `dist/` directory. This keeps the same game, maps, audio, rendering paths and editor while splitting the script and local media into smaller files. Both formats are exercised by the browser suite.
+
 Run `npm run build -- --siesta` to generate `Siesta-Village.html`, a self-contained copy that opens on the Siesta briefing. Both editions support the same missions and co-op protocol.
 
 ### Bodycam demo
@@ -378,13 +386,13 @@ Run `node --test tests/bodycam*.test.js` for the movement and handling checks. A
 
 ### Browser checks
 
-For the browser checks, install Python Playwright with `python3 -m pip install playwright` in your Python environment. Set `CHROMIUM` to the browser executable if it is outside `/usr/bin/chromium`. Run `npm run test:browser`. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer a scripted rescue and all three Siesta intel searches. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/armory-browser.mjs` for loadouts and inspection, `node tests/range-browser.mjs` for test fire, `node tests/range-coop-browser.mjs` for the four-bench UI with a local test transport or `node tests/feedback-browser.mjs` for weapon feedback.
+For the browser checks, install Python Playwright with `python3 -m pip install playwright` in your Python environment. Set `CHROMIUM` to the browser executable if it is outside `/usr/bin/chromium`. Run `npm run test:browser`. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer, the narrated campaign and its saved progression, a scripted rescue and all three Siesta intel searches. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/armory-browser.mjs` for loadouts and inspection, `node tests/range-browser.mjs` for test fire, `node tests/range-coop-browser.mjs` for the four-bench UI with a local test transport or `node tests/feedback-browser.mjs` for weapon feedback.
 
 For a continuous Siesta combat run, use `node tests/siesta-run.mjs regular --verbose`. Replace `regular` with `scout` or `veteran` to check the other difficulties. The script uses simulated input and precise aim to test long shots on the approaches, close combat, squad orders, copying and extraction.
 
 Use `npm run benchmark -- --quality enhanced --backend gpu --lock` for a 60-second run with the default graphics. To check the laptop profile, run `npm run benchmark -- --quality native --backend cpu --min-fps 30`.
 
-For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.11.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. Run `node tests/range-live.mjs` to exercise four simultaneous shooters using native WebRTC data channels. These checks use local connections without a public broker.
+For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. Run `node tests/range-live.mjs` to exercise four simultaneous shooters using native WebRTC data channels. These checks use local connections without a public broker.
 
 Run `npm run export:equipment` to write 53 assembled models and 147 detached parts to `reports/Ghost-Commander-Equipment.zip`. To [export a custom build](assets/equipment/README.md#export-a-configured-build), start with `npm run export:equipment -- --list`. The equipment guide explains the GLB import format, pivots and moving parts. Run `npm run export:catalog` to render the two illustrated sheets into `reports/`.
 

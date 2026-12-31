@@ -17,7 +17,8 @@ try{
   await page.route('https://junction.test/',r=>r.fulfill({path:fixture,contentType:'text/html'}))
   await page.addInitScript(map=>{
     window.requestAnimationFrame=()=>0
-    localStorage['ridgeline.options']=JSON.stringify({mute:true,volume:0,quality:'low'})
+    // The timed walk below uses the Classic movement distances.
+    localStorage['ridgeline.options']=JSON.stringify({bodycam:false,mute:true,volume:0,quality:'low'})
     localStorage['ridgeline.maps']=JSON.stringify([map])
   },junction)
   await page.goto('https://junction.test/',{timeout:120000})
@@ -91,7 +92,7 @@ try{
   // A display change leaves the current mission alone until the next load.
   await click('settings')
   await page.locator('[data-opt=assetQuality]').selectOption('basic')
-  await click('back')
+  await page.locator('.bar [data-do=back]').evaluate(b=>b.click())
   assert.equal(await js('g.view.env.assetQuality'),'high')
   await click('op-retry')
   assert.equal(await js('g.view.env.assetQuality'),'basic')

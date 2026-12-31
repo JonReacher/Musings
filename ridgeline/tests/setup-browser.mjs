@@ -20,7 +20,8 @@ try{
   await page.addInitScript(()=>{
     const frames=[]
     window.requestAnimationFrame=fn=>frames.push(fn)
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true}))
+    // Exercise the fixed reticle, where the software renderer can mask the scope.
+    localStorage.setItem('ridgeline.options',JSON.stringify({bodycam:false,backend:'cpu',quality:'low',mute:true}))
     // An old or corrupt preference must never become an unplayable squad.
     if(!localStorage.getItem('ridgeline.squad'))localStorage.setItem('ridgeline.squad','["toString"]')
     const pad={index:0,id:'Xbox',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:[]}
@@ -55,7 +56,7 @@ try{
   const init=()=>js('window.g=testGame;g.input.unlocked=true;tick();document.fonts.ready')
   await page.goto('https://ridgeline.test/')
   await init()
-  await js('press(13);press(13);press(0)')
+  await js('press(13);press(13);press(13);press(0)')
   assert.deepEqual(await js('[g.screen,g.squad,g.setup.slot]'),['setup',DEFAULT_SQUAD,0])
   await js('press(14);press(2)')
   assert.equal(await js('g.squad[0]'),'heavy')

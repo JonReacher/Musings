@@ -68,7 +68,7 @@ try{
   assert(visited.includes('blastHearing')&&visited.includes('pad'))
   assert.equal(await js('document.activeElement.dataset.opt'),'deadzone')
   assert.equal(await js('tap(15);JSON.parse(localStorage.getItem("ridgeline.options")).deadzone'),18)
-  await js('tap(1);tap(13);tap(3)')
+  await js('tap(1);tap(13);tap(13);tap(3)')
   assert.equal(await js('g.screen'),'controls')
   assert.equal(await js('tick([],[0,0,0,1],4);document.querySelector("#screen").scrollTop>0'),true)
   await js('tap(1);tick([0],undefined,3)')

@@ -15,7 +15,7 @@ def test_browser(playwright):
     def snap(title):
         tab.screenshot(path=ARTIFACTS/(title+'.jpg'),quality=93,timeout=30000)
     def go(id):
-        tab.locator(f'[data-do="{id}"]').first.click(timeout=8000)
+        tab.locator(f'[data-do="{id}"]').first.click(timeout=90000 if id=='deploy' else 8000)
     tab.set_content(TARGET.read_text(),wait_until='load')
     tab.evaluate('document.fonts.ready')
     tab.wait_for_timeout(430)

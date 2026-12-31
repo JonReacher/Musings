@@ -26,6 +26,7 @@ try{
   const wait=expr=>page.waitForFunction(expr,null,{polling:100})
   await run('window.g=testGame')
   assert.deepEqual(await run('[g.settings.autoFullscreen,g.settings.aimDeadzone,g.settings.aimExpo]'),[true,0,0])
+  await page.keyboard.press('ArrowDown') // Campaign is now the first option. Select Solo.
   await page.keyboard.press('Enter')
   await wait('document.fullscreenElement && g.screen==="brief"')
   const map=emptyMap()

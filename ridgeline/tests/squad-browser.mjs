@@ -31,7 +31,8 @@ async function player(name,team,assetQuality){
   await page.route('https://ridgeline.test/',r=>r.fulfill({path,contentType:'text/html'}))
   await page.addInitScript(({name,team,assetQuality})=>{
     localStorage.setItem('ridgeline.squad',JSON.stringify(team))
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',assetQuality,mute:true,callsign:name}))
+    // Explicit yaw and pitch below drive Classic aim with no inertial offset.
+    localStorage.setItem('ridgeline.options',JSON.stringify({bodycam:false,backend:'cpu',quality:'low',assetQuality,mute:true,callsign:name}))
     const draw=CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText=function(text,x,...rest){
       if(this.canvas.id==='hud'&&String(text).startsWith('BRAVO · CEDAR ·')){

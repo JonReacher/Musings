@@ -218,10 +218,12 @@ def test_commands(p):
     assert tab.locator('[data-do=map-order]').count() == 4
     assert not tab.locator('[data-cmd=recon]').count()
     click('[data-cmd=silent]')
-    assert js('[g.sim.teams[0][0].roe,g.sim.teams[0][0].draftRoe]') == ['free','hold']
+    # A new deployment starts on Return fire. The draft only changes
+    # the selected pair's live order once the route is committed.
+    assert js('[g.sim.teams[0][0].roe,g.sim.teams[0][0].draftRoe]') == ['return','hold']
     click('[data-do=map-page][data-page="0"]')
     click('[data-cmd=moveRoute]')
-    assert js('g.sim.teams[0].map(o=>[o.points.length,o.draft.length,o.roe])') == [[3,0,'hold'],[0,0,'free']]
+    assert js('g.sim.teams[0].map(o=>[o.points.length,o.draft.length,o.roe])') == [[3,0,'hold'],[0,0,'return']]
     assert js('g.sim.teams[0][0].points[2].recon')
     mouse.click(cx-50,cy+60,button='right')
     assert js('g.sim.pings[0].kind') == 'mark'

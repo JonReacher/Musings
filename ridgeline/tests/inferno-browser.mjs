@@ -116,7 +116,9 @@ try{
     await snap('blast')
     if(!gpu){
       const sound=await page.evaluate(()=>({
-        loops:[...g.sound.battle.machines.voices.keys()],
+        // The stopped frame clock lets machine voices expire after 740 ms
+        // of real time. Inspect actual Web Audio starts as in the live run.
+        loops:sfx.filter(([rate,,loop])=>loop&&rate===16000),
         samples:[...g.sound.samples.keys()]
       }))
       console.log('Motor Pool sounds',sound)

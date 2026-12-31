@@ -61,6 +61,11 @@ async function solo(){
   assert.match(await p.locator('article').innerText(),/Carbon copy/i)
   assert.doesNotMatch(await p.locator('#screen').innerText(),/civilian driver/)
   await press(p,'Enter')
+  // An independent territorial alert can arrive before the carbon copy.
+  if((await book(p)).at(-2).radio==='request'){
+    assert.match(await p.locator('article').innerText(),/Call for assistance/i)
+    await press(p,'Enter')
+  }
   assert.match(await p.locator('article').innerText(),/Local orders/i)
   await press(p,'Escape')
   await press(p,'Escape')

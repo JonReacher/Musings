@@ -233,7 +233,7 @@ def check(browser):
     for page in (a, b):
         assert page.evaluate("""()=>{
           const order=testGame.sim.teams[1][1]
-          return order.mode==='hold' && order.roe==='free' && order.draftRoe==='sync'
+          return order.mode==='hold' && order.roe==='return' && order.draftRoe==='sync'
             && order.draft.length===2 && !order.draft[0].recon && order.draft[1].recon
         }""")
     b.evaluate("padTap(3);samplePad([],[1,0,0,0]);padTap(0)")
@@ -246,9 +246,9 @@ def check(browser):
           const order=testGame.sim.teams[1][1]
           return order.mode==='hold' && order.staged?.roe==='sync' && order.staged.points[1].recon
         }""")
-    # Leaving the map changes Y back to a field control. A short guest tap
-    # switches soldiers without executing the route. A long host hold sends it.
-    b.evaluate("padTap(1);padTap(3)")
+    # In the field, double-tapping Y switches soldiers without swapping
+    # weapons or executing the route. A long host hold sends it.
+    b.evaluate("padTap(1);padTap(3);padTap(3)")
     assert b.evaluate("testGame.screen==='game'")
     assert b.evaluate("outbox.map(p=>JSON.parse(p)).filter(p=>p.t==='action').map(p=>p.name)") == ['switch']
     flush(a, b)

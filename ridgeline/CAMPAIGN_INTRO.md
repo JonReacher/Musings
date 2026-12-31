@@ -1,12 +1,10 @@
 # Ghost Commander — Campaign introduction and intelligence map
 
-**Direction approved 2026-12-31.** This is the playable presentation prototype for the Gazprimov campaign, not integration with the live game's mission state. Read [the campaign design](GAZPRIMOV_CAMPAIGN.md) first.
-
-Open [the standalone preview source](campaign-preview/index.html) using a local HTTP server from `ridgeline/campaign-preview/`. This version has no runtime dependencies, no network requests for geometry or art, and does not affect the existing game build. The preview uses Ghost Commander's actual menu amber, `#ffad54`, from `src/style.css`.
+Choose **Campaign** on the Ghost Commander title screen. The opening leads straight into the world map. From there, choose a confirmed country, an operation and **Squad Setup & Armory** or **Deploy Squad**. See the [campaign design](GAZPRIMOV_CAMPAIGN.md) for the story and visual references.
 
 ## Opening cinematic script
 
-Show documentary-style photorealistic stills with restrained camera motion, fades, and the following narration. No mandatory video or cutscene engine is required. The preview provides play, pause, chapter navigation and skip. The 2:17 narration is delivered in the style of a senior female military intelligence officer. Image changes follow the audio clock and no on-image captions are displayed. The final aircraft scene has an all-male team, with the nearest soldier looking down. The audio is original synthesized speech; no soundtrack has been added.
+The opening uses six approved stills in sequence, with a short title card and a return to the aircraft for the Captain’s orders. The final aircraft image retains the all-male squad and the nearest soldier looking down. The film has no subtitles, on-image captions or score. The following script is the approved text.
 
 ### The origins — 1990s
 
@@ -72,34 +70,44 @@ Their mandate: gather intelligence, disrupt Gazprimov's operations and assist fr
 
 The world map opens. The Captain may select any known available operation.
 
-**Recorded version:** The second quoted paragraph of the initial briefing was not rendered by the audio service; the full planned script is preserved above. The remaining eight narrated sections and the silent title card are synchronized via `assets/narration-cues.js`. The source repository contains a compact mono MP3 for efficient delivery. Browser playback, chapter seeking and image timing were checked; pronunciation and performance have not been independently auditioned.
+## Playback
 
-## Strategic world map design
+The game uses one recorded, synthesized American female intelligence officer throughout the 2:31 briefing. The master at `assets/gazprimov/briefing.mp3` includes all 17 paragraphs, including the authorization from “Local forces have established contact” through “in support of their efforts.” The earlier prototype recordings in `campaign-preview/` are historical references. The playable game only imports its six approved photographs and the country outlines from that directory.
 
-- Black background and land with white country outlines. Overlay confirmed Gazprimov control in Ghost Commander's amber `#ffad54`. Highlight the selected country more brightly; otherwise keep the map restrained.
-- Initially show only confirmed areas. Do not mark unknown holdings, suggest undiscovered counts, or provide an omniscient record of Gazprimov's network.
-- When recovered intelligence credibly confirms another theater, animate that country's amber fill and make its appropriate missions available. No actual simulation of real-world political control is intended.
-- The map represents the growing knowledge of Gazprimov's extent, not automatic increases in territorial ownership caused by the player. Actual change in control is a separate future campaign-state concern.
-- Select a highlighted country or the corresponding accessible country button to review available operations. Provide World and Europe views because smaller European countries are difficult to select on a global map.
-- The notebook records the reports underpinning the revealed territories. In the actual game, discovery should be validated from mission results and persisted; the preview uses a two-step simulation and browser-local saved state only.
+[The player](src/cinematic.js) follows the Web Audio sample clock. Each seek replaces the active audio source, reconstructs the camera position and preserves the play or pause state. Hiding the tab pauses the briefing. The [narration channel](src/narration.js) starts with the current game volume and mute preference. It fades the game mix out during the film and restores it on exit. A blocked browser displays a Play prompt. A failed request can be retried or skipped.
 
-### Provisional world assignments
+| Start in seconds | Picture |
+| ---: | --- |
+| 0.00 | Industrial district |
+| 17.45 | Security detail |
+| 35.72 | Yaroslav Maksim |
+| 53.15 | Gazprimov forces |
+| 69.59 | Local resistance |
+| 86.78 | Aircraft |
+| 106.46 | Ghost Commander title in silence |
+| 109.91 | Aircraft and final orders |
 
-The current mission source establishes landscapes and fictional locations but not explicit real-world country assignments. This proposal uses recognizable country boundaries in an alternate fictional setting and is **not a statement about real-world governments or military control**. Reassign countries as campaign continuity is developed.
+Move the pointer or use the controller to reveal the controls. **Space** toggles playback, **M** toggles narration mute, and **Left / Right** seek five seconds unless the volume slider has focus. **Esc** or controller **B** skips to the map. Use **Replay intro** on the map to start again. The game’s camera motion preference and the system’s reduced motion setting both disable the slow camera moves.
 
-| Reveal stage | Country | Existing map / mission |
-|---|---|---|
-| Initial | Mexico | Siesta Village · Intel |
-| Initial | Romania | Cinder Lane · Night Register; Cinder Lane: Inferno |
-| First recovered report | Bosnia and Herzegovina | First Light personnel recovery |
-| Second recovered report | Bulgaria | Ash Crossing · Inferno |
+## Strategic world map
 
-The noncombat Ash Crossing District jeep / Parish Circuit practice scenario and shooting-range/practice options should not be presented as campaign combat operations without additional authored objectives. Future theaters must have compatible playable missions before being surfaced.
+Confirmed Gazprimov territory appears in the menu amber `#ffad54` over black land and fine white borders. Select the territory, its callout or its country button. **Europe** enlarges the smaller countries. **World** returns to the full map. The Captain’s notebook lists the reports that have been recovered. The countries are fictional mission assignments for this story.
 
-### Prototype verification
+| Revealed | Country | Operations |
+| --- | --- | --- |
+| Initially | Mexico | Siesta Village |
+| Initially | Romania | Night Register, Cinder Lane, Cinder Lane: Inferno |
+| First new report | Bosnia and Herzegovina | First Light |
+| Second new report | Bulgaria | Ash Crossing |
 
-Local browser QA verified the opening slide and Next action, the map rendering all 179 non-Antarctic geography features, two initially highlighted theaters, sequential reveal to three then four, region-specific mission selection, and reset to the initial state. The preview remains separate from the runtime and does not award real campaign intelligence, change saves, or launch missions. The final adjusted Europe framing and split briefing text were syntax-checked.
+**Siesta Village** requires all three files and a successful extraction. **Night Register** requires the dispatch register, completion of the Captain’s orders and extraction. Winning the territorial fight alone does not qualify. The first of these operations won opens Bosnia and Herzegovina. Completing the other opens Bulgaria. The remaining operations earn completion marks. Ash Crossing is the final available intelligence operation. Practice scenarios, the range and custom maps remain in their existing modes.
 
-### Sources and assets
+The campaign uses the existing mission briefing, squad configuration and simulation. Leaving the field or returning from a debrief takes the player to the campaign map. The [campaign ledger](src/gazprimov.js) stores a sequence of distinct completed mission IDs in `ridgeline.gazprimov.v1` in browser local storage. Unknown, duplicate and locked entries are ignored. Progress is local to the browser and game origin. If storage is unavailable, the map keeps progress for that session. Standalone Solo, co-op and editor runs do not write to the ledger.
 
-All six cinematic stills are original fictional Ghost Commander artwork (including the existing Maksim diptych). JPEGs are full-resolution reference images encoded for efficient browser delivery. The country outline geometry comes from [world.geo.json](https://github.com/johan/world.geo.json) (public domain; [license and modifications](campaign-preview/assets/MAP-LICENSE.txt)). Treat this low-detail geographic dataset as illustrative, not an authoritative border map.
+## Verification
+
+Run `npm test` and `npm run test:browser` from `ridgeline/` after [installing the build and browser dependencies](README.md#build-and-measure). The production audio test taps the master feeding the browser’s output and measures the same passage at two gains, during mute and after replay. It also exercises gesture restrictions, scrubbing, automatic completion and the hosted media retry path. The QA game test drives all six deployments and uses the game’s objective logic to check failure, extraction, duplicate wins, controller navigation, reload and Solo isolation.
+
+## Sources and assets
+
+The six cinematic stills, the Maksim diptych within that sequence and the [Gazprimov insignia](campaign-art/gazprimov-insignia.jpg) are the original fictional Ghost Commander artwork. The Romanian and Bulgarian mission images are views captured from Cinder Lane and Ash Crossing. Mexico and Bosnia and Herzegovina reuse the game’s Siesta and First Light artwork. The country outlines come from the public-domain [world.geo.json](https://github.com/johan/world.geo.json) dataset. See the [map license and modifications](campaign-preview/assets/MAP-LICENSE.txt). The simplified borders are illustrative.

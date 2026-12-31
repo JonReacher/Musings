@@ -69,7 +69,8 @@ export function home(app){
   const sound=app.settings.mute?'mute':'volume'
   const full=document.fullscreenElement
   const demo=app.bodycamDemo
-  const options=demo?[['play','Deploy · Cinder Lane','bodycam-start'],['map','Choose mission','solo'],['sliders','Settings','settings']]:items
+  const options=demo?[['play','Deploy · Cinder Lane','bodycam-start'],['map','Choose mission','solo'],['sliders','Settings','settings']]:
+    app.campaign?[['globe','Campaign','campaign'],...items]:items
   return `<div class="top-tools">
     ${demo?'':`<div class="hint pad-status">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
     ${btn('GPU diagnostics','gpu-open','gpu','slim gpu-launch','aria-label="GPU diagnostics" title="GPU diagnostics"')}`}
@@ -128,14 +129,15 @@ function briefHint({night,map,settings:s}){
 export function briefing(app){
   const s=app.settings
   const source=app.map,map=app.briefMap??source,op=map.operation,zone=map.battlefield?.territory
+  const campaign=app.campaign?.mission
   const depot=app.practice?.name===depotName,range=map.range
   const slot=app.rangeSlot??Math.max(0,app.squad.findIndex(v=>loadout(v).kit.role==='recon'))
-  return `${head('Mission briefing',app.playtest?'Editor test':range?'Range practice':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
+  return `${head('Mission briefing',app.playtest?'Editor test':range?'Range practice':app.practice?'Command practice':campaign?'Gazprimov · Campaign':'Solo operation',btn('Controls','controls','pad','slim'))}
     <div class="brief-layout enters${source.version===5?' op-layout':zone?' territorial':''}">
       <div class="brief-panel">
         <div id="brief-time" class="eyebrow row">${briefTime(app)}</div>
         <h2 class="hero">${esc(map.name)}</h2>
-        ${operationFields(source,app.selection)}
+        ${campaign?'':operationFields(source,app.selection)}
         <p class="brief-desc${app.practice?' practice':''}">${op?operationBrief(map):zone?territoryBrief(zone):map.battlefield?
           'Rangers are fighting for three crossings. Watch from the ridge or join their advance. Your squad starts on return fire.':range?
           'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel&&!map.collectIntel?
@@ -156,7 +158,7 @@ export function briefing(app){
         </div>
         ${setupButton(op?issuedSquad(op,app.squad).slice(0,op.support===0?3:5):app.squad)}
         <div class="formRow mission-options">
-          ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}
+          ${!app.playtest&&!campaign?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}
             ${rosterOptions(app,!app.practice)}<option value="siesta" ${!app.practice&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>
             <option value="inferno" ${!app.practice&&app.choice==='inferno'?'selected':''}>Ash Crossing · Inferno</option>
             <option value="practice" ${app.practice&&!depot&&!range?'selected':''}>${practiceName} · Practice</option>
@@ -412,10 +414,10 @@ function replayOptions(app){
   const retry=sim.status!=='won'&&sim.checkpoint
   return (retry?btn('Retry stage '+(retry.state.operation.stage+1),'op-retry','flag'):'')+
     (sim.operation?btn('Play another seed','op-new','rotate'):'')+
-    btn('Change scenario','op-brief','map')
+    btn(app.campaign?.mission?'Mission briefing':'Change scenario','op-brief','map')
 }
 export function pause(app){
-  return `<div class="small-menu enters"><span class="eyebrow">${esc(app.map.name)} &nbsp; / &nbsp; ${app.net?.connected?'Online · Mission continues':'Solo'}</span>
+  return `<div class="small-menu enters"><span class="eyebrow">${esc(app.map.name)} &nbsp; / &nbsp; ${app.net?.connected?'Online · Mission continues':app.campaign?.mission?'Campaign':'Solo'}</span>
     <h1 class="hero">${app.net?.connected?'Field menu':'Paused'}</h1>
     ${runSummary(app.sim)}
     <div class="stack">${btn('Resume','resume','play','primary big')}
@@ -424,16 +426,19 @@ export function pause(app){
     ${app.side===0?btn('Restart mission','restart','rotate'):''}
     ${replayOptions(app)}
     ${app.playtest?app.bench.playtestButton():''}
-    ${btn(app.playtest?'Back to editor':'Leave mission','leave',app.playtest?'editor':'home','danger')}</div>
+    ${btn(app.playtest?'Back to editor':app.campaign?.mission?'Leave mission · Campaign map':'Leave mission','leave',app.playtest?'editor':app.campaign?.mission?'map':'home','danger')}</div>
   </div>`
 }
 export function debrief(app){
   const s=app.sim,t=s.stats,won=s.status==='won',op=s.operation
+  const campaign=app.campaign?.mission
   const actions=`
-    ${app.side===0?btn('Replay mission','restart','rotate','primary big'):'<p class="sea">Waiting for the host to restart.</p>'}
+    ${campaign&&app.campaign.result?'<div class="gc-result">'+esc(app.campaign.result)+'</div>':''}
+    ${campaign?btn('Campaign map','leave','map','primary big'):''}
+    ${app.side===0?btn('Replay mission','restart','rotate',campaign?'':'primary big'):'<p class="sea">Waiting for the host to restart.</p>'}
     ${notebookButton(s)+replayOptions(app)}
     ${app.playtest?app.bench.playtestButton():''}
-    ${btn(app.playtest?'Return to editor':'Main menu','leave',app.playtest?'editor':'home')}`
+    ${campaign?'':btn(app.playtest?'Return to editor':'Main menu','leave',app.playtest?'editor':'home')}`
   if(s.territory&&!op)return territoryReport(s,clockText,kitDebrief(s),actions)
   const outcome={won:'Operation complete',time:'Time expired',position:'Position lost',team:'Squad down'}
   return `<div class="small-menu debrief enters${op?' op-report':''}"><div class="eyebrow">After action &nbsp; / &nbsp; ${esc(app.map.name)}</div>

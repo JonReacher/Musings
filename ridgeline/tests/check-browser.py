@@ -11,6 +11,10 @@ def run(*cmd):
 
 run('node','build.mjs')
 run('node','build.mjs','--qa')
+run('node','build.mjs','--commander','--site')
+run('node','tests/cinematic-browser.mjs')
+run('node','tests/cinematic-browser.mjs','--site')
+run('node','tests/campaign-browser.mjs')
 run('node','tests/resolve-browser.mjs')
 run('node','tests/vision-browser.mjs')
 run('node','tests/night-browser.mjs')

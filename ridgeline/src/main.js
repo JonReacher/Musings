@@ -1,3 +1,4 @@
+import {Campaign} from './campaign.js'
 import {CuePlayer} from './cue-player.js'
 import {presentBattle,syncOutage} from './inferno/presentation.js'
 import {roster,selectedMap} from './roster.js'
@@ -106,7 +107,10 @@ class GhostCommander {
     this.radial=new Radial(this);this.wheelEditor=new WheelEditor(this);this.mapUI=new MapUI(this)
     $('#screen').addEventListener('click',e=>{
       const b=e.target.closest('[data-do]');if(!b||b.disabled)return
-      this.sound.start();this.sound.tick(true)
+      if(this.screen!=='intro'){
+        this.sound.start()
+        if(b.dataset.do!=='campaign'&&b.dataset.do!=='gc-replay')this.sound.tick(true)
+      }
       this.action(b.dataset.do,b)
     })
     $('#screen').addEventListener('pointermove',e=>{
@@ -120,21 +124,30 @@ class GhostCommander {
     })
     // Shift and other modifiers can arrive before the browser grants
     // user activation. Keep listening for the first eligible gesture.
-    const startAudio=()=>{
+    const startAudio=e=>{
       if(navigator.userActivation?.hasBeenActive===false)return
+      // After a gamepad launch the first pointer-down may be on Play.
+      // Let that button resume the context on click. Resuming here would
+      // turn the very same press into a Pause before the click arrives.
+      if(e.type==='pointerdown'&&e.target.closest?.('[data-do=gc-play]'))return
       this.sound.start()
       window.removeEventListener('keydown',startAudio)
       window.removeEventListener('pointerdown',startAudio)
     }
     window.addEventListener('pointerdown',startAudio)
     window.addEventListener('keydown',startAudio)
-    document.addEventListener('visibilitychange',()=>{this.last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{
+      this.last=performance.now()
+      if(document.hidden)this.sound.narration?.pause()
+    })
     window.addEventListener('pagehide',()=>{
+      this.sound.narration?.pause()
       this.input.stopRumble();this.weapons.reset();this.net?.destroy()
     })
     this.bench=new Benchmark(this)
     this.gpu=new Diagnostics(this)
     this.studio=document.documentElement.hasAttribute('data-studio')
+    if(__GAZPRIMOV__&&!this.studio&&!this.bodycamDemo)this.campaign=new Campaign(this,__CAMPAIGN_IDS__)
     this.fullscreen=bindFullscreen(this)
     this.show(this.studio?'editor':'menu')
     this.bench.menuReady()
@@ -221,6 +234,7 @@ class GhostCommander {
     this.sound.scene(this.sim,intel)
   }
   show(screen){
+    if(this.screen==='intro'||this.screen==='campaign')this.campaign.close()
     if(this.bindingEditor.active)this.bindingEditor.close()
     if(screen!=='game'){
       this.sound.pressure(0)
@@ -237,6 +251,8 @@ class GhostCommander {
     if(screen!=='game'){this.input.unlock();this.tapFire=false}
     switch(screen){
       case 'menu':this.view?.clear();this.history=[];this.playtest=false;this.practice=null;this.side=0;layer.innerHTML=home(this);break
+      case 'intro':this.campaign.intro();break
+      case 'campaign':this.campaign.map();break
       case 'brief':
         // Switching maps picks up the author's default. Returning from
         // Controls or Squad setup keeps the player's explicit choice.
@@ -276,6 +292,7 @@ class GhostCommander {
   }
   visit(screen){if(screen!==this.screen)this.history.push(this.screen);this.show(screen)}
   action(id,b){
+    if(id.startsWith('gc-'))return this.campaign?.action(id,b)
     if(id.startsWith('gpu-'))return this.gpu.action(id)
     if(id.startsWith('bench-'))return this.bench.action(id)
     if(id.startsWith('ed-'))return this.editor.action(id,b)
@@ -284,6 +301,7 @@ class GhostCommander {
     if(id.startsWith('wh-'))return this.wheelEditor.action(id,b)
     if(id.startsWith('sq-'))return this.setup.action(id,b)
     switch(id){
+      case 'campaign':if(this.campaign)this.visit('intro');break
       case 'bodycam-start':
         if(this.bodycamDemo){
           this.playtest=false
@@ -350,9 +368,9 @@ class GhostCommander {
         break
       case 'op-brief':
         if(this.run&&!this.sim?.coop){
-          this.sim=null;this.bench.play=null
+          this.sim=null;this.bench.play=null;this.run=null;this.cuePlayer=null
           if(this.view)this.view.sim=null
-          this.history=[this.playtest?'editor':'menu']
+          this.history=[this.playtest?'editor':this.campaign?.mission?'campaign':'menu']
           this.show('brief')
         }
         break
@@ -375,6 +393,7 @@ class GhostCommander {
     if(this.screen==='game'&&this.input.zoom){this.input.optics(false);return}
     if(this.screen==='game'&&this.input.tool){this.input.setTool(false);return}
     if(this.setup.active&&this.setup.armory.active)return this.setup.armory.back()
+    if(this.screen==='intro'){this.campaign.film.finish();return}
     if(this.screen==='online'){this.net.back();return}
     if(this.screen==='editor'){this.editor.back();return}
     if(this.screen==='game'){this.pause();return}
@@ -504,7 +523,7 @@ class GhostCommander {
     // Returning to the menu or starting a different map disposes it.
     if(this.view)this.view.sim=null
     this.input.unlock()
-    this.show(this.playtest?'editor':'menu')
+    this.show(this.playtest?'editor':this.campaign?.mission?'campaign':'menu')
   }
   update(dt,elapsed){
     const sim=this.sim
@@ -571,7 +590,11 @@ class GhostCommander {
       else finish()
     }else this.hud.advance(dt) // Old map receipts should not reappear in the field.
     if(this.screen==='notebook'&&this.entryCount!==sim.notebook.length)this.show('notebook')
-    if(sim.status!=='live'&&this.screen!=='debrief'){this.radial?.close();this.show('debrief')}
+    if(sim.status!=='live'&&this.screen!=='debrief'){
+      this.radial?.close()
+      this.campaign?.settle(sim)
+      this.show('debrief')
+    }
     return job
   }
   loop(t){
@@ -580,6 +603,7 @@ class GhostCommander {
     const dt=Math.max(.001,(t-this.last)/1000)
     this.last=t
     this.input.poll(Math.min(.15,dt))
+    if(this.screen==='intro')this.campaign.film.frame()
     const job=this.bench.frame(t)||(this.sim&&this.update(Math.min(.25,dt),dt))
     // Request the next tick immediately, but advance the camera only when
     // the previous job has released the scene. During parallel rendering

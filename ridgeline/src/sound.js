@@ -1,3 +1,4 @@
+import {Narration} from './narration.js'
 import {hudLevels} from './hud-settings.js'
 import forest from '../assets/forest.mp3'
 import siesta from '../assets/siesta-morning.mp3'
@@ -73,7 +74,7 @@ export class Sound {
   }
   resume(){
     const ctx=this.ctx
-    if(ctx.state==='suspended'&&!ctx.startRendering&&navigator.userActivation?.hasBeenActive!==false)
+    if((ctx.state==='suspended'||ctx.state==='interrupted')&&!ctx.startRendering&&navigator.userActivation?.hasBeenActive!==false)
       ctx.resume().catch(()=>{})
   }
   start(){
@@ -88,6 +89,7 @@ export class Sound {
     this.master=ctx.createGain();this.master.connect(ctx.destination)
     this.master.gain.value=0
     this.bus=mixBus(ctx,this.master)
+    this.mixLevel=this.bus.gain.value
     // Crossfade the outdoor bed, reports and footfalls into a muffled mix.
     // The dry path is untouched at rest. Radio, UI and the directional
     // crack of the round passing the listener stay clear above that mix.
@@ -119,6 +121,12 @@ export class Sound {
         if(name==='forest'||name==='siesta')this.ambience(this.arid,this.shelter)
       }).catch(()=>{this.buffers[name]=null})
     }
+  }
+  narrate(url,onEnd){
+    this.narration?.close()
+    const track=this.narration=new Narration(this,url,onEnd)
+    track.load()
+    return track
   }
   scene(sim,intel){
     if(this.mission!==sim){
@@ -173,7 +181,8 @@ export class Sound {
   }
   set(){
     const s=this.app.settings
-    const level=s.mute||document.hidden?0:clamp(s.volume/100,0,1)
+    const {volume,mute}=this.narration??s
+    const level=mute||document.hidden?0:clamp(volume/100,0,1)
     if(document.hidden||!s.voice||!level||s.radioVolume===0)this.resetRadio()
     if(!this.ctx)return
     const now=this.ctx.currentTime

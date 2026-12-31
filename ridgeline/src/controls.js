@@ -303,6 +303,7 @@ export class Controls{
     if(this.app.bindingEditor?.captureKey(e,true))return
     if(e.metaKey||e.isComposing||!e.code)return
     this.device(false)
+    if(this.app.screen==='intro'&&this.app.campaign.film.key(e))return
     if(e.code==='Escape'){
       e.preventDefault()
       if(!e.repeat)this.app.back()
@@ -511,6 +512,7 @@ export class Controls{
     if(!b)return
     if(b.tagName==='SELECT'){this.adjust(b,1);return}
     if(b.type==='text'){b.focus();return}
+    if(b.type==='range'&&this.app.screen==='intro')return this.app.campaign.film.action('gc-play')
     b.click()
   }
   adjust(el,dir){
@@ -518,11 +520,16 @@ export class Controls{
       el.selectedIndex=(el.selectedIndex+dir+el.options.length)%el.options.length
       el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))
     }else if(el.type==='range'){
+      if(this.app.screen==='intro'&&el===this.app.campaign.film.seek){
+        const film=this.app.campaign.film
+        return film.jump(film.track.time+dir*5)
+      }
       if(dir>0)el.stepUp();else el.stepDown();el.dispatchEvent(new Event('input'))
     }else el.click()
   }
   nav(dir){
     const app=this.app
+    if(app.screen==='intro')app.campaign.film.reveal()
     if(app.radial?.active)return
     const list=this.navButtons()
     if(!list.length)return
@@ -617,7 +624,7 @@ export class Controls{
     }
     if(app.bindingEditor?.capturePad(raw,last))return
     // A gamepad button alone may not count as a browser audio gesture.
-    if(app.pad&&!this.audioHint&&app.sound.ctx?.state==='suspended'&&!app.settings.mute&&app.settings.volume){
+    if(app.pad&&app.screen!=='intro'&&!this.audioHint&&app.sound.ctx?.state==='suspended'&&!app.settings.mute&&app.settings.volume){
       this.silentTime=(this.silentTime||0)+dt
       if(this.silentTime>1){
         this.audioHint=true

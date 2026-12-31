@@ -1,6 +1,6 @@
 # Ghost Commander — The Gazprimov Campaign
 
-**Design direction: 2026-12-31.** Narrative and campaign concept, not a statement that these features are already implemented. This document defines the new story direction; the existing [Story Mode outline](STORY_MODE_OUTLINE.md) and [implementation handoff](STORY_MODE_HANDOFF.md) retain their reusable mechanics, tested prototype and technical history.
+The opening briefing, strategic map and six operations are playable in the game. [Campaign introduction and intelligence map](CAMPAIGN_INTRO.md) describes the implemented rules. The wider regional systems and later story beats below remain design directions. The [Story Mode outline](STORY_MODE_OUTLINE.md) and [implementation handoff](STORY_MODE_HANDOFF.md) preserve the earlier technical history.
 
 ## 1. Premise and player identity
 
@@ -106,10 +106,10 @@ His proposed worldview emphasizes loyalty, economic independence and military st
 
 The campaign can begin with a modest intelligence assignment and progressively reveal the scale of Gazprimov's network. A useful illustrative arc is discovery, exposure, resistance assistance, escalation and eventually a major shift in the organization's influence. The acts are narrative direction, not a required linear sequence or fixed list of locations.
 
-Cinder Lane: Night Register can remain an existing prototype for the intelligence-recovery and independent territorial battle mechanics. Its integration into the new story is a future authoring decision, not an instruction to change the working mission now.
+Cinder Lane’s Night Register is one of the opening intelligence assignments. The Captain can recover the dispatch register and extract even as the independent battle for the city continues. The original Cinder Lane rescue and territorial battle are separate assignments in the same country.
 
 The campaign's distinctive promise is that the player participates in a larger evolving conflict: deployments are motivated by intelligence and regional needs, the opposition has a recognizable identity, and earlier decisions can be felt in later operations.
 
-## 8. Opening cinematic and strategic map prototype
+## 8. Opening cinematic and strategic map
 
-See [Campaign introduction and intelligence map](CAMPAIGN_INTRO.md) for the approved opening narration, cinematic artwork, the proposed country-to-mission assignments, and the interactive standalone prototype. It demonstrates progressive intelligence reveals without changing the existing live game.
+Choose **Campaign** from the title screen to hear the officer’s briefing and open the map. Campaign progress follows the Captain’s deployments with AI squadmates. **Solo Mission** and **Online Co-op** retain their independent mission selection. See [Campaign introduction and intelligence map](CAMPAIGN_INTRO.md) for the approved narration, artwork, country assignments and saved progression.

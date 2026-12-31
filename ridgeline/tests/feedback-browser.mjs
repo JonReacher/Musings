@@ -14,7 +14,8 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(()=>{
     window.requestAnimationFrame=()=>0
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',volume:100,rumble:'strong',shake:10,combatEffects:'invalid'}))
+    // Isolate hit feedback from the independent bodycam roll.
+    localStorage.setItem('ridgeline.options',JSON.stringify({bodycam:false,backend:'cpu',quality:'low',volume:100,rumble:'strong',shake:10,combatEffects:'invalid'}))
     window.effects=[]
     const draw=CanvasRenderingContext2D.prototype.fillText
     window.labels=[];window.widths=[]
