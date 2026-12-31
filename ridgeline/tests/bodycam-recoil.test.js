@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {ShaderMaterial} from 'three'
+import {Matrix4,ShaderMaterial} from 'three'
 import {Mission} from '../src/sim.js'
 import {emptyMap} from '../src/world.js'
 import {recoilStrength} from '../src/handling.js'
@@ -46,14 +46,33 @@ test('only the controlled solo player on foot can change recoil',()=>{
   assert.equal(recoilStrength(sim,p),1)
 })
 
-test('kick moves the gun and camera while the first round and flash stay intact',async()=>{
-  // Exercise the shot handler without loading the browser rasterizer or textures.
+// Exercise the shot handler and sight projection without loading Wasm or textures.
+async function browserModule(path){
   const hook=registerHooks({load(url,context,next){
     if(url.includes('/pixels.ts')||url.includes('/assets/'))
       return {format:'module',shortCircuit:true,source:'export default ""'}
     return next(url,context)
   }})
-  const {View}=await import('../src/view.js').finally(()=>hook.deregister())
+  return import(path).finally(()=>hook.deregister())
+}
+
+test('software draws the red dot on the firing ray in both hand passes',async()=>{
+  const {Software}=await browserModule('../src/software.js')
+  const raster={w:200,h:100,cx:100,cy:50,f:100,mv:new Matrix4(),depth:new Float32Array(20000),rgb:new Uint32Array(20000)}
+  const mesh={geometry:{parameters:{radius:.001}},matrixWorld:new Matrix4().makeTranslation(0,0,-1)}
+  for(const scale of [1,1/256]){
+    for(const offset of [0,.1]){
+      raster.rgb.fill(0)
+      Software.prototype.sightDot.call(raster,mesh,new Matrix4().makeTranslation(offset,offset,0).multiplyScalar(scale))
+      const pixel=raster.rgb[(50-offset*100)*200+100+offset*100]
+      assert((pixel&255)>200)
+      if(offset)assert.equal(raster.rgb[50*200+100],0)
+    }
+  }
+})
+
+test('kick moves the gun and camera while the first round and flash stay intact',async()=>{
+  const {View}=await browserModule('../src/view.js')
   const sim=new Mission(emptyMap()),p=sim.players[0],input=sim.inputs[0]
   const gun=weapon(new ShaderMaterial(),0,p.primary)
   const view=Object.assign(Object.create(View.prototype),{sim,gun,side:0,clock:1,

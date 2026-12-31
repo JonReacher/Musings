@@ -115,8 +115,11 @@ def check(browser, denied):
         expect(diag).to_contain_text('+ worker', timeout=15000)
     tab.keyboard.up('ArrowRight')
     tab.keyboard.up('w')
-    # Slow first deployments can outlast the pointer lock gesture.
-    tab.keyboard.press('l')
+    # A slow deployment can outlast the capture gesture. Wait for the lock
+    # before aiming so the first mouse press isn't consumed by capture.
+    if not tab.evaluate("document.pointerLockElement === document.querySelector('#app')"):
+        tab.keyboard.press('l')
+        tab.wait_for_function("document.pointerLockElement === document.querySelector('#app')")
     tab.mouse.down(button='right')
     # Observe the actual red sight in the world image, independent of HUD scale.
     tab.wait_for_function("""()=>{

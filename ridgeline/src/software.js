@@ -738,8 +738,11 @@ export class Software {
   // fan can lose the centre row at odd resolutions. Evaluate the same core
   // and halo as the WebGL emitter over just the few pixels the dot covers.
   sightDot(mesh,inv){
-    const {w,h,cx,cy,f,depth,rgb}=this
-    const z=-1/this.mv.multiplyMatrices(inv,mesh.matrixWorld).elements[14]
+    const {w,h,f,depth,rgb}=this
+    // Bodycam and free aim can move the firing ray off screen centre.
+    // Project the emitter through the hand camera, just like the lens.
+    const m=this.mv.multiplyMatrices(inv,mesh.matrixWorld).elements
+    const z=-1/m[14],cx=this.cx+f*m[12]*z,cy=this.cy-f*m[13]*z
     const radius=Math.max(2.25,mesh.geometry.parameters.radius*f*z*inv.elements[15])
     for(let y=Math.max(0,Math.floor(cy-radius));y<Math.min(h,cy+radius);y++){
       for(let x=Math.max(0,Math.floor(cx-radius));x<Math.min(w,cx+radius);x++){
