@@ -55,6 +55,15 @@ try{
   const js=code=>page.evaluate(code)
   await js('window.g=testGame;tick();tap(12);tap(0)')
   assert.equal(await js('g.screen'),'settings')
+  // Mouse activation changes active input to keyboard/mouse; the test
+  // must still drive the detected controller even with gameplay rumble Off.
+  await js("g.settings.rumble='off';g.input.device(false);effects.length=0")
+  await page.locator('[data-do=test-rumble]').click()
+  assert(await js('effects.includes(2000)'))
+  assert.equal(await js('g.settings.rumble'),'off')
+  assert.match(await page.locator('#rumble-status').innerText(),/Xbox Wireless Controller.*dual-rumble/)
+  await js("g.input.stopRumble();g.settings.rumble='light';effects.length=0")
+
   // Allow one pass through Settings as new controls are added. Keep using
   // D-pad presses so missing or unreachable controls still fail the test.
   const visited=await js(`(()=>{

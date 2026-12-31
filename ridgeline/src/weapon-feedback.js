@@ -81,14 +81,15 @@ const cycle=[
 ]
 
 export class WeaponFeedback {
-  constructor(app){this.app=app;this.sound=app.sound;this.reset()}
+  constructor(app,rumble){this.app=app;this.sound=app.sound;this.rumble=rumble;this.reset()}
   reset(){
     this.hand=null;this.cycling=null;this.room=null
     this.shots=new WeakMap()
     this.sound.stopWeapons()
   }
   pulse(name,amount=1,source){
-    if(this.app.screen==='game')this.app.input.rumble(name,amount,source)
+    if(this.rumble)this.rumble(name,amount,source)
+    else if(this.app.screen==='game')this.app.input.rumble(name,amount,source)
   }
   ready(kind,on){
     const heavy=kind==='heavyrocket'||kind==='rocket'

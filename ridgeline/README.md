@@ -356,6 +356,8 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 
 ## Build and measure
 
+**Controller vibration troubleshooting:** In Settings → Input, press any controller button, then select **Test controller vibration (2 seconds)**. This sends maximum grip vibration independently of gameplay intensity, shows the detected actuator and API result, and leaves saved preferences unchanged. For normal play, choose Light or Strong. Optional Xbox impulse triggers are experimental; leave them off if grip vibration works but trigger feedback does not. If the test reports no actuator, test the same browser with the controller over USB. If it reports completion without physical vibration, check controller firmware, browser and OS vibration support.
+
 From the game folder containing `package.json`, use Node 24 and run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
 Run `npm run build -- --siesta` to generate `Siesta-Village.html`, a self-contained copy that opens on the Siesta briefing. Both editions support the same missions and co-op protocol.

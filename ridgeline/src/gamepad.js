@@ -88,24 +88,76 @@ const pulses={
   wound:[126,.79,.73,0,5,58],down:[254,.97,.55,0,5,100]
 }
 
-// Some browsers expose only a single pulse motor. Others expose triggers
-// but reject them on a particular connection (e.g. over Bluetooth).
+// Input support does not imply output support. Try every usable actuator,
+// not just the first exposed object (some drivers expose both APIs).
+export function rumbleMotors(pad){
+  if(!pad||pad.connected===false)return []
+  return [...new Set([pad.vibrationActuator,...(pad.hapticActuators||[])])]
+    .filter(m=>m&&(typeof m.playEffect==='function'||typeof m.pulse==='function'))
+}
+
+export function rumbleCapabilities(pad){
+  const motors=rumbleMotors(pad)
+  return motors.length?motors.map(m=>typeof m.playEffect==='function'?
+    (Array.from(m.effects||[]).join(', ')||'dual-rumble (legacy API)'):'legacy pulse').join(' / '):'No usable vibration actuator'
+}
+
 function drive(state,params,trigger=0){
-  const {motor}=state,token=state.token={}
-  const dual=()=>{
-    if(state.token!==token||performance.now()>=state.until)return
+  const token=state.token={},motors=state.motors
+  const attempts=[]
+  // Standard grip rumble is the reliable default. Trigger effects are opt-in
+  // because some Xbox connections advertise them but cannot drive them.
+  if(state.triggerRumble&&trigger)for(const motor of motors)
+    if(motor.playEffect&&motor.effects?.includes('trigger-rumble'))
+      attempts.push([motor,'trigger-rumble'])
+  for(const motor of motors)if(motor.playEffect)attempts.push([motor,'dual-rumble'])
+  for(const motor of motors)if(motor.pulse)attempts.push([motor,'pulse'])
+  let failure=''
+  const current=()=>state.token===token
+  const run=i=>{
+    if(!current())return
+    if(i>=attempts.length||performance.now()>=state.until){
+      state.status='Vibration failed: '+(failure||'effect expired')
+      return
+    }
+    const [motor,effect]=attempts[i]
+    state.motor=motor
+    state.status='Sending '+effect
+    const fail=reason=>{
+      if(!current())return
+      failure=effect+': '+(reason?.message||String(reason))
+      run(i+1)
+    }
+    const done=result=>{
+      if(!current())return
+      // A newer game effect or a reset may intentionally preempt this one.
+      // Never restart an effect that was cancelled or superseded.
+      if(result==='preempted'){state.status='Vibration preempted';return}
+      if(result===undefined||result==='complete'||result===true){
+        state.status=effect+' completed (API reported success)'
+        return
+      }
+      fail(result===false?'not supported':result)
+    }
     try{
-      const result=motor.playEffect?motor.playEffect('dual-rumble',params):
-        motor.pulse?.(Math.max(params.strongMagnitude,params.weakMagnitude),params.duration)
-      result?.catch?.(()=>{})
-    }catch{}
+      const result=effect==='pulse'?motor.pulse(Math.max(params.strongMagnitude,params.weakMagnitude),params.duration):
+        motor.playEffect(effect,effect==='trigger-rumble'?{...params,leftTrigger:0,rightTrigger:trigger}:params)
+      if(result?.then)result.then(done,fail)
+      else if(typeof result==='string'||typeof result==='boolean'||result===undefined)done(result)
+      // Older implementations may return an opaque non-Promise value.
+    }catch(error){fail(error)}
   }
-  try{
-    if(trigger&&motor.effects?.includes('trigger-rumble')&&motor.playEffect){
-      motor.playEffect('trigger-rumble',{...params,leftTrigger:0,rightTrigger:trigger})
-        ?.then?.(result=>{if(result==='not-supported')dual()},dual)
-    }else dual()
-  }catch{dual()}
+  run(0)
+}
+
+// A deliberate settings action bypasses gameplay routing and intensity but
+// uses the same output adapter. It never changes saved preferences.
+export function testPulse(pad,state){
+  stopPulse(state)
+  const motors=rumbleMotors(pad)
+  if(!motors.length){state.status=pad?'No usable vibration actuator':'No controller detected';return}
+  Object.assign(state,{motors,tail:null,priority:Infinity,until:performance.now()+2000})
+  drive(state,{startDelay:0,duration:2000,strongMagnitude:1,weakMagnitude:1})
 }
 
 export function pulse(pad,strength,action,amount=1,state={},source){
@@ -120,8 +172,8 @@ export function pulse(pad,strength,action,amount=1,state={},source){
   const scale=(strength==='strong'?1:.45)*weight
   const duration=blast?Math.round(length*(.4+.6*weight)):length
   try{
-    const motor=pad.vibrationActuator||pad.hapticActuators?.[0]
-    if(!motor)return
+    const motors=rumbleMotors(pad),motor=motors[0]
+    if(!motor){state.status='No usable vibration actuator';return}
     const startDelay=motor.playEffect?Math.round((source?.delay||0)*1000):0
     // On Xbox the low and high motors sit in opposite grips. Lean towards
     // the incoming side without losing the bass of a right-hand explosion.
@@ -130,9 +182,9 @@ export function pulse(pad,strength,action,amount=1,state={},source){
     const strongMagnitude=scale*(low*(1-.47*right)+(1-low)*.13*left)
     const weakMagnitude=scale*(high*(1-.56*left)+(1-high)*.23*right)
     const tail=attack?{at:now+startDelay+attack,strong:strongMagnitude*.44,weak:weakMagnitude*.14}:null
-    Object.assign(state,{motor,tail,priority,until:now+startDelay+duration})
+    Object.assign(state,{motor,motors,tail,priority,until:now+startDelay+duration})
     drive(state,{startDelay,duration,strongMagnitude,weakMagnitude},trigger*scale)
-  }catch{} // Unsupported or disconnected during the poll.
+  }catch(error){state.status='Vibration failed: '+(error?.message||String(error))}
 }
 
 // Follow the same polling clock as the controller. No pending callbacks
@@ -148,6 +200,7 @@ export function advancePulse(state,now=performance.now()){
 export function stopPulse(state){
   const {motor,until}=state
   state.token=state.motor=state.tail=null;state.until=0
+  if(motor&&until>performance.now())state.status='Vibration stopped'
   if(!motor||until<=performance.now())return
   try{
     const result=motor.reset?motor.reset():motor.playEffect?
