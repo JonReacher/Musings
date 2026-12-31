@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Both lead into the same sandbox with [150 buyers across twelve towns](#customers-across-twelve-towns). Choose a station in Workshop or use WASD and E. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 61 simulation suites with `npm run test:sim`. See the [gameplay expansion](docs/GAMEPLAY_EXPANSION.md) for the seven phases. Run `node discovery.browser.test.cjs` for charters, drawings, materials and travel. Run `node foundation.browser.test.cjs` against the served build for the commission board and market limits. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 62 simulation suites with `npm run test:sim`. See the [gameplay expansion](docs/GAMEPLAY_EXPANSION.md) for the seven phases. Run `node discovery.browser.test.cjs` for charters, drawings, materials and travel. Run `node foundation.browser.test.cjs` against the served build for the commission board and market limits. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Lives of Steel
 
@@ -76,9 +76,17 @@ You can compare bids on your own stock in **Inventory → Matched sets** without
 
 Run `node collection.browser.test.cjs`, `node billets.browser.test.cjs`, `node sets.browser.test.cjs` and `node fit.browser.test.cjs` against the local build for the focused checks.
 
+### Hammering and grinding
+
+At River Gate, use **Forge** to work at the anvil and the grinding wheel. Choose a drawing and watch the bare blade or head take its place under the hammer. Each strike lands on the selected section. Tongs grip a sword, dagger or knife at the base. The steel goes into the quench at the length you drew, then onto the stone. Hold **Contact** to turn the wheel. Watch the bevel tilt as you steer and lift when the marker reaches 50.
+
+Your design follows the piece when you set it aside, reload, take an extra pass from Inventory or repair a customer’s weapon. The master’s lessons use a plain scrap dagger. Reduced motion keeps the section and angle visible while suppressing the swing, spin and sparks. The controls, timing windows and scoring are unchanged.
+
+Run `node forge-scenes.browser.test.cjs` against the local build to compare two sword drawings and check that a regrind uses the weapon you picked.
+
 ### Proficiency playtest
 
-In the development build, practice widens the hammer, gold quench and Lift brackets for a given design. Knives and daggers retain the first experiment’s timing. Other weapons start with half those full-credit windows at unlock. The anvil advances after the required strikes in each zone. Heat treatment shows only the forged steel. Strike and Quench register on press. On the wheel, keep the bevel at 16–24° and aim for 50 on Lift. Bronze passes at a lower score. The side view shows how far the spine tilts. Xbox prompts appear when the pad is active. A reserved piece keeps the windows it started with, even after a reload or a change of commission.
+In the development build, practice widens the hammer, gold quench and Lift brackets for a given design. Knives and daggers retain the first experiment’s timing. Other weapons start with half those full-credit windows at unlock. The anvil advances after the required strikes in each zone. Heat treatment shows only the forged steel. Strike and Quench register on press. On the wheel, keep the bevel at 16–24° and aim for 50 on Lift. Bronze passes at a lower score. The angle guide above the wheel shows how far the spine tilts. Xbox prompts appear when the pad is active. A reserved piece keeps the windows it started with, even after a reload or a change of commission.
 
 On the local server, open `/proficiency-12.html` and make a Tier I sword. Compare the same parts at `/proficiency-100.html`, where the original novice sword timing returns. For the shortest hammer bracket, try four Tier IV parts at `/proficiency-57.html`. Each page saves separately in that tab. See the [timing table and hardware check](docs/SKILL_AND_TIMING_BASELINE.md#session-09-proficiency). Run `node proficiency.browser.test.cjs` for the recovery route, new and old saves and a simulated Xbox trigger.
 
@@ -644,6 +652,11 @@ Serve `dist` on port 3000. With Chromium at /usr/bin/chromium, run `node views.c
 
 #### Asset credits
 
+The two forge models are adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Both use metre units and compressed, embedded textures. Their combined download is 2,664,072 bytes across all graphics settings.
+
+- [Anvil Nature Morte](https://sketchfab.com/3d-models/anvil-nature-morte-970427a0aff3465689ac509f4fde9d94) by [seenoise](https://sketchfab.com/seenoise). We separated the hammer, moved its pivot to the face, lengthened the grip and adjusted the metal finish.
+- [Medieval Grinding Wheel – LowPoly – Downloadable](https://sketchfab.com/3d-models/medieval-grinding-wheel-lowpoly-downloadable-15a25770184b4842a0e9a3e5ad98fa07) by [nathdec](https://sketchfab.com/nathdec). We separated the stand and centred the moving parts on their axle.
+
 The extra maps are [Poly Haven CC0](https://polyhaven.com/license). [Rock Face 03](https://polyhaven.com/a/rock_face_03) supplies diffuse, OpenGL normal, roughness and ambient occlusion. [Rough Wood](https://polyhaven.com/a/rough_wood) supplies OpenGL normal and roughness alongside the existing wood image. To reproduce the resized maps with curl and ImageMagick, run the following from this directory.
 
 ```bash
@@ -655,7 +668,7 @@ do
 done
 ```
 
-Run `node assets.test.cjs` to verify the GLB structure, mesh names, texture files and bounds. The extra runtime assets total 1,824,308 bytes and the GLB has 15,300 indexed triangles. The minified bundle grew by roughly 70 KiB, including Three's glTF loader. The captures on two virtual CPUs with Chromium SwiftShader measured 2.35 s/frame at the threshold, 3.80 s/frame near the fire and 3.11 s/frame outside on High. Other browser tests shared the CPU. These measurements document the limits of forced High in software and cannot establish native GPU or mobile frame rates. Leave Automatic enabled on software renderers.
+Run `node assets.test.cjs` to verify the GLB structure, mesh names, texture files and bounds. The stonework model and six extra maps total 1,824,308 bytes. That model has 15,300 indexed triangles. The minified bundle grew by roughly 70 KiB, including Three's glTF loader. The captures on two virtual CPUs with Chromium SwiftShader measured 2.35 s/frame at the threshold, 3.80 s/frame near the fire and 3.11 s/frame outside on High. Other browser tests shared the CPU. These measurements document the limits of forced High in software and cannot establish native GPU or mobile frame rates. Leave Automatic enabled on software renderers.
 
 ### Gallery geometry review
 
