@@ -1,3 +1,4 @@
+import {parkedJeep} from './jeep-layout.js'
 import {cleanStudioEffects,trackAttachments} from './studio-cues.js'
 import {cleanBattlefield} from './inferno/config.js'
 import {mobileBlocked,mobileMask,traceMobiles} from './inferno/hulls.js'
@@ -92,6 +93,7 @@ export const types={
   guard:['Guard',1,1,0],patrol:['Patrol',1,1,0],
   cabin:['Chalet',8,6,5.8],barn:['Barn',11,7,6.8],chapel:['Chapel',7,11,9.5],
   shed:['Hut',4.6,4,3.9],wall:['Stone wall',6,.58,1.51],fence:['Fence',6,.26,1.07],
+  jeep:['Jeep',2.06,4.34,2.57],
   crate:['Crates',2.15,1.45,1.42],truck:[VEHICLES.truck.name,2.55,5.8,2.55],armor:[VEHICLES.armor.name,3.25,6.5,2.55],
   fir:['Pine',.62,.62,11],rock:['Boulder',3.5,3.1,2.3],bush:['Thicket',2.9,2.9,1.45],
   road:['Trail',4,4,0]
@@ -169,7 +171,7 @@ export const at=(map,key)=>map.items.find(o=>o.k===key)
 export const clone=v=>JSON.parse(JSON.stringify(v))
 // Older co-op guests reject larger item arrays. Current editors and
 // missions have no scenery count ceiling. Guards occupy simulation slots.
-export const LEGACY_ITEMS=640, MAX_GUARDS=20
+export const LEGACY_ITEMS=640, MAX_GUARDS=20, MAX_JEEPS=32
 export function emptyMap(){
   return {version:1,name:'New operation',seed:443,items:[item('alpha',-9,56),item('bravo',12,56),item('prisoner',2,-14),item('extract',-27,45)], roads:[]}
 }
@@ -294,6 +296,7 @@ export function cleanMap(raw){
     if(!o||typeof o.k!=='string'||!Object.hasOwn(fieldTypes,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')
     if(m.version<4&&isTheaterProp(o.k))throw Error('This object needs a version 4 mission. Choose a pack in Studio.')
     let v={k:o.k,...xy(o),r:o.r,s:round(o.s)}
+    if(o.k==='jeep'&&v.s!==1)throw Error('Drivable jeeps require 100% scale.')
     if(o.k==='patrol')v.to=xy(o.to)
     if(m.collectIntel&&v.k==='desk'&&m.intel.length<3)m.intel.push(caseSite(v,m.items.length,m.intel.length))
     m.items.push(v)
@@ -312,6 +315,7 @@ export function cleanMap(raw){
   }
   for(const k of singles)if(m.items.filter(o=>o.k===k).length!==1)throw Error('Place exactly one '+types[k][0].toLowerCase()+'.')
   if(m.items.filter(o=>actors.includes(o.k)).length>MAX_GUARDS)throw Error('Limit each map to 20 guards.')
+  if(m.items.filter(o=>o.k==='jeep').length>MAX_JEEPS)throw Error('Limit each map to '+MAX_JEEPS+' jeeps.')
   let segments=0
   for(const path of raw.roads){
     if(!Array.isArray(path)||path.length<2||(segments+=path.length)>240)throw Error('Too many trail segments.')
@@ -393,7 +397,11 @@ export class World {
     // Shells and furniture replace the outer footprint, so a room and its
     // doors are the same navigable space for the player and for A*.
     this.solids=[]
+    this.jeepStarts=[]
     for(const o of map.items)if(isSolid(o.k)){
+      // The moving hull owns collision. Never bake a permanent obstacle into
+      // the walking grid or projectile mesh at a jeep's starting position.
+      if(o.k==='jeep'){this.jeepStarts.push(o);continue}
       if(!o.plan)this.solids.push(makeShape(o,this.height,isMission(map)?placement(o,this.meshGround):null))
       else for(const part of o.plan.solids){
         const {x,z,w,d,h}=part
@@ -419,6 +427,16 @@ export class World {
     }
     this.seq=1
     this.nav=new Navigation(this)
+    this.resetJeeps()
+  }
+  // Reserve the authored hulls for marker checks and squad deployment. A
+  // retry needs fresh poses even if it reuses the validated navigation grid.
+  resetJeeps(enabled=true){
+    const fleet=enabled?this.jeepStarts.map(({x,z,r},id)=>({
+      ...parkedJeep(id),x,z,y:this.meshGround(x,z),yaw:r*PI/2
+    })):[]
+    this.setJeeps(fleet)
+    return fleet
   }
   // Keep the authored motor roster and its event indices separate from squad transport.
   setJeeps(jeeps){

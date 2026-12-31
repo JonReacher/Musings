@@ -15,6 +15,7 @@ import {villageProp} from './village.js'
 import {sandstone} from './desert.js'
 import {masonry,postLevel} from './wall-ground.js'
 import {tint} from './mesh.js'
+import {previewJeep} from './jeep-model.js'
 import {wheelSpecs} from './vehicle-ground.js'
 import {meshGround,placement,localGround} from './grounding.js'
 import {alpineTrim,glazing} from './high/alpine.js'
@@ -35,7 +36,7 @@ export const CARDON=-10
 function variation(seed,x,z){
   return rng(seed^Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))
 }
-export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
+export function populate(map,random,tile,trees=[],bushes=[],lights=[],showJeeps=true){
   const terrain=map.terrain,ground=isMission(map)?meshGround(terrain):null
   for(const o of map.items){
     const {k,x,z,s}=o
@@ -44,6 +45,10 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
     const profile=ground&&localGround(o,y,ground)
     const batch=tile(x,z,k).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
     if(fit?.matrix)batch.location.copy(fit.matrix)
+    if(k==='jeep'){
+      if(showJeeps&&!batch.collision)previewJeep(batch.use(STEEL),fit)
+      continue
+    }
     if(isTheaterProp(k)){
       if(batch.collision&&passable(k))continue
       const rand=variation(map.seed,x,z)

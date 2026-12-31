@@ -1,5 +1,5 @@
 import {cleanStudioEffects,trackAttachments} from './studio-cues.js'
-import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,mapBound,MAX_GUARDS,pos,round,singles,size,fieldTypes} from './world.js'
+import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,mapBound,MAX_GUARDS,MAX_JEEPS,pos,round,singles,size,fieldTypes} from './world.js'
 import {encodePaint,paintString} from './landform.js'
 import {cleanEnvironment,environmentDefaults} from './environment.js'
 import {cleanOperations} from './operation-format.js'
@@ -291,6 +291,7 @@ export function hit(map,p,tolerance=1.85,skipRequired=false){
 
 export function place(map,kind,p,rotation=0,scale=1,to){
   if(singles.includes(kind)){Object.assign(at(map,kind),pos(p.x,p.z));return}
+  if(kind==='jeep'&&map.items.filter(o=>o.k==='jeep').length>=MAX_JEEPS)throw Error('Up to '+MAX_JEEPS+' jeeps per mission.')
   if(actors.includes(kind)&&map.items.filter(o=>actors.includes(o.k)).length>=MAX_GUARDS)throw Error('Up to 20 guards per mission. Remove a guard first.')
   if(!Object.hasOwn(fieldTypes,kind)||kind==='road')throw Error('Choose an object to place.')
   if(map.version<4&&isTheaterProp(kind))configureTheater(map)

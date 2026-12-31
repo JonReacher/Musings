@@ -145,7 +145,7 @@ export class Mission {
     if(difficulty===undefined)difficulty=plan?.level??'regular'
     this.night=night===undefined?map.version>=3&&map.environment?.time==='night':night===true
     this.world=world instanceof World&&world.map===map?world:new World(map)
-    this.world.setJeeps([])
+    this.jeeps=this.world.resetJeeps(jeeps)
     attachSites(this)
     this.map=map;this.coop=coop;this.difficulty=Object.hasOwn(LEVELS,difficulty)?difficulty:'regular'
     this.dials=VITALS[this.difficulty]

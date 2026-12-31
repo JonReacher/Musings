@@ -5,15 +5,10 @@ import {resetSight} from './handling.js'
 import {resetStance} from './stance.js'
 import {cancelReload} from './firing.js'
 import {assisting} from './combat.js'
+import {localPoint,parkedJeep,seats} from './jeep-layout.js'
 
-// Seat zero belongs to the current leader. Pair slots remain stable even
-// when only one pair boards, or a reserve joins the squad later.
-export const seats=[[-.46,-.23],[.46,-.23],[-.59,.87],[0,.87],[.59,.87]]
+export {localPoint,seats}
 export const topSpeed=16,reverseSpeed=6
-export function localPoint(v,right,back){
-  const c=Math.cos(v.yaw),s=Math.sin(v.yaw)
-  return {x:v.x+c*right-s*back,z:v.z+s*right+c*back}
-}
 
 // Cover the full footprint, including the corners during turns. Each
 // sample fits the static grid's 1 m cell margin. Stop for infantry too.
@@ -36,7 +31,7 @@ function clearPose(sim,v,pose,departing=false){
 
 // Look for a reachable parking space with a clear run out, preferring
 // the direction of the first trail. No mission items or random draws change.
-function parking(sim,start,heading,id){
+function parking(sim,start,heading,id,reserved){
   const w=sim.world
   if(w.roomAt(start.x,start.z))return
   let lane=heading,best=8**2
@@ -44,7 +39,7 @@ function parking(sim,start,heading,id){
     const d=dist2(start,line[i])
     if(d<best){lane=bearing(line[i],line[i+1]);best=d}
   }
-  const v={kind:'jeep',id,side:-1,active:true,engine:false,speed:0,steer:0,travel:0}
+  const v=parkedJeep(id)
   let score=-Infinity,result
   for(const [across,ahead] of [[0,-4.65],[1.1,-4.65],[0,-6.8],[2.6,-2.25],[4.8,-2.65],[7.4,-1],[0,-8.5],[4,-8],[7.5,-4],[4.9,2.1],[5.7,4.7],[3,7.6],[9,3],[0,10]]){
     for(const sign of [1,-1]){
@@ -54,7 +49,7 @@ function parking(sim,start,heading,id){
         w.trace(start,p,null,null,.38,false,true)<=1)continue
       for(const yaw of [lane,heading,heading+sign*.8,heading+sign*1.22,heading-sign*1.22]){
         const pose={...p,yaw,kind:'jeep'}
-        if(!clearPose(sim,v,pose))continue
+        if(reserved.some(p=>hullContains(pose,p.x,p.z,.65))||!clearPose(sim,v,pose))continue
         let run=0
         while(run<14&&clearPose(sim,v,{...pose,...point(p,yaw,run+1)},true))run++
         const rank=run-Math.sqrt(dist2(start,p))*.8-Math.abs(diff(yaw,lane))*2-(ahead>0?12:ahead> -4&&across<7?6:0)
@@ -66,17 +61,30 @@ function parking(sim,start,heading,id){
 }
 
 export function startJeeps(sim,enabled){
-  sim.jeeps=[]
   if(!enabled)return
   // Roadside supports are scenery for walkers. A jeep needs the full
   // width of the lane to clear the same posts that the scene draws.
   sim.world.poleLines=utilityPoles(sim)
   sim.world.posts=sim.world.poleLines.flat()
-  for(const [side,key] of ['alpha','bravo'].entries()){
-    const start=at(sim.map,key)
+  // Once an author sets parking, use exactly those vehicles in file order.
+  if(sim.jeeps.length)return
+  // Keep the operation's rolled points free even where no unit is
+  // standing yet, including Bravo's insertion in a solo deployment.
+  const starts=['alpha','bravo'].map(key=>at(sim.map,key))
+  const plan=sim.map.operation,reserved=[]
+  if(plan){
+    reserved.push(...starts,...sim.friendlies.filter(u=>u.waiting))
+    if(plan.support>1)reserved.push(plan.rally)
+    for(const stage of plan.stages)reserved.push(...stage.goals)
+    for(const post of plan.posts){
+      reserved.push(post.at)
+      if(post.to)reserved.push(post.to)
+    }
+  }
+  for(const [side,start] of starts.entries()){
     if(!start)continue
     const heading=sim.players[side]?.yaw??start.heading??bearing(start,sim.map.battlefield?.points[1]??sim.objective(0))
-    const v=parking(sim,start,heading,sim.jeeps.length)
+    const v=parking(sim,start,heading,sim.jeeps.length,reserved)
     if(v){
       sim.jeeps.push(v)
       sim.world.setJeeps(sim.jeeps)

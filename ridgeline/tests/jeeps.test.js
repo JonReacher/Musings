@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {bearing,checkMission,defaultMap,dist,emptyMap,item,point} from '../src/world.js'
+import {bearing,checkMission,defaultMap,deploymentWorld,dist,emptyMap,item,MAX_JEEPS,point} from '../src/world.js'
 import {Mission,neutral} from '../src/sim.js'
 import {applyCommand} from '../src/commands.js'
 import {localPoint,seats} from '../src/jeeps.js'
@@ -185,4 +185,55 @@ test('co-op predicts only the local jeep, reconciles its seats and rejects inval
   assert(replica.accept(snapshot(host,33)))
   onFoot(guest,1)
   seated(guest,0)
+})
+
+function motorPool(){
+  const map={...emptyMap(),version:2,landform:{size:160,seed:1,base:'flat',relief:100}}
+  map.items.push(item('jeep',-10,48,1),item('jeep',18,20,2),item('jeep',40,-24,3))
+  return map
+}
+
+test('placed jeeps replace automatic parking, leave no static collision and reset on retry',()=>{
+  const world=deploymentWorld(motorPool()),map=world.map
+  const parked=map.items.slice(-3).map(({x,z,r},id)=>[id,x,z,r*Math.PI/2])
+  const positions=s=>s.jeeps.map(({id,x,z,yaw})=>[id,x,z,yaw])
+  const s=new Mission(map,{world})
+  assert.deepEqual(positions(s),parked)
+  const a={x:-10,z:44},b={x:-10,z:52},h=s.jeeps[0].y+.6
+  assert(world.blocked(-10,48))
+  assert(world.trace(a,b,h,h)<1)
+  const v=mount(s)
+  run(s,55,{z:1})
+  assert(v.x>0)
+  assert(!world.blocked(-10,48))
+  assert(world.trace(a,b,h,h)>1)
+  assert.deepEqual(positions(new Mission(map,{world})),parked)
+  assert(world.blocked(-10,48))
+})
+
+test('a co-op guest can drive the third authored jeep and synchronize its crew',()=>{
+  const make=()=>new Mission(checkMission(motorPool()),{coop:true})
+  const host=make(),guest=make(),replica=new Replica(guest)
+  const v=host.jeeps[2],p=host.players[1]
+  Object.assign(p,localPoint(v,-1.76,-.23))
+  host.interact(1)
+  assert.equal(p.transport,2)
+  assert(replica.accept(snapshot(host,0)))
+  assert.equal(guest.players[1].transport,2)
+  host.inputs[1]={...neutral(),z:1}
+  for(let i=0;i<36;i++)host.step(dt)
+  assert(v.x<36)
+  assert(replica.accept(snapshot(host,36)))
+  assert(dist(guest.jeeps[2],v)<.01)
+  assert.equal(guest.jeeps[0].side,-1)
+})
+
+test('placed jeeps use the live hull for marker clearance and enforce vehicle limits',()=>{
+  const m=motorPool(),v=m.items.at(-1)
+  v.s=1.2
+  assert.throws(()=>checkMission(m),/100% scale/)
+  Object.assign(v,item('jeep',-9,56))
+  assert.throws(()=>checkMission(m),/blocked/)
+  m.items.push(...Array.from({length:MAX_JEEPS},()=>item('jeep',0,0)))
+  assert.throws(()=>checkMission(m),/jeeps/)
 })

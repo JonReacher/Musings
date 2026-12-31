@@ -36,11 +36,11 @@ def exercise(browser):
         find('#ed-'+field).fill(str(value))
         key('Enter')
 
-    # All 65 scenery tools get previews. The road tool keeps its SVG icon.
+    # All 66 scenery tools get previews. The road tool keeps its SVG icon.
     icons = find('.ed-library [data-group=Assets] :is(canvas,img)')
     tab.wait_for_function("""() => {
         const icons=document.querySelectorAll('.ed-library [data-group=Assets] :is(canvas,img)')
-        return icons.length===65 && [...icons].every(el=>el.tagName!='IMG'||el.naturalWidth>0)
+        return icons.length===66 && [...icons].every(el=>el.tagName!='IMG'||el.naturalWidth>0)
     }""")
     assert icons.evaluate_all("""els=>els.every(el=>{
         if(el.tagName==='IMG')return el.naturalWidth>0
@@ -50,7 +50,7 @@ def exercise(browser):
         return n>100 && n<el.width*el.height
     })""")
     assert find('.ed-library [data-group=Assets] [data-kind=road] svg').count() == 1
-    for group, count in [('Markers',6), ('Paint',11), ('Assets',66), ('All',83)]:
+    for group, count in [('Markers',6), ('Paint',11), ('Assets',67), ('All',84)]:
         find(f'[data-filter={group}]').click()
         assert find('.ed-library button:visible').count()==count, group
     for w, h in [(1920, 1080), (1366, 768), (1280, 720), (1024, 600), (390, 844)]:
@@ -114,6 +114,13 @@ def exercise(browser):
         if name == 'Pine Hollow':
             assert draft() == json.loads((ROOT/'examples/pine-hollow.json').read_text())
     assert draft() == json.loads((ROOT/'examples/switchback.json').read_text())
+    click('open')
+    find('#ed-find-map').fill('jeeps')
+    find('[data-do=ed-template]:visible').click()
+    district = ROOT/'examples/ash-crossing-district/jeeps/ash-crossing-district-jeeps.json'
+    assert draft() == json.loads(district.read_text())
+    assert len([o for o in draft()['items'] if o['k'] == 'jeep']) == 3
+    assert find('#ed-check.valid').count() == 1
     assert not errors, errors
     tab.close()
 

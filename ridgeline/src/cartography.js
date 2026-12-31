@@ -202,7 +202,7 @@ function drySymbol(c,o,x,z,w,d,h,S){
   c.strokeRect(-a/2,-b/2,a,b)
   c.restore()
 }
-function landscape({map,X,S,terrain},canvas=mapCanvas(),viewport){
+function landscape({map,X,S,terrain,live},canvas=mapCanvas(),viewport){
   // Resolve narrow walls and passages in the 3× planning view.
   const resolution=terrain.arid?2:1
   if(canvas.width!==N*resolution)canvas.width=canvas.height=N*resolution
@@ -231,10 +231,12 @@ function landscape({map,X,S,terrain},canvas=mapCanvas(),viewport){
     route(c,X,r,'#97886b70',23*S/6);route(c,X,r,'#ccb79162',16*S/6);route(c,X,r,'#d5c59f81',1.55,[6,6])
   }
   for(const o of map.items){
+    // In play the live vehicle symbols move with the squad.
+    if(live&&o.k==='jeep')continue
     const x=X(o.x),z=X(o.z),{w,d,h}=size(o)
     if(o.k==='sign'&&!terrain.arid){
       ring(c,x,z,4*o.s,'#f1f0e9',1,'#ae4535')
-    }else if(terrain.arid||!Object.hasOwn(types,o.k)){
+    }else if(terrain.arid&&o.k!=='jeep'||!Object.hasOwn(types,o.k)){
       if(h)drySymbol(c,o,x,z,w,d,h,S)
     }else if(o.k==='fir'||o.k==='bush'){
       const r=canopyRadius(o.k)*S*o.s
@@ -255,6 +257,12 @@ function landscape({map,X,S,terrain},canvas=mapCanvas(),viewport){
         c.fillStyle='#534833';c.fillRect(-6,b/2-3,12,4)
       }
       if(o.k==='chapel'){c.fillStyle='#655738';c.fillRect(-2,-12,4,25);c.fillRect(-9,-5,18,4)}
+      if(o.k==='jeep'){
+        c.fillStyle='#172721';c.fillRect(-a*.56,-b*.4,a*1.12,b*.8)
+        c.fillStyle='#91b881';c.fillRect(-a*.43,-b*.48,a*.86,b*.96)
+        c.fillStyle='#283b2c';c.fillRect(-a*.37,-b*.16,a*.74,b*.48)
+        c.fillStyle='#fff0b2';c.fillRect(-a*.34,-b*.45,a*.68,b*.09)
+      }
       if(o.k==='truck'){
         c.fillStyle='#28342c';c.fillRect(-a*.6,-b*.37,a*1.2,b*.75)
         c.fillStyle='#e2bf80';c.fillRect(-a*.45,-b*.45,a*.9,b*.28)
@@ -532,7 +540,8 @@ function routeStop(c,X,p,n,col,waiting,draft){
   label(c,x,z+.6,(p.recon?'R':'')+n,ink,'center','600 23px Condensed',false)
 }
 export class Chart {
-  constructor(canvas,map){
+  constructor(canvas,map,live=false){
+    this.live=live
     this.canvas=canvas;canvas.width=canvas.height=N;this.ctx=canvas.getContext('2d')
     this.canvas.style.touchAction='none'
     this.map=map;this.rebuild()

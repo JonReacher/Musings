@@ -105,7 +105,7 @@ function sample(k,rotation,high){
   }
   const {indices,positions,colors,normals,decals}=model(k,rotation,high)
   const paint=decals?.length?paintedAtlas().userData.samples:null
-  const angle=(k==='truck'||k==='armor'?2.15:.61),tilt=.42
+  const angle=(k==='truck'||k==='armor'||k==='jeep'?2.15:.61),tilt=.42
   const sa=Math.sin(angle),ca=Math.cos(angle),st=Math.sin(tilt),ct=Math.cos(tilt)
   const x=[],y=[],z=[],lit=[]
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity

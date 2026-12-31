@@ -99,10 +99,10 @@ export function castOperators(renderer,env,actors,camera,quality){
 
 // Ambient occlusion just under each boot. Follow the contact patch from
 // heel strike through toe-off instead of pinning a dark oval to the hips.
-export function createContacts(count,shade){
+export function createContacts(count,shade,vehicles=0){
   const geometry=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
   const material=new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,opacity:.76})
-  const feet=new T.InstancedMesh(geometry,material,2*count)
+  const feet=new T.InstancedMesh(geometry,material,2*count+vehicles)
   feet.frustumCulled=false
   feet.instanceMatrix.setUsage(T.DynamicDrawUsage)
   feet.count=0

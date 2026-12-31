@@ -7,7 +7,7 @@ import {NightLights} from '../src/night.js'
 import {Batch} from '../src/mesh.js'
 import {populate} from '../src/scenery.js'
 
-const originals=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3]&&!isTheaterProp(k))
+const originals=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3]&&!isTheaterProp(k)&&k!=='jeep')
 
 class Model extends Batch{
   use(){return this}
@@ -15,7 +15,7 @@ class Model extends Batch{
   solid(...args){this.box(...args)}
 }
 function model(k,{version=4,detail='high',region='europe',collision=false}={}){
-  const i=originals.indexOf(k),o=item(k,15,-16,i%4,.71+i%3*.39)
+  const i=originals.indexOf(k),o=k==='jeep'?item(k,15,-16):item(k,15,-16,i%4,.71+i%3*.39)
   const map={version,items:[o],terrain:{height:(x,z)=>x*.076+z*.132},seed:246,
     theater:{...theaterDefaults,region,detail}}
   // Even an unrelated author field named "theater" in an old file must
@@ -55,6 +55,13 @@ test('Collision, versions 1–3 and version 4 Basic retain identical original pr
     }
   }
 })
+test('the Jeep preview uses the same model in every pack and leaves collision to the moving hull',()=>{
+  const preview=model('jeep').b
+  assert(preview.positions.length>0)
+  assert.deepEqual(model('jeep',{detail:'basic',region:'snow'}).b.positions,preview.positions)
+  assert.equal(model('jeep',{collision:true}).b.indices.length,0)
+})
+
 test('Snow coverings follow the shape and placement of roofs, coping stones and canvas',()=>{
   for(const k of ['cabin','chapel','barn','shed','tent','posada','iglesia','bodega','casa','wall','adobe']){
     const dry=model(k).b,covered=model(k,{region:'snow'}).b

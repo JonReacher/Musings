@@ -13,6 +13,7 @@ import rimrock from '../examples/rimrock-pass.json'
 import hollow from '../examples/pine-hollow.json'
 import lantern from '../examples/lantern-pass.json'
 import fallow from '../examples/fallow-mill.json'
+import ashDistrict from '../examples/ash-crossing-district/jeeps/ash-crossing-district-jeeps.json'
 import timber from '../examples/timber-line.json'
 import divide from '../examples/high-divide.json'
 import tram from '../examples/last-tram.json'
@@ -784,6 +785,7 @@ export class Editor extends MissionEditor{
       [depotMap(original),'Practice · A depot with two vehicles'],
       [lantern,'Mission demo · Night rescue and automatic lighting'],
       [relay,'Mission demo · Three intel cases and extraction'],
+      [ashDistrict,'1 km countryside · Three drivable jeeps, six villages and winding roads'],
       [belfry,'European town · Switch to night to ignite the ruins'],
       [cinder,'European town · Embers, a burning car and a warehouse rescue'],
       [cinderInferno,'Territorial Supremacy · Hold the burning city with finite reinforcements'],

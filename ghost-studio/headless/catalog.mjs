@@ -6,7 +6,7 @@ import {infernoMap} from '../../ridgeline/src/inferno/map.js'
 import {barrageKinds,incidentKinds,taskKinds} from '../../ridgeline/src/inferno/config.js'
 import {presets} from '../../ridgeline/src/inferno/director.js'
 import {mobileLabel} from '../../ridgeline/src/inferno/hulls.js'
-import {fieldTypes} from '../../ridgeline/src/world.js'
+import {fieldTypes,MAX_JEEPS} from '../../ridgeline/src/world.js'
 import {mapSizes,terrainBases,wallSmoothingLevels,minGrade,maxGrade} from '../../ridgeline/src/landform.js'
 import {roadNames,fireNames} from '../../ridgeline/src/theater.js'
 import * as plans from '../../ridgeline/src/operation-plan.js'
@@ -29,7 +29,10 @@ export function catalog(topic,key){
   if(topic==='assets')return assetGroups.flatMap(([group,keys])=>keys.flatMap(k=>{
     if(k==='road')return []
     const [name,width,depth,height]=fieldTypes[k]
-    return !key||toolKeywords(k,name,group).includes(normalize(key))?[{k,name,width,depth,height,group}]:[]
+    if(key&&!toolKeywords(k,name,group).includes(normalize(key)))return []
+    const asset={k,name,width,depth,height,group}
+    if(k==='jeep')Object.assign(asset,{drivable:true,scale:1,limit:MAX_JEEPS,replacesAutoParking:true})
+    return [asset]
   }))
   if(topic==='packs')return key?{...packPreset({},key),notes:packs[key][4]}:lookup(packs,a=>a[0])
   if(topic==='biomes')return key?{...populationSettings({seed:1}),biome:key,keepGrades:false,...lookup(biomes)}:lookup(biomes)

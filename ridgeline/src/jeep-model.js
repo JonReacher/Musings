@@ -1,15 +1,12 @@
 import {Matrix4,Vector3} from 'three'
 import {Batch} from './mesh.js'
-import {slopeMatrix} from './vehicle-ground.js'
-import {clamp,diff,lerp} from './world.js'
-import {localPoint,seats} from './jeeps.js'
+import {diff,lerp} from './world.js'
+import {axle,jeepGround,radius,seats,track} from './jeep-layout.js'
 
 const paint=0x63704b,edge=0x89916a,shade=0x424b35,rail=0x363e32,steel=0x292e2d
 const tire=0x202222,canvas=0x504d37,trim=0xb9b18a,half=Math.PI/2
-const track=.86,axle=1.38,radius=.407
 
-function wheel(high){
-  const b=new Batch()
+function buildWheel(b,high){
   b.tube(0,0,0,.386,.317,tire,1,18,0,0,half)
   const n=high?24:14
   for(let j=0;j<n;j++){
@@ -26,11 +23,10 @@ function wheel(high){
       b.box(.204*s,.112*Math.cos(a),.112*Math.sin(a),.025,.032,.032,trim,a)
     }
   }
-  return b.geometry()
+  return b
 }
 
-function chassis(high){
-  const b=new Batch()
+function buildChassis(b,high){
   b.box(0,.42,0,1.41,.24,3.76,steel)
   b.box(0,.56,.42,1.8,.12,2.93,shade)
   b.box(0,.843,-1.32,1.39,.63,1.32,paint)
@@ -109,7 +105,24 @@ function chassis(high){
   b.box(.816,1.268,1.719,.06,.207,.07,rail)
   b.box(.451,.712,1.869,.391,.092,.027,trim)
   if(high)for(let i=0;i<5;i++)b.box(.324+i*.064,.712,1.886,.032,.058,.012,steel)
-  return b.geometry()
+  return b
+}
+
+const wheel=high=>buildWheel(new Batch(),high).geometry()
+const chassis=high=>buildChassis(new Batch(),high).geometry()
+
+// Studio batches the actual vehicle at rest for thumbnails, picking and 3D.
+// The live renderer keeps the chassis and independently turning wheels apart.
+export function previewJeep(batch,fit){
+  const base=batch.location.clone()
+  buildChassis(batch,batch.high)
+  batch.location.multiply(corner.makeRotationY(half).setPosition(-.152,1.044,2.006))
+  buildWheel(batch,batch.high)
+  for(let i=0;i<4;i++){
+    batch.location.copy(base).multiply(corner.makeTranslation(i<2?-track:track,fit?.wheels[i]??radius,i%2?axle:-axle))
+    buildWheel(batch,batch.high)
+  }
+  batch.location.copy(base)
 }
 
 // Cache each frame separately from simulation state. All occupants, wheels
@@ -123,21 +136,8 @@ export function poseJeeps(view,alpha){
     const prev=view.previousJeeps[v.id]??v
     const x=lerp(prev.x,v.x,alpha),z=lerp(prev.z,v.z,alpha),yaw=prev.yaw+diff(v.yaw,prev.yaw)*alpha
     if(frame.x===x&&frame.z===z&&frame.yaw===yaw)continue
-    const heights=frame.wheels
-    let dx=0,dz=0,y=0
-    for(const s of [-1,1])for(const d of [-1,1]){
-      const p=localPoint({x,z,yaw},s*track,d*axle)
-      const level=h(p.x,p.z)
-      heights[(s+1)+(d+1)/2]=level
-      dx+=s*level;dz+=d*level;y+=level
-    }
-    dx/=4*track;dz/=4*axle;y/=4
-    const matrix=slopeMatrix({x,z,r:yaw/half,s:1},dx,dz).setPosition(x,y,z)
+    const {matrix,y}=jeepGround({x,z,r:yaw/half,s:1},h,frame.wheels)
     Object.assign(frame,{x,z,yaw,y,matrix})
-    for(let i=0;i<4;i++){
-      const level=y+dx*(i<2?-track:track)+dz*(i%2?axle:-axle)
-      heights[i]=radius+clamp(heights[i]-level,-.132,.13)
-    }
   }
 }
 export function seatActor(view,obj,u){

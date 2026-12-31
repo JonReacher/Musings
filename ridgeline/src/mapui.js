@@ -255,7 +255,7 @@ export class MapUI{
         </section>
       </div>`
     const canvas=$('#tm-canvas')
-    this.chart=new Chart(canvas,sim.map)
+    this.chart=new Chart(canvas,sim.map,true)
     this.cursorLabel=$('.tm-grid')
     this.receipt=$('.tm-receipt');this.receiptTime=0
     this.summary=$('.tm-orders');this.ally=$('.tm-partner')

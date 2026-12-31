@@ -1231,7 +1231,7 @@ export class Online {
         this.partner=channel
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
-        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,jeeps:1,
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,jeeps:1,placedJeeps:1,
           environment:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
       }
     }
@@ -1294,6 +1294,7 @@ export class Online {
       channel.landform=p.landform===TERRAIN_REVISION
       channel.population=p.population===1
       channel.jeeps=p.jeeps===1
+      channel.placedJeeps=channel.jeeps&&p.placedJeeps===1
       channel.environment=p.environment===1
       channel.theater=p.theater===1
       channel.story=p.story===STORY_REVISION
@@ -1494,6 +1495,11 @@ export class Online {
     }
     if(hasStory(this.map)&&!this.partner.story){
       notice('Your partner needs the Story update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
+    if(!village&&!this.partner.placedJeeps&&this.map.items.some(o=>o.k==='jeep')){
+      notice('Your partner needs the placeable Jeep update to play this mission.')
       this.decline(this.partner,'version')
       return
     }

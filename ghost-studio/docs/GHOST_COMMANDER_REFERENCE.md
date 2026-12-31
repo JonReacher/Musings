@@ -103,13 +103,19 @@ Version 1 missions remain in their original format when using assets, Populate, 
 - `Navigation` uses a 1 m grid with 0.4 m obstacle padding, connected regions, eight-way A* without diagonal corner cutting, and `roomLink()` for narrow interiors. `checkMission()` validates open markers, patrol paths and routes from both starts and extraction to the prisoner. Trails have no special path cost. Search scratch grows by 10 KiB per visited 1,024-cell page. Directions are filled on demand. Signed run IDs distinguish queued and closed nodes. A one-byte reverse direction reconstructs the original route.
 - For sight and bullets, `World.trace()` with heights calls `collision.js: surfaceTrace()`. `makeSurfaces()` replays seeded `populate()` to capture boxes and triangles. A scratch builder emits one independent body per tile request, including separate interiors. `View.load()` prepares these groups before the first tick. Unchanged restarts can reuse them. Preserve item order and random consumption so rocks, buildings and vehicles match rendered geometry.
 
+## Squad jeeps
+
+The `jeep` item stores a parking position and quarter turn with `s: 1`. A map can contain up to 32. The first placed jeep disables automatic parking for both squads. Each deployment creates a fresh fleet in item order and reserves its hulls before positioning followers. Studio previews use the same chassis, wheels and ground alignment as the live vehicle. In play, moving hulls handle navigation and shot blocking. Starting positions leave no static collision, geometry or baked ground shadow. The sabotage objective still uses trucks and carriers.
+
+Maps with a placed jeep require the guest to advertise both `jeeps: 1` and `placedJeeps: 1`. Other maps keep the existing co-op compatibility path.
+
 ## Scenery and environment
 
-`world.js: fieldTypes` defines labels and dimensions. `size()` scales and swaps width and depth on odd turns. The library has 65 placeable environmental kinds. The first two rows also work on versions 1–3.
+`world.js: fieldTypes` defines labels and dimensions. `size()` scales and swaps width and depth on odd turns. The library has 66 placeable environmental kinds. The first two rows also work on versions 1–3.
 
 | Source | Kinds |
 | --- | --- |
-| `scenery.js: populate()` | `cabin`, `barn`, `chapel`, `shed`, `wall`, `fence`, `crate`, `truck`, `armor`, `fir`, `rock`, `bush` |
+| `scenery.js: populate()` | `cabin`, `barn`, `chapel`, `shed`, `wall`, `fence`, `crate`, `truck`, `armor`, `jeep`, `fir`, `rock`, `bush` |
 | `village.js: villageProp()` | `casa`, `posada`, `bodega`, `iglesia`, `tent`, `kiosk`, `fountain`, `mast`, `kiln`, `barrier`, `desk`, `cactus`, `palm`, `adobe`, `sign` |
 | `europe.js: europeBuilding()` | `terrace`, `shop`, `church`, `factory`, `warehouse` each use the suffixes `Hit` and `Ruin` for damage. All fifteen are walk-in ground floors. |
 | `street-props.js: streetProp()` | `sandbags`, `rubble`, `wreck`, `hedgehog`, `wire`, `lampPost`, `crater`, `redoubt`, `casemate`, `blaze` |

@@ -34,13 +34,14 @@ export const assetGroups=[
   ['Walk-in buildings',['casa','posada','bodega','iglesia','tent']],
   ['Solid buildings',['cabin','barn','chapel','shed']],
   ['Walls & paths',['wall','adobe','fence','barrier','sign','road']],
-  ['Vehicles & cargo',['truck','armor','crate','desk']],
+  ['Vehicles & cargo',['truck','armor','jeep','crate','desk']],
   ['Landmarks',['kiosk','fountain','mast','kiln']],
   ['European town',Object.keys(europeanTypes)],
   ['Streets & cover',Object.keys(streetTypes)],
   ['Regional scenery',Object.keys(regionalTypes)]
 ]
 const aliases={
+  jeep:'jeeps drivable drive squad transport car 4x4 off-road',
   fir:'tree evergreen forest conifer',palm:'tree tropical desert',cactus:'desert',
   bush:'shrub brush low ground cover concealment',rock:'stone cover',
   casa:'house home',cabin:'house home',posada:'hotel inn',bodega:'store warehouse',iglesia:'church',

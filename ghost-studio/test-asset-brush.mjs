@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {checkMission,dist,edgeDist,emptyMap,fieldTypes,item,pos,roadDist} from '../ridgeline/src/world.js'
-import {editorJSON,MapEdits} from '../ridgeline/src/editor-state.js'
+import {checkMission,dist,edgeDist,emptyMap,fieldTypes,item,MAX_JEEPS,pos,roadDist} from '../ridgeline/src/world.js'
+import {editorJSON,MapEdits,place} from '../ridgeline/src/editor-state.js'
 import {assetStroke} from './src/asset-brush.js'
 import {exportMission,readMission} from './src/files.js'
 import {footprint,outside,overlaps,sitePlan} from './src/sites.js'
@@ -13,23 +13,23 @@ function stroke(map,p,options={}){
   return assetStroke(map,{...settings,...options},p)
 }
 
-test('all 65 props can be brushed at their chosen size and turn with one reversible edit',()=>{
+test('all 66 props can be brushed at their chosen size and turn with one reversible edit',()=>{
   const kinds=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3])
-  assert.equal(kinds.length,65)
+  assert.equal(kinds.length,66)
   for(const kind of kinds){
     const state=new MapEdits(field(224,'rolling')),before=editorJSON(state.map)
-    const q=pos(-36,-42)
+    const q=pos(-36,-42),scale=kind==='jeep'?1:1.15
     const d=stroke(state.map,q,{kind,snap:true,rotation:3,scale:1.15})
     d.stroke(pos(52,-42))
     assert.ok(d.points.length>=2,kind)
-    assert.deepEqual(d.points[0],item(kind,-36,-42,3,1.15))
+    assert.deepEqual(d.points[0],item(kind,-36,-42,3,scale))
     assert.equal(editorJSON(state.map),before)
     assert.ok(state.change(d.apply))
     assert.equal(state.past.length,1)
     assert.deepEqual(state.map.items.slice(4),d.points)
     for(const [i,o] of d.points.entries()){
       assert.equal(o.k,kind)
-      assert.equal(o.s,1.15)
+      assert.equal(o.s,scale)
       assert.equal(o.r,3)
       assert.ok(Number.isInteger(o.x)&&Number.isInteger(o.z))
       assert.ok(edgeDist(q,pos(52,-42),o.x,o.z)<=10)
@@ -133,4 +133,15 @@ test('painting past 640 is lossless and erasing one plant never claims its survi
   assert.deepEqual(after.items.slice(4),d.points)
   state.undo()
   assert.equal(exportMission(state.map),before)
+})
+
+test('painting jeeps respects existing parking, fixed scale and the fleet limit',()=>{
+  const map=field(320)
+  place(map,'jeep',pos(90,90))
+  const brush=stroke(map,pos(0,0),{kind:'jeep',radius:48})
+  assert.equal(brush.points.length,MAX_JEEPS-1)
+  brush.apply(map)
+  assert(map.items.slice(4).every(o=>o.k==='jeep'&&o.s===1))
+  assert.throws(()=>place(map,'jeep',pos(-90,90)),/jeeps/)
+  assert.equal(stroke(map,pos(-90,90),{kind:'jeep'}).points.length,0)
 })
