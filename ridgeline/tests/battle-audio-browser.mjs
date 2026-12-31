@@ -27,7 +27,7 @@ try{
     window.AudioContext=function(){return ctx}
     const s=new g.sound.constructor(g)
     try{s.start()}finally{window.AudioContext=Audio}
-    for(let i=0;i<400&&(!s.shouts||Object.keys(s.buffers).length<10);i++)
+    for(let i=0;i<400&&!(s.shouts&&s.loop&&s.buffers.muzzle&&s.buffers.ordnance);i++)
       await new Promise(resolve=>setTimeout(resolve,20))
     s.loop.stop()
     Object.defineProperty(s,'audible',{value:true})

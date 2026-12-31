@@ -53,7 +53,7 @@ try{
   await image('thermal')
   await click('[data-range=vision]')
   assert.equal(await js('r().vision'),0)
-  await wait("g.sound.buffers.arms&&g.sound.buffers.rifle")
+  await wait("g.sound.buffers.arms&&g.sound.buffers.rifle&&g.sound.buffers.muzzle")
   assert(await js('g.sound.weaponsAudible'))
   await js('window.cues=[];const cue=g.sound.cue.bind(g.sound);g.sound.cue=(...args)=>{cues.push(args[0]);cue(...args)}')
   await page.mouse.move(701,459)

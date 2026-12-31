@@ -11,23 +11,43 @@ const rifles={
   carbine:{level:1,action:1,echo:.18,brass:.065},
   lmg:{level:1.08,action:.81,echo:.21,brass:.071},
   sniper:{level:1.21,action:.92,echo:.27,brass:.088},
-  pdw:{level:.86,action:1.23,echo:.105,brass:.044}
+  pdw:{level:.94,action:1.23,echo:.135,brass:.044}
 }
 // Base rate, secondary layer and its gain. Combine a close report with a
 // different transient or pressure wave before the outdoor reflections.
 const signatures={
-  carbine:[1,'pdw',.18],mk18:[1.07,'pistol',.32],hk416:[.98,'lmg',.26],m16:[1.02,'kalash',.21],
-  scar:[.91,'heavy',.47],m7:[.94,'heavy',.39],bren:[1.09,'lmg',.23],aug:[1.04,'pdw',.31],
-  lmg:[1,'carbine',.17],m240:[.87,'heavy',.53],mk46:[1.09,'carbine',.32],mk48:[.93,'heavy',.43],
-  m27:[1.07,'carbine',.41],m250:[.95,'heavy',.37],mg5:[.91,'kalash',.32],negev:[.96,'sniper',.26],
-  sniper:[1,'heavy',.34],mk22:[.94,'heavy',.51],l115:[.89,'heavy',.47],mk12:[1.16,'carbine',.58],
-  m110:[1.06,'lmg',.43],mk20:[1.09,'carbine',.4],ebr:[1.04,'kalash',.3],m107:[.82,'sniper',.67],
-  pdw:[1,'pistol',.16],mp5:[.94,'pistol',.32],sd:[.9,'pistolCan',.36],ump:[.82,'pistol',.43],
-  p90:[1.13,'carbine',.21],apc:[1.05,'pistol',.3],m1014:[.98,'heavy',.26],rattler:[.86,'pdw',.31],
-  m17:[1,'pdw',.18],g19:[1.08,'pdw',.21],m9:[.97,'pdw',.24],
-  mk23:[.82,'pdw',.37],five:[1.18,'pdw',.25],p226:[.94,'pdw',.16],
+  carbine:[1,'lmg',.32],mk18:[1.07,'kalash',.42],hk416:[.98,'lmg',.42],m16:[1.02,'sniper',.34],
+  scar:[.91,'heavy',.59],m7:[.94,'heavy',.53],bren:[1.09,'lmg',.34],aug:[1.04,'kalash',.32],
+  lmg:[1,'carbine',.25],m240:[.87,'heavy',.56],mk46:[1.09,'carbine',.32],mk48:[.93,'heavy',.48],
+  m27:[1.07,'carbine',.41],m250:[.95,'heavy',.46],mg5:[.91,'kalash',.46],negev:[.96,'sniper',.43],
+  sniper:[1,'heavy',.46],mk22:[.94,'heavy',.57],l115:[.89,'heavy',.54],mk12:[1.16,'carbine',.51],
+  m110:[1.06,'lmg',.51],mk20:[1.09,'heavy',.46],ebr:[1.04,'lmg',.43],m107:[.82,'sniper',.67],
+  pdw:[1,'carbine',.34],mp5:[.94,'pistol',.43],sd:[.9,'pistolCan',.36],ump:[.82,'lmg',.41],
+  p90:[1.13,'carbine',.4],apc:[1.05,'pistol',.37],m1014:[.98,'heavy',.51],rattler:[.86,'lmg',.42],
+  m17:[1,'carbine',.26],g19:[1.08,'pdw',.32],m9:[.97,'kalash',.28],
+  mk23:[.82,'lmg',.38],five:[1.18,'pdw',.33],p226:[.94,'carbine',.34],
   ak47:[.88,'lmg',.45],ak74:[1.03,'carbine',.3],aks:[1.14,'pistol',.33],
   rpk:[.98,'lmg',.41],pkm:[.9,'kalash',.5],svd:[.96,'kalash',.4]
+}
+// Mix the filtered muzzle pressure separately from the short gas release.
+// Keep the Barrett's original QDL recording and balance.
+const suppressors={
+  pistol:{body:.56,hz:7900,echo:.29},
+  compact:{body:.42,hz:2180,gas:.24,rate:1.09,echo:.28},
+  subsonic:{body:.34,hz:1100,gas:.17,rate:.96,echo:.14},
+  rifle:{body:.43,hz:2750,gas:.31,rate:1,echo:.33},
+  large:{body:.49,hz:2900,gas:.34,rate:.87,echo:.36},
+  magnum:{body:.52,hz:3150,gas:.39,rate:.76,echo:.4},
+  qdl:{body:.23,hz:1580,gas:.47,rate:1,echo:.23,cue:'qdl'}
+}
+function suppressedMix(w){
+  if(w.pistol)return suppressors.pistol
+  if(w.speed<airSpeed)return suppressors.subsonic
+  if(w.id==='m107')return suppressors.qdl
+  if(w.voice==='pdw')return suppressors.compact
+  if(w.mode==='bolt')return suppressors.magnum
+  if(w.caliber==='7.62 NATO'||w.caliber==='6.8×51')return suppressors.large
+  return suppressors.rifle
 }
 function actionRate(w){
   return rifles[w.voice].action*Math.sqrt(signatures[w.id]?.[0]||1)
@@ -108,18 +128,18 @@ export class WeaponFeedback {
   }
   // Trace the nearby walls and rock faces only on a shot and reuse the result
   // until the listener changes position or stance. No per-frame ray fan.
-  reflect(p,delay,level,rate,room){
-    const world=this.app.sim.world,y=up(p)
-    if(!this.room||this.room.interior!==room||dist2(this.room,p)>2.25||Math.abs(y-this.room.y)>.35){
+  reflect(p,source,delay,level,rate,room){
+    const world=this.app.sim.world,y=source.y??up(p)
+    if(!this.room||this.room.interior!==room||dist2(this.room,source)>2.25||Math.abs(y-this.room.y)>.35){
       const returns=[]
       for(let i=0;i<8;i++){
         const yaw=i*Math.PI/4,surface={}
-        const t=world.trace(p,point(p,yaw,28),y,y,0,false,false,surface)
+        const t=world.trace(source,point(source,yaw,28),y,y,0,false,false,surface)
         if(t<=0||t>1||surface.material==='dirt')continue
         const d=t*28
-        returns.push({at:point(p,yaw,d),d,wood:surface.material==='wood'})
+        returns.push({at:point(source,yaw,d),d,wood:surface.material==='wood'})
       }
-      this.room={x:p.x,z:p.z,y,interior:room,returns:returns.sort((a,b)=>a.d-b.d)}
+      this.room={x:source.x,z:source.z,y,interior:room,returns:returns.sort((a,b)=>a.d-b.d)}
     }
     const walls=this.room.returns,first=walls[0]
     if(!first)return
@@ -130,32 +150,31 @@ export class WeaponFeedback {
         delay:delay+2*r.d/airSpeed,rate:vary(rate,.047),pan,at:r.at,cutoff:r.wood?3200:7200})
     }
   }
-  echo(level,rate,delay,loc){
+  echo(level,rate,loc){
+    let {room}=loc
     // The muzzle's enclosure governs the tail. The mixer separately filters
     // exterior sources when the listener enters a building. A zero low-pass
     // would silence even an unobstructed outdoor return.
-    const {sim,side}=this.app,p=sim.players[side],source=loc?.at||(p.lean?eyes(p):p)
-    const room=sim.world.roomAt?.(source.x,source.z),canvas=room?.k==='tent',hard=room&&!canvas
+    if(room===undefined){
+      const {sim,side}=this.app,p=sim.players[side],source=loc.at||(p.lean?eyes(p):p)
+      room=sim.world.roomAt?.(source.x,source.z)
+    }
+    const canvas=room?.k==='tent',hard=room&&!canvas
     const width=hard?.65:.34
-    const cutoff=Math.min(loc?.cutoff??19000,loc?.blocked?2300:hard?6200:canvas?4100:10500)
-    this.sound.cue(hard?'report':'valley',level*(canvas?.46:1),{rate:vary(rate,.052),
-      delay:delay+vary(hard?.021:.052,.27),pan:(loc?.pan||0)*width,width,at:loc?.at,cutoff,priority:0})
+    const cutoff=Math.min(loc.cutoff??19000,loc.blocked?2300:hard?6200:canvas?4100:10500)
+    this.sound.cue(hard?'indoor':'valley',level*(canvas?.46:1),{rate:vary(rate,.052),
+      delay:loc.delay+vary(hard?.021:.052,.27),pan:(loc.pan||0)*width,width,at:loc.at,cutoff,priority:0})
   }
-  report(w,level,loc,local){
+  report(w,level,loc,local,can){
     const [pitch,layer,mix]=signatures[w.id]||[1]
     const base=w.pistol?w.suppressed?'pistolCan':'pistol':w.pellets?'shotgun':
       w.id==='m107'?'heavy':w.role==='guard'&&!w.belt&&w.mode==='auto'?'kalash':w.voice
     const priority=local?4:2,cutoff=loc.cutoff||19000
-    if(w.suppressed){
-      // The can softens the muzzle pressure wave. Keep the nearby action
-      // and the quick gas escape independent from the muffled report.
-      const sub=w.speed<343,full=layer==='heavy',bolt=w.mode==='bolt'
+    if(can){
       const band=limit=>Math.min(cutoff,limit*Math.sqrt(cutoff/19000))
-      this.sound.cue(base,level*(w.pistol?.54:sub?.11:full?.35:.23),{
-        ...loc,priority,rate:vary(pitch,.019),cutoff:band(w.pistol?7900:sub?890:full?1890:1580)})
-      if(!w.pistol)this.sound.cue('baffle',level*(sub?.35:.47),{...loc,priority,
-        rate:vary(pitch*(bolt?.72:full?.87:w.voice==='pdw'?1.09:1)),
-        cutoff:band(sub?3950:8800)})
+      this.sound.cue(base,level*can.body,{...loc,priority,rate:vary(pitch,.019),cutoff:band(can.hz)})
+      if(can.gas)this.sound.cue(can.cue||'baffle',level*can.gas,{...loc,priority,
+        rate:vary(pitch*can.rate),cutoff:band(w.speed<airSpeed?3950:8800)})
     }else{
       this.sound.cue(base,level,{...loc,priority,rate:vary(pitch,.018)})
       // At long range combine only the dominant reports and echoes.
@@ -165,7 +184,7 @@ export class WeaponFeedback {
   }
   shot(p,u,event){
     const w=weaponFor(u),t=rifles[w.voice],local=u===p,bolt=w.mode==='bolt'
-    const rate=actionRate(w),reflection=w.suppressed?(w.speed<343?.1:.23):1
+    const rate=actionRate(w),can=w.suppressed?suppressedMix(w):null,reflection=can?.echo??1
     const level=t.level*(w.flash>1?1.09:w.pistol?.92:1)
     if(local){
       this.pulse(motor(w),Math.min(1,.35+w.kick*.61)*braced(w,p))
@@ -194,23 +213,23 @@ export class WeaponFeedback {
       loc.delay+=wait
       // At distance the sharp muzzle transient gives way to the reflected field.
       const far=clamp((d-10)/65,0,1)
-      this.report(w,gain*(loc.blocked?.37:1)*(1-(.32+.28*busy)*far),loc,false)
-      if(!rapid&&busy<.9)this.echo(gain*reflection*(1-busy)*(loc.blocked?.28:.34+.25*far),rate**.4,loc.delay,loc)
+      this.report(w,gain*(loc.blocked?.37:1)*(1-(.32+.28*busy)*far),loc,false,can)
+      if(!rapid&&busy<.9)this.echo(gain*reflection*(1-busy)*(loc.blocked?.28:.34+.25*far),rate**.4,loc)
       return
     }
-    this.report(w,level*(rapid?.93:1),{delay:wait,pan:.025},true)
+    this.report(w,level*(rapid?.93:1),{delay:wait,pan:.025},true,can)
     if(!bolt)this.sound.cue('cycle',w.belt?.2:w.pellets?.24:.135,{delay:wait+.038/rate,rate:vary(rate),pan:.17,priority:2})
     if(w.belt&&index%3===0)this.sound.cue('links',.079,{delay:wait+.048,pan:-.26,rate:vary(1.23)})
     // Earth damps the ring. The P90 drops cases straight down.
     const world=this.app.sim.world,source=event.start||(p.lean?eyes(p):p),room=world.roomAt?.(source.x,source.z)
     if(w.voice!=='pdw'||w.pistol||index%2===0){
-      const path=room&&room.k!=='tent'||world.roadDistance(p.x,p.z)<1.9
+      const path=room&&room.k!=='tent'||world.roadDistance(source.x,source.z)<1.9
       const fall=Math.sqrt(2*(p.crouch?.9:1.48)/9.81)
       this.sound.cue('brass',t.brass*(path?1:.54),{delay:wait+vary(fall,.12)+(bolt?.32*w.cool:.04),
         pan:vary(w.id==='p90'?.09:.61,.26),cutoff:w.pellets?1900:path?14700:4400,rate:vary(rate,.085),priority:0})
     }
-    if(!rapid||index%3===0)this.reflect(p,wait,level*reflection,rate**.55,room)
-    if(!rapid||busy<.7)this.echo(t.echo*reflection*(rapid?.48:1)*(1-.6*busy),bolt?.78:rate**.52,wait)
+    if(!rapid||index%3===0)this.reflect(p,source,wait,level*reflection,rate**.55,room)
+    if(!rapid||busy<.7)this.echo(t.echo*reflection*(rapid?.48:1)*(1-.6*busy),bolt?.78:rate**.52,{delay:wait,room})
   }
   tool(p,u,kind){
     const local=p===u,loc=local?{delay:0,pan:.05,distance:0}:spatial(this.app.sim.world,p,u,true)
@@ -218,7 +237,7 @@ export class WeaponFeedback {
     if(Object.hasOwn(launches,kind)){
       const level=launches[kind]*gain
       this.sound.cue(kind,level,{...loc,rate:vary(),priority:local?4:2})
-      this.echo(.19*level,kind==='heavyrocket'?.76:1,loc.delay,loc)
+      this.echo(.19*level,kind==='heavyrocket'?.76:1,loc)
       if(local)this.pulse(kind)
     }else if(kind==='mine'){
       this.sound.cue('place',.43*gain,{...loc,rate:vary()})
@@ -233,7 +252,7 @@ export class WeaponFeedback {
     this.sound.cue(t.hull?'wreck':'pressure',gain,{...loc,rate:vary(t.rate),priority:3})
     if(t.grit)this.sound.cue('fragment',gain*t.grit,{...loc,rate:vary(t.rate*.82),delay:loc.delay+.016})
     if(e.kind==='mine')this.sound.cue('dirt',gain*.46,{...loc,rate:.68})
-    this.echo(.26*gain,.73,loc.delay,loc)
+    this.echo(.26*gain,.73,loc)
     if(d<34)this.pulse('blast',t.level*(1-d/34)*(loc.blocked?.45:1),loc)
   }
   event(e){

@@ -106,6 +106,10 @@ Adjust **Visual intensity** and **Camera shake** separately in **Settings → Di
 
 Use **Settings → Sound → Weapon volume** to balance gunfire, impacts and handling against radio calls and the forest. **Master volume** controls the whole mix. If the browser starts silent with a gamepad, click the game or press a key once to enable audio.
 
+To hear the difference between spaces, open **Test fire** in the Armory. Fire a short burst at Sierra Seca, then use **Switch range** to try the same gun indoors. Outdoors the shot trails off across the valley. Indoors you hear a quick reflection from the walls and a shorter, denser echo. In missions, tents soften the outdoor sound and solid walls muffle shots from other rooms.
+
+The M4A1 comes with a suppressor. Try it with the flash hider to hear the full muzzle crack. The suppressor keeps the low thump and action audible while cutting the crack and the echo. The MP7 and pistols have a shorter bass response than the belt-fed guns and the Barrett M107A1.
+
 **Settings → Squad radio** controls the squad's voices and their volume. Turn on **Radio captions** to identify the speaker and read his call, even with audio muted. **Urgent calls only** keeps danger warnings, downed soldiers and the start of treatment. Turn off **Squad radio** to silence both voices and captions. These settings apply to your device.
 
 One soldier answers an accepted order for the selected pair or squad. Draft waypoints, repeated target IDs and map pings get no spoken reply. Calls use a single channel. Danger and casualties take priority, and a late reply expires. A nearby soldier needs a sightline to report a direction, relative to where you're facing. A soldier taking fire without a sightline can still warn you. Radio calls never tag an enemy or alert a patrol.

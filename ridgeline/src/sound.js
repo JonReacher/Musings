@@ -2,6 +2,7 @@ import {hudLevels} from './hud-settings.js'
 import forest from '../assets/forest.mp3'
 import siesta from '../assets/siesta-morning.mp3'
 import rifle from '../assets/rifle.mp3'
+import muzzle from '../assets/muzzle.mp3'
 import arms from '../assets/arms.mp3'
 import crack from '../assets/crack.mp3'
 import reload from '../assets/reload.mp3'
@@ -107,7 +108,7 @@ export class Sound {
     this.presence.Q.value=.62;this.presence.gain.value=0
     this.effects.connect(this.presence);this.presence.connect(this.worldBus)
     this.set()
-    const sounds={rifle,arms,reload,crack,ordnance,valley,forest,siesta,foot,radio,shouts}
+    const sounds={muzzle,rifle,arms,reload,crack,ordnance,valley,forest,siesta,foot,radio,shouts}
     for(const [id,url] of Object.entries(storyClips))sounds['story.'+id]=url
     for(const [name,url] of Object.entries(sounds)){
       const raw=atob(url.split(',')[1]),data=new Uint8Array(raw.length)
