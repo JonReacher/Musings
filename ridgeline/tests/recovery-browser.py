@@ -41,7 +41,9 @@ with sync_playwright() as p:
       }
     """)
     tab.goto(url)
-    assert tab.evaluate("!deploy() && !requests && !localStorage.getItem(key)")
+    assert tab.evaluate("deploy() && v.forced && v.quality==='enhanced' && requests===1")
+    # A deliberate switch to Software must release the startup guard and skip GL.
+    assert tab.evaluate("g.settings.backend='cpu'; !deploy() && v.quality==='native' && requests===1 && !localStorage.getItem(key)")
     options = '{"quality":"high","backend":"gpu","adaptive":false,"mute":true}'
     tab.evaluate("saved=>localStorage.setItem('ridgeline.options',saved)", options)
     tab.reload()

@@ -41,14 +41,19 @@ export function advanceVault(p,dt){
   const t=v.elapsed/VAULT_TIME
   const f=t*t*(3-2*t)
   p.x=lerp(v.start.x,v.end.x,f);p.z=lerp(v.start.z,v.end.z,f)
-  p.lift=v.lift*4*t*(1-t)
+  if(v.start.y!=null){
+    // Pull up before moving across a ledge, then settle onto its top.
+    const peak=v.start.y+v.lift
+    const y=t<.5?lerp(v.start.y,peak,1-(1-2*t)**2):lerp(peak,v.end.y,(2*t-1)**2)
+    p.lift=y-p.ground(p.x,p.z)
+  }else p.lift=v.lift*4*t*(1-t)
   p.aim=false;p.sprinting=false;p.moving=0
-  if(t>=1-1e-8){p.x=v.end.x;p.z=v.end.z;p.vault=null;p.lift=0}
+  if(t>=1-1e-8){p.x=v.end.x;p.z=v.end.z;p.vault=null;p.lift=v.end.y==null?0:v.end.y-p.ground(p.x,p.z)}
 }
 export function interruptVault(p){
   if(!p.vault)return
   const v=p.vault,ground=v.elapsed<VAULT_TIME*.5?v.start:v.end
-  p.x=ground.x;p.z=ground.z;p.vault=null;p.lift=0
+  p.x=ground.x;p.z=ground.z;p.vault=null;p.lift=ground.y==null?0:ground.y-p.ground(p.x,p.z)
 }
 
 // AI can see and aim at the exposed part of a peek. Height above the

@@ -26,12 +26,13 @@ import {setupButton,kitDebrief} from './setup.js'
 import {recoveryPanel} from './diagnostics.js'
 import {defaultTuning} from './bodycam.js'
 import {tuningPanel,bindTuning} from './bodycam-tuning.js'
-export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
-export const defaults={...defaultGraphics,assetQuality:defaultAssets,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,blastHearing:true,
+export const laptopGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
+export const defaults={quality:'enhanced',backend:'gpu',adaptive:false,fps:true,
+  assetQuality:defaultAssets,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,blastHearing:true,
   voice:true,radioVolume:85,radioBrief:false,radioCaptions:false,shake:1,combatEffects:1,
   autoFullscreen:true,aimExpo:0,aimDeadzone:0,bodycam:true,cameraMovement:defaultTuning,
   bindings:{},swapSticks:false,swapMapSticks:false,swapMenuSticks:false,hudMode:'full',hudParts:{},humanSuppression:'full',aiSuppression:'full',
-  sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
+  sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'strong',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
   if(app.padUnavailable)return 'Controller access unavailable'
   if(app.padConnected)return app.pad?'Xbox controls active':'Controller connected'
@@ -162,6 +163,10 @@ export function briefing(app){
             <option value="kit" ${depot?'selected':''}>${depotName} · Kit practice</option>
             <option value="range" ${range?'selected':''}>Sierra Seca · Desert range</option>
           </select></label>`:''}
+          ${app.playtest&&app.villageMode?`<label class="field">Graphics<select id="village-mode">
+            ${[['smooth','Smooth'],['low','Low power'],['saved','My settings']].map(([id,label])=>
+              `<option value="${id}" ${id===app.villageMode?'selected':''}>${label}</option>`).join('')}
+          </select></label>`:''}
           ${range?`<label class="field">Weapon<select id="range-slot">${app.squad.map((v,i)=>`<option value="${i}" ${i===slot?'selected':''}>${i+1} · ${esc(loadout(v).primary.name)}</option>`).join('')}</select></label>`:
             `<label class="field">Difficulty<select id="difficulty">${levels(op?app.operationLevel??op.level:app.settings.difficulty)}</select></label>` }
           ${app.choice==='inferno'&&!app.playtest&&map.battlefield?`<label class="field">Intensity<select id="battle-intensity">${['restrained','frontline','inferno'].map(id=>
@@ -189,6 +194,10 @@ export function drawBrief(app){
     }
     app.show('brief')
     $('#screen').scrollTop=scroll
+  })
+  $('#village-mode')?.addEventListener('change',e=>{
+    app.setVillageMode(e.target.value)
+    write('villageMode',app.villageMode)
   })
   if(!map.operation)$('#time-of-day').onchange=e=>{
     app.night=e.target.value==='night'

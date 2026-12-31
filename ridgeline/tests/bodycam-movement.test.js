@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mission,neutral} from '../src/sim.js'
+import {Mission,neutral,movePlayer} from '../src/sim.js'
 import {defaultMap} from '../src/world.js'
+import {VillageSurface} from '../src/village-traversal.js'
 
 const dt=1/30
 function firstLight(){
@@ -76,6 +77,20 @@ test('the village wall stops the forward component while preserving lateral move
   step({})
   assert(p.x>x)
   assert.equal(p.z,z)
+})
+
+test('Canal Village walls stop both classic movement and bodycam momentum',()=>{
+  const body={attributes:{position:{array:new Float32Array([0,0,-5,0,4,-5,0,4,5,0,0,5])}},
+    index:{array:[0,1,2,2,3,0]}}
+  const world={village:new VillageSurface([{body,page:1}]),height:()=>0,gridGround:()=>0,blocked:()=>false}
+  for(const bodycamMove of [null,{yaw:0,momentum:1.55}]){
+    const p={x:-1,z:0,lift:0}
+    const i={...neutral(),x:1,bodycamMove}
+    for(let j=0;j<18;j++)movePlayer(world,p,i,dt)
+    assert(p.x>-.4&&p.x<=-.215)
+    assert.equal(p.moving,0)
+    if(bodycamMove)assert.equal(bodycamMove.vx,0)
+  }
 })
 
 test('resetting controls or going down discards momentum, ordinary play still stops instantly',()=>{

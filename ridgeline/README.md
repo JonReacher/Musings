@@ -120,7 +120,7 @@ One soldier answers an accepted order for the selected pair or squad. Draft wayp
 
 If Pike falls, a standing teammate calls “Pike is down!” Sending a medic can get a short acknowledgment. “Reviving Pike” means treatment has started. In co-op, orders stay with the squad that received them. When one squad treats the other's casualty, both hear the medic. Each voice follows its soldier through changes of command. The recordings are embedded for offline play.
 
-In **Settings → Input → Controller vibration**, select **Off**, **Light** (default) or **Strong**. Changing strength with the controller previews a carbine pulse. Both settings now drive the motors at twice their previous strength, up to the controller limit. Try **Armory → Test fire** to feel recoil and reloads with your selected weapon. Vibration works with audio muted. Support for grip and trigger motors depends on the controller, connection and browser.
+In **Settings → Input → Controller vibration**, select **Off**, **Light** or **Strong** (default). Changing strength with the controller previews a carbine pulse. Both settings now drive the motors at twice their previous strength, up to the controller limit. Try **Armory → Test fire** to feel recoil and reloads with your selected weapon. Vibration works with audio muted. Support for grip and trigger motors depends on the controller, connection and browser.
 
 Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s quick pulses, the M249 Para’s belt feed and the Mk 13 Mod 7’s bolt between shots. Turn as someone else fires to hear their position. Incoming rounds can crack past either ear before the distant report arrives. Glass, metal, wood, stone and dirt have different impact sounds. A nearby explosion can shake your controller even when a teammate fired the launcher.
 
@@ -330,11 +330,9 @@ For a moving comparison on your own computer, run **60 s benchmark** with each s
 
 ## Graphics
 
-**Render quality** controls shading and resolution independently of the assets. For a laptop, start with High assets and leave adaptive resolution on. Try Basic on the same camera if turns feel slow.
+On a first visit, the game uses **Enhanced** render quality and **WebGL 2** with **Adaptive resolution** off and **Show performance** on. The game remembers your settings on later visits. **Render quality** controls shading and resolution independently of the assets.
 
-On a first visit the game starts with **High · Fast**, **Software**, **Adaptive resolution** and **Show performance** enabled. It skips WebGL entirely. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution.
-
-The game remembers your settings on later visits. Open `?profile=laptop` to try the default graphics for one session while keeping your saved preferences.
+If turns feel slow, try the [laptop profile](index.html?profile=laptop). It selects **High · Fast** and **Software** with **Adaptive resolution** and **Show performance** on for one session. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution. For another performance comparison, try Basic assets from the same camera position.
 
 **Enhanced** adds sunlight through the trees, contact shading, more detailed paths, rocks, buildings and equipment, and a directional edge filter. Open `?profile=enhanced` to try it with **WebGL 2**, **Adaptive resolution** off and **Show performance** on. Use `?profile=high` for the same setup with **High**. Both links keep your saved display settings unless you deliberately change them.
 
@@ -382,7 +380,7 @@ For the browser checks, install Python Playwright with `python3 -m pip install p
 
 For a continuous Siesta combat run, use `node tests/siesta-run.mjs regular --verbose`. Replace `regular` with `scout` or `veteran` to check the other difficulties. The script uses simulated input and precise aim to test long shots on the approaches, close combat, squad orders, copying and extraction.
 
-Use `npm run benchmark -- --quality native --backend cpu --min-fps 30` for a real-time 60-second run with the default High · Fast software settings.
+Use `npm run benchmark -- --quality enhanced --backend gpu --lock` for a 60-second run with the default graphics. To check the laptop profile, run `npm run benchmark -- --quality native --backend cpu --min-fps 30`.
 
 For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.11.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. Run `node tests/range-live.mjs` to exercise four simultaneous shooters using native WebRTC data channels. These checks use local connections without a public broker.
 

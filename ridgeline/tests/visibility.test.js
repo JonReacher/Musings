@@ -257,3 +257,25 @@ test('overlapping pines blend far to near within a cell and keep the broader fac
   order.update(eye.set(-90,1,9),view,true)
   assert.deepEqual([...g.index.array],indices)
 })
+
+test('Adjacent walls hide a distant tile only if they cover its full width and height',()=>{
+  const view=new Occluders(),cam=camera()
+  cam.position.set(0,1.5,0)
+  const box=(x,y,z,u,v,w)=>new T.Box3(new T.Vector3(x,y,z),new T.Vector3(u,v,w))
+  const target=box(-6,-1,-112,6,5,-90)
+  view.boxes.push(box(-3,.25,-23,.1,3,-23),box(-.1,.25,-22,3,3,-22))
+  function visible(enabled=true){
+    view.update(cam,{intersectsBox:()=>true},1.5,enabled)
+    return view.intersectsBox(target)
+  }
+  assert.ok(visible(false))
+  assert.ok(!visible())
+  view.boxes[1].min.x=.13
+  assert.ok(visible())
+  view.boxes[1].min.x=-.1
+  view.boxes[1].max.y=1.63
+  assert.ok(visible())
+  view.boxes[1].max.y=3
+  cam.position.y=4
+  assert.ok(visible())
+})

@@ -295,10 +295,12 @@ export class Perspective{
       this.editor.viewTools()
       // Textures are embedded, but an immediate switch at launch can beat
       // image decoding. Repaint once when the last source becomes available.
-      if(!this.decoding&&(!renderer.canopyReady||!renderer.sky||renderer.turf===renderer.missing)){
+      const village=this.env.uniforms.villageTex
+      if(!this.decoding&&(village&&!village.value.userData.ready||!renderer.canopyReady||!renderer.sky||renderer.turf===renderer.missing)){
         const env=this.env
         this.decoding=true
         const images=[env.sky.material.uniforms.skyMap,env.terrain.material.uniforms.ground,env.cover.pines.material.uniforms.map]
+        if(village)images.push(village)
         Promise.allSettled(images.map(u=>u.value.userData.loaded)).then(()=>{
           if(this.env===env)this.update()
         })

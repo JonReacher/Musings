@@ -213,7 +213,8 @@ function packUnit(u){
       kits.indexOf(u.kit),u.charges,quant(u.toolCool,1000),
       encodeBuild(u.primary),encodeBuild(u.sidearm),+u.drawn,u.stowed,u.spare,
       quant(u.lean,1000),quant(u.mountHeight,1000)]:rifleAI(u)?[u.ammo,quant(u.reload,1000)]:[]),
-    ...(u.vault?[quant(u.vault.start.x),quant(u.vault.start.z),quant(u.vault.end.x),quant(u.vault.end.z),quant(u.vault.lift),quant(u.vault.elapsed)]:[])]
+    ...(u.vault?[quant(u.vault.start.x),quant(u.vault.start.z),quant(u.vault.end.x),quant(u.vault.end.z),quant(u.vault.lift),quant(u.vault.elapsed),
+      ...(u.vault.start.y==null?[]:[quant(u.vault.start.y),quant(u.vault.end.y)])]:[])]
 }
 // A full set of 72 route stops and all sightings must fit in one relay
 // packet. Keep the coordinates exact so live and staged routes still match.
@@ -770,7 +771,8 @@ export class Replica {
         if(!arrival||arrival>data.operation[2]+1)return false
       }
       if(sim.units[j].side<2){
-        if(vals.length!==SOLDIER_FIELDS&&vals.length!==SOLDIER_FIELDS+VAULT_FIELDS)return false
+        if(vals.length!==SOLDIER_FIELDS&&vals.length!==SOLDIER_FIELDS+VAULT_FIELDS&&
+          !(sim.world.village&&vals.length===SOLDIER_FIELDS+VAULT_FIELDS+2))return false
         const [lean,mount]=vals.slice(33,35)
         if(!Number.isInteger(lean)||Math.abs(lean)>1000||!Number.isInteger(mount)||
           mount&&(mount<990||mount>1770||lean))return false
@@ -875,12 +877,13 @@ export class Replica {
         u.reload=num(reload,0,gun.reload*1000)/1000;u.cool=num(cool,0,4000)/1000;u.hurtAngle=hurt/1000
         u.revive=num(revive,0,REVIVE_TIME*100)/100;u.down=num(down,0,BLEED_OUT*100)/100
         u.reviver=sim.units[reviver]?.side<2&&reviver!==u.id?reviver:null;u.zoom=OPTICS.includes(zoom)?zoom:0
-        u.melee=num(melee,0,KNIFE_TIME*100)/100;u.lift=num(lift,0,250)/100
+        u.melee=num(melee,0,KNIFE_TIME*100)/100;u.lift=num(lift,sim.world.village?-200:0,sim.world.village?2600:250)/100
         setLean(u,data.units[u.id][33]/1000,next.yaw)
         u.mountHeight=data.units[u.id][34]/1000
         if(data.units[u.id].length>SOLDIER_FIELDS){
-          const [sx,sz,ex,ez,peak,elapsed]=data.units[u.id].slice(SOLDIER_FIELDS)
-          u.vault={start:point(sx,sz),end:point(ex,ez),lift:num(peak,0,250)/100,elapsed:num(elapsed,0,VAULT_TIME*100)/100}
+          const [sx,sz,ex,ez,peak,elapsed,sy,ey]=data.units[u.id].slice(SOLDIER_FIELDS)
+          u.vault={start:point(sx,sz),end:point(ex,ez),lift:num(peak,0,sy==null?250:730)/100,elapsed:num(elapsed,0,VAULT_TIME*100)/100}
+          if(sy!=null){u.vault.start.y=num(sy,-200,2600)/100;u.vault.end.y=num(ey,-200,2600)/100}
         }else u.vault=null
       }else if(rifleAI(u)){
         // NPCs are issued deterministically in map order. Keep their

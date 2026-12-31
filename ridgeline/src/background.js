@@ -31,6 +31,7 @@ function backgroundThread(){
       if(bytes instanceof Uint8Array)new Uint8Array(mem,offset,bytes.length).set(bytes)
       else new Uint32Array(mem,offset,bytes.length).set(bytes)
     }
+    if(data.village)kernel.prepareVillage(...data.village)
     const depth=start+4*w*h
     const n=rows*w
     kernel.rows(0,rows)
@@ -192,6 +193,7 @@ export class Background {
       if(r.paint)this.free+=4*(1024**2+512**2+256**2+128**2+64**2+32**2)
       this.limit=r.fast.fieldLimit()
       this.arena=r.arenaStart
+      this.village=null
     }
     const {w,h,haze}=r,cam=view.camera,matrix=cam.matrixWorldInverse.elements
     this.split.set(matrix,(rows-r.cy)/r.f)
@@ -235,11 +237,20 @@ export class Background {
       scratch=Math.max(scratch,n*24+length/3*4)
     })
     if(!commands.length)return
+    let village
+    if(r.village&&this.village!==r.village){
+      this.village=r.village
+      const {side,pixels,bytes}=r.village,start=this.allocate(bytes)
+      const copy=pixels.slice()
+      updates.push(start,copy)
+      transfer.push(copy.buffer)
+      village=[start,side]
+    }
     const arena=this.arena,capacity=arena+scratch
     const packet=this.packet?.length>=2*rows*w?this.packet:null
     if(packet)transfer.push(packet.buffer)
     this.primed=true
-    return this.send({w,h,rows,arena,capacity,updates,matrix,commands,haze,
+    return this.send({w,h,rows,arena,capacity,updates,matrix,commands,haze,village,
       sky:[cam.rotation.x,r.f,-cam.rotation.y],packet},transfer)
   }
   send(data,transfer){

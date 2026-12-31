@@ -102,6 +102,12 @@ try{
   await page.keyboard.press('p')
   await settings()
   await click('[data-do=resetSettings]')
+  const expected={assetQuality:'high',quality:'enhanced',backend:'gpu',adaptive:false,fov:67,
+    motion:true,fps:true,autoFullscreen:true,combatEffects:1,shake:1,humanSuppression:'full',aiSuppression:'full',
+    sens:1,pad:1,deadzone:17,invert:false,aimExpo:0,aimDeadzone:0,rumble:'strong',quickButton:'rs',
+    cyclePairs:false,toggle:false,wheelSlow:true,bodycam:true}
+  const options=await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,testGame.settings[k]])),Object.keys(expected))
+  assert.deepEqual(options,expected)
   await open()
   assert.deepEqual(await values(),defaults)
   await run('g.back();g.back();g.back();step()')

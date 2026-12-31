@@ -1,3 +1,4 @@
+import {hasVillage} from './canal-village.js'
 import {startJeeps,jeepInteraction,enterJeep,exitJeep,driveJeep,boardingPoint} from './jeeps.js'
 import {startTerritory,advanceTerritory,countForces} from './inferno/territory.js'
 import {startIncidents,advanceIncidents} from './inferno/incidents.js'
@@ -65,6 +66,10 @@ function unit(id,role,side,slot,p,yaw){
     path:[],routeTime:0,look:0,focus:0,wait:0,step:0,aimTarget:null,settle:0,
     shelter:null,coverAfter:0,threat:null,sighted:false}
 }
+function stepPlayer(world,p,dx,dz,dt){
+  if(world.village)world.village.move(world,p,dx,dz,dt)
+  else world.move(p,dx,dz)
+}
 // Keep solo velocity on the controls so resetting input (pause,
 // soldier switch, etc.) drops momentum. Brake in world space even when turning.
 function moveBodycam(world,p,motion,vx,vz,dt){
@@ -78,7 +83,7 @@ function moveBodycam(world,p,motion,vx,vz,dt){
     vx=oldX+dx*limit/change
     vz=oldZ+dz*limit/change
   }
-  world.move(p,vx*dt,vz*dt)
+  stepPlayer(world,p,vx*dt,vz*dt,dt)
   // Cancel the blocked component so a wall cannot store up speed.
   motion.vx=p.x===x?0:vx
   motion.vz=p.z===z?0:vz
@@ -97,7 +102,7 @@ export function movePlayer(world,p,i,dt){
   const x=p.x,z=p.z
   const vx=(s*i.z+c*i.x)*speed,vz=(-c*i.z+s*i.x)*speed
   if(i.bodycamMove)moveBodycam(world,p,i.bodycamMove,vx/l,vz/l,dt)
-  else world.move(p,vx*dt/l,vz*dt/l)
+  else stepPlayer(world,p,vx*dt/l,vz*dt/l,dt)
   p.moving=Math.hypot(p.x-x,p.z-z)/dt
   updateStance(world,p,i,dt)
 }
@@ -196,7 +201,7 @@ export class Mission {
       this.players.push(leader)
       for(let j=0;j<4;j++){
         let p=j%2===0?offset(leader,j===0?-3.2:3.2,-4.45,leader.yaw):formationPoint(leader,j,'wedge')
-        p=plan?operationSlot(this.world,start,p,this.units):this.world.safe(p)||start
+        p=plan||hasVillage(map)?operationSlot(this.world,start,p,this.units):this.world.safe(p)||start
         this.squads[side].push(add('ally',side,j,p,leader.yaw))
       }
     }

@@ -4,6 +4,8 @@ import {streetSurface} from './theater.js'
 // sidewalk instead, moving the support back from a crossing if necessary.
 // The lamp arm points inward and the wires follow the same crossbar ends.
 export function utilityPoles({map,world}){
+  // The two jungle paths into Canal Village are unpowered foot trails.
+  if(map.landform?.site==='canal-village'&&map.theater?.region==='tropical')return []
   const streets=map.version>=4&&streetSurface(map)
   const occupied=streets?map.items.filter(o=>o.k==='lampPost'):[]
   const clear=(x,z)=>!world.blocked(x,z,.28)&&!world.roomAt(x,z,.39)

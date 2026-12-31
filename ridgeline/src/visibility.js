@@ -215,18 +215,82 @@ export class CardOrder {
   }
 }
 
+// A distant block may be completely hidden by several overlapping shacks
+// even when no single wall covers it. Bin rays by horizontal slope in four
+// directions (+X, -X, +Z, -Z). The overlap lets a tile straddle a diagonal.
+// Each row holds coverage by walls strictly nearer than 4, 8, ... 256 m.
+const bins=2048,half=bins/2,scale=bins*3/8,rowSize=4*bins
+const depthRow=d=>d<4?-1:d<8?0:d<16?1:d<32?2:d<64?3:d<128?4:d<256?5:6
+class StreetViews {
+  constructor(){
+    this.up=new Float32Array(rowSize*7)
+    this.down=new Float32Array(this.up.length)
+  }
+  update(boxes,eye,near){
+    const {up,down}=this
+    up.fill(0);down.fill(0)
+    for(const {min,max} of boxes){
+      // Use only the solid wall panels identified by villagePanels.
+      // Their vertical intervals all contain the horizon, so combining
+      // the upper and lower limits cannot cover a window or doorway.
+      if(min.x!==max.x&&min.z!==max.z||min.y>=eye.y||max.y<=eye.y)continue
+      const l=min.x-eye.x,r=max.x-eye.x,t=min.z-eye.z,b=max.z-eye.z
+      if(l>near)this.stamp(l,r,t,b,min.y-eye.y,max.y-eye.y,0)
+      if(r< -near)this.stamp(-r,-l,t,b,min.y-eye.y,max.y-eye.y,bins)
+      if(t>near)this.stamp(t,b,l,r,min.y-eye.y,max.y-eye.y,2*bins)
+      if(b< -near)this.stamp(-b,-t,l,r,min.y-eye.y,max.y-eye.y,3*bins)
+    }
+    for(let k=rowSize;k<up.length;k++){
+      up[k]=Math.max(up[k],up[k-rowSize])
+      down[k]=Math.max(down[k],down[k-rowSize])
+    }
+  }
+  stamp(lo,hi,left,right,bottom,top,offset){
+    // Round coverage inwards. The far edge supplies the smallest
+    // guaranteed vertical span over the entire width of the panel.
+    const a=Math.max(-half,Math.ceil(left/(left<0?lo:hi)*scale))
+    const b=Math.min(half,Math.floor(right/(right<0?hi:lo)*scale))
+    if(a>=b||hi>=256)return
+    const start=offset+half+rowSize*(depthRow(hi)+1)
+    const {up,down}=this,u=top/hi,d=-bottom/hi
+    for(let k=start+a;k<start+b;k++){
+      up[k]=Math.max(up[k],u)
+      down[k]=Math.max(down[k],d)
+    }
+  }
+  hidden({min,max},eye){
+    const l=min.x-eye.x,r=max.x-eye.x,t=min.z-eye.z,b=max.z-eye.z
+    const lo=Math.max(l,-r,t,-b)
+    if(lo<4)return false
+    const hi=lo===l?r:lo===-r?-l:lo===t?b:-t
+    const offset=lo===l?0:lo===-r?bins:lo===t?2*bins:3*bins
+    const left=offset<2*bins?t:l,right=offset<2*bins?b:r
+    // Round the candidate outwards and require every touched bin to
+    // cover its full height with clearance for floating-point rounding.
+    const first=Math.floor(left/(left<0?lo:hi)*scale)
+    const end=Math.ceil(right/(right<0?hi:lo)*scale)
+    if(first< -half||end>half||first>=end)return false
+    const start=offset+half+rowSize*depthRow(lo)
+    const {up,down}=this,u=(max.y-eye.y+.002)/lo,d=(eye.y-min.y+.002)/lo
+    for(let k=start+first;k<start+end;k++)if(up[k]<=u||down[k]<=d)return false
+    return true
+  }
+}
+
 // Each opaque axial face defines a cone from the eye through its four
 // corners. A box may be culled only if it fits entirely inside that cone.
 export class Occluders {
   constructor(){this.boxes=[];this.faces=[]}
   add(box){this.boxes.push(box.expandByScalar(-.03))}
-  update(camera,frustum,diagonal){
+  update(camera,frustum,diagonal,village=false){
     this.eye=camera.position
     this.frustum=frustum
     this.count=0
     // Never rely on a surface that could be clipped by either renderer.
     const near=Math.max(camera.near,.09)*diagonal+.04
     const eye=this.eye
+    if(village)(this.streets??=new StreetViews()).update(this.boxes,eye,near)
+    else this.streets=null
     for(const box of this.boxes){
       // Either face() test requires both horizontal offsets within 12 m.
       const {min,max}=box
@@ -249,6 +313,7 @@ export class Occluders {
   intersectsBox(box){
     if(!this.frustum.intersectsBox(box))return false
     const {min,max}=box,eye=this.eye
+    if(this.streets?.hidden(box,eye))return false
     for(let i=0;i<this.count;i++){
       const {axis,side,sign,d,left,right,bottom,top}=this.faces[i]
       const lo=sign>0?min[axis]-eye[axis]:eye[axis]-max[axis]
@@ -282,7 +347,7 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
     clipped.planes[4].constant-=Math.max(0,camera.far-290)
     frustum=clipped
   }
-  view.update(camera,frustum,diagonal)
+  view.update(camera,frustum,diagonal,!!env.uniforms?.villageTex)
   // Flat, 128 m terrain tiles often pass Three's sphere test far outside
   // the image. Exclude the mesh on layer 0, not its children. The first
   // tile is also their parent. Sun bakes use separate meshes with all tiles.

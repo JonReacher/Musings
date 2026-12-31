@@ -1,3 +1,4 @@
+import {hasVillage,villageShadows} from './canal-village.js'
 import * as T from 'three'
 import {TAU,alpine,edgeDist,heightRows,size} from './world.js'
 import {makeTexture} from './mesh.js'
@@ -95,6 +96,7 @@ export function groundMask(map,poles=[],terrain=map.terrain??alpine,high=false){
       return g
     }
     const road=make(),shade=make(true),ao=make(true),paved=surfaceFor(map)&&map.theater.roads!=='trail'
+    if(hasVillage(map))villageShadows(ao,shade,map)
     if(!terrain.arid&&!paved)for(const line of map.roads){
       road.beginPath()
       for(const p of line)road.lineTo(p.x,p.z)
@@ -230,7 +232,19 @@ function terrainTiles(terrain,mat,n,stretch,step=64){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(p,3))
     g.setAttribute('normal',new T.BufferAttribute(normal,3))
-    g.setIndex(new T.BufferAttribute(indices,1))
+    // Most of the district tiles are perfectly level. Retain the full
+    // shared border to avoid cracks, plus one centre point for a fan.
+    // Never simplify slopes, canals or a hand-edited patch.
+    if(terrain.districts&&w>2&&h>2&&p.every((a,i)=>i%3!==1||a===p[1])&&normal.every((a,i)=>i%3===1||!a)){
+      const ring=[],stride=w+1
+      for(let j=0;j<h;j++)ring.push(j*stride)
+      for(let i=0;i<w;i++)ring.push(h*stride+i)
+      for(let j=h;j>0;j--)ring.push(j*stride+w)
+      for(let i=w;i>0;i--)ring.push(i)
+      const centre=(w>>1)+stride*(h>>1)
+      const fan=ring.flatMap((i,j)=>[centre,i,ring[(j+1)%ring.length]])
+      g.setIndex(new T.BufferAttribute(new Uint16Array(fan),1))
+    }else g.setIndex(new T.BufferAttribute(indices,1))
     g.computeBoundingBox()
     const tile=new T.Mesh(g,mat)
     if(root)root.add(tile)
@@ -247,6 +261,7 @@ function terrainMesh(terrain,mat,high){
   // In Siesta, a camera inside a room used to transform all 133,225
   // terrain vertices, including the mountains behind it. Keep the exact
   // two metre lattice and split the upload into immutable 48 m patches.
+  if(terrain.districts)return terrainTiles(terrain,mat,n,stretch,16)
   if(high&&terrain.arid&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch,24)
   if(terrain.generated&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch)
   const geo=new T.PlaneGeometry(2*n,2*n,n,n)

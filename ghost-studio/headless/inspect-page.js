@@ -36,7 +36,7 @@ globalThis.inspection=(()=>{
   // Wait for the same texture sources as the game's battlefield profiler.
   function ready(){
     const e=app.view.env
-    return !!(e.surface?.userData.ready&&e.uniforms.fieldAtlas.value.userData.ready&&
+    return !!((!e.uniforms.villageTex||e.uniforms.villageTex.value.userData.ready)&&e.surface?.userData.ready&&e.uniforms.fieldAtlas.value.userData.ready&&
       e.cover.pines.material.uniforms.map.value.image?.width&&
       e.terrain.material.uniforms.ground.value.image?.width&&
       e.sky.material.uniforms.skyMap.value.image?.width&&document.fonts.status==='loaded')

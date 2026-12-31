@@ -27,7 +27,7 @@ import {Controls} from './controls.js'
 import {loadTuning} from './bodycam-tuning.js'
 import {bindFullscreen} from './fullscreen.js'
 import {applyCommand} from './commands.js'
-import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief,notebookPage} from './menu.js'
+import {laptopGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief,notebookPage} from './menu.js'
 import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {WeaponFeedback} from './weapon-feedback.js'
@@ -68,11 +68,16 @@ class GhostCommander {
     this.night=params.get('time')==='night'
     this.graphicsTrial=profile==='enhanced'||profile==='high'
     if(this.graphicsTrial||profile==='native'||profile==='laptop'){
-      const trial=profile==='laptop'?defaultGraphics:this.graphicsTrial?
+      const trial=profile==='laptop'?laptopGraphics:this.graphicsTrial?
         {quality:profile,adaptive:false,backend:'gpu',fps:true}:
         {quality:'native',adaptive:false,backend:'auto',fps:true}
       this.beforeTrial=Object.fromEntries(Object.keys(trial).map(k=>[k,this.settings[k]]))
       Object.assign(this.settings,trial)
+    }
+    // The standalone village can inherit a locked 1080p software profile.
+    // Start it adaptively without overwriting the player's saved settings.
+    if(document.documentElement.hasAttribute('data-village')&&!profile){
+      this.setVillageMode(read('villageMode','smooth'))
     }
     const assets=params.get('assets')
     if(Object.hasOwn(ASSET_QUALITY,assets)){
@@ -164,7 +169,26 @@ class GhostCommander {
     return this.sim?.map||this.playtest&&this.editor?.map||this.practice||
       selectedMap(this)||this.original
   }
+  setVillageMode(mode){
+    const {backend,quality,adaptive}=read('options',{})??{}
+    this.villageMode=mode==='saved'||mode==='low'?mode:'smooth'
+    const saved={backend:backend??defaults.backend,quality:quality??defaults.quality,adaptive:adaptive??defaults.adaptive}
+    this.beforeTrial??={}
+    if(this.villageMode==='saved'){
+      Object.assign(this.settings,saved)
+      for(const k of Object.keys(saved))delete this.beforeTrial[k]
+    }else{
+      Object.assign(this.beforeTrial,saved)
+      Object.assign(this.settings,{backend:'auto',quality:this.villageMode==='low'?'low':'native',adaptive:true})
+    }
+  }
   persist(changed){
+    if(this.villageMode&&['quality','backend','adaptive','resetSettings'].includes(changed)){
+      // Explicit display edits in the pause menu opt out of the preset.
+      this.villageMode='saved'
+      write('villageMode','saved')
+      if(this.beforeTrial)for(const key of ['quality','backend','adaptive'])delete this.beforeTrial[key]
+    }
     if(this.beforeTrial&&changed)delete this.beforeTrial[changed]
     if(changed==='bindings')this.input.backHint()
     if(this.sim&&!this.side){

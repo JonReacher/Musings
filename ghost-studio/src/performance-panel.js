@@ -139,7 +139,7 @@ export class PerformancePanel{
           </div>
         </div>
         ${effectReport(map)}
-        <p class="ed-perf-memory"><b>Shared textures</b> · ${memory(sheetBytes)} of base surfaces and relief${quality==='high'?' plus '+memory(highSheetBytes)+' of High colour and painted details':''}, before mipmaps. Check separate light maps in 3D.</p>
+        <p class="ed-perf-memory"><b>Shared textures</b> · ${memory(sheetBytes)} of base surfaces and relief${quality==='high'?' plus '+memory(highSheetBytes)+' of High colour and painted details':''}${review.siteBytes?' and '+memory(review.siteBytes)+' of village materials':''}, before mipmaps. Check separate light maps in 3D.</p>
         <div class="ed-perf-actions">
           <small>Estimates count whole models sampled on level ground. Only the 3D frame reflects what the camera sees.</small>
           ${editor.status.ok?btn('Export JSON','ed-performance-export','download','slim'):'<span class="orange">Resolve the mission check to export.</span>'}

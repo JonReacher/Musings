@@ -76,9 +76,9 @@ export function validate(level,{budget={},limit=12}={}){
   }
 
   Object.assign(metrics,{side:world.bound*2,doors:0})
-  const {all,areas,copies,overlaps:duplicates}=performanceReview(map,at(map,'alpha'),'high')
+  const {all,areas,siteBytes,copies,overlaps:duplicates}=performanceReview(map,at(map,'alpha'),'high')
   const {count:assets,triangles,boxes,rooms,lamps,fires}=all
-  Object.assign(metrics,{assets,triangles,boxes,rooms,lamps,fires,sheetBytes:sheetBytes+highSheetBytes})
+  Object.assign(metrics,{assets,triangles,boxes,rooms,lamps,fires,sheetBytes:sheetBytes+highSheetBytes+siteBytes})
   if(map.battlefield?.territory){
     const {sides,radius}=map.battlefield.territory
     metrics.territory={radius,starting:sides.map(s=>s.start),reserves:sides.map(s=>s.reserve),caps:sides.map(s=>s.cap)}

@@ -275,6 +275,7 @@ export function makeMaterial(uniforms,variant='static'){
       ${item}
       ${fixed?`
       varying vec2 tile;flat in float layer;
+      ${uniforms.villageTex?'uniform highp sampler2DArray villageTex;':''}
       #ifdef HIGH_ASSETS
       uniform sampler2D paintTex;
       #endif
@@ -442,6 +443,11 @@ export function makeMaterial(uniforms,variant='static'){
             // Interpolating an ID can switch the plaster/dye formulas
             // between adjacent pixels on the very same triangle.
             float idx=layer;
+            ${uniforms.villageTex?`
+            if(idx>=18.){
+              c*=texture(villageTex,vec3(tile,idx-18.)).rgb;
+              rough=.79;
+            }else`:''}
             #ifdef HIGH_ASSETS
             if(idx>=7.){
               // The art sheet is top-down in both renderers. Clamp the
