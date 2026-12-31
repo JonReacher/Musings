@@ -1,22 +1,25 @@
 import {muster,advanceEntries,marchGoal} from './entry.js'
 import {bearing,clamp,dist2,edgeDist,pos,rng} from '../world.js'
-import {eye,MAX_HP} from '../combat.js'
-import {issueGuard} from '../arsenal.js'
-import {WEAPONS} from '../kits.js'
+import {seesTarget,MAX_HP} from '../combat.js'
+import {ARMORY} from '../arsenal.js'
+import {WEAPONS,equipGuard} from '../kits.js'
 import {coverSpot} from '../tactics.js'
+import {clearMine} from '../equipment.js'
 
 const SIZE=4
 export const faction=u=>u.side===2?1:0
 export function signal(sim,event,data={}){
   sim.emit('battle',{event,time:sim.time,...data})
 }
+const sections=[['ak47','svd','aks','rpk'],['ak74','svd','aks','pkm']]
+// Territorial sections mirror weapons and roles on both sides. Use the
+// semi-automatic marksman build to keep the city's existing firing cadence.
+const citySection=[WEAPONS.carbine,ARMORY.mk12,WEAPONS.pdw,WEAPONS.lmg]
 function equip(u,i,territory){
-  if(u.side===2&&!territory)u.primary=issueGuard(i%4)
-  else{
-    if(u.side!==2)u.name='Ranger'
-    u.kit=i%4===3?'support':'rifleman'
-    u.primary=u.kit==='support'?WEAPONS.lmg:WEAPONS.carbine
-  }
+  if(u.side===2&&!territory)return equipGuard(u,ARMORY[sections[u.group.index%2][i]])
+  if(u.side!==2)u.name='Ranger'
+  u.primary=territory?citySection[i]:i===3?WEAPONS.lmg:WEAPONS.carbine
+  u.kit=u.primary.role
   u.ammo=u.primary.mag;u.reserve=u.primary.reserve
 }
 
@@ -257,10 +260,11 @@ function choose(sim,u){
     for(const v of list){
       if(!v.hp||faction(v)===g.f)continue
       const d=dist2(u,v)
-      const range=b.director?.phase==='lull'?11:sim.territory?(v.hidden?14:v.crouch?38:48):v.side<2?(v.hidden?14:v.crouch?22:32):48
+      const range=b.director?.phase==='lull'?11:sim.territory?(v.hidden?14:v.crouch?38:48):
+        v.side<2?(v.hidden?14:v.crouch?22:32)*(u.kit==='recon'?1.45:1):48
       if(d>range*range)continue
       const score=d*(v.id===u.target?.6:v.id===g.contact?.8:1)
-      if(score>=best||!world.visible(u,v,eye(u),eye(v)-.32))continue
+      if(score>=best||!seesTarget(world,u,v))continue
       best=score;target=v
     }
   }
@@ -292,6 +296,7 @@ function advance(sim,u,dt){
     u.shelter=null
     if(sim.territory)u.routeTime=0
   }
+  if(!retreat&&(sim.mines.length||u.clearing)&&clearMine(sim,u,dt))return
   const goal=retreat?b.config.bases[g.f]:u.shelter?.spot||(sim.territory?marchGoal(sim,u):u.goal)
   const hold=dist2(u,goal)<1.6
   const urgent=g.order==='contest'&&sim.territory.held>=b.config.territory.hold/2

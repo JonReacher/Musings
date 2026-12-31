@@ -173,25 +173,33 @@ Presets replace the selected firearm’s parts and finish. After applying one, y
 | Swap primary and sidearm | Y | Hold LT and tap Y |
 | Adjust zero / windage while aiming | ↑ ↓ / ← → | LT + D-pad up / down or left / right |
 | Change power on a variable optic | N, or scroll while aiming | Hold LT and tap View |
-| Brace a fitted bipod | Crouch with C and stop moving | Crouch with B and stop moving |
-| Reload | R | Tap X |
-| Ready role equipment | X | Hold X |
+| Mount at a flat ledge | Stop and aim with right click | Stop and hold LT |
+| Brace away from cover | Crouch with C and stop moving | Crouch with B and stop moving |
+| Cycle ammunition and reload | I | Release LT and press X + Y |
+| Reload | R | Release LT and tap X |
+| Ready role equipment | X | Release LT and hold X |
 | Change soldier | Z without aiming or 4–7 | Release LT and tap Y |
 
-Variable sights use two power settings. Scroll up for high power and down for low power. Each soldier remembers their power setting during the mission. A fitted bipod unfolds during a stationary crouch. Look for **BRACED** on the weapon display. Movement folds the legs back into the carry position. The second weapon row shows what you can draw and its ammunition.
+Variable sights use two power settings. Scroll up for high power and down for low power. Each soldier remembers their power setting during the mission. The second weapon row shows what you can draw and its ammunition.
+
+A fitted bipod unfolds during a stationary crouch. Look for **BRACED** on the weapon display. For greater stability, face a flat waist-high surface with room for both feet and aim until you see **MOUNTED**. Moving, leaning or lowering the weapon releases the mount.
+
+Each firearm remembers its own field load. Cycle through **Standard**, **Tracer**, **Match** and **CQB** during a reload. The change takes effect when the magazine seats. All four loads draw from the same supply for that firearm and use the same zero.
 
 ## Enemy intel
 
-Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and compare its damage, muzzle velocity, capacity and reload. Near misses use the same 2 ft and 6 ft bands for every firearm. The same patrol assignments appear for both players.
+Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and compare its damage, muzzle velocity, capacity and reload. Near misses use the same 2 ft and 6 ft bands for every firearm. The same patrol assignments appear for both players. Check a marked guard through binoculars to see their class and weapon.
 
 | Patrol firearm | Role | Recognition cue |
 | --- | --- | --- |
-| AK-47 | Patrol rifle | Wooden furniture and curved steel magazine |
-| AK-74M | Service rifle | Dark polymer stock and long muzzle brake |
-| AKS-74U | Compact carbine | Short barrel and triangular folding stock |
-| RPK-74 | Light support | Long barrel, front bipod and extended magazine |
-| PKM | Belt-fed support | Belt box, carrying handle and bipod |
-| SVD | Marksman | Open stock, short magazine and fixed PSO-1 sight |
+| AK-47 | Rifleman | Wooden furniture and curved steel magazine |
+| AK-74M | Rifleman | Dark polymer stock and long muzzle brake |
+| AKS-74U | Engineer | Short barrel and triangular folding stock |
+| RPK-74 | Support | Long barrel, front bipod and extended magazine |
+| PKM | Support | Belt box, carrying handle and bipod |
+| SVD | Recon | Open stock, short magazine and fixed PSO-1 sight |
+
+Riflemen watch their posts or patrol routes. Support gunners fire in short bursts. Recon soldiers take longer to line up a shot and can spot a standing soldier farther away. Crouch before the alarm to stay out of sight. Engineers investigate noises farther from their posts and react quickly at close range. They can stop to clear a visible mine. Suppression interrupts the attempt.
 
 ## How the counts work
 

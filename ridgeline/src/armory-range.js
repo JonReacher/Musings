@@ -12,7 +12,9 @@ import {sleeveAtlas} from './infantry.js'
 import {positionWeapon,weapon} from './models.js'
 import {WeaponFeedback} from './weapon-feedback.js'
 import {scopeSight,reflex,crosshair,railLight} from './hud.js'
-import {sightFov} from './optic.js'
+import {aimCamera,sightFov} from './optic.js'
+import {mouseResponse,response} from './aim.js'
+import {sightAngles} from './handling.js'
 import {NORMAL,NIGHT,THERMAL,darkGain,nextVision,visionNames} from './vision.js'
 import {RangeSession,stations,yardLines} from './range-session.js'
 import {RangeScene,card,steelFace} from './range-scene.js'
@@ -303,8 +305,9 @@ export class ArmoryRange{
     }
     this.canvas.onpointermove=e=>{
       if(!this.right)return
-      const gain=.0011*this.settings.sens/Math.max(1,this.power)
-      this.sim.look(e.movementX*gain,e.movementY*gain*(this.settings.invert?1:-1))
+      const expo=mouseResponse(this,e,e.movementX,e.movementY,this.settings.aimExpo)
+      const gain=.0011*this.settings.sens*expo/Math.max(1,this.power)
+      this.sim.look(e.movementX*gain,e.movementY*gain*(this.settings.invert?1:-1),this.settings.aimDeadzone,this.camera.fov)
     }
     window.addEventListener('mouseup',()=>{this.held=false},{signal})
   }
@@ -351,9 +354,10 @@ export class ArmoryRange{
       else if(dir===13)this.action('vision')
       else if(dir===14||dir===15)this.action(dir===14?'prev':'next')
     }
-    const gain=dt*this.settings.pad*.85/(this.aim>.5?this.power:1)
+    const expo=response(Math.hypot(axes[2],axes[3]),this.settings.aimExpo)
+    const gain=dt*this.settings.pad*.85*expo/(this.aim>.5?this.power:1)
     const turn=n=>n*(.04+.96*n*n)*gain
-    if(axes[2]||axes[3])this.sim.look(turn(axes[2]),turn(axes[3])*(this.settings.invert?1:-1))
+    if(axes[2]||axes[3])this.sim.look(turn(axes[2]),turn(axes[3])*(this.settings.invert?1:-1),this.settings.aimDeadzone,this.camera.fov)
   }
   update(dt){
     const {sim,p,settings,spec:w,renderer:r,canvas}=this
@@ -384,6 +388,10 @@ export class ArmoryRange{
     const ready=!p.reload,motion=settings.motion,raise=aim&&ready
     this.aim=lerp(this.aim,raise?1:0,1-Math.exp(-dt*(raise?18*w.handling:18)))
     const fov=this.camera.fov=sightFov(this,w,p,dt,this.low,ready,false,motion)
+    this.camera.aspect=this.handcam.aspect
+    this.camera.updateProjectionMatrix()
+    const {yaw,pitch}=sightAngles(p)
+    aimCamera(this,yaw,pitch,p)
     positionWeapon(this.gun,this.aim,this.kick,0,0,p,this.clock,0,0,false,motion,this.low)
     const rig=this.gun.userData
     rig.cases.update(this.camera,rig,w,p.id,this.clock,motion&&!this.scoped)
@@ -403,11 +411,11 @@ export class ArmoryRange{
       }
     }
     r.finish(this.clock,night?darkGain:1)
-    const c=r.ctx,x=this.w/2,y=this.h/2
-    if(ready&&(w.light||w.laser))railLight(c,x,y,this,w,sim.distance)
+    const c=r.ctx,x=this.w/2*(1+this.aimX),y=this.h/2*(1-this.aimY)
+    if(ready&&(w.light||w.laser))railLight(c,x,y,this,w,sim.distance,this.h/2)
     if(this.scoped)scopeSight(c,this.w,this.h,w,this,this.app.pad,sim.distance,Infinity,'full',true,this.settings)
     else if(ready&&this.aim>.95&&rig.red.visible)reflex(c,x,y,this.h,w)
-    else if(this.aim<.9)crosshair(c,x,y,w,p,this,ready&&w.laser&&sim.distance<54)
+    else if(this.aim<.9)crosshair(c,x,y,w,p,this,ready&&w.laser&&sim.distance<54,this.h/2)
     this.status(aim)
   }
   status(aim){

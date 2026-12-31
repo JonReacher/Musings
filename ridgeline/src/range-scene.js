@@ -272,6 +272,8 @@ export class RangeScene{
     // Cache the room independently. Impacts invalidate the paper only.
     const f=Math.round(h*.5/Math.tan(fov*PI/360))
     const sight=sightAngles(session.p)
+    sight.yaw-=session.p.freeYaw||0
+    sight.pitch-=session.p.freePitch||0
     if(this.yaw!==sight.yaw||this.pitch!==sight.pitch){
       this.yaw=sight.yaw;this.pitch=sight.pitch;this.revision=null
     }

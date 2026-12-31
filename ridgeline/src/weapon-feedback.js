@@ -1,8 +1,9 @@
-import {bearing,clamp,dist,dist2,point} from './world.js'
+import {bearing,clamp,dist,dist2,eyes,point} from './world.js'
 import {up,KNIFE_TIME} from './combat.js'
 import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
 import {emittingHull} from './inferno/hulls.js'
+import {budgets} from './effect-catalog.js'
 
 // The direct sound, mechanical action and reflected sound have different
 // perspectives. Never pitch a first-person shot to stand in for another gun.
@@ -51,9 +52,10 @@ const airSpeed=343
 // Shots crossing solid geometry lose their high end and much of their level.
 export function spatial(world,p,pos,occlude=false,source=pos){
   const at={x:pos.x,z:pos.z},dy=pos.y??up(pos),ear=up(p)
-  const distance=Math.hypot(dist(at,p),dy-ear)
-  const angle=bearing(p,at)-p.yaw
-  const blocked=occlude&&distance>1&&world.trace(p,at,ear,dy,0,false,true,null,emittingHull(world,source))<=1
+  const listener=p.lean?eyes(p):p
+  const distance=Math.hypot(dist(at,listener),dy-ear)
+  const angle=bearing(listener,at)-p.yaw
+  const blocked=occlude&&distance>1&&world.trace(listener,at,ear,dy,0,false,true,null,emittingHull(world,source))<=1
   const cutoff=blocked?1250:18500/(1+.024*distance)*(1-.46*Math.max(0,-Math.cos(angle)))
   return {at,distance,pan:Math.sin(angle),delay:distance/airSpeed,cutoff,blocked}
 }
@@ -106,9 +108,9 @@ export class WeaponFeedback {
   }
   // Trace the nearby walls and rock faces only on a shot and reuse the result
   // until the listener changes position or stance. No per-frame ray fan.
-  reflect(p,delay,level,rate){
+  reflect(p,delay,level,rate,room){
     const world=this.app.sim.world,y=up(p)
-    if(!this.room||dist2(this.room,p)>2.25||Math.abs(y-this.room.y)>.35){
+    if(!this.room||this.room.interior!==room||dist2(this.room,p)>2.25||Math.abs(y-this.room.y)>.35){
       const returns=[]
       for(let i=0;i<8;i++){
         const yaw=i*Math.PI/4,surface={}
@@ -117,7 +119,7 @@ export class WeaponFeedback {
         const d=t*28
         returns.push({at:point(p,yaw,d),d,wood:surface.material==='wood'})
       }
-      this.room={x:p.x,z:p.z,y,returns:returns.sort((a,b)=>a.d-b.d)}
+      this.room={x:p.x,z:p.z,y,interior:room,returns:returns.sort((a,b)=>a.d-b.d)}
     }
     const walls=this.room.returns,first=walls[0]
     if(!first)return
@@ -129,8 +131,15 @@ export class WeaponFeedback {
     }
   }
   echo(level,rate,delay,loc){
-    this.sound.cue('valley',level,{rate:vary(rate,.052),delay:delay+vary(.052,.27),
-      pan:(loc?.pan||0)*.34,width:.34,at:loc?.at,cutoff:loc?.blocked?2300:0,priority:0})
+    // The muzzle's enclosure governs the tail. The mixer separately filters
+    // exterior sources when the listener enters a building. A zero low-pass
+    // would silence even an unobstructed outdoor return.
+    const {sim,side}=this.app,p=sim.players[side],source=loc?.at||(p.lean?eyes(p):p)
+    const room=sim.world.roomAt?.(source.x,source.z),canvas=room?.k==='tent',hard=room&&!canvas
+    const width=hard?.65:.34
+    const cutoff=Math.min(loc?.cutoff??19000,loc?.blocked?2300:hard?6200:canvas?4100:10500)
+    this.sound.cue(hard?'report':'valley',level*(canvas?.46:1),{rate:vary(rate,.052),
+      delay:delay+vary(hard?.021:.052,.27),pan:(loc?.pan||0)*width,width,at:loc?.at,cutoff,priority:0})
   }
   report(w,level,loc,local){
     const [pitch,layer,mix]=signatures[w.id]||[1]
@@ -172,6 +181,9 @@ export class WeaponFeedback {
     const wait=rapid?clamp(previous.time+w.cool-now,0,.15):0
     const index=rapid?previous.index+1:0
     shot.time=now+wait;shot.index=index
+    // Preserve nearby reports, incoming snaps and local weapon handling in
+    // a dense firefight. Thin distant tails as the mixer fills.
+    const busy=clamp(2*(this.sound.voices?.size??0)/budgets.voices-1,0,1)
     if(!local){
       const muzzle=event.start||u,loc=spatial(this.app.sim.world,p,muzzle,true),d=loc.distance
       // A shot aimed towards you has more bite than the same rifle heard
@@ -182,22 +194,23 @@ export class WeaponFeedback {
       loc.delay+=wait
       // At distance the sharp muzzle transient gives way to the reflected field.
       const far=clamp((d-10)/65,0,1)
-      this.report(w,gain*(loc.blocked?.37:1)*(1-.32*far),loc,false)
-      if(!rapid)this.echo(gain*reflection*(loc.blocked?.28:.34+.25*far),rate**.4,loc.delay,loc)
+      this.report(w,gain*(loc.blocked?.37:1)*(1-(.32+.28*busy)*far),loc,false)
+      if(!rapid&&busy<.9)this.echo(gain*reflection*(1-busy)*(loc.blocked?.28:.34+.25*far),rate**.4,loc.delay,loc)
       return
     }
     this.report(w,level*(rapid?.93:1),{delay:wait,pan:.025},true)
     if(!bolt)this.sound.cue('cycle',w.belt?.2:w.pellets?.24:.135,{delay:wait+.038/rate,rate:vary(rate),pan:.17,priority:2})
     if(w.belt&&index%3===0)this.sound.cue('links',.079,{delay:wait+.048,pan:-.26,rate:vary(1.23)})
     // Earth damps the ring. The P90 drops cases straight down.
+    const world=this.app.sim.world,source=event.start||(p.lean?eyes(p):p),room=world.roomAt?.(source.x,source.z)
     if(w.voice!=='pdw'||w.pistol||index%2===0){
-      const path=this.app.sim.world.roadDistance(p.x,p.z)<1.9
+      const path=room&&room.k!=='tent'||world.roadDistance(p.x,p.z)<1.9
       const fall=Math.sqrt(2*(p.crouch?.9:1.48)/9.81)
       this.sound.cue('brass',t.brass*(path?1:.54),{delay:wait+vary(fall,.12)+(bolt?.32*w.cool:.04),
         pan:vary(w.id==='p90'?.09:.61,.26),cutoff:w.pellets?1900:path?14700:4400,rate:vary(rate,.085),priority:0})
     }
-    if(!rapid||index%3===0)this.reflect(p,wait,level*reflection,rate**.55)
-    this.echo(t.echo*reflection*(rapid?.48:1),bolt?.78:rate**.52,wait)
+    if(!rapid||index%3===0)this.reflect(p,wait,level*reflection,rate**.55,room)
+    if(!rapid||busy<.7)this.echo(t.echo*reflection*(rapid?.48:1)*(1-.6*busy),bolt?.78:rate**.52,wait)
   }
   tool(p,u,kind){
     const local=p===u,loc=local?{delay:0,pan:.05,distance:0}:spatial(this.app.sim.world,p,u,true)
@@ -227,6 +240,12 @@ export class WeaponFeedback {
     const {sim,side}=this.app,p=sim.players[side],u=sim.units[e.id]
     if(e.type==='shot'&&u)this.shot(p,u,e)
     if(e.type==='tool'&&u)this.tool(p,u,e.kind)
+    if(e.type==='canister'){
+      const loc=spatial(sim.world,p,e,true)
+      const volume=(loc.blocked?.17:.39)/(1+loc.distance*.09)
+      this.sound.cue('place',volume,{...loc,rate:.77})
+      this.sound.cue('cloth',volume,{...loc,rate:.55,delay:loc.delay+.02})
+    }
     if(e.type==='cookoff')this.blast(p,{...e,kind:'grenade'})
     if(e.type==='blast'&&Object.hasOwn(blasts,e.kind))this.blast(p,e)
     if(e.type==='armed'&&dist(p,e)<7){

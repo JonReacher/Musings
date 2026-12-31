@@ -66,6 +66,18 @@ test('input persistence accepts only known actions, devices, codes and gestures'
   assert.equal(chord('Pad2',['Pad6','Pad2']),'Pad6+Pad2')
 })
 
+test('new combat shortcuts yield to saved bindings only where their contexts overlap',()=>{
+  const old={'fire.0':bind('KeyI'),'sprint.1':bind('KeyU','toggle'),'hud.1':bind('Mouse3'),
+    'mapRight.0':bind('Mouse4'),'vision.2':bind('Pad2+Pad3')}
+  const settings={bindings:cleanBindings(old,true)}
+  assert.deepEqual(settings.bindings,{...old,'ammo.0':null,'ammo.2':null,'grenade.0':null,'leanLeft.1':null})
+  assert.equal(buttonList(settings,'leanLeft',false),',')
+  assert.equal(buttonList(settings,'leanRight',false),'. / Mouse 5')
+  assert.equal(buttonLabel(settings,'grenade',true),'X')
+  assert.deepEqual(cleanBindings(settings.bindings,true),settings.bindings)
+  assert.deepEqual(cleanBindings({},true),{})
+})
+
 function inputTest(bindings={}){
   const events=[]
   const input={context:()=>input.mode,mode:'field',app:{settings:{bindings}},trigger:(entry,down)=>events.push([entry.active.action.id,down])}

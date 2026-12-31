@@ -13,6 +13,25 @@ const camera=new T.PerspectiveCamera(60,2,.055,420)
 camera.updateMatrixWorld()
 const start={x:-4,y:0,z:-5},end={x:4,y:0,z:-5}
 
+test('friendly and hostile tracers retain their tint beyond the standard round wake',()=>{
+  const fx=field(),w=360,h=180
+  for(const tracer of [0,1,2]){
+    fx.reset()
+    fx.impact({id:4,start,end,tracer},1,false)
+    fx.update(scene,1.09,camera,1,h)
+    const g=fx.traces.geometry
+    assert.equal(g.instanceCount,tracer?1:0)
+    if(!tracer)continue
+    const rgb=new Uint32Array(w*h),depth=new Float32Array(w*h)
+    drawTracers({w,h,rgb,depth},g)
+    const green=tracer===1
+    assert.equal(g.attributes.tint.getY(0)>g.attributes.tint.getX(0),green)
+    assert(rgb.some(c=>green?(c>>8&255)-(c&255)>40:(c&255)-(c>>8&255)>40))
+    fx.update(scene,1.09,camera,0,h)
+    assert(!fx.traces.visible)
+  }
+})
+
 test('one moving wake for an entire shell, with a depth-tested hot core in software',()=>{
   const fx=field()
   for(let i=0;i<8;i++)fx.impact({id:4,start,end},1,false,.42)

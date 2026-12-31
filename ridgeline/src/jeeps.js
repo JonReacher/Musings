@@ -2,6 +2,8 @@ import {at,bearing,clamp,diff,dist2,point} from './world.js'
 import {utilityPoles} from './roadside.js'
 import {hullContains} from './inferno/hulls.js'
 import {resetSight} from './handling.js'
+import {resetStance} from './stance.js'
+import {cancelReload} from './firing.js'
 import {assisting} from './combat.js'
 
 // Seat zero belongs to the current leader. Pair slots remain stable even
@@ -95,9 +97,11 @@ export function jeepInteraction(sim,p){
 
 function board(v,u){
   Object.assign(u,{transport:v.id,aim:false,zoom:0,moving:0,sprinting:false,crouch:false,startLow:false,
-    trigger:false,burst:0,flash:0,reload:0,pitch:0,aimTarget:null,target:null,rescue:null,attending:null,aid:null,
+    trigger:false,burst:0,flash:0,firedUntil:0,pitch:0,aimTarget:null,target:null,rescue:null,attending:null,aid:null,
     shelter:null,path:[],routeTime:0})
-  if(u.previous)Object.assign(u.previous,localPoint(v,...seats[u.slot+1]))
+  if(u.previous)Object.assign(u.previous,localPoint(v,...seats[u.slot+1]),{leanX:0,leanZ:0})
+  cancelReload(u)
+  resetStance(u)
   resetSight(u)
 }
 function boardFollowers(sim,v){
@@ -125,7 +129,7 @@ export function enterJeep(sim,side,v){
   board(v,sim.players[side])
   boardFollowers(sim,v)
   placeCrew(sim,v)
-  sim.inputs[side]={...sim.inputs[side],x:0,z:0,yaw:v.yaw,pitch:0,fire:false}
+  sim.inputs[side]={...sim.inputs[side],x:0,z:0,yaw:v.yaw,pitch:0,fire:false,lean:0}
 }
 
 // Prefer each soldier's own door. Try both flanks and the bumpers before
@@ -161,7 +165,7 @@ export function exitJeep(sim,v,forced=false){
     if(u.previous)Object.assign(u.previous,spots[i])
   })
   v.engine=false;v.side=-1
-  sim.inputs[side]={...sim.inputs[side],x:0,z:0,yaw:v.yaw,pitch:-.1,fire:false}
+  sim.inputs[side]={...sim.inputs[side],x:0,z:0,yaw:v.yaw,pitch:-.1,fire:false,lean:0}
   return true
 }
 

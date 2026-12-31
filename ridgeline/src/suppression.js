@@ -1,5 +1,6 @@
 import {eye,up} from './combat.js'
 import {lerp} from './world.js'
+import {loads} from './ammunition.js'
 
 // Distances are measured from the moving face, in metres, on the actual
 // trajectory. Only a hostile pass counts. The ordinary supersonic crack
@@ -80,11 +81,14 @@ function addPressure(sim,u,shot,weight){
   record[u.id]=weight
   if(!u.suppression)u.pressureTime=0
   u.pressureHold=.32
-  u.suppression=Math.min(scale,(u.suppression||0)+scale*(weight-prior)/3)
+  // A match load reduces the disturbance inside each distance band.
+  // A mounted gun has no infantry load and uses the ordinary intensity.
+  const amount=scale*loads[shot.load??0].suppression
+  u.suppression=Math.min(scale,(u.suppression||0)+amount*(weight-prior)/3)
   if(u.role==='leader')return
   // A short tactical pin also buys time for a rescue or an intel search.
   // Damage has a separate reaction and doesn't amplify near-miss error.
-  u.pinTime=Math.max(u.pinTime||0,(weight===1?1.4:1.1)*scale)
+  u.pinTime=Math.max(u.pinTime||0,(weight===1?1.4:1.1)*amount)
   u.stress=Math.max(u.stress||0,u.pinTime)
   u.threat=shot.start
 }
@@ -98,8 +102,10 @@ export function suppressPasses(sim,targets,shot,from,to,hit,endFraction=1){
     const mountedPass=shot.mounted&&u.role==='leader'
     if(!mountedPass&&!limit(sim,u))continue
     const prev=u.previous||u
-    const x=from.x-prev.x,z=from.z-prev.z
-    const vx=dx-(u.x-prev.x)*endFraction,vz=dz-(u.z-prev.z)*endFraction
+    const startX=prev.x+(prev.leanX||0),startZ=prev.z+(prev.leanZ||0)
+    const endX=u.x+(u.leanX||0),endZ=u.z+(u.leanZ||0)
+    const x=from.x-startX,z=from.z-startZ
+    const vx=dx-(endX-startX)*endFraction,vz=dz-(endZ-startZ)*endFraction
     if(Math.min(x,x+vx)>outer||Math.max(x,x+vx)<-outer||
        Math.min(z,z+vz)>outer||Math.max(z,z+vz)<-outer)continue
     const height=up(u),startY=prev===u?height:
@@ -116,7 +122,7 @@ export function suppressPasses(sim,targets,shot,from,to,hit,endFraction=1){
     const weight=passWeight(r2)
     if(!weight)continue
     const f=t*endFraction
-    const face={x:lerp(prev.x,u.x,f),z:lerp(prev.z,u.z,f)}
+    const face={x:lerp(startX,endX,f),z:lerp(startZ,endZ,f)}
     const near={x:from.x+dx*t,z:from.z+dz*t}
     if(sim.world.trace(face,near,lerp(startY,height,f),from.y+dy*t,0,false,true)<=1)continue
     addPressure(sim,u,shot,weight)

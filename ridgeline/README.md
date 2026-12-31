@@ -1,6 +1,7 @@
 # Ghost Commander
 
-[Play Ghost Commander v0.9.0](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline solo play and mission editing, download [index.html](index.html).
+Open [Ghost Commander v0.10.0](index.html) in a desktop browser for solo play and mission editing. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. A [hosted version](https://jonragland.com/ridgeline/) is also available.
+
 [Cinder Lane: Inferno](https://jonragland.com/ridgeline/?mission=cinder-inferno) · [Original Cinder Lane](https://jonragland.com/ridgeline/?mission=cinder-lane) · [City field guide](PROJECT_INFERNO_PART4.md)
 
 
@@ -42,6 +43,20 @@ In [Cinder Lane: Inferno](https://jonragland.com/ridgeline/?mission=cinder-infer
 
 [Play the original rescue](https://jonragland.com/ridgeline/?mission=cinder-lane) or [author a Territorial Supremacy mission](PROJECT_INFERNO_PART4.md#author-another-territorial-supremacy-mission) in Studio.
 
+## Field controls and settings
+
+**Fullscreen** starts on the first click or key press the browser allows. In browsers that grant keyboard lock, tap **Esc** to pause and hold it to leave fullscreen. You can also use **P** to pause, exit fullscreen from Settings, or turn off **Start in fullscreen** for future visits.
+
+**Aim expo** and **Aim deadzone** both start off. Expo reduces sensitivity for small mouse movements and light stick pressure. The aim deadzone lets the gun and reticle move inside a circle before the camera follows. The separate **Stick dead zone** filters controller drift.
+
+**Peek from cover.** Hold comma or period, or hold Shift and A or D while aiming. Your head and weapon move together, so a guard can see and hit the exposed part of your body. To mount a fitted bipod, stand close to a waist-high ledge, face the flat top and aim while still. Look for **MOUNTED**. Move, lean or lower the gun to release. A stationary crouch still braces the bipod on open ground. Sprinting with a belt-fed gun drawn is about 8% slower.
+
+**Choose a load.** Press **I** to start a reload and press again during the reload to change the selection. The primary and sidearm each remember their load and keep their own ammunition supply. Standard is the baseline. Tracers show the flight path. Match tightens groups but suppresses less. CQB hits harder inside 30 m and loses damage beyond that. Both sides start with tracers on [Cinder Lane: Inferno](index.html?mission=cinder-inferno). Friendly trails are green and enemy trails are red.
+
+**Throw a grenade.** Every soldier carries one each of Frag, Smoke, Incendiary and Phosphorus, separate from role equipment. Hold **U** to see the arc and bounce, scroll or press **N** to cycle, then release **U** to throw. Right click or press **Esc** to cancel. Smoke breaks sight lines. Incendiary leaves a burning patch, while phosphorus combines a shorter burn with smoke. Keep your squad clear of blasts and fire.
+
+**Listen for gunfire.** Enclosed rooms produce a short echo, tents soften it and exposed positions carry a longer tail. During heavy fighting, distant echoes fade so you can hear nearby shots and incoming rounds.
+
 ## Deploy at night
 
 Choose **Night** under **Time of day** in the mission briefing. Older missions default to Day and share your choice. A classic mission from Ghost Studio starts at its saved time. You can override it in the briefing and keep your choice on restart. In a seeded operation, the plan and seed determine the time shown in the briefing. The host chooses the shared deployment in co-op. Each player controls their own optics.
@@ -67,7 +82,7 @@ Open **Squad & armory** on the title screen or **Squad setup** in a briefing, ed
 
 Changes save immediately when browser storage is available. **Apply to all** copies the role, Engineer specialty, both firearms, attachments and finishes to the other four soldiers. **Undo** reverses the last edit. In co-op, both players see confirmed changes. Browsing and inspecting keep Ready intact.
 
-**Try the equipment.** Select **Motor Pool · Kit practice** under Mission in solo or co-op. For the solo briefing you can also open `?practice=kit`. Set the lead to **Engineer → Anti-vehicle** and another soldier to **Engineer → Anti-armor**. Alpha starts looking at a parked truck with an armored carrier off to the right. Press **X** on the keyboard or hold **X** on Xbox. Check the impact marker and warning, then click or pull **RT**. Switch to another soldier to try their kit. [Field guide, co-op rules and design sources](SQUAD_SETUP.md).
+**Try the equipment.** Select **Motor Pool · Kit practice** under Mission in solo or co-op. For the solo briefing you can also open `?practice=kit`. Set the lead to **Engineer → Anti-vehicle** and another soldier to **Engineer → Anti-armor**. Alpha starts looking at a parked truck with an armored carrier off to the right. Press **X** on the keyboard. On Xbox, release **LT** and hold **X**. Check the impact marker and warning, then click or pull **RT**. Switch to another soldier to try their kit. [Field guide, co-op rules and design sources](SQUAD_SETUP.md).
 
 ## Play with an Xbox controller
 
@@ -103,12 +118,12 @@ Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s qu
 
 ## Play with one partner
 
-1. Both leaders should load the same build. This update uses co-op protocol 11. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
+1. Both leaders should load the same build. This update uses co-op protocol 12. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
 
-If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check both title screens for v0.9.0 before using the Armory together. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
+If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check both title screens for v0.10.0 before using the Armory together. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
 
 Keep the host tab open and active. The game continues while online menus are open. For a dropped guest, request the same code again. PeerJS introduces browsers and WebRTC carries game data. Manual pairing can help when the signaling service is unavailable. Some networks block WebRTC. Only share connection details with trusted people. Peer connections may expose your network address to the other player.
 
@@ -162,7 +177,7 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 
 **Fire discipline.** Both squads start missions on **Weapons free**. Soldiers engage visible guards within weapon range, prioritize attackers and look for another target if a teammate blocks the shot. **Hold position** keeps a pair in place. Use **Hold fire** for silence, **Return fire** to wait for enemy fire or **On my shot** to coordinate the first volley. Four Pines and Motor Pool start on Return fire so you can set up the drill.
 
-**Surviving contact.** Soldiers have 60 HP and no passive healing. Damage depends on the projectile's energy at impact and the part of the body it hits. An M4A1 chest hit deals 47 damage at 10 m and 42 at 100 m. A single Barrett M107A1 chest hit can drop a full-health soldier across Siesta Village. Patrols and both squads use the same rules. Friendly fire counts. Difficulty changes enemy perception and accuracy. See the [Armory comparison](ARMORY.md#read-the-comparison).
+**Surviving contact.** Soldiers have 60 HP and no passive healing. Damage depends on the load, the projectile's energy at impact and the part of the body it hits. A standard M4A1 chest hit deals 47 damage at 10 m and 42 at 100 m. A single Barrett M107A1 chest hit can drop a full-health soldier across Siesta Village. Patrols and both squads use the same rules. Allies try to wait before crossing your line of fire, but friendly fire counts. A bullet that hits a downed soldier kills them immediately, even during a revive. Difficulty changes enemy perception and accuracy. See the [Armory comparison](ARMORY.md#read-the-comparison) and [enemy classes](ARMORY.md#enemy-intel).
 
 **Switch weapons** with keyboard **Y** or Xbox **LT + Y**. The second weapon row shows the stowed firearm and its ammunition. Each weapon keeps its own loaded rounds and reserve. Swapping interrupts a reload.
 
@@ -176,7 +191,7 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 
 **Marking guards.** Only a player's actions put enemy markers on the HUD and map. Use **F / RB** to mark a guard for both squads for 14 seconds, binoculars to tag for 25 seconds, or a manually operated Recon scope to scan for 18 seconds. A direct Focus order marks the target for 10 seconds. Numbered sync IDs belong to the leader who assigned them. Fire, injuries and threats to the captive never reveal a guard's position.
 
-**Stealth.** Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall or fence with room to land.
+**Stealth.** Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall, fence, barrier or sandbag row with room to land.
 
 **Protect the scout.** A nearby alerted guard with a clear shot can kill the captive after 12 seconds. Once the scout is free, the warning period drops to 6 seconds. Leaving them waiting in sight of a guard or moving more than 12 m away can also put them at risk. Watch the countdown and look for the attacker. Suppression buys time. Break their line of sight, free the captive or stop the guard before time runs out.
 
@@ -188,24 +203,30 @@ These are the defaults. Use **Settings → Bindings** to customize them.
 |---|---|---|
 | Move and look | WASD and mouse | Left and right sticks |
 | Aim | Right click | LT |
+| Lean left or right | Hold comma or period, Mouse 4 or 5, or Shift + A or D while aiming | Hold LT + B and tilt LS sideways |
 | Fire | Left click or Enter | RT |
+| Cycle ammunition and reload | I | Release LT and press X + Y |
 | Swap primary and sidearm | Y | Hold LT and tap Y |
 | Adjust zero / windage in ADS | ↑ ↓ / ← → | LT + D-pad ↑ ↓ / ← → |
 | Switch variable optic power | N or scroll while aiming | Hold LT and tap View |
 | Night vision / thermal / normal | O | Release LT and hold D-pad down for half a second |
-| Brace a fitted bipod | Crouch and stop moving | Crouch and stop moving |
+| Mount a fitted bipod | Aim while still at a flat ledge | Hold LT while still at a flat ledge |
 | Crouch and sprint | C and Shift | B and click LS while moving forward without aiming |
 | ID a guard or remove their number | Hold right click and press Z | Hold LT and click LS on target |
 | Clear selected IDs | Backspace | While aiming with LT, hold LS off target |
 | Release numbered shots | Fire | RT |
-| Reload and interact | R and E | Tap X and A |
-| Ready role equipment | X | Hold X |
+| Reload | R | Release LT and tap X |
+| Interact | E | A |
+| Ready role equipment | X | Release LT and hold X |
 | Use equipment or fire launcher | Click or Enter | RT |
 | Stow equipment | X or Esc | X or B |
+| Preview a hand grenade | Hold U | Hold LT and tap X |
+| Choose a grenade | Scroll or press N | D-pad left or right |
+| Throw or cancel | Release U to throw, right click or Esc to cancel | RT to throw, B to cancel |
 | Quick order in the field | — | Press RS |
 | Revive nearby casualty | Hold E for 5 s | Hold A for 5 s |
 | Switch soldier | Z without aiming or 4–7 | Release LT and tap Y |
-| Vault low wall or fence | Space | A near a wall |
+| Vault a low wall, fence, barrier or sandbags | Space | A near cover |
 | Stealth takedown | V | Press RS at the prompt |
 | Raise or stow binoculars | B | Release LT and hold D-pad up, B to stow |
 | Zoom 3×, 6× or 9× | Scroll or right click | Tap LT |

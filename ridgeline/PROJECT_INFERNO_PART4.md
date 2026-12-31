@@ -10,6 +10,8 @@ Open **Cinder Lane: Inferno** in solo or choose it as the host in Online co-op. 
 
 - Hold twice the opposing infantry strength inside the 98 m circle for two uninterrupted minutes. At 40 against 20 the clock runs. At 40 against 21 it resets. Vehicles provide fire support. Presence on foot determines control.
 - From Alpha, walk roughly 30 m north onto the South Battery roof. The slope leads to the overlook at (0, 60). Press **Tab** or **View** to locate Church Row, Market and Machine Works. The named positions are landmarks, and the ring is the scoring area.
+- Watch for green friendly tracers and red enemy tracers from infantry and mounted guns. Reinforcements carry the same colors. Press **I** or **X + Y** without LT to change your own load. The [field controls](README.md#field-controls-and-settings) cover aiming, bipods, leaning and grenades.
+- Both armies deploy Riflemen, Recon, Engineers and Support. Expect bursts from Support and longer sight lines from Recon. Crossing squads try to wait while you aim or fire. Watch the ground around downed allies, as a follow-up hit ends a rescue.
 - Your squad starts on return fire. **Q** or **LB** opens orders. Hold part of the line with one pair and send the other to reinforce an exposed approach. A soldier covering a gate from outside the circle contributes only after entering it.
 - Both factions start with 40 soldiers and can field up to 44 each. Up to six more can arrive every 18 seconds. The first 40 cost no reserve. A blocked entry costs nothing. The timer keeps running on the tactical map and during a co-op field menu. Pausing solo freezes it.
 - Read the final chart alongside the ledger. A side can win while the other still has soldiers in reserve if its opponents cannot reach the ring in time.

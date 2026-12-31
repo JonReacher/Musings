@@ -126,6 +126,9 @@ export function environment(scene,sim,assetQuality='basic'){
         if(thermal)col=vec3(max(0.,.34-.5*dot(col,vec3(.375,.5,.125))));
         gl_FragColor=vec4(col,1.);
       }`}))
+  // The shader centres this dome on the camera. Three's CPU culler sees
+  // only a sphere at the origin, behind distant players looking outward.
+  sky.frustumCulled=false
   sky.renderOrder=6
   scene.add(sky)
   // A single placement list keeps the cast shadows, posts and spans aligned.

@@ -1,5 +1,6 @@
 import {bearing,dist2} from '../world.js'
 import {blastScale} from '../effect-catalog.js'
+import {isTracerMission} from '../ammunition.js'
 
 // The host resolves damage once. Both views consume the same ephemeral
 // cue without inventing a soldier ID or injecting new combat commands.
@@ -66,6 +67,7 @@ export function presentBattle(view,weapons,e){
       const {x,y,z,normal,material,solid,hit,sourceMobile}=e
       const {start}=muzzle(v,e.start,e)
       const impact={type:'impact',start,end:{x,y,z},normal,material,solid,hit,sourceMobile}
+      if(isTracerMission(sim.map))impact.tracer=v.f?2:1
       view.inferno.trigger('combat.round',impact)
       if(solid){
         view.event(impact)

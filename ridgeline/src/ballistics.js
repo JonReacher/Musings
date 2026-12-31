@@ -1,9 +1,10 @@
 import {suppressPasses} from './suppression.js'
-import {lerp,clamp} from './world.js'
-import {eye,base,up} from './combat.js'
+import {lerp,clamp,eyes} from './world.js'
+import {eye,base,up,downed} from './combat.js'
 import {flight,impactDamage,speedOf,MAX_FLIGHT} from './trajectory.js'
 import {CLICK} from './scope.js'
 import {weaponFor} from './kits.js'
+import {TRACER,loads,loadFor,loadedDamage} from './ammunition.js'
 export {eye,base,up}
 export {GRAVITY} from './trajectory.js'
 
@@ -28,18 +29,41 @@ function cylinder(x,z,y,dx,dz,dy,radius,low,high){
   return enter<=Math.min(exit,Math.max(lo,hi))?enter:2
 }
 
-export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,surface=null){
+// The fallen pose in motion.js lies across the soldier's facing, head to
+// the left. Follow the slope under each part instead of retaining a standing
+// hit volume or making the whole casualty disappear during treatment.
+const proneParts=[
+  [-.69,-.07,.21,.68,'head'],[-.36,0,.3,.59,'chest'],[0,.04,.29,.46,'abdomen'],
+  [.39,-.03,.24,.37,'legs'],[.74,.13,.26,.27,'legs']
+]
+export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,surface=null,bullets=false){
   let t=world.trace(from,to,from.y,to.y,0,false,false,surface),hit=null,zone=null
   const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y
   for(const u of targets){
-    if(u===ignore||u.hp<=0)continue
+    if(u===ignore)continue
+    if(u.hp<=0){
+      if(!bullets||!downed(u))continue
+      const c=Math.cos(u.yaw),s=Math.sin(u.yaw)
+      for(const [side,back,r,h,part] of proneParts){
+        const x=u.x+c*side-s*back,z=u.z+s*side+c*back
+        const entry=cylinder(from.x-x,from.z-z,from.y-world.height(x,z),dx,dz,dy,r,0,h)
+        if(entry<t){hit=u;t=entry;zone=part}
+      }
+      continue
+    }
     const prev=moving&&u.previous||u
     const x=from.x-prev.x,z=from.z-prev.z,vx=dx+prev.x-u.x,vz=dz+prev.z-u.z
-    const r=.335+extra
-    if(Math.min(x,x+vx)>r||Math.max(x,x+vx)<-r||Math.min(z,z+vz)>r||Math.max(z,z+vz)<-r)continue
+    const r=.335+extra,lx=prev.leanX||0,lz=prev.leanZ||0
+    const ox=u.leanX||0,oz=u.leanZ||0
+    const pad=r+Math.max(Math.abs(lx),Math.abs(lz),Math.abs(ox),Math.abs(oz))
+    if(Math.min(x,x+vx)>pad||Math.max(x,x+vx)<-pad||Math.min(z,z+vz)>pad||Math.max(z,z+vz)<-pad)continue
     const h=world.height(prev.x,prev.z)+(prev.lift||0),y=from.y-h,vy=dy+h-base(u)-(u.lift||0),top=eye(u)-(u.lift||0)
-    const body=cylinder(x,z,y,vx,vz,vy,r,-extra,top-.2+extra)
-    const skull=cylinder(x,z,y,vx,vz,vy,.19+extra,top-.2-extra,top+.2+extra)
+    // Sweep the shoulders and head independently as the player leans.
+    // Feet stay planted even when the sight clears a corner.
+    const body=pad===r?cylinder(x,z,y,vx,vz,vy,r,-extra,top-.2+extra):
+      Math.min(cylinder(x,z,y,vx,vz,vy,r,-extra,top*.52+extra),
+        cylinder(x-lx*.7,z-lz*.7,y,vx+(lx-ox)*.7,vz+(lz-oz)*.7,vy,r,top*.52-extra,top-.2+extra))
+    const skull=cylinder(x-lx,z-lz,y,vx+lx-ox,vz+lz-oz,vy,.19+extra,top-.2-extra,top+.2+extra)
     const nearest=Math.min(body,skull)
     if(nearest>=t)continue
     // Bigger selection bounds are only for tagging a visible guard.
@@ -54,21 +78,22 @@ export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,s
 }
 
 export function launch(sim,shooter,yaw,pitch,execution=false){
-  const weapon=weaponFor(shooter)
+  const weapon=weaponFor(shooter),load=loadFor(shooter)
   const dial=shooter.role==='leader'&&weapon.power>1?shooter.dial:null
   const elevation=dial?.angle??weapon.zeroAngle
   yaw+=(dial?.clicks||0)*CLICK
-  const start={x:shooter.x,y:up(shooter)-weapon.sightHeight,z:shooter.z}
+  const start=eyes(shooter)
+  start.y-=weapon.sightHeight
   // Store the build at discharge. A sidearm swap cannot change damage
   // in flight. Pellets share one shot, one report and one accuracy credit.
   const group=weapon.pellets?{hit:false,warned:new Set()}:null
   const angle=group?sim.random()*Math.PI*2:0
   for(let i=0;i<(weapon.pellets||1);i++){
-    const radius=group?Math.sqrt(i/weapon.pellets)*weapon.pattern:0
+    const radius=group?Math.sqrt(i/weapon.pellets)*weapon.pattern*loads[load].spread:0
     const a=angle+i*2.4,az=yaw+Math.cos(a)*radius,el=pitch+elevation+Math.sin(a)*radius
     const speed=weapon.speed*Math.cos(el)
     const velocity={x:Math.sin(az)*speed,y:weapon.speed*Math.sin(el),z:-Math.cos(az)*speed}
-    sim.rounds.push({shooter,weapon,wind:sim.wind,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
+    sim.rounds.push({shooter,weapon,load,wind:sim.wind,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
   }
   sim.emit('shot',{id:shooter.id,start,yaw})
 }
@@ -81,14 +106,14 @@ function flyby(sim,shot,a,b,hit,speed,nextSpeed){
   for(const p of sim.players){
     const mask=1<<p.side
     if(p===shot.shooter||p===hit||p.hp<=0||shot.passed&mask)continue
-    const ear=up(p),t=((p.x-a.x)*dx+(ear-a.y)*dy+(p.z-a.z)*dz)/length2
+    const face=eyes(p),t=((face.x-a.x)*dx+(face.y-a.y)*dy+(face.z-a.z)*dz)/length2
     if(t<=0||t>1)continue
     shot.passed|=mask
     if(lerp(speed,nextSpeed,t)<343)continue
     const x=a.x+dx*t,y=a.y+dy*t,z=a.z+dz*t
-    if((x-p.x)**2+(y-ear)**2+(z-p.z)**2>2.7**2)continue
+    if((x-face.x)**2+(y-face.y)**2+(z-face.z)**2>2.7**2)continue
     if((shot.start.x-x)**2+(shot.start.z-z)**2<3**2)continue
-    if(sim.world.trace(p,{x,z},ear,y,0,false,true)<=1)continue
+    if(sim.world.trace(face,{x,z},face.y,y,0,false,true)<=1)continue
     // The audible crack travels farther than the gameplay effect. Only
     // the hostile round's recorded closest approach triggers a flinch.
     sim.emit('pass',{id:p.id,side:p.side,x,y,z,weight:shot.near?.[p.id]||0})
@@ -102,13 +127,13 @@ export function advanceRounds(sim,dt){
   const impacts=[]
   let keep=0
   for(const shot of sim.rounds){
-    const {shooter,weapon,player,execution,start,pos,velocity}=shot,guard=shooter.side===2
+    const {shooter,weapon,load,player,execution,start,pos,velocity}=shot,guard=shooter.side===2
     const opponents=guard?(sim.battlefield?.targets[1]??sim.friendlies):sim.guards
     const targets=execution?sim.friendsWithVip:player?sim.combatants:opponents
     shot.age+=dt
     const speed=speedOf(velocity),next=flight(weapon,pos,velocity,dt,shot.wind),nextSpeed=speedOf(velocity)
     const surface={}
-    const {hit,zone,t}=contact(sim.world,pos,next,targets,0,true,shooter,surface)
+    const {hit,zone,t}=contact(sim.world,pos,next,targets,0,true,shooter,surface,true)
     const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
     suppressPasses(sim,opponents,shot,pos,end,hit,Math.min(1,t))
     const impactSpeed=lerp(speed,nextSpeed,Math.min(1,t))
@@ -118,11 +143,13 @@ export function advanceRounds(sim,dt){
       sim.rounds[keep++]=shot
       continue
     }
-    impacts.push({shooter,weapon,player,group:shot.group,start,end,guard,t,hit,zone,impactSpeed,normal:surface.normal,material:surface.material,sourceMobile:surface.mobile?.index})
+    impacts.push({shooter,weapon,load,player,group:shot.group,start,end,guard,t,hit,zone,impactSpeed,
+      casualty:downed(hit),normal:surface.normal,material:surface.material,sourceMobile:surface.mobile?.index})
   }
   sim.rounds.length=keep
-  for(const {shooter,weapon,player,group,start,end,guard,t,hit,zone,impactSpeed,material,normal,sourceMobile} of impacts){
+  for(const {shooter,weapon,load,player,group,start,end,guard,t,hit,zone,impactSpeed,casualty,material,normal,sourceMobile} of impacts){
     const event={id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit,material:hit?null:material,normal:hit?null:normal}
+    event.tracer=load===TRACER?guard?2:1:0
     if(!hit&&sourceMobile!=null)event.sourceMobile=sourceMobile
     sim.emit('impact',event)
     if(hit){
@@ -136,7 +163,12 @@ export function advanceRounds(sim,dt){
           sim.message('Friendly fire  /  '+hit.name,shooter.side)
         }
       }
-      sim.damage(shooter,hit,impactDamage(weapon,impactSpeed,zone),zone==='head')
+      // Other pellets that struck a standing soldier in this same sweep
+      // must not become finishing shots when damage is resolved in order.
+      if(hit.hp||casualty){
+        const damage=loadedDamage(impactDamage(weapon,impactSpeed,zone),load,start,end)
+        sim.damage(shooter,hit,damage,zone==='head')
+      }
     }
     if(!guard&&!shooter.battle&&t<=1)sim.soundAt(end,6)
   }

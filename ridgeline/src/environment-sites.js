@@ -22,16 +22,21 @@ export function placeSite(fx,id,at){
   const scale=config(at.scale,1,.1,2)
   const duration=config(at.duration,spec.duration,.5,240)
   const radius=config(at.radius,spec.radius,.35,45)
-  let oldest,count=0
+  let oldest,oldestBlast,count=0
   for(const site of fx.sites)if(site.kind===kind){
     count++
     if(!oldest||site.age>oldest.age)oldest=site
+    if(kind==='smoke'&&!site.screen&&(!oldestBlast||site.age>oldestBlast.age))oldestBlast=site
     if(kind==='structure'&&dist2(site,at)<10&&Math.abs(site.y-y)<3){
       site.duration=Math.min(240,site.age+duration)
       return site
     }
   }
-  const site=count<limit?{}:oldest
+  // A barrage should not immediately displace a player's smoke screen.
+  // Prefer replacing the oldest ordinary blast cloud in the shared pool.
+  if(kind==='smoke'&&count>=limit&&!oldestBlast&&!at.screen)return false
+  const site=count<limit?{}:oldestBlast??oldest
+  if(kind==='smoke')site.screen=!!at.screen
   if(count<limit){
     fx.sites.push(site)
     if(kind==='smoke')fx.smoke.push(site)

@@ -21,7 +21,7 @@ import {lerp,PI} from './world.js'
 import {eye} from './sim.js'
 import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
-import {sightFov} from './optic.js'
+import {aimCamera,sightFov} from './optic.js'
 import {Inferno} from './inferno.js'
 import {updateVehicles} from './inferno/models.js'
 import {FieldEffects} from './field-effects.js'
@@ -340,9 +340,9 @@ export class View {
       this.eyeSpeed=(this.eyeSpeed-rate*speed*dt)*t
       if(Math.abs(this.eyeHeight-base)<.0006){this.eyeHeight=base;this.eyeSpeed=0}
     }
-    cam.position.set(px,this.sim.world.height(px,pz)+this.eyeHeight+lift,pz)
+    cam.position.set(px+(p.leanX||0),this.sim.world.height(px,pz)+this.eyeHeight+lift,pz+(p.leanZ||0))
     const {yaw,pitch}=sightAngles(p,input)
-    cam.rotation.set(pitch,-yaw,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
+    cam.rotation.z=Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1)-.078*(p.lean||0)*motion
     if(jeep)chaseCamera(this,jeep,input)
     const low=!!(spec.sight.low&&input.lowPower)
     let fov=sightFov(this,spec,p,dt,low,ready,tool,motion)
@@ -350,7 +350,10 @@ export class View {
     const locked=zoom||input.fire||input.aim||p.flash>0
     fov*=1+this.feedback.camera(cam,this.settings,this.feedbackTime,locked)
     if(Math.abs(cam.fov-fov)>.026){cam.fov=fov;cam.updateProjectionMatrix()}
-    cam.updateMatrixWorld()
+    if(jeep){
+      this.aimX=this.aimY=0
+      cam.updateMatrixWorld()
+    }else aimCamera(this,yaw,pitch,input,cam.rotation.z)
     if(!this.renderer.software){
       try{bakeSun(this.renderer,this.scene,this.env,this.quality)}
       catch{this.recoverWebGL()}
@@ -366,7 +369,7 @@ export class View {
     this.effects.update(sim,this.feedbackTime,cam,this.settings.combatEffects??1,this.canvas.height)
     updateVehicles(sim,this.effects,this.clock)
     drawJeeps(this)
-    positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion,low,this.settings.combatEffects)
+    positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion,low,this.settings.combatEffects,input)
     this.gun.visible=alive&&!jeep&&!zoom&&!treating&&!this.scoped
     const rig=this.gun.userData
     rig.cases.update(cam,rig,spec,p.id,this.clock,motion&&this.gun.visible&&!p.melee&&!tool)
@@ -397,6 +400,8 @@ export class View {
     // Reuse one depth attachment from the first flash. Low skips the
     // pass when idle without reallocating the target for every round.
     const {night,air,fire,combatLights}=this.env
+    // In thermal mode alpha describes surface heat, not emissive coverage.
+    this.effects.traces.material.blending=night&&!thermal?T.CustomBlending:T.NormalBlending
     const flash=!thermal&&combatLights?.active
     const resolve=this.quality!=='low'||this.vision||night||air||fire||flash
     if(flash&&this.resolve&&!this.resolve.target.depthTexture){

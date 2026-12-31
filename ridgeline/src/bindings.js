@@ -2,12 +2,12 @@
 // gesture can be reused in disjoint contexts. Default controls are also
 // the canonical events understood by existing menu, map and editor code.
 export const actions=[],byId=Object.create(null)
-const all='field ads scope variable tool bin down',rifle='field ads scope variable',ads='ads scope variable'
+const all='field ads scope variable tool bin down grenade',rifle='field ads scope variable',ads='ads scope variable'
 const field=all+' wheel map',menu='menu layout editor setup arm inspect range rangeAds lobby'
 // These states have to survive a simulation sample. A tap or wheel tick
 // would turn them on and back off before the game could observe them.
 const sustained=new Set(['forward','backward','left','right','lookUp','lookDown','lookLeft','lookRight',
-  'aim','rangeAim','sprint','crouch','hud','queue','mapFine','mapFlick'])
+  'aim','rangeAim','sprint','crouch','hud','queue','mapFine','mapFlick','leanLeft','leanRight','grenade'])
 let section,context
 function group(title,when){section=title;context=when}
 function bind(id,name,keys='',pad='',options={}){
@@ -33,11 +33,14 @@ bind('right','Strafe right','KeyD')
 bind('sprint','Sprint','ShiftLeft ShiftRight','!Pad10',{padWhen:'field',toggle:true})
 bind('crouch','Crouch','!KeyC !ControlLeft','!Pad1',{padWhen:rifle,toggle:true})
 bind('vault','Vault','Space','Pad0',{when:rifle})
-directions('look',['Look up','Look down','Look left','Look right'],true,false,{when:'field ads tool bin'})
+bind('leanLeft','Lean left','Comma Mouse3','',{when:rifle})
+bind('leanRight','Lean right','Period Mouse4','',{when:rifle})
+directions('look',['Look up','Look down','Look left','Look right'],true,false,{when:'field ads tool bin grenade'})
 group('Weapons',rifle)
 bind('fire','Fire weapon','Mouse0 Enter','Pad7')
 bind('aim','Aim down sights','Mouse2','Pad6',{when:rifle+' tool',toggle:true})
-bind('reload','Reload','KeyR','~Pad2',{when:rifle+' tool',padWhen:rifle})
+bind('reload','Reload','KeyR','~Pad2',{when:rifle+' tool',padWhen:'field'})
+bind('ammo','Cycle ammunition','KeyI','Pad2+Pad3',{padWhen:'field'})
 bind('swap','Swap weapon','KeyY','Pad3',{padWhen:ads})
 bind('interact','Interact / revive','KeyE','Pad0',{when:rifle+' tool',padWhen:rifle})
 bind('knife','Silent takedown','KeyV','Pad11')
@@ -47,7 +50,7 @@ bind('powerLow','Decrease magnification','WheelDown','',{when:'variable'})
 directions('dial',['Raise zero','Lower zero','Windage left','Windage right'],true,true,{when:'scope variable',padWhen:ads})
 group('Equipment',all)
 bind('vision','Cycle night / thermal vision','KeyO','^Pad13',{padWhen:'field tool bin'})
-bind('kit','Ready equipment','KeyX','^Pad2',{when:rifle,delay:.45})
+bind('kit','Ready equipment','KeyX','^Pad2',{when:rifle,padWhen:'field',delay:.45})
 bind('kitUse','Use equipment','Mouse0 Enter','Pad7',{when:'tool'})
 bind('kitStow','Stow equipment','KeyX','Pad1 Pad2',{when:'tool'})
 bind('binos','Raise binoculars','KeyB','^Pad12',{when:rifle+' tool',padWhen:'field tool'})
@@ -56,6 +59,12 @@ bind('binZoom','Cycle zoom','Mouse2','Pad6',{when:'bin'})
 bind('binIn','Zoom in','WheelUp','',{when:'bin'})
 bind('binOut','Zoom out','WheelDown','',{when:'bin'})
 bind('binStow','Stow binoculars','KeyB','Pad1 Pad12',{when:'bin'})
+group('Hand grenades','grenade')
+bind('grenade','Show throwing arc','KeyU','Pad2',{when:rifle,padWhen:ads})
+bind('grenadeNext','Next grenade','KeyN WheelDown','Pad15')
+bind('grenadePrev','Previous grenade','WheelUp','Pad14')
+bind('grenadeThrow','Throw grenade','','Pad7')
+bind('grenadeCancel','Cancel throw','Mouse2','Pad1 Pad2')
 group('Squad orders',all)
 bind('switch','Next soldier','KeyZ','~Pad3',{when:'field tool bin down'})
 for(let i=0;i<4;i++)bind('soldier'+i,'Switch to squadmate '+(i+1),'Digit'+(i+4))
@@ -244,7 +253,7 @@ export function validCode(code,device){
 export function validSlot(action,device,value){
   return value===null||validCode(value?.code,device)&&allowedTriggers(action,value.code).includes(value.trigger)
 }
-export function cleanBindings(raw){
+export function cleanBindings(raw,migrate=false){
   const result={}
   if(!raw||typeof raw!=='object')return result
   for(const action of actions)for(let i=0;i<4;i++){
@@ -252,6 +261,14 @@ export function cleanBindings(raw){
     if(!Object.hasOwn(raw,slot))continue
     const item=raw[slot]
     if(validSlot(action,i>>1,item))result[slot]=item&&{code:item.code,trigger:item.trigger}
+  }
+  // Existing profiles may have assigned a newly introduced shortcut.
+  // Leave that action intact, including its alternate, across upgrades.
+  if(migrate)for(const id of ['leanLeft','leanRight','ammo','grenade','grenadeNext','grenadePrev','grenadeThrow','grenadeCancel']){
+    for(let i=0;i<4;i++){
+      const key=id+'.'+i
+      if(!Object.hasOwn(result,key)&&conflicts({bindings:result},id,i,slotDefault({},id,i)).length)result[key]=null
+    }
   }
   return result
 }

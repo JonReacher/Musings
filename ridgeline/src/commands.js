@@ -1,10 +1,12 @@
 import {actions,targeted,draftEdits,MAX_STOPS,sameRoute,canStage,stagedLabel,hasRoute,routeRule,canChangeStop} from './orders.js'
 import {nearCase} from './intel.js'
+import {beginReload} from './firing.js'
 import {identify,clearSync,dropSyncPair} from './sync.js'
 import {groups,leaders,sanitizePoint,formations,roes,cycle,groupOf,eye,seesGuard,focusShot} from './sim.js'
 import {pos,dist2,clamp,PI} from './world.js'
 import {chooseMedic,clearShot,downed,up} from './combat.js'
 import {coverSpot,flankPoint,waypoint} from './tactics.js'
+import {throwGrenade} from './grenades.js'
 
 const moves=['move','moveRoute','slip','push','flankL','flankR','cover']
 const replaces=[...moves,'hold','follow','watch','suppress','focus']
@@ -150,8 +152,8 @@ export function focusTarget(sim,lead,loc){
 
 // Resolve intent in the authoritative simulation. A guest can press Down
 // twice or change fire rules before the first state update arrives.
-export const commandTypes=['reload','interact','order','standby','quick','toggleHold','identify','clearSync','planRoe',
-  'swap','switch','vault','takedown','tag','tool']
+export const commandTypes=['reload','ammo','interact','order','standby','quick','toggleHold','identify','clearSync','planRoe',
+  'swap','switch','vault','takedown','tag','tool','throw']
 export function applyCommand(sim,side,type,args){
   const lead=sim.players[side]
   if(!lead||sim.status!=='live'||!Array.isArray(args)||!commandTypes.includes(type))return
@@ -161,6 +163,8 @@ export function applyCommand(sim,side,type,args){
   }
   if(type==='swap')return !args.length&&sim.swapWeapon(side)
   if(type==='reload'){sim.reload(side);return}
+  if(type==='throw')return args.length===3&&throwGrenade(sim,lead,...args)
+  if(type==='ammo')return !args.length&&beginReload(sim,lead,true)
   if(type==='tool'){
     const [yaw,pitch]=args
     if(args.length!==2||!Number.isFinite(yaw)||Math.abs(yaw)>2*PI||!Number.isFinite(pitch)||pitch< -1.37||pitch>1.29)return false

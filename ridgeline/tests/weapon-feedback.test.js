@@ -103,6 +103,32 @@ test('a nearby wall adds a timed reflection and repeated shots reuse the acousti
   assert(probes>survey)
 })
 
+test('gunfire adapts to the source enclosure and pulls back distant tails as the mixer fills',()=>{
+  const {sim,p,emit,cues,app}=field()
+  const room={k:'house'}
+  sim.world.roomAt=x=>x<0?room:null
+  sim.world.roadDistance=()=>8
+  const take=(x,id=p.id)=>{
+    cues.length=0
+    app.sound.ctx.currentTime++
+    sim.units[id].x=x
+    emit('shot',{id})
+    return Object.fromEntries(cues.map(([name,level,options])=>[name,{level,...options}]))
+  }
+  const street=take(.2),hall=take(-.2)
+  assert(street.valley.cutoff>4000)
+  assert(!hall.valley&&hall.report.delay<street.valley.delay)
+  assert(hall.brass.level>street.brass.level)
+  room.k='tent'
+  assert(take(-.2).valley.level<street.valley.level)
+  const buddy=sim.squads[0][0],quiet=take(58,buddy.id)
+  app.sound.voices={size:48}
+  const busy=take(58,buddy.id)
+  assert(quiet.valley&&!busy.valley)
+  assert(busy.carbine.level<quiet.carbine.level)
+  assert.equal(take(.2).carbine.level,street.carbine.level)
+})
+
 test('the nearest visible part selects wood, masonry, metal, glass or soil on the original ray',()=>{
   for(const [kind,x,y,material] of [['wall',0,1,'stone'],['crate',.38,.38,'wood'],
     ['fir',0,1.4,'wood'],['truck',0,1.75,'glass'],['truck',0,1.13,'metal'],['armor',0,1.1,'metal']]){

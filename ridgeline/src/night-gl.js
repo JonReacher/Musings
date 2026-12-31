@@ -47,6 +47,9 @@ export const nightFragment=`
   }
 
   vec3 moonlight(vec4 raw,vec3 color){
+    // Match the software tracer core threshold (48% coverage). A tracer
+    // emits its own light even against the sky or during a power outage.
+    if(raw.a>.06&&raw.a<.13)return raw.rgb;
     float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).r;
     float l=luminanceOf(color);
     if(z>=1.)return nightSky(l,eyeRay);

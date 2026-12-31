@@ -27,6 +27,7 @@ import {recoveryPanel} from './diagnostics.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
 export const defaults={...defaultGraphics,assetQuality:defaultAssets,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,blastHearing:true,
   voice:true,radioVolume:85,radioBrief:false,radioCaptions:false,shake:1,combatEffects:1,
+  autoFullscreen:true,aimExpo:0,aimDeadzone:0,
   bindings:{},swapSticks:false,swapMapSticks:false,swapMenuSticks:false,hudMode:'full',hudParts:{},humanSuppression:'full',aiSuppression:'full',
   sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
@@ -78,7 +79,7 @@ export function home(app){
   </div>
   ${app.graphicsTrial?graphicsPreview(app.settings):
     `<div class="flare-label">${ico('pin')}<div><b>Karska Pass</b><div class="mono">05:40 &nbsp; / &nbsp; First light</div></div></div>`}
-  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad,app.settings)}</div><div class="mono build-text">Demo &nbsp; v0.9.0</div></footer>`
+  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad,app.settings)}</div><div class="mono build-text">Demo &nbsp; v0.10.0</div></footer>`
 }
 export function hints(pad,settings={}){
   return `<div class="hint">${pad?key(promptFor(settings,'navUp navDown navLeft navRight',true,'D-pad')):key(buttonLabel(settings,'navUp'))+key(buttonLabel(settings,'navDown'))} Navigate</div><div class="hint">${key(buttonLabel(settings,'confirm',pad))} Select</div><button class="hint" data-do="controls">${key(buttonLabel(settings,'guide',pad))} Controls</button>`
@@ -132,7 +133,7 @@ export function briefing(app){
           'Rangers are fighting for three crossings. Watch from the ridge or join their advance. Your squad starts on return fire.':range?
           'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel&&!map.collectIntel?
           'Break through either camp, then push into Siesta. Watch for patrols in the agave field and the east wash.':depot?
-          'Set up an Engineer. Try Anti-vehicle on the truck or Anti-armor on the carrier to its right. Equip with '+keyHint(s,'kit','X','Hold X')+' and fire with '+keyHint(s,'kitUse','Click','RT')+'.':
+          'Set up an Engineer. Try Anti-vehicle on the truck or Anti-armor on the carrier to its right. Lower your sights, equip with '+keyHint(s,'kit','X','Hold X')+' and fire with '+keyHint(s,'kitUse','Click','RT')+'.':
           app.practice?
           'Four sentries face away. Hold '+keyHint(s,'aim','Right click','LT')+' to aim and press '+keyHint(s,'identify','Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':
           missionBrief(app)}</p>
@@ -228,6 +229,15 @@ function bindings(s){
       if(id==='identify')keyboard=aimedLabel(s,id,false)
       if(pad!=='—')pad=buttonLabel(s,'aim',true)+' + '+pad
     }
+    if(id==='grenade'){
+      if(keyboard!=='—')keyboard='Hold '+keyboard
+      pad=aimedLabel(s,id,true)
+    }
+    if(id==='grenadeThrow'){
+      const ready=buttonLabel(s,'grenade')
+      if(ready!=='—')keyboard='Release '+ready+(keyboard==='—'?'':' / '+keyboard)
+    }
+    if(id==='grenadeCancel')keyboard=keyboard==='—'?'Esc':keyboard+' / Esc'
     if(id==='armory')label='Open from Squad setup'
     if(id==='inspect')label='Inspect full screen'
     if(id==='mark')label='Mark guard or location'
@@ -242,6 +252,7 @@ function bindings(s){
   return rows
 }
 function rangeText(key,value){
+  if(key==='aimDeadzone'||key==='aimExpo')return value?value+(key==='aimExpo'?'%':'°'):'Off'
   if(key==='shake'||key==='combatEffects')return Math.round(value*100)+'%'
   return value+({volume:'%',weaponVolume:'%',radioVolume:'%',deadzone:'%',fov:'°',windSpeed:' mph'}[key]||'')
 }
@@ -266,9 +277,12 @@ export function settings(app,tab='settings'){
       <p><b>Copy intel.</b> Approach with a teammate, press ${keyHint(s,'interact','E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover a pair.</b> On the map, select <b>Recon point</b> in Movement. Place the last stop on a gold case and send the pair with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}
       <p><b>Squad setup.</b> Give any role to each of your five soldiers, including yourself. In co-op, both leaders see changes live. Each soldier keeps their kit, health and ammo when you switch.</p>
-      <p><b>Armory.</b> Select a soldier and press ${keyHint(s,'armory','W','RT')} to fit their primary and sidearm. In the field, swap with ${key(buttonLabel(s,'swap'),aimedLabel(s,'swap',true))}. Aim and use ${key(promptFor(s,'power powerHigh powerLow',false,'N or Scroll'),aimedLabel(s,'power',true))} to switch power on a variable scope. In ADS, use ${keyHint(s,'dialUp dialDown','↑ ↓','↑ ↓')} to set zero and ${keyHint(s,'dialLeft dialRight','← →','← →')} for windage (0.1 mil per click). Lower the rifle for squad commands. Hold aim for three seconds to settle your sights. Crouch and stay still to brace a fitted bipod. Pace follow-up shots to let the muzzle settle.</p>
+      <p><b>Armory.</b> Select a soldier and press ${keyHint(s,'armory','W','RT')} to fit their primary and sidearm. In the field, swap with ${key(buttonLabel(s,'swap'),aimedLabel(s,'swap',true))}. Aim and use ${key(promptFor(s,'power powerHigh powerLow',false,'N or Scroll'),aimedLabel(s,'power',true))} to switch power on a variable scope. In ADS, use ${keyHint(s,'dialUp dialDown','↑ ↓','↑ ↓')} to set zero and ${keyHint(s,'dialLeft dialRight','← →','← →')} for windage (0.1 mil per click). Lower the rifle for squad commands. Hold aim for three seconds to settle your sights. Pace follow-up shots to let the muzzle settle.</p>
+      <p><b>Ammunition.</b> On a controller, lower your sights first. Use ${keyHint(s,'ammo','I','X + Y')} to cycle loads and reload. Tracers reveal your firing lane. Match rounds tighten groups. CQB rounds do more damage up close and less at distance.</p>
+      <p><b>Cover.</b> While aiming, hold ${key(buttonLabel(s,'sprint')+' + '+buttonLabel(s,'left')+' or '+buttonLabel(s,'right'),buttonLabel(s,'crouch',true)+' + '+padLayout(s).move+' ← →')} to peek. Aim while stationary at a flat ledge to mount a fitted bipod. Move, lean or lower the rifle to release it. Vault barriers and sandbags with ${keyHint(s,'vault','Space','A')} when the landing is clear.</p>
+      <p><b>Hand grenades.</b> ${key('Hold '+buttonLabel(s,'grenade'),'Press '+aimedLabel(s,'grenade',true))} to preview the arc. Use ${keyHint(s,'grenadePrev grenadeNext','Scroll or N','← →')} to select frag, smoke, incendiary or phosphorus. ${key('Release '+buttonLabel(s,'grenade'),'Press '+buttonLabel(s,'grenadeThrow',true))} to throw or use ${keyHint(s,'grenadeCancel','RMB','B')} to cancel. Check the landing area for friendlies first.</p>
       <p><b>Squad jeeps.</b> Check the map near insertion. Press ${keyHint(s,'interact','E','A')} beside a jeep to drive. Nearby soldiers on Follow board with you. Use movement controls to accelerate, reverse and steer. Release to brake and interact again to dismount together.</p>
-      <p><b>Role equipment.</b> Press ${keyHint(s,'kit','X','Hold X')} to ready it. Check the target and use ${keyHint(s,'kitUse','Click','RT')} to activate. Riflemen treat wounds and Support shares ammunition across both squads. After combat, teammates revive casualties and treat wounds automatically.</p>
+      <p><b>Role equipment.</b> On a controller, lower your sights first. Use ${keyHint(s,'kit','X','Hold X')} to ready it. Check the target and use ${keyHint(s,'kitUse','Click','RT')} to activate. Riflemen treat wounds and Support shares ammunition across both squads. After combat, teammates revive casualties and treat wounds automatically.</p>
       <p class="pad-key"><b>Choose a pair.</b> ${s.cyclePairs?'Cycle with '+buttonLabel(s,'pair1',true)+' or '+buttonLabel(s,'pair2',true)+'.':'Use '+buttonLabel(s,'pair1',true)+' for Pair 1 and '+buttonLabel(s,'pair2',true)+' for Pair 2. Press the same button again for all four.'} ${buttonLabel(s,'hold',true,true)} stops the selection or regroups a pair already holding.</p>
       <p class="pad-key"><b>Quick order.</b> ${key(promptFor(s,'quick',true,padBindings(s).quickKey))} sends the order shown. Aim at ground to move, a casualty to send a medic or a guard to focus fire. Hold Fire, On My Shot or a blocked shot changes that to Watch.</p>
       <p><b>Command wheel.</b> Tap ${keyHint(s,'wheel','Q','LB')}, point with ${key('Mouse',padLayout(s).move)} and press ${keyHint(s,'wheelConfirm','Click','A')}. ${s.toggle?'':'Or hold the wheel button and release on an order.'}</p>
@@ -280,7 +294,7 @@ export function settings(app,tab='settings'){
       <p>Under <b>Coordination</b>, select <b>Stand by</b> before an order. Once both leaders are ready, either can use <b>Execute</b> to start all staged orders together.</p>
       <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your initial orders are <b>${app.map?.initialRoe==='return'?'Return fire':'Weapons free'}</b>. Use <b>Hold fire</b> for a quiet approach.</p>
       <p>Switch to a standing squadmate with ${keyHint(s,'switch','Z without aim','Tap Y')}. Your previous soldier takes their place in the pair.</p>
-      <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. Hold ${keyHint(s,'interact','E','A')} nearby for 5 seconds to revive within 20 seconds. On death you take over a surviving squadmate.</p>
+      <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. Hold ${keyHint(s,'interact','E','A')} nearby for 5 seconds to revive within 20 seconds. Another bullet kills a downed soldier immediately. On death you take over a surviving squadmate.</p>
       <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${keyHint(s,'knife','V','RS')} to use the knife. Use ${keyHint(s,'binos','B','Hold ↑')} for binoculars and ${keyHint(s,'binTag','Click','RT')} to tag a guard. ${app.map?.battlefield?.territory?'Cover the approaches as your squad moves in.':app.map?.intel?'Mark sentries before moving a pair to a case.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>
       <p class="keyboard-key">Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use ${key(promptFor(s,'lookLeft lookRight lookUp lookDown',false,'the arrow keys'))} and ${key(promptFor(s,'fire',false,'Enter'))}. Press ${key(buttonLabel(s,'lock'))} to retry capture.</p>
@@ -297,6 +311,8 @@ export function settings(app,tab='settings'){
         <p class="muted small">Enhanced uses WebGL 2 for finer materials, lighting and smoother edges up to 1080p. Software uses High · Fast instead. Turn off adaptation for fixed resolution. Renderer changes apply on deployment.</p>
         ${recoveryPanel(app)}
         ${range('fov','Field of view',56,85,1)+toggle('motion','Head bob and weapon animation')+toggle('fps','Show performance')}
+        ${toggle('autoFullscreen','Start in fullscreen')}
+        <p class="muted small">Fullscreen starts on your first click or key press. In supported browsers, tap Esc to pause and hold Esc to exit fullscreen.</p>
         <div class="eyebrow gap">Combat feedback</div>
         ${range('combatEffects','Visual intensity',0,1,.05)+range('shake','Camera shake',0,1,.05)}
         <p class="muted small">Visual intensity adjusts flashes, dust and suppression blur. Turning off head bob also disables shake. Neither setting changes aim.</p>
@@ -316,6 +332,8 @@ export function settings(app,tab='settings'){
       </section>
       <section class="pane stack"><div class="eyebrow">Input</div>
         ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+range('deadzone','Stick dead zone',5,40,1)+toggle('invert','Invert look Y')}
+        ${range('aimExpo','Aim expo',0,100,5)+range('aimDeadzone','Aim deadzone',0,8,.5)}
+        <p class="muted small">Expo slows fine mouse and stick movements. Inside the aim deadzone the weapon and reticle move while your view stays still. The camera follows at the edge.</p>
         ${choice('rumble','Controller vibration',{off:'Off',light:'Light',strong:'Strong'})}
         <p class="muted small">Feel recoil, reloads, weapon swaps, scope changes, hits, blasts and orders on supported controllers. Vibration works with audio muted.</p>
         <div class="eyebrow gap">Squad orders</div>
@@ -326,7 +344,7 @@ export function settings(app,tab='settings'){
         <div class="line"></div>
         <div class="row">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
         <p class="muted small">Switch between keyboard and controller at any time. If you move or turn with the sticks at rest, raise the dead zone.</p>
-        <div class="row wrap">${btn('Fullscreen','full','full','slim')+btn('Reset settings','resetSettings','rotate','slim')}</div>
+        <div class="row wrap">${btn(document.fullscreenElement?'Exit fullscreen':'Fullscreen','full','full','slim')+btn('Reset settings','resetSettings','rotate','slim')}</div>
         ${!app.sim&&!app.net&&!app.playtest?`<div class="eyebrow gap">Graphics test</div>
         <div class="row wrap">${btn('GPU diagnostics','gpu-open','gpu')+btn('Run 60 s benchmark','bench-run','play')+btn('Camera views','bench-overlook','eye')}</div>
         <p class="muted small">Press ${key(buttonLabel(s,'stats'))} in a mission to inspect frame timing and resolution.</p>`:''}

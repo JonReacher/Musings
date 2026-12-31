@@ -2,6 +2,7 @@ import {buttonLabel,wheelCode} from './bindings.js'
 import {InputRouter} from './input-router.js'
 import {inputContext,triggerAction,sendShortcut} from './input-actions.js'
 import {sightAngles} from './handling.js'
+import {moveAim,response,mouseResponse} from './aim.js'
 import {adjustDial} from './scope.js'
 import {$,$$,toast} from './ui.js'
 import {clamp,PI} from './world.js'
@@ -10,6 +11,7 @@ import {OPTICS,takedownTarget} from './combat.js'
 import {KITS,TOOLS,weaponFor} from './kits.js'
 import {fovFor,powerFor} from './arsenal.js'
 import {toolPreview} from './equipment.js'
+import {grenadePreview,nextGrenade} from './grenades.js'
 import {hints,padStatus} from './menu.js'
 import {readPad,dpadPress,padGroup,pulse,advancePulse,stopPulse} from './gamepad.js'
 import {quickOrder} from './command-target.js'
@@ -76,11 +78,14 @@ export class Controls{
     })
   }
   resetPad(){
+    this.leanButton=false;this.padDuck=false
     this.padSprint=false;this.sticks=[0,0,0,0];this.previousAxes=this.sticks;this.padButtons=[]
     this.padWait=0;this.padDir=''
   }
   reset(){
     this.stopRumble()
+    this.freeYaw=this.freePitch=this.lastMouse=0
+    this.grenade=this.throwAge=null
     this.router.reset();this.physical.clear();this.sprintLatch=this.reveal=false
     this.keys.clear();this.mouseFire=false;this.mouseAim=false;this.drag=null
     this.zoom=0;this.reviveId=null;this.tool=false
@@ -119,22 +124,45 @@ export class Controls{
   }
   // The tool is a local aiming mode. Only one deliberate trigger edge sends
   // a use command. Never convert a held launcher trigger into rifle fire.
-  setTool(ready,used=false){
+  setTool(ready,used=false,grenade=null){
     const app=this.app,p=app.sim?.players[app.side]
     this.router.cancelPending()
     if(ready){
       if(!p?.hp||this.zoom||p.melee||p.vault||app.waiting||this.reviveId!=null)return
-      if(!p.charges)return app.feedback(TOOLS[KITS[p.kit].tool].name+' empty')
+      if(grenade==null&&!p.charges)return app.feedback(TOOLS[KITS[p.kit].tool].name+' empty')
+      this.throwAge=null
     }
+    this.grenade=grenade
     this.tool=ready;this.padSprint=false
     this.mouseFire=false;this.drag=null;app.tapFire=false
     if(!used)app.weapons.ready(KITS[p.kit].tool,ready)
+  }
+  readyGrenade(){
+    const {sim,side}=this.app,p=sim.players[side]
+    if(!p.hp||p.id!==this.actor||this.tool)return
+    const index=nextGrenade(p.grenades)
+    if(index==null)return this.app.feedback('No hand grenades left')
+    this.setTool(true,false,index)
+  }
+  cycleGrenade(direction){
+    const {sim,side,sound}=this.app
+    const index=nextGrenade(sim.players[side].grenades,this.grenade,direction)
+    if(index!=null&&index!==this.grenade){this.grenade=index;sound.tick()}
   }
   useTool(){
     const app=this.app,p=app.sim.players[app.side]
     // A switch or a guest snapshot can change the leader between input
     // events. Never spend that soldier's charge using the previous view.
     if(!this.tool||app.waiting||!p.hp||this.actor!==p.id)return
+    if(this.grenade!=null){
+      const {reason}=grenadePreview(app.sim,p,this.grenade,this.yaw,this.pitch,false)
+      if(reason){app.feedback(reason);return}
+      app.command('throw',this.grenade,this.yaw,this.pitch)
+      app.sound.cue('swipe',.3,{rate:.8})
+      this.throwAge=0
+      this.setTool(false,true)
+      return
+    }
     const at=toolPreview(app.sim,p,this.yaw,this.pitch)
     if(at.reason){app.feedback(at.reason);return}
     app.command('tool',this.yaw,this.pitch)
@@ -143,7 +171,7 @@ export class Controls{
   optics(on){
     const p=this.app.sim.players[this.app.side]
     if(on&&(p.hp<=0||p.vault||p.melee))return
-    this.tool=false;this.router.cancelPending()
+    this.tool=false;this.grenade=null;this.router.cancelPending()
     this.zoom=on?OPTICS[0]:0;this.padSprint=false
     this.mouseFire=false;this.mouseAim=false;this.app.tapFire=false;this.reviveId=null
     this.app.sound.tick()
@@ -356,7 +384,8 @@ export class Controls{
     if(this.drag){x=e.clientX-this.drag.x;y=e.clientY-this.drag.y;this.drag.x=e.clientX;this.drag.y=e.clientY;this.drag.travel+=Math.abs(x)+Math.abs(y)}
     if(Math.abs(x)>1200||Math.abs(y)>1200)return
     this.mouseX=clamp(this.mouseX+x,-70,70);this.mouseY=clamp(this.mouseY+y,-70,70)
-    const gain=.00218*app.settings.sens*(this.zoom?1/this.zoom:this.mouseAim?this.aimGain(.52):1)
+    const expo=mouseResponse(this,e,x,y,app.settings.aimExpo)
+    const gain=.00218*app.settings.sens*expo*(this.zoom?1/this.zoom:this.mouseAim?this.aimGain(.52):1)
     this.look(x*gain,-y*gain)
   }
   look(x,y){
@@ -365,7 +394,8 @@ export class Controls{
       this.pitch=clamp(this.pitch+(this.app.settings.invert?-y:y),-.95,.32)
       return
     }
-    this.yaw=(this.yaw+x)%(2*PI);this.pitch=clamp(this.pitch+(this.app.settings.invert?-y:y),-1.37,1.29)
+    const {settings,view}=this.app
+    moveAim(this,x,settings.invert?-y:y,this.zoom||this.tool?0:settings.aimDeadzone,view?.camera?.fov||67)
   }
   aimGain(standard){
     if(this.tool)return standard
@@ -379,6 +409,7 @@ export class Controls{
     const app=this.app,live=app.screen==='game'&&!app.radial?.active&&!app.waiting
     const down=app.sim?.players[app.side].hp<=0
     if(down){
+      this.grenade=this.throwAge=null
       this.zoom=0;this.reviveId=null;this.mouseFire=false;this.tool=false
       app.tapFire=false
     }
@@ -388,17 +419,32 @@ export class Controls{
       i.z=clamp(k('KeyW')-k('KeyS')-z,-1,1)
       i.zoom=this.zoom
       i.tool=this.tool
+      if(this.grenade!=null)i.grenade=this.grenade
+      if(this.throwAge!=null){
+        i.throwAge=this.throwAge
+        if((this.throwAge+=dt)>=.36)this.throwAge=null
+      }
       i.lowPower=this.lowPower.has(app.sim.players[app.side])
       i.fire=!i.tool&&!i.zoom&&!!this.mouseFire
       i.aim=this.aiming()
       if(this.reviveId!=null&&k('KeyE'))i.revive=this.reviveId
       if(i.z<.1||i.aim||i.zoom)this.padSprint=false
       i.sprint=!i.tool&&!!(k('ShiftLeft')||this.sprintLatch||this.padSprint)
-      const gain=(i.zoom?1/i.zoom:i.aim?this.aimGain(.48):1)*dt,turn=n=>n*Math.abs(n)*.76+n*.24
+      const leanKeys=i.aim&&!i.tool&&k('ShiftLeft')
+      const leanPad=i.aim&&!i.tool&&this.leanButton
+      i.lean=clamp(k('leanRight')-k('leanLeft')+(leanKeys?k('KeyD')-k('KeyA'):0)+
+        (leanPad&&Math.abs(x)>.24?Math.sign(x):0),-1,1)
+      if(leanKeys||leanPad)i.x=0
+      if(leanPad)i.z=0
+      const gain=(i.zoom?1/i.zoom:i.aim?this.aimGain(.48):1)*dt
+      const expo=response(Math.hypot(h,v),app.settings.aimExpo)
+      const turn=n=>(n*Math.abs(n)*.76+n*.24)*expo
       this.look((turn(h)*2.83*app.settings.pad+(k('ArrowRight')-k('ArrowLeft'))*1.95)*gain,
         (-turn(v)*2.24*app.settings.pad+(k('ArrowUp')-k('ArrowDown'))*1.3)*gain)
     }
     const actor=app.sim.players[app.side]
+    if(down||actor.transport!=null||actor.vault||actor.melee||i.tool||i.zoom)this.freeYaw=this.freePitch=0
+    i.freeYaw=this.freeYaw;i.freePitch=this.freePitch
     if(app.side===1&&!actor.drawn&&actor.primary.power>1){
       // Send absolute settings, including the defaults after a rejoin.
       i.zero=actor.dial?.zero??actor.primary.zero
@@ -501,7 +547,7 @@ export class Controls{
   // and a trigger held through the map never count as rifle aim.
   aiming(){
     const {sim,side}=this.app,p=sim.players[side]
-    return p.hp>0&&!this.zoom&&!p.melee&&!p.vault&&!!this.mouseAim
+    return p.hp>0&&!this.zoom&&this.grenade==null&&!p.melee&&!p.vault&&!!this.mouseAim
   }
   knife(){
     const {sim,side}=this.app
@@ -584,6 +630,22 @@ export class Controls{
       if(live&&(this.tool!==tool||!!this.zoom!==zoom||app.sim.players[app.side].id!==actor))break
       dispatch(i)
       if(screen!==app.screen)return
+    }
+    // The crouch toggle doubles as a peek modifier while aiming. Releasing
+    // the button before centering the stick must not send us out of cover.
+    if(this.leanButton){
+      if(!inField||this.tool||this.zoom)this.leanButton=this.padDuck=false
+      else{
+        if(Math.abs(this.sticks[0])>.24)this.padDuck=false
+        if(!this.router.held('crouch')||!this.aiming()){
+          if(this.padDuck)this.crouch=!this.crouch
+          else if(Math.hypot(this.sticks[0],this.sticks[1])>.1){
+            this.moveBlocked=true
+            this.sticks[0]=this.sticks[1]=0
+          }
+          this.leanButton=this.padDuck=false
+        }
+      }
     }
     const b=Array(17).fill(false)
     for(const i of this.pulses)b[i]=true

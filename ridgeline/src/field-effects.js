@@ -2,11 +2,13 @@ import * as T from 'three'
 import {height,PI} from './world.js'
 import {Batch} from './mesh.js'
 import {itemModel} from './weapon-models.js'
+import {canister} from './weapons/canister.js'
+import {grenades} from './grenades.js'
 import {carrierHull} from './scenery.js'
 import {scorchedTruck,scorchedCarrier} from './high/vehicles.js'
 import {VEHICLES} from './kits.js'
 import {budgets,blastScale} from './effect-catalog.js'
-import {tracerMesh,projectTracer} from './tracers.js'
+import {tracerLife,tracerMesh,projectTracer} from './tracers.js'
 import {Emitters,ShellTrails,impactCloud,blastCloud} from './combat-particles.js'
 
 // The fire starts at the engine. Tag complete panels so a damaged vehicle
@@ -70,6 +72,20 @@ function carrierDamage(disabled,high){
 }
 const damageModels={truck:wreck,armor:high=>carrierDamage(true,high),damaged:high=>carrierDamage(false,high)}
 
+// Place fire on the same side of cover as its source. Cache the stationary
+// footprint per canister, including on guests that replace their snapshots.
+function fireSpots(world,g,r){
+  const points=[]
+  for(let i=0;i<13;i++){
+    const a=i*2.4,d=.77*r*Math.sqrt(i/13)
+    const x=g.x+d*Math.cos(a),z=g.z+d*Math.sin(a)
+    const h=world.meshGround(x,z),y=Math.abs(h-g.y)<.85?h:g.y
+    if(i&&world.trace(g,{x,z},g.y,y+.3,0,false,true)<=1)continue
+    points.push({x,y,z})
+  }
+  return {x:g.x,y:g.y,z:g.z,points}
+}
+
 // One depth-tested draw for all smoke, sparks, beacons and projectiles. Both
 // renderers consume the same positions, radii, tints and alpha falloff.
 const capacity=budgets.particles
@@ -109,16 +125,18 @@ export class FieldEffects {
     this.cloud=billboards()
     this.solids=new T.Group()
     this.mines=[];this.vehicles={truck:[],armor:[],damaged:[]}
+    this.canisters=grenades.map(()=>[])
     this.traces=tracerMesh()
     this.cloud.add(this.traces)
     this.bursts=new Emitters(budgets.blasts,2.45)
-    this.rounds=new Emitters(budgets.traces,.115)
+    this.rounds=new Emitters(budgets.traces,tracerLife)
     this.hits=new Emitters(budgets.impacts,.84)
     this.trails=new ShellTrails()
     this.reset()
   }
   reset(){
     this.bursts.reset();this.rounds.reset();this.hits.reset();this.trails.reset()
+    this.burns=[]
     this.traces.geometry.instanceCount=0
     this.traces.visible=false
     this.gain=1
@@ -161,11 +179,11 @@ export class FieldEffects {
     Object.assign(this.bursts.add(time),{x,y,z,s})
     this.trails.advance(e,id,time,true)
   }
-  impact({start,end,id,material,normal,solid},time,local,s=1){
+  impact({start,end,id,material,normal,solid,tracer},time,local,s=1){
     const prior=this.rounds.get(0,time)
     // A shotgun dispatches one impact per pellet, sharing one visible wake.
     if(s>.5||prior?.time!==time||prior.id!==id)
-      Object.assign(this.rounds.add(time),{start,end,local,id,s})
+      Object.assign(this.rounds.add(time),{start,end,local,id,s,tracer})
     if(solid)Object.assign(this.hits.add(time),{start,end,material,normal,s})
   }
   detail({x,y,z},scale){
@@ -174,11 +192,43 @@ export class FieldEffects {
     const d2=((p.x-x)**2+(p.y-y)**2+(p.z-z)**2)/(k*k)
     return d2<20**2?2:d2<60**2?1:0
   }
+  drawThrown(sim){
+    const count=grenades.map(()=>0)
+    for(const g of sim.thrown){
+      const {x,y,z,index,age}=g,spec=grenades[index]
+      if(!g.burning){
+        const part=this.part(this.canisters[index],count[index]++,()=>canister(index).geometry())
+        part.position.set(x,y,z)
+        part.rotation.set(g.rest!=null?PI/2:age*11,g.owner+age*4,0)
+        this.puff(x,y,z,.13,spec.band,.62)
+        continue
+      }
+      // Keep the lingering hazard visible even at minimum effects intensity.
+      const fade=Math.min(1,(spec.duration-age)*3)
+      const slot=g.owner*grenades.length+index,r=spec.radius
+      const site=this.burns[slot]
+      if(!site||site.x!==x||site.y!==y||site.z!==z)this.burns[slot]=fireSpots(sim.world,g,r)
+      const detail=this.detail(g,1),{points}=this.burns[slot],stride=detail&&sim.thrown.length<5?1:2
+      for(let i=0;i<points.length;i+=stride){
+        const {x:u,y:level,z:v}=points[i]
+        const flicker=Math.sin(age*11+i*2.74),lift=(age*.67+i*.31)%1
+        const h=1.1+.3*flicker,w=r*(.21+.037*flicker)
+        if(detail&&stride===1){
+          if(!spec.smoke)this.puff(u+.65*lift*lift,level+.72+2*lift,v,w*(1+lift),0x383336,.48*fade*(1-lift))
+          this.puff(u+.15*flicker,level+h*.81,v,w*.62,spec.smoke?0xffc369:0xff6d17,.86*fade)
+          this.puff(u+.36*lift,level+.4+1.8*lift,v,.056,0xffb43a,fade*(1-lift))
+        }
+        this.puff(u,level+h*.4,v,w,spec.smoke?0xffb362:0xff5715,.93*fade)
+        this.puff(u,level+h*.21,v,w*.64,spec.smoke?0xffffdb:0xffcc5c,fade)
+      }
+    }
+  }
   update(sim,time,camera,gain=1,h=540){
     this.camera=camera
     const g=this.cloud.geometry
     g.instanceCount=0
     for(const part of this.solids.children)part.visible=false
+    if(sim.thrown?.length)this.drawThrown(sim)
     for(const shot of sim.shells){
       const {x,y,z,kind}=shot,r=kind==='grenade'?.105:kind==='heavyrocket'?.227:.18
       this.puff(x,y,z,r*2.6,kind==='grenade'?0xffbc32:0xff682c,.69)
@@ -206,7 +256,7 @@ export class FieldEffects {
     }
     this.gain=1
     this.traces.visible=lines.instanceCount>0
-    if(this.traces.visible)lines.attributes.path.needsUpdate=lines.attributes.profile.needsUpdate=true
+    if(this.traces.visible)lines.attributes.path.needsUpdate=lines.attributes.profile.needsUpdate=lines.attributes.tint.needsUpdate=true
     const counts={truck:0,armor:0,damaged:0}
     for(let index=0;index<sim.vehicles.length;index++){
       const {k,x,y,z,r,s,integrity,matrix}=sim.vehicles[index]
@@ -250,7 +300,7 @@ export class FieldEffects {
         }
       }
     }
-    this.solids.visible=!!(counts.truck||counts.armor||counts.damaged||sim.mines.length)
+    this.solids.visible=!!(counts.truck||counts.armor||counts.damaged||sim.mines.length||sim.thrown?.length)
     this.cloud.visible=g.instanceCount>0||this.traces.visible
     if(this.cloud.visible)g.attributes.centerSize.needsUpdate=g.attributes.tone.needsUpdate=true
   }

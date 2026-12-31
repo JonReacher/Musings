@@ -45,12 +45,12 @@ function street(){
   return map
 }
 
-function deploy(map,cues){
+function deploy(map,cues,battleSeed=8){
   const edits=new MapEdits(map)
   edits.change(m=>configureEffects(m,cues))
   const exported=exportMission(edits.map)
   const world=deploymentWorld(readMission(exported))
-  const sim=new Mission(world.map,{world,night:true,battleSeed:8})
+  const sim=new Mission(world.map,{world,night:true,battleSeed})
   const camera=new PerspectiveCamera(58,1.6,.1,250)
   camera.position.set(0,2,17)
   camera.updateMatrixWorld()
@@ -138,12 +138,19 @@ test('Studio export to Commander covers every placement and each effect control 
 test('live Ash Crossing events activate exported cues for territory, waves, vehicle loss, impacts, entry and escalation',()=>{
   const triggers=[{kind:'enter',radius:4},{kind:'capture',point:0},{kind:'loss',point:1},
     {kind:'wave'},{kind:'destroyed'},{kind:'impact'},{kind:'threshold',threshold:1.5}]
-  const run=deploy(infernoMap(),triggers.map(trigger=>({id:'environment.sparks',x:-5,z:50,trigger})))
+  // With mixed infantry, seed 8 sends Market straight from neutral to
+  // enemy control. Seed 7 captures it for the Rangers before they lose it.
+  const run=deploy(infernoMap(),triggers.map(trigger=>({id:'environment.sparks',x:-5,z:50,trigger})),7)
   const {player,sim}=run
+  const market=sim.battlefield.points[1]
+  let lostMarket=false
   for(let i=0;i<30*100&&player.played<triggers.length;i++){
+    const previous=market.owner
     sim.step(1/30)
+    if(previous===0&&market.owner===1)lostMarket=true
     run.frame()
   }
+  assert.ok(lostMarket,'The live battle must include a friendly-to-enemy change at Market')
   assert.equal(sim.status,'live')
   assert.equal(sim.stats.shots,0)
   for(const row of player.rows)assert.equal(row.attempts,1,row.cue.trigger.kind)

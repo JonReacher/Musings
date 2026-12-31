@@ -1,4 +1,4 @@
-import {bearing,clamp,diff,dist,dist2,height,lerp} from './world.js'
+import {bearing,clamp,diff,dist,dist2,eye,eyes,base,up,lerp} from './world.js'
 import {WEAPONS} from './kits.js'
 import {weaponDamage} from './trajectory.js'
 
@@ -10,9 +10,7 @@ export {weaponDamage}
 export const rifleDamage=range=>weaponDamage(WEAPONS.carbine,range)
 export const downed=u=>u?.side<2&&u.hp<=0&&!u.dead
 export const secondsLeft=u=>Math.max(0,Math.ceil(BLEED_OUT-u.down-1e-8))
-export const eye=u=>u.hp<=0?.46:(u.crouch?1.05:1.62)+(u.lift||0)
-export const base=u=>(u.ground??height)(u.x,u.z)
-export const up=u=>base(u)+eye(u)
+export {eye,base,up}
 export const searchFor=(s,u)=>s.intel?.find(site=>site.search?.helper===u.id)
 export const assisting=(s,u)=>s.release?.helper===u.id||!!searchFor(s,u)
 
@@ -53,6 +51,16 @@ export function interruptVault(p){
   p.x=ground.x;p.z=ground.z;p.vault=null;p.lift=0
 }
 
+// AI can see and aim at the exposed part of a peek. Height above the
+// terrain at the head can differ from height above the planted feet.
+export const aimDrop=u=>u.mountHeight?.14:.32
+export function seesTarget(world,a,u,drop=aimDrop(u)){
+  const from=a.lean?eyes(a):a,target=u.lean?eyes(u):u
+  const h=a.lean?from.y-world.height(from.x,from.z):eye(a)
+  const top=u.lean?target.y-world.height(target.x,target.z):eye(u)
+  return world.visible(from,target,h,top-drop)
+}
+
 // Don't put a burst through a crossing teammate or the scout. Aim at the
 // torso, leaving room for a standing soldier's weapon and shoulders.
 export function clearShot(sim,a,mark,aimHeight){
@@ -61,9 +69,10 @@ export function clearShot(sim,a,mark,aimHeight){
   const y=up(a),hostile=!!sim.territory&&a.side===2
   for(const u of sim.units){
     if(u===a||(u.side===2)!==hostile||u.dead)continue
-    const t=((u.x-a.x)*dx+(u.z-a.z)*dz)/d
+    const x=u.x+(u.leanX||0)*.5,z=u.z+(u.leanZ||0)*.5
+    const t=((x-a.x)*dx+(z-a.z)*dz)/d
     if(t<=0||t>1)continue
-    if((u.x-a.x-dx*t)**2+(u.z-a.z-dz*t)**2>.48**2)continue
+    if((x-a.x-dx*t)**2+(z-a.z-dz*t)**2>(.48+.23*Math.abs(u.lean||0))**2)continue
     const top=up(u),h=y+(aimHeight-y)*t
     if(h<top+.23&&h>top-eye(u)-.1)return false
   }
