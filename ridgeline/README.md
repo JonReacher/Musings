@@ -15,7 +15,7 @@ Review the orders, configure the squad and select **Deploy Squad**. Each new int
 
 [Opening script and campaign rules](CAMPAIGN_INTRO.md) · [Story and concept art](GAZPRIMOV_CAMPAIGN.md)
 
-**In development** · [The Second Signature, 16 proposed story missions and a coda](GAZPRIMOV_STORY_MISSIONS.md) · [North Gate build brief and site plan](north-gate/README.md) · [Next session prompt](north-gate/PROMPT.md)
+**Next build** · [Chapter I, both opening cases](CAMPAIGN_OPENING.md) · [Session prompt](north-gate/PROMPT.md) · [North Gate site plan](north-gate/README.md) · [All 16 proposed missions and the coda](GAZPRIMOV_STORY_MISSIONS.md)
 
 ## Story prototype · Night Register
 

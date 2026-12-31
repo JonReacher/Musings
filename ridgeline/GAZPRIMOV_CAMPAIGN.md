@@ -2,7 +2,7 @@
 
 The opening briefing, strategic map and six operations are playable in the game. [Campaign introduction and intelligence map](CAMPAIGN_INTRO.md) describes the implemented rules. The wider regional systems and later story beats below remain design directions. The [Story Mode outline](STORY_MODE_OUTLINE.md) and [implementation handoff](STORY_MODE_HANDOFF.md) preserve the earlier technical history.
 
-[The Second Signature](GAZPRIMOV_STORY_MISSIONS.md) lays out the proposed 16 deployments and playable coda. Start with [North Gate](north-gate/README.md), the first place players visit after reading Varga’s register and the last place they return to. The [next session prompt](north-gate/PROMPT.md) covers the night mission and a short test of the return at dawn.
+[The Second Signature](GAZPRIMOV_STORY_MISSIONS.md) lays out the proposed 16 deployments and playable coda. The [next session prompt](north-gate/PROMPT.md) calls for a [playable Chapter I](CAMPAIGN_OPENING.md) from a fresh save. Complete both Mexico and Romania in either order, including Third Step and [End of the Line](north-gate/README.md), then hand the player over to First Light.
 
 ## 1. Premise and player identity
 

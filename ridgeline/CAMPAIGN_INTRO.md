@@ -2,6 +2,8 @@
 
 Choose **Campaign** on the Ghost Commander title screen. The opening leads straight into the world map. From there, choose a confirmed country, an operation and **Squad Setup & Armory** or **Deploy Squad**. See the [campaign design](GAZPRIMOV_CAMPAIGN.md) for the story and visual references.
 
+This page describes the current six-operation game. The [next build](CAMPAIGN_OPENING.md) connects the opening leads into Chapter I while preserving existing saves.
+
 ## Opening cinematic script
 
 The opening uses six approved stills in sequence, with a short title card and a return to the aircraft for the Captain’s orders. The final aircraft image retains the all-male squad and the nearest soldier looking down. The film has no subtitles, on-image captions or score. The following script is the approved text.
@@ -105,6 +107,8 @@ Confirmed Gazprimov territory appears in the menu amber `#ffad54` over black lan
 The campaign uses the existing mission briefing, squad configuration and simulation. Leaving the field or returning from a debrief takes the player to the campaign map. The [campaign ledger](src/gazprimov.js) stores a sequence of distinct completed mission IDs in `ridgeline.gazprimov.v1` in browser local storage. Unknown, duplicate and locked entries are ignored. Progress is local to the browser and game origin. If storage is unavailable, the map keeps progress for that session. Standalone Solo, co-op and editor runs do not write to the ledger.
 
 ## Verification
+
+From the repository root, run `npm --prefix ridgeline run build -- --commander --site` and `node ridgeline/tests/campaign-start-browser.mjs`. This [release check](tests/campaign-start-browser.mjs) starts with a fresh browser profile for each country. It lets the briefing finish before Night Register, skips it before Siesta Village, deploys from each briefing and checks that leaving without extraction gives no credit.
 
 Run `npm test` and `npm run test:browser` from `ridgeline/` after [installing the build and browser dependencies](README.md#build-and-measure). The production audio test taps the master feeding the browser’s output and measures the same passage at two gains, during mute and after replay. It also exercises gesture restrictions, scrubbing, automatic completion and the hosted media retry path. The QA game test drives all six deployments and uses the game’s objective logic to check failure, extraction, duplicate wins, controller navigation, reload and Solo isolation.
 

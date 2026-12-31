@@ -1,6 +1,6 @@
 # Ghost Commander Story Mode · Prompt 2
 
-> **Historical prototype notes.** The stop point and prompt numbers below refer to the Night Register prototype. The [campaign introduction and map](CAMPAIGN_INTRO.md) have since shipped on the campaign branch. Continue with the [North Gate prompt](north-gate/PROMPT.md), [build brief](north-gate/README.md) and [proposed story](GAZPRIMOV_STORY_MISSIONS.md).
+> **Historical prototype notes.** The stop point and prompt numbers below refer to the Night Register prototype. The [campaign introduction and map](CAMPAIGN_INTRO.md) have since shipped on the campaign branch. Continue with the [next session prompt](north-gate/PROMPT.md), [Chapter I release criteria](CAMPAIGN_OPENING.md), [North Gate brief](north-gate/README.md) and [proposed story](GAZPRIMOV_STORY_MISSIONS.md).
 
 ## Cinder Lane · Night Register
 

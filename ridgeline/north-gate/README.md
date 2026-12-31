@@ -1,6 +1,8 @@
 # North Gate · One terminus, two visits
 
-[Copy the next session prompt](PROMPT.md) · [Full story and spoilers](../GAZPRIMOV_STORY_MISSIONS.md) · [Current campaign rules](../CAMPAIGN_INTRO.md) · [Ghost Studio guide](../../ghost-studio/AGENTS.md)
+[Copy the next session prompt](PROMPT.md) · [Chapter I delivery checklist](../CAMPAIGN_OPENING.md) · [Full story and spoilers](../GAZPRIMOV_STORY_MISSIONS.md) · [Ghost Studio guide](../../ghost-studio/AGENTS.md)
+
+**North Gate is the Romanian follow-up in a playable opening.** Build it alongside Third Step in Mexico. Test both starting orders through First Light. The [opening brief](../CAMPAIGN_OPENING.md) sets the release criteria. This page covers the North Gate location and its checks.
 
 **Ready for level design.** The campaign branch has six playable assignments. This folder contains a proposed layout, a buildable **empty field** with the night orders, and tests. The streets, assets, dawn interaction and campaign unlock still need building. Nothing here is in the roster.
 
@@ -27,9 +29,9 @@ Open [the actual register](../missions/cinder-story.json) before writing dialogu
 
 Keep the answer in the earned notebook entries. The reel and proof of copying belong in 15. Varga's rescue belongs in 07. The forty evacuees in Karska are a different group. Keep Six, the hearing and the explanation of the fraud out of this briefing.
 
-## Prove the return early
+## Test the return after the opening works
 
-Before dressing the whole map, try the reverse walk. Start in the shelter yard facing the clock, cross the forecourt past dispatch and reach the crank on foot. Use the normal remappable Interact action (default **E / Xbox A**). The player chooses when the arm rises. The bus waits until it clears, pulls away, passes the player and continues north. Keep the camera and walking controls live. It should be possible to stand at the desk and watch through the glass.
+Reserve the sightline during layout. Once Chapter I is playable, try the reverse walk. Start in the shelter yard facing the clock, cross the forecourt past dispatch and reach the crank on foot. Use the normal remappable Interact action (default **E / Xbox A**). The player chooses when the arm rises. The bus waits until it clears, pulls away, passes the player and continues north. Keep the camera and walking controls live. It should be possible to stand at the desk and watch through the glass.
 
 Use one source layout with a daylight test setup. Put the test entry in a Studio or QA fixture outside `ridgeline/missions/` and outside the release bundle. Document a repeatable launch command. Check a blocked lane, repeated input and restart. Prevent clipping, early success and permanent obstruction. A constrained driving path suffices. Keep room for a second fuel lane. For the later coda, the two signatures are Varga at 06:00 and the Mill Road keeper at 06:07.
 
@@ -58,15 +60,16 @@ Copy the starter to `ghost-studio/examples/north-gate/recipe.json` when starting
 
 [Bundling](../build.mjs) discovers mission JSON. [Campaign selection](../src/campaign.js) and [progression](../src/gazprimov.js) are separate. Once the authored map passes checks, integrate **only the finished night export** with `node ghost-studio/level.mjs integrate "$map" --id north-gate`. The command creates a new file and rebuilds Commander. For revisions, review a fresh runtime export against the existing file. Never integrate the empty field.
 
-| Ledger or action | Expected Campaign result |
+| Ledger or action | Expected story result |
 | --- | --- |
-| Fresh, Siesta only, city control alone, or `north-gate` before `cinder-story` | Romania keeps its original three choices. Reject locked victories and direct attempts to brief the locked mission. |
-| Valid Campaign `cinder-story` win, including an old save | Add End of the Line to Romania. Make the new lead easy to notice even when the map focuses on a newly revealed country. |
-| First real `north-gate` victory | Award one completion mark. Require the right deployment, both required searches, recovery and extraction. Either Story mission must reject the other's result. |
+| Fresh | Let the Captain start with Night Register or Siesta Village. Keep both follow-ups locked. |
+| Siesta only | Follow Reyes to Third Step. Keep Romania visible as a lead and wait for the Mexican case to close. |
+| City control alone, or `north-gate` before `cinder-story` | Reject unearned victories and direct attempts to brief a locked mission. |
+| Valid story `cinder-story` win | Keep Romania selected. Offer End of the Line immediately with the 01:12 and 01:19 entries in the notebook. |
+| First real `north-gate` victory | Require the correct deployment, both required searches, recovery and extraction. Keep the carbon and photo. Offer Siesta Village if Mexico is pending, otherwise connect the records and offer First Light. |
 | Quit, defeat, replay, classic, Solo, editor, online or dawn test | No new campaign credit. Restore the correct menu, selection and saved progress. |
-| Siesta and Night Register in either order, with 04 in between or later | The first distinct intelligence win reveals Bosnia and Herzegovina, the second Bulgaria. Keep all six prior assignments available under their existing rules. |
 
-Filter a fresh mission list per state. Keep stable IDs in `ridgeline.gazprimov.v1`. The current code uses `reports.length` to unlock countries. Keep this local lead out of that counter. Extend [ledger tests](../tests/gazprimov.test.js) and [browser coverage](../tests/campaign-browser.mjs) for the seventh entry, reloads, controller focus and a four-item Romanian dossier on small screens. The eventual paired opening in the story document is a later change.
+Keep the [original six-operation rules](../CAMPAIGN_INTRO.md#strategic-world-map) available to returning players. Store the story separately from `ridgeline.gazprimov.v1`. Filter a fresh mission list per state. Avoid using `reports.length` as the story trigger. Each Story mission must reject another's result. Extend [ledger tests](../tests/gazprimov.test.js) and [browser coverage](../tests/campaign-browser.mjs) for both follow-ups, reloads, controller focus and small screens.
 
 ## Checks before shipping
 
@@ -92,8 +95,8 @@ The [orders check](check-orders.mjs) isolates stage transitions, interrupted sea
 
 After integration, rebuild both pages and the QA fixture. Run `npm --prefix ridgeline test` and `npm --prefix ridgeline run test:browser` including the campaign and cinematic checks. Add a live run with the sentry active. Show a no-shot finish without test positioning, a recoverable alarm, an optional detour and both leaders extracting. Verify the bus and arm on the return. Report controlled, local network and live results separately.
 
-Build `npm --prefix ridgeline run build -- --commander --site`. Deploy `ridgeline/dist/` privately through Sites. Verify title → narrated Campaign → Romania → Night Register → End of the Line → squad → deployment → return, and test fresh and returning saves. Push only the campaign branch. Record the commit, how to launch the dawn test, links to captures and any unverified behavior here.
+Complete the [Chapter I release checks](../CAMPAIGN_OPENING.md#release-checks) before delivery. Verify both opening orders on the full game and test fresh and returning saves. Push only the campaign branch. Record the commit, how to launch the dawn test, links to captures and any unverified behavior here.
 
-## After North Gate
+## After Chapter I
 
 Test **Inferno → Low Water → A Light Upstairs** next. Cut the battle sound. At a Danube ferry, success means recognizing the archive load and letting it leave. A late team can check the ticket shed. Then guide a witness through laundry yards to an orchard. Both missions should work without a shot. See [the build order](../GAZPRIMOV_STORY_MISSIONS.md#what-to-build-first) for Karska Basin and XL, which live on separate revisions. Leave those projects independent during North Gate.

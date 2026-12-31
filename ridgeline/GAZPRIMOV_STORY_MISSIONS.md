@@ -4,7 +4,7 @@
 
 [Story](#the-story) · [Mission order](#how-the-campaign-unfolds) · [Pacing](#where-the-pace-changes) · [What to build](#what-to-build-first) · [Consequences](#what-the-player-can-change)
 
-**Next build** · [North Gate brief and site plan](north-gate/README.md) · [Session prompt](north-gate/PROMPT.md). Start with 04 and a playable test of the last minute of 16. Keep the [current six-operation progression](CAMPAIGN_INTRO.md) intact while adding the Romanian follow-up.
+**Next build** · [Playable Chapter I](CAMPAIGN_OPENING.md) · [Session prompt](north-gate/PROMPT.md) · [North Gate site plan](north-gate/README.md). Ship 01–04 from a fresh save in either opening order, then let the player deploy into First Light. Preserve the [existing six-operation saves](CAMPAIGN_INTRO.md).
 
 > 01:12 — Bus 17 cleared the north gate with 31 evacuees. 01:19 — Same bus cleared again, empty. A note in the margin reads, “I signed the first pass. That second signature is mine too. I was already on the bus.” — E. Varga, night clerk
 
@@ -346,7 +346,7 @@ Give the strategic map a handful of short dispatches between chapters. The offic
 
 ### What to build first
 
-1. **Night Register → End of the Line → the final minute at North Gate.** Block out a single terminus with an empty night state and a working dawn state. Use the same tapping sign, gate crank and camera sightline in both. Play the early visit, skip forward and open the gate. Can a player recognize the place and tell us what changed without a briefing? If that works, commit to the ending.
+1. **Chapter I → First Light.** Connect Siesta Village to Third Step and Night Register to End of the Line. Play both orders from the title screen, save after each extraction and resume with the next lead. Match the two records and deploy to the chapel. Once this works, test the last minute of North Gate at dawn locally. Use the same tapping sign, gate crank and sightline. Can a player recognize the place and tell us what changed without a briefing?
 2. **Inferno → Low Water → A Light Upstairs.** Test the actual transition from sustained fighting into observation and escort. Start with a truck, two cargo states and a ferry sound. Repeat with sound off, low detail, a controller, the late arrival and the alarm already raised. Each route should yield the essential lead, and a careful player should earn a visibly different meeting with the worker.
 3. **First Light → Basin → the XL return.** Test the trip from a familiar chapel into open country. On the second visit, start on the opposite side of the basin and head for the hospital. Check the player remembers the convoy, understands why Six came back and spends the return journey making new decisions. Keep the two complete Studio originals available for independent play.
 4. **Second Shift → Ash Crossing → The Parish Road → The Counterfoil.** Build the subdued industrial and rural chapters around the existing armoured battle. Save the expensive tram movement for after the static version proves the two paths and the archive puzzle work.
