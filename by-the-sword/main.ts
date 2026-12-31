@@ -22,10 +22,13 @@ import {appearance,evidence,naming,restoreSerials} from './provenance'
 import {offerReplay} from './commission-fights'
 import {controller, type PadView} from './controller'
 import {edgeReply} from './grind-ui'
+import {forgeBlade} from './forge-blade'
+import {bindForgeViewer} from './forge-view'
 import {startMenu, setupStart} from './start-menu'
 import '@fontsource/cinzel/latin-600.css'
 import '@fontsource/eb-garamond/latin-400.css'
 import './style.css'
+import './forge-view.css'
 import * as T from 'three'
 import {sword,sun,names,emblems,style,displayTool} from './sword'
 const $=(id)=>document.getElementById(id) as any
@@ -58,7 +61,7 @@ function drawWeapon(){
  queued=false
  const percent=Math.round(zoom*100)+'%'
  if($('zoom').textContent!==percent)$('zoom').textContent=percent
- if(!w||!h||canvas.checkVisibility?.({visibilityProperty:true})===false)return
+ if(canvas.inert||!w||!h||canvas.checkVisibility?.({visibilityProperty:true})===false)return
  sword.rotation.set(roll,yaw,angle,'ZYX')
  sword.scale.setScalar(scale*zoom)
  offset.set(anchor,0,0)
@@ -81,7 +84,7 @@ function focusPart(x,z){
 zoom=z;anchor=x;panX=panY=yaw=0;roll=.095;paint()}
 function reset(){sun.value=0;$('light').value=0;focusPart(0,1)}
 function resize(){
-if(!canvas.clientWidth||!canvas.clientHeight)return
+if(canvas.inert||!canvas.clientWidth||!canvas.clientHeight)return
 const changed=w!==canvas.clientWidth||h!==canvas.clientHeight
 w=canvas.clientWidth;h=canvas.clientHeight
 const gallery=!$('atelier').hidden&&!$('heat')
@@ -424,6 +427,7 @@ state=career
 shopState=state.shop??=fresh()
 renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+bindForgeViewer(renderer,forgeBlade)
 restoreCustomers(state)
 restoreProgress(state)
 restoreSerials(state)

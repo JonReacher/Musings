@@ -121,7 +121,7 @@ const { workshop, commissions } = require('./customer-browser-fixture.cjs')
       s.day,s.shift.minute,s.shift.rep,s.items,s.serial,s.apprentice]
     const sizes = {}
     const geometry = id => page.locator(id).evaluate(d=>{
-      const parts = d.id==='anvil' ? '.blank,.smithHammer,.zones button,.beat,.beat i,.primary' :
+      const parts = d.id==='anvil' ? '.work canvas,.zones button,.beat,.beat i,.primary' :
         d.id==='heat' ? '.metalView,#scene,.track,.track em,.track i,.primary' :
         '.passes,.scene,.gauge,.keys button'
       return [...d.querySelectorAll(parts)].map(el=>{
@@ -169,7 +169,7 @@ const { workshop, commissions } = require('./customer-browser-fixture.cjs')
         await page.waitForSelector('#anvil .primary:focus')
         assert.match(await practice.innerText(),/white line crosses the gold/)
         assert.equal(await practice.locator('.zones button').count(),3)
-        assert(await practice.locator('.work .smithHammer').isVisible())
+        assert(await practice.locator('.work canvas').isVisible())
         await page.keyboard.press('2')
         assert.match(await practice.locator('.primary').innerText(),/Base/i)
         await page.keyboard.press('1')

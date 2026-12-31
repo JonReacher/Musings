@@ -1,7 +1,7 @@
 #grind {
-  --station:650px; --gutter:clamp(14px,2.5dvh,24px);
+  --station:800px; --gutter:clamp(14px,2.5dvh,24px);
   width:min(96vw,var(--station)); padding:var(--gutter); text-align:center;
-  background:radial-gradient(ellipse at top,#303633,#111719 70%);
+  background:var(--case);
   user-select:none;
 }
 #grind h2 { margin:5px 0 12px; font-size:clamp(20px,4vw,26px) }
@@ -9,18 +9,11 @@
 #grind .passes div { border-bottom:2px solid #a58b6659; padding-bottom:5px }
 #grind .passes span { display:block; font-size:16px; color:#efd29d; line-height:1.1 }
 #grind .passes .current { border-color:#ffd583; background:#ce9b4424 }
-#grind .scene {
-  position:relative; height:min(24dvh,32vw,210px); overflow:hidden; margin:10px 0;
-  background:radial-gradient(ellipse at 49% 87%,#80502c,#32261e 42%,#121719 79%);
-  border-block:1px solid #ab8c575c;
-}
-#grind .scene canvas {position:absolute; inset:0; width:100%; height:100%; object-fit:contain}
-#grind.holding .scene { background:radial-gradient(ellipse at 55% 58%,#b76a27,#37241a 48%,#131719 81%) }
 #grind .readout { display:flex; justify-content:space-between; font-size:18px }
 #grind .readout span { color:#ffe0a3; font-variant-numeric:tabular-nums }
 #grind .gauge {
   overflow:clip; overflow-clip-margin:8px;
-  position:relative; height:16px; margin:6px 1px 13px; outline:1px solid #9b835c;
+  position:relative; height:16px; margin:5px 1px 10px; outline:1px solid #9b835c;
   background:repeating-linear-gradient(90deg,#ffffff33 0 1px,transparent 1px 5%),#100f0c;
 }
 #grind .gauge:after { content:''; position:absolute; inset:0 var(--bronze); background:#a45b39; border-inline:1px solid #e99970 }
@@ -36,12 +29,11 @@
 #grind [role=status] { color:#ffe1aa }
 @media (max-height:760px) {
   #grind { --gutter:14px }
-  #grind .scene { height:min(23dvh,31vw); margin:6px 0 }
-  #grind p { font-size:17px; margin:7px 0 }
+  #grind p { font-size:17px; margin:6px 0 }
+  #grind .keys button {height:43px}
   #grind h2 { margin:3px 0 6px; font-size:21px }
-  #grind button {min-height:43px; padding-block:6px}
+  #grind button {min-height:40px; padding-block:6px}
 }
 @media (max-height:620px) {
-  #grind .scene { height:100px }
   #grind p { font-size:16px; margin:5px 0 }
 }

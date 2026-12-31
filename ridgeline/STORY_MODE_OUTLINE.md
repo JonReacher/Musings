@@ -2,6 +2,9 @@
 
 **Status:** Design direction agreed through discussion, 2026-12-30. Implementation roadmap; not a claim that Story Mode is already implemented.
 
+
+> **Campaign direction update (2026-12-31):** [The Gazprimov Campaign](GAZPRIMOV_CAMPAIGN.md) defines the new antagonist, story, mission motivation and strategic mission-selection map. Retain this outline's shared mechanics and existing prototype, but use the newer campaign document for conflicting narrative assumptions and deployment structure. Earlier roadmap and prompts are preserved as development history; reconcile them with the new direction before future campaign work.
+
 ## 1. Vision
 
 Ghost Commander is a solo and cooperative military odyssey in which the player commands a special operations intelligence and recovery unit undertaking sensitive assignments through living, unpredictable conflict zones, discovering their own story along the way.

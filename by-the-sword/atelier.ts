@@ -14,13 +14,13 @@ import { firstWeapon, daggerWait, guidedLesson, nextLesson, nextTool, sellStock,
 import { apprenticeTask, supplyTrip, lessonName, teach } from './apprentice-ui'
 import {reserved} from './sets'
 import {billet,billets,bundles,fenIron} from './billets'
-import {evidence} from './provenance'
+import {evidence,forgeAppearance} from './provenance'
 import {fitReport,forgeJob,jobById} from './career'
 import { requirements, requestedParts, requestTier, tierSlot } from './customer-trade'
 import {client,family,title as orderTitle} from './commission-board'
 import {supplyPlan} from './contract-board'
 import {specButton, editSpecs, comparison} from './specs-ui'
-import {drawLength, fitPlan, hasMeasurements, measuredFamily, preset, temperNote, type Plan} from './forge-specs'
+import {fitPlan, hasMeasurements, measuredFamily, preset, temperNote, type Plan} from './forge-specs'
 import {wheel,edgeAppraisal,returnToWheel} from './grind-ui'
 import {resolveGrind,stockPass,improvementLimit} from './grind'
 import {anvil} from './hammer-ui'
@@ -156,7 +156,7 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
    },practice=>{
      reset()
      practiseQuench(stage,practice,tone)
-     preview({...sample(3),...state.signature,wear:.65})
+     preview(forgeAppearance())
    },$(fromDesign?'makeA':'leave'))
  }
  function rememberDesign(){
@@ -574,8 +574,7 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
        msg=s.pending.length?'Ready to grind':loss
        return s.pending.length&&p.plan?temperNote(p.results.quench.score)+' · '+msg:msg
      },()=>s.pending.length?runStage():done(),setAside)
-     const drawn=p.plan&&[drawLength(t,p.parts,p.plan,p.results.hammer),p.plan.values[1]]
-     preview({...sample(t,p.parts),...p.stamp,wear:.65,drawn})
+     preview(forgeAppearance(p))
      return
    }
    wheel(s,title,trace=>{

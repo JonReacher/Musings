@@ -10,6 +10,7 @@ import {
 import { coach, type Practice } from './station-lesson'
 import type { Shop } from './smithy'
 import type { StageResult } from './workpiece'
+import type { Piece } from './career'
 import { bevelDegrees, grindScene } from './grind-scene'
 import './grind.css'
 
@@ -68,10 +69,10 @@ export function returnToWheel(state, item, changed: (message:string)=>void) {
   wheel(state.shop,offer.text,trace=>{
     if (trace.rework && reworkStock(state,item,trace.rework))
       changed('#'+item.id+' · '+item.quality+' · Edge '+item.results.grind.score+'/100 · Extra pass used')
-  },()=>{},offer)
+  },()=>{},{...offer,piece:item})
 }
 
-type SinglePass = Pick<NonNullable<ReturnType<typeof stockPass>>, 'settings'|'passes'|'section'> & {restoring?:true}
+type SinglePass = Pick<NonNullable<ReturnType<typeof stockPass>>, 'settings'|'passes'|'section'> & {piece:Piece; restoring?:true}
 
 export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void, setAside: () => void,
   retry?: SinglePass) {
@@ -99,12 +100,10 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
     <small>Grinding wheel · 3 of 3</small>
     <h2 id="wheel-title"></h2>
     <div class="passes">${sections.map(s => '<div>' + s + '<span></span></div>').join('')}</div>
-    <div class="scene" aria-hidden="true">
-      <canvas></canvas>
-    </div>
+    <div class="scene forgeView"></div>
     <div class="play">
       ${gauge('angle', 'Bevel · ' + range)}${gauge('time', 'Lift')}
-      <p><span class="forgeKeys">Use ← / →</span><span class="forgePad" data-pad="LS">Use</span> to steer. Gold is best. Bronze scores less.<br>Hold <span class="forgeKeys">Space or Contact</span><span class="forgePad" data-pad="RT"></span> and release at 50 on Lift.</p>
+      <p><span class="forgeKeys">Use ← / →</span><span class="forgePad" data-pad="LS">Use</span> to steer. Hold <span class="forgeKeys">Space or Contact</span><span class="forgePad" data-pad="RT"></span> and release at 50 on Lift. Aim for gold.</p>
       <div class="keys">
         <button data-pad="LS" aria-label="Lower angle">←</button>
         <button class="primary" data-pad="RT" autofocus>Contact</button>
@@ -120,7 +119,8 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   const rows = [...dialog.querySelectorAll<HTMLElement>('.passes div')]
   const play = find('.play'), note = find('[role=status]')
   const angleBar = find('.angle'), timer = find('.time')
-  const drawStone = grindScene(dialog.querySelector('canvas')!,bands)
+  const piece = 'shop' in job ? retry?.piece ?? job.shop.pending[0] : 'scrap'
+  const view = grindScene(find('.scene'), bands, piece)
   const grindSound = prepareGrind()
   function paintBands(bar:HTMLElement, gold:number, bronze:number) {
     bar.parentElement!.style.setProperty('--inset', (50 - gold) + '%')
@@ -153,7 +153,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
     const value = Math.max(0, Math.min(100, alignment(angle, section, position)))
     angleBar.style.transform = 'translateX(' + value + '%)'
     timer.style.transform = 'translateX(' + position + '%)'
-    drawStone(section, value, holding !== undefined, elapsed)
+    view.draw(section, value, holding !== undefined, elapsed, position)
     const degrees = bevelDegrees(value)
     const gold = onTarget(value,angleHalf)
     const shown = gold ? Math.round(degrees) : value < 50 ? Math.floor(degrees) : Math.ceil(degrees)
@@ -362,6 +362,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   window.addEventListener('blur', interrupt)
   document.addEventListener('visibilitychange', interrupt)
   function close() {
+    view.dispose()
     stop()
     window.removeEventListener('blur', interrupt)
     document.removeEventListener('visibilitychange', interrupt)

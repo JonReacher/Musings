@@ -33,7 +33,7 @@ def exercise(tab):
     js, key, mouse = tab.evaluate, tab.keyboard.press, tab.mouse
     js("document.fonts.ready")
     # Isolate the editor from GPU and pointer-lock availability.
-    js("""window.g=testGame; g.settings.mute=true; g.input.unlocked=true
+    js("""window.g=testGame; g.settings.backend='cpu'; g.settings.mute=true; g.input.unlocked=true
           g.view={backend:g.settings.backend,forced:false,budget:{resetClock(){}},feedback:{reset(){}},load(){},clear(){}}""")
 
     def act(action):

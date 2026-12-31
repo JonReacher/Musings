@@ -1,4 +1,16 @@
 # By The Sword · Current handoff
+
+## Forge in motion · 2026-12-31
+
+Started at `a3a4547` on `by-the-sword/forge-in-motion`. Last verified sandbox session **36 · Integration**. The sequence is complete. This update covers smithing visuals. No numbered session is active.
+
+| Scope | Current state |
+| --- | --- |
+| River Gate | The new anvil and grinding wheel share the Forge prompt. Both models also appear in the [timed stations](../README.md#hammering-and-grinding). |
+| Workpiece | The anvil follows the chosen drawing. Quenching and grinding use the achieved draw. Inventory regrinds and claims use the returned weapon. Lessons use a scrap dagger. Save format, scoring, costs and controls are unchanged. |
+| Checks | See the [development log](DEVELOPMENT_LOG.md#2026-12-31--forge-in-motion) for automated and visual checks. Physical controller and integrated laptop frame timing remain open. No known gameplay blocker. |
+| Next action | On the target laptop, run `npm ci` and `npm run bench:workshop` from `by-the-sword/`. In Performance at 1280 × 720, forge a curved Tier I sword with a controller and check trigger timing, the tip strike and the angle guide at the wheel. |
+
 ## Acworth opening stock · 2026-12-27
 
 Started on work from main `59dbae8`. Last verified session **36 · Integration**. The sequence is complete. No numbered session is active.
@@ -318,6 +330,7 @@ The owner reports D01–D12 complete. The starting revision still lists [D12](DE
 
 | Topic | Last known state | Where to resume |
 | --- | --- | --- |
+| Forging | [The timed stations](../forge-view.ts) share River Gate's tools and use [the current weapon](../forge-blade.ts). The angle guide follows the same scoring bands as the gauge. | Run [the browser check](../forge-scenes.browser.test.cjs) and compare a curved sword with a straight one. Check the controls and frame timing on the target laptop. |
 | Identity | [Practice and public recognition](../identity.ts) track different histories. [Visitors](../relationships.ts) can cite specific marked weapons. | Run [the comparison](../identity.test.ts) for specialty changes, unfamiliar bids and customer variety. Test how a full board affects actual meetings. |
 | Discovery | [Craft exchange](../README.md#trading-rights-and-the-craft-exchange) deals in local drawings and rare materials. Merchants pay more for a matching advanced style. The [archive](../exchange-book.ts) shows only owned drawings. | Check a local purchase against a merchant’s offer, reload before the level gate and inspect the forged result. |
 | Progression | [Smithing costs and first orders](CAREER_PACING.md#first-blade) apply to fresh careers. Knife unlocks at Smithing 7 ahead of Dagger at 10. [Regional limits](../progression.ts) count hand-forged weapons. Each region’s weekly allowance includes gifts and staff sales. Tier floors of 50, 70, 80 and 100 gate use of owned drawings. A direct sale can raise trust independently. | Compare [modeled offers](CAREER_PACING.md) to the saved play clock. Check a week boundary, early tool deliveries, learning from old stock and whether a different job looks more appealing than another plain dagger. |

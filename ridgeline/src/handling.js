@@ -27,20 +27,30 @@ export function advanceSight(p,input,dt){
   }
 }
 
+// Only the current solo player carries the recoil setting. Other users of
+// recoil (squadmates, network prediction and the Armory) keep their profile.
+export function recoilStrength(sim,p){
+  if(sim.coop||sim.players?.[0]!==p||p.transport!=null)return 1
+  const value=sim.inputs?.[0]?.bodycamMove?.recoil
+  return Number.isFinite(value)?clamp(value,0,2):1
+}
+
 // One impulse per discharge, after launch (including multi-pellet rounds).
 // Deterministic lateral variation needs no extra draws from the shot RNG.
-export function recoil(p,w,ammo){
-  const profile=w.automatic,scale=w.kick*braced(w,p)*(p.crouch?.8:1)*(p.aim?1:1.35)
+export function recoil(p,w,ammo,strength=1){
+  const profile=w.automatic,scale=w.kick*braced(w,p)*(p.crouch?.8:1)*(p.aim?1:1.35)*strength
   const kick=.006*scale
-  p.rise=Math.min(.024,(p.rise||0)+kick)
-  p.drift=clamp((p.drift||0)+kick*(.05+(profile?.lateral??.19)*Math.sin(ammo*2.4)),-.006,.006)
+  p.rise=Math.min(.024*strength,(p.rise||0)+kick)
+  p.drift=clamp((p.drift||0)+kick*(.05+(profile?.lateral??.19)*Math.sin(ammo*2.4)),-.006*strength,.006*strength)
   if(!profile)return
-  if(p.follow>0){
+  // Zero kick still advances follow, which preserves automatic fire timing.
+  if(!strength)p.climb=p.restPitch=0
+  else if(p.follow>0){
     const limit=profile.ceiling*scale,prior=p.climb||0
     // A long belt approaches the ceiling gradually. A fresh, isolated
     // shot adds no lasting bias. Keep a small part of a burst's rise.
     p.climb=prior+profile.climb*scale*Math.max(0,1-prior/limit)
-    p.restPitch=Math.min(.005,Math.max(p.restPitch||0,p.climb*.15))
+    p.restPitch=Math.min(.005*strength,Math.max(p.restPitch||0,p.climb*.15))
   }
   p.follow=w.cool+.05
 }
