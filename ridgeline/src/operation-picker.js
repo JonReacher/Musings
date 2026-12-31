@@ -58,7 +58,7 @@ export function operationBrief(map,coop=false){
   if(op.story)return '<span class="op-orders">'+esc(op.brief)+'</span>'
   const first=op.stages[0],tasks=first.goals.filter(g=>!g.optional&&!g.after)
   const orders=op.brief?esc(op.brief):tasks.map(g=>esc(g.name)+' · '+gridName(g,mapBound(map))).join(first.mode==='any'?' or ':' / ')
-  const pair=op.support===1?'Both pairs':op.support===0?'One pair':'Second pair in stage '+op.support
+  const pair=coop?'Two soldiers each':op.support===1?'Both pairs':op.support===0?'One pair':'Second pair in stage '+op.support
   const time=op.limit?' · '+Math.floor(op.limit/60)+'m '+op.limit%60+'s':''
   const kits=op.issue==='personal'?'Personal kits':issueModes[op.issue]
   return `<span class="op-orders">${orders}</span>${coop&&!op.brief&&tasks.length>1&&first.mode==='all'?'. Split up or move together.':''}
@@ -66,8 +66,8 @@ export function operationBrief(map,coop=false){
 }
 export function objectiveHint(goal,coop=false){
   switch(goal.kind){
-    case 'secure':return 'Keep the area clear of guards. A pair can take it.'
-    case 'hold':return 'Stay inside or send a pair to hold the point.'
+    case 'secure':return 'Keep the area clear of guards. Your squad can take it.'
+    case 'hold':return 'Stay inside or send soldiers to hold the point.'
     case 'defend':return 'Take the point. Ten seconds of enemy control loses it.'
     case 'search':return 'Press '+key('E','A')+' nearby and stay to search.'
     case 'disable':return 'Use anti-armor fire or press '+key('E','A')+' at the marker and stay.'

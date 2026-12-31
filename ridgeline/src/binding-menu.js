@@ -1,3 +1,4 @@
+import {actionLabel} from './control-hints.js'
 import {$,$$,esc,ico,toast} from './ui.js'
 import {actions,byId,allowedTriggers,bindingName,codeName,chord,conflicts,deviceNames,editBinding,
   gestures,isCustom,modifiers,resetBinding,slotDefault,slotValue,validCode,wheelCode} from './bindings.js'
@@ -81,7 +82,7 @@ export class BindingEditor{
     const slots=[device*2,device*2+1],query=this.query.trim().toLowerCase()
     let html='',last='',count=0
     for(const a of actions){
-      const {id,name:label,section}=a
+      const {id,section}=a,label=actionLabel(this.app,a)
       if(this.section&&this.section!==section||this.changed&&!isCustom(s,id,device))continue
       const values=slots.map(i=>bindingName(slotValue(s,id,i)))
       if(![label,section,...values].join(' ').toLowerCase().includes(query))continue
@@ -115,7 +116,7 @@ export class BindingEditor{
   confirmReset(id){
     this.resetId=id
     this.current=null;this.listening=false
-    const title=id?'Reset '+byId[id].name+'?':'Reset all bindings?'
+    const title=id?'Reset '+actionLabel(this.app,byId[id])+'?':'Reset all bindings?'
     this.dialog.innerHTML=`<div class="eyebrow">Controls</div><h2 id="bind-title">${esc(title)}</h2>
       <p>${id?'Restore both devices for this action. Any conflicting assignments will be cleared.':'Restore the default keyboard, mouse and Xbox bindings, stick layout and quick-order button.'}</p>
       <div class="row end">${cancel+dialogButton('reset','Restore defaults',true)}</div>`
@@ -138,9 +139,9 @@ export class BindingEditor{
     const prompt=pad?'Press an Xbox button or combination':'Press a key, click here or scroll'
     const current=bindingName(slotValue(this.settings,id,i))
     const choices=allowedTriggers(action,code||'')
-    const warning=collisions.length?`<div class="bind-conflict" role="alert">Already used by <b>${collisions.map(c=>esc(byId[c.id].name)+' · '+esc(byId[c.id].section)).join(', ')}</b>. Replace clears ${collisions.length===1?'that slot':'those slots'}.</div>`:''
+    const warning=collisions.length?`<div class="bind-conflict" role="alert">Already used by <b>${collisions.map(c=>esc(actionLabel(this.app,byId[c.id]))+' · '+esc(byId[c.id].section)).join(', ')}</b>. Replace clears ${collisions.length===1?'that slot':'those slots'}.</div>`:''
     this.dialog.innerHTML=`<div class="eyebrow">${esc(deviceNames[i>>1])} &nbsp; / &nbsp; ${esc(action.section)} &nbsp; / &nbsp; ${name(i)}</div>
-      <h2 id="bind-title">${esc(action.name)}</h2>
+      <h2 id="bind-title">${esc(actionLabel(this.app,action))}</h2>
       <div class="bind-capture ${this.listening?'listening':''}" role="status">
         <span>${this.listening?prompt:'New binding'}</span><strong>${this.listening?esc(current):esc(codeName(code))}</strong>
         <small>${this.listening?'Current assignment':'Replaces '+esc(current)}</small>

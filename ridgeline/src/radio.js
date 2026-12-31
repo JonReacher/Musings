@@ -1,3 +1,4 @@
+import {groupOf} from './squad.js'
 import {spots} from './engagement.js'
 import {bearing,diff,dist2} from './world.js'
 import {downed,eye,up} from './combat.js'
@@ -12,7 +13,7 @@ const replies={
   flankL:'flankL',flankR:'flankR',cover:'cover',watch:'watch',stage:'stage',help:'help',
   silent:'silent',sync:'sync',free:'free',return:'return'
 }
-const pair=a=>1+Math.floor(a.slot/2)
+const pair=a=>1+groupOf(a)
 const standing=a=>a?.hp>0&&!a.dead
 const inGroup=(a,group)=>a.role==='ally'&&(!group||pair(a)===group)
 const direction=(p,g)=>['front','right','rear','left'][(Math.round(diff(bearing(p,g),p.yaw)*2/Math.PI)+4)%4]

@@ -95,7 +95,7 @@ test('One living recipient acknowledges an order. Quick corrections replace stal
   assert.deepEqual(lines.map(x=>x[1]),[vega.name,pike.name,'Sato'])
 })
 
-test('A staged order is acknowledged only by the pair that executed, even on the guest',()=>{
+test('A staged order is acknowledged only by the soldier that executed, even on the guest',()=>{
   const {s,r}=field(true),guest=new SquadRadio(s,1)
   s.order(1,2,'hold',null,false,'standby')
   assert.equal(guest.step(s.events.splice(0),0),undefined)
@@ -103,7 +103,7 @@ test('A staged order is acknowledged only by the pair that executed, even on the
   s.order(0,0,'go')
   const events=s.events.splice(0)
   assert.equal(guest.step(events,2),undefined)
-  assert.equal(guest.step([],2.2).actor.name,'Dunn')
+  assert.equal(guest.step([],2.2).actor.name,'Knox')
   assert(!r.step(events,2))
   assert(!r.step([],2.3))
 })

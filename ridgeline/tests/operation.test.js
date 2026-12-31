@@ -397,6 +397,29 @@ test('enemy arrivals are finite, spaced and gated by recovery, trigger, populati
   assert.equal(sim.guards.filter(g=>g.hp>0||g.waiting).length,0)
 })
 
+test('scheduled reinforcements join the solo squad only, with two soldiers per leader throughout co-op',()=>{
+  const file=scenario([stage(task('survive',0,0,1)),stage(task('survive',0,0,2))],
+    {support:2,rally:point(32,-28)})
+  const shared=deploy(file,0,true),solo=deploy(file)
+  const checkShared=()=>{
+    assert.deepEqual(shared.squads.map(squad=>squad.length),[2,2])
+    assert.equal(shared.friendlies.length,6)
+    assert(shared.friendlies.every(u=>u.hp>0&&!u.waiting))
+    assert(!shared.events.some(e=>e.text==='Second pair on the field'))
+  }
+  checkShared()
+  assert.equal(solo.friendlies.filter(u=>u.waiting).length,2)
+  tick(shared,1)
+  assert.equal(shared.operation.stage,1)
+  checkShared()
+  tick(shared,2)
+  assert.equal(shared.status,'won')
+  checkShared()
+  tick(solo,1)
+  assert.equal(solo.squads[0].length,4)
+  assert(solo.squads[0].every(u=>u.hp>0&&!u.waiting))
+})
+
 test('time budgets include travel and interactions, victory wins a tie and no reserves count as survivors',()=>{
   const sim=deploy(scenario([stage(task('search',0,-66,180)),stage(task('extract',0,0,35))],{limit:60}))
   assert.ok(sim.operation.limit>250)

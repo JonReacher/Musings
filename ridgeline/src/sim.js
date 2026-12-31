@@ -1,3 +1,4 @@
+import {COOP_ROSTER_SIZE,groupOf,groupName} from './squad.js'
 import {startJeeps,jeepInteraction,enterJeep,exitJeep,driveJeep,boardingPoint} from './jeeps.js'
 import {startTerritory,advanceTerritory,countForces} from './inferno/territory.js'
 import {startIncidents,advanceIncidents} from './inferno/incidents.js'
@@ -34,7 +35,7 @@ export const leaders=['Alpha','Bravo']
 export const names=[['Vega','Pike','Sato','Reed'],['Vale','Knox','Moss','Dunn']]
 const callSign=u=>u.name
 const AFTER_CONTACT=2
-export const groups=['All four','Pair 1','Pair 2']
+export {groups,groupOf} from './squad.js'
 export const modes={follow:'Follow',hold:'Hold',move:'Move',recon:'Recon',watch:'Watch',suppress:'Suppress',focus:'Focus'}
 export const roes={hold:'Hold fire',return:'Return fire',free:'Weapons free',sync:'On my shot'}
 export const activeRule=o=>o.mode==='recon'&&o.preSync==null?o.reconRule?roes[o.reconRule]:'Defend only':roes[o.roe]
@@ -43,8 +44,6 @@ export const EXFIL=4.8
 export {BURST_ROUNDS,BURST_RECOVERY} from './firing.js'
 export const cycle=(choices,value)=>choices[(choices.indexOf(value)+1)%choices.length]
 export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false,revive:null,zoom:0})
-export const groupOf=(unit)=>Math.floor(unit.slot/2)
-const pairsFor=g=>g===0?[0,1]:[g-1]
 export const orders=(roe='return')=>({mode:'follow',roe,formation:'wedge',spacing:1,sneak:false,staged:null,ready:false,points:[],draft:[],draftRoe:null,completed:0,paused:false,assault:false,mark:null,until:0,reconRule:null,reconUntil:0})
 export const LEVELS={scout:'Scout',regular:'Regular',veteran:'Veteran'}
 export const sanitizePoint=(p,bound=BOUND)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?
@@ -154,7 +153,7 @@ export class Mission {
     this.teams=[[orders(),orders()],[orders(),orders()]]
     this.inputs=[neutral(),neutral()];this.pings=[null,null];this.lastFire=[-100,-100];this.quietAt=[0,0]
     this.contacts=[new Map(),new Map()]
-    this.sync=[createSync(),createSync()];this.reports=[]
+    this.reports=[]
     this.stats={shots:0,hits:0,neutralized:0,takedowns:0,alarms:0,revives:0,commands:0,
       healedHP:0,roundsShared:0,scanTags:0,blastKills:0}
     this.events=[];this.rounds=[];this.alertUntil=0;this.danger=0;this.noise=0;this.seen=false
@@ -167,6 +166,8 @@ export class Mission {
       if(terrain)u.ground=this.world.height
       this.units.push(u);return u
     }
+    const count=coop?COOP_ROSTER_SIZE-1:4
+    this.sync=[createSync(count),createSync(count)]
     for(let side=0;side<(coop?2:1);side++){
       const start=at(map,side===0?'alpha':'bravo')
       const goal=territorial??(plan?.story?this.extract:plan?plan.stages[0].goals.find(g=>!g.optional):
@@ -174,8 +175,8 @@ export class Mission {
       const leader=add('leader',side,-1,start,start.heading??bearing(start,map.battlefield?.points[1]??goal))
       this.inputs[side].yaw=leader.yaw;this.inputs[side].pitch=-.115;leader.pitch=-.115
       this.players.push(leader)
-      for(let j=0;j<4;j++){
-        let p=j%2===0?offset(leader,j===0?-3.2:3.2,-4.45,leader.yaw):formationPoint(leader,j,'wedge')
+      for(let j=0;j<count;j++){
+        let p=coop||j%2===0?offset(leader,j===0?-3.2:3.2,-4.45,leader.yaw):formationPoint(leader,j,'wedge')
         p=plan?operationSlot(this.world,start,p,this.units):this.world.safe(p)||start
         this.squads[side].push(add('ally',side,j,p,leader.yaw))
       }
@@ -193,6 +194,7 @@ export class Mission {
     this.prisoner=territorial||this.intel||plan?null:add('vip',3,-1,at(map,'prisoner'),PI)
     if(this.prisoner)this.prisoner.crouch=true
     this.friendlies=this.units.filter(u=>u.side<2)
+    for(const u of this.friendlies)u.groupSize=count/2
     this.rosters=this.players.map(p=>this.friendlies.filter(u=>u.side===p.side))
     this.combatants=[...this.friendlies,...this.guards]
     setSuppression(this,humanSuppression,aiSuppression)
@@ -216,7 +218,7 @@ export class Mission {
     }
     issueLoads(this)
     this.clock=0
-    for(const a of this.friendlies)if(a.slot===0||a.slot===2)a.crouch=a.startLow=true
+    for(const a of this.friendlies)if(a.slot>=0&&a.slot%a.groupSize===0)a.crouch=a.startLow=true
   }
   emit(type,data={}){
     const e={type,...data}
@@ -363,7 +365,7 @@ export class Mission {
     if(action.action==='revive')return
     if(action.action==='operation'){beginTask(this,side,action.goal);return}
     if(action.action==='intel'){beginSearch(this,action.site,this.players[side],action.helper);return}
-    if(action.action==='needHelp'){this.message(this.intel?action.label:'Move a pair to the scout, then try again',side);return}
+    if(action.action==='needHelp'){this.message(this.intel?action.label:'Bring a teammate to the scout, then try again',side);return}
     if(action.action==='busy')return
     if(!this.saved){
       if(!action.helper){this.releaseScout(side);return}
@@ -821,7 +823,7 @@ export class Mission {
   }
   squadAI(side,dt,think){
     const p=this.players[side],squad=this.squads[side]
-    const indoors=this.world.roomAt(p.x,p.z)
+    const indoors=this.world.roomAt(p.x,p.z),size=squad.length/2
     // Finish orders and update stance before checking sight lines. Both
     // pairs report contacts before any soldier breaks formation for aid.
     for(let k=0;k<2;k++){
@@ -830,7 +832,7 @@ export class Mission {
       const expired=o.mode==='suppress'&&this.time>=o.until
       if(expired){o.mode='hold';o.mark=null}
       if(o.mode==='focus'&&!this.units[o.target]?.hp){o.mode='hold';o.mark=null;this.message('Target down  /  Holding fire',side)}
-      for(let j=k*2;j<k*2+2;j++){
+      for(let j=k*size;j<(k+1)*size;j++){
         const a=squad[j]
         if(a.hp<=0||a.transport!=null)continue
         if(a.startLow&&dist2(a,a.home)>.35)a.startLow=false
@@ -845,7 +847,7 @@ export class Mission {
     for(let k=0;k<2;k++){
       const o=this.teams[side][k]
       let arrived=true,live=0
-      for(let j=k*2;j<=k*2+1;j++){
+      for(let j=k*size;j<(k+1)*size;j++){
         const a=squad[j]
         if(a.hp<=0||a.transport!=null)continue
         const task=this.release?.helper===a.id?this.prisoner:searchFor(this,a)
@@ -904,16 +906,18 @@ export class Mission {
         const watch=o.mode==='watch'||o.mode==='suppress'||o.mode==='focus'
         const speed=a.crouch?2.65:4.35
         if(o.mode==='follow'&&!a.shelter){
+          // Use the left and right front positions for a two-soldier wedge.
+          const flank=this.coop?j*2:j
           let dest
           if(p.transport!=null)dest=boardingPoint(this.world,this.jeeps[p.transport],a)??p
-          else if(indoors)dest=indoorSlot(this.world,p,j)
+          else if(indoors)dest=indoorSlot(this.world,p,flank)
           else{
-            const q=!o.deployed&&o.formation==='wedge'&&o.spacing===1&&dist2(p,p.home)<.75?a.home:formationPoint(p,j,o.formation)
+            const q=!o.deployed&&o.formation==='wedge'&&o.spacing===1&&dist2(p,p.home)<.75?a.home:formationPoint(p,o.formation==='wedge'?flank:j,o.formation)
             if(q!==a.home)o.deployed=true
             dest=this.world.safe(pos(lerp(p.x,q.x,o.spacing),lerp(p.z,q.z,o.spacing)))||p
           }
           this.steer(a,dest,dist(a,p)>8&&!a.crouch?6.85:speed,dt,indoors?.24:.68,!combat)
-          if(!combat&&a.moving<.1)turn(a,p.yaw+(j<2?-1:1)*(j%2===0?.31:1.02),dt)
+          if(!combat&&a.moving<.1)turn(a,p.yaw+(k===0?-1:1)*(flank%2===0?.31:1.02),dt)
         }else if(o.mode==='move'&&!o.paused){
           const goal=o.points[0]
           if(goal){
@@ -953,7 +957,7 @@ export class Mission {
             if(enemy?.hp>0||a.stress)this.findShelter(a,5)
           }
           o.mode='hold';o.assault=false
-          this.emit('arrive',{side,group:k+1});this.message('Pair '+(k+1)+' in position',side)
+          this.emit('arrive',{side,group:k+1});this.message(groupName(this,side,k+1)+' in position',side)
         }
         for(const a of squad)if(groupOf(a)===k)a.routeTime=0
       }

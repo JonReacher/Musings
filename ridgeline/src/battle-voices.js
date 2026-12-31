@@ -1,3 +1,4 @@
+import {groupOf} from './squad.js'
 import transmissions from '../assets/radio-cues.json' with {type:'json'}
 import {dist2} from './world.js'
 import {hudLevels} from './hud-settings.js'
@@ -56,7 +57,7 @@ export class BattleVoices {
         if(!a.aim&&a.phase!=='engage'&&!(a.stress>0||a.firedUntil>sim.time||sim.alertUntil>sim.time))return
         key='reload'
       }else{
-        const order=a.role==='ally'&&sim.teams[a.side][Math.floor(a.slot/2)]
+        const order=a.role==='ally'&&sim.teams[a.side][groupOf(a)]
         key=order?.mode==='suppress'||a.aimTarget===-1||w.belt&&now>=(recent.suppress??0)?'suppress':'engage'
       }
     }

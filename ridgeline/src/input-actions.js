@@ -164,7 +164,11 @@ export function triggerAction(input,entry,down){
     return app.mapUI.select(mapSlot[id])
   }
   if(mapAction[id])return app.mapUI.issue(mapAction[id])
-  if(id.startsWith('soldier'))return app.command('switch',app.sim.squads[app.side][+id.at(-1)].id)
+  if(id.startsWith('soldier')){
+    const soldier=app.sim.squads[app.side][+id.at(-1)]
+    if(soldier)return app.command('switch',soldier.id)
+    return
+  }
   switch(id){
     case 'stats':return app.bench.toggle()
     case 'compare':return app.bench.compare()

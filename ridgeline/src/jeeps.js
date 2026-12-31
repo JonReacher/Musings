@@ -1,3 +1,4 @@
+import {groupOf} from './squad.js'
 import {at,bearing,clamp,diff,dist2,point} from './world.js'
 import {utilityPoles} from './roadside.js'
 import {hullContains} from './inferno/hulls.js'
@@ -115,7 +116,7 @@ function board(v,u){
 function boardFollowers(sim,v){
   for(const a of sim.squads[v.side]){
     if(a.transport!=null||a.hp<=0||a.waiting||a.vault||a.melee||a.attending!=null||assisting(sim,a)||
-      sim.teams[v.side][a.slot>>1].mode!=='follow'||dist2(a,v)>15**2)continue
+      sim.teams[v.side][groupOf(a)].mode!=='follow'||dist2(a,v)>15**2)continue
     if(sim.world.trace(a,v,null,null,.08,false,true,null,v)>1)board(v,a)
   }
 }

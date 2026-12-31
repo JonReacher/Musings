@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {dial,slotAt} from '../src/wheel.js'
+import {dial,groupButtons,refreshGroupButtons,slotAt} from '../src/wheel.js'
 import {actions,assign,defaults,pages,presets,sector,validLayout} from '../src/orders.js'
 import {gridRef,stickMove,previewRoute,friendlyIcon} from '../src/mapui.js'
+import {actionLabel} from '../src/control-hints.js'
 import {Mission} from '../src/sim.js'
 import {defaultMap,pos} from '../src/world.js'
 
@@ -77,29 +78,55 @@ test('Flank and movement previews include the actual nodes used by both squads',
       for(const mark of pair.points)assert.ok(path.some(p=>p.x===mark.x&&p.z===mark.z))
     }
     const route=previewRoute(sim,side,k,next,'route')
-    const soldier=sim.squads[side][2*k]
+    const soldier=sim.squads[side][k]
     assert.deepEqual(route[0],pos(soldier.x,soldier.z))
     sim.order(side,k+1,'route',next,true)
     assert.deepEqual(route.at(-1),pair.draft.at(-1))
     assert.deepEqual(pair.points.at(-1),dest)
     assert.deepEqual(previewRoute(sim,side,k,dest,'route')[0],pair.draft.at(-1))
   }
-  sim.squads[0][0].hp=sim.squads[0][1].hp=0
+  sim.squads[0][0].hp=0
   assert.deepEqual(previewRoute(sim,0,0,dest,'move'),[])
+  assert.ok(previewRoute(sim,0,1,dest,'move').length)
   const team=sim.teams[1][0]
   while(team.draft.length<6)team.draft.push(next)
   assert.deepEqual(previewRoute(sim,1,0,dest,'route'),[])
   assert.ok(previewRoute(sim,1,0,dest,'move').length)
 })
 
-test('A leader icon addresses everyone, numbered icons select a pair and co-op control stays local',()=>{
+test('Map icons address both soldiers or one local soldier in co-op and pairs in solo',()=>{
   const sim=new Mission(defaultMap(),{coop:true})
   for(const side of [0,1]){
     assert.equal(friendlyIcon(sim,side,sim.players[side]),0)
     assert.equal(friendlyIcon(sim,side,sim.players[1-side]),-1)
     for(const soldier of sim.squads[side]){
-      assert.equal(friendlyIcon(sim,side,soldier),soldier.slot<2?1:2)
+      assert.equal(friendlyIcon(sim,side,soldier),soldier.slot+1)
       assert.equal(friendlyIcon(sim,1-side,soldier),-1)
     }
+  }
+  const solo=new Mission(defaultMap())
+  assert.deepEqual(solo.squads[0].map(u=>friendlyIcon(solo,0,u)),[1,1,2,2])
+})
+
+test('Wheel and map selectors use current co-op names across a leader swap and keep solo pair labels',()=>{
+  const app={sim:new Mission(defaultMap()),side:0,group:0,settings:{},input:{label:id=>id}}
+  const labels=prefix=>[...groupButtons(app,prefix).matchAll(/<span>([^<]+)<\/span>/g)].map(m=>m[1])
+  const action={id:'pair2',name:'Select pair 2'}
+  assert.equal(actionLabel(app,action),action.name)
+  assert.deepEqual(labels('rw'),['All four','Pair 1','Pair 2'])
+  const sim=app.sim=new Mission(defaultMap(),{coop:true})
+  for(const side of [0,1]){
+    app.side=side
+    const [one,two]=sim.squads[side],lead=sim.players[side]
+    app.pad=false
+    assert.deepEqual(labels('rw'),['Both',one.name,two.name])
+    app.pad=true
+    assert.equal(actionLabel(app,action),'Select '+two.name)
+    assert.deepEqual(labels('map'),[one.name,'Both',two.name])
+    const buttons=[1,0,2].map(group=>({dataset:{group},lastElementChild:{}}))
+    assert(sim.switchSoldier(side,two.id))
+    assert.equal(actionLabel(app,action),'Select '+lead.name)
+    refreshGroupButtons({querySelectorAll:()=>buttons},sim,side)
+    assert.deepEqual(buttons.map(b=>b.lastElementChild.textContent),[one.name,'Both',lead.name])
   }
 })

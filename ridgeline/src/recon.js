@@ -1,5 +1,6 @@
+import {groupOf,groupName,groupMembers} from './squad.js'
 import {dist2,PI,TAU} from './world.js'
-import {eye,focusShot,groupOf,leaders,roes} from './sim.js'
+import {eye,focusShot,roes} from './sim.js'
 import {assisting} from './combat.js'
 import {TOOLS} from './kits.js'
 
@@ -9,13 +10,12 @@ const SCAN_INTERVAL=.5,REPLY_SECONDS=5
 // Only the host needs the scan clock and incoming fire history. A fresh
 // assignment to the same pair starts a new observation, even at the same pin.
 const posts=new WeakMap()
-const pairName=(s,side,k)=>(s.coop?leaders[side]+' ':'Pair ')+(k+1)
 const available=(s,a)=>a.hp>0&&a.rescue==null&&a.attending==null&&!assisting(s,a)
 
 // Keep last sightings for radio counts and objective reports. Guard reports
 // never set g.known or place an enemy marker on either player's map.
 function scan(s,side,k,post,arriving=false){
-  const pair=s.squads[side].slice(k*2,k*2+2).filter(a=>available(s,a))
+  const pair=groupMembers(s,side,k).filter(a=>available(s,a))
   post.next=s.time+SCAN_INTERVAL
   if(!pair.length)return
   function report(u,kind,id=u.id){
@@ -49,7 +49,7 @@ function scan(s,side,k,post,arriving=false){
   if(extract)found.push('Extraction')
   if(!arriving&&!found.length)return
   const duration=arriving&&s.teams[side][k].points.length?' '+RECON_SECONDS+' s':''
-  s.message(pairName(s,side,k)+' · Recon'+duration+' · '+(found.join(' · ')||'No contacts'),found.length?-1:side)
+  s.message(groupName(s,side,k+1)+' · Recon'+duration+' · '+(found.join(' · ')||'No contacts'),found.length?-1:side)
 }
 
 function resetAim(s,side,k){
@@ -65,7 +65,7 @@ export function beginRecon(s,side,k){
   o.mode='recon';o.reconRule=null
   o.reconUntil=o.points.length?s.time+RECON_SECONDS:0
   resetAim(s,side,k)
-  const post={start:s.time,heading:s.squads[side][2*k].yaw,incoming:new Map()}
+  const post={start:s.time,heading:groupMembers(s,side,k)[0].yaw,incoming:new Map()}
   posts.set(o,post)
   s.emit('arrive',{side,group:k+1})
   scan(s,side,k,post,true)
@@ -80,16 +80,16 @@ export function updateRecon(s,side,k,dt){
     posts.delete(o)
     o.mode='move';o.reconUntil=0;o.reconRule=null
     resetAim(s,side,k)
-    s.message(pairName(s,side,k)+' · Route resumed · '+roes[o.roe],side)
+    s.message(groupName(s,side,k+1)+' · Route resumed · '+roes[o.roe],side)
   }else if(s.time+1e-8>=post.next)scan(s,side,k,post)
 }
 
-// Each partner sweeps a different half of the horizon.
+// Solo partners split the horizon. A lone observer sweeps the full circle.
 export function reconHeading(s,a){
   const post=posts.get(s.teams[a.side][groupOf(a)])
   if(!post)return a.yaw
   const phase=(s.time-post.start)*TAU/RECON_SECONDS
-  return post.heading+(a.slot%2?1:-1)*PI*.5*(1-Math.cos(phase))
+  return post.heading+(a.slot%2?1:-1)*(s.coop?phase:PI*.5*(1-Math.cos(phase)))
 }
 
 // Global alarms or a shot at the other pair do not authorize a response.

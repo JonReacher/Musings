@@ -38,7 +38,7 @@ export function orderProblem(sim,side,group,id,point){
   if(['mark','rally','danger','ready'].includes(id))return ''
   if(id==='clear')return selectedPairs(sim.teams[side],group).some(o=>o.ready||o.staged)?'':'Nothing on standby.'
   const pairs=livePairs(sim,side,group)
-  if(!pairs.length)return 'No soldier available. Select another pair.'
+  if(!pairs.length)return 'No soldier available. Change selection.'
   if(id==='help'&&!sim.friendlies.some(downed))return 'No wounded teammates.'
   if(point?.offMap&&['move','route','recon','slip','push','flankL','flankR','suppress','focus'].includes(id))return 'Aim inside the mission area.'
   const guard=sim.units[point?.id]

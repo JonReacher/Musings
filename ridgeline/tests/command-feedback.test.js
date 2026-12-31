@@ -19,7 +19,7 @@ function receipt(s,cmd){
   return messages[0].text
 }
 
-test('One receipt distinguishes staged, immediate and rejected orders for All four',()=>{
+test('One receipt distinguishes staged, immediate and rejected orders for both named soldiers',()=>{
   const s=field(),[a,b]=s.teams[0],goal=pos(-9,40)
   s.order(0,1,'stage')
   s.events.length=0
@@ -27,25 +27,25 @@ test('One receipt distinguishes staged, immediate and rejected orders for All fo
   assert.equal(a.mode,'follow')
   assert.equal(a.staged.cmd,'move')
   assert.deepEqual(b.points,[goal])
-  assert.match(receipt(s,'move'),/Pair 1.*Move here on standby.*Pair 2.*Move here$/)
+  assert.match(receipt(s,'move'),/Vega.*Move here on standby.*Pike.*Move here$/)
   assert(s.order(0,1,'route',goal))
   s.events.length=0
   assert(s.order(0,0,'moveRoute'))
-  assert.match(receipt(s,'moveRoute'),/Pair 1.*Move route.*Pair 2.*waypoint/)
+  assert.match(receipt(s,'moveRoute'),/Vega.*Move route.*Pike.*waypoint/)
   assert.deepEqual(a.points,[goal])
   assert.deepEqual(b.points,[goal])
 })
 
-test('The first living pair drives fire rules and the radio names the new rule',()=>{
+test('The first living soldier drives fire rules and the radio names the new rule',()=>{
   const s=field(),[a,b]=s.teams[0]
   a.roe='hold';b.roe='return'
-  for(const u of s.squads[0].slice(0,2))u.hp=0
+  s.squads[0][0].hp=0
   for(const [rule,voice] of [['free','free'],['sync','sync'],['hold','silent'],['return','return']]){
     assert(s.order(0,0,'roe'))
     assert.equal(b.roe,rule)
     assert.equal(a.roe,'hold')
     assert.equal(s.events.find(e=>e.type==='order').group,2)
-    assert.match(receipt(s,voice),/Pair 1.*No soldier available.*Pair 2/)
+    assert.match(receipt(s,voice),/Vega.*No soldier available.*Pike/)
   }
   for(const u of s.squads[0])u.hp=0
   assert(!s.order(0,0,'roe'))
@@ -76,7 +76,7 @@ test('The standby shortcut freezes a draft without arming, moving or discarding 
   s.order(0,1,'route',second)
   s.events.length=0
   assert(s.order(1,0,'go'))
-  assert.match(receipt(s,'go'),/1 pair/)
+  assert.match(receipt(s,'go'),/1 soldier/)
   assert.deepEqual(a.points,[first])
   assert.deepEqual(a.draft,[second])
   assert.equal(a.staged,null)
@@ -115,29 +115,29 @@ test('Standby cannot dispatch a signal, run a draft edit, or execute instead of 
   }
 })
 
-test('Execute distinguishes empty standby from a blocked pair and preserves failed orders',()=>{
+test('Execute distinguishes empty standby from a blocked soldier and preserves failed orders',()=>{
   const s=field(),[a]=s.teams[0]
   assert(!s.order(1,0,'go'))
   assert.match(receipt(s),/Nothing staged/)
   s.order(0,1,'hold',null,false,'standby')
-  for(const u of s.squads[0].slice(0,2))u.hp=0
+  s.squads[0][0].hp=0
   s.events.length=0
   assert(!s.order(1,0,'go'))
-  assert.match(receipt(s),/Cannot execute.*Alpha Pair 1.*No soldier/)
+  assert.match(receipt(s),/Cannot execute.*Alpha Vega.*No soldier/)
   s.order(1,2,'hold',null,false,'standby')
   s.events.length=0
   assert(s.order(1,0,'go'))
-  assert.match(receipt(s,'go'),/Execute.*1 pair.*Alpha Pair 1.*No soldier/)
+  assert.match(receipt(s,'go'),/Execute.*1 soldier.*Alpha Vega.*No soldier/)
   assert.equal(a.staged.cmd,'hold')
   assert.equal(s.teams[1][1].mode,'hold')
 })
 
 test('Aimed Medic picks the specified casualty across squads and a plain request still picks the nearest',()=>{
-  const s=field(),[near,,a,b]=s.squads[0],far=s.squads[1][0]
+  const s=field(),[near,a]=s.squads[0],[far,b]=s.squads[1]
   near.hp=far.hp=0
   assert(s.order(0,2,'help',far))
   assert.equal(a.rescue,far.id)
-  assert.match(receipt(s,'help'),/Sato.*Vale/)
+  assert.match(receipt(s,'help'),/Pike.*Vale/)
   a.rescue=null
   assert(s.order(0,2,'help'))
   assert.equal(a.rescue,near.id)
@@ -145,7 +145,7 @@ test('Aimed Medic picks the specified casualty across squads and a plain request
 })
 
 test('A stale or obstructed casualty request cannot redirect a medic or interrupt a rescue',()=>{
-  const s=field(item('cabin',-9,47),item('guard',-7,30)),[near,hidden,a]=s.squads[0]
+  const s=field(item('cabin',-9,47),item('guard',-7,30)),[near,a]=s.squads[0],hidden=s.squads[1][0]
   near.hp=hidden.hp=0
   Object.assign(hidden,pos(-9,34))
   assert(s.order(0,2,'help'))
@@ -160,7 +160,7 @@ test('A stale or obstructed casualty request cannot redirect a medic or interrup
 })
 
 test('Medic orders use the new roster and reject soldiers who cannot arrive before bleed-out',()=>{
-  const s=field(),lead=s.players[0],[next,dead,casualty]=s.squads[0]
+  const s=field(),lead=s.players[0],[next,dead]=s.squads[0],casualty=s.squads[1][0]
   assert(s.switchSoldier(0,next.id))
   s.events.length=0
   dead.hp=0;dead.dead=true
@@ -171,7 +171,7 @@ test('Medic orders use the new roster and reject soldiers who cannot arrive befo
   assert(s.order(0,1,'help'))
   assert.equal(lead.rescue,casualty.id)
   assert.equal(dead.rescue,null)
-  assert.match(receipt(s,'help'),/Alpha.*Sato/)
+  assert.match(receipt(s,'help'),/Alpha.*Vale/)
 })
 
 test('Focus tracks an identified guard when another guard crosses its staged position',()=>{

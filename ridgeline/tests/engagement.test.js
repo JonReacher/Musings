@@ -132,13 +132,14 @@ test('passive sightings create IDs, require a real shot and do not immediately r
   assert.equal(s.sync[0].targets.length,0)
 })
 
-test('the fifth mark and the player’s reticle reservation survive a co-op snapshot',()=>{
+test('the third mark and the player’s reticle reservation survive a co-op snapshot',()=>{
   const s=field(5,'regular',true),copy=field(5,'regular',true)
   for(const g of s.guards)s.order(0,0,'mark',g)
-  const p=s.players[0],g=s.guards[4]
+  const p=s.players[0],g=s.guards[2]
   p.yaw=bearing(p,g);p.pitch=Math.atan2(up(g)-up(p),dist(p,g))
   updateSync(s,0)
-  assert.equal(s.sync[0].player,5)
+  assert.equal(s.sync[0].targets.length,3)
+  assert.equal(s.sync[0].player,3)
   assert(new Replica(copy).accept(snapshot(s,0)))
   assert.deepEqual(copy.sync,s.sync)
 })

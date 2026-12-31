@@ -42,7 +42,7 @@ try{
       if(view.people[p.id].root.visible||Math.abs(eye.x+.46)>.01||Math.abs(eye.y-1.63)>.01||Math.abs(eye.z+.18)>.01)
         throw Error('Camera is outside the driver seat or the driver blocks the view')
       return game.sim.rosters.map((team,i)=>team.filter(u=>u.transport===i).length)
-    }),[5,5])
+    }),[3,3])
   }
   if(process.env.JEEP_SCREENSHOT)await host.screenshot({path:process.env.JEEP_SCREENSHOT})
   assert.deepEqual(await host.evaluate(()=>[0,1,-1,0].map(f=>{

@@ -8,13 +8,13 @@ import {beginRecon,updateRecon,reconTarget,recordIncoming,expireReports,reconHea
 
 // One nearby sentry, another behind the cabin, and a distant sentry with
 // unobstructed sight. The reporting pair can see both mission objectives.
-function observation(){
+function observation(coop=true){
   const m=emptyMap()
   m.teamRescue=true
   for(const [k,x,z] of [['alpha',0,0],['bravo',20,4],['prisoner',-4,-12],['extract',-10,2]])
     Object.assign(at(m,k),{x,z})
   m.items.push(item('guard',0,-15),item('guard',14,-14),item('guard',65,0),item('cabin',6,-6))
-  const s=new Mission(m,{coop:true})
+  const s=new Mission(m,{coop})
   for(const squad of s.squads)for(const u of squad)Object.assign(u,{x:u.slot%2?1:-1,z:0,crouch:false,yaw:0})
   return s
 }
@@ -37,7 +37,7 @@ test('Recon reports only visible contacts in range and keeps a time-stamped last
   assert.deepEqual(contact,{kind:'guard',id:near.id,x:0,z:-15,time:0,side:0,group:1})
   assert.equal(near.known,0)
   assert.equal(s.events.at(-1).side,-1)
-  assert.match(s.events.at(-1).text,/Alpha 1.*Recon.*1 guard.*Scout.*Extraction/)
+  assert.match(s.events.at(-1).text,/Vega.*Recon.*1 guard.*Scout.*Extraction/)
   near.x=-2
   scanFor(s,1)
   assert.equal(contact.x,-2)
@@ -103,7 +103,7 @@ test('New sightings update the map immediately on scan with limited radio chatte
 })
 
 test('Intermediate recon clears held targets, watches through a pause and resumes the exact remaining plan',()=>{
-  const s=observation(),o=s.teams[0][0],[a,b]=s.squads[0],goal=pos(0,-6)
+  const s=observation(false),o=s.teams[0][0],[a,b]=s.squads[0],goal=pos(0,-6)
   Object.assign(o,{mode:'move',roe:'hold',reconRule:'free',completed:2,points:[goal],draft:[pos(-4,3)],staged:{cmd:'follow'}})
   Object.assign(a,{target:s.guards[0].id,aimTarget:s.guards[0].id,aim:true})
   beginRecon(s,0,0)
@@ -137,7 +137,7 @@ test('Intermediate recon clears held targets, watches through a pause and resume
 })
 
 test('Recon defends the attacked pair only, never a global alarm or unrelated shot',()=>{
-  const s=observation(),[a,b,c]=s.squads[0],[near,hidden,distant]=s.guards
+  const s=observation(false),[a,b,c]=s.squads[0],[near,hidden,distant]=s.guards
   s.teams[0][0].roe='free'
   beginRecon(s,0,0)
   beginRecon(s,0,1)

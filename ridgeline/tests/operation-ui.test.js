@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {goalColor,ALPHA,FOE,GOLD} from '../src/cartography.js'
+import {operationBrief} from '../src/operation-picker.js'
 import {atGoal,available,currentStage,goalHint,goalStatus,goalTask,hasExit,LOCKED,OPTIONAL,
   operationClock,operationLegend,placeLabel,reserveLabel,stageRule} from '../src/operation-ui.js'
 
@@ -18,6 +19,14 @@ test('a deployment preview knows dependencies, bonuses and a later extraction wi
   op.stages.pop()
   assert.equal(hasExit(op),false)
   assert.doesNotMatch(operationLegend({operation:op}),/Extraction|Prisoner/)
+})
+
+test('briefings describe solo reserves and the fixed co-op squad size',()=>{
+  const map={operation:{stages:[{goals:[]},{goals:[]}],brief:'Hold the crossing.',issue:'personal',support:2}}
+  assert.match(operationBrief(map),/Second pair in stage 2/)
+  const shared=operationBrief(map,true)
+  assert.match(shared,/Two soldiers each/)
+  assert.doesNotMatch(shared,/pair/i)
 })
 
 test('both sides see one interaction counter and the same deadline, breach and reserve status',()=>{

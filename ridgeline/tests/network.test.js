@@ -261,7 +261,7 @@ test('scenery beyond 640 requires a capable guest and travels in normal mission 
 
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
-  for(const v of [3,4,5,6,7,8,9,10]){
+  for(const v of [3,4,5,6,7,8,9,10,11,12,13]){
     const previous=new EventEmitter(),packets=[]
     Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
     h.bind(previous)
@@ -282,7 +282,7 @@ function delay(channel){
   }
 }
 
-test('approved commanders see live five-person squads, including duplicates, without a new map transfer',t=>{
+test('approved commanders exchange saved five-slot profiles, including duplicates, without a new map transfer',t=>{
   const h=create(t,'host','Birch',emptyMap(),five('support'))
   h.editing=true
   const g=join(t,h,'Ash',five('recon'))
@@ -332,12 +332,12 @@ test('a partner can follow the active slot without resetting Ready or changing e
   h.accept()
   g.setReady()
   const rosters=structuredClone(h.squads)
-  g.app.setup={slot:3,highlight(){}}
+  g.app.setup={slot:2,highlight(){}}
   g.editing=true;g.publishSlot()
-  assert.equal(h.partnerSlot,3)
-  for(const slot of [5,-2,1.5,'1',null,[]])publish(slot)
-  publish(2,h.revision-1)
-  assert.equal(h.partnerSlot,3)
+  assert.equal(h.partnerSlot,2)
+  for(const slot of [3,4,5,-2,1.5,'1',null,[]])publish(slot)
+  publish(1,h.revision-1)
+  assert.equal(h.partnerSlot,2)
   g.back()
   assert.equal(h.partnerSlot,-1)
   assert(h.ready&&g.ready)
@@ -350,11 +350,11 @@ test('a partner can follow the active slot without resetting Ready or changing e
 test('a map transfer cannot leave the host watching a closed guest setup',t=>{
   const h=create(t,'host','Birch'),g=join(t,h)
   h.accept()
-  g.app.setup={slot:4,highlight(){}}
+  g.app.setup={slot:1,highlight(){}}
   g.editing=true;g.publishSlot()
-  assert.equal(h.partnerSlot,4)
+  assert.equal(h.partnerSlot,1)
   h.offerMap()
-  assert.equal(h.partnerSlot,4)
+  assert.equal(h.partnerSlot,1)
   const finishTransfer=delay(h.partner)
   h.offerMap()
   g.back() // This close belongs to the previous revision.
@@ -435,7 +435,7 @@ test('rapid edits crossing Deploy cancel stale starts in either direction, even 
     h.start()
     for(const n of [h,g]){
       assert(n.streaming&&!n.editing)
-      assert.deepEqual(n.app.sim.rosters[1].map(u=>u.kit),five('recon'))
+      assert.deepEqual(n.app.sim.rosters[1].map(u=>u.kit),Array(3).fill('recon'))
     }
   }
 })
@@ -459,7 +459,7 @@ test('a disconnect during an unconfirmed deploy cannot lock a stale squad into t
   h.accept();replacement.setReady();h.start()
   for(const n of [h,replacement]){
     assert(n.streaming)
-    assert.deepEqual(n.app.sim.rosters[1].map(u=>u.kit),five('grenadier'))
+    assert.deepEqual(n.app.sim.rosters[1].map(u=>u.kit),Array(3).fill('grenadier'))
   }
 })
 
@@ -645,7 +645,7 @@ test('the trailing rounds of a burst cannot release a newer ID or On my shot ord
   ticks(h,g,16)
   for(const {app:{sim}} of [h,g]){
     assert.equal(sim.stats.shots,3)
-    assert.deepEqual(sim.sync[1].assignments,[1,1,0,0])
+    assert.deepEqual(sim.sync[1].assignments,[1,0])
     assert.equal(sim.teams[1][1].roe,'sync')
     assert(!sim.events.some(e=>e.type==='shot'&&sim.units[e.id].role==='ally'))
   }
@@ -653,7 +653,7 @@ test('the trailing rounds of a burst cannot release a newer ID or On my shot ord
   for(const {app:{sim}} of [h,g]){
     assert.equal(sim.sync[1].targets.length,0)
     assert.equal(sim.teams[1][1].roe,'free')
-    assert.deepEqual(sim.events.filter(e=>e.type==='shot'&&[6,7].includes(e.id)).map(e=>e.id),[6,7])
+    assert.deepEqual(sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].role==='ally').map(e=>e.id),[sim.squads[1][0].id])
   }
 })
 
@@ -1012,7 +1012,7 @@ test('restart keeps chosen kits while rejoin restores spent gear, permanent mine
   h.restart()
   for(const n of [h,fresh]){
     const sim=n.app.sim
-    assert.deepEqual(sim.rosters.map(r=>r.map(u=>u.kit)),[alpha,bravo])
+    assert.deepEqual(sim.rosters.map(r=>r.map(u=>u.kit)),[alpha.slice(0,3),bravo.slice(0,3)])
     assert.deepEqual(sim.players.map(u=>u.kit),['miner','recon'])
     assert(sim.friendlies.every(u=>u.charges===KITS[u.kit].charges))
     assert(!sim.mines.length&&!sim.shells.length&&sim.vehicles[0].integrity===1)
@@ -1025,10 +1025,10 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
   const replica=new Replica(guest)
   host.switchSoldier(1)
   const data=snapshot(host,0),miner=host.players[0]
-  const last=data.units[9],kit=last[25]
+  const last=data.units[host.friendlies.at(-1).id],kit=last[25]
   last[25]=999
   assert(!replica.accept(data))
-  assert.equal(guest.players[1].id,5)
+  assert.equal(guest.players[1].id,3)
   assert.equal(guest.players[0].kit,'rifleman')
   last[25]=kit
   const row=data.units[miner.id]
@@ -1046,8 +1046,8 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,13)
-  const plans=[[1,1,1,1],[1,0,0,0],[1,2,0,0],[1,2,3,0]]
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,14)
+  const plans=[[1,1],[1,0],[1,2],[1,2]] // A fourth ID exceeds the three-person roster.
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
     h.sendState()
@@ -1057,20 +1057,20 @@ test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t
     assert(!remote.sync[0].targets.length)
   }
   h.step(dt,{...neutral(),pitch:.5,fire:true})
-  assert.equal(sim.sync[1].targets.length,4)
+  assert.equal(sim.sync[1].targets.length,3)
   ticks(h,g,1,{...neutral(),pitch:.5,fire:true})
   ticks(h,g,2)
   for(const s of [sim,remote]){
     assert(!s.sync[1].targets.length)
-    assert.deepEqual(s.sync[1].assignments,[0,0,0,0])
+    assert.deepEqual(s.sync[1].assignments,[0,0])
     const rifles=s.squads[1].map(a=>a.id)
-    assert.deepEqual(s.events.filter(e=>e.type==='shot'&&rifles.includes(e.id)).map(e=>e.id),rifles.slice(0,3))
+    assert.deepEqual(s.events.filter(e=>e.type==='shot'&&rifles.includes(e.id)).map(e=>e.id),rifles)
   }
 })
 
 test('a delayed trigger tap cannot release an ID acquired after the shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,{id,x,z}=sim.guards[1]
-  // Start with a pending shot, then tag two guards and clear just Pair 2.
+  // Start with a pending shot, then tag two guards and clear just Knox.
   // The input backlog is long enough for the host to drop surplus movement.
   g.step(dt,{...neutral(),pitch:.5,fire:true})
   g.command('identify',[0,'identify',{x,z,id}])
@@ -1081,13 +1081,13 @@ test('a delayed trigger tap cannot release an ID acquired after the shot',t=>{
   for(let i=0;i<16;i++)h.step(dt,neutral())
   for(const s of [sim,g.app.sim]){
     assert.equal(s.stats.shots,1)
-    assert.deepEqual(s.sync[1].assignments,[1,0,0,0])
+    assert.deepEqual(s.sync[1].assignments,[1,0])
     assert.equal(s.teams[1][1].roe,'return')
     assert(!s.events.some(e=>e.type==='shot'&&s.units[e.id]?.role==='ally'))
   }
   ticks(h,g,1,{...neutral(),pitch:.5,fire:true})
   ticks(h,g,1)
-  assert.deepEqual(g.app.sim.sync[1].assignments,[0,0,0,0])
+  assert.deepEqual(g.app.sim.sync[1].assignments,[0,0])
   assert.equal(sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].role==='ally').length,1)
 })
 
@@ -1104,7 +1104,7 @@ test('a congested guest channel still transmits the shot that triggers a volley'
   for(const s of [sim,g.app.sim]){
     assert.equal(s.stats.shots,1)
     assert.equal(s.sync[1].targets.length,0)
-    assert.equal(s.events.filter(e=>e.type==='shot'&&s.units[e.id].side===1).length,3)
+    assert.equal(s.events.filter(e=>e.type==='shot'&&s.units[e.id].side===1).length,2)
   }
 })
 
@@ -1150,7 +1150,7 @@ test('compressed movement between legal guest shots cannot swallow a numbered vo
     assert(frames[1]-frames[0]>=Math.ceil(ARMORY.carbine.cool/dt),'Host cooldown must still apply')
     for(const s of [sim,g.app.sim]){
       assert.equal(s.sync[1].targets.length,0)
-      assert.equal(s.events.filter(e=>e.type==='shot'&&s.units[e.id].side===1).length,4)
+      assert.equal(s.events.filter(e=>e.type==='shot'&&s.units[e.id].side===1).length,3)
     }
   }
 })
@@ -1164,7 +1164,7 @@ test('a guest tap inside the weapon cooldown cannot become a later volley',t=>{
   for(let i=0;i<12;i++)g.step(dt,neutral())
   for(let i=0;i<14;i++)h.step(dt,neutral())
   assert.equal(sim.stats.shots,1)
-  assert.deepEqual(sim.sync[1].assignments,[1,1,0,0])
+  assert.deepEqual(sim.sync[1].assignments,[1,0])
 })
 
 test('a delayed held trigger keeps the first sample that clears cooldown',t=>{
@@ -1175,7 +1175,7 @@ test('a delayed held trigger keeps the first sample that clears cooldown',t=>{
   for(let i=0;i<10;i++)h.step(dt,neutral())
   assert.equal(sim.stats.shots,2)
   assert.equal(sim.sync[1].targets.length,0)
-  assert.equal(sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].role==='ally').length,2)
+  assert.equal(sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].role==='ally').length,1)
 })
 
 test('Bravo can stage a recon route with its own fire rule and rejoin during the scan',t=>{
@@ -1272,7 +1272,7 @@ function verifyStatePacket(t,map){
     points:route(),draft:route(),draftRoe:'return',staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
   })
   sim.sync=sim.players.map((_,side)=>({
-    targets:sim.guards.slice(5*side,5*side+5).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:5,assignments:[1,2,3,4]
+    targets:sim.guards.slice(3*side,3*side+3).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:3,assignments:[1,2]
   }))
   sim.reports=[...sim.guards,sim.prisoner,{id:-1}].filter(Boolean).map(({id,role})=>({
     id,x:-Math.PI,z:Math.E,time:sim.time,side:1,group:2,kind:id===-1?'extract':role==='vip'?'scout':'guard'
@@ -1288,7 +1288,7 @@ function verifyStatePacket(t,map){
   h.sendState()
   assert.equal(h.partner.packets.length,before+1)
   assert(Buffer.byteLength(JSON.stringify(h.partner.packets.at(-1)))<15900)
-  assert.equal(remote.mines.length,30)
+  assert.equal(remote.mines.length,18)
   assert.deepEqual(remote.mines,sim.mines)
   assert.deepEqual(remote.vehicles.map(o=>o.integrity),sim.vehicles.map(o=>o.integrity))
   assert.deepEqual(remote.reports,sim.reports)
@@ -1306,7 +1306,7 @@ function verifyStatePacket(t,map){
   }
 }
 
-test('replicas discard malformed IDs, cross-pair assignments and expired observations',()=>{
+test('replicas discard malformed IDs, assignments for the wrong soldier and expired observations',()=>{
   const s=new Mission(sightLines(),{coop:true}),copy=new Mission(sightLines(),{coop:true})
   const replica=new Replica(copy),[one,two,three,four]=s.guards
   s.time=42
@@ -1331,7 +1331,7 @@ test('replicas discard malformed IDs, cross-pair assignments and expired observa
     staged:{cmd:'moveRoute',points:[{x:2,z:3,recon:true}],roe:'invalid'}
   })
   assert(replica.accept(data))
-  assert.deepEqual(copy.sync[1],{player:0,targets:[{id:one.id,number:1,mask:1}],assignments:[0,1,0,0]})
+  assert.deepEqual(copy.sync[1],{player:0,targets:[{id:one.id,number:1,mask:1}],assignments:[0,0]})
   assert.deepEqual(copy.reports,[{kind:'guard',id:one.id,x:9,z:4,time:42,side:1,group:2}])
   const o=copy.teams[1][0]
   assert.equal(o.draftRoe,null)
@@ -1342,7 +1342,7 @@ test('replicas discard malformed IDs, cross-pair assignments and expired observa
   data.sync[1]={targets:[{id:{toString:null}}]}
   data.reports=null
   assert(replica.accept(data))
-  assert.deepEqual(copy.sync[1],{player:0,targets:[],assignments:[0,0,0,0]})
+  assert.deepEqual(copy.sync[1],{player:0,targets:[],assignments:[0,0]})
   assert.deepEqual(copy.reports,[])
 })
 
@@ -1395,7 +1395,7 @@ test('two simultaneous private lobbies have separate maps, actors, orders and re
   const [h,g]=deploy(t,{...emptyMap(),name:'High pass'})
   const [h2,g2]=deploy(t,{...emptyMap(),name:'Signal station'})
   assert.notEqual(h.code,h2.code)
-  for(const n of [h,h2,g,g2])assert.deepEqual(n.app.sim.squads.map(arr=>arr.length),[4,4])
+  for(const n of [h,h2,g,g2])assert.deepEqual(n.app.sim.squads.map(arr=>arr.length),[2,2])
   assert.equal(g.app.sim.map.name,'High pass');assert.equal(g2.app.sim.map.name,'Signal station')
   const extra=join(t,h,'Extra')
   assert.match(extra.lastError,/two players/)
@@ -1557,16 +1557,16 @@ test('a guest handoff updates numbered firing lanes and both peers see friendly 
   // Vale's assignment, although a human taking over can still hit Alpha.
   for(const [i,u] of s.rosters[1].entries())Object.assign(u,{x:i*3-6,z:12,crouch:false})
   Object.assign(alpha,{x:-3,z:6})
-  g.command('identify',[1,'identify',{id,x,z}])
+  g.command('identify',[0,'identify',{id,x,z}])
   h.sendState()
-  assert.deepEqual(g.app.sim.sync[1].assignments,[0,1,0,0])
+  assert.deepEqual(g.app.sim.sync[1].assignments,[0,1])
   g.command('switch',[vale.id])
   g.command('clearSync',[1]) // Sent with the old leader's ID before the next snapshot.
   h.sendState()
   for(const sim of [s,g.app.sim]){
     assert.equal(sim.players[1].id,vale.id)
     assert.equal(sim.squads[1][0].id,bravo.id)
-    assert.deepEqual(sim.sync[1].assignments,[1,1,0,0])
+    assert.deepEqual(sim.sync[1].assignments,[1,1])
   }
   const pitch=Math.atan2(up(alpha)-.4-up(vale),dist(alpha,vale))
   ticks(h,g,1,{...neutral(),aim:true,pitch,fire:true})
@@ -1677,9 +1677,9 @@ test('the host owns shots, ammo, reloads and casualties while Bravo predicts imm
   assert(g.app.sim.players[1].reload>1)
   ticks(h,g,68)
   assert.equal(g.app.sim.players[1].ammo,30);assert.equal(g.app.sim.players[1].reserve,149)
-  h.app.sim.squads[1][2].hp=0
+  h.app.sim.squads[1][1].hp=0
   ticks(h,g,2)
-  assert.equal(g.app.sim.squads[1][2].hp,0)
+  assert.equal(g.app.sim.squads[1][1].hp,0)
 })
 
 test('guest can free the prisoner and both clients see a victory and clean restart',t=>{
@@ -2055,7 +2055,7 @@ test('corrupt operation state, illegal reserve transitions and packed armor valu
   sim.players[1].hp=17
   const packet=snapshot(sim,1)
   assert.equal(packet.vehicles,'6') // Truck at zero and the carrier still at two.
-  const slot=sim.squads[1][2].id
+  const slot=sim.guards[0].id
   for(const corrupt of [
     p=>delete p.operation,p=>p.operation.pop(),p=>p.operation.push(0),p=>p.operation[0]++,
     p=>p.operation[1]++,p=>p.operation[2]=-1,p=>p.operation[2]=3,p=>p.operation[3]=126,
@@ -2064,8 +2064,8 @@ test('corrupt operation state, illegal reserve transitions and packed armor valu
     p=>p.operation[10]=2,p=>p.operation[9]|=16,p=>p.saved=0,p=>p.progress=30001,
     p=>p.vehicles='66',p=>p.vehicles='?',p=>p.vehicles='2',p=>p.vehicles='9',
     p=>p.units[slot][3]=1,p=>p.units[slot][4]^=16,p=>p.units[slot][4]|=128,
-    p=>p.units[slot][4]=0,p=>p.units.at(-1)[4]=0,
-    p=>p.units[0][4]|=64,p=>p.units[slot][20]=-1
+    p=>p.units[slot][4]=0,p=>p.units[sim.squads[1][1].id][4]|=64,
+    p=>p.units[0][4]|=64,p=>p.units[sim.squads[1][1].id][20]=-1
   ]){
     const bad=structuredClone(packet)
     corrupt(bad)
@@ -2087,9 +2087,9 @@ test('a paused operation keeps its selection, handoff and progress for a new app
   const selection={index:1,seed:195}
   h.setOperation(selection);g.setReady();h.start()
   const sim=h.app.sim
-  const backup=sim.squads[1][2].id
-  g.command('switch',[backup])
-  assert.notEqual(sim.players[1].id,backup)
+  const backup=sim.squads[1][1].id
+  g.command('switch',[sim.guards[0].id])
+  assert.equal(sim.players[1].name,'Bravo')
   ticks(h,g,32)
   const [search,disable]=sim.operation.stages[0].goals
   for(const [i,goal] of [search,disable].entries())Object.assign(sim.players[i],pos(goal.x,goal.z))

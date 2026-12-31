@@ -1,8 +1,9 @@
+import {groupName} from './squad.js'
 import {actions,targeted,draftEdits,MAX_STOPS,sameRoute,canStage,stagedLabel,hasRoute,routeRule,canChangeStop} from './orders.js'
 import {nearCase} from './intel.js'
 import {beginReload} from './firing.js'
 import {identify,clearSync,dropSyncPair} from './sync.js'
-import {groups,leaders,sanitizePoint,formations,roes,cycle,groupOf,eye,seesGuard,focusShot} from './sim.js'
+import {leaders,sanitizePoint,formations,roes,cycle,groupOf,eye,seesGuard,focusShot} from './sim.js'
 import {pos,dist2,clamp,PI} from './world.js'
 import {chooseMedic,clearShot,downed,up} from './combat.js'
 import {coverSpot,flankPoint,waypoint} from './tactics.js'
@@ -44,7 +45,7 @@ function editDraft(w,o,actors,cmd,loc){
       else delete prev.recon
       return ''
     }
-    if(o.draft.length>=MAX_STOPS)return 'Six waypoints per pair'
+    if(o.draft.length>=MAX_STOPS)return 'Six waypoints per route'
     if(prev&&dist2(prev,stop)<.25)return 'Choose a different waypoint'
     if(!reachable(w,prev?[prev]:actors,[stop]))return 'No route to that position'
     if(cmd==='recon')stop.recon=true
@@ -105,7 +106,7 @@ function startMove(o,actors,cmd,{list,spots,roe}){
 function sendMedic(sim,side,group,p){
   const available=liveSoldiers(sim,side,group)
   if(!available.length){
-    sim.message((group?groups[group]:'Squad')+'  /  No soldier available',side)
+    sim.message((group?groupName(sim,side,group):'Squad')+'  /  No soldier available',side)
     return false
   }
   let wounded=sim.friendlies.filter(downed)
@@ -191,7 +192,7 @@ export function applyCommand(sim,side,type,args){
     const pairs=livePairs(sim,side,group)
     if(!pairs.length){sim.message('No soldier available',side);return false}
     for(const o of pairs)o.draftRoe=id
-    const who=pairs.length===2?'Squad':groups[sim.teams[side].indexOf(pairs[0])+1]
+    const who=pairs.length===2?'Squad':groupName(sim,side,sim.teams[side].indexOf(pairs[0])+1)
     sim.message(who+'  /  Travel · '+roes[id]+(pairs.some(o=>o.staged)?' · Staged orders unchanged':''),side)
     sim.emit('ping',{side})
     return true
@@ -227,7 +228,7 @@ export function issue(sim,side,group,cmd,p=null,queue=false,intent='order'){
     for(const leader of sim.players)for(const [k,t] of sim.teams[leader.side].entries()){
       const order=t.staged
       if(!order)continue
-      const result=leader.hp>0?applyOrder(sim,leader.side,k+1,order.cmd,order.p,{executing:order,quick:order.quick}):{text:groups[k+1]+' · Leader down'}
+      const result=leader.hp>0?applyOrder(sim,leader.side,k+1,order.cmd,order.p,{executing:order,quick:order.quick}):{text:groupName(sim,leader.side,k+1)+' · Leader down'}
       if(result.voice){
         t.staged=null;t.ready=false;count++
         executed[leader.side]|=1<<k
@@ -235,12 +236,12 @@ export function issue(sim,side,group,cmd,p=null,queue=false,intent='order'){
     }
     if(!count&&!blocked.length){
       const teams=sim.teams[side]
-      const hint=teams.some(o=>o.ready)?'Give the waiting pair an order.':
+      const hint=teams.some(o=>o.ready)?'Give an order after Stand by.':
         teams.some(o=>o.draft.length)?'Use Move route for drafts.':'Use Stand by before an order.'
       sim.message('Nothing staged. '+hint,side)
       return false
     }
-    const status=count?leaders[side]+'  /  Execute · '+count+(count===1?' pair':' pairs'):'Cannot execute'
+    const status=count?leaders[side]+'  /  Execute · '+count+(sim.coop?' soldier':' pair')+(count===1?'':'s'):'Cannot execute'
     sim.message(status+(blocked.length?'  /  '+blocked[0]+(blocked.length>1?' +'+(blocked.length-1):''):''))
     if(!count)return false
     sim.emit('order',{side:-1,cmd:'go',group:0,executed});return true
@@ -350,8 +351,8 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
   const answering=changed.filter(r=>r.voice===voice)
   const recipient=answering.length===1?answering[0].k+1:group
   const text=results.every(r=>r.label===results[0].label)?
-    (group?groups[group]:'Squad')+'  /  '+results[0].label:
-    results.map(r=>groups[r.k+1]+' · '+r.label).join('  /  ')
+    (group?groupName(sim,side,group):'Squad')+'  /  '+results[0].label:
+    results.map(r=>groupName(sim,side,r.k+1)+' · '+r.label).join('  /  ')
   if(voice)sim.stats.commands++
   return {text,voice,recipient}
 }

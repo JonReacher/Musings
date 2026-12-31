@@ -5,12 +5,13 @@ import {Chart,CHART_SIZE,ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
 import {currentStage,goalStatus,goalTask,goalHint,goalRadius,operationClock,reserveLabel,stageRule} from './operation-ui.js'
 import {MAX_HP} from './combat.js'
 import {KITS,TOOLS,VEHICLES,kitCode,kitName} from './kits.js'
-import {modes,leaders,roes,groups,groupOf,lookPoint,activeRule} from './sim.js'
+import {modes,leaders,roes,groupOf,lookPoint,activeRule} from './sim.js'
+import {groupMembers,groupName} from './squad.js'
 import {dist,dist2,pos,bearing,clamp,BOUND,fieldTypes} from './world.js'
 import {actions,unavailable,MAX_STOPS,routeRule,stagedLabel,sameRoute,selectedPairs,squadRoutes,canChangeStop} from './orders.js'
 import {livePairs} from './commands.js'
 import {flankPoint,waypoint} from './tactics.js'
-import {groupButtons,dial,selectSector} from './wheel.js'
+import {groupButtons,refreshGroupButtons,dial,selectSector} from './wheel.js'
 
 import {wheelDirection} from './gamepad.js'
 import {RECON_SECONDS} from './recon.js'
@@ -40,7 +41,6 @@ const routeEdit=id=>id==='route'||id==='recon'
 const ruleName=o=>roes[routeRule(o)]
 const commandName=id=>planText[id].label||actions[id][0]
 const countStops=n=>n+(n===1?' stop':' stops')
-const groupName=(sim,side,group)=>!group&&sim.operation&&sim.squads[side].some(u=>u.waiting)?'All active':groups[group]
 export function gridRef(p,bound=BOUND){
   const index=v=>clamp(Math.floor((v+bound)*4/bound),0,7)
   return String.fromCharCode(65+index(p.x))+(index(p.z)+1)
@@ -58,9 +58,9 @@ function equipment(u){
   const kit=KITS[u.kit]
   return `${kitName(kit)} · ${TOOLS[kit.tool].name} ×${u.charges}`
 }
-function unitNames(sim,side,k){
-  if(k===1&&sim.operation?.support===0)return '<span class="tm-member muted">No second pair</span>'
-  return sim.squads[side].slice(k*2,k*2+2).map(u=>{
+function unitNames(sim,side,k,members){
+  if(!sim.coop&&k===1&&sim.operation?.support===0)return '<span class="tm-member muted">No second pair</span>'
+  return members.map(u=>{
     const {name,hp,dead,slot}=u
     if(u.waiting)return `<span class="tm-member muted">${esc(name)} <span class="tm-kit">${kitCode(u)}</span></span>`
     const percent=100*clamp(hp/MAX_HP,0,1)
@@ -77,7 +77,7 @@ function partnerPanel(sim,side){
   const lead=sim.players[other]
   return `<div class="tm-other ${other?'sky':'sea'}">
     ${ico('radio',19)} <b title="${equipment(lead)}">${leaders[other]} · ${kitCode(lead)}</b>
-    ${lead.hp<=0?'<span class="red">Leader down</span>':sim.teams[other].map((o,k)=>`<span>${k+1} · ${sim.squads[other][2*k].waiting?reserveLabel(sim.operation):o.ready?'Stand by':o.staged?'Staged':modes[o.mode]}</span>`).join('')}
+    ${lead.hp<=0?'<span class="red">Leader down</span>':sim.teams[other].map((o,k)=>`<span>${groupName(sim,other,k+1)} · ${sim.squads[other][k].waiting?reserveLabel(sim.operation):o.ready?'Stand by':o.staged?'Staged':modes[o.mode]}</span>`).join('')}
   </div>`
 }
 function routeLine(c,px,route,color,scale){
@@ -184,19 +184,23 @@ function pairPlan(o,time){
   if(o.draft.length||o.draftRoe)return (o.ready?'Standby · ':'')+draft+' · '+ruleName(o)
   return (o.ready?'Standby':live)+' · '+activeRule(o)
 }
-function pairStatus(sim,side,k,o){
-  if(sim.squads[side][k*2].waiting)return reserveLabel(sim.operation)
-  const site=sim.intel?.find(s=>s.search?.side===side&&s.search.pair===k)
+function pairStatus(sim,side,k,o,members){
+  if(members[0].waiting)return reserveLabel(sim.operation)
+  const site=sim.intel?.find(s=>s.search?.side===side&&(sim.coop?s.search.pair!=null:s.search.pair===k))
   if(!site)return pairPlan(o,sim.time)
   if(site.search.blocked)return '<span class="red">'+site.code+' · Exposed</span>'
   return '<span class="sea">'+site.file+' · '+Math.floor(site.search.elapsed/SEARCH_SECONDS*100)+'%</span>'
 }
 function ordersPanel(sim,side,group){
-  return sim.teams[side].map((o,k)=>`<button class="tm-pair ${!group||group===k+1?'tm-current':''}" data-do="map-group" data-group="${k+1}" aria-label="Select pair ${k+1}">
-    <span class="tm-number">0${k+1}</span>
-    <span class="tm-members">${unitNames(sim,side,k)}</span>
-    <span class="tm-mode">${pairStatus(sim,side,k,o)}</span>
-  </button>`).join('')
+  return sim.teams[side].map((o,k)=>{
+    const members=groupMembers(sim,side,k)
+    const name=sim.coop?members[0].name:'pair '+(k+1)
+    return `<button class="tm-pair ${!group||group===k+1?'tm-current':''}" data-do="map-group" data-group="${k+1}" aria-label="Select ${esc(name)}">
+      ${sim.coop?'':`<span class="tm-number">0${k+1}</span>`}
+      <span class="tm-members">${unitNames(sim,side,k,members)}</span>
+      <span class="tm-mode">${pairStatus(sim,side,k,o,members)}</span>
+    </button>`
+  }).join('')
 }
 function hints(entries){
   return entries.map(([shortcut,label])=>`<span class="hint tm-${shortcut.toLowerCase().replace(/[^a-z]/g,"")}">${key(shortcut)} ${label}</span>`).join('')
@@ -236,7 +240,7 @@ export class MapUI{
             <div class="tm-goals" role="group" aria-label="Current objectives. Select one to locate it."></div>
           </aside>`:''}
           <div class="tm-surface"><div class="chart-wrap tm-chart">
-            <canvas id="tm-canvas" aria-label="Live tactical map. Select a route point or a pair."></canvas>
+            <canvas id="tm-canvas" aria-label="Live tactical map. Select a route point or a ${sim.coop?'soldier':'pair'}."></canvas>
           </div></div>
           <div class="tm-hints"></div>
           <div class="tm-orders"></div>
@@ -315,9 +319,10 @@ export class MapUI{
   update(){
     const app=this.app
     if(app.screen!=='map'||!this.chart)return
-    $('.tm-groups').innerHTML=groupButtons(app,'map')
-    this.wholeLabel=app.sim.operation&&$('.tm-groups [data-group="0"] span')
-    $('.tm-pad-pair').innerHTML=app.pad?(app.settings.cyclePairs?key(promptFor(app.settings,'pair1 pair2',true,'← →'))+' Cycle pairs':'Repeat for all'):''
+    this.groups=$('.tm-groups')
+    this.groups.innerHTML=groupButtons(app,'map')
+    const cycle=app.sim.coop?' Cycle soldiers':' Cycle pairs'
+    $('.tm-pad-pair').innerHTML=app.pad?(app.settings.cyclePairs?key(promptFor(app.settings,'pair1 pair2',true,'← →'))+cycle:app.sim.coop?'Repeat for both':'Repeat for all'):''
     $('.tm-next').innerHTML=key(app.input.label('mapNext'))+' Next menu'
     this.zoomLabel()
     $('#tm-back-key').textContent=app.input.label(app.pad?'mapClose':'map')
@@ -462,7 +467,7 @@ export class MapUI{
     if(!sim.players[side].hp)return 'Wait for a revive.'
     if(id==='go')return sim.teams.some(team=>team.some(o=>o.staged))?'':'Stage an order first.'
     if(id==='clear')return selectedPairs(sim.teams[side],group).some(o=>o.ready||o.staged)?'':'Nothing on standby.'
-    if(!pairs.length)return 'No soldier available. Select another pair.'
+    if(!pairs.length)return sim.coop?'No soldier available. Change selection.':'No soldier available. Select another pair.'
     return unavailable(id==='stage'?'moveRoute':id,pairs,routeEdit(id)?routeGoal(sim,this.cursor,id):null)
   }
   issue(id=this.tool){
@@ -510,20 +515,23 @@ export class MapUI{
       <small>${groupName(sim,side,group)}</small>${why?ico('lock',26):key(confirm)}<strong>${this.flick&&!why?'Release':verb}</strong></button>`)
     let hint=why||choice.help
     if(!why&&changing)hint=id==='recon'?'Turn the last waypoint into a recon point. Keep its place in the route.':
-      'Turn the last recon point into a regular waypoint. The pair will pass through.'
+      'Turn the last recon point into a regular waypoint and pass through without stopping.'
     if(!why&&sim.intel&&!sim.saved&&id==='recon'){
       const site=snapSite(sim,this.cursor,id)
-      hint=site?'End the route here. Two soldiers copy the '+site.file.toLowerCase()+' in '+SEARCH_SECONDS+' s. Cover the pair.':
+      hint=site?'End the route here. Two soldiers copy the '+site.file.toLowerCase()+' in '+SEARCH_SECONDS+' s. Cover them.':
         'End a route on a gold case to send two soldiers to copy it. Other recon stops report sightings.'
       if(site?.search)hint=site.search.blocked?'The case is exposed. Clear or suppress the guard to resume copying.':
         'Copy in progress. Keep the case covered until the marker turns green.'
-      else if(site&&![0,1].some(k=>(!group||k+1===group)&&sim.squads[side].slice(k*2,k*2+2).every(a=>a.hp>0)))
+      else if(site&&sim.coop)hint=sim.squads[side].every(a=>a.hp>0)?
+        'Both soldiers must finish their routes here on Recon. Cover them for '+SEARCH_SECONDS+' s.':
+        'Copying needs both soldiers. Revive a casualty or go with a teammate.'
+      else if(site&&![0,1].some(k=>(!group||k+1===group)&&groupMembers(sim,side,k).every(a=>a.hp>0)))
         hint='Copying needs two soldiers in the same pair. Revive a casualty, switch pairs or go with a teammate.'
     }
     if(!why&&!changing&&sim.intel&&!sim.saved&&id==='route')
-      hint=(pad?'Select Recon point':'Press '+label('mapRight','→')+' for Recon')+' on a gold case to send a pair to copy it. Use Move route to start.'
+      hint=(pad?'Select Recon point':'Press '+label('mapRight','→')+' for Recon')+' on a gold case to send '+(sim.coop?'both soldiers':'a pair')+' to copy it. Use Move route to start.'
     if(!why&&id==='moveRoute'){
-      if(ready)hint=ready===pairs.length?'On standby. This route will wait for Execute.':'Split orders. Only the pair on standby will wait.'
+      if(ready)hint=ready===pairs.length?'On standby. This route will wait for Execute.':'Split orders. Only the '+(sim.coop?'soldier':'pair')+' on standby will wait.'
       else if(pairs.some(o=>o.staged?.points))hint='Start this draft now. It replaces the staged route for this selection.'
     }
     this.html('detail',`<strong class="${why?'muted':''}">${heading}</strong><span>${hint}</span>`)
@@ -534,9 +542,6 @@ export class MapUI{
   }
   operationPanel(sim,side,pad){
     const op=sim.operation,stage=currentStage(op),player=sim.players[side]
-    // The second pair can arrive while the map is still open.
-    const all=groupName(sim,side,0)
-    if(this.wholeLabel&&this.wholeLabel.textContent!==all)this.wholeLabel.textContent=all
     const urgent=op.limit&&op.limit-sim.time<=30
     this.html('objective',`<b class="tm-stage">${op.stage+1}/${op.stages.length}</b>
       <strong title="${esc(stage.name)}">${esc(stage.name)}</strong>
@@ -574,6 +579,7 @@ export class MapUI{
     const {sim,side,group,pad}=this.app
     const player=sim.players[side],pairs=livePairs(sim,side,group)
     this.aim(pos(this.cursor.x,this.cursor.z))
+    if(this.groups)refreshGroupButtons(this.groups,sim,side)
     this.html('summary',ordersPanel(sim,side,group))
     this.html('ally',partnerPanel(sim,side))
     if(sim.notebook)this.html('objective','<strong>'+esc(sim.operation.name)+'</strong> <span class="mono">'+operationClock(sim)+'</span>')
@@ -655,7 +661,7 @@ export class MapUI{
     }
     if(!plot&&!report&&!soldier&&!mine&&!vehicle&&!goal)return
     const label=tool==='recon'?'Recon point':'Waypoint'
-    let text=selected>=0?'Select '+groups[selected]:groupName(sim,side,group)+' · '+label
+    let text=selected>=0?'Select '+groupName(sim,side,selected):groupName(sim,side,group)+' · '+label
     const room=sim.world.roomAt(cursor.x,cursor.z)
     if(room&&selected<0){
       const name=room.plan.address?'Casa '+room.plan.address:room.plan.sign||fieldTypes[room.k][0]
@@ -668,7 +674,7 @@ export class MapUI{
       const duplicate=blocked.every(k=>{const p=sim.teams[side][k-1].draft.at(-1);return p&&goal&&dist2(goal,p)<.25})
       const changing=blocked.every(k=>canChangeStop(sim.teams[side][k-1],tool,goal))
       color=duplicate?ALPHA:FOE
-      text=(blocked.length===1?'Pair '+blocked[0]+' · ':'')+(changing?'Set '+label:duplicate?'Stop plotted':full?'Route full':'No route')
+      text=(blocked.length===1?groupName(sim,side,blocked[0])+' · ':'')+(changing?'Set '+label:duplicate?'Stop plotted':full?'Route full':'No route')
     }
     if(!pairs.length&&selected<0)text='No soldier available'
     if(site&&!blocked.length&&pairs.length){
@@ -678,12 +684,15 @@ export class MapUI{
       text=goal.code+' · '+goalHint(goal,sim,side,pad,this.app.input.label('interact',pad))
       color=goalColor(goal)
     }else if(soldier&&(selected>=0||!report)){
-      text=(selected>=0?'Select '+groups[selected]+'  /  ':'')+soldier.name+' · '+equipment(soldier)
+      const target=selected>0&&sim.coop?'Select '+soldier.name:
+        (selected>=0?'Select '+groupName(sim,side,selected)+'  /  ':'')+soldier.name
+      text=target+' · '+equipment(soldier)
       color=soldier.side?BRAVO:ALPHA
     }else if(report){
       const age=Math.max(0,Math.floor(sim.time-report.time))
       const kind=report.kind==='scout'&&!sim.map.teamRescue?'prisoner':report.kind
-      text=(report.side?'B':'A')+report.group+' · '+kind+' · '+(age?age+'s ago':'In sight')
+      const source=sim.coop?groupName(sim,report.side,report.group):(report.side?'B':'A')+report.group
+      text=source+' · '+kind+' · '+(age?age+'s ago':'In sight')
       color=ALPHA
     }else if(mine){
       text=leaders[sim.units[mine.owner].side]+' mine · '+(mine.arm?'Arming':'Armed')+' · '+TOOLS.mine.radius+' m blast'

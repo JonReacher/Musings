@@ -2,11 +2,11 @@
 
 [Quick start](README.md#set-up-your-squad) · [Armory](ARMORY.md) · [Xbox controls](XBOX_COMMANDS.md#squad-and-armory)
 
-Choose **Squad & armory** on the title screen or **Squad setup** in a mission briefing or co-op lobby. You control the lead and two pairs. Alpha starts with Vega, Pike, Sato and Reed. Bravo starts with Vale, Knox, Moss and Dunn. The first slot is the soldier you play first.
+Choose **Squad & armory** on the title screen or **Squad setup** in a mission briefing or co-op lobby. In solo, Alpha leads two pairs of soldiers, Vega and Pike, then Sato and Reed. In co-op, Alpha leads Vega and Pike, and Bravo leads Vale and Knox. Select either soldier by name or choose **Both** to give a shared order. The first slot is the soldier you play first.
 
 ## Build a squad
 
-Pick a soldier, then a role. For Engineers, choose Anti-vehicle, Anti-armor, Grenadier or Mines. The initial lineup is two Riflemen, one Support, one Recon and one anti-vehicle Engineer. Any combination works, including ten identical kits across both squads.
+Pick a soldier, then a role. For Engineers, choose Anti-vehicle, Anti-armor, Grenadier or Mines. The starting lineup is two Riflemen and one Support. Solo adds one Recon and one anti-vehicle Engineer. Any combination works, including six identical kits across both co-op squads.
 
 | Action in setup | Mouse or keyboard | Xbox |
 | --- | --- | --- |
@@ -14,14 +14,14 @@ Pick a soldier, then a role. For Engineers, choose Anti-vehicle, Anti-armor, Gre
 | Assign role | Click a role or use ← → | D-pad or left stick ← → |
 | Change Engineer equipment | Click a specialty or press E | X |
 | Open the Armory | Click Armory or press W | RT |
-| Copy the selected kit to all five | Apply to all | LB |
+| Copy the selected kit to your squad | Apply to all | LB |
 | Restore the initial lineup | Reset squad | RB |
 | Undo an edit | Undo or Ctrl+Z | Y |
 | Return | Done or Esc | A or B |
 
 Open **Armory** to change the selected soldier’s primary and sidearm. You can also click the sidearm name to open **Sidearm** or the equipment image to open **Gear**. The [weapon roster](ARMORY.md#weapon-roster) lists all eight choices per role and six pistols. **Apply to all** copies the entire loadout, including both firearms, their attachments and finishes, and the Engineer specialty.
 
-Changing roles gives the soldier the new role’s issued primary and keeps their sidearm. Switching between Engineer specialties keeps both weapons. **Undo** recovers the previous setup. **Reset squad** restores all five starting kits and their issued weapons.
+Changing roles gives the soldier the new role’s issued primary and keeps their sidearm. Switching between Engineer specialties keeps both weapons. **Undo** recovers the previous setup. **Reset squad** restores the starting kits and their issued weapons. In the co-op lobby, **Apply to all** and **Reset squad** affect only the three visible slots. The final two solo kits stay saved.
 
 ## Seven kits
 
@@ -41,7 +41,7 @@ Standard issue includes an M17 sidearm and an OKC-3S knife for every squad membe
 
 Changes take effect immediately. The last lineup stays on this browser and device if local storage is available. If the screen says **Session only**, you can still play. Existing saved roles receive their issued primary and M17. Loadouts belong to the squad, so sharing a mission file leaves the recipient’s lineup intact.
 
-Use matching **v0.10.0** builds. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
+Use matching builds with co-op protocol 14. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
 
 A confirmed mission locks both lineups. A returning guest resumes the existing Bravo soldiers with their current health, weapons and supplies. Restarting the mission restores the deployed loadouts and clears placed mines and vehicle damage. Leaving the mission makes setup available again.
 
@@ -91,7 +91,7 @@ Both vehicles are stationary. Only direct AT hits reduce vehicle integrity. Gren
 
 ## Try Motor Pool
 
-1. Choose **Motor Pool · Kit practice** in Solo mission or as the co-op host. The solo shortcut is `?practice=kit`. Put an anti-vehicle Engineer in Alpha’s lead slot, a Recon in Pair 1 and a grenadier and anti-armor Engineer in Pair 2.
+1. Choose **Motor Pool · Kit practice** in Solo mission or as the co-op host. The solo shortcut is `?practice=kit`. Put an anti-vehicle Engineer in Alpha’s lead slot. In solo, add a Recon in Pair 1 and a grenadier and anti-armor Engineer in Pair 2. In co-op, split these roles across the two squads.
 2. Alpha starts facing the truck. Ready the launcher, look for **Disable truck**, clear any friendly warning and fire. Aim to the right at the armored carrier. Compare **Damage armor** with the light launcher and **Disable armor** with the heavy launcher. Fire and check the tactical map.
 3. Switch to Recon, aim down sights to inspect the depot, then order Watch sector and check that no guards are tagged. Use a scan to tag them. In co-op, compare the shared contacts. Try the grenadier’s arc from cover.
 4. On a replay, assign a mine carrier and approach the patrol behind the barn. Check the marker on both maps. Rescue the prisoner and return to the green zone, or restart to reset the exercise.

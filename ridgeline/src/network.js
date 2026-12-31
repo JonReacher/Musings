@@ -1,3 +1,4 @@
+import {COOP_ROSTER_SIZE,groupOf} from './squad.js'
 import {capacity} from './sync.js'
 import {driveJeep,placeCrew,topSpeed,reverseSpeed} from './jeeps.js'
 import {packSites,readSites,validSites} from './environment-sites.js'
@@ -40,8 +41,8 @@ import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-// Both peers must agree on the five sync IDs and the leader’s reserved target.
-const VERSION=13
+// Both peers must agree on roster sizes and the resulting unit IDs.
+const VERSION=14
 // The first terrain build sent boolean true. Its one-cell rock faces have
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
@@ -162,7 +163,7 @@ export function decodeInput(data){
   const [seq,x,z,yaw,pitch,b,actor,revive,zoom,zero,clicks]=data
   if(data.length===11&&(zero<50||zero>1000||zero%50||Math.abs(clicks)>200))return null
   return {seq,...(zero?{zero,clicks}:{}),x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
-    actor,revive:revive>=0&&revive<10?revive:null,zoom:OPTICS.includes(zoom)?zoom:0,
+    actor,revive:revive>=0&&revive<2*COOP_ROSTER_SIZE?revive:null,zoom:OPTICS.includes(zoom)?zoom:0,
     lean:Number(!!(b&64))-Number(!!(b&32)),
     pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8),tool:!!(b&16)}
 }
@@ -483,7 +484,7 @@ function readVehicles(sim,text){
   }
   return values
 }
-// A crew mask uses the same five slots as the squad. Only the host
+// A crew mask uses the same slots as the squad. Only the host
 // assigns seats. Validate the whole manifest before applying any row.
 function packJeep(sim,v){
   let mask=0
@@ -499,7 +500,7 @@ function validJeeps(sim,rows,units){
     if(Math.abs(x)>edge||Math.abs(z)>edge||Math.abs(yaw)>62832||speed>topSpeed*100||
       speed< -reverseSpeed*100||Math.abs(steer)>100)return false
     if(side===-1)return !mask&&!speed
-    if(!sim.players[side]||used.has(side)||mask<1||mask>31||!(mask&1))return false
+    if(!sim.players[side]||used.has(side)||mask<1||mask>=(1<<sim.rosters[side].length)||!(mask&1))return false
     used.add(side)
     return sim.rosters[side].every(u=>{
       const values=units[u.id]
@@ -607,11 +608,11 @@ function readReports(sim,rows){
   return reports
 }
 function readSync(sim,side,raw){
-  const targets=[]
-  if(Array.isArray(raw?.targets))for(const t of raw.targets.slice(0,5)){
+  const targets=[],size=sim.rosters[side].length
+  if(Array.isArray(raw?.targets))for(const t of raw.targets.slice(0,size)){
     if(!Number.isSafeInteger(t?.id))continue
     const g=sim.units[t.id]
-    if(g?.role!=='guard'||g.hp<=0||![1,2,3,4,5].includes(t.number)||
+    if(g?.role!=='guard'||g.hp<=0||!Number.isInteger(t.number)||t.number<1||t.number>size||
       ![1,2,3].includes(t.mask)||targets.some(v=>v.id===t.id||v.number===t.number))continue
     targets.push({id:t.id,number:t.number,mask:t.mask,...(t.auto===true?{auto:true}:{})})
   }
@@ -622,7 +623,7 @@ function readSync(sim,side,raw){
   const used=new Set()
   const assignments=sim.squads[side].map((a,i)=>{
     const number=ids[i]
-    if(!a.hp||a.transport!=null||number===player||!targets.some(t=>t.number===number&&(t.mask&(i<2?1:2))))return 0
+    if(!a.hp||a.transport!=null||number===player||!targets.some(t=>t.number===number&&(t.mask&(1<<groupOf(a)))))return 0
     if(targets.length>1&&(used.has(number)||used.size>=targets.length-1))return 0
     used.add(number)
     return number
@@ -784,7 +785,7 @@ export class Replica {
     // may rejoin long after several handoffs, with no intermediate events.
     for(const roster of sim.rosters){
       const slots=roster.map(u=>data.units[u.id][SLOT_INDEX])
-      if(new Set(slots).size!==5||!slots.every(slot=>Number.isInteger(slot)&&slot>=-1&&slot<4))return false
+      if(new Set(slots).size!==roster.length||!slots.every(slot=>Number.isInteger(slot)&&slot>=-1&&slot<roster.length-1))return false
     }
     if(!validJeeps(sim,data.jeeps,data.units))return false
     if(sim.intel&&(!Array.isArray(data.intel)||data.intel.length!==sim.intel.length||
@@ -1325,7 +1326,7 @@ export class Online {
     if(p.t==='ping'){if(Number.isFinite(p.time))send(channel,{t:'pong',time:p.time});return}
     if(p.t==='pong'&&Number.isFinite(p.time)){this.latency=Math.round(num(now()-p.time,0,9999));return}
     if(p.t==='selecting'&&this.stage==='lobby'&&!this.suspended&&!this.transit&&p.id===this.revision){
-      if(Number.isInteger(p.slot)&&p.slot>=-1&&p.slot<5&&p.slot!==this.partnerSlot){
+      if(Number.isInteger(p.slot)&&p.slot>=-1&&p.slot<COOP_ROSTER_SIZE&&p.slot!==this.partnerSlot){
         this.partnerSlot=p.slot
         if(this.app.screen==='online')this.app.setup?.highlight(this)
       }
@@ -1934,7 +1935,7 @@ export class Online {
         <div class="stack">
           <div class="eyebrow row">${ico('lock',18)} Invite only &nbsp; / &nbsp; Two players</div>
           <h2 class="hero">Private lobby</h2>
-          <p>Lead separate squads of four. Plan your approach together and cover each other on the way out.</p>
+          <p>Each commander leads two soldiers. Plan your approach together and cover each other on the way out.</p>
         </div>
         <label class="field net-name">Callsign <span>Optional</span>
           <input id="net-name" type="text" maxlength="16" value="${esc(callSign(this.app.settings.callsign,''))}" placeholder="Use squad name" autocomplete="off" spellcheck="false">
@@ -2002,10 +2003,10 @@ export class Online {
   lobbyLineup(){
     const host=this.role==='host',full=!!this.partner&&this.approved,app=this.app
     // The equipment editor and Ready handshake keep personal choices.
-    // Show the field issue here, including only the pairs who will serve.
+    // Show the field issue in the lobby.
     const op=this.preview?.operation
     const lineup=op?{role:this.role,approved:this.approved,suspended:this.suspended,
-      squads:this.squads.map((team,i)=>team&&issuedSquad(op,team,i).slice(0,op.support?5:3))}:this
+      squads:this.squads.map((team,i)=>team&&issuedSquad(op,team,i))}:this
     const manual=host&&this.direct&&this.suspended&&!full&&!this.pending
     const names=host?[this.localName,this.opponent]:[this.opponent,this.localName]
     const roster=(side,sign,status)=>`<div class="net-roster">
@@ -2056,7 +2057,7 @@ export class Online {
     const reserves=zone?.sides?.map(s=>s.reserve)
     const stock=reserves?`<span class="net-op-hint">Opening reserves · Friendly ${reserves[0]} · Enemy ${reserves[1]}</span>`:''
     const tip=op?.story?operationBrief(resolved,true)+'<span class="net-op-hint">Field menu · Captain’s notebook. Either leader can search. Gather at extraction.</span>':zone?territoryBrief(zone)+stock:op?operationBrief(resolved,true)+'<span class="net-op-hint">'+objectiveHint(first,true)+'</span>':intel?
-      `Copy all three cases with a teammate (${key('E','A')}) or send a pair to a final Recon point at a case. Cover them, then ${this.map.collectIntel?'reach the green zone':'extract north'}.`:
+      `Copy all three cases with a teammate (${key('E','A')}) or send both soldiers to a final Recon point at a case. Cover them, then ${this.map.collectIntel?'reach the green zone':'extract north'}.`:
       (this.map.teamRescue?'Bring a teammate to the scout. Press '+key('E','A')+' and stay close for 2 seconds.':'Free the prisoner with '+key('E','A')+'.')+' Escort them into the green zone.'
     const legend=zone?territoryLegend:op?operationLegend(resolved):`<div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`
     return `<div class="brief-layout net-lobby${this.selection?' net-operations':''}">

@@ -77,7 +77,7 @@ test('protocol 13 guests with older battlefield support can play classic maps on
     if(!active)net.map=emptyMap()
     Object.assign(channel,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
     net.bind(channel)
-    net.receive(channel,{t:'ask',v:13,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1,inferno})
+    net.receive(channel,{t:'ask',v:14,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1,inferno})
     net.accept()
     if(active)assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
     else assert.equal(packets[0].t,'manifest')
@@ -226,7 +226,7 @@ test('a full territorial roster fits the relay and a new Bravo gets the live res
   for(const net of [h,g])net.setSquad(Array(5).fill('miner'))
   g.setReady();h.start()
   const s=h.app.sim,copy=g.app.sim
-  assert.equal(s.units.length,110)
+  assert.equal(s.units.length,106)
   assert.deepEqual(s.territory.starting,[40,40])
   assert.deepEqual(copy.territory.reserves,[150,150])
   s.time=45
@@ -234,7 +234,7 @@ test('a full territorial roster fits the relay and a new Bravo gets the live res
   assert.deepEqual(s.territory.deployed,[50,50])
   assert.deepEqual(copy.territory.reserves,[140,140])
   assert.deepEqual(copy.territory.active,[50,50])
-  // Force a packed update with all 30 mines, 12 craters, 50 sightings
+  // Stress the relay budget with all 18 mines, 12 craters, 50 sightings
   // and both commanders' live, draft and queued orders.
   for(const u of s.friendlies){
     for(let j=0;j<u.charges;j++)s.mines.push({owner:u.id,x:-40+u.id,z:-60+j,arm:1.5})
@@ -248,17 +248,24 @@ test('a full territorial roster fits the relay and a new Bravo gets the live res
     points:route(),draft:route(),staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
   })
   s.sync=s.players.map((_,side)=>({
-    targets:s.guards.slice(4*side,4*side+4).map((v,j)=>({id:v.id,mask:3,number:j+1})),assignments:[1,2,3,4]
+    targets:s.guards.slice(3*side,3*side+3).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:3,assignments:[1,2]
   }))
   s.reports=s.guards.map(({id,x,z})=>({id,x,z,time:s.time,side:1,group:2}))
   s.territory.replacements[1]--
+  // A full set of thrown grenades takes the smaller squads past the
+  // compression threshold even before the final battle report.
+  for(const u of s.friendlies){
+    u.grenades=0
+    for(let index=0;index<4;index++)s.thrown.push({owner:u.id,index,x:u.x,y:1.5,z:u.z,age:.75})
+  }
   h.sendState()
   const packet=h.partner.packets.at(-1)
   assert(packet.packed&&Buffer.byteLength(JSON.stringify(packet))<15900)
   const ledger=snapshot(s,0).territory
   assert.deepEqual(snapshot(copy,0).territory,ledger)
   assert.equal(copy.reports.length,50)
-  assert.equal(copy.mines.length,30)
+  assert.equal(copy.mines.length,18)
+  assert.equal(copy.thrown.length,24)
   const state=snapshot(s,0)
   assert(!g.replica.accept({...state,territory:ledger.with(13,4)}))
   assert(!g.replica.accept({...state,territory:ledger.with(4,141).with(10,49).with(6,49)}))
@@ -427,7 +434,7 @@ test('Bravo observes a live battle, recycled slots and all three points across r
   const h=client(t),g=join(t,h,true),s=h.app.sim,copy=g.app.sim
   const units=s.units.filter(u=>u.battle)
   assert(units.some(u=>u.side===4)&&units.some(u=>u.side===2))
-  assert.equal(copy.friendlies.length,10)
+  assert.equal(copy.friendlies.length,6)
   for(let i=0;i<300;i++){
     g.step(1/30,neutral())
     h.step(1/30,neutral())
@@ -615,7 +622,7 @@ test('battlefields preserve valid impact and blast normals and mobile slots and 
   assert.deepEqual(copy.events.map(e=>[e.type,e.normal,e.sourceMobile]),[['impact',normal,0],['blast',normal,0]])
 })
 
-test('full battlefield, 30 mines, guard reports and 72 route pins still fit the relay',t=>{
+test('full battlefield, 18 mines, guard reports and 72 route pins still fit the relay',t=>{
   const h=client(t)
   h.map=infernoMap()
   h.map.battlefield.squads=8
@@ -647,7 +654,7 @@ test('full battlefield, 30 mines, guard reports and 72 route pins still fit the 
     id,x:-13-Math.PI,z:14+Math.E,time:s.time,side:1,group:2
   }))
   s.sync=s.players.map((_,side)=>({
-    targets:s.guards.slice(4*side,4*side+4).map((v,j)=>({id:v.id,mask:3,number:j+1})),assignments:[1,2,3,4]
+    targets:s.guards.slice(3*side,3*side+3).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:3,assignments:[1,2]
   }))
   assert(JSON.stringify(snapshot(s,43512)).length>15900)
   h.sendState()

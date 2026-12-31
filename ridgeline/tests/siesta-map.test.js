@@ -66,10 +66,12 @@ test('Briefing progress on the live map tracks the local objective through extra
   Object.assign(ui,{chart:{bound:sim.world.bound},cursorLabel:{},timer:0,
     describe(){},drawChart(){},html(k,v){output[k]=v}})
   sim.intel[0].done=true
-  sim.intel[2].search={side:1,pair:1,elapsed:1.5}
+  sim.intel[2].search={side:1,pair:0,elapsed:1.5}
   ui.frame(.1)
   assert.match(output.objective,/1\/3.*C Radio Hill/)
-  assert.match(output.summary,/Codes.*50%/)
+  assert.match(output.summary,/Select Vale.*Codes.*50%.*Select Knox.*Codes.*50%/s)
+  assert.match(output.ally,/Vega.*Pike/s)
+  assert.doesNotMatch(output.summary+output.ally,/pair [12]/i)
   sim.intel[2].search.blocked=true
   ui.frame(.1)
   assert.match(output.summary,/Exposed/)

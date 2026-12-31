@@ -101,7 +101,7 @@ test('copy and exchange a playable mission with both independent squads',()=>{
   const imported=checkMission(importMap(JSON.stringify(m)))
   assert.deepEqual(imported,m)
   const sim=new Mission(imported,{coop:true})
-  assert.equal(sim.squads.flat().length,8)
+  assert.equal(sim.squads.flat().length,4)
   assert.equal(sim.guards.length,2)
   assert.equal(sim.guards[0].yaw,Math.PI)
   assert.deepEqual(sim.guards[1].patrol,pos(15,10))

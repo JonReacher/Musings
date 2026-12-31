@@ -119,7 +119,7 @@ test('the editor stress fixture validates and plays with all patrols and both sq
   assert.equal(m.roads.flat().length,240)
   const sim=new Mission(m,{coop:true})
   assert.equal(sim.guards.length,MAX_GUARDS)
-  assert.equal(sim.friendlies.length,10)
+  assert.equal(sim.friendlies.length,6)
   for(const k of ['alpha','bravo','extract'])assert.ok(sim.world.nav.path(at(m,k),sim.prisoner).length)
   for(let i=0;i<60;i++)sim.step(1/30)
   for(const guard of sim.guards){

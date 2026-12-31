@@ -39,7 +39,7 @@ function run(s,n,controls={}){
   for(let i=0;i<n;i++)s.step(dt)
 }
 
-test('both insertions have a jeep and four distinct passenger seats across terrain and mission types',()=>{
+test('both insertions have a jeep and two co-op passengers across terrain and mission types',()=>{
   for(const map of [defaultMap(),siestaMap(),infernoMap()]){
     const s=new Mission(map,{coop:true,battleSeed:4})
     assert.equal(s.jeeps.length,2)

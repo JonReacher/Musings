@@ -27,7 +27,7 @@ export const hudGroups={
     sync:['Sync shot','Rifles ready and targets covered']
   },
   'Squad & messages':{
-    squad:['Squad status','Pair status on changes and casualties'],
+    squad:['Squad status','Status changes and casualties'],
     partner:['Co-op partner','Distance or time left to revive'],
     interact:['Actions & warnings','Nearby actions and urgent alerts'],
     hints:['Control hints','Contextual prompts only'],

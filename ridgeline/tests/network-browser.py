@@ -92,6 +92,7 @@ def check(browser):
     }""")
     assert typed == "P7NTJ9M8"
     pair(a, b)
+    assert b.evaluate("outbox.map(p=>JSON.parse(p)).find(p=>p.t==='ask').v") == 14
     flush(a, b)
     assert a.evaluate("testGame.net.pending===endpoint")
     assert b.evaluate("testGame.net.stage==='requested'")
@@ -132,6 +133,8 @@ def check(browser):
     for page in (a, b):
         assert page.evaluate("testGame.net.streaming&&testGame.screen==='game'")
         assert page.evaluate("testGame.sim.night&&!!testGame.view.env.night")
+        assert page.evaluate("testGame.sim.squads.map(team=>team.map(u=>u.name))") == [
+            ["Vega", "Pike"], ["Vale", "Knox"]]
     # Each camera keeps its own vision while movement and orders replicate.
     a.keyboard.press("o")
     b.keyboard.press("o")
@@ -197,6 +200,7 @@ def check(browser):
         }""")
     b.evaluate("padTap(15);samplePad([4],[0,0,-1,0])")
     assert b.evaluate("testGame.radial.active && !testGame.radial.slow && testGame.group===2 && testGame.radial.index===-1")
+    assert b.text_content('#wheel .rw-pair.chosen span') == 'Knox'
     b.evaluate("samplePad([4,5],[-1,0,1,0]);samplePad()")
     assert b.evaluate("outbox.map(p=>JSON.parse(p)).filter(p=>p.t==='action').map(p=>p.name)") == ['standby']
     flush(a, b)
@@ -233,7 +237,7 @@ def check(browser):
     for page in (a, b):
         assert page.evaluate("""()=>{
           const order=testGame.sim.teams[1][1]
-          return order.mode==='hold' && order.roe==='free' && order.draftRoe==='sync'
+          return order.mode==='hold' && order.roe==='return' && order.draftRoe==='sync'
             && order.draft.length===2 && !order.draft[0].recon && order.draft[1].recon
         }""")
     b.evaluate("padTap(3);samplePad([],[1,0,0,0]);padTap(0)")
@@ -246,9 +250,9 @@ def check(browser):
           const order=testGame.sim.teams[1][1]
           return order.mode==='hold' && order.staged?.roe==='sync' && order.staged.points[1].recon
         }""")
-    # Leaving the map changes Y back to a field control. A short guest tap
+    # Leaving the map changes Y back to a field control. A guest double tap
     # switches soldiers without executing the route. A long host hold sends it.
-    b.evaluate("padTap(1);padTap(3)")
+    b.evaluate("padTap(1);padTap(3);padTap(3)")
     assert b.evaluate("testGame.screen==='game'")
     assert b.evaluate("outbox.map(p=>JSON.parse(p)).filter(p=>p.t==='action').map(p=>p.name)") == ['switch']
     flush(a, b)
@@ -312,7 +316,7 @@ def check(browser):
     }""")
     sync_frames()
     for page in (a, b):
-        assert page.evaluate("testGame.sim.players[1].name==='Knox' && testGame.sim.units[6].dead")
+        assert page.evaluate("testGame.sim.players[1].name==='Knox' && testGame.sim.units[4].dead")
     assert b.evaluate("testGame.input.actor===testGame.sim.players[1].id && !testGame.input.zoom")
     print("Bravo handoff, binoculars and automatic reassignment after bleed-out passed.")
     a.close()

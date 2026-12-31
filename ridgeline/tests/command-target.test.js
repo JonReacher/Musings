@@ -188,18 +188,20 @@ test('Quick focus changes to Watch when a teammate blocks every selected rifle',
   assert.equal(quickOrder(s,0,1,...target).id,'focus')
 })
 
-test('Map pair cards follow the current roster, health and numbered assignments on either side',()=>{
+test('Co-op map cards follow each soldier’s name, health and numbered assignments on either side',()=>{
   for(const side of [0,1]){
     const sim=new Mission(emptyMap(),{coop:true}),[next,partner]=sim.squads[side],lead=sim.players[side]
     assert(applyCommand(sim,side,'switch',[next.id]))
     lead.hp=MAX_HP/2
     partner.hp=0;partner.dead=true
-    sim.sync[side].assignments=[1,2,0,0]
+    sim.sync[side].assignments=[1,2]
     const ui=new MapUI({screen:'map',sim,side,group:1,pad:true})
     const output={}
     // Capture the actual map summary without needing a canvas or a browser.
     Object.assign(ui,{chart:{},timer:0,cursorLabel:{},describe(){},drawChart(){},html(k,v){output[k]=v}})
     ui.frame(.1)
+    assert.deepEqual([...output.summary.matchAll(/aria-label="Select ([^"]+)"/g)].map(m=>m[1]),[lead.name,partner.name])
+    for(const soldier of sim.squads[1-side])assert(output.ally.includes(soldier.name+' · Follow'))
     assert(output.summary.includes(lead.name+'<b class="tm-id">1</b>'))
     assert(!output.summary.includes(next.name))
     assert(output.summary.includes('width:50%'))

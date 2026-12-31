@@ -237,10 +237,10 @@ test('switches preserve bodies, ammunition, routes and identities and cannot tak
   assert.equal(s.squads[0][0],p);assert.equal(p.hp,21);assert.equal(p.ammo,12)
   assert.deepEqual(s.teams[0][0],task)
   const seen=[a.id]
-  for(let j=0;j<4;j++){s.switchSoldier(0);seen.push(s.players[0].id)}
-  assert.deepEqual(seen,[1,2,3,4,0])
+  for(let j=0;j<2;j++){s.switchSoldier(0);seen.push(s.players[0].id)}
+  assert.deepEqual(seen,[1,2,0])
   assert.equal(s.players[0],p);assert.equal(s.players[1],q)
-  assert.equal(new Set([p,...s.squads[0]]).size,5)
+  assert.equal(new Set([p,...s.squads[0]]).size,3)
   s.damage(q,p,60)
   assert.ok(s.switchSoldier(0,a.id))
   assert.ok(downed(p));assert.ok(!s.switchSoldier(0,p.id))

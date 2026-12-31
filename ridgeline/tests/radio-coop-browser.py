@@ -54,9 +54,9 @@ def check(browser):
     guest.evaluate("g.setGroup(2);g.order('hold')")
     flush(host, guest)
     advance(5)
-    assert guest.evaluate("calls") == [["Moss", "hold"]], guest.evaluate("calls")
+    assert guest.evaluate("calls") == [["Knox", "hold"]], guest.evaluate("calls")
     assert host.evaluate("calls") == []
-    # Keep the nearby Bravo pair from starting automatic aid. Set up a short,
+    # Keep the nearby Bravo soldier from starting automatic aid. Set up a short,
     # unobstructed approach for an Alpha soldier across the two rosters.
     host.evaluate("""()=>{
       const s=g.sim,a=s.squads[0][0],k=s.squads[1][1]

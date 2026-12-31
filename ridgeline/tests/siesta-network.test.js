@@ -103,15 +103,17 @@ test('Bravo can stage a distant route, share concurrent searches, rejoin and ext
     Object.assign(u,pos(site.x-.9,site.z+.8))
     Object.assign(v,pos(site.x+.9,site.z+.8))
   }
+  // Alpha lends one soldier to each leader. Bravo sends both to case C.
   place(a,s.players[0],s.squads[0][0])
-  place(b,s.players[1],s.squads[1][0])
-  place(c,...s.squads[1].slice(2))
+  place(b,s.players[1],s.squads[0][1])
+  place(c,...s.squads[1])
   s.interact(0)
   g.command('interact',[])
-  g.command('order',[2,'recon',pos(c.x,c.z)])
-  g.command('order',[2,'moveRoute'])
+  g.command('order',[0,'clearDraft'])
+  g.command('order',[0,'recon',pos(c.x,c.z)])
+  g.command('order',[0,'moveRoute'])
   ticks(h,g,30)
-  assert.deepEqual(copy.intel.map(site=>site.search?.pair),[null,null,1])
+  assert.deepEqual(copy.intel.map(site=>site.search?.pair),[null,null,0])
   assert(copy.reports.some(r=>r.kind==='intel'&&r.id===c.id))
   g.destroy()
   assert(h.suspended)
@@ -179,7 +181,7 @@ test('a Siesta guest keeps both custom weapons and patrol reloads beyond the alp
   assert.deepEqual(guest.guards.map(u=>u.primary.key),s.guards.map(u=>u.primary.key))
 })
 
-test('all Siesta guards, reports, 30 mines and 72 precise route pins fit a single relay packet',()=>{
+test('all Siesta guards, reports, 18 mines and 72 precise route pins fit a single relay packet',()=>{
   const squads=[0,1].map(()=>Array(5).fill('miner'))
   const s=new Mission(siestaMap(),{coop:true,squads}),copy=new Mission(siestaMap(),{coop:true})
   const route=()=>Array.from({length:MAX_STOPS},(_,j)=>({x:-101-Math.PI/(j+1),z:-141-Math.E*(j+1),recon:true}))
@@ -193,7 +195,7 @@ test('all Siesta guards, reports, 30 mines and 72 precise route pins fit a singl
     points:route(),draft:route(),draftRoe:'return',staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
   })
   s.sync=s.players.map((_,side)=>({
-    targets:s.guards.slice(5*side,5*side+5).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:5,assignments:[1,2,3,4]
+    targets:s.guards.slice(3*side,3*side+3).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:3,assignments:[1,2]
   }))
   s.reports=[...s.guards,...s.intel,{id:-1}].map(({id})=>({
     id,x:-133-Math.PI,z:141+Math.E,time:s.time,side:1,group:2,kind:id===-1?'extract':id<0?'intel':'guard'

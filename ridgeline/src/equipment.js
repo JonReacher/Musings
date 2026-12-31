@@ -1,3 +1,4 @@
+import {groupOf} from './squad.js'
 import {bearing,clamp,diff,dist,dist2,lerp,point} from './world.js'
 import {base,eye,up,MAX_HP,assisting} from './combat.js'
 import {contact,GRAVITY} from './ballistics.js'
@@ -353,8 +354,8 @@ export function supportFire(sim,u,o,target){
   if(!plan)return false
   // Let the best-matched launcher finish turning, but only if its operator
   // has the same order, a ready charge and a clear, safe line to this hull.
-  if(vehicle&&damage!==vehicle.integrity&&sim.squads[u.side].some((other,i)=>{
-    const order=sim.teams[u.side][Math.floor(i/2)]
+  if(vehicle&&damage!==vehicle.integrity&&sim.squads[u.side].some(other=>{
+    const order=sim.teams[u.side][groupOf(other)]
     return order.mode==='suppress'&&order.mark===o.mark&&vehicleDamage(other)===vehicle.integrity&&
       supportPlan(sim,other,vehicle)
   }))return false

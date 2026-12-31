@@ -1,5 +1,5 @@
 // Run after node build.mjs --qa. The first action releases one enemy and
-// both reserve pairs, changes visibility, then starts a two-leader exit.
+// changes visibility. The solo reserves stay off the co-op roster.
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
@@ -86,16 +86,17 @@ try{
         path:v.renderer.software?v.renderer.fast?'wasm':'js':'gpu'}
     })
     assert.equal(start.path,path)
-    assert(start.hidden&&start.units===5)
-    assert(start.clear&&start.visible&&start.count===6)
+    assert(start.hidden&&start.units===1)
+    assert(start.clear&&start.visible&&start.count===5)
     assert(start.zoom>1&&start.point.x===-10&&start.point.z===24)
     assert.match(start.goals,/Bonus.*After C/s)
-    assert.match(start.text,/STAGE 1 \/ 3.*06:00 LEFT.*ANY ONE.*AFTER C.*RESERVE · STAGE 2/)
-    assert.doesNotMatch(start.text,/PRISONER|KILLED IN ACTION/)
+    assert.match(start.text,/STAGE 1 \/ 3.*06:00 LEFT.*ANY ONE.*AFTER C/)
+    assert.match(start.text,/VEGA.*PIKE/)
+    assert.doesNotMatch(start.text,/PRISONER|KILLED IN ACTION|RESERVE · STAGE|PAIR [12]/)
     assert.match(await page.evaluate('s.interact(0);step(30);hud()'),/YOU · 1S/)
     const result=await page.evaluate(()=>{
       g.toggleMap();g.mapUI.frame(.1)
-      const group=()=>document.querySelector('.tm-groups [data-group="0"] span').textContent
+      const group=()=>[0,1,2].map(i=>document.querySelector('.tm-groups [data-group="'+i+'"]').lastElementChild.textContent)
       const before=group()
       step(30);g.mapUI.frame(.1)
       const after=group()
@@ -106,12 +107,12 @@ try{
       s.operation.visibility=25
       const repeat=frameHash()
       return {before,after,fog,clear,repeat,same:v.env===scene&&v.resolve===target,text:hud(),
-        visible:reserves.every(u=>!u.waiting)&&reserves.some(u=>u.side===0&&v.people[u.id].root.visible)&&
+        visible:s.friendlies.length===6&&reserves.every(u=>!u.waiting)&&
           reserves.some(u=>u.role==='guard'&&v.people[u.id].root.visible&&v.people[u.id].shadowSlot>=0)}
     })
     assert(result.visible&&result.same)
-    assert.equal(result.before,'All active')
-    assert.equal(result.after,'All four')
+    assert.deepEqual(result.before,['Both','Vega','Pike'])
+    assert.deepEqual(result.after,result.before)
     assert.match(result.text,/STAGE 2 \/ 3.*SURVIVE ANYWHERE/)
     assert.doesNotMatch(result.text,/RESERVE · STAGE/)
     assert.notEqual(result.fog,result.clear)

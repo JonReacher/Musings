@@ -4,7 +4,7 @@ export const actions={
   hold:['Hold position','stop','End the active route and hold here. Keep the draft.','movement'],
   follow:['Regroup','group','Return to formation and follow me.','movement'],
   route:['Add waypoint','route','Plan a stop without moving. Use Move route to start.','movement'],
-  recon:['Recon point','eye','Observe here. Report sightings and defend the pair.','movement'],
+  recon:['Recon point','eye','Observe here. Report sightings and return fire if attacked.','movement'],
   moveRoute:['Move route','march','Follow the planned stops with the chosen travel fire rule.','movement'],
   undoPoint:['Undo last','undo','Remove the last planned stop.','movement'],
   clearDraft:['Clear draft','bin','Erase planned stops. Active orders continue.','movement'],
@@ -91,7 +91,7 @@ export function canChangeStop(o,id,goal){
 export function unavailable(id,pairs,goal=null){
   if(['moveRoute','undoPoint','clearDraft'].includes(id)&&!pairs.some(o=>o.draft.length||id==='clearDraft'&&o.draftRoe))return 'Add a waypoint first.'
   if(id==='pauseRoute'&&!pairs.some(hasRoute))return 'No active route to pause.'
-  if(['route','recon'].includes(id)&&pairs.every(o=>o.draft.length===MAX_STOPS&&!canChangeStop(o,id,goal)))return 'Six waypoints per pair.'
+  if(['route','recon'].includes(id)&&pairs.every(o=>o.draft.length===MAX_STOPS&&!canChangeStop(o,id,goal)))return 'Six waypoints per route.'
   return ''
 }
 

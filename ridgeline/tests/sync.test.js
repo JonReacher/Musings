@@ -155,15 +155,15 @@ test('an empty supporting rifle reloads while waiting for the signal, without fi
 
 test('a teammate, the other leader or the scout can block a firing lane before and after assignment',()=>{
   for(const role of ['ally','partner','scout']){
-    const s=field({coop:true}),[a,b,c]=s.squads[0],g=s.guards[1]
-    const crossing=role==='ally'?c:role==='partner'?s.players[1]:s.prisoner
+    const s=field({coop:true}),[a,b]=s.squads[0],g=s.guards[1]
+    const crossing=role==='ally'?s.squads[1][0]:role==='partner'?s.players[1]:s.prisoner
     for(const u of s.rosters[1])u.x+=25
     a.x=g.x;b.x=-5
     Object.assign(crossing,pos(g.x,-1),{crouch:false})
-    assert(tag(s,1,1))
-    assert.deepEqual(s.sync[0].assignments,[0,1,0,0])
+    assert(tag(s,1,0))
+    assert.deepEqual(s.sync[0].assignments,[0,1])
     crossing.x=7;updateSync(s,0)
-    assert.deepEqual(s.sync[0].assignments,[1,1,0,0])
+    assert.deepEqual(s.sync[0].assignments,[1,1])
     crossing.x=g.x
     s.players[0].pitch=.45
     s.shoot(0)
@@ -349,17 +349,17 @@ test('each pair can share or remove an ID without losing the other pair or renum
 test('the two leaders own independent number spaces, trigger pulls and cancellations',()=>{
   const s=field({coop:true})
   assert(tag(s,0,0,1));assert(tag(s,1,1,0))
-  assert.deepEqual(s.sync.map(p=>p.assignments),[[1,1,0,0],[1,1,1,1]])
+  assert.deepEqual(s.sync.map(p=>p.assignments),[[1,0],[1,1]])
   s.shoot(0)
-  assert.deepEqual(s.sync[0],createSync())
-  assert.deepEqual(s.sync[1].assignments,[1,1,1,1])
+  assert.deepEqual(s.sync[0],createSync(2))
+  assert.deepEqual(s.sync[1].assignments,[1,1])
   assert.equal(s.rounds.filter(r=>r.shooter.side===1).length,0)
   assert(clearSync(s,1,2))
-  assert.deepEqual(s.sync[1].assignments,[1,1,0,0])
+  assert.deepEqual(s.sync[1].assignments,[1,0])
   assert.deepEqual(rules(s,1),['sync','return'])
   assert(clearSync(s,1))
   assert(!clearSync(s,1))
-  assert.deepEqual(s.sync[1],createSync())
+  assert.deepEqual(s.sync[1],createSync(2))
 })
 
 test('IDs stop an existing focus and suppression. New live fire orders cancel only their recipients',()=>{

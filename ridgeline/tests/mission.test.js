@@ -67,10 +67,10 @@ test('First Light requires help and can be completed silently with one pair',()=
   assert.ok(dist(s.prisoner,s.extract)<EXFIL)
 })
 
-test('Two leaders each get four soldiers. Bravo can rescue and hand over the escort to Alpha',()=>{
+test('Two leaders each get two soldiers. Bravo can rescue and hand over the escort to Alpha',()=>{
   const s=new Mission({...quiet(),teamRescue:false},{coop:true})
-  assert.deepEqual(s.squads.map(pair=>pair.length),[4,4])
-  assert.equal(s.friendlies.length,10)
+  assert.deepEqual(s.squads.map(squad=>squad.length),[2,2])
+  assert.equal(s.friendlies.length,6)
   for(let side=0;side<2;side++)s.order(side,0,'hold')
   walk(s,1,s.prisoner,1.7,false)
   s.interact(1)
@@ -200,8 +200,9 @@ test('Squads keep independent plans until either leader gives Execute',()=>{
   run(s,24)
   for(const [side,k,pos] of [[0,0,second],[1,1,other]]){
     assert.equal(s.teams[side][k].mode,'hold')
-    assert.ok(s.squads[side].slice(2*k,2*k+2).every(u=>dist(u,pos)<2.2))
-    assert.ok(s.squads[side].slice(2-2*k,4-2*k).every(u=>dist(u,u.home)<.1))
+    assert.ok(dist(s.squads[side][k],pos)<2.2)
+    const held=s.squads[side][1-k]
+    assert.ok(dist(held,held.home)<.1)
   }
 })
 
@@ -334,7 +335,7 @@ test('Planning preserves a medic task, active path, fire rule and an independent
   const first=pos(0,30),second=pos(0,22)
   s.order(0,1,'silent')
   s.order(0,1,'move',first)
-  s.squads[0][3].hp=0
+  s.squads[0][1].hp=0
   s.order(0,1,'help')
   const medic=s.squads[0].find(a=>a.rescue!=null)
   assert(medic)
@@ -347,7 +348,7 @@ test('Planning preserves a medic task, active path, fire rule and an independent
   s.order(0,1,'moveRoute')
   s.order(0,1,'undoPoint')
   assert.deepEqual(o.staged.points,[first,second])
-  assert.equal(medic.rescue,s.squads[0][3].id)
+  assert.equal(medic.rescue,s.squads[0][1].id)
   assert.equal(previous,medic.path)
   assert.deepEqual(o.points,[first])
   assert(s.order(1,0,'go'))

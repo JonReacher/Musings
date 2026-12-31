@@ -19,7 +19,7 @@ Press **P** or **Xbox Menu** and select **Captain’s notebook** to review order
 
 Look for **JEEP** on the map near your starting position. In First Light, walk a few steps backward and press **E** or **Xbox A** to get in. The view moves into the driver’s seat. Hold **RT** to accelerate, release it to brake, and hold **LT** to reverse. Steer with **LS** and look around with **RS**. On keyboard use **W/S** for forward and reverse, **A/D** to steer and the mouse to look around.
 
-Each jeep seats you and four squadmates. Nearby soldiers on **Follow** climb in automatically. Stop to let anyone catching up board. A pair on **Hold** stays behind. Press **E** or **Xbox A** again to park and dismount together before firing or giving orders. If a rider goes down, everyone dismounts so you can give first aid.
+Each jeep seats your whole squad. Nearby soldiers on **Follow** climb in automatically. Stop to let anyone catching up board. Soldiers on **Hold** stay behind. Press **E** or **Xbox A** again to park and dismount together before firing or giving orders. If a rider goes down, everyone dismounts so you can give first aid.
 
 In co-op, both players need the jeep update. Each leader can drive their squad separately where there’s room to park two jeeps.
 
@@ -67,7 +67,7 @@ For a quick comparison, open [Four Pines at night](index.html?practice=1&time=ni
 
 ## Set up your squad
 
-Open **Squad & armory** on the title screen or **Squad setup** in a briefing, editor playtest or co-op lobby. Choose your lead or any of the four squad members. Every soldier can take any role. Each role offers **eight primary weapons** and all four share **six sidearms**. Every compatible fitting and finish is available immediately.
+Open **Squad & armory** on the title screen or **Squad setup** in a briefing, editor playtest or co-op lobby. Choose your lead or any of the squad members shown. Every soldier can take any role. Each role offers **eight primary weapons** and all four share **six sidearms**. Every compatible fitting and finish is available immediately.
 
 | Role | Issued primary | Role equipment |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ Open **Squad & armory** on the title screen or **Squad setup** in a briefing, ed
 
 **Test fire** a primary or sidearm in the [Sierra Seca desert range](ARMORY.md#test-fire). Press **T** in the Armory or **A** in Xbox inspection. Choose **Switch range** for the indoor lane at 8 to 200 m. Both ranges have unlimited reserves. Press **Esc** or **B** to return to the same preview.
 
-Changes save immediately when browser storage is available. **Apply to all** copies the role, Engineer specialty, both firearms, attachments and finishes to the other four soldiers. **Undo** reverses the last edit. In co-op, both players see confirmed changes. Browsing and inspecting keep Ready intact.
+Changes save immediately when browser storage is available. **Apply to all** copies the role, Engineer specialty, both firearms, attachments and finishes to the other soldiers shown. **Undo** reverses the last edit. In co-op, both players see confirmed changes. Browsing and inspecting keep Ready intact.
 
 **Try the equipment.** Select **Motor Pool · Kit practice** under Mission in solo or co-op. For the solo briefing you can also open `?practice=kit`. Set the lead to **Engineer → Anti-vehicle** and another soldier to **Engineer → Anti-armor**. Alpha starts looking at a parked truck with an armored carrier off to the right. Press **X** on the keyboard. On Xbox, release **LT** and hold **X**. Check the impact marker and warning, then click or pull **RT**. Switch to another soldier to try their kit. [Field guide, co-op rules and design sources](SQUAD_SETUP.md).
 
@@ -122,7 +122,11 @@ Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s qu
 
 ## Play with one partner
 
-1. Both leaders should load the same build. This update uses co-op protocol 12. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
+Each commander leads **two AI soldiers**. Alpha starts with **Vega** and **Pike**. Bravo starts with **Vale** and **Knox**. Use **2** or **3** to select a soldier by name and **1** to select **Both**. On Xbox, use D-pad left or right and press the same direction again to select both. Switch soldiers with **4** or **5**. The names update when you switch.
+
+Co-op uses your lead and the first two squadmate loadouts. Your last two loadouts stay saved for solo missions, where you still command two pairs.
+
+1. Both leaders should load the same build. This update uses co-op protocol 14. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
@@ -161,7 +165,7 @@ Collect all three files in any order.
 
 **Search in person.** Bring a teammate inside and press **E / A** once near the case. Stay within reach for three seconds. A sentry watching the case can pause the copy. Break their sightline or suppress them. If one of the two searching soldiers falls or leaves, start the search again.
 
-**Cover a search from outside.** Select a pair on the map. In **Movement**, select **Recon point** and place the final stop on a gold case. Send the route with **R** or **Move route**. Both soldiers must reach the case. Use the other pair to cover an entrance. In co-op, the two squads can search different sites at the same time.
+**Cover a search from outside.** Select a pair on the map. In **Movement**, select **Recon point** and place the final stop on a gold case. Send the route with **R** or **Move route**. Both soldiers must reach the case. Use the other pair to cover an entrance. In co-op, select **Both** to send your two soldiers to a case. The two squads can search different sites at the same time.
 
 **Extract north.** All three trails from Radio Hill lead to North Pass. Beyond the pass, choose West Post or Final Post to reach the landing zone. Once you have all three files, keep either commander in the green extraction zone for 1.5 seconds.
 
@@ -187,7 +191,7 @@ Veteran guards wait until you are within 150 ft unless you fire at them or they�
 
 **Switch weapons** with keyboard **Y** or tap Xbox **Y**. The second weapon row shows the stowed firearm and its ammunition. Each weapon keeps its own loaded rounds and reserve. Swapping interrupts a reload.
 
-**Switch soldiers** with keyboard **Z** while unaimed or double-tap Xbox **Y**. This cycles through standing soldiers, even while you’re down. You can also press 4–7 for the four current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Both weapons, equipment charges, health, ammo and position stay with each soldier. The pair keeps its orders.
+**Switch soldiers** with keyboard **Z** while unaimed or double-tap Xbox **Y**. This cycles through standing soldiers, even while you’re down. You can also press 4–7 in solo or 4–5 in co-op for the current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Both weapons, equipment charges, health, ammo and position stay with each soldier. The pair keeps its orders.
 
 A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. Soldiers can rescue a downed leader under cover. After the fight, followers automatically revive nearby squadmates. Use **Coordination → Medic** to send a specific pair or help the other squad. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
 
@@ -231,15 +235,15 @@ These are the defaults. Use **Settings → Bindings** to customize them.
 | Throw or cancel | Release U to throw, right click or Esc to cancel | Release B to throw, X to cancel |
 | Quick order in the field | — | Press RS |
 | Revive nearby casualty | Hold E for 5 s | Hold A for 5 s |
-| Switch soldier | Z without aiming or 4–7 | Double-tap Y |
+| Switch soldier | Z without aiming, 4–5 in co-op or 4–7 solo | Double-tap Y |
 | Vault a low wall, fence, barrier or sandbags | Space | A near cover |
 | Stealth takedown | V | Press RS at the prompt |
 | Raise or stow binoculars | B | Release LT and hold D-pad up, B to stow |
 | Zoom 3×, 6× or 9× | Scroll or right click | Tap LT |
 | Tag in binoculars | Left click or F | RT or RB |
 | Orders | Q | LB |
-| Pair 1 or Pair 2 | 2 or 3 | D-pad left or right |
-| All four | 1 | Repeat the selected direction |
+| Select a soldier in co-op or a pair solo | 2 or 3 | D-pad left or right |
+| Select both in co-op or all four solo | 1 | Repeat the selected direction |
 | Hold or follow | H | Release LT and tap D-pad down |
 | Change fire rule | T | Release LT and tap D-pad up in the field |
 | Mark | F | RB |
@@ -255,14 +259,14 @@ Aim first. The field wheel saves that target when it opens. Solo time slows to a
 
 - **Tap and confirm.** Tap **LB**, point with **LS** and confirm with **A** or **LB**. The highlight stays put when you center the stick. You can also step with **D-pad up/down**. **Y** changes pages and **B** goes back or cancels.
 - **Hold and release.** Hold **LB**, point with **LS**, then release **LB**. To enter a category with three dots, flick out and back while holding LB. On the default wheel, flick right and center, then point down and release LB for **Hold fire**.
-- **Change recipients.** Press **D-pad left/right** to change pairs. Repeat the same direction for all four. When opening the wheel mid-stride, center LS first.
+- **Change recipients.** Press **D-pad left/right** to select a soldier in co-op or a pair solo. Repeat the same direction to select everyone. When opening the wheel mid-stride, center LS first.
 - **Stage an order.** Press **RB** when Stage appears. Back in the field, release **LT** and hold **Y** for half a second to execute both leaders’ staged orders. Tap Y to swap weapons or double-tap to switch soldiers. Use **Coordination → Cancel standby** to discard the selected order.
 
 On keyboard, hold **Q**, point with the mouse and release, or tap **Q** and click. **R** changes pages and scrolling switches recipients. Open **Command wheel** or press **X** on the Xbox field wheel to reassign slots. Use **LS** to pick a slot, then the D-pad and **A** to choose an order. Saved layouts stay intact.
 
 ### Plan a route
 
-The tactical map stays live. Use **View** to open it and **B** or **View** to close it. **D-pad left/right** selects pairs, **Y** cycles the three menus, **LS** selects an item and **A** confirms. You can also step with **D-pad up/down**, or hold **LB**, point with **LS** and release **LB**.
+The tactical map stays live. Use **View** to open it and **B** or **View** to close it. **D-pad left/right** selects a soldier or pair, **Y** cycles the three menus, **LS** selects an item and **A** confirms. You can also step with **D-pad up/down**, or hold **LB**, point with **LS** and release **LB**.
 
 | Menu | LS up | LS right | LS down | LS left |
 |---|---|---|---|---|
@@ -270,22 +274,22 @@ The tactical map stays live. Use **View** to open it and **B** or **View** to cl
 | Engagement | Weapons free | On my shot | Hold fire | Return fire |
 | Coordination | Execute | Stage route | Unstage | Clear draft |
 
-1. **Plot.** Move the cursor with **RS**. Hold **LT** for fine movement or tap **RT** for 2× zoom. Press **X** to add a waypoint from any menu. Select **Movement → Recon point** and press **A** at an observation stop. To change the last stop between waypoint and recon, select the other type without moving the cursor. Mix up to six stops per pair. Press **RS** to undo the last stop.
-2. **Set the travel rule.** On **Engagement**, pick a rule with **LS** and press **A**, before or after placing stops. Check the **Travel** readout. It applies when that route starts. The field wheel can still change the pair's current rule immediately.
-3. **Send or stage.** Select **Movement → Move route** to send the draft now. **RB** stages a copy of its stops and rule. Stage the other pair, then choose **Coordination → Execute** or hold **Y** in the field. Either leader can execute both leaders’ staged orders.
-4. **Revise.** Editing a draft leaves the staged copy intact. **Unstage** keeps the draft. **Clear draft** keeps active and staged orders. Sending the edited route directly replaces that pair's staged route. A pair already on **Stand by** waits for Execute.
+1. **Plot.** Move the cursor with **RS**. Hold **LT** for fine movement or tap **RT** for 2× zoom. Press **X** to add a waypoint from any menu. Select **Movement → Recon point** and press **A** at an observation stop. To change the last stop between waypoint and recon, select the other type without moving the cursor. Mix up to six stops per route. Press **RS** to undo the last stop.
+2. **Set the travel rule.** On **Engagement**, pick a rule with **LS** and press **A**, before or after placing stops. Check the **Travel** readout. It applies when that route starts. The field wheel can still change the current rule for the selection immediately.
+3. **Send or stage.** Select **Movement → Move route** to send the draft now. **RB** stages a copy of its stops and rule. Stage the other route, then choose **Coordination → Execute** or hold **Y** in the field. Either leader can execute both leaders’ staged orders.
+4. **Revise.** Editing a draft leaves the staged copy intact. **Unstage** keeps the draft. **Clear draft** keeps active and staged orders. Sending the edited route directly replaces the staged route. Soldiers already on **Stand by** wait for Execute.
 
-**Recon.** Eye-shaped R pins are observation points. At an intermediate pin the pair watches for six seconds and resumes its travel rule. At the final pin it stays on watch. Observers report a guard count and share objective sightings with both squads. The usual range is 60 m, extending to 100 m for Recon soldiers. Reports expire after 18 seconds. To put guards on the map, mark them yourself. Observers fire only on attackers engaging their pair or on a direct command. Hold, Regroup and other immediate orders remain in the field.
+**Recon.** Eye-shaped R pins are observation points. At an intermediate pin soldiers watch for six seconds and resume their travel rule. At the final pin they stay on watch. Observers report a guard count and share objective sightings with both squads. The usual range is 60 m, extending to 100 m for Recon soldiers. Reports expire after 18 seconds. To put guards on the map, mark them yourself. Observers fire only on attackers engaging them or on a direct command. Hold, Regroup and other immediate orders remain in the field.
 
-**Mouse and keyboard.** Open with **Tab**, use **1 / 2 / 3** for all / Pair 1 / Pair 2 and **Q** or **Y** for the next menu. Click a wheel item or use arrows and **Enter**. Clicking the map places a stop, or a recon point while that tool is selected. **Shift-click** always adds a waypoint. Right-click marks, **Z** toggles zoom, **Backspace** undoes, **V** stages, **R** starts the route and **G** executes.
+**Mouse and keyboard.** Open with **Tab**, use **1 / 2 / 3** to select everyone / first soldier / second soldier in co-op or everyone / Pair 1 / Pair 2 solo and **Q** or **Y** for the next menu. Click a wheel item or use arrows and **Enter**. Clicking the map places a stop, or a recon point while that tool is selected. **Shift-click** always adds a waypoint. Right-click marks, **Z** toggles zoom, **Backspace** undoes, **V** stages, **R** starts the route and **G** executes.
 
 ### Numbered sync shots
 
-Hold **LT** to aim down sights and click **LS** on a visible guard. On keyboard and mouse, hold **right click** and press **Z**. This assigns or confirms a red ID for the selected squad or pair. **RB** still places a shared mark. Nearby contacts spotted by your squad can also receive IDs. You can mark one target per standing squad member, including yourself, up to five.
+Hold **LT** to aim down sights and click **LS** on a visible guard. On keyboard and mouse, hold **right click** and press **Z**. This assigns or confirms a red ID for the selected soldiers. **RB** still places a shared mark. Nearby contacts spotted by your squad can also receive IDs. You can mark one target per standing squad member, including yourself, up to three in co-op or five solo.
 
 With one mark, every selected soldier with a clear shot fires with you. With multiple marks, aim at your target and look for **YOU #** on the HUD. The squad chooses a different shooter for each other target it can cover. With three marks and a clear view, you and two teammates shoot. If a guard is behind cover, only the other shots go ahead. Assignments update as you move your sights.
 
-Click **LS** again while aiming at a confirmed ID to remove it. Aim away from guards and hold **LS** with **LT** held to clear the selection’s IDs. Only an actual shot releases the volley. A blocked, reloading or busy soldier holds fire. Shots can miss. Afterward, the pairs resume their previous fire rules.
+Click **LS** again while aiming at a confirmed ID to remove it. Aim away from guards and hold **LS** with **LT** held to clear the selection’s IDs. Only an actual shot releases the volley. A blocked, reloading or busy soldier holds fire. Shots can miss. Afterward, squadmates resume their previous fire rules.
 
 ## Make a mission
 

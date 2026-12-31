@@ -40,11 +40,11 @@ function finishFlight(s){
   assert.equal(s.shells.length,0)
 }
 
-test('every specialist can fill all ten seats and an edited lobby cannot change deployed equipment',()=>{
+test('every specialist can fill all six co-op seats and an edited lobby cannot change deployed equipment',()=>{
   for(const [id,kit] of Object.entries(KITS)){
     const choices=five(id),s=field(choices,[],choices)
     choices.fill('invalid')
-    assert.equal(s.friendlies.length,10)
+    assert.equal(s.friendlies.length,6)
     for(const u of s.friendlies){
       const w=weaponFor(u)
       assert.equal(w.id,kit.weapon)
@@ -138,7 +138,7 @@ test('dressings and ammo packs share help across squads without treating the dea
   for(const kit of ['rifleman','support']){
     const medical=kit==='rifleman'
     const s=field(kit,[item('wall',0,8)],['recon','miner','support'])
-    const lead=s.players[0],other=place(s.players[1],1,10),[behind,down,far]=s.squads[1]
+    const lead=s.players[0],other=place(s.players[1],1,10),[behind,down]=s.squads[1],far=s.squads[0][0]
     place(behind,0,7);place(down,-1,10);place(far,0,16)
     assert(!s.useTool(0),'do not consume an unnecessary charge')
     for(const u of [lead,other,behind,down,far]){u.hp=18;u.reserve=0}

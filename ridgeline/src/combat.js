@@ -1,3 +1,4 @@
+import {groupOf} from './squad.js'
 import {bearing,clamp,diff,dist,dist2,eye,eyes,base,up,lerp} from './world.js'
 import {WEAPONS} from './kits.js'
 import {weaponDamage} from './trajectory.js'
@@ -107,7 +108,7 @@ export function autoRescues(sim,side,clear){
     const available=squad.filter(a=>{
       if(a.hp<=0||jobs[a.slot]||a.rescue!=null)return false
       if(patient===lead)return true
-      const o=sim.teams[side][a.slot>>1]
+      const o=sim.teams[side][groupOf(a)]
       if(o.preSync!=null||o.roe==='sync'||a.stress||a.shelter)return false
       return o.mode==='follow'?dist2(a,patient)<=25**2:
         (o.mode==='hold'||o.mode==='watch')&&canTreat(sim.world,a,patient)

@@ -1,13 +1,14 @@
+import {groupOf,groupName} from './squad.js'
 import {spots,answering} from './engagement.js'
 import {sightAngles} from './handling.js'
 import {bearing,diff,dist,dist2,eyes,point} from './world.js'
 import {contact,up} from './ballistics.js'
 import {clearShot,assisting} from './combat.js'
-import {focusShot,groupOf,groups,seesGuard} from './sim.js'
+import {focusShot,seesGuard} from './sim.js'
 
 // Numbers belong to a leader, not to a guard's global unit ID. Bit 0 is
-// Pair 1, bit 1 is Pair 2. Each soldier has at most one numbered assignment.
-export const createSync=()=>({targets:[],player:0,assignments:[0,0,0,0]})
+// the first group, bit 1 the second. Each soldier has at most one numbered assignment.
+export const createSync=(count=4)=>({targets:[],player:0,assignments:Array(count).fill(0)})
 const selected=group=>group===0?3:group
 const feedback=(sim,side,text)=>sim.emit('msg',{text,side,topic:'sync'})
 const liveGuard=g=>g?.role==='guard'&&g.hp>0
@@ -79,7 +80,7 @@ function playerID(sim,side,targets,angles){
   return number
 }
 
-// Four rifles, up to five IDs. Try skipping a slot too, so a soldier with
+// Up to four rifles and five IDs. Try skipping a slot too, so a soldier with
 // one possible shot can take it even if another rifle can see every ID.
 function assign(sim,side,angles){
   const plan=sim.sync[side],{targets,assignments}=plan
@@ -235,11 +236,11 @@ export function clearSync(sim,side,group=0){
   if(sim.status!=='live'||!sim.players[side]?.hp||![0,1,2].includes(group))return false
   const mask=selected(group)
   if(!sim.sync[side].targets.some(t=>t.mask & mask)){
-    sim.message('No IDs for '+groups[group],side)
+    sim.message('No IDs for '+groupName(sim,side,group),side)
     return false
   }
   remove(sim,side,mask)
-  feedback(sim,side,groups[group]+'  /  IDs cleared')
+  feedback(sim,side,groupName(sim,side,group)+'  /  IDs cleared')
   sim.emit('ping',{side});sim.stats.commands++
   return true
 }
@@ -260,7 +261,7 @@ export function identify(sim,side,group,point){
   if(tag&&!tag.auto&&(tag.mask & mask)===mask){
     tag.mask&=~mask
     updateSync(sim,side)
-    feedback(sim,side,groups[group]+'  /  ID '+tag.number+' removed')
+    feedback(sim,side,groupName(sim,side,group)+'  /  ID '+tag.number+' removed')
     sim.emit('ping',{side});sim.stats.commands++
     return true
   }
@@ -274,7 +275,7 @@ export function identify(sim,side,group,point){
   const recipients=sim.squads[side].filter(a=>mask & (1<<groupOf(a)))
   const ready=recipients.filter(a=>plan.assignments[a.slot]===tag.number).length
   const status=plan.player===tag.number?'Your target':ready?ready+' ready':recipients.some(a=>sightLine(sim,a,g))?'All rifles assigned':'No clear shot'
-  feedback(sim,side,groups[group]+'  /  ID '+tag.number+' · '+status)
+  feedback(sim,side,groupName(sim,side,group)+'  /  ID '+tag.number+' · '+status)
   sim.emit('order',{side,group,cmd:'sync',silent:!first});sim.stats.commands++
   return true
 }

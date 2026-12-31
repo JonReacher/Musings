@@ -4,7 +4,8 @@ import {actions,pages,presets,defaults,validLayout,assign,sector,canStage} from 
 import {wheelDirection} from './gamepad.js'
 import {aimedCasualty,orderProblem,specialistHint} from './command-target.js'
 import {liveSoldiers,livePairs} from './commands.js'
-import {leaders,groups,activeRule,seesGuard} from './sim.js'
+import {leaders,activeRule,seesGuard} from './sim.js'
+import {groupName} from './squad.js'
 import {dist,PI,TAU} from './world.js'
 
 const pageNames=Object.keys(pages)
@@ -99,7 +100,6 @@ export function selectSector(disc,slot){
   tip.toggleAttribute('hidden',slot===-1)
   if(slot>=0)tip.setAttribute('transform',`rotate(${slot*360/disc.querySelectorAll('.rw-sector').length} 300 300)`)
 }
-const groupLabel=(app,i)=>!i&&app.sim?.operation&&app.sim.squads[app.side].some(u=>u.waiting)?'All active':groups[i]
 export function groupButtons(app,prefix){
   const direct=app.pad&&!app.settings.cyclePairs
   const directions=['','←','→']
@@ -108,9 +108,17 @@ export function groupButtons(app,prefix){
       const active=app.group===i
       const id=i?'pair'+i:'all'
       const shortcut=!app.pad?key(app.input.label(id)):direct&&directions[i]?key(app.input.label(id)):''
-      return `<button data-do="${prefix}-group" data-group="${i}" class="rw-pair ${active?'chosen':''}" aria-pressed="${active}">${shortcut}<span>${groupLabel(app,i)}</span></button>`
+      return `<button data-do="${prefix}-group" data-group="${i}" class="rw-pair ${active?'chosen':''}" aria-pressed="${active}">${shortcut}<span>${groupName(app.sim,app.side,i)}</span></button>`
     }).join('')}
     </div>`
+}
+// A leader swap or reinforcements can change recipients while the map or wheel stays open.
+export function refreshGroupButtons(root,sim,side){
+  if(!sim.coop&&!sim.operation)return
+  for(const button of root.querySelectorAll('.rw-pair')){
+    const name=groupName(sim,side,+button.dataset.group)
+    if(button.lastElementChild.textContent!==name)button.lastElementChild.textContent=name
+  }
 }
 export function slotAt(e,box,relative=false){
   const x=(e.clientX-box.left)/box.width-.5,y=(e.clientY-box.top)/box.height-.5
@@ -413,6 +421,7 @@ export class Radial {
   status(){
     const {sim,side,group}=this.app
     const pairs=livePairs(sim,side,group)
+    refreshGroupButtons(this.root,sim,side)
     for(const node of this.disc.querySelectorAll('.rw-sector')){
       const id=this.app.layout[this.page][node.dataset.slot]
       const disabled=!!this.problem(id)
@@ -426,7 +435,7 @@ export class Radial {
     const mode=!pairs.length?'Unavailable':pairs.every(o=>statusOf(o)===statusOf(pairs[0]))?statusOf(pairs[0]):'Split orders'
     const target=aimName(this.app,this.target)
     const range=target==='Off map'?'':' · '+Math.round(dist(this.target,sim.players[side]))+' m'
-    const html=`<div class="rw-recipients"><small>${leaders[side]} · ${live.length} up</small><strong>${groupLabel(this.app,group)}</strong></div>
+    const html=`<div class="rw-recipients"><small>${leaders[side]} · ${live.length} up</small><strong>${groupName(sim,side,group)}</strong></div>
       <div class="rw-mark"><i></i></div>
       <div class="rw-position"><b class="${target==='Guard'?'red':''}">${target}${range}</b><small>${live.length?mode:'Unavailable'}</small></div>`
     if(this.lastStatus!==html){this.center.innerHTML=html;this.lastStatus=html}
