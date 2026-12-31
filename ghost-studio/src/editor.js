@@ -29,6 +29,7 @@ import priorVillage from '../examples/canal-village/previous.json'
 import originalVillage from '../examples/canal-village/original.json'
 import canalVillage from '../examples/canal-village/canal-village.json'
 import firstLightBasin from '../examples/first-light-basin/first-light-basin.json'
+import karskaXL from '../examples/karska-basin-xl/karska-basin-xl.json'
 import junction from '../examples/iron-junction.json'
 import emberSquare from '../examples/inferno/ember-square.json'
 import whiteQuay from '../examples/inferno/white-quay.json'
@@ -87,6 +88,13 @@ export class Editor extends MissionEditor{
       if(this.map.name===firstLightBasin.name){
         this.restore3D=true
         this.savedPose={x:-3,z:-12,yaw:-.24,tilt:.45,distance:78}
+      }
+    }
+    if(document.documentElement.hasAttribute('data-karska-xl')){
+      if(this.lastDraft===null)this.state=new MapEdits(karskaXL)
+      if(this.map.name===karskaXL.name){
+        this.restore3D=true
+        this.savedPose={x:299,z:300,yaw:-1.59,tilt:.14,distance:38}
       }
     }
     if(this.lastDraft===null||upgrade)return
@@ -820,6 +828,7 @@ export class Editor extends MissionEditor{
       [quay,'Coastal harbor · Reach the boats on the north shore'],
       [canalVillage,'512 m · Jungle insertion, canal maze and extraction'],
       [firstLightBasin,'1 km · Recover five intel files in three occupied alpine towns'],
+      [karskaXL,'1 km · Five villages, eight intel files and two checkpoints to hold with your squad'],
       [junction,'Five operations · Search, defend, sabotage, split up or survive'],
       [infernoMap(),'Inferno · Territory, armor, barrages and events'],
       [emberSquare,'Inferno · A burning avenue under heavy combined-arms fire'],

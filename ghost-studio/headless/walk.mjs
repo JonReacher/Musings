@@ -3,6 +3,7 @@
 // Retire hostile slots after deployment so combat cannot mask route issues.
 import {bearing,dist,round} from '../../ridgeline/src/world.js'
 import {Mission,neutral} from '../../ridgeline/src/sim.js'
+import {checkpointDuty} from '../../ridgeline/src/operation.js'
 
 const here=p=>({x:round(p.x),z:round(p.z)})
 const tickRate=30
@@ -69,9 +70,16 @@ export function walk(source,{index=source?.deployment?.index||1,seed=source?.dep
       if(!goal)fail('inactive','No unlocked objective in stage '+(stage+1)+'. Check task prerequisites.')
       const side=turn++%sim.players.length
       leader=sim.players[side]
+      // Use the normal command path. A second leader can also cover the
+      // checkpoint, so leave them in place when alternating co-op turns.
+      if(goal.holdPoint){
+        const post=goals[goal.after-1]
+        if(!sim.order(side,1,'move',post))fail('order','Cannot send a pair to '+post.name+'.')
+      }
       if(goal.kind!=='survive')approach(side)
       if(!active())continue // Squadmates can complete an objective on the way.
       if(goal.kind==='search'||goal.kind==='disable'){
+        if(goal.holdPoint)while(active()&&checkpointDuty(sim,goal,leader).blocked)tick()
         if(sim.nextInteraction(side)?.goal!==goal)
           fail('interaction','No interaction at '+goal.name+'. Check the marker and sight line.')
         sim.interact(side)
@@ -79,6 +87,7 @@ export function walk(source,{index=source?.deployment?.index||1,seed=source?.dep
       }
       if(goal.kind==='extract'&&coop)approach(1-side)
       for(let i=0;i<tickRate*(goal.seconds+1)&&active();i++)tick()
+      if(goal.holdPoint)sim.order(side,1,'follow')
       if(active())fail('stalled','No completion at '+goal.name+'. Inspect the objective or extraction zone.')
       if(goal.kind==='disable'&&goal.done&&sim.vehicles[goal.vehicle]?.integrity!==0)
         fail('vehicle','The target is still operational after sabotage.')

@@ -50,9 +50,19 @@ export function stickMove(p,x,z,dt,bound=BOUND){
   const speed=dt*(23+55*d)*bound/BOUND
   return pos(clamp(p.x+x*speed,1-bound,bound-1),clamp(p.z+z*speed,1-bound,bound-1))
 }
-// Use the command's four-metre capture radius consistently for route
-// validation, the drawn path and the final pin. Regular stops stay precise.
-const snapSite=(sim,p,id)=>id==='recon'?nearCase(sim,p,4):null
+// On a kilometre map a checkpoint is only a few pixels wide. Use the same
+// point for the preview and the order. Never give away a notebook location.
+function routeCheckpoint(sim){
+  if(!sim.operation||sim.notebook)return
+  const {goals}=currentStage(sim.operation)
+  const search=goals.find(g=>g.holdPoint&&!g.done)
+  return search&&goals[search.after-1]
+}
+function snapSite(sim,p,id){
+  if(id==='recon')return nearCase(sim,p,4)
+  const post=id==='route'&&routeCheckpoint(sim)
+  return post&&dist2(post,p)<7**2?post:null
+}
 const routeGoal=(sim,p,id)=>waypoint(sim.world,snapSite(sim,p,id)??p)
 function equipment(u){
   const kit=KITS[u.kit]
@@ -474,7 +484,10 @@ export class MapUI{
     if(why){this.feedback(why);this.frame(.1);return}
     if(Object.hasOwn(travelKeys,id))app.command('planRoe',group,travelKeys[id])
     else if(id==='stage')app.order('moveRoute',null,false,true)
-    else app.order(id,routeEdit(id)?this.cursor:null)
+    else{
+      const post=id==='route'&&snapSite(sim,this.cursor,id)
+      app.order(id,post?pos(post.x,post.z):routeEdit(id)?this.cursor:null)
+    }
     if(id==='moveRoute'&&this.tool===id&&!pairs.some(o=>o.ready)){
       this.waitCenter||=this.axis>=0
       this.slot=0;selectSector(this.dial,0)
@@ -522,6 +535,9 @@ export class MapUI{
     }
     if(!why&&!changing&&sim.intel&&!sim.saved&&id==='route')
       hint=(pad?'Select Recon point':'Press '+label('mapRight','→')+' for Recon')+' on a gold case to send a pair to copy it. Use Move route to start.'
+    const post=routeCheckpoint(sim)
+    if(!why&&!changing&&post&&id==='route')
+      hint='Select a pair, plot a stop on '+post.code+' and '+(pad?'use Move route':'press '+label('mapMove','R'))+'. Leave them there until the search ends.'
     if(!why&&id==='moveRoute'){
       if(ready)hint=ready===pairs.length?'On standby. This route will wait for Execute.':'Split orders. Only the pair on standby will wait.'
       else if(pairs.some(o=>o.staged?.points))hint='Start this draft now. It replaces the staged route for this selection.'
@@ -671,7 +687,7 @@ export class MapUI{
       text=(blocked.length===1?'Pair '+blocked[0]+' · ':'')+(changing?'Set '+label:duplicate?'Stop plotted':full?'Route full':'No route')
     }
     if(!pairs.length&&selected<0)text='No soldier available'
-    if(site&&!blocked.length&&pairs.length){
+    if(site&&tool==='recon'&&!blocked.length&&pairs.length){
       text=site.code+' · '+site.file+' · '+(site.search?site.search.blocked?'Exposed':'Copying':'Final recon')
       if(site.search?.blocked)color=FOE
     }else if(goal&&selected<0&&!blocked.length){
