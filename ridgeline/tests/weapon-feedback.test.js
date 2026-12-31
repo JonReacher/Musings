@@ -117,7 +117,7 @@ test('gunfire adapts to the source enclosure and pulls back distant tails as the
   }
   const street=take(.2),hall=take(-.2)
   assert(street.valley.cutoff>4000)
-  assert(!hall.valley&&hall.report.delay<street.valley.delay)
+  assert(!hall.valley&&hall.indoor.delay<street.valley.delay)
   assert(hall.brass.level>street.brass.level)
   room.k='tent'
   assert(take(-.2).valley.level<street.valley.level)
@@ -127,6 +127,38 @@ test('gunfire adapts to the source enclosure and pulls back distant tails as the
   assert(quiet.valley&&!busy.valley)
   assert(busy.carbine.level<quiet.carbine.level)
   assert.equal(take(.2).carbine.level,street.carbine.level)
+})
+
+test('crossing a doorway before playback keeps the reflections and brass at the muzzle',()=>{
+  const {sim,p,emit,cues,feedback}=field()
+  const room={k:'house'}
+  sim.world.roomAt=x=>x<0?room:null
+  sim.world.roadDistance=()=>10
+  p.x=1
+  const start={x:-1,y:up(p)-.06,z:0}
+  emit('shot',{start})
+  assert.equal(feedback.room.x,start.x)
+  assert.equal(feedback.room.interior,room)
+  assert(cues.some(([name])=>name==='indoor'))
+  assert(!cues.some(([name])=>name==='valley'))
+  assert.equal(cues.find(([name])=>name==='brass')[2].cutoff,14700)
+})
+
+test('the Barrett retains its two original reports and its own suppressor',()=>{
+  const {p,emit,cues}=field()
+  p.kit='recon'
+  p.primary=ARMORY.m107
+  emit('shot')
+  const [blast,crack]=cues
+  assert.deepEqual([blast[0],crack[0]],['heavy','sniper'])
+  assert.equal(crack[2].delay,.003)
+  assert.equal(crack[1],blast[1]*.67)
+  assert(Math.abs(blast[2].rate-.82)<.016)
+  cues.length=0
+  p.primary=configure('m107',{muzzle:'qdl'})
+  emit('shot')
+  assert.deepEqual(cues.slice(0,2).map(c=>c[0]),['heavy','qdl'])
+  assert.equal(cues[0][2].cutoff,1580)
 })
 
 test('the nearest visible part selects wood, masonry, metal, glass or soil on the original ray',()=>{
@@ -229,7 +261,7 @@ test('every issued platform and muzzle plays valid layers with the matching feed
       assert.equal(!!feedback.cycling,w.mode==='bolt',w.key)
       assert.equal(cues.some(c=>c[0]==='links'),!!w.belt,w.key)
       assert.equal(cues.some(c=>c[0]==='cycle'),w.mode!=='bolt',w.key)
-      assert.equal(cues.some(c=>c[0]==='baffle'),!!w.suppressed&&!w.pistol,w.key)
+      assert.equal(cues.some(c=>c[0]==='baffle'||c[0]==='qdl'),!!w.suppressed&&!w.pistol,w.key)
       if(w.pistol)assert.equal(cues[0][0],w.suppressed?'pistolCan':'pistol')
       if(w.pellets)assert.equal(cues[0][0],'shotgun')
       assert(motors[0][1]>0&&motors[0][1]<=1)

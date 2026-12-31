@@ -51,7 +51,7 @@ try{
   await page.evaluate(async()=>{
     const s=testGame.sound
     for(let i=0;i<250;i++){
-      if(s.audible&&['rifle','arms','reload','crack','ordnance','foot','valley','forest','siesta','radio'].every(id=>s.buffers[id]))return
+      if(s.audible&&['muzzle','rifle','arms','reload','crack','ordnance','foot','valley','forest','siesta','radio'].every(id=>s.buffers[id]))return
       await new Promise(resolve=>setTimeout(resolve,25))
     }
     throw Error('Sound failed to start. '+s.ctx?.state+' / '+Object.keys(s.buffers))
@@ -79,6 +79,19 @@ try{
         let peak=0
         for(let j=start;j<end;j++)peak=Math.max(peak,Math.abs(channel[j]))
         if(!(peak>.1&&peak<1))bad.push([name,i,peak])
+        // A loud click can pass the peak check. Measure the low end under
+        // 200 Hz after the initial crack, from 20 to 100 ms into each take.
+        if(['carbine','lmg','pdw','pistol','pistolCan','baffle'].includes(name)){
+          const rate=buffer.sampleRate,k=1-Math.exp(-2*Math.PI*200/rate)
+          let low=0,bass=0,energy=0
+          for(let j=0;j<rate*.1;j++){
+            low+=k*(channel[start+j]-low)
+            bass+=k*(low-bass)
+            if(j>=rate*.02)energy+=bass*bass
+          }
+          const rms=Math.sqrt(energy/(rate*.08))
+          if(!(rms>.1))bad.push([name,i,'bass',rms])
+        }
       }
     }
     return bad
@@ -394,7 +407,7 @@ try{
     window.AudioContext=function(){return ctx}
     const s=new g.sound.constructor({settings:{...g.settings,weaponVolume:100}})
     try{s.start()}finally{window.AudioContext=Audio}
-    for(let i=0;i<250&&Object.keys(s.buffers).length<10;i++)await new Promise(resolve=>setTimeout(resolve,25))
+    for(let i=0;i<250&&!(s.loop&&s.buffers.muzzle&&s.buffers.rifle);i++)await new Promise(resolve=>setTimeout(resolve,25))
     s.loop.stop()
     // An offline context is suspended until the graph has been built.
     Object.defineProperty(s,'audible',{value:true})
