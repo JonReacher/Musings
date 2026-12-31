@@ -17,8 +17,9 @@ try{
   await page.route('https://field.test/**',r=>r.fulfill({path:fixture,contentType:'text/html'}))
   await page.addInitScript(()=>{
     window.requestAnimationFrame=()=>0
+    // The Classic deadzone holds the camera still through an exact .03 rad turn.
     localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',adaptive:false,quality:'low',
-      mute:true,assetQuality:'basic',motion:false,fps:false}))
+      mute:true,assetQuality:'basic',motion:false,fps:false,bodycam:false}))
   })
   await page.goto('https://field.test/')
   const run=expr=>page.evaluate(expr)

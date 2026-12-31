@@ -49,6 +49,10 @@ In [Cinder Lane: Inferno](https://jonragland.com/ridgeline/?mission=cinder-infer
 
 **Fullscreen** starts on the first click or key press the browser allows. In browsers that grant keyboard lock, tap **Esc** to pause and hold it to leave fullscreen. You can also use **P** to pause, exit fullscreen from Settings, or turn off **Start in fullscreen** for future visits.
 
+**Camera Movement** is under **Settings → Input**, including when you pause a mission. Bodycam starts on. Small adjustments move the weapon first, and longer sweeps turn the camera. The defaults are **200% weapon inertia**, **115% camera follow**, **105% recoil**, **155% movement momentum** and **70% drift**. Changes save in this browser and take effect on deployment or resume. **Reset** in the pop-up restores those defaults. Uncheck **Enable bodycam** to use classic handling.
+
+Co-op keeps the same movement and recoil rules for both players. Each player can still tune inertia, camera follow and drift. Vehicles, binoculars and equipment keep their usual controls.
+
 **Aim expo** and **Aim deadzone** both start off. Expo reduces sensitivity for small mouse movements and light stick pressure. The aim deadzone lets the gun and reticle move inside a circle before the camera follows. The separate **Stick dead zone** filters controller drift.
 
 **Peek from cover.** Hold comma or period, or hold Shift and A or D while aiming. Your head and weapon move together, so a guard can see and hit the exposed part of your body. To mount a fitted bipod, stand close to a waist-high ledge, face the flat top and aim while still. Look for **MOUNTED**. Move, lean or lower the gun to release. A stationary crouch still braces the bipod on open ground. Sprinting with a belt-fed gun drawn is about 8% slower.
@@ -118,7 +122,7 @@ One soldier answers an accepted order for the selected pair or squad. Draft wayp
 
 If Pike falls, a standing teammate calls “Pike is down!” Sending a medic can get a short acknowledgment. “Reviving Pike” means treatment has started. In co-op, orders stay with the squad that received them. When one squad treats the other's casualty, both hear the medic. Each voice follows its soldier through changes of command. The recordings are embedded for offline play.
 
-In **Settings → Input → Controller vibration**, select **Off**, **Light** (default) or **Strong**. Changing strength with the controller previews a carbine pulse. Both settings now drive the motors at twice their previous strength, up to the controller limit. Try **Armory → Test fire** to feel recoil and reloads with your selected weapon. Vibration works with audio muted. Support for grip and trigger motors depends on the controller, connection and browser.
+In **Settings → Input → Controller vibration**, select **Off**, **Light** or **Strong** (default). Changing strength with the controller previews a carbine pulse. Both settings now drive the motors at twice their previous strength, up to the controller limit. Try **Armory → Test fire** to feel recoil and reloads with your selected weapon. Vibration works with audio muted. Support for grip and trigger motors depends on the controller, connection and browser.
 
 Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s quick pulses, the M249 Para’s belt feed and the Mk 13 Mod 7’s bolt between shots. Turn as someone else fires to hear their position. Incoming rounds can crack past either ear before the distant report arrives. Glass, metal, wood, stone and dirt have different impact sounds. A nearby explosion can shake your controller even when a teammate fired the launcher.
 
@@ -328,11 +332,9 @@ For a moving comparison on your own computer, run **60 s benchmark** with each s
 
 ## Graphics
 
-**Render quality** controls shading and resolution independently of the assets. For a laptop, start with High assets and leave adaptive resolution on. Try Basic on the same camera if turns feel slow.
+On a first visit, the game uses **Enhanced** render quality and **WebGL 2** with **Adaptive resolution** off and **Show performance** on. The game remembers your settings on later visits. **Render quality** controls shading and resolution independently of the assets.
 
-On a first visit the game starts with **High · Fast**, **Software**, **Adaptive resolution** and **Show performance** enabled. It skips WebGL entirely. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution.
-
-The game remembers your settings on later visits. Open `?profile=laptop` to try the default graphics for one session while keeping your saved preferences.
+If turns feel slow, try the [laptop profile](index.html?profile=laptop). It selects **High · Fast** and **Software** with **Adaptive resolution** and **Show performance** on for one session. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution. For another performance comparison, try Basic assets from the same camera position.
 
 **Enhanced** adds sunlight through the trees, contact shading, more detailed paths, rocks, buildings and equipment, and a directional edge filter. Open `?profile=enhanced` to try it with **WebGL 2**, **Adaptive resolution** off and **Show performance** on. Use `?profile=high` for the same setup with **High**. Both links keep your saved display settings unless you deliberately change them.
 
@@ -366,11 +368,21 @@ From the game folder containing `package.json`, use Node 24 and run `npm ci`, `n
 
 Run `npm run build -- --siesta` to generate `Siesta-Village.html`, a self-contained copy that opens on the Siesta briefing. Both editions support the same missions and co-op protocol.
 
+### Bodycam demo
+
+Run `npm run build -- --bodycam` to create `Ghost-Commander-Bodycam.html`. Open it in a desktop browser and select **Deploy · Cinder Lane** for the existing rescue, or pick another solo mission. This build leaves the regular game and Studio HTML files intact.
+
+Try a small aim adjustment against a doorway, then sweep the view down the street. Fire a short burst and release movement while walking. The weapon leads the camera, the shot follows the sight, and a raised sight brings the two closer together. Press **K** to switch between Bodycam and Classic in place, or use the switch in the pause menu with a controller. Hold **J** to see the full HUD.
+
+Run `node --test tests/bodycam*.test.js` for the movement and handling checks. After `npm run build:qa`, run `node tests/camera-movement-browser.mjs` for settings and `node tests/bodycam-browser.mjs` for the demo.
+
+### Browser checks
+
 For the browser checks, install Python Playwright with `python3 -m pip install playwright` in your Python environment. Set `CHROMIUM` to the browser executable if it is outside `/usr/bin/chromium`. Run `npm run test:browser`. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer a scripted rescue and all three Siesta intel searches. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/armory-browser.mjs` for loadouts and inspection, `node tests/range-browser.mjs` for test fire, `node tests/range-coop-browser.mjs` for the four-bench UI with a local test transport or `node tests/feedback-browser.mjs` for weapon feedback.
 
 For a continuous Siesta combat run, use `node tests/siesta-run.mjs regular --verbose`. Replace `regular` with `scout` or `veteran` to check the other difficulties. The script uses simulated input and precise aim to test long shots on the approaches, close combat, squad orders, copying and extraction.
 
-Use `npm run benchmark -- --quality native --backend cpu --min-fps 30` for a real-time 60-second run with the default High · Fast software settings.
+Use `npm run benchmark -- --quality enhanced --backend gpu --lock` for a 60-second run with the default graphics. To check the laptop profile, run `npm run benchmark -- --quality native --backend cpu --min-fps 30`.
 
 For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.11.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. Run `node tests/range-live.mjs` to exercise four simultaneous shooters using native WebRTC data channels. These checks use local connections without a public broker.
 

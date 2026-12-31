@@ -16,6 +16,8 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await page.addInitScript(()=>{
+    // Classic applies the scripted sight lines and the 180° return vault immediately.
+    localStorage.setItem('ridgeline.options',JSON.stringify({bodycam:false}))
     const frames=[]
     window.requestAnimationFrame=cb=>frames.push(cb)
     window.hudLabels=[]

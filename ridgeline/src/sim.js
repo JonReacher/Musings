@@ -66,6 +66,28 @@ function unit(id,role,side,slot,p,yaw){
     path:[],routeTime:0,look:0,focus:0,wait:0,step:0,aimTarget:null,settle:0,
     shelter:null,coverAfter:0,threat:null,sighted:false}
 }
+function stepPlayer(world,p,dx,dz,dt){
+  if(world.village)world.village.move(world,p,dx,dz,dt)
+  else world.move(p,dx,dz)
+}
+// Keep solo velocity on the controls so resetting input (pause,
+// soldier switch, etc.) drops momentum. Brake in world space even when turning.
+function moveBodycam(world,p,motion,vx,vz,dt){
+  const x=p.x,z=p.z,oldX=motion.vx??0,oldZ=motion.vz??0
+  const dx=vx-oldX,dz=vz-oldZ,change=Math.hypot(dx,dz)
+  // Scale time to reach the requested velocity, preserving top speed.
+  // At 1×, braking takes ~110 ms walking and ~180 ms sprinting.
+  const momentum=Number.isFinite(motion.momentum)?clamp(motion.momentum,0,2):1
+  const limit=momentum?(vx||vz?54:36)*dt/momentum:Infinity
+  if(change>limit){
+    vx=oldX+dx*limit/change
+    vz=oldZ+dz*limit/change
+  }
+  stepPlayer(world,p,vx*dt,vz*dt,dt)
+  // Cancel the blocked component so a wall cannot store up speed.
+  motion.vx=p.x===x?0:vx
+  motion.vz=p.z===z?0:vz
+}
 // Shared deterministic movement is also used for guest-side input prediction.
 export function movePlayer(world,p,i,dt){
   p.yaw=i.yaw;p.pitch=i.pitch
@@ -76,11 +98,11 @@ export function movePlayer(world,p,i,dt){
   p.sprinting=i.sprint&&!p.crouch&&!p.aim&&!p.zoom&&!p.melee&&!i.fire&&i.z>0
   const sprintSpeed=p.sprinting&&weaponFor(p).belt?5.9:6.4
   const speed=p.zoom||p.melee?1.25:(p.crouch?(i.aim?1.35:2.25):p.sprinting?sprintSpeed:i.aim?2.25:3.95)
-  const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
+  const yaw=i.bodycamMove?.yaw??p.yaw,s=Math.sin(yaw),c=Math.cos(yaw)
   const x=p.x,z=p.z
-  const dx=(s*i.z+c*i.x)*speed*dt/l,dz=(-c*i.z+s*i.x)*speed*dt/l
-  if(world.village)world.village.move(world,p,dx,dz,dt)
-  else world.move(p,dx,dz)
+  const vx=(s*i.z+c*i.x)*speed,vz=(-c*i.z+s*i.x)*speed
+  if(i.bodycamMove)moveBodycam(world,p,i.bodycamMove,vx/l,vz/l,dt)
+  else stepPlayer(world,p,vx*dt/l,vz*dt/l,dt)
   p.moving=Math.hypot(p.x-x,p.z-z)/dt
   updateStance(world,p,i,dt)
 }
@@ -1034,6 +1056,7 @@ export class Mission {
     for(const p of this.players)if(p.dead&&this.squads[p.side].some(a=>a.hp>0))this.switchSoldier(p.side)
     for(const p of this.players){
       const i=this.inputs[p.side]
+      if(i.bodycamMove&&(p.hp<=0||p.transport!=null||p.vault))i.bodycamMove.vx=i.bodycamMove.vz=0
       if(p.hp<=0)continue
       if(p.transport!=null){
         const jeep=this.jeeps[p.transport]

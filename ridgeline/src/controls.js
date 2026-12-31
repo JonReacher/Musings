@@ -3,6 +3,7 @@ import {InputRouter} from './input-router.js'
 import {inputContext,triggerAction,sendShortcut} from './input-actions.js'
 import {sightAngles} from './handling.js'
 import {moveAim,response,mouseResponse} from './aim.js'
+import {Bodycam} from './bodycam.js'
 import {adjustDial} from './scope.js'
 import {$,$$,toast} from './ui.js'
 import {clamp,PI} from './world.js'
@@ -82,9 +83,19 @@ export class Controls{
     this.padSprint=false;this.sticks=[0,0,0,0];this.previousAxes=this.sticks;this.padButtons=[]
     this.padWait=0;this.padDir=''
   }
+  releaseShoulder(){
+    // Don't bake the current breath offset into the next resting aim.
+    if(this.shoulder){
+      this.yaw=this.shoulder.yaw%(2*Math.PI)
+      this.pitch=this.shoulder.pitch
+    }
+    this.shoulder=null
+    this.freeYaw=this.freePitch=0
+  }
   reset(){
     this.stopRumble()
-    this.freeYaw=this.freePitch=this.lastMouse=0
+    this.releaseShoulder()
+    this.lastMouse=0
     this.grenade=this.throwAge=null
     this.router.reset();this.physical.clear();this.sprintLatch=this.reveal=false
     this.keys.clear();this.mouseFire=false;this.mouseAim=false;this.drag=null
@@ -119,8 +130,8 @@ export class Controls{
     }else this.updatePadStatus()
   }
   heading(p){
-    this.actor=p.id;this.transport=p.transport;this.orbit=this.lookDelay=0;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
     this.reset()
+    this.actor=p.id;this.transport=p.transport;this.orbit=this.lookDelay=0;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
   }
   // The tool is a local aiming mode. Only one deliberate trigger edge sends
   // a use command. Never convert a held launcher trigger into rifle fire.
@@ -306,6 +317,12 @@ export class Controls{
       return
     }
     const live=this.app.screen==='game'||this.app.screen==='map'
+    if(e.code==='KeyK'&&this.app.bodycamDemo&&this.app.screen==='game'&&!this.app.radial.active&&
+      !e.ctrlKey&&!e.altKey&&!this.router.lookup(e.code,this.context(),this.modifiers(e)).length){
+      e.preventDefault()
+      if(!e.repeat)this.app.action('toggle-bodycam')
+      return
+    }
     if(!e.repeat)this.physical.add(e.code)
     const handled=e.repeat?this.router.repeat(e.code,e):this.router.press(e.code,this.modifiers(e),e)
     if(handled||live&&!e.ctrlKey&&!e.altKey)e.preventDefault()
@@ -395,6 +412,16 @@ export class Controls{
       return
     }
     const {settings,view}=this.app
+    if(settings.bodycam&&!this.zoom&&!this.tool){
+      const p=this.app.sim.players[this.app.side]
+      if(p.hp>0&&!p.vault&&!p.melee){
+        // A scripted camera pose can replace either angle between samples.
+        if(!this.shoulder||this.yaw!==this.shoulder.sampleYaw||this.pitch!==this.shoulder.samplePitch)
+          this.shoulder=new Bodycam(this.yaw,this.pitch,settings.cameraMovement)
+        this.shoulder.look(x,settings.invert?-y:y)
+        return
+      }
+    }
     moveAim(this,x,settings.invert?-y:y,this.zoom||this.tool?0:settings.aimDeadzone,view?.camera?.fov||67)
   }
   aimGain(standard){
@@ -444,8 +471,9 @@ export class Controls{
         (-turn(v)*2.24*app.settings.pad+(k('ArrowUp')-k('ArrowDown'))*1.3)*gain)
     }
     const actor=app.sim.players[app.side]
-    if(down||actor.transport!=null||actor.vault||actor.melee||i.tool||i.zoom)this.freeYaw=this.freePitch=0
-    i.freeYaw=this.freeYaw;i.freePitch=this.freePitch
+    if(down||actor.transport!=null||actor.vault||actor.melee||i.tool||i.zoom||(!live&&this.shoulder)){
+      this.releaseShoulder()
+    }
     if(app.side===1&&!actor.drawn&&actor.primary.power>1){
       // Send absolute settings, including the defaults after a rejoin.
       i.zero=actor.dial?.zero??actor.primary.zero
@@ -458,12 +486,24 @@ export class Controls{
       this.orbit*=follow;this.pitch*=follow
       this.yaw=actor.yaw+this.orbit
     }
-    i.crouch=this.crouch;i.yaw=this.yaw;i.pitch=this.pitch
+    i.crouch=this.crouch
+    if(this.shoulder){
+      this.shoulder.advance(dt,i,actor,app.settings.motion,app.settings.aimDeadzone)
+      // Only local aim and the lens are personal in co-op. Both peers
+      // use the same movement and recoil rules for prediction and replay.
+      if(app.sim.coop)delete i.bodycamMove
+      this.yaw=i.yaw;this.pitch=i.pitch
+      this.freeYaw=i.freeYaw;this.freePitch=i.freePitch
+    }else{
+      i.yaw=this.yaw;i.pitch=this.pitch
+      i.freeYaw=this.freeYaw;i.freePitch=this.freePitch
+    }
     this.mouseX*=Math.exp(-dt*14);this.mouseY*=Math.exp(-dt*14)
     return i
   }
   navButtons(){
-    const scope=this.app.screen==='menu'?'.menu-list button':'#screen button,#screen select,#screen input'
+    const scope=this.app.screen==='menu'?'.menu-list button':
+      $('#camera-movement[open]')?'#camera-movement :is(button,input)':'#screen button,#screen select,#screen input'
     return $$(scope).filter(b=>!b.disabled&&b.offsetWidth>0&&b.offsetHeight>0)
   }
   pressNav(){
@@ -680,7 +720,7 @@ export class Controls{
         else if(press(0))this.pressNav()
         else if(press(3)&&app.screen==='menu')app.action('controls')
         else{
-          if(axes[3])$('#screen').scrollTop+=axes[3]*dt*800
+          if(axes[3])($('#camera-movement[open]')||$('#screen')).scrollTop+=axes[3]*dt*800
           const d=b[12]||axes[1]<-.58?'Up':b[13]||axes[1]>.58?'Down':b[14]||axes[0]<-.58?'Left':b[15]||axes[0]>.58?'Right':''
           if(d&&(!this.padWait||this.padDir!==d)){this.nav(d);this.padWait=this.padDir===d?.14:.35}
           this.padDir=d

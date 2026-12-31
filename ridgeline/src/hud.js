@@ -218,7 +218,7 @@ function etched(c,gun,r,blend,mil){
 export function scopeSight(c,w,h,gun,view,pad,distance,limit=145,mode='full',hints=true,settings=null){
   const x=w/2*(1+(view.aimX||0)),y=h/2*(1-(view.aimY||0)),kick=view.recoil||0
   // Keep the entire rim in frame throughout a free-aim sweep.
-  const margin=h*Math.tan((view.settings?.aimDeadzone||0)*PI/180)/1.32
+  const margin=h*Math.tan((view.aimLimit??view.settings?.aimDeadzone??0)*PI/180)/1.32
   const r=Math.min(scopeRadius(w,h),Math.max(40,Math.min(w,h)*.5-margin-4))
   const glass=r*(.984-.019*kick)
   c.save();c.translate(x,y)
