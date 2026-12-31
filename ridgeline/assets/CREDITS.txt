@@ -37,6 +37,7 @@ Sound generated the desert morning ambience. The recording was filtered, levelle
 
 Weapon audio
 Original Sound effects were edited, layered and mastered at 48 kHz for Ghost Commander. The weapon banks include rifle, machine gun, precision rifle and compact weapon reports, launcher reports, explosions, bullet passes, surface impacts, equipment handling and stereo valley reflections. The arms bank adds pistol, suppressed pistol, shotgun, heavy rifle, AK and suppressed rifle layers, plus individual shell handling.
+The muzzle bank combines new OpenAI Sound carbine, battle rifle, pistol and suppressed rifle effects with the original Ghost Commander recordings. The bass, muzzle crack and gas release were filtered and layered separately at 48 kHz. The indoor return uses a short simulated room response.
 
 Sierra Seca
 The mountain panorama and transparent shooting bench textures were generated with OpenAI ImageGen for this game.
