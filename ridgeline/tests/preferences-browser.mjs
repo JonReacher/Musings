@@ -67,7 +67,7 @@ try{
   await change('reload','k')
   await change('mapZoom','k')
   await change('vision','Shift+KeyI')
-  await change('wheel','u')
+  await change('wheel','u',0,'replace')
   await change('armory','g')
   await change('hud','j')
   await slot('aim')
@@ -117,7 +117,12 @@ try{
   assert(await js('p.reload>0'))
   await js('p.reload=0')
   await key('i');assert.equal(await js('g.view.vision'),0)
+  // Plain I still changes loads. Finish that reload before testing the
+  // Shift+I shortcut and the simple HUD's shot counter.
+  assert(await js('p.reload>0&&p.nextLoad===1'))
+  await js('p.reload=.01;tick()')
   await key('Shift+i');assert.equal(await js('g.view.vision'),1)
+  assert(await js('!p.reload&&p.primaryLoad===1'))
   await key('u')
   assert.equal(await js('g.radial.active'),true)
   await key('Escape')

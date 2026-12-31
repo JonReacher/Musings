@@ -1,7 +1,7 @@
 import {bearing,clamp,diff,dist,dist2,lerp,point} from './world.js'
 import {base,eye,up,MAX_HP,assisting} from './combat.js'
 import {contact,GRAVITY} from './ballistics.js'
-import {KITS,TOOLS,VEHICLES,normalizeSquad,loadout,weaponFor} from './kits.js'
+import {KITS,TOOLS,VEHICLES,normalizeSquad,loadout,weaponFor,equipGuard} from './kits.js'
 
 import {issueGuard} from './arsenal.js'
 import {hullContains,hullAim,hullFace,mobileLabel} from './inferno/hulls.js'
@@ -25,10 +25,7 @@ export function issueEquipment(sim,squads){
       u.charges=KITS[u.kit].charges;u.toolCool=0
     }
   }
-  for(const [i,u] of sim.guards.entries()){
-    const w=u.primary=issueGuard(i)
-    u.ammo=w.mag;u.reserve=w.reserve
-  }
+  for(const [i,u] of sim.guards.entries())equipGuard(u,issueGuard(i,sim.guards.length))
   sim.vehicles=sim.world.solids.filter(s=>Object.hasOwn(VEHICLES,s.k))
   for(const vehicle of sim.vehicles)vehicle.integrity=VEHICLES[vehicle.k].integrity
   sim.mines=[];sim.shells=[]
@@ -74,7 +71,7 @@ function hullHeight(hull,h,x=hull.x,z=hull.z){
 // A disabled vehicle burns along its hull. It remains solid cover. Check
 // visibility from the nearest exterior face so an intervening wall still
 // protects someone on the opposite side of the road.
-function exposure(sim,at,hull,u,radius){
+export function exposure(sim,at,hull,u,radius){
   const from=hull?.kind?hullFace(hull,u):hull?{x:clamp(u.x,hull.left-.12,hull.right+.12),
     z:clamp(u.z,hull.top-.12,hull.bottom+.12)}:at
   if(hull&&!hull.kind)from.y=hullHeight(hull,1.25,from.x,from.z)
@@ -84,7 +81,7 @@ function exposure(sim,at,hull,u,radius){
   return 1-d/radius
 }
 
-function blast(sim,at,kind,{vehicle,remaining,normal=null}={}){
+export function blast(sim,at,kind,{vehicle,remaining,normal=null,thrown=false}={}){
   const owner=sim.units[at.owner],radius=TOOLS[kind].radius
   const source={id:owner.id,side:owner.side,x:at.x,z:at.z}
   // Only a disabling hit ignites the hull. Partial hits explode at the
@@ -97,6 +94,7 @@ function blast(sim,at,kind,{vehicle,remaining,normal=null}={}){
     sim.message(owner.name+'  /  '+name+(hull?' disabled':' damaged'))
   }
   const event={id:owner.id,kind:hull?.kind==='heli'?kind:hull?.k||kind,normal,x:at.x,y:at.y,z:at.z}
+  if(thrown)event.thrown=true
   if(hull?.kind)event.sourceMobile=hull.index
   sim.emit('blast',event)
   sim.soundAt(at,40)
@@ -111,6 +109,27 @@ function blast(sim,at,kind,{vehicle,remaining,normal=null}={}){
     sim.damage(source,u,Math.ceil((hull?120:105)*hit),false,'blast')
     if(u.side===2&&!u.hp)sim.stats.blastKills++
   }
+}
+
+// Engineers can stop to clear a visible mine before entering its trigger
+// radius. Turning away, taking fire or spotting a soldier interrupts them.
+export function clearMine(sim,u,dt){
+  if(u.side!==2||u.kit!=='engineer')return false
+  const mine=!u.stress&&!u.sighted&&u.target==null&&!u.reload&&!u.shelter&&sim.mines.find(m=>{
+    const d=dist2(u,m)
+    return !m.arm&&d>=1.8**2&&d<2.9**2&&Math.abs(diff(bearing(u,m),u.yaw))<1&&
+      sim.world.visible(u,m,eye(u),.15)
+  })
+  if(!mine){u.clearing=null;return false}
+  if(u.clearing!==mine){u.clearing=mine;u.clearTime=0}
+  u.crouch=true;u.yaw=bearing(u,mine);u.aim=false;u.aimTarget=null
+  u.clearTime+=dt
+  if(u.clearTime+1e-8>=1.5){
+    sim.mines.splice(sim.mines.indexOf(mine),1)
+    u.clearing=null
+    sim.message('Enemy engineer cleared a mine',sim.units[mine.owner].side)
+  }
+  return true
 }
 
 export function advanceEquipment(sim,dt){
@@ -140,10 +159,10 @@ function recipients(sim,u,kind,radius){
     dist2(v,u)<=radius**2&&(u===v||sim.world.clear(v,u,.03)&&sim.world.visible(u,v,eye(u),eye(v)-.25)))
 }
 
-function problem(sim,u){
+export function equipmentProblem(sim,u,hand=false){
   if(!u?.hp||u.side>1||sim.status!=='live')return 'Soldier unavailable'
-  if(!u.charges)return 'No charges left'
-  if(u.toolCool>0)return 'Ready in '+(Math.ceil(u.toolCool*10)/10).toFixed(1)+' s'
+  if(!hand&&!u.charges)return 'No charges left'
+  if(!hand&&u.toolCool>0)return 'Ready in '+(Math.ceil(u.toolCool*10)/10).toFixed(1)+' s'
   if(u.reload)return 'Reloading'
   if(u.vault||u.zoom||u.melee||u.sprinting||u.cool||u.attending!=null||u.rescue!=null||
     assisting(sim,u)||sim.friendlies.some(v=>v.reviver===u.id))return 'Soldier busy'
@@ -164,7 +183,7 @@ function planTool(sim,u,yaw,pitch,draw=false){
   const kind=KITS[u?.kit]?.tool,radius=TOOLS[kind]?.radius||0
   const p={x:u?.x??0,y:u?base(u)+.18:0,z:u?.z??0,range:0,radius,label:TOOLS[kind]?.name||''}
   const plan={kind,preview:p}
-  const reason=problem(sim,u)
+  const reason=equipmentProblem(sim,u)
   if(reason){p.reason=reason;return plan}
   if(!Number.isFinite(yaw)||!Number.isFinite(pitch)){p.reason='Invalid aim';return plan}
   if(kind==='medkit'||kind==='ammo'){

@@ -8,6 +8,10 @@ const cancel='<button class="btn slim" data-edit="cancel">Cancel</button>'
 const dialogButton=(key,label,primary=false)=>`<button class="btn slim ${primary?'primary':''}" data-edit="${key}">${label}</button>`
 const notes={
   sprint:'Hold to run or toggle while moving forward.',
+  crouch:'On Xbox, hold the toggle while aiming and move the stick sideways to peek.',
+  ammo:'Changes ammunition for the equipped weapon. Lower the sights on Xbox.',
+  grenade:'Hold and release to throw. On Xbox, press while aiming, then use Throw grenade.',
+  grenadeCancel:'Escape also cancels the throw.',
   swap:'On Xbox, press while aiming.',
   power:'On Xbox, press while aiming with a variable optic.',
   identify:'While aiming at a guard.',

@@ -1,5 +1,6 @@
 import {driveJeep,placeCrew,topSpeed,reverseSpeed} from './jeeps.js'
 import {packSites,readSites,validSites} from './environment-sites.js'
+import {packGrenades,readGrenades,validGrenades} from './grenades.js'
 import {deflateSync,inflateSync,strFromU8,strToU8} from 'fflate'
 import {missionChoice,rosterOptions,selectedMap} from './roster.js'
 import {advanceSight,recoil} from './handling.js'
@@ -16,6 +17,7 @@ import {cleanSelection} from './operation-format.js'
 import {operationLegend} from './operation-ui.js'
 import {operationFields,bindOperationFields,operationBrief,objectiveHint} from './operation-picker.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint,BURST_ROUNDS,BURST_RECOVERY} from './sim.js'
+import {setLean} from './stance.js'
 import {actions,canStage,MAX_STOPS} from './orders.js'
 import {applyCommand,commandTypes} from './commands.js'
 import {REPORT_SECONDS} from './recon.js'
@@ -37,8 +39,8 @@ import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-// Both peers must agree on the weather, sight inputs and recoil prediction.
-const VERSION=11
+// Both peers must agree on stance, ammunition and throwable state.
+const VERSION=12
 // The first terrain build sent boolean true. Its one-cell rock faces have
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
@@ -151,7 +153,8 @@ async function makeExchange(pc,desc){
 
 function inputPacket(i,seq,actor){
   return [seq,Math.round(i.x*1000),Math.round(i.z*1000),Math.round(i.yaw*10000),Math.round(i.pitch*10000),
-    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)|(i.tool?16:0),actor,i.revive??-1,i.zoom||0,...(i.zero?[i.zero,i.clicks]:[])]
+    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)|(i.tool?16:0)|(i.lean<0?32:i.lean>0?64:0),
+    actor,i.revive??-1,i.zoom||0,...(i.zero?[i.zero,i.clicks]:[])]
 }
 export function decodeInput(data){
   if(!Array.isArray(data)||![6,9,11].includes(data.length)||!data.every(Number.isSafeInteger)||data[0]<=0)return null
@@ -159,6 +162,7 @@ export function decodeInput(data){
   if(data.length===11&&(zero<50||zero>1000||zero%50||Math.abs(clicks)>200))return null
   return {seq,...(zero?{zero,clicks}:{}),x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
     actor,revive:revive>=0&&revive<10?revive:null,zoom:OPTICS.includes(zoom)?zoom:0,
+    lean:Number(!!(b&64))-Number(!!(b&32)),
     pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8),tool:!!(b&16)}
 }
 // Keep each trigger or tool sample, including the actions that followed it.
@@ -187,9 +191,17 @@ function trimInputs(queue,limit,shot,gun){
 const quant=(v,s=100)=>Math.round((v||0)*s)
 // Send the same fields for both human and AI soldiers,
 // since either may be controlled at the next authoritative snapshot.
-const BASIC_FIELDS=12,GUARD_FIELDS=14,SOLDIER_FIELDS=33,VAULT_FIELDS=6,SLOT_INDEX=20,KIT_INDEX=25
+const BASIC_FIELDS=12,GUARD_FIELDS=14,SOLDIER_FIELDS=35,VAULT_FIELDS=6,SLOT_INDEX=20,KIT_INDEX=25
 const PRIMARY_INDEX=28,SECONDARY_INDEX=29,DRAWN_INDEX=30,STOWED_INDEX=31,SPARE_INDEX=32
 const rifleAI=u=>u.side===2||u.battle
+// Four loads per firearm, plus a pending reload (zero means no change).
+// Only squad soldiers change ammunition. Autonomous units keep map defaults.
+const packLoads=u=>u.primaryLoad+4*u.sideLoad+16*((u.nextLoad??-1)+1)
+function readLoads(u,value){
+  u.primaryLoad=value&3
+  u.sideLoad=(value>>2)&3
+  u.nextLoad=value<16?null:(value>>4)-1
+}
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
     (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.tagged?32:0)|(u.waiting?64:0),
@@ -198,7 +210,8 @@ function packUnit(u){
     ...(u.side<2?[quant(u.pitch,1000),u.ammo,u.reserve,quant(u.reload,1000),quant(u.cool,1000),quant(u.hurtAngle,1000),
       quant(u.revive),quant(u.down),u.slot,u.reviver??-1,u.zoom,quant(u.melee),quant(u.lift),
       kits.indexOf(u.kit),u.charges,quant(u.toolCool,1000),
-      encodeBuild(u.primary),encodeBuild(u.sidearm),+u.drawn,u.stowed,u.spare]:rifleAI(u)?[u.ammo,quant(u.reload,1000)]:[]),
+      encodeBuild(u.primary),encodeBuild(u.sidearm),+u.drawn,u.stowed,u.spare,
+      quant(u.lean,1000),quant(u.mountHeight,1000)]:rifleAI(u)?[u.ammo,quant(u.reload,1000)]:[]),
     ...(u.vault?[quant(u.vault.start.x),quant(u.vault.start.z),quant(u.vault.end.x),quant(u.vault.end.z),quant(u.vault.lift),quant(u.vault.elapsed)]:[])]
 }
 // A full set of 72 route stops and all sightings must fit in one relay
@@ -513,7 +526,8 @@ export function snapshot(sim,ack){
     quant(p.climb,1e6),quant(p.restPitch,1e6),quant(p.follow,1e6),quant(p.cool,1e9),
     quant(p.suppression,1e5),quant(p.pressureHold,1e5),quant(p.pressureTime,1e5)]
   return {t:'state',ack,sight,pressure:[sim.humanSuppression,sim.aiSuppression],wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
-    sites:packSites(sim.environmentFx),
+    sites:packSites(sim.environmentFx),loads:sim.friendlies.map(packLoads),
+    grenades:packGrenades(sim),
     ...(sim.jeeps.length?{jeeps:sim.jeeps.map(v=>packJeep(sim,v))}:{}),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
     shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
@@ -719,6 +733,9 @@ export class Replica {
     const report=readReport(sim,sim.operation?null:territory,data)
     if(report===null)return false
     if(report)territory.report=report
+    if(!Array.isArray(data.loads)||data.loads.length!==sim.friendlies.length||
+      !data.loads.every(v=>Number.isInteger(v)&&v>=0&&v<80))return false
+    if(!validGrenades(sim,data.grenades))return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
     if(!validOperation(sim.operation,data)||!validFront(sim.battlefield,data.front)||!validMotor(sim,data.motor))return false
@@ -746,6 +763,9 @@ export class Replica {
       }
       if(sim.units[j].side<2){
         if(vals.length!==SOLDIER_FIELDS&&vals.length!==SOLDIER_FIELDS+VAULT_FIELDS)return false
+        const [lean,mount]=vals.slice(33,35)
+        if(!Number.isInteger(lean)||Math.abs(lean)>1000||!Number.isInteger(mount)||
+          mount&&(mount<990||mount>1770||lean))return false
         if(!Number.isInteger(vals[KIT_INDEX])||!kits[vals[KIT_INDEX]])return false
         const primary=decodeBuild(vals[PRIMARY_INDEX]),sidearm=decodeBuild(vals[SECONDARY_INDEX])
         if(primary?.role!==KITS[kits[vals[KIT_INDEX]]].role||sidearm?.role!=='sidearm'||![0,1].includes(vals[DRAWN_INDEX]))return false
@@ -761,7 +781,8 @@ export class Replica {
     if(!validJeeps(sim,data.jeeps,data.units))return false
     if(sim.intel&&(!Array.isArray(data.intel)||data.intel.length!==sim.intel.length||
       !sim.intel.every((_,i)=>validCase(sim,data.intel[i],data.units))))return false
-    for(const u of sim.friendlies){
+    for(const [index,u] of sim.friendlies.entries()){
+      readLoads(u,data.loads[index])
       Object.assign(u,builds[u.id])
       u.slot=data.units[u.id][SLOT_INDEX]
       u.kit=kits[data.units[u.id][KIT_INDEX]]
@@ -788,6 +809,7 @@ export class Replica {
     sim.alertUntil=num(data.alert,0,1e10)/100;sim.danger=num(data.danger,0,100)/100;sim.noise=num(data.noise,0,100)/100
     sim.wind=windFor(data.wind?.[0],data.wind?.[1])
     readSites(sim,data.sites)
+    readGrenades(sim,data.grenades)
     if(sim.battlefield)readCraters(sim.battlefield.craters,data.craters)
     if(data.director)readDirector(sim.battlefield.director,data.director)
     if(sim.battlefield?.config.events?.length)readIncidents(sim.battlefield,data)
@@ -846,6 +868,8 @@ export class Replica {
         u.revive=num(revive,0,REVIVE_TIME*100)/100;u.down=num(down,0,BLEED_OUT*100)/100
         u.reviver=sim.units[reviver]?.side<2&&reviver!==u.id?reviver:null;u.zoom=OPTICS.includes(zoom)?zoom:0
         u.melee=num(melee,0,KNIFE_TIME*100)/100;u.lift=num(lift,0,250)/100
+        setLean(u,data.units[u.id][33]/1000,next.yaw)
+        u.mountHeight=data.units[u.id][34]/1000
         if(data.units[u.id].length>SOLDIER_FIELDS){
           const [sx,sz,ex,ez,peak,elapsed]=data.units[u.id].slice(SOLDIER_FIELDS)
           u.vault={start:point(sx,sz),end:point(ex,ez),lift:num(peak,0,250)/100,elapsed:num(elapsed,0,VAULT_TIME*100)/100}
@@ -1355,8 +1379,9 @@ export class Online {
         // A handoff cancels the previous soldier's buffered input immediately.
         // A tool needs the exact preceding movement and stance. Don't use
         // an older pose if overload forced that sample out of the queue.
-        if(p.name==='tool'&&this.droppedInput)return
-        const prior=p.name==='switch'?null:p.name==='tool'?this.queue.at(-1):this.queue.findLast(i=>i.fire||i.after)
+        const equipment=p.name==='tool'||p.name==='throw'
+        if(equipment&&this.droppedInput)return
+        const prior=p.name==='switch'?null:equipment?this.queue.at(-1):this.queue.findLast(i=>i.fire||i.after)
         if(!prior)applyCommand(sim,1,p.name,p.args)
         else{
           prior.after??=[]
@@ -1658,14 +1683,14 @@ export class Online {
   command(type,args){
     if(!this.connected||!this.streaming||this.role!=='guest'||!commandTypes.includes(type))return
     // Movement can be throttled, but never skip the pose a tool was aimed from.
-    if(type==='tool'){
+    if(type==='tool'||type==='throw'){
       const i=this.replica.pending.at(-1)?.input
       if(i&&i.seq>this.lastSeq&&!this.sendInput(inputPacket(i,i.seq,i.actor)))return
     }
     const sent=send(this.partner,{t:'action',name:type,args,actor:this.app.sim.players[1].id,session:this.session})
     // Ordered transport guarantees that an acknowledgement for the next
     // input covers this command, including a rejected or canceled draw.
-    if(sent&&type==='swap')this.replica.swapSeq=this.replica.seq+1
+    if(sent&&(type==='swap'||type==='ammo'))this.replica.swapSeq=this.replica.seq+1
   }
   sendState(){
     const sim=this.app.sim,channel=this.partner
@@ -1687,7 +1712,8 @@ export class Online {
       return
     }
     const {bound,sight}=sim.world
-    if(!['shot','impact','pass','damage','reload','swap','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed','cookoff'].includes(e.type))return
+    if(!['shot','impact','pass','damage','reload','swap','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed','cookoff','canister'].includes(e.type))return
+    if(e.type==='canister'&&!eventPoint(e,bound))return
     if(e.type==='cookoff'&&!eventPoint(e,bound+8))return
     if(e.type==='rescue'&&!sim.prisoner)return
     if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
@@ -1697,7 +1723,7 @@ export class Online {
     if(e.type==='tool'||e.type==='blast'){
       const owner=sim.units[e.id]
       if(!owner||owner.side>=2)return
-      const tool=KITS[owner.kit].tool
+      const tool=e.type==='blast'&&e.thrown===true&&e.kind==='grenade'?'grenade':KITS[owner.kit].tool
       const vehicle=e.type==='blast'&&typeof e.kind==='string'&&Object.hasOwn(VEHICLES,e.kind)
       if(vehicle?!TOOLS[tool].vehicleDamage:e.kind!==tool)return
       if(e.type==='blast'&&(tool!=='mine'&&!launchesShell(tool)||!eventPoint(e,bound)))return
@@ -1707,7 +1733,7 @@ export class Online {
     if(e.type==='pass'&&(e.side!==1||e.id!==sim.players[1]?.id||!eventPoint(e,bound+3)||
       e.weight!==undefined&&![0,.5,1].includes(e.weight)))return
     if(e.type==='armed'&&(KITS[sim.units[e.id]?.kit]?.tool!=='mine'||!eventPoint(e,bound)))return
-    if(e.type==='impact'&&(!sim.units[e.id]||e.material!=null&&typeof e.material!=='string'||
+    if(e.type==='impact'&&(!sim.units[e.id]||e.tracer!=null&&![0,1,2].includes(e.tracer)||e.material!=null&&typeof e.material!=='string'||
       !eventPoint(e.start,bound)||!eventPoint(e.end,bound+sight)))return
     if(e.type==='shot'){
       if(!sim.units[e.id]||e.start!=null&&!eventPoint(e.start,bound)||e.yaw!=null&&!Number.isFinite(e.yaw))return

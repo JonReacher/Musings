@@ -2,7 +2,7 @@ import {mobileLabel} from './inferno/hulls.js'
 import {dist,dist2,pos} from './world.js'
 import {eye,groupOf,lookPoint,up} from './sim.js'
 import {nearCase} from './intel.js'
-import {downed} from './combat.js'
+import {downed,seesTarget} from './combat.js'
 import {actions,canStage,selectedPairs,unavailable} from './orders.js'
 import {waypoint} from './tactics.js'
 import {focusTarget,livePairs,liveSoldiers,quickFocus} from './commands.js'
@@ -51,11 +51,11 @@ export function orderProblem(sim,side,group,id,point){
 // A small, visibility-tested cone helps with prone casualties and the scout.
 // This is only used for orders. It never modifies weapon aiming.
 function aimedAt(sim,p,u,yaw,pitch){
-  const dx=u.x-p.x,dz=u.z-p.z,s=Math.sin(yaw),c=Math.cos(yaw)
+  const dx=u.x-p.x-(p.leanX||0),dz=u.z-p.z-(p.leanZ||0),s=Math.sin(yaw),c=Math.cos(yaw)
   const along=dx*s-dz*c
   if(along<=0||Math.abs(dx*c+dz*s)>.85)return false
   const h=up(p)+Math.tan(pitch)*along-up(u)
-  return h> -eye(u)-.3&&h<.55&&sim.world.visible(p,u,eye(p),eye(u))
+  return h> -eye(u)-.3&&h<.55&&seesTarget(sim.world,p,u,0)
 }
 
 // The full wheel and the one-click shortcut must send a medic to the same

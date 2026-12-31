@@ -26,6 +26,13 @@ export const bearing=(a,b)=>Math.atan2(b.x-a.x, a.z-b.z)
 export const point=(a,heading,r)=>({x:a.x+Math.sin(heading)*r,z:a.z-Math.cos(heading)*r})
 export const round=n=>Math.round(n*100)/100
 export const pos=(x,z)=>({x,z})
+// The feet stay on the walking grid while the head moves around cover.
+// Take ground height at the feet, even when leaning out over a drop.
+export const base=u=>(u.ground??height)(u.x,u.z)
+export const eye=u=>u.hp<=0?.46:(u.mountHeight||(u.crouch?1.05:1.62))+(u.lift||0)-.095*(u.lean||0)**2
+export const up=u=>base(u)+eye(u)
+export const eyes=u=>({x:u.x+(u.leanX||0),y:up(u),z:u.z+(u.leanZ||0)})
+export const vaultable=k=>k==='wall'||k==='fence'||k==='barrier'||k==='sandbags'
 export function rng(seed,checkpoint=false){
   let n=seed>>>0
   const draw=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}
@@ -498,7 +505,7 @@ export class World {
   }
   clear(a,b,pad=.385){return this.trace(a,b,null,null,pad,false,true)>1}
   vaultPath(a,yaw){
-    // Approach the broad face of one low wall or fence. Check the whole
+    // Approach the broad face of one low obstacle. Check the whole
     // swept corridor, including the landing, against every other solid.
     const x=Math.sin(yaw),z=-Math.cos(yaw)
     // Solids are indexed with a one-metre margin. Sample just ahead so
@@ -506,7 +513,7 @@ export class World {
     const nearby=this.cells[this.grid.index(a.x+x*.4,a.z+z*.4)]
     if(!nearby)return null
     for(const s of nearby){
-      if((s.k!=='wall'&&s.k!=='fence')||s.h>1.62)continue
+      if(!vaultable(s.k)||s.h>1.62)continue
       const across=s.w<s.d,dir=across?x:z
       if(Math.abs(dir)<.67)continue
       const half=(across?s.w:s.d)*.5
@@ -520,6 +527,7 @@ export class World {
       const climb=crossingHeight(this,s,along)+s.h-Math.min(this.height(a.x,a.z),this.height(end.x,end.z))
       if(climb>1.85)continue
       const dx=end.x-a.x||1e-8,dz=end.z-a.z||1e-8
+      if(this.mobiles&&traceMobiles(this.mobiles,a,end,null,null,.35,2)<=1)continue
       if(this.solids.some(other=>other!==s&&hitBox(a,dx,dz,other,.35)<=1))continue
       return {start:pos(a.x,a.z),end,lift:Math.max(.8,climb+.2),elapsed:0}
     }

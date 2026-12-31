@@ -1,7 +1,7 @@
 // Body coordinates are metres, +Y up, -Z forward. This controller runs on
 // the displayed actor only. Simulation and network hit volumes stay authoritative.
 import {Vector3,Quaternion,Matrix4,Euler} from 'three'
-import {height,clamp,lerp,diff,dist,TAU} from './world.js'
+import {height,clamp,lerp,diff,dist,TAU,vaultable} from './world.js'
 import {crossingHeight} from './wall-ground.js'
 import {weaponFor} from './kits.js'
 import {braceTarget,travel} from './weapons/bipod.js'
@@ -70,7 +70,7 @@ function changeStep(a,low,starting){
   feet.low=low
 }
 
-// A real path crosses a single wall or fence. Cache the obstacle frame
+// A real path crosses a single obstacle. Cache the obstacle frame
 // once, also for a replica assembled from a fresh snapshot every tick.
 function beginVault(a,path,cut){
   const {start,end,lift}=path
@@ -81,7 +81,7 @@ function beginVault(a,path,cut){
   let cap=Math.min(ground(start.x,start.z),ground(end.x,end.z))+lift-.2
   let rail=cap
   for(const o of a.sim?.world?.solids||[]){
-    if(o.k!=='wall'&&o.k!=='fence')continue
+    if(!vaultable(o.k))continue
     const side=o.w<o.d,n=side?x:z
     if(Math.abs(n)<.65)continue
     const r=(side?o.w:o.d)*.5
@@ -89,6 +89,10 @@ function beginVault(a,path,cut){
     const along=(side?end.z-o.z:end.x-o.x)-delta*(side?z:x)/n
     if(Math.abs(delta*Math.sign(n)-r-.68)>.035||Math.abs(along)>(side?o.d:o.w)*.5+.03)continue
     across=side;wall=o.k==='wall';half=r
+    if(!wall&&o.k!=='fence'){
+      cap=rail=o.y+o.h
+      break
+    }
     // Match the rendered coping, rail and post heights in scenery.js.
     const scale=o.s||1
     const foot=along-.17*a.root.scale.x/(side?x:-z)
@@ -161,7 +165,7 @@ export function advanceMotion(a,u,dt,time,cut,x,z,motion=true){
   const aim=aiming&&(u.aim||time<a.aimUntil)
   const low=!!(u.crouch||tending)
   const change=cut?1:dt
-  a.low=approach(a.low,+low,change*2.65)
+  a.low=approach(a.low,u.mountHeight?unit((1.62-u.mountHeight)/.57):+low,change*2.65)
   // A co-op partner can fire on the same tick as the trigger press.
   // Match their first-person carry and ease into it on a soldier switch.
   const partner=active&&u.transport==null&&u.role==='leader'&&a.sim?.coop===true
@@ -541,9 +545,11 @@ function torso(a,body,u,low,move,run,aim,work,roll,cycle){
   const yaw=-.265+.146*a.relaxed-.141*a.jump-.07*low+.115*sway+.59*a.lunge
   const tilt=.03*sway+.028*a.relaxed-.068*move*a.dx+.15*stress*sin(hit)+.046*aim
   const dead=smooth(a.dead),pulse=(1-dead)*breath
+  const lean=(u.lean||0)*(1-roll)
   for(let j=1;j<=3;j++){
     join(body,j,j-1)
-    angles(rotation[j],pitch*lerp((j+1)/4,.79+.07*j,low),yaw*j/3,tilt*j/3,'ZXY')
+    position[j].x+=.08*lean
+    angles(rotation[j],pitch*lerp((j+1)/4,.79+.07*j,low),yaw*j/3,tilt*j/3-.4*lean,'ZXY')
     if(roll)rotation[j].slerp(angles(q,-.11,-.41,1.265+.166*dead+.018*pulse,'ZXY').premultiply(slope),roll)
   }
   join(body,4,3)

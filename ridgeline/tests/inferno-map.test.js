@@ -32,7 +32,7 @@ test('Ash Crossing geometry plays through with ordinary version 4 case and extra
 
 test('all cases and extraction remain playable with both armies, barrages and secondary goals live',()=>{
   // This battle exercises both outcomes for the optional front objectives.
-  const sim=new Mission(checkMission(infernoMap()),{battleSeed:7})
+  const sim=new Mission(checkMission(infernoMap()),{battleSeed:1})
   playCases(sim)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)
@@ -41,7 +41,8 @@ test('all cases and extraction remain playable with both armies, barrages and se
 })
 
 test('Ash Crossing can recover the last file after a helper goes down under fire',()=>{
-  const sim=new Mission(checkMission(infernoMap()),{battleSeed:2})
+  // Live fire interrupts the last search with a second helper in reach.
+  const sim=new Mission(checkMission(infernoMap()),{battleSeed:92})
   assert.equal(playCases(sim,true),1)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)

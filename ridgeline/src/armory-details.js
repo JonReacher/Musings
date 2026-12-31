@@ -7,12 +7,12 @@ export const label=(slot,gun)=>slot==='weapon'?'Weapon':slot==='presets'?'Preset
   slot==='feed'&&gun.belt?'Belt box':SLOT_NAMES[slot]
 
 export const recognition={
-  ak47:'Wooden stock and handguard with a deeply curved steel magazine.',
-  ak74:'Dark polymer stock, ribbed handguard and a long muzzle brake.',
-  aks:'Short barrel, flared muzzle and triangular folding stock.',
-  rpk:'Long barrel, front bipod and an extended curved magazine.',
-  pkm:'Belt box, carrying handle and a bipod beneath the barrel.',
-  svd:'Open wooden stock, long scope and a short box magazine.'
+  ak47:'Rifleman · Wooden stock and deeply curved steel magazine.',
+  ak74:'Rifleman · Dark polymer stock and a long muzzle brake.',
+  aks:'Engineer · Folding stock. Can clear visible mines.',
+  rpk:'Support · Long magazine. Fires short bursts.',
+  pkm:'Support · Belt box and bipod. Fires short bursts.',
+  svd:'Recon · Long scope. Spots standing targets farther away.'
 }
 
 export const roleText={

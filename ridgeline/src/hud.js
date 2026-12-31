@@ -1,14 +1,18 @@
 import {hudLevels} from './hud-settings.js'
 import {YARD,windLabel,windageLabel} from './scope.js'
 import {intelCount,intelExit,intelLabel,searchLabel} from './intel.js'
-import {dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
+import {dist,dist2,clamp,diff,bearing,PI,TAU,eyes} from './world.js'
+import {bipodHeight} from './stance.js'
 import {sightAngles} from './handling.js'
+import {loadFor,loads,TRACER} from './ammunition.js'
+import {shotSpread} from './firing.js'
 import {activeRule,leaders,modes,groups,eye,groupOf,aimRay,acquire} from './sim.js'
 import {KITS,ROLES,TOOLS,weaponFor,kitCode,scopeRadius} from './kits.js'
 import {braced} from './arsenal.js'
 import {contact} from './ballistics.js'
 import {toolPreview} from './equipment.js'
-import {MAX_HP,REVIVE_TIME,secondsLeft,up} from './combat.js'
+import {grenades,grenadePreview} from './grenades.js'
+import {MAX_HP,REVIVE_TIME,secondsLeft,seesTarget,up} from './combat.js'
 import {smokeBlocks,smokeHaze} from './environment-smoke.js'
 import {ALPHA,BRAVO,FOE,GOLD,goalColor} from './cartography.js'
 import {currentStage,available,atGoal,goalStatus,goalTask,operationClock,reserveLabel,stageRule,placeLabel} from './operation-ui.js'
@@ -92,7 +96,8 @@ function binoculars(c,w,h,s,p,input,pad,levels){
   dot(c,x,y,2.3,'#091817');dot(c,x,y,1.35,tint)
   if(levels.optics==='full')tag(c,x,y+r*.29,p.zoom+'×    /    '+Math.round(range)+' M',tint,18)
   else if(levels.optics)text(c,x,y+r*.29,Math.round(range)+' M',tint,14,'center',true,true)
-  if(marked&&levels.enemies==='full')tag(c,x,y-r*.36,(target.hit.tagged?'TAGGED':'GUARD')+'  /  '+weaponFor(target.hit).name.toUpperCase(),amber,16)
+  if(marked&&levels.enemies==='full')tag(c,x,y-r*.36,(target.hit.tagged?'TAGGED  /  ':'')+
+    ROLES[target.hit.kit].name.toUpperCase()+'  /  '+weaponFor(target.hit).name.toUpperCase(),amber,16)
   c.restore()
   if(levels.hints==='full'){
     const hint=(id,original)=>promptFor(input.app.settings,id,pad,original).toUpperCase()
@@ -211,7 +216,10 @@ function etched(c,gun,r,blend,mil){
   }
 }
 export function scopeSight(c,w,h,gun,view,pad,distance,limit=145,mode='full',hints=true,settings=null){
-  const x=w/2,y=h/2,r=scopeRadius(w,h),kick=view.recoil||0
+  const x=w/2*(1+(view.aimX||0)),y=h/2*(1-(view.aimY||0)),kick=view.recoil||0
+  // Keep the entire rim in frame throughout a free-aim sweep.
+  const margin=h*Math.tan((view.settings?.aimDeadzone||0)*PI/180)/1.32
+  const r=Math.min(scopeRadius(w,h),Math.max(40,Math.min(w,h)*.5-margin-4))
   const glass=r*(.984-.019*kick)
   c.save();c.translate(x,y)
   c.beginPath();c.rect(-x,-y,w,h);c.moveTo(glass,0);c.arc(0,0,glass,0,TAU)
@@ -267,17 +275,17 @@ export function scopeSight(c,w,h,gun,view,pad,distance,limit=145,mode='full',hin
 // Query the same cover, terrain and bodies as the shot. Reuse the result
 // for the range display and let the beam disappear when it hits only sky.
 function sightDistance(s,p,input){
-  const from={x:p.x,z:p.z,y:s.world.height(p.x,p.z)+eye(p)}
+  const from=eyes(p)
   const limit=s.world.sight,reach=limit*Math.cos(input.pitch)
-  const to={x:p.x+Math.sin(input.yaw)*reach,z:p.z-Math.cos(input.yaw)*reach,y:from.y+Math.sin(input.pitch)*limit}
+  const to={x:from.x+Math.sin(input.yaw)*reach,z:from.z-Math.cos(input.yaw)*reach,y:from.y+Math.sin(input.pitch)*limit}
   return Math.min(1,contact(s.world,from,to,s.units,0,false,p).t)*limit
 }
-export function railLight(c,x,y,view,gun,distance){
+export function railLight(c,x,y,view,gun,distance,halfHeight=y){
   if(distance>=60||view.vision===THERMAL)return
   const night=view.vision===NIGHT
   if(gun.light&&distance<23&&!view.env?.night){
     const reach=clamp(1-distance/23,0,1)
-    const r=y*clamp(.53/Math.tan(view.camera.fov*PI/360),.55,2)
+    const r=halfHeight*clamp(.53/Math.tan(view.camera.fov*PI/360),.55,2)
     const beam=c.createRadialGradient(x,y,0,x,y,r)
     for(const [t,col] of [[0,'#fffbd6b0'],[.26,'#fffbd670'],[.37,'#fcf7d638'],[.57,'#e9eef31e'],[.94,'#f1f4ff08'],[1,'#f1f4ff00']])
       beam.addColorStop(t,night?'#aaff92'+col.slice(-2):col)
@@ -320,9 +328,9 @@ export function reflex(c,mx,my,h,gun,magnified=false){
   emitter(c,(ring?1.63:2.05)*(magnified?1.38:1))
   c.restore()
 }
-export function crosshair(c,x,y,gun,p,view,laser){
-  const spread=(p.aim?gun.ads:gun.spread)*(p.crouch?.64:1)*braced(gun,p)*(p.moving>2?gun.motionSpread:1)
-  const projected=y*Math.tan(spread+(gun.pattern||0))/Math.tan(view.camera.fov*PI/360)
+export function crosshair(c,x,y,gun,p,view,laser,halfHeight=y){
+  const spread=shotSpread(p,gun)+(gun.pattern||0)*loads[loadFor(p)].spread
+  const projected=halfHeight*Math.tan(spread)/Math.tan(view.camera.fov*PI/360)
   const gap=clamp(2.25+projected,gun.pellets?17:4.5,gun.pellets?48:21)+view.kick*11
   c.save();c.translate(x,y);c.globalAlpha=1-view.aim
   c.beginPath()
@@ -341,7 +349,7 @@ export function crosshair(c,x,y,gun,p,view,laser){
   c.restore()
 }
 function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels,timers){
-  const settings=timers.app.settings
+  const {settings,input}=timers.app
   const button=(id,fallback)=>promptFor(settings,id,pad,fallback).toUpperCase()
   const width=compact?218:248,l=right-width,r=right-12,x=l+12
   // Compensate for the extra scale applied to fit both cards in portrait.
@@ -356,20 +364,29 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
   }
   const long=levels.weapon==='full',swap=levels.secondary==='full',gear=levels.kit==='full'
   const fullHealth=levels.health==='full',health=levels.health==='simple'&&p.hp<MAX_HP
+  // Xbox X opens the grenade arc while aiming. Reload, kit and ammo
+  // shortcuts only apply with the sights lowered on that device.
+  const fieldKeys=!tool&&(!pad||!input.aiming())
+  const load=p.nextLoad??loadFor(p),loadName=compact&&load===0?'STD':loads[load].name.toUpperCase()
+  const hand=input.grenade!=null,grenade=hand?grenades[input.grenade].name.toUpperCase():'HAND GRENADES'
+  const left=grenades.reduce((n,_,i)=>n+((p.grenades>>i)&1),0)
   if(long||swap||gear){
-    const start=long?201:swap?117:92,end=gear?67:swap?92:117
+    const start=long?201:swap?117:92,end=gear?43:swap?92:117
     if(!swap&&long&&gear){
       rect(c,l,h-201,width,84,base)
-      rect(c,l,h-92,width,25,base)
+      rect(c,l,h-92,width,49,base)
     }else rect(c,l,h-start,width,start-end,base)
   }
   if(long){
     rect(c,l,h-201,3,62,col)
-    const role=compact?kitCode(p):ROLES[kit.role].name.toUpperCase()
-    const mode=gun.mode.toUpperCase()+' · '+gun.caliber.toUpperCase()
-    const suppressed=gun.suppressed?'SUPPRESSED':''
-    text(c,r,h-186,suppressed,light,body-1,'right')
-    const headerSpace=r-x-c.measureText(suppressed).width-6,header=role+' / '+mode
+    const ammoLabel=(fieldKeys&&levels.hints==='full'?'['+button('ammo',pad?'X+Y':'I')+'] ':'')+loadName
+    c.font=font(body-1)
+    const ammoWidth=Math.min((r-x)*.49,c.measureText(ammoLabel).width)
+    fit(r-ammoWidth,h-186,ammoLabel,p.nextLoad!=null?GOLD:load===TRACER?mint:light,body-1,ammoWidth)
+    const headerSpace=r-x-ammoWidth-6
+    const caliber=compact?gun.caliber.replace(' Blackout',' BLK').replace(' Mag',''):gun.caliber
+    const mode=gun.mode.toUpperCase()+' · '+caliber.toUpperCase()+(gun.suppressed?' · SUPP':'')
+    const header=kitCode(p)+' / '+mode
     c.font=font(body)
     fit(x,h-186,c.measureText(header).width>headerSpace?mode:header,col,body,headerSpace)
     const reserve='/ '+p.reserve
@@ -388,7 +405,8 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
     const hint=gun.sight.flip&&!pad&&!view.scoped&&view.aim>.95?' ['+button('power','N')+']':''
     const sight=gun.sight.name.toUpperCase()+power+hint
     c.font=font(body)
-    const status=p.reload?'RELOADING':low&&!tool?p.reserve?'RELOAD  ['+button('reload',pad?'X':'R')+']':'NO RESERVE':
+    const reload=fieldKeys?'RELOAD  ['+button('reload',pad?'X':'R')+']':p.ammo?'LOW AMMO':'EMPTY'
+    const status=p.reload?'RELOADING':low&&!tool?p.reserve?reload:'NO RESERVE':
       c.measureText(sight).width>room?sight.slice(sight.indexOf(' ')+1):sight
     fit(x,h-129,status,p.reload?GOLD:low&&!tool?FOE:light,body,room)
   }
@@ -406,14 +424,20 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
       p.stowed+'/'+p.spare,tool?light:p.stowed||p.spare?white:FOE)
   }
   if(gear){
-    rect(c,l,h-92,width,25,'#14282491')
-    row(h-80,tool?button('kitStow',pad?'B':'X'):button('kit',pad?'HOLD X':'X'),TOOLS[kit.tool].name.toUpperCase(),
-      (p.toolCool>0?p.toolCool.toFixed(1)+'s  ':'')+'×'+p.charges,tool?GOLD:p.charges?col:light)
+    rect(c,l,h-92,width,49,'#14282491')
+    const equipment=tool&&!hand
+    const kitKey=equipment?button('kitStow',pad?'B':'X'):fieldKeys?button('kit',pad?'HOLD X':'X'):'—'
+    row(h-80,kitKey,TOOLS[kit.tool].name.toUpperCase(),
+      (p.toolCool>0?p.toolCool.toFixed(1)+'s  ':'')+'×'+p.charges,equipment?GOLD:p.charges?col:light)
+    const shortcut=equipment?'—':!pad?button('grenade','U'):hand?button('grenadeThrow','RT'):aimedLabel(settings,'grenade',true).toUpperCase()
+    row(h-56,shortcut,grenade,hand?left+' TOTAL':'×'+left,hand?GOLD:left?col:light)
   }
   if(fullHealth){
-    const stance=p.vault?'VAULT':p.melee?'KNIFE':p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND'
-    text(c,right,h-51,stance+'  ·  '+Math.round(p.hp)+' HP',p.hp>20?white:FOE,16,'right',false,true)
-    for(let j=0;j<10;j++)rect(c,right-141+j*14.4,h-35,12.5,4,p.hp>j*MAX_HP/10?p.hp>20?col:FOE:ink)
+    const stance=p.vault?'VAULT':p.melee?'KNIFE':p.mountHeight?'BIPOD MOUNTED':
+      p.lean?(p.lean<0?'LEAN LEFT':'LEAN RIGHT'):p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND'
+    const baseline=h-(gear?28:51)
+    text(c,right,baseline,stance+'  ·  '+Math.round(p.hp)+' HP',p.hp>20?white:FOE,16,'right',false,true)
+    for(let j=0;j<10;j++)rect(c,right-141+j*14.4,baseline+15,12.5,4,p.hp>j*MAX_HP/10?p.hp>20?col:FOE:ink)
   }else if(health){
     rect(c,right-89,h-30,89,4,dark)
     rect(c,right-89,h-30,89*p.hp/MAX_HP,4,p.hp>20?col:FOE)
@@ -423,7 +447,7 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
   if(levels.weapon==='simple'&&(timers.ammoTime||p.reload||low)){
     c.globalAlpha=low||p.reload?1:Math.min(1,timers.ammoTime*3)
     const count=p.reload?'RELOADING':String(p.ammo).padStart(2,'0')+' / '+p.reserve
-    text(c,right,y,count,p.reload?GOLD:ammo,20,'right',true,true)
+    text(c,right,y,(load||p.nextLoad!=null?loadName+'  ':'')+count,p.reload?GOLD:ammo,18,'right',true,true)
     if(p.reload)rect(c,right-100,y+15,100*clamp(1-p.reload/gun.reload,0,1),2,GOLD)
     c.globalAlpha=1;y-=26
   }
@@ -431,12 +455,14 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
     text(c,right,y,other.name.toUpperCase()+'  '+p.stowed+'/'+p.spare,light,15,'right',false,true)
     y-=21
   }
-  if(levels.kit==='simple'&&(tool||p.toolCool>0))
+  if(levels.kit==='simple'&&hand)text(c,right,y,grenade+'  ·  '+left+' LEFT',GOLD,16,'right',false,true)
+  else if(levels.kit==='simple'&&(tool||p.toolCool>0))
     text(c,right,y,TOOLS[kit.tool].name.toUpperCase()+'  ×'+p.charges+(p.toolCool?'   '+p.toolCool.toFixed(1)+'s':''),tool?GOLD:col,16,'right',false,true)
 }
 function toolSight(c,app,p,mx,my,h,scale,levels){
   const {view,sim,input,pad}=app,kit=KITS[p.kit]
-  const preview=toolPreview(sim,p,input.yaw,input.pitch)
+  const hand=input.grenade!=null
+  const preview=hand?grenadePreview(sim,p,input.grenade,input.yaw,input.pitch):toolPreview(sim,p,input.yaw,input.pitch)
   const {path,reason,warning,label,range}=preview
   const accent=reason?light:warning?FOE:mint
   const project=q=>{
@@ -467,10 +493,10 @@ function toolSight(c,app,p,mx,my,h,scale,levels){
     line(c,mx,my+sign*10,mx,my+sign*19,t,size)
   }
   dot(c,mx,my,1.8,accent)
-  const reach=path?Math.round(range)+' m  /  '+preview.radius+' m blast':
+  const reach=path?Math.round(range)+' m  /  '+preview.radius+' m '+(preview.effect??'blast'):
     kit.tool==='mine'?preview.radius+' m blast':kit.tool==='scanner'?'Up to '+range+' m':preview.radius+' m radius'
   const hint=(reason||label+'  ·  '+reach).toUpperCase()
-  tag(c,mx,my+61,hint,accent,17)
+  tag(c,mx,hand?my-84:my+61,hint,accent,17)
   if(warning)tag(c,mx,my+92,warning.toUpperCase(),FOE,17)
   if(preview.recipients){
     const list=preview.recipients
@@ -478,8 +504,15 @@ function toolSight(c,app,p,mx,my,h,scale,levels){
     tag(c,mx,my+92,names.toUpperCase(),white,16)
   }
   if(levels.hints==='full'){
-    const use=promptFor(app.settings,'kitUse',pad,pad?'RT':'CLICK').toUpperCase()
-    tag(c,mx,h-47,'[ '+use+' ]  USE    [ '+input.label('kitStow',pad).toUpperCase()+' ]  STOW',white,16)
+    const key=(id,original)=>promptFor(app.settings,id,pad,original).toUpperCase()
+    if(hand){
+      const cycle=key('grenadePrev grenadeNext',pad?'← →':'SCROLL / N')
+      const release=pad?'[ '+key('grenadeThrow','RT')+' ]  THROW':'RELEASE '+key('grenade','U')+' TO THROW'
+      const controls='[ '+cycle+' ]  TYPE    '+release+'    [ '+key('grenadeCancel',pad?'B':'RMB')+' ]  CANCEL'
+      c.font=font(15)
+      const span=c.measureText(controls).width+20
+      tag(c,mx,2*mx>span+548?h-47:my-53,controls,white,Math.min(15,15*(2*mx-20)/span))
+    }else tag(c,mx,h-47,'[ '+key('kitUse',pad?'RT':'CLICK')+' ]  USE    [ '+input.label('kitStow',pad).toUpperCase()+' ]  STOW',white,16)
   }
 }
 function stroke(c,x,y,r){
@@ -953,14 +986,15 @@ export class HUD {
     const project=(o,offset)=>{const q=view.project(o.x,s.world.height(o.x,o.z)+offset,o.z);return q&&{x:q.x/scale,y:q.y/scale}}
     const objective=s.objective(side),distance=dist(p,objective)
     const dir=diff(bearing(p,objective),input.yaw)
+    const ax=mx*(1+(view.aimX||0)),ay=my*(1-(view.aimY||0))
     const mark=(o,caption,colour,top=2.15,offscreen=false,mode=goalLevel)=>{
       if(!mode)return
       const v=project(o,top),dd=diff(bearing(p,o),input.yaw)
       if(!v&&!offscreen)return
       let x=clamp(v?v.x:dd>0?w:0,60,w-60),y=clamp(v?v.y:my,105,h-140)
       if(!offscreen&&(!v||v.x!==x||v.y!==y))return
-      if(view.aim>.7&&Math.hypot(x-mx,y-my)<145)return
-      if(Math.abs(x-mx)<30&&Math.abs(y-my)<50)y=my-63
+      if(view.aim>.7&&Math.hypot(x-ax,y-ay)<145)return
+      if(Math.abs(x-ax)<30&&Math.abs(y-ay)<50)y=ay-63
       if(mode==='simple'){diamond(c,x,y,4.3,colour,false);return}
       diamond(c,x,y,7,colour);text(c,x,y-21,caption,colour,15,'center',false,true)
     }
@@ -968,7 +1002,7 @@ export class HUD {
       const raised=!jeep&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&!p.reload&&!p.sprinting
       const rail=raised&&(gun.light||gun.laser)
       const range=rail||view.scoped?sightDistance(s,p,sightAngles(p,input)):s.world.sight
-      if(rail)railLight(c,mx,my,view,gun,range)
+      if(rail)railLight(c,ax,ay,view,gun,range,my)
       const waypoints=levels.routes&&view.aim<.55&&!tool?drawWaypoints(c,s,project,side,group,w,h,levels.routes==='simple'):null
       if(box){
         if(goalLevel==='full')operationPins(c,s,p,input,view,project,w,h,box,waypoints)
@@ -1002,14 +1036,14 @@ export class HUD {
         const d=dist(p,u),accent=u.side===0?ALPHA:BRAVO
         if(levels.allies==='simple'){
           if(!u.hp)text(c,a.x,a.y,'+ '+secondsLeft(u),FOE,14,'center',true,true)
-          else if(view.aim<.5||Math.hypot(a.x-mx,a.y-my)>92)chevron(c,a.x,a.y,u.role==='leader'?6:4,accent)
+          else if(view.aim<.5||Math.hypot(a.x-ax,a.y-ay)>92)chevron(c,a.x,a.y,u.role==='leader'?6:4,accent)
           continue
         }
         if(u.hp<=0){tag(c,a.x,a.y,'+  '+secondsLeft(u)+'s  ·  '+Math.round(d)+' M',FOE,15,w);continue}
-        if(view.aim>.5&&Math.hypot(a.x-mx,a.y-my)<92)continue
+        if(view.aim>.5&&Math.hypot(a.x-ax,a.y-ay)<92)continue
         c.globalAlpha=u.side!==side||group===0||groupOf(u)===group-1?1:.54
         chevron(c,a.x,a.y,u.role==='leader'?10:7,accent)
-        if(u.role==='leader'||d<9||Math.hypot(a.x-mx,a.y-my)<56){
+        if(u.role==='leader'||d<9||Math.hypot(a.x-ax,a.y-ay)<56){
           const call=u.role==='leader'?u.name+' · '+(net?.opponent||'LEAD'):u.name
           const label=call.toUpperCase()+' · '+kitCode(u)
           c.font=font(14)
@@ -1021,13 +1055,13 @@ export class HUD {
       if(levels.allies&&s.battlefield&&!view.scoped)for(const u of s.battlefield.teams[0]){
         if(!u.hp||dist2(u,p)>80**2)continue
         const a=project(u,eye(u)+.35)
-        if(a&&a.y>50&&a.y<h-60&&s.world.visible(p,u,eye(p),eye(u)))chevron(c,a.x,a.y,levels.allies==='simple'?2.6:4,ALPHA)
+        if(a&&a.y>50&&a.y<h-60&&seesTarget(s.world,p,u,0))chevron(c,a.x,a.y,levels.allies==='simple'?2.6:4,ALPHA)
       }
       if(levels.enemies)drawGuardIDs(c,s,side,project,w,h,view.vision,levels.enemies==='simple')
       if(levels.pings)for(const mine of s.mines){
         if(dist2(p,mine)>20**2)continue
         const q=project(mine,.44)
-        if(!q||q.y<72||q.y>h-145||Math.abs(q.x-mx)<50&&Math.abs(q.y-my)<50)continue
+        if(!q||q.y<72||q.y>h-145||Math.abs(q.x-ax)<50&&Math.abs(q.y-ay)<50)continue
         const color=dist2(p,mine)<TOOLS.mine.radius**2?FOE:GOLD
         diamond(c,q.x,q.y,5,color)
         if(levels.pings==='full'&&dist2(p,mine)<8**2)tag(c,q.x,q.y-19,mine.arm?'ARMING':'MINE',color,13,w)
@@ -1037,21 +1071,21 @@ export class HUD {
       if(levels.damage&&p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
       if(!jeep&&levels.reticle&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped){
         const laser=raised&&gun.laser&&range<54
-        if(levels.reticle==='full')crosshair(c,mx,my,gun,p,view,laser)
+        if(levels.reticle==='full')crosshair(c,ax,ay,gun,p,view,laser,my)
         else if(!laser||view.vision===THERMAL){
           c.globalAlpha=1-view.aim
-          dot(c,mx,my,2.4,'#07100e99');dot(c,mx,my,1.45,white)
+          dot(c,ax,ay,2.4,'#07100e99');dot(c,ax,ay,1.45,white)
           c.globalAlpha=1
         }
       }
       if(view.scoped)scopeSight(c,w,h,gun,view,pad,range,s.world.sight,levels.optics,levels.hints==='full',settings)
-      else if(raised&&view.aim>.95&&view.gun.userData.red?.visible)reflex(c,mx,my,h,gun)
+      else if(raised&&view.aim>.95&&view.gun.userData.red?.visible)reflex(c,ax,ay,h,gun)
       if(p.zoom)binoculars(c,w,h,s,p,input,pad,levels)
       if(tool&&levels.tool)toolSight(c,this.app,p,mx,my,h,scale,levels)
       if(levels.hits&&this.hit>0&&!p.zoom){
         c.globalAlpha=clamp(this.hit*5,0,1)
-        if(levels.hits==='simple')dot(c,mx,my,2.8,this.kill?FOE:amber)
-        else for(const x of [-1,1])for(const y of [-1,1])line(c,mx+x*6,my+y*6,mx+x*12,my+y*12,this.kill?FOE:white,2.5)
+        if(levels.hits==='simple')dot(c,ax,ay,2.8,this.kill?FOE:amber)
+        else for(const x of [-1,1])for(const y of [-1,1])line(c,ax+x*6,ay+y*6,ax+x*12,ay+y*12,this.kill?FOE:white,2.5)
         c.globalAlpha=1
       }
     }
@@ -1123,20 +1157,24 @@ export class HUD {
       if(showInteraction){
         const zone=box&&currentStage(s.operation).goals.find(g=>(!s.notebook||g.kind==='extract')&&available(g)&&atGoal(s,g,p))
         const command=['busy','needHelp'].includes(interaction?.action)?'':'['+key('interact')+']  '
+        const free=!treating&&!knife&&!interaction&&!p.mountHeight
+        const mount=free&&!p.lean&&!p.aim&&!p.reload&&p.moving<.1&&gun.slots.under==='bipod'&&bipodHeight(s.world,p)
+        const vault=free&&s.world.vaultPath(p,input.yaw)?'['+key('vault')+']  VAULT':''
+        const support=mount?'['+key('aim',pad?'LT':'RMB')+']  MOUNT BIPOD'+(vault?'    '+vault:''):vault
         if(levels.interact==='simple'){
           const instruction=treating?'REVIVING  '+Math.floor(100*treating.revive/REVIVE_TIME)+'%':
             knife?('['+key('knife')+']')+'  TAKEDOWN':interaction?command+interaction.label.toUpperCase():
             zone?(s.notebook?'Extraction':zone.code)+'  '+goalStatus(zone,s,side).toUpperCase():
             !box&&s.progress>0?'EXTRACTING  '+Math.min(100,Math.floor(s.progress*66.67))+'%':
             s.prisoner&&s.saved&&s.escort===null?'PRISONER WAITING':
-            s.world.vaultPath(p,input.yaw)?('['+key('vault')+']')+'  VAULT':''
+            support
           if(instruction)text(c,mx,my+75,instruction,mint,16,'center',false,true)
         }
         else if(treating)reviveBar(c,mx,my+87,treating,'REVIVING '+treating.name.toUpperCase())
         else if(knife)tag(c,mx,my+81,(pad?'[ '+key('knife','PRESS RS')+' ]':'['+key('knife')+']')+'  SILENT TAKEDOWN',mint,20)
         else if(interaction?.action==='revive')tag(c,mx,my+81,'HOLD '+command+interaction.label.toUpperCase()+'  ·  '+REVIVE_TIME+' s',GOLD,19)
         else if(interaction)tag(c,mx,my+81,command+interaction.label.toUpperCase(),GOLD,21)
-        else if(s.world.vaultPath(p,input.yaw))tag(c,mx,my+81,('['+key('vault')+']')+'  VAULT',white,18)
+        else if(support)tag(c,mx,my+81,support,mount?mint:white,mount?16:18)
         else if(zone)tag(c,mx,my+81,(s.notebook?'Extraction':zone.code)+'  /  '+goalStatus(zone,s,side).toUpperCase(),goalColor(zone),18)
         else if(!box&&s.progress>0)tag(c,mx,my+81,'EXTRACTING  '+Math.min(100,Math.round(s.progress*66.67))+'%',mint,21)
         else if(s.prisoner&&s.saved&&distance<5)tag(c,mx,my+81,'WAIT FOR PRISONER',GOLD,18)

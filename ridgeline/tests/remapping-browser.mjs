@@ -7,7 +7,9 @@ import {editBinding} from '../src/bindings.js'
 
 const settings={bindings:{},backend:'cpu',quality:'low',assetQuality:'basic'}
 function assign(id,code,i=0,trigger='press'){
-  const bindings=editBinding(settings,id,i,{code,trigger})
+  // Explicitly displace the new grenade, ammo and lean defaults.
+  const replace=['sprint','fire','hud'].includes(id)&&['KeyU','KeyI','Mouse3'].includes(code)
+  const bindings=editBinding(settings,id,i,{code,trigger},replace?'replace':'cancel')
   assert(bindings,'Conflicting test binding for '+id)
   settings.bindings=bindings
 }

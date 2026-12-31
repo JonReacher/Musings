@@ -1,4 +1,5 @@
 import {advanceSight,resetSight} from './handling.js'
+import {offsetAim} from './aim.js'
 import {rng,lerp,clamp} from './world.js'
 import {flight,trajectoryAt,MAX_FLIGHT} from './trajectory.js'
 import {windFor,dialFor,adjustDial,YARD,CLICK} from './scope.js'
@@ -19,12 +20,13 @@ function field(){
     return [target(i,d,a-1.15/d),target(i,d,a+1.15/d,true)]
   })
 }
+const indoorBay={k:'range'}
 const gallery={
-  height:()=>0,
+  height:()=>0,roomAt:()=>indoorBay,
   roadDistance:()=>0,
   trace:(_,q)=>Math.min(3.5/Math.abs(q.x),q.z>0?4/q.z:2)
 }
-const openAir={...gallery,roadDistance:()=>60,trace:()=>2}
+const openAir={...gallery,roomAt:()=>null,roadDistance:()=>60,trace:()=>2}
 
 // Angle and delay are relative to the firing point. Pressure falls as 1/r
 // in open air. Remove more of the high partials on the longer returns.
@@ -95,6 +97,7 @@ export class RangeSession{
     this.revision=(this.revision||0)+1
     this.p.yaw=this.card.bearing??this.card.angle
     this.p.pitch=0
+    this.p.freeYaw=this.p.freePitch=0
     resetSight(this.p)
     this.predict()
   }
@@ -109,11 +112,12 @@ export class RangeSession{
     this.predict()
     return true
   }
-  look(dx,dy){
+  look(dx,dy,deadzone=0,fov=67){
     if(!this.desert)return
-    const p=this.p
-    p.yaw=clamp(p.yaw+dx,-.7,.7)
-    p.pitch=clamp(p.pitch+dy,-.28,.35)
+    const p=this.p,{yaw,pitch}=p
+    p.yaw=clamp(yaw+dx,-.7,.7)
+    p.pitch=clamp(pitch+dy,-.28,.35)
+    offsetAim(p,p.yaw-yaw,p.pitch-pitch,deadzone,fov)
     this.revision++
   }
   emit(type,event){this.onEvent?.({type,...event})}

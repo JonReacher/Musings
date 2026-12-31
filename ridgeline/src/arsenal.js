@@ -213,7 +213,7 @@ export const PARTS={
     angled:['Magpul AFG-2','Moving accuracy'],
     stub:['BCM Gunfighter','Better hip accuracy'],
     vertical:['KAC Vertical Grip','Lower recoil'],
-    bipod:['Folding bipod','Steadier crouched aim']
+    bipod:['Folding bipod','Brace crouched or aim over low cover']
   },
   rail:{
     bare:['Clear rail','No accessory'],
@@ -306,7 +306,7 @@ export function configure(id,parts={}){
 export function scopeFov(power){return power>1?360/Math.PI*Math.atan(Math.tan(67*Math.PI/360)/power):34}
 export const powerFor=(w,low)=>low&&w.sight.low||w.power
 export const fovFor=(w,low)=>low&&w.sight.low?(w.sight.flip?SIGHTS[w.sight.open].fov:scopeFov(w.sight.low)):w.fov
-export const braced=(w,p)=>p.crouch&&!(p.moving>.25)?w.brace:1
+export const braced=(w,p)=>p.moving>.25||p.lean?1:p.mountHeight&&w.brace<1?.34:p.crouch?w.brace:1
 export function readBuild(key){
   if(typeof key!=='string'||key.length>96)return null
   if(issued.has(key))return issued.get(key)
@@ -318,7 +318,11 @@ export function readBuild(key){
 export const ARMORY=Object.freeze(Object.fromEntries(list.map(p=>[p.id,configure(p.id)])))
 for(const gun of Object.values(ARMORY))issued.set(gun.key,gun)
 configs.clear()
-export const issueGuard=i=>ARMORY[['ak47','ak74','aks','rpk','ak47','svd','ak74','pkm'][i%8]]
+// Preserve the original patrol balance on large maps. A small detachment
+// has room for only one of each class before adding another rifleman.
+const patrol=['ak47','ak74','aks','rpk','ak47','svd','ak74','pkm']
+const detachment=['ak47','aks','svd','rpk','ak74']
+export const issueGuard=(i,count=8)=>ARMORY[count>=4&&count<=5?detachment[i]:patrol[i%8]]
 
 // Numeric wire IDs keep a ten-soldier snapshot compact. Both peers must
 // share the catalog version. Save data uses named parts to survive reordering.

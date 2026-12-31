@@ -9,6 +9,7 @@ export function inputContext(input){
     const p=app.sim.players[app.side]
     if(p.hp<=0)return 'down'
     if(input.zoom)return 'bin'
+    if(input.grenade!=null)return 'grenade'
     if(input.tool)return 'tool'
     if(!input.aiming())return 'field'
     const w=weaponFor(p)
@@ -30,7 +31,7 @@ const dial={dialUp:12,dialDown:13,dialLeft:14,dialRight:15}
 const wheelSlot={wheelUp:0,wheelRight:2,wheelDown:4,wheelLeft:6}
 const mapSlot={mapUp:0,mapRight:1,mapDown:2,mapLeft:3}
 const mapAction={mapRoute:'route',mapAdd:'route',mapUndo:'undoPoint',mapStage:'stage',mapMove:'moveRoute',mapExecute:'go'}
-const fieldContexts=new Set(['field','ads','scope','variable','tool','bin','down'])
+const fieldContexts=new Set(['field','ads','scope','variable','tool','bin','down','grenade'])
 
 // Non-field controllers use the original navigation and stick logic.
 // Feed those routines the action's logical button, independent of which
@@ -58,6 +59,19 @@ export function triggerAction(input,entry,down){
     else keys.delete(movement[id])
     return
   }
+  if(id==='leanLeft'||id==='leanRight'){
+    if(down)keys.add(id)
+    else keys.delete(id)
+    return
+  }
+  if(id==='grenade'){
+    if(down)input.readyGrenade()
+    else if(!pad&&input.grenade!=null){
+      if(input.context()==='grenade')input.useTool()
+      if(input.grenade!=null)input.setTool(false)
+    }
+    return
+  }
   if(id==='sprint'){
     if(toggle){
       if(down&&pad)input.padSprint=!input.padSprint&&input.sticks[1]<-.1
@@ -69,7 +83,8 @@ export function triggerAction(input,entry,down){
   if(id==='crouch'||id==='aim'||id==='hud'){
     const prop=id==='aim'?'mouseAim':id==='hud'?'reveal':'crouch'
     if(toggle){
-      if(down)input[prop]=!input[prop]
+      if(down&&pad&&id==='crouch'&&input.aiming())input.leanButton=input.padDuck=true
+      else if(down)input[prop]=!input[prop]
     }else input[prop]=down
     return
   }
@@ -168,6 +183,9 @@ export function triggerAction(input,entry,down){
     case 'reload':
       if(input.tool)input.setTool(false)
       return app.command('reload')
+    case 'ammo':
+      if(input.reviveId==null)return app.command('ammo')
+      return
     case 'swap':return input.swap()
     case 'power':return input.setPower()
     case 'powerHigh':case 'powerLow':return input.setPower(id==='powerLow')
@@ -187,6 +205,9 @@ export function triggerAction(input,entry,down){
     case 'binIn':case 'binOut':return input.magnify(id==='binIn'?1:-1)
     case 'kit':case 'kitStow':return input.setTool(id==='kit')
     case 'kitUse':return input.useTool()
+    case 'grenadePrev':case 'grenadeNext':return input.cycleGrenade(id==='grenadePrev'?-1:1)
+    case 'grenadeThrow':return input.useTool()
+    case 'grenadeCancel':return input.setTool(false)
     case 'wheelConfirm':case 'wheelSelect':return app.radial.choose()
     case 'wheelBack':return app.radial.back()
     case 'wheelNext':return app.radial.nextPage()

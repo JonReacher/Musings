@@ -865,6 +865,26 @@ test('an armed Bravo mine detonates on the host after a handoff and both squads 
   }
 })
 
+test('a rifleman throws once over the ordered channel and both players receive a hand grenade blast',t=>{
+  const [h,g]=deploy(t,emptyMap(),undefined,five('rifleman'))
+  const bravo=h.app.sim.players[1]
+  g.command('throw',[0,0,-.25])
+  g.command('throw',[0,0,-.25])
+  ticks(h,g,3)
+  for(const n of [h,g]){
+    const s=n.app.sim
+    assert.deepEqual(s.thrown.map(c=>c.owner),[bravo.id])
+    assert.equal(s.players[1].grenades,14)
+    assert.equal(s.players[1].charges,KITS.rifleman.charges)
+  }
+  ticks(h,g,135)
+  for(const n of [h,g]){
+    const s=n.app.sim
+    assert.equal(s.thrown.length,0)
+    assert.deepEqual(s.events.filter(e=>e.thrown).map(e=>[e.id,e.kind]),[[bravo.id,'grenade']])
+  }
+})
+
 test('engineer launches show an airborne projectile, one authoritative blast and the vehicle result',t=>{
   for(const [kit,target] of [['engineer','truck'],['heavy','truck'],['heavy','armor'],['grenadier','truck']]){
     const map=emptyMap()
@@ -1026,7 +1046,7 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,11)
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,12)
   const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])

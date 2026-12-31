@@ -6,6 +6,7 @@ import {openNotebook,recordSearch} from './notebook.js'
 import {saveStage} from './checkpoint.js'
 import {MAX_HP} from './combat.js'
 import {ARMORY,issueGuard} from './arsenal.js'
+import {equipGuard} from './kits.js'
 import {issuedSquad} from './operation-plan.js'
 
 const fired=(sim,condition)=>{
@@ -82,9 +83,8 @@ export function startOperation(sim){
   for(const [i,g] of sim.guards.entries()){
     const p=op.posts[i]
     if(p.stage)pause(g)
-    const gun=g.primary=op.opposition==='rifles'?ARMORY[p.slot%2?'ak74':'ak47']:
-      op.opposition==='mobile'?ARMORY[p.slot%3?'aks':'ak74']:issueGuard(p.slot)
-    g.ammo=gun.mag;g.reserve=gun.reserve
+    equipGuard(g,op.opposition==='rifles'?ARMORY[p.slot%2?'ak74':'ak47']:
+      op.opposition==='mobile'?ARMORY[p.slot%3?'aks':'ak74']:issueGuard(p.slot))
   }
   if(op.story)openNotebook(sim)
   enter(sim,0)

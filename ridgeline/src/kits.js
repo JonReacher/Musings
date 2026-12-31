@@ -35,6 +35,14 @@ export const KITS={
   miner:{id:'miner',role:'engineer',weapon:'pdw',tool:'mine',charges:3,specialty:'Mines',short:'MIN'}
 }
 export const DEFAULT_SQUAD=Object.freeze(['rifleman','rifleman','support','recon','engineer'])
+// Patrols use the same four field roles with a separate weapon catalog.
+// Derive the role from each issued build, including operation reserves and
+// replacement sections, so reconnects need no extra fields per enemy.
+const guardRoles={ak47:'rifleman',ak74:'rifleman',aks:'engineer',rpk:'support',pkm:'support',svd:'recon'}
+export function equipGuard(u,gun){
+  u.kit=guardRoles[gun.id]
+  u.primary=gun;u.ammo=gun.mag;u.reserve=gun.reserve
+}
 // Plain kit IDs are the compact form of a default build. Customized seats
 // have exactly two validated builds. Only their catalog IDs cross the lobby.
 export const validKit=id=>typeof id==='string'&&Object.hasOwn(KITS,id)

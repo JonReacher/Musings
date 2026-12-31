@@ -399,7 +399,10 @@ export class Software {
     // Keep cached scenery within a fraction of a pixel of the live
     // reticle. A fixed angular tolerance hides breathing at high power.
     const precision=Math.max(1300,this.f*4)
-    const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0,view.scoped?1:0].map((n,i)=>Math.round(n*(i<3?140:i<6?precision:1300))).join('/')
+    // With free aim the scope moves across a stationary backdrop. Keep
+    // that whole image so a cached frame never exposes a masked edge.
+    const mask=view.scoped&&!view.settings?.aimDeadzone
+    const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0,mask?1:0].map((n,i)=>Math.round(n*(i<3?140:i<6?precision:1300))).join('/')
     // While moving continuously, fill opaque hands and rifle first. Their
     // depth rejects the scenery, grass and actors they cover. A still camera
     // instead caches a complete backdrop, independent of weapon animation.
@@ -414,7 +417,7 @@ export class Software {
       this.rgb.set(this.baseColor);this.depth.set(this.baseDepth)
     }else{
       this.depth.fill(0)
-      if(view.scoped)this.scopeMask()
+      if(mask)this.scopeMask()
       if(!this.sky)this.skybox(view.camera)
       if(env.terrain.children.length){
         // Avoid uploading and transforming the entire field on every turn.

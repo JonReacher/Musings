@@ -44,9 +44,16 @@ Use **LB / RB** to move between **Primary**, **Sidearm**, **Gear** and **Enemy i
 | Raise binoculars | Release LT and hold D-pad up for half a second |
 | Night vision / white-hot thermal / normal | Release LT and hold D-pad down for half a second |
 | Hold position or regroup | Release LT and tap D-pad down |
-| Brace a fitted bipod | Crouch with B and stop moving |
-| Reload | Tap X |
-| Ready equipment | Hold X for 0.45 seconds |
+| Lean without stepping | Hold LT + B and tilt LS left or right |
+| Mount a fitted bipod | Stop at a flat waist-high ledge and hold LT |
+| Brace away from cover | Crouch with B and stop moving |
+| Vault low cover | A facing a barrier, sandbags, low wall or fence |
+| Cycle ammunition and reload | Release LT and press X + Y together |
+| Preview a hand grenade | Hold LT and tap X |
+| Choose a grenade | With the arc visible, tap D-pad left or right |
+| Throw or cancel | RT to throw, B to cancel |
+| Reload | Release LT and tap X |
+| Ready equipment | Release LT and hold X for 0.45 seconds |
 | Use or stow equipment | RT to use, B or X to stow |
 
 In the briefing, move to **Time of day** and press D-pad left or right to choose **Day** or **Night**. In co-op the host chooses the time. In the field, holding D-pad down changes only your view. At the Armory firing ranges, release LT and LB and tap D-pad down to cycle vision. With LT held, D-pad down still adjusts the zero on a scoped weapon.
@@ -83,7 +90,7 @@ The Xbox accessibility guidelines on [input](https://docs.xbox.com/build/game-pr
 
 ## Verification
 
-Run `npm test` and `npm run test:browser` from this directory. The command tests use the actual simulator, including an occlusion wall, a cooperative rescue and a downed teammate. The browser tests inject Xbox axes and button transitions through the Gamepad API and check the running game. Two connected tabs exchange real game packets over a local ordered queue. Co-op protocol 11 requires matching builds. The host shares both weapon builds, ammunition, the drawn weapon, sight movement and suppression settings alongside squad, mission and order state. The [direct WebRTC checks](README.md#build-and-measure) exercise guest equipment use, a volley, a switch to a squadmate and a casualty bleeding out.
+Run `npm test` and `npm run test:browser` from this directory. The command tests use the actual simulator, including an occlusion wall, a cooperative rescue and a downed teammate. The browser tests inject Xbox axes and button transitions through the Gamepad API and check the running game. Two connected tabs exchange real game packets over a local ordered queue. Co-op protocol 12 requires matching builds. The host shares both weapon builds, ammunition, the drawn weapon, sight movement and suppression settings alongside squad, mission and order state. The [direct WebRTC checks](README.md#build-and-measure) exercise guest equipment use, a volley, a switch to a squadmate and a casualty bleeding out.
 
 ### Hands-on controller checks
 
@@ -98,8 +105,8 @@ Use a standard Xbox pad for these checks. They cover thumb travel, vibration and
 7. **Check assignments.** Deploy Four Pines in Solo mission. Hold LT and click LS on each of the four sentries. The HUD should show four red 1s, then 1122, 1123 and 1234. Test removing one number, joining that ID from another pair and clearing just the selected pair. Fire once and check the previous fire rules return.
 8. **Follow a recon route.** Plot a waypoint, a recon point and a final recon point. Check the countdown, return to the travel rule and final Defend only state. Tap RT to zoom and inspect a marker, then close the map with RT held. The rifle must remain silent.
 9. **Coordinate a loadout.** Open Squad setup on both machines. Pick an Engineer with the D-pad and cycle specialties with X. Watch the selection move on the other screen. Press LB for five identical kits, Y to undo and RB to reset. Moving between soldiers keeps Ready. Changing a kit clears it.
-10. **Try both launchers.** In Motor Pool, start with an Anti-vehicle Engineer. Assign Anti-armor to a partner in Pair 2. Hold X to raise the launcher, aim at the truck and press RT once. Keep RT held through the switch back to the primary. Check that its ammo count stays full. Order Pair 2 to Suppress the armored carrier and check its status on both maps.
-11. **Compare recoil.** Try the four issued primaries on Strong. Compare the HK MP7A2’s quick pulses with the M4A1, the M249 Para’s belt feed and the Mk 13 Mod 7’s bolt cycle. Tap X to reload and feel the magazine seat. Pause during the reload and check that vibration stops. Repeat with sound muted and then with vibration off.
+10. **Try both launchers.** In Motor Pool, start with an Anti-vehicle Engineer. Assign Anti-armor to a partner in Pair 2. Release LT and hold X to raise the launcher, aim at the truck and press RT once. Keep RT held through the switch back to the primary. Check that its ammo count stays full. Order Pair 2 to Suppress the armored carrier and check its status on both maps.
+11. **Compare recoil.** Try the four issued primaries on Strong. Compare the HK MP7A2’s quick pulses with the M4A1, the M249 Para’s belt feed and the Mk 13 Mod 7’s bolt cycle. Release LT and tap X to reload and feel the magazine seat. Pause during the reload and check that vibration stops. Repeat with sound muted and then with vibration off.
 12. **Check both controllers.** In co-op, stand apart and have each player fire into open ground. Only the shooter should feel recoil. Fire a launcher at a safe target closer to one player. That player should feel more of the blast. Try USB and Bluetooth if both are available.
 13. **Inspect and equip.** With both players in the lobby and Bravo ready, open the Armory with RT. Browse the Rifleman’s optics. Preview the EOTech EXPS3 + G33, press X and flip it with D-pad up. Ready should stay intact. Press B and then A to equip it. The partner should see the confirmed change and Ready should clear.
 14. **Check button combinations.** Deploy with that build. Hold LT, tap View and check the power changes between 1× and 3× while the fire rule stays put. Hold LT, press Y and release LT before Y. The same soldier should draw the pistol. Swap back and check both ammunition counts.

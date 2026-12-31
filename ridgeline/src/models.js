@@ -2,6 +2,7 @@ import * as T from 'three'
 import {PI,TAU,lerp,clamp} from './world.js'
 import {tint} from './mesh.js'
 import {Hardware,itemModel} from './weapon-models.js'
+import {canister} from './weapons/canister.js'
 import {finishHardware} from './high/gear.js'
 import {braceTarget,setBipod} from './weapons/bipod.js'
 import {flipSight} from './weapons/sights.js'
@@ -344,6 +345,32 @@ function combatKnife(mat,side){
   return knife
 }
 
+// Use the closed right-hand grasp for the canister. Follow through empty
+// after release while the actual grenade is already travelling in the world.
+function grenadePose(group,index,age,walk,step,time){
+  const state=group.userData,mat=state.hand.material
+  if(!state.throwing){
+    const glove=new Hardware()
+    grip(glove,state.side,true)
+    state.throwing=handMesh(glove,mat)
+    state.canisters=[]
+    group.add(state.throwing)
+  }
+  const hand=state.throwing
+  if(index!=null&&!state.canisters[index]){
+    const mesh=state.canisters[index]=canister(index).mesh(mat)
+    hand.add(mesh)
+  }
+  state.canisters.forEach((mesh,i)=>{mesh.visible=i===index})
+  hand.visible=true
+  group.position.y=state.down=0;group.rotation.set(0,0,0)
+  state.rifle.visible=state.knife.visible=false
+  const reach=age==null?0:smooth(age,0,.12),lower=age==null?0:smooth(age,.12,.36)
+  hand.position.set(.133-.09*reach+.008*walk*Math.sin(step),
+    -.128+.094*reach-.56*lower+.005*walk*Math.cos(2*step),-.348-.226*reach)
+  hand.rotation.set(-.2-.95*reach,-.28+.15*reach,.14+.018*Math.sin(time*1.9),'YXZ')
+}
+
 // Keep one copy of each model used on this map. Inactive meshes stay
 // hidden under gear so disposeTree can release them on exit. In software
 // the opaque models must be traversed before the glass and emitter.
@@ -458,7 +485,7 @@ function exchange(group,id,dt,animate){
   state.down=down
   return state.key===key
 }
-export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=false,motion=false,lowPower=false,visuals=1){
+export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=false,motion=false,lowPower=false,visuals=1,input){
   const spec=weaponFor(p),id=tool?KITS[p.kit].tool:spec
   const {previous,owner}=group.userData
   const dt=clamp(time-previous,0,.2)
@@ -466,6 +493,13 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=fal
   if(owner!==p.id||time<previous)group.userData.cycling=false
   group.userData.owner=p.id
   group.userData.previous=time
+  if(input?.grenade!=null||motion&&input?.throwAge!=null&&!tool&&!p.reload&&!p.melee)
+    return grenadePose(group,input.grenade,input.throwAge,walk,t,time)
+  if(group.userData.throwing?.visible){
+    group.userData.throwing.visible=false
+    group.userData.rifle.visible=true
+    if(animate)group.userData.down=1
+  }
   if(!exchange(group,id,dt,animate))return
   const state=group.userData,{rifle:g,main,knife,red,hand,box,flare,optics,other,trigger}=state
   const handheld=main.userData.handheld

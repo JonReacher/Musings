@@ -1,4 +1,37 @@
-import {dist2,dist,pos,point,bearing,clamp,PI} from './world.js'
+import {dist2,dist,pos,point,bearing,clamp,PI,eyes,base,eye} from './world.js'
+import {weaponFor} from './kits.js'
+import {sightAngles} from './handling.js'
+
+// Check the actual step after collision sliding. Wait on the near side of
+// an aimed or recently fired rifle, but let someone already in it get out.
+// A wall, or enough clearance over a crouched ally, leaves the route open.
+export function avoidCrossfire(sim,u,x,z){
+  for(const p of sim.players){
+    if(!p.hp||p.zoom||p.vault||p.melee||sim.inputs[p.side].tool||
+      !p.aim&&!p.trigger&&!p.burst&&p.firedUntil<=sim.time)continue
+    const {yaw,pitch}=sightAngles(p),s=Math.sin(yaw),c=Math.cos(yaw)
+    const px=p.x+(p.leanX||0),pz=p.z+(p.leanZ||0)
+    const along=s*(u.x-px)-c*(u.z-pz)
+    if(along<=0||along>sim.world.sight)continue
+    const side=c*(u.x-px)+s*(u.z-pz),before=c*(x-px)+s*(z-pz)
+    if(Math.abs(side)>.68)continue
+    const inside=Math.abs(before)<=.68&&s*(x-px)-c*(z-pz)>0
+    if(inside&&side*before>=0&&Math.abs(side)>Math.abs(before))continue
+    const gun=weaponFor(p),origin=eyes(p),ground=base(u)
+    origin.y-=gun.sightHeight
+    const y=origin.y+Math.tan(pitch+gun.zeroAngle)*along
+    if(y<ground-.1||y>ground+eye(u)+.25)continue
+    if(sim.world.trace(origin,point(origin,yaw,along),origin.y,y,0,false,true)<=1)continue
+    const step=Math.hypot(u.x-x,u.z-z)
+    u.x=x;u.z=z
+    if(inside){
+      const shift=step*Math.sign(before||side||1)
+      sim.world.move(u,c*shift,s*shift)
+    }
+    return true
+  }
+  return false
+}
 
 // A crouching soldier must actually disappear from the threat's view.
 // Prefer short paths, usable firing positions and room for the second soldier.
