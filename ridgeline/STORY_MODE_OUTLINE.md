@@ -3,7 +3,7 @@
 **Status:** Design direction agreed through discussion, 2026-12-30. Implementation roadmap; not a claim that Story Mode is already implemented.
 
 
-> **Campaign direction update (2026-12-31):** [The Gazprimov Campaign](GAZPRIMOV_CAMPAIGN.md) defines the new antagonist, story, mission motivation and strategic mission-selection map. Retain this outline's shared mechanics and existing prototype, but use the newer campaign document for conflicting narrative assumptions and deployment structure. Earlier roadmap and prompts are preserved as development history; reconcile them with the new direction before future campaign work.
+> **Campaign direction update (2026-12-31)** · [The Gazprimov Campaign](GAZPRIMOV_CAMPAIGN.md) sets the premise. [Current campaign rules](CAMPAIGN_INTRO.md) describe the playable branch. [The Second Signature](GAZPRIMOV_STORY_MISSIONS.md) proposes the mission sequence. Keep the shared mechanics below and treat earlier prompts as history. Continue with the [North Gate build brief](north-gate/README.md).
 
 ## 1. Vision
 

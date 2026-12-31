@@ -1,6 +1,6 @@
 # Ghost Commander Story Mode · Prompt 2
 
-> **Design update (2026-12-31):** Read [The Gazprimov Campaign](GAZPRIMOV_CAMPAIGN.md) before subsequent Story Mode work. The prototype and test history below are unchanged; future campaign selection, narrative and progression should follow the new direction.
+> **Historical prototype notes.** The stop point and prompt numbers below refer to the Night Register prototype. The [campaign introduction and map](CAMPAIGN_INTRO.md) have since shipped on the campaign branch. Continue with the [North Gate prompt](north-gate/PROMPT.md), [build brief](north-gate/README.md) and [proposed story](GAZPRIMOV_STORY_MISSIONS.md).
 
 ## Cinder Lane · Night Register
 

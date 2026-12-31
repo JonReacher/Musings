@@ -2,6 +2,8 @@
 
 The opening briefing, strategic map and six operations are playable in the game. [Campaign introduction and intelligence map](CAMPAIGN_INTRO.md) describes the implemented rules. The wider regional systems and later story beats below remain design directions. The [Story Mode outline](STORY_MODE_OUTLINE.md) and [implementation handoff](STORY_MODE_HANDOFF.md) preserve the earlier technical history.
 
+[The Second Signature](GAZPRIMOV_STORY_MISSIONS.md) lays out the proposed 16 deployments and playable coda. Start with [North Gate](north-gate/README.md), the first place players visit after reading Varga’s register and the last place they return to. The [next session prompt](north-gate/PROMPT.md) covers the night mission and a short test of the return at dawn.
+
 ## 1. Premise and player identity
 
 Gazprimov is a fictional private military conglomerate that has accumulated extraordinary military, industrial, intelligence and political influence across several countries. What began as security work for overseas energy and industrial interests became an independent transnational power. Its forces protect installations, sustain client governments, influence regional conflicts and exploit fragile states.

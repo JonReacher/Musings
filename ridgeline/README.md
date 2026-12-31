@@ -15,6 +15,8 @@ Review the orders, configure the squad and select **Deploy Squad**. Each new int
 
 [Opening script and campaign rules](CAMPAIGN_INTRO.md) · [Story and concept art](GAZPRIMOV_CAMPAIGN.md)
 
+**In development** · [The Second Signature, 16 proposed story missions and a coda](GAZPRIMOV_STORY_MISSIONS.md) · [North Gate build brief and site plan](north-gate/README.md) · [Next session prompt](north-gate/PROMPT.md)
+
 ## Story prototype · Night Register
 
 [Play Cinder Lane · Night Register](https://jonragland.com/ridgeline/?mission=cinder-story) or select it under **Solo mission** or **Online co-op**. Keep scenario **1 · Night Register**. **Roll** changes the deployment. The host chooses the seed for both commanders.
