@@ -52,7 +52,20 @@ function run(map,seed,help,resolve){
   assert.ok(sim.friendlies.every(u=>u.transport===v.id))
   for(const {x,z} of approach){
     const target=pos(-side*x,z)
-    until(()=>dist(v,target)<5,()=>steer(v,target),10)
+    until(()=>dist(v,target)<5||v.side<0,()=>steer(v,target),10)
+    // A hit on the east road can force the crew out. Treat casualties
+    // and reboard before sending more steering inputs to the driver.
+    if(v.side<0){
+      assert.ok(help,'The western bypass should avoid contact')
+      sim.order(0,0,'help')
+      until(()=>sim.friendlies.every(u=>u.hp||u.dead),
+        ()=>({...neutral(),crouch:true,revive:sim.nextInteraction(0)?.u?.id}),25)
+      sim.order(0,0,'follow')
+      until(()=>sim.nextInteraction(0)?.action==='drive',()=>navigate(v),6)
+      sim.interact(0)
+      assert.equal(sim.players[0].transport,v.id)
+      until(()=>dist(v,target)<5,()=>steer(v,target),10)
+    }
   }
   until(()=>!v.speed)
   sim.interact(0)

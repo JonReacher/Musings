@@ -35,7 +35,7 @@ export function avoidCrossfire(sim,u,x,z){
 
 // A crouching soldier must actually disappear from the threat's view.
 // Prefer short paths, usable firing positions and room for the second soldier.
-export function coverSpot(sim,unit,danger,range=15,reserved=[]){
+export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
   const w=sim.world
   let best=null,score=Infinity
   const others=unit.battle?unit.group.units:unit.side===2?sim.guards:sim.squads[unit.side]
@@ -57,7 +57,7 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[]){
       if(taken.some(q=>dist2(q,p)<1.25**2)||w.visible(danger,p,eye,1.05))continue
       let cost=d+(w.visible(danger,p,eye,1.54)?0:1.6)
       if(!w.clear(unit,p,.36)){
-        if(cost+1.2>=score)continue
+        if(direct||cost+1.2>=score)continue
         const path=w.nav.path(unit,p)
         if(!path.length)continue
         cost+=1.2+path.reduce((n,q,i)=>n+dist(q,path[i-1]||unit),0)-d
@@ -68,8 +68,8 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[]){
   return best
 }
 
-export function peekSpot(world,spot,danger){
-  const clear=q=>world.visible(q,danger,1.62,danger.crouch?.9:1.3)
+export function peekSpot(world,spot,danger,low=false){
+  const clear=q=>world.visible(q,danger,low?1.05:1.62,danger.crouch?(low?.73:.9):1.3)
   if(clear(spot))return spot
   const yaw=bearing(spot,danger)
   for(const d of [.7,1.25,1.9,2.55])for(const sign of [-1,1]){

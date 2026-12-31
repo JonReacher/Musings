@@ -18,6 +18,9 @@ test('Night Register extends the original streets, props and effects within the 
   const zone=map.battlefield.territory
   assert.deepEqual([zone.radius,zone.ratio,zone.hold],[98,2,120])
   assert.deepEqual(zone.sides.map(s=>s.reserve),[150,150])
+  for(const [f,side] of zone.sides.entries()){
+    assert.ok(side.spawns.every(p=>p.z*(f?-1:1)>250))
+  }
   assert.ok(!new Mission(map,{selection:{index:0,seed:1}}).operation)
 })
 
