@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
-game = (Path(__file__).resolve().parents[1] / 'index.html').read_text()
+game = Path(__file__).resolve().parents[1] / 'index.html'
 url = 'https://ridgeline.test/ridgeline/'
 
 
@@ -13,7 +13,8 @@ def check(browser, denied):
     errors = []
     tab.on('pageerror', lambda e: errors.append(str(e)))
     tab.on('console', lambda m: errors.append(m.text[:500]) if m.type == 'error' else None)
-    tab.route(url + '*', lambda r: r.fulfill(body=game, content_type='text/html; charset=utf-8'))
+    tab.set_default_navigation_timeout(120000)
+    tab.route(url + '*', lambda r: r.fulfill(path=game, content_type='text/html; charset=utf-8'))
     tab.add_init_script("""
         Object.defineProperty(navigator, 'hardwareConcurrency', {value: 4})
         window.glRequests = window.worldFrames = window.blocked = 0
@@ -114,13 +115,15 @@ def check(browser, denied):
         expect(diag).to_contain_text('+ worker', timeout=15000)
     tab.keyboard.up('ArrowRight')
     tab.keyboard.up('w')
+    # Slow first deployments can outlast the pointer lock gesture.
+    tab.keyboard.press('l')
     tab.mouse.down(button='right')
     # Observe the actual red sight in the world image, independent of HUD scale.
     tab.wait_for_function("""()=>{
         const c=document.querySelector('#world')
         const [r,g,b]=c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data
         return r>g+60 && r>b+60
-    }""")
+    }""", timeout=60000)
     tab.mouse.up(button='right')
     tab.keyboard.press('p')
     tab.locator('[data-do=restart]').wait_for()
