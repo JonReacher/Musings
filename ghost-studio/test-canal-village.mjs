@@ -2,8 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {at,bearing,checkMission,dist,World} from '../ridgeline/src/world.js'
 import {Mission,movePlayer,neutral} from '../ridgeline/src/sim.js'
+import {advanceRounds,contact,launch,up} from '../ridgeline/src/ballistics.js'
+import {MAX_HP} from '../ridgeline/src/combat.js'
+import {aimPitch} from '../ridgeline/src/trajectory.js'
 import {validate} from './headless/validate.mjs'
-import {villageSurface} from '../ridgeline/src/canal-village.js'
+import {buildVillage,villageCost,villageLayer,villageSurface} from '../ridgeline/src/canal-village.js'
 import {walk as runOperation} from './headless/walk.mjs'
 import settlement from '../ridgeline/assets/canal-village/settlement.json' with {type:'json'}
 import village from './examples/canal-village/previous.json' with {type:'json'}
@@ -22,7 +25,75 @@ test('The legacy 256 m template still opens and leaves ordinary flat maps empty'
   assert.equal(plain.height(-20,0),0)
 })
 
-test('Canal Village walls stop movement and shots, and plank decks stand above the canal bed',()=>{
+test('Timber follows cut openings and rail edges without framing triangle seams or adding collision',()=>{
+  const house=[],door=[],rail=[]
+  let triangles=0
+  const batch={
+    at(x,y,z){this.x=x;this.z=z},
+    fine(){return this},
+    use(material,scale,layer){this.layer=layer;return this},
+    put(g,x,y,z,width,length,depth){
+      triangles+=g.index.count/3
+      if(g.type!=='BoxGeometry')return
+      assert.ok(!this.collision)
+      assert.equal(this.layer,villageLayer+3)
+      assert.ok(width>.05&&depth>.05&&Number.isFinite(length))
+      if(this.x===133.56&&this.z===-147)house.push({y,length})
+      if(Math.abs(this.x+x-22.68)<.1&&Math.abs(this.z+z+.4)<1.7)door.push(y)
+      if(this.x===-15.12&&this.z===165.48&&Math.abs(z+1.09)<.1&&y>2.56)rail.push(y)
+    }
+  }
+  buildVillage(()=>batch,maze)
+  // Four doors in a rotated timber house. Each cut crosses several
+  // triangles but needs only two full-height uprights and one header.
+  assert.equal(house.length,12)
+  assert.equal(house.filter(b=>Math.abs(2*b.y-b.length)<.001).length,8)
+  assert.equal(house.filter(b=>b.y>2.79).length,4)
+  assert.equal(door.length,3) // original centre, no threshold
+  assert.equal(rail.length,4) // freestanding tin sheet on the gallery
+  assert.equal(villageCost(maze).triangles,triangles)
+  batch.collision=true
+  buildVillage(()=>batch,maze)
+})
+
+test('Canal Village tin blocks sight and movement but lets rounds reach targets and solid cover',()=>{
+  const s=new Mission(checkMission(maze),{selection:{index:1,seed:443}})
+  const w=s.world,p=s.players[0],g=s.guards[0]
+  // The north shop has two tin walls followed by a timber house.
+  function fire(from,to,materials,dt=1/30){
+    Object.assign(p,{x:84.68,z:from})
+    Object.assign(g,{x:84.68,z:to,hp:MAX_HP,previous:null})
+    s.events.length=0
+    launch(s,p,bearing(p,g),aimPitch(p.primary,dist(p,g),w.height(g.x,g.z)+1.15-up(p)))
+    for(let i=0;i<8&&s.rounds.length;i++)advanceRounds(s,dt)
+    assert.equal(s.rounds.length,0)
+    const impacts=s.events.filter(e=>e.type==='impact')
+    assert.deepEqual(impacts.map(e=>e.hit?'guard':e.material),materials)
+    for(let i=1;i<impacts.length;i++)assert.deepEqual(impacts[i].start,impacts[i-1].end)
+    return MAX_HP-g.hp
+  }
+  const direct=fire(-186.28,-185.18,['guard'])
+  const one=fire(-186.28,-183.48,['metal','guard'])
+  assert.ok(!w.clear(p,g)&&!w.visible(p,g))
+  assert.equal(fire(-186.28,-183.48,['metal','guard'],1/500),one)
+  assert.ok(fire(-183.48,-186.28,['metal','guard'])>0)
+  const two=fire(-186.28,-180.78,['metal','metal','guard'])
+  assert.ok(direct>one&&one>two&&two>0)
+  assert.equal(fire(-186.28,-163.28,['metal','metal','wood']),0)
+
+  // The gallery rails and floor share an atlas page. Only the tin rail
+  // yields. The canal bank uses a different, solid metal material.
+  for(const [a,b,passes] of [
+    [{x:-15.12,y:3,z:165.48},{x:-15.12,y:3,z:163},true],
+    [{x:-15.12,y:3,z:165.48},{x:-15.12,y:2,z:165.48},false],
+    [{x:-10,y:-.4,z:-24},{x:-14,y:-.6,z:-24},false]
+  ]){
+    assert.ok(contact(w,a,b,[]).t<1)
+    assert.equal(contact(w,a,b,[],0,false,null,null,true).t>1,passes)
+  }
+})
+
+test('Canal Village walls block movement and sight, and plank decks stand above the canal bed',()=>{
   const map=checkMission(village),w=new World(map)
   const p=at(map,'alpha'),east={x:12,z:p.z},north={x:p.x,z:20}
   assert.ok(w.clear(p,north,.35)&&w.trace(p,north,2.2,2.2)>1)
