@@ -101,7 +101,8 @@ export class ArmoryRange{
     this.p.crouch=owner.stage.braced
     this.low=owner.stage.lowPower
     this.app.sound.start()
-    this.feedback=new WeaponFeedback({sim:this.sim,side:0,sound:this.app.sound})
+    this.feedback=new WeaponFeedback({sim:this.sim,side:0,sound:this.app.sound},
+      (...args)=>this.app.input.rumble(...args))
     const material=new MeshBasicMaterial()
     material.userData.highAssets=this.settings.assetQuality==='high'
     this.gun=weapon(material,owner.setup.side,this.spec)
@@ -141,6 +142,7 @@ export class ArmoryRange{
     cancelAnimationFrame(this.frame)
     this.abort.abort()
     this.feedback.reset()
+    this.app.input.stopRumble()
     this.app.sound.ambience(false)
     this.renderer.renderLists.dispose()
     disposeTree(this.hands)

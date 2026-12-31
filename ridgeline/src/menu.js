@@ -29,7 +29,7 @@ export const defaults={...defaultGraphics,assetQuality:defaultAssets,windSpeed:0
   voice:true,radioVolume:85,radioBrief:false,radioCaptions:false,shake:1,combatEffects:1,
   autoFullscreen:true,aimExpo:0,aimDeadzone:0,
   bindings:{},swapSticks:false,swapMapSticks:false,swapMenuSticks:false,hudMode:'full',hudParts:{},humanSuppression:'full',aiSuppression:'full',
-  sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
+  sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',triggerRumble:false,mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
   if(app.padUnavailable)return 'Controller access unavailable'
   if(app.padConnected)return app.pad?'Xbox controls active':'Controller connected'
@@ -337,6 +337,11 @@ export function settings(app,tab='settings'){
         <p class="muted small">Expo slows fine mouse and stick movements. Inside the aim deadzone the weapon and reticle move while your view stays still. The camera follows at the edge.</p>
         ${choice('rumble','Controller vibration',{off:'Off',light:'Light',strong:'Strong'})}
         <p class="muted small">Feel recoil, reloads, weapon swaps, scope changes, hits, blasts and orders on supported controllers. Vibration works with audio muted.</p>
+        ${toggle('triggerRumble','Xbox impulse triggers (experimental)')}
+        <p class="muted small">Standard grip rumble works on more connections. Enable impulse triggers only if supported by your controller and browser.</p>
+        ${btn('Test controller vibration (2 seconds)','test-rumble','pad','slim')}
+        <p class="muted small" id="rumble-status" role="status">Press a controller button to detect it.</p>
+        <p class="muted small">The test uses maximum grip vibration even if gameplay vibration is Off. API success does not guarantee the physical motors moved.</p>
         <div class="eyebrow gap">Squad orders</div>
         ${canSwapQuick(s)?choice('quickButton','Quick order in the field',{rs:'Press RS',rb:'RB'})+
           '<p class="muted small">The other button marks locations. A shared takedown prompt takes priority.</p>':
@@ -355,6 +360,7 @@ export function settings(app,tab='settings'){
 export function bindPreferences(app){
   if(app.screen==='hud')return bindHudMenu(app)
   if(app.screen==='bindings')app.bindingEditor.mount()
+  if(app.screen==='settings')app.input.updateRumbleStatus()
   if(app.side===1&&app.sim)for(const el of $$('[data-opt=humanSuppression],[data-opt=aiSuppression]'))el.disabled=true
   for(const elem of $$('[data-opt]'))elem.oninput=()=>{
     const k=elem.dataset.opt
@@ -369,9 +375,9 @@ export function bindPreferences(app){
     if(app.settings.hudMode==='custom'&&(k==='radioCaptions'||k==='fps'))
       changeHudPart(app.settings,k==='fps'?'fps':'captions',value?'full':'off')
     app.persist(k)
-    if(k==='rumble'){
+    if(k==='rumble'||k==='triggerRumble'){
       app.input.stopRumble()
-      if(value!=='off')app.input.rumble('carbine')
+      if(app.settings.rumble!=='off')app.input.rumble('carbine')
     }
   }
 }

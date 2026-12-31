@@ -14,7 +14,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(()=>{
     window.requestAnimationFrame=()=>0
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',volume:100,rumble:'strong',shake:10,combatEffects:'invalid'}))
+    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',volume:100,rumble:'strong',triggerRumble:true,shake:10,combatEffects:'invalid'}))
     window.effects=[]
     const draw=CanvasRenderingContext2D.prototype.fillText
     window.labels=[];window.widths=[]
@@ -28,7 +28,7 @@ try{
     const pad=index=>({index,id:'Xbox',mapping:'standard',connected:true,axes:[0,0,0,0],
       buttons:Array.from({length:17},()=>({pressed:false,value:0})),
       vibrationActuator:{effects:['dual-rumble','trigger-rumble'],
-        playEffect:async(kind,params)=>effects.push({index,kind,...params}),
+        playEffect:async(kind,params)=>{effects.push({index,kind,...params});return 'complete'},
         reset:async()=>effects.push({index,kind:'reset'})}})
     window.pads=[pad(0),null,pad(2)]
     Object.defineProperty(navigator,'getGamepads',{value:()=>pads})

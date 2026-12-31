@@ -51,6 +51,8 @@ class GhostCommander {
       this.settings[key]=Number.isFinite(value)?Math.max(0,Math.min(1,value)):defaults[key]
     }
     this.settings.assetQuality=assetQuality(this.settings.assetQuality)
+    if(!['off','light','strong'].includes(this.settings.rumble))this.settings.rumble=defaults.rumble
+    this.settings.triggerRumble=this.settings.triggerRumble===true
     this.settings.bindings=cleanBindings(this.settings.bindings,true)
     this.settings.hudMode=validHudMode(this.settings.hudMode)
     this.settings.hudParts=cleanHudParts(this.settings.hudParts)
@@ -308,6 +310,7 @@ class GhostCommander {
         if(['settings','controls','hud','bindings'].includes(this.screen))this.show(id)
         else this.visit(id)
         break
+      case 'test-rumble':if(this.screen==='settings')this.input.testRumble();break
       case 'mute':this.settings.mute=!this.settings.mute;this.persist();this.show('menu');break
       case 'full':this.fullscreen();break
       case 'resetSettings':this.beforeTrial=null;Object.assign(this.settings,defaults);this.persist('resetSettings');this.show('settings');break

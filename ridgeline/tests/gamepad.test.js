@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readPad,dpadPress,padGroup,padBindings,wheelDirection,pulse,advancePulse,stopPulse} from '../src/gamepad.js'
+import {readPad,dpadPress,padGroup,padBindings,wheelDirection,pulse,advancePulse,stopPulse,testPulse,rumbleCapabilities} from '../src/gamepad.js'
 import {WEAPONS} from '../src/kits.js'
 
 function xbox(axes=[0,0,0,0],down=[]){
@@ -101,7 +101,7 @@ test('vibration is optional, differentiated and safe on unavailable actuators',a
 })
 
 test('recoil clears the automatic fire interval and a heavy shot rolls off into the grips',()=>{
-  const events=[],state={}
+  const events=[],state={triggerRumble:true}
   const pad={vibrationActuator:{effects:['dual-rumble','trigger-rumble'],
     playEffect:(name,options)=>events.push({name,...options}),reset:()=>events.push('reset')}}
   for(const id of Object.keys(WEAPONS)){
@@ -143,7 +143,7 @@ test('the grips follow a passing round or a hit on either side of the listener',
 })
 
 test('unsupported trigger effects fall back once and cannot resurrect a stopped or replaced pulse',async()=>{
-  const calls=[],state={}
+  const calls=[],state={triggerRumble:true}
   const pad={vibrationActuator:{effects:['trigger-rumble'],playEffect(name){
     calls.push(name)
     if(name==='trigger-rumble')return Promise.reject(Error('Bluetooth'))
@@ -164,4 +164,43 @@ test('unsupported trigger effects fall back once and cannot resurrect a stopped 
   pulse(old,'strong','carbine')
   assert(calls.at(-1)[0]>calls.at(-2)[0])
   assert.equal(calls.at(-1)[1],calls.at(-2)[1])
+})
+
+
+test('grip rumble is the default even when trigger effects are advertised',()=>{
+  const calls=[],pad={vibrationActuator:{effects:['dual-rumble','trigger-rumble'],
+    playEffect:(name,params)=>{calls.push([name,params]);return 'complete'}}}
+  pulse(pad,'strong','carbine')
+  assert.equal(calls[0][0],'dual-rumble')
+  assert.equal(calls[0][1].duration,58)
+  assert(calls[0][1].strongMagnitude>0)
+})
+
+test('unsupported grip effects try usable legacy actuators; results stay observable',async()=>{
+  const calls=[],state={}
+  const pad={vibrationActuator:{playEffect:()=>Promise.resolve('not-supported')},
+    hapticActuators:[{}, {pulse:(m,d)=>{calls.push([m,d]);return Promise.resolve(true)}}]}
+  testPulse(pad,state)
+  await Promise.resolve();await Promise.resolve()
+  assert.deepEqual(calls,[[1,2000]])
+  assert.match(state.status,/pulse completed/)
+  assert.match(rumbleCapabilities(pad),/legacy pulse/)
+  testPulse({vibrationActuator:{}},state)
+  assert.match(state.status,/No usable vibration actuator/)
+  testPulse({vibrationActuator:{playEffect:()=>Promise.reject(Error('driver rejected'))}},state)
+  await Promise.resolve()
+  assert.match(state.status,/driver rejected/)
+})
+
+test('direct test ignores gameplay strength and stops without replaying a cancelled fallback',async()=>{
+  const calls=[],state={triggerRumble:true},pad={vibrationActuator:{
+    effects:['trigger-rumble','dual-rumble'],playEffect:(name,params)=>{
+      calls.push([name,params]);return Promise.resolve('not-supported')},reset:()=>calls.push('reset')},
+    hapticActuators:[{pulse:()=>calls.push('legacy')}]}
+  testPulse(pad,state)
+  assert.deepEqual(calls[0],['dual-rumble',{startDelay:0,duration:2000,strongMagnitude:1,weakMagnitude:1}])
+  stopPulse(state)
+  await Promise.resolve()
+  assert.deepEqual(calls.slice(1),['reset'])
+  assert.match(state.status,/stopped/)
 })

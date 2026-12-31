@@ -327,3 +327,10 @@ test('launchers, mine arming and detonations use the local action and actual imp
   app.screen='map';emit('shot')
   assert.equal(motors.at(-1)[0],'wound')
 })
+
+test('an isolated Armory range can route haptic cues without a field screen',()=>{
+  const {app,p,motors}=field()
+  const feedback=new WeaponFeedback({sim:app.sim,side:0,sound:app.sound},(...args)=>motors.push(args))
+  feedback.event({type:'shot',id:p.id})
+  assert.equal(motors[0][0],weaponFor(p).voice)
+})

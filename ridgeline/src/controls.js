@@ -13,7 +13,7 @@ import {fovFor,powerFor} from './arsenal.js'
 import {toolPreview} from './equipment.js'
 import {grenadePreview,nextGrenade} from './grenades.js'
 import {hints,padStatus} from './menu.js'
-import {readPad,dpadPress,padGroup,pulse,advancePulse,stopPulse} from './gamepad.js'
+import {readPad,dpadPress,padGroup,pulse,advancePulse,stopPulse,testPulse,rumbleCapabilities} from './gamepad.js'
 import {quickOrder} from './command-target.js'
 import {nextVision} from './vision.js'
 export class Controls{
@@ -517,7 +517,8 @@ export class Controls{
     if(app.padConnected!==connected||app.padUnavailable!==unavailable){
       app.padConnected=connected;app.padUnavailable=unavailable;this.updatePadStatus()
     }
-    if(!p)return
+    if(!p){this.hardware=null;return}
+    this.hardware=pads[p.index]
     if(this.waitNeutral){
       if(p.active)return
       this.was=[];this.waitNeutral=false
@@ -525,14 +526,36 @@ export class Controls{
     if(this.padIndex!==p.index){
       this.resetPad();this.was=[];this.padIndex=p.index
     }
-    this.hardware=pads[p.index]
     return p
   }
   stopRumble(){stopPulse(this.vibration)}
+  updateRumbleStatus(){
+    const el=$('#rumble-status')
+    if(!el)return
+    const pad=this.hardware
+    const info=pad?pad.id+' · '+rumbleCapabilities(pad):'No controller detected. Press a controller button.'
+    const status=info+' · '+(this.vibration.status||'Ready to test')
+    if(el.textContent!==status)el.textContent=status
+  }
+  testRumble(){
+    // Clicking the settings button switches to mouse input. Deliberately
+    // bypass the active-input and gameplay gates for this explicit test.
+    let pads
+    try{pads=navigator.getGamepads?.()}catch(error){
+      this.vibration.status='Controller access blocked: '+error.message
+      this.updateRumbleStatus();return
+    }
+    const p=pads&&readPad(pads,this.padIndex,this.app.settings.deadzone)
+    this.hardware=p&&pads[p.index]
+    testPulse(this.hardware,this.vibration)
+    this.updateRumbleStatus()
+  }
   rumble(action=false,amount=1,source){
     const app=this.app
-    if(app.pad&&!this.blurred&&!this.waitNeutral&&!document.hidden&&!app.waiting)
+    if(app.pad&&!this.blurred&&!this.waitNeutral&&!document.hidden&&!app.waiting){
+      this.vibration.triggerRumble=app.settings.triggerRumble===true
       pulse(this.hardware,app.settings.rumble,action,amount,this.vibration,source)
+    }
   }
   selectPair(direction){
     const app=this.app
@@ -564,6 +587,7 @@ export class Controls{
   poll(dt){
     if(this.blurred||document.hidden)return
     const app=this.app,p=this.controller()
+    this.updateRumbleStatus()
     if(!p){this.router.advance(dt);return}
     if(this.vibration.tail)advancePulse(this.vibration)
     const raw=p.buttons,last=this.rawWas
