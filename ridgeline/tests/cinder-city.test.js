@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {checkMission,at,bearing,dist,pos,World,mapBound} from '../src/world.js'
 import {Mission,neutral} from '../src/sim.js'
+import {inRange,incomingFire} from '../src/engagement.js'
 import {validate} from '../../ghost-studio/headless/validate.mjs'
 import {readMission,exportMission} from '../../ghost-studio/src/files.js'
 
@@ -68,4 +69,82 @@ test('the showcase runs a continuous two-minute hold with two finite armies and 
   assert.deepEqual(['mortar','artillery','smoke','flare'].map(k=>barrages.filter(r=>r.kind===k).length),[2,1,2,1])
   assert.ok(events.some(e=>e.kind==='counterattack')&&events.some(e=>e.kind==='crash'))
   assert.ok(map.studioEffects.cues.length>=35)
+})
+
+test('both armies close to 100 ft unless covering as Recon or returning fire',()=>{
+  const sim=new Mission(map,{battleSeed:47}),teams=sim.battlefield.teams
+  for(const [f,team] of teams.entries()){
+    const rifle=team.find(u=>u.hp&&u.kit==='rifleman')
+    const recon=team.find(u=>u.hp&&u.kit==='recon')
+    const attacker=teams[1-f].find(u=>u.hp&&u.kit==='support')
+    assert.ok(inRange(sim,rifle,attacker,30.48**2))
+    assert.ok(!inRange(sim,rifle,attacker,30.49**2))
+    assert.ok(inRange(sim,recon,attacker,40**2))
+    incomingFire(sim,attacker,rifle)
+    assert.ok(inRange(sim,rifle,attacker,40**2))
+    sim.time+=7.1
+    assert.ok(!inRange(sim,rifle,attacker,40**2))
+  }
+})
+
+test('both armies run down their lanes, fire on the move and use nearby cover',()=>{
+  const sim=new Mission(map,{battleSeed:47}),b=sim.battlefield
+  for(let tick=0;tick<30*7;tick++)sim.step(1/30)
+  for(const [f,team] of b.teams.entries()){
+    const live=team.filter(u=>u.hp)
+    const pushing=live.filter(u=>u.sprinting&&u.moving>4.5&&(u.home.z-u.z)*(f?-1:1)>23)
+    assert.ok(pushing.length>live.length*.75)
+  }
+  const moving=[0,0],ducked=new Set(),peeked=new Set()
+  for(let tick=0;tick<30*23;tick++){
+    sim.events.length=0
+    sim.step(1/30)
+    for(const e of sim.events)if(e.type==='shot'){
+      const u=sim.units[e.id]
+      if(!u.battle)continue
+      assert.ok(u.crouch&&!u.sprinting)
+      if(u.moving>.35)moving[u.group.f]++
+    }
+    for(const u of b.units)if(u.hp&&u.shelter){
+      const s=u.shelter
+      if(s.phase==='duck'){
+        assert.ok(u.crouch&&dist(u,s.spot)<.25)
+        if(!sim.world.visible(s.danger,u,s.danger.crouch?1.05:1.62,1.05))ducked.add(s)
+      }
+      if(s.phase==='peek'&&ducked.has(s)&&u.crouch&&u.moving>.35)peeked.add(u.group.f)
+    }
+  }
+  assert.ok(moving.every(n=>n>5))
+  assert.equal(peeked.size,2)
+  assert.ok(b.stats.losses.every(n=>n>0))
+})
+
+test('a wave avoids both commanders, spends only admitted seats and runs in from the rear',()=>{
+  const sim=new Mission(map,{coop:true,battleSeed:47}),b=sim.battlefield,w=sim.world
+  const [,bravo]=sim.players,visible=w.visible
+  // Even if only Bravo can see the entire southern deployment area,
+  // no replacements may appear there or be charged to the friendly side.
+  w.visible=p=>p===bravo
+  sim.time=18-1/30
+  sim.step(1/30)
+  assert.deepEqual(b.stats.waves,[0,1])
+  assert.deepEqual(sim.territory.reserves,[270,251])
+  w.visible=visible
+  const waiting=b.teams[0].filter(u=>u.waiting)
+  sim.time=36-1/30
+  sim.step(1/30)
+  const wave=waiting.filter(u=>u.hp)
+  assert.equal(wave.length,4)
+  assert.equal(sim.territory.reserves[0],266)
+  assert.equal(sim.territory.counts[0],40)
+  for(const u of wave){
+    assert.ok(u.home.z>150&&w.roadDistance(u.home.x,u.home.z)>3)
+    for(const p of sim.players)for(const h of [.4,1.1,1.62,1.8])
+      assert.ok(!w.visible(p,u.home,1.62,h))
+  }
+  for(let tick=0;tick<30*5;tick++)sim.step(1/30)
+  for(const u of wave){
+    assert.ok(u.home.z-u.z>12)
+    assert.ok(dist(u.home,u)<32)
+  }
 })

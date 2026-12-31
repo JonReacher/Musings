@@ -1,4 +1,23 @@
-import {dist2,pos} from '../world.js'
+import {bearing,dist2,point,pos} from '../world.js'
+import {eye} from '../combat.js'
+
+// Check the whole approach from both commanders, even if one is looking
+// away. Keep extra clearance for commanders arriving at driving speed.
+function exposed(sim,q){
+  const w=sim.world
+  for(const p of sim.players){
+    if(p.dead)continue
+    const d=dist2(p,q)
+    if(p.transport!=null&&d<(w.sight+7)**2||d<24**2)return true
+    if(d>w.sight**2)continue
+    const h=eye(p)
+    if(w.visible(p,q,h,1.62)||w.visible(p,q,h,1.8)||w.visible(p,q,h,1.1)||w.visible(p,q,h,.4))return true
+    // A pole can hide the centre ray while leaving both shoulders in view.
+    const across=bearing(p,q)+Math.PI/2
+    if(w.visible(p,point(q,across,.4),h,1.3)||w.visible(p,point(q,across,-.4),h,1.3))return true
+  }
+  return false
+}
 
 // A gate can use any walkable route to its destination. Retest every
 // segment against current hulls before reusing an earlier path.
@@ -26,7 +45,8 @@ function* positions(sim,f,opening){
   const open=gates.filter(p=>!world.blocked(p.x,p.z,.41)&&goals.some(q=>accessible(world,routes,p,q)))
   if(!open.length)return
   const angle=b.random()*2*Math.PI
-  for(let ring=0;ring<=6;ring++){
+  const screened=b.longApproach&&time>0
+  for(let ring=0;ring<=(screened&&!opening?3:6);ring++){
     const slots=ring*6||1
     for(let i=0;i<slots;i++){
       const a=angle+i*2*Math.PI/slots
@@ -34,9 +54,10 @@ function* positions(sim,f,opening){
         const p=open[(j+b.stats.waves[f])%open.length]
         const q=pos(p.x+ring*1.65*Math.cos(a),p.z+ring*1.65*Math.sin(a))
         if(!opening&&(dist2(q,zone)<=zone.radius**2||world.roomAt(q.x,q.z)))continue
-        if(time>0&&sim.players.some(v=>!v.dead&&dist2(v,q)<8**2))continue
+        if(time>0&&!screened&&sim.players.some(v=>!v.dead&&dist2(v,q)<8**2))continue
         if(world.blocked(q.x,q.z,.41)||!world.clear(q,p,.36))continue
         if(sim.combatants.some(v=>!v.dead&&dist2(v,q)<1.15**2))continue
+        if(screened&&exposed(sim,q))continue
         yield q
       }
     }
@@ -53,21 +74,35 @@ export function muster(sim,f,opening,activate){
   const space=side.cap-seats-b.teams[f].reduce((n,u)=>n+(u.hp>0),0)
   const limit=Math.min(space,requested)
   if(limit<=0)return
-  const places=positions(sim,f,opening)
-  let count=0,first
-  for(const u of b.teams[f]){
-    if(u.hp>0||time+1e-8<u.returnAt)continue
-    const q=places.next().value
-    if(!q)break
+  const ready=b.teams[f].filter(u=>!u.hp&&time+1e-8>=u.returnAt).slice(0,limit)
+  if(!ready.length)return
+  const places=[]
+  for(const q of positions(sim,f,opening)){
+    if(places.some(p=>dist2(p,q)<1.15**2))continue
+    places.push(q)
+    if(places.length===ready.length)break
+  }
+  const count=places.length
+  ready.length=count
+  if(b.longApproach){
+    // Match the full wave left-to-right across the axis of advance. A
+    // greedy choice can leave the last pair crossing the whole column.
+    const base=b.config.bases[f],zone=b.config.territory
+    const across=p=>p.x*(base.z-zone.z)-p.z*(base.x-zone.x)
+    const lane=u=>across(b.points[u.group.point])
+    places.sort((a,c)=>across(a)-across(c))
+    ready.sort((a,c)=>lane(a)-lane(c))
+  }
+  for(const [i,q] of places.entries()){
+    const u=ready[i]
     activate(sim,u,q)
-    first??=u
     u.march=opening?side.route.length:0
     u.lastAdvance=time;u.lastPosition=q
-    if(++count>=limit)break
   }
   t.deployed[f]+=count
   if(opening)t.starting[f]+=count
   else if(count){
+    const first=ready[0]
     t.reserves[f]-=count
     b.stats.waves[f]++
     b.arrival[f]=time

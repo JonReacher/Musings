@@ -12,9 +12,12 @@ function state(){
   const {sim:s,net,view,side}=game,op=s.operation
   if(game.screen!=='game'||!net?.streaming||!s.coop||s.status!=='live'||view.env.assetQuality!=='high')
     throw Error('Expected a live co-op deployment with High assets on both sides')
+  // JSON transmits -0 as 0 when a soldier crosses a map axis. Compare
+  // the same centimetres on both sides without retaining the sign of zero.
+  const cm=value=>Math.round(100*value)+0
   const units=s.units.map(u=>{
     const p=net.replica?.targets[u.id]??u
-    return [u.id,u.side,u.role,u.slot,u.hp,!!u.waiting,u.kit,Math.round(100*p.x),Math.round(100*p.z)]
+    return [u.id,u.side,u.role,u.slot,u.hp,!!u.waiting,u.kit,cm(p.x),cm(p.z)]
   })
   const zone=s.map.battlefield?.territory,t=s.territory
   const goals=zone&&!op?[['territory',zone.x,zone.z,zone.radius,zone.ratio,zone.hold,zone.minimum]]:

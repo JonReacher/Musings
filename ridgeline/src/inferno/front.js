@@ -6,6 +6,7 @@ import {ARMORY} from '../arsenal.js'
 import {WEAPONS,equipGuard} from '../kits.js'
 import {coverSpot} from '../tactics.js'
 import {clearMine} from '../equipment.js'
+import {CONTACT_RANGE,seekCover,advanceSection} from './assault.js'
 
 const SIZE=4
 export const faction=u=>u.side===2?1:0
@@ -33,6 +34,9 @@ export function startBattle(sim,add,seed){
   const sides=config.territory?.sides
   if(sides){
     const zone=config.territory
+    // A city deeper than rifle contact range has room for a rear echelon.
+    // Compact control maps can have a single exposed gate beside the ring.
+    b.longApproach=zone.radius>CONTACT_RANGE
     b.sectors=b.points.map((p,i)=>i).filter(i=>dist2(b.points[i],zone)<zone.radius**2)
     b.lanes=(config.vehicles??[]).filter(v=>v.kind==='tank'||v.kind==='apc')
     b.nextWave=sides.map(side=>side.interval)
@@ -45,6 +49,7 @@ export function startBattle(sim,add,seed){
     for(let j=0;j*SIZE<slots;j++){
       const group={f,index:j,point:j%3,units:[],change:6+b.random()*4,contact:null}
       if(sides)group.point=b.sectors[j%b.sectors.length]
+      if(b.longApproach){group.leader=-1;group.order='advance';group.pressing=false}
       b.groups[f].push(group)
       for(let i=0;i<SIZE&&b.teams[f].length<slots;i++){
         const u=add(f?'guard':'auxiliary',f?2:4,-1,config.bases[f],f?Math.PI:0)
@@ -94,7 +99,8 @@ function activate(sim,u,q){
     moving:0,stress:0,injuryTime:0,blastTime:0,pinTime:0,suppression:0,pressureHold:0,pressureTime:0,
     hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,
     alert:0,known:0,tagged:0,firedUntil:0,phase:'advance',path:[],routeTime:0,coverAfter:0,
-    shelter:null,crouch:false,reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
+    shelter:null,crouch:false,sprinting:false,failed:false,returning:false,settle:0,
+    reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
     goal:sim.territory?post(sim,u,b.points[point]):position(world,b.points[point],u.rank,f,b.random)})
   equip(u,u.rank,sim.territory)
 }
@@ -125,25 +131,34 @@ export function reinforce(sim,f,start,preferred){
 // Prefer courtyards and building edges, leaving room on the armored lanes.
 function post(sim,u,p,defending=false){
   const {world,battlefield:b}=sim,zone=b.config.territory
-  // In a deep city one pair covers each approach while the other crosses.
-  // Watch the rear streets from inside the ring, rotating the pairs on
-  // successive orders so a section can replace the lead under pressure.
+  // Both pairs go to the front. The second covers the near edge, then
+  // follows the lead across the position once the section has a foothold.
   const base=b.config.bases[u.group.f],length=Math.hypot(base.x-p.x,base.z-p.z)||1
-  const depth=Math.max(0,zone.radius-35)
   const guard=(u.rank>>1)===(u.group.index+Math.floor(sim.time/67))%2
-  const setback=depth*(guard ? .79 : .27)
-  let best=p
+  const depth=(u.rank>=2 ? .94 : .36)-(u.group.pressing ? .6 : 0)
+  const setback=b.longApproach?p.radius*depth:Math.max(0,zone.radius-35)*(guard ? .79 : .27)
+  const allies=b.longApproach?b.teams[u.group.f]:u.group.units
+  let best=p,fallback=p
   for(let i=0;i<5;i++){
-    const angle=b.random()*Math.PI*2,r=(.23+b.random()*.88)*p.radius
+    const angle=b.random()*Math.PI*2,r=(.23+b.random()*.88)*p.radius*(b.longApproach?.67:1)
     const q=pos(p.x+Math.cos(angle)*r+(base.x-p.x)*setback/length,
       p.z+Math.sin(angle)*r+(base.z-p.z)*setback/length)
     if(dist2(q,zone)>(zone.radius-.6)**2||world.blocked(q.x,q.z,.46)||
       b.lanes.some(v=>edgeDist(v.from,v.to,q.x,q.z)<3)||
-      u.group.units.some(a=>a!==u&&a.hp&&a.goal&&dist2(a.goal,q)<2.25)||!world.nav.reachable(p,q))continue
-    best=q
-    if(!defending||world.blocked(q.x,q.z,1.8))break
+      allies.some(a=>a!==u&&a.hp&&a.goal&&dist2(a.goal,q)<2.25)||!world.nav.reachable(p,q))continue
+    // A protected corner that cannot see the street can strand a whole
+    // pair indoors. Keep the first clear firing lane as a fallback.
+    if(b.longApproach){
+      fallback=q
+      if(!world.visible(q,p,1.05,1.1))continue
+      if(best===p)best=q
+      if(world.blocked(q.x,q.z,1.8))return q
+    }else{
+      best=q
+      if(!defending||world.blocked(q.x,q.z,1.8))break
+    }
   }
-  return best
+  return best===p?fallback:best
 }
 
 function cityOrders(sim,g,living){
@@ -156,6 +171,7 @@ function cityOrders(sim,g,living){
     g.change=time+b.random()
   }
   if(time<g.change)return
+  const previous=g.order
   const regroup=living.length===1||living.every(u=>u.stress>0)
   g.order=contest?'contest':guard?'defend':regroup?'regroup':'advance'
   g.change=time+(guard?12:contest?4:7)+b.random()*4
@@ -168,8 +184,17 @@ function cityOrders(sim,g,living){
     // The defending side preserves its anchor. A depleted section joins
     // another element. Attackers alternate direct pressure and flanking.
     const flank=contest&&g.index%2&&enemy===0
-    const score=need+(flank?4:contact)+(i===g.point?(guard?4:1.5):0)-assigned*2.5+b.random()*2
+    const stay=guard?4:b.longApproach?3:1.5
+    const score=need+(flank?4:contact)+(i===g.point?stay:0)-assigned*2.5+b.random()*2
     if(score>best){best=score;point=i}
+  }
+  if(b.longApproach){
+    const same=point===g.point
+    const settled=living.some(u=>time-u.lastAdvance>6&&dist2(u,u.goal)<1)
+    const pressing=!guard&&!regroup&&(b.points[point].owner===f||same&&(settled||g.pressing))
+    // Don't roll a new street corner every time the planner wakes up.
+    if(same&&previous===g.order&&pressing===g.pressing&&!living.some(u=>u.failed))return
+    g.pressing=pressing
   }
   g.point=point
   for(const u of living){
@@ -263,7 +288,7 @@ function choose(sim,u){
     for(const v of list){
       if(!v.hp||faction(v)===g.f)continue
       const d=dist2(u,v)
-      const range=b.director?.phase==='lull'?11:sim.territory?(v.hidden?14:v.crouch?38:48):
+      const range=b.director?.phase==='lull'?11:sim.territory?(v.hidden?14:v.crouch?38:CONTACT_RANGE):
         v.side<2?(v.hidden?14:v.crouch?22:32)*(u.kit==='recon'?1.45:1):48
       if(d>range*range||!inRange(sim,u,v,d))continue
       const score=d*(v.id===u.target?.6:v.id===g.contact?.8:1)
@@ -276,7 +301,8 @@ function choose(sim,u){
     g.contact=target.id;g.last=pos(target.x,target.z);g.until=time+1.8
     u.phase='engage'
   }else u.phase='advance'
-  if(u.stress&&u.threat&&time>=u.coverAfter&&b.coverBudget){
+  if(b.longApproach)seekCover(sim,u,target)
+  else if(u.stress&&u.threat&&time>=u.coverAfter&&b.coverBudget){
     b.coverBudget--
     u.coverAfter=time+4
     const spot=coverSpot(sim,u,u.threat,6)
@@ -295,11 +321,15 @@ function advance(sim,u,dt){
     u.routeTime=0
     u.returning=retreat
   }
-  if(time>=u.shelter?.until){
+  if(!b.longApproach&&time>=u.shelter?.until){
     u.shelter=null
     if(sim.territory)u.routeTime=0
   }
-  if(!retreat&&(sim.mines.length||u.clearing)&&clearMine(sim,u,dt))return
+  if(!retreat&&(sim.mines.length||u.clearing)&&clearMine(sim,u,dt)){
+    u.sprinting=false
+    return
+  }
+  if(b.longApproach)return advanceSection(sim,u,dt)
   const goal=retreat?b.config.bases[g.f]:u.shelter?.spot||(sim.territory?marchGoal(sim,u):u.goal)
   const hold=dist2(u,goal)<1.6
   const urgent=g.order==='contest'&&sim.territory.held>=b.config.territory.hold/2
@@ -346,6 +376,7 @@ export function redirect(sim,f,point){
     if(score>best){best=score;group=g}
   }
   if(!group||sim.territory&&!b.sectors.includes(point))return false
+  if(b.longApproach)group.pressing=false
   group.point=point;group.change=time+14
   for(const u of group.units)if(u.hp){
     u.goal=sim.territory?post(sim,u,b.points[point]):position(world,b.points[point],u.rank,f,b.random)

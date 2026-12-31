@@ -74,7 +74,9 @@ for(const side of territory.sides)side.reserve=150
 const [friendly,enemy]=territory.sides
 friendly.starts.push(pos(83,231),pos(108,239))
 enemy.starts.push(pos(-24,-80),pos(24,-80),pos(72,-80),pos(-72,-80),pos(118,295))
-enemy.spawns.push(pos(-89,-298),pos(61,-334))
+// Use the farms and fuel park behind the city, off the jeep routes.
+friendly.spawns=[pos(-105,287),pos(-48,318),pos(108,290)]
+enemy.spawns=[pos(-53,-277),pos(33,-300),pos(100,-335),pos(-89,-298),pos(61,-334)]
 vehicles.find(v=>v.f&&v.kind==='apc'&&v.from.x>0).from=pos(72,-333)
 
 // Graded by Studio's smooth paint kernel. Keep roads on the valley floor

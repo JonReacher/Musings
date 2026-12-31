@@ -21,6 +21,10 @@ export function incomingFire(sim,attacker,victim){
 export const answering=(sim,u,v)=>sim.incoming?.get(recipient(sim,u))?.get(v)>sim.time
 export const directed=o=>o?.mode==='focus'||o?.mode==='suppress'||o?.mode==='move'&&o.assault
 export function inRange(sim,u,v,d=dist2(u,v)){
+  // Both advancing armies close to the same distance before opening fire.
+  // Marksmen cover the approach and anyone taking fire can answer it.
+  if(u.battle&&sim.battlefield?.longApproach)
+    return d<=squadRange**2||u.kit==='recon'||answering(sim,u,v)
   if(hostile(u)){
     if(sim.difficulty!=='veteran'||u.kit==='recon'||d<=veteranRange**2)return true
   }else if(d<=squadRange**2)return true

@@ -68,7 +68,7 @@ for(let i=1;i<=seconds*30&&sim.status==='live';i++){
     heap.push(process.memoryUsage().heapUsed/(1<<20))
     // Recount into separate scratch counters outside the measured tick.
     if(t){
-      const sample={units:sim.units,map:sim.map,territory:{active:[0,0],counts:[0,0]}}
+      const sample={units:sim.units,map:sim.map,territory:{active:[0,0],counts:[0,0],report:{samples:[]}}}
       const wallStart=wall&&performance.now(),start=when()
       for(let n=0;n<64;n++)countForces(sample)
       controls.push((when()-start)/64)
