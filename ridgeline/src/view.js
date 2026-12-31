@@ -142,7 +142,7 @@ export class View {
     this.shadows=createShadows(this)
     this.matrix=new T.Matrix4()
     for(const p of this.people)this.scene.add(p.root)
-    this.contacts=createContacts(this.people.length+1,this.shade)
+    this.contacts=createContacts(this.people.length,this.shade,Math.max(2,sim.world.jeepStarts.length))
     this.scene.add(this.shadows,this.contacts)
     this.beacon=new T.Group()
     const ring=new T.Mesh(new T.RingGeometry(4.68,4.78,54),new T.MeshBasicMaterial({color:0x7ef7cd,side:T.DoubleSide,transparent:true,opacity:.68}))

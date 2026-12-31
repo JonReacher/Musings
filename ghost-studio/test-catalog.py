@@ -37,7 +37,8 @@ def exercise(browser):
     }''', arg=selector)
     palette = find(selector)
     kinds = palette.evaluate_all('bs=>bs.map(b=>b.dataset.kind)')
-    assert len(kinds) == len(set(kinds)) == 65
+    assert len(kinds) == len(set(kinds)) == 66
+    assert 'jeep' in kinds
     # Only the fir uses an embedded image. All other previews come from
     # the game's geometry, including visual handles for ground and fire.
     blank = palette.evaluate_all('''bs=>bs.filter(b=>{
@@ -83,7 +84,7 @@ def exercise(browser):
     tab.wait_for_selector('[data-screen=pause]')
     assert not errors, errors
     tab.close()
-    print('All 65 scenery previews, stamps, export, clean import and night deployment passed.')
+    print('All 66 scenery previews, stamps, export, clean import and night deployment passed.')
 
 
 if __name__ == '__main__':

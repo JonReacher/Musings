@@ -202,9 +202,9 @@ export function environment(scene,sim,assetQuality='basic'){
       const substantial=batch.room||kind==='rock'||batch.indexCount+batch.trim.indexCount>12000
       finished=--batch.remaining===0&&substantial?batch:null
       return batch
-    },trees,bushes,lights)
+    },trees,bushes,lights,!sim.jeeps)
     if(finished)pack(finished)
-  }else populate(sim.map,random,tile,trees,bushes,lights)
+  }else populate(sim.map,random,tile,trees,bushes,lights,!sim.jeeps)
   regionalHorizon(sim.map,rim,tile,settings)
   if(blackout)lights.length=0
   const authoredTrees=trees.length

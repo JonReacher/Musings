@@ -81,7 +81,7 @@ function validate(b,k){
 }
 test('every High asset adds detail on slopes without changing plans, occluders, lights, foliage placement or subsequent rolls',()=>{
   const scenery=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3])
-  assert.equal(scenery.length,65)
+  assert.equal(scenery.length,66)
   let painted=0
   for(const k of scenery)for(const r of [0,1,2,3]){
     const map={version:1,items:[item(k,-7,9,r,[.5,1,1.35,2][r])],
@@ -110,7 +110,7 @@ test('every High asset adds detail on slopes without changing plans, occluders, 
   assert(painted>=60)
 })
 
-test('local quality is independent of pack decoration and weather on all 65 placements',()=>{
+test('local quality is independent of pack decoration and weather on all 66 placements',()=>{
   const items=Object.keys(fieldTypes).filter(k=>fieldTypes[k][3]).map((k,i)=>
     item(k,(i%8-4)*19,((i>>3)-4)*21,i%4,.94))
   for(const [detail,region] of [['basic','coast'],['high','snow']]){

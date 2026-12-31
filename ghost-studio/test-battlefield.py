@@ -100,7 +100,7 @@ with sync_playwright() as pw:
     assert exported == authored
 
     click('open')
-    find('[data-do=ed-template]', has_text='Ash Crossing').click()
+    find('[data-do=ed-template]').filter(has=tab.get_by_text('Ash Crossing', exact=True)).click()
     click('battlefield')
     valid()
     assert '8 support routes' in find('#bf-rows').inner_text()

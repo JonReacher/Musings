@@ -1,5 +1,5 @@
 import {cursorAt,mapStatus,place} from '../../ridgeline/src/editor-state.js'
-import {dist,edgeDist,fieldTypes,item,mapBound,pos,rng,size,TAU} from '../../ridgeline/src/world.js'
+import {dist,edgeDist,fieldTypes,item,mapBound,MAX_JEEPS,pos,rng,size,TAU} from '../../ridgeline/src/world.js'
 import {plantingSites} from './population.js'
 import {sitePlan} from './sites.js'
 
@@ -33,6 +33,8 @@ export function assetStroke(map,{kind,mode,radius,spacing,rotation,scale,snap},s
   }
 
   if(mode!=='paint')throw Error('Choose Paint or Erase.')
+  const limit=kind==='jeep'?MAX_JEEPS-map.items.filter(o=>o.k==='jeep').length:Infinity
+  if(kind==='jeep')scale=1
   const accept=plantingSites(map,{spacing}),bound=mapBound(map)
   const random=rng(map.seed+map.items.length+Math.round(start.x*197+start.z*7919))
   const {w,d}=size({k:kind,r:rotation,s:scale})
@@ -40,7 +42,7 @@ export function assetStroke(map,{kind,mode,radius,spacing,rotation,scale,snap},s
   const attempts=Math.ceil(Math.PI*(radius/pitch)**2*1.65)
   function plant(p){
     const o=item(kind,p.x,p.z,rotation,scale)
-    if(accept(o))points.push(o)
+    if(points.length<limit&&accept(o))points.push(o)
   }
   function dab(p){
     // A small brush still paints a single row. Keep the centre precise,
@@ -70,7 +72,7 @@ export function assetStroke(map,{kind,mode,radius,spacing,rotation,scale,snap},s
     from=to
   }
   dab(start)
-  return {type:'asset',mode,points,stroke,apply(draft,checkRoutes=true){
+  return {type:'asset',mode,points,stroke,limit,apply(draft,checkRoutes=true){
     for(const p of points)place(draft,kind,p,rotation,scale)
     if(checkRoutes){
       const status=mapStatus(draft)

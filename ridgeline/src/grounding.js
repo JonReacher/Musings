@@ -1,4 +1,5 @@
 import {alpine,size} from './world.js'
+import {jeepGround} from './jeep-layout.js'
 import {slopeMatrix,vehicleGround} from './vehicle-ground.js'
 
 // Props and projectile sweeps must land on the same triangles, including on
@@ -60,7 +61,7 @@ const supports={
   cargo:[1.22,3.03],sandbags:[2.04,.41],logPile:[1.88,.87],hay:[1.86,.88],
   gabion:[1.81,.57],boat:[1.02,2.6]
 }
-export const fitsSlope=k=>k==='truck'||k==='armor'||Object.hasOwn(supports,k)
+export const fitsSlope=k=>k==='jeep'||k==='truck'||k==='armor'||Object.hasOwn(supports,k)
 
 // Fit the base, keeping the long axis on its chosen compass heading. Uneven
 // triangles can leave a rigid base balancing on one point. Seat the downhill
@@ -86,6 +87,7 @@ function fitBase(o,ground){
 }
 
 export function placement(o,ground){
+  if(o.k==='jeep')return jeepGround(o,ground)
   if(o.k==='truck'||o.k==='armor')return vehicleGround(o,ground)
   if(supports[o.k])return fitBase(o,ground)
   if(hasSkirt(o.k)){

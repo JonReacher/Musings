@@ -54,6 +54,14 @@ Return to the editor, choose **Playtest** again and set **Time of day → Night*
 
 In **Playtest**, look slightly up and to the right from the starting point. Go east along the street past the smoking car. Stop just inside the freight shed by the prisoner, wait for a teammate and press **E**. After the release, continue east through the shed to the extraction circle. Try **Day** in the next briefing. Cinder Lane uses **Always** so the car still burns.
 
+## Place drivable jeeps
+
+For an example, select **Open**, search for **jeeps** and choose **Ash Crossing District - Jeeps**. Two jeeps are beside the squad starts and a third is at Quarry Gate. Choose **The Parish Circuit** in Playtest for a tour without enemies.
+
+Choose **Assets → Vehicles & cargo → Jeep** or search for **jeep**. Click on the map or in 3D to park one. Use **R** to turn the hood a quarter turn. Leave space beside the vehicle for boarding and a clear stretch ahead to drive away. In **Playtest**, stand beside a jeep and press **E** to drive. Press **E** again to get out.
+
+Each jeep seats a driver and four squadmates. You can place up to 32 at their fixed size. Placing the first jeep replaces automatic parking at both squad starts. Remove all placed jeeps to restore automatic parking. Use the updated Commander for exported missions and on both ends of co-op.
+
 ## Build with the environment packs
 
 1. Choose **Packs**. A region suggests ground colours, vegetation, distant scenery, roads, fog and ambient sounds. Choose **Basic** or **High** under **Pack decoration**. This controls the regional trim and vegetation density saved in the mission. Try **Preview in 3D** and frame a marker to get closer. **Cancel** discards the preview. **Apply** changes the look without adding objects or replacing your terrain. Use **Mission** to adjust fog, sky, automatic lights or exposure.
@@ -104,7 +112,7 @@ If a case tilts into its own approach on a hill, try rotating it. If that fails,
 
 Choose **Asset quality** below **Operations**. **High** is the default and includes detailed buildings, interiors, vehicles, plants, props and surface finishes. **Basic** keeps the original assets and uses less memory on dense maps.
 
-Each player can choose their own quality level for the same pack. Switch levels with **3D** open to compare the same view. All 65 library thumbnails update, and the next playtest uses that level. Camera position, selection, undo history and mission data stay intact. The 2D plan uses the same symbols and footprints for both levels.
+Each player can choose their own quality level for the same pack. Switch levels with **3D** open to compare the same view. All 66 library thumbnails update, and the next playtest uses that level. Camera position, selection, undo history and mission data stay intact. The 2D plan uses the same symbols and footprints for both levels.
 
 For a close comparison, open **Cinder Lane → 3D → Find fire**. Pause the fire and switch **Asset quality**. Look at the brick edges, shutters, street surface and smoke around the upper windows. The flames stay at the same moment, and the numbered button advances to the next fire in either setting.
 
@@ -129,7 +137,7 @@ Choose **Open → Pine Hollow** for an editable rescue on a 192 m hillside. Pres
 
 ## Paint or erase one asset type
 
-1. Choose **Assets**, then a thumbnail such as **Pine**. The right panel offers **Place**, **Paint** and **Erase** for each of the 65 environmental assets. This works on the map and in 3D.
+1. Choose **Assets**, then a thumbnail such as **Pine**. The right panel offers **Place**, **Paint** and **Erase** for each of the 66 environmental assets. This works on the map and in 3D.
 2. Choose **Paint**. Set **Radius** and minimum centre **Spacing** in metres. The size buttons change the asset itself. For low ground cover choose **Thicket → Low ground cover · 55%**. Green dots preview placements. The brush leaves space for other objects, trails, patrols, doors and mission markers. Use **Place** for precise manual placement.
 3. Choose **Erase** on the right to remove only the chosen type. Red crosses mark centres inside the brush. All sizes and rotations of that type match, including hand-placed and scattered objects. Other kinds, trails and markers stay. **Erase one** on the left is the general single-object tool.
 4. Click or drag. Release to commit the entire stroke, or press **Esc** during the drag to cancel it. In brush mode, **X** switches Paint and Erase and **[ ]** adjust the radius. **Ctrl+Z** undoes one stroke. **Ctrl+Shift+Z** redoes it. Choosing another asset returns to Place.

@@ -399,7 +399,7 @@ class GhostCommander {
         this.disposeView()
       }
       const v=this.view??=new View($('#world'),backend,adaptive)
-      const sim=new Mission(map,{world,coop,difficulty,squads,night,jeeps:!coop||this.net?.jeeps===true})
+      const sim=new Mission(map,{world,coop,difficulty,squads,night,jeeps:!coop||!this.net||this.net.jeeps===true})
       if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)
       this.run=source.version===5?{source,selection:{...selection}}:null

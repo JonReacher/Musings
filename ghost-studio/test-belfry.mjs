@@ -51,7 +51,13 @@ for(const {file,building,path,rescue,always} of towns){
         }
         s.inputs[side].z=0
       }
-      if(side)walk(path)
+      if(side){
+        // Alpha's jeep can park across Bravo's approach to the centre lane.
+        const approach=s.world.nav.path(p,path)
+        assert.ok(approach.length)
+        for(const waypoint of approach)walk(waypoint)
+        assert.ok(dist(p,path)<=.13)
+      }
       walk(rescue)
       tick(60)
       const action=s.nextInteraction(side)

@@ -13,7 +13,7 @@ const categories=[
   ['Mission',singles],
   ['Enemies',actors],
   ['Structures',['cabin','barn','chapel','shed','wall','fence','crate']],
-  ['Vehicles',['truck','armor']],
+  ['Vehicles',['truck','armor','jeep']],
   ['Terrain',['fir','rock','bush','road']]
 ]
 const village=Object.keys(fieldTypes).filter(k=>!Object.hasOwn(types,k)&&!isTheaterProp(k))
@@ -43,6 +43,7 @@ const symbols={
   wall:'M2 5h20v15H2zM2 10h20M2 15h20M8 5v5m8-5v5m-4 0v5m-4 0v5m8-5v5',
   fence:'M3 21V6l2-3 2 3v15m10 0V6l2-3 2 3v15M7 9h10M7 16h10',
   crate:'M3 5h14v14H3zM3 5l14 14M3 19 17 5m3-2h1v14',
+  jeep:'M2 15V9h7l2-5h6l3 5h2v6h-2M14 15h-4M4 15H2M7 19a3 3 0 1 1 0-6 3 3 0 1 1 0 6ZM17 19a3 3 0 1 1 0-6 3 3 0 1 1 0 6ZM9 9h11M14 4v5',
   truck:'M2 16V6h12v10h-4m4-6h4l4 4v2h-2M7 16H2m12 0h2M6 18a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm10 0a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z',
   armor:'M3 15 1 10h5l3-4h6l3 4h2l3 5H3ZM4 15a3 3 0 0 0 3 5h10a3 3 0 0 0 3-5M13 6V3h5M8 17v1m4-1v1m4-1v1',
   fir:'M12 2 5 12h3l-5 7h18l-5-7h3ZM12 19v3',
@@ -70,6 +71,7 @@ const tips={
   wall:'Stone blocks a crouched soldier’s line of sight.',
   fence:'Stops movement while leaving a clear view through the rails.',
   crate:'A low stack provides cover for crouching soldiers.',
+  jeep:'Drive with up to four squadmates. Placed jeeps replace automatic parking at both starts. Leave room to board and pull away.',
   truck:'Unarmored, parked. One AT hit disables it. The wreck remains solid cover.',
   armor:'Parked armored carrier. Two light AT hits or one heavy AT hit disable it. The wreck remains cover.',
   fir:'Drag to plant a row of trees. Each trunk blocks movement.',
@@ -115,15 +117,15 @@ function glyph(k,px=20){
 const toolButton=k=>`<button class="ed-tool" data-do="ed-tool" data-kind="${k}" aria-pressed="false" title="${esc(tips[k])}">${glyph(k)}<span>${toolName(k)}</span></button>`
 export const maxRadius=bound=>bound>112?96:32
 const maxScale=(k,bound)=>features[k]?maxRadius(bound)/8:2
-const scalable=k=>!!features[k]||!!fieldTypes[k]?.[3]
-const rotatable=k=>k==='guard'||scalable(k)&&!brush(k)
+const scalable=k=>k!=='jeep'&&(!!features[k]||!!fieldTypes[k]?.[3])
+const rotatable=k=>k==='guard'||k==='jeep'||scalable(k)&&!brush(k)
 const brush=k=>!!features[k]||k==='fir'||k==='bush'
 const direction=['North','East','South','West']
 const format=n=>Number(n.toFixed(1))
 // Inspect the original ground when previewing a grade, including while
 // dragging away from an existing pad. A steep site is advice, not a veto.
 function groundInfo(el,k,o,terrain){
-  const pad=isFoundation(k),skirt=hasSkirt(k),vehicle=k==='truck'||k==='armor'
+  const pad=isFoundation(k),skirt=hasSkirt(k),vehicle=k==='truck'||k==='armor'||k==='jeep'
   let text=pad?'Levels ground at doors':skirt?'Level foundation':vehicle?'Wheels follow terrain':
     ['wall','fence','adobe'].includes(k)?'Follows ground along span':
     ['crate','desk','barrier'].includes(k)?'Base follows slope':'Anchored to ground'
@@ -372,11 +374,12 @@ export class Editor{
     }
     const point=this.sel?.end?o.to:o
     const coord=point?`${this.sel?.end?'End · ':''}${gridName(point,this.chart.bound)} · ${format(point.x)} / ${format(point.z)} m`:''
-    const details=scalable(k)&&!features[k]?size({k,r:rot,s:scale}):null
+    const details=fieldTypes[k]?.[3]?size({k,r:rot,s:scale}):null
     const dimensions=features[k]?`${radius(scale)} m radius`:details?`${format(details.w)} × ${format(details.d)} m`:''
     let props=''
-    if(rotatable(k))props+=`<div class="ed-prop-row">${btn('Rotate','ed-rotate','rotate','slim')}<span class="mono">${k==='guard'?direction[rot]:(rot*90)+'°'}</span></div>`
-    if(scalable(k))props+=`<div class="ed-prop-row">
+    if(rotatable(k))props+=`<div class="ed-prop-row">${btn('Rotate','ed-rotate','rotate','slim')}<span class="mono">${k==='guard'||k==='jeep'?direction[rot]:(rot*90)+'°'}</span></div>`
+    if(k==='jeep')props+='<div class="ed-prop-row"><span>Fixed size</span><span class="ed-size">'+dimensions+'</span></div>'
+    else if(scalable(k))props+=`<div class="ed-prop-row">
       <div class="row">${iconBtn('minus','ed-smaller','Smaller ('+this.app.input.label('smaller',false)+')',scale<=.5?'disabled':'')}
         <span class="mono">${Math.round(scale*100)}%</span>${iconBtn('plus','ed-larger','Larger ('+this.app.input.label('larger',false)+')',scale>=maxScale(k,this.chart.bound)?'disabled':'')}</div>
       <span class="ed-size">${dimensions}</span></div>`

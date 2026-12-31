@@ -38,7 +38,11 @@ function temp(t){
 }
 
 test('catalog reflects the Studio library and compact locations have stable, scoped seeds',()=>{
-  assert.equal(catalog('assets').length,65)
+  assert.equal(catalog('assets').length,66)
+  const [jeep]=catalog('assets','jeep')
+  assert.equal(jeep.group,'Vehicles & cargo')
+  assert.ok(jeep.drivable&&jeep.replacesAutoParking)
+  assert.equal(jeep.scale,1)
   assert.ok(catalog('assets','church').some(o=>o.k==='churchRuin'))
   assert.ok(catalog('sites','fort').options.density)
   assert.ok(catalog('biomes','forest').mix.fir)

@@ -116,7 +116,7 @@ export function groundMask(map,poles=[],terrain=map.terrain??alpine,high=false){
     }
     for(const o of map.items){
       const {x,z,k,s}=o,{w:a,d:b,h}=size(o)
-      if(!h||reshapesGround(k))continue
+      if(!h||k==='jeep'||reshapesGround(k))continue
       ao.save();ao.translate(x,z);shade.save();shade.translate(x,z)
       const crown=k==='oak'||k==='poplar'
       const ell=crown||k==='fir'||k==='bush'||k==='rock'||k==='banana'||k==='blaze'

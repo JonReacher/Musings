@@ -51,7 +51,7 @@ Use a UTF-8 JSON object. Unknown recipe keys and duplicate properties fail. Only
 | `landmarks` | Named positions. IDs start with a letter and contain up to 40 letters, digits, underscores or hyphens. |
 | `regions` | Named brush strokes applied in document order. Give each `brush`, `at` or `path`, and `radius` in metres (2 to half the map side, default 16). See below. |
 | `roads` | Named paths of two or more positions. Up to 46 roads and 240 points total. Straight connections, bends and grading are described below. |
-| `props` | Named explicit placements such as `{"tower":{"k":"mast","at":"hill","r":1,"s":1}}`. Rotation is 0–3 quarter turns and scale is 0.5–2. Place important vehicles and story props here so site generation keeps clear. |
+| `props` | Named explicit placements such as `{"tower":{"k":"mast","at":"hill","r":1,"s":1}}`. Rotation is 0–3 quarter turns and scale is 0.5–2 for scalable assets. For a drivable jeep use `{"scout":{"k":"jeep","at":[-6,32],"r":1}}` inside `props`. Jeeps use scale 1 and face north, east, south or west for turns 0–3. You can place up to 32. Placing any jeep replaces automatic parking for both squads. Place important vehicles and story props here so site generation keeps clear. |
 | `sites`, `scatter` | Ordered dictionaries of named building plans and vegetation or prop passes. See [site parameters](sites.md). An explicit seed overrides the independent seed derived from the world seed and entry name. |
 | `mission` | Classic layout, enemies and release settings. Every operation file also has this playable base. |
 | `operations`, `deployment` | Up to eight editable plans. Deployment chooses `index` (1 by default, 0 for classic) and `seed` (world seed by default). |

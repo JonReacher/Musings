@@ -1,5 +1,5 @@
 import {$,ico,read,toast,write} from '../../ridgeline/src/ui.js'
-import {fieldTypes,LEGACY_ITEMS,TAU} from '../../ridgeline/src/world.js'
+import {fieldTypes,LEGACY_ITEMS,MAX_JEEPS,TAU} from '../../ridgeline/src/world.js'
 import {ALPHA,FOE} from '../../ridgeline/src/cartography.js'
 import {maxRadius} from '../../ridgeline/src/editor.js'
 
@@ -65,7 +65,7 @@ export function brushControls(ed,panel){
   panel.querySelector('#ed-grounding').remove()
   panel.querySelector('#ed-site').remove()
   if(erase)panel.querySelector('.ed-controls').remove()
-  else{
+  else if(tool!=='jeep'){
     $('[data-do=ed-smaller]').title='Smaller asset'
     $('[data-do=ed-larger]').title='Larger asset'
   }
@@ -94,7 +94,7 @@ export function brushGuides(ed,view){
   const c=view?.ctx??ed.chart.ctx,{X,S}=ed.chart.viewport??ed.chart
   const erase=ed.brushMode==='erase',color=erase?FOE:ALPHA
   const info=$('#ed-brush-count'),count=stroke?.points.length
-  const status=count==null?'Hover to preview':count===0?(erase?'No matches in brush':'No clear space here'):
+  const status=count==null?'Hover to preview':stroke.limit===0?'Limit of '+MAX_JEEPS+' jeeps reached':count===0?(erase?'No matches in brush':'No clear space here'):
     (erase?'Erase ':'Paint ')+count+' · '+(ed.drag?'Release or Esc':'Click or drag')
   if(info&&info.textContent!==status){info.textContent=status;info.style.color=color}
   if(!stroke)return
