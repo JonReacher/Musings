@@ -793,3 +793,9 @@ Keep the [source sheets and export order](portrait-sheets/README.md) together un
 ## 2026-12-27 · Acworth opening stock
 
 Seed the shared Acworth market in newCareer for both routes. The first week offers 20 ore and 20 charcoal to support more local work. Using the existing market record preserves purchases on reload and leaves older careers, workshop inventory and later weekly allowances unchanged.
+
+## 2026-12-31 · Forge in motion
+
+- Keep one Forge interaction at River Gate. The camera moves into a close view of each tool within its existing mini-game. Gameplay still uses the time of the input. A slow frame, paused animation or failed model download cannot change a score.
+- Build the bare blade or head with the Collection geometry and finish functions. Take the drawing from the reserved design, the achieved length from the hammer result and repair measurements from the saved piece. Independent geometry and uniforms keep the hot metal separate from the Collection. Use a plain dagger only for lessons. If an old record lacks the drawing, keep the gauges playable without inventing a blade.
+- Sample the metal along its length so the hammer meets the selected section and the wheel supports the tilted edge. Borrow the viewer’s WebGL context while the station is open. Share model data with the workshop and release it when the last view closes. Keep the two source credits, changes and license with the models and in the Guide.
