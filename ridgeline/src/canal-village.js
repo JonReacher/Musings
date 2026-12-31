@@ -3,6 +3,7 @@
 import {BufferGeometry,BufferAttribute} from 'three'
 import {unzlibSync} from 'fflate'
 import {VillageSurface} from './village-traversal.js'
+import {villageFrame} from './village-framing.js'
 import settlement from '../assets/canal-village/settlement.json' with {type:'json'}
 import districts from '../assets/canal-village/districts.json' with {type:'json'}
 import site from '../assets/canal-village/site.json' with {type:'json'}
@@ -47,7 +48,7 @@ for(const [j,row] of rows.entries())for(const [i,ch] of [...row].entries()){
   else banks.push([x,z,x+step,z+step])
 }
 export const villageCost=map=>({
-  triangles:(site.triangles+(outer(map)?.triangles??0))*2,
+  triangles:parts(outer(map)).reduce((sum,part)=>sum+part.g.index.count/3+12*(villageFrame(part)?.length??0),0),
   boxes:streets(map).length+(outer(map)===settlement?banks.length:0)
 })
 
@@ -191,7 +192,7 @@ function parts(area){
       x/=1000;y/=1000;z/=1000
       const source=template.attributes.position.array,p=new Float32Array(source.length)
       for(let i=0;i<p.length;i+=3){p[i]=source[i]+x;p[i+1]=source[i+1]+y;p[i+2]=source[i+2]+z}
-      const body={attributes:{position:new BufferAttribute(p,3)},index:template.index}
+      const body={attributes:{position:new BufferAttribute(p,3)},index:template.index,sheetMetal:template.sheetMetal}
       return {x,y,z,page,g,body,fine,color}
     })??kit
     meshes.set(area,core.concat(extra))
@@ -203,6 +204,18 @@ function surfaces(area){
   return cache.get(area)
 }
 export const villageSurface=map=>surfaces(outer(map))
+
+// Atlas page 1 holds both tin and the boards used for ramps and decks.
+// The original tin meshes extend into the right half, even when a door
+// cut leaves some triangles outside it. Authored panels use the TIN
+// swatch at v=.79–.965, mixed with board/plaster faces in legacy batches.
+function tinFaces(uv,ix){
+  const mask=new Uint8Array(ix.length/3)
+  for(let i=0;i<uv.length;i+=2)if(uv[i]>.5)return mask.fill(1)
+  for(let i=0;i<ix.length;i+=3)mask[i/3]=uv[ix[i]*2+1]>.75
+  return mask
+}
+
 function decode(site){
   const bytes=unzlibSync(Uint8Array.from(atob(site.geometry),c=>c.charCodeAt(0)))
   const result=[]
@@ -240,13 +253,15 @@ function decode(site){
     const body=new BufferGeometry()
     body.setAttribute('position',new BufferAttribute(positions.subarray(0,n*3),3))
     body.setIndex(new BufferAttribute(index.subarray(0,count),1))
+    if(page===1)body.sheetMetal=tinFaces(coords.subarray(0,2*n),ix)
     result.push({x:(min.x+max.x)/2,z:(min.z+max.z)/2,page,g,body,fine:!!(tint&32768),color:site.palette?.[tint&32767]??0xffffff})
   }
   return result
 }
 
 export function buildVillage(tile,map){
-  for(const {x,y,z,page,g,body,color,fine} of parts(outer(map))){
+  for(const part of parts(outer(map))){
+    const {x,y,z,page,g,body,color,fine}=part
     const group=tile(x,z,'canalVillage')
     if(y===undefined||group.collision)group.at(0,0,0)
     else group.at(x,y,z)
@@ -256,6 +271,14 @@ export function buildVillage(tile,map){
     // channels retain the source's reed-covered surface.
     const layer=page===6&&outer(map)===districts&&x< -80?7:page
     batch.use(material,1,villageLayer+layer).put(batch.collision?body:g,0,0,0,1,1,1,color)
+    // Finish the sheets on both faces in the normal close-detail batch.
+    // Keep the original cut edges for movement, sight and projectiles.
+    if(group.collision)continue
+    const frame=villageFrame(part)
+    if(frame?.length){
+      const trim=(group.fine?.()??group).use(2,1,villageLayer+3)
+      for(const beam of frame)trim.put(...beam)
+    }
   }
 }
 
