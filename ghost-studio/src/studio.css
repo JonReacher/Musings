@@ -167,9 +167,33 @@
   .ed-help{font-size:.92rem}
 }
 
+/* Give the online results the height normally used by local editing tools. */
+.ed-palette:has(>#ed-online:not([hidden]))>:is(.ed-terrain,.fx-tools,.ed-quality,.ed-search,.ed-library,#ed-empty){display:none}
+#ed-online{display:flex;flex-direction:column;gap:9px;padding:0 var(--ed-pad) var(--ed-pad);min-height:0;color:var(--muted);font-size:.94rem}
+#ed-online h3{color:var(--sea)}
+#ed-online form{display:flex;gap:6px}
+#ed-online input,#ed-online select{color:var(--ink);padding:7px 10px}
+#ed-online input{flex:1}
+#ed-online select{padding-right:32px}
+#ed-online button{padding:6px 12px;font:600 1.05rem var(--cond);color:var(--warm);background:#443325;border:1px solid #ebaa6780}
+#ed-online button:hover{border-color:var(--warm)}
+.ed-results{overflow:auto;min-height:0}
+.ed-results button{width:100%}
+.ed-results a{display:flex;align-items:center;gap:10px;padding:9px 4px;border-top:1px solid var(--line);color:var(--muted);text-decoration:none;line-height:1.25;overflow-wrap:anywhere}
+.ed-results a:hover,.ed-results a:focus-visible{background:#243531;color:var(--ink)}
+.ed-results img{flex:none;object-fit:contain;background:#22302e}
+.ed-results b{display:block;font-size:1.06rem;color:var(--ink);margin-bottom:3px}
+.ed-results b svg{display:inline;color:var(--sea)}
+.ed-results a:hover b{color:var(--warm)}
+.ed-results small{display:block;color:var(--sea);margin-top:4px;font-size:.84rem}
+
 /* The catalog uses live prop silhouettes at a consistent figure size. */
 .ed-categories{display:flex;flex:none;align-items:center;margin:0 var(--ed-pad);border-bottom:1px solid var(--line)}
-.ed-categories button{flex:1;min-height:30px;border-bottom:2px solid transparent;color:var(--muted);font:600 1rem var(--cond);letter-spacing:.015em}
+.ed-categories button{flex:1 1 auto;min-height:30px;border-bottom:2px solid transparent;color:var(--muted);font:600 1rem var(--cond);letter-spacing:.015em}
+@media(min-width:701px) and (max-width:1150px){
+  .ed-categories button{font-size:.9rem;letter-spacing:0}
+  .ed-results img{width:58px;height:58px}
+}
 .ed-categories button:hover{color:var(--ink);background:#a6b7af0d}
 .ed-categories [aria-pressed=true]{border-bottom-color:var(--warm);color:var(--warm)}
 .ed-library section[data-group=Assets] .ed-tools{grid-auto-rows:auto;grid-template-columns:repeat(3,minmax(0,1fr));justify-content:center}

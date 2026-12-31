@@ -39,6 +39,7 @@ import {effectGuides} from './effect-guides.js'
 import {EffectLibrary} from './effect-library.js'
 import {Perspective} from './perspective.js'
 import {thumbnail} from './thumbnails.js'
+import {onlineAssets} from './online-assets.js'
 import {ASSET_QUALITY} from '../../ridgeline/src/asset-quality.js'
 import {assetGroups,duplicate,normalize,toolKeywords} from './editing.js'
 import {assetStroke} from './asset-brush.js'
@@ -511,7 +512,9 @@ export class Editor extends MissionEditor{
       </div>
       <div class="ed-categories" role="group" aria-label="Tool categories">
         ${['All','Assets','Markers','Paint'].map(label=>`<button data-do="ed-filter" data-filter="${label}" aria-pressed="${label==='All'}">${label}</button>`).join('')}
+        <button data-do="ed-filter" data-filter="Online" aria-pressed="false">Online Assets</button>
       </div>
+      <div id="ed-online" hidden></div>
       <div class="ed-library"></div>
       <p id="ed-empty" role="status" hidden>No matches. Try a name or category.</p>`)
     const list=$('.ed-library'),search=$('#ed-search')
@@ -589,8 +592,15 @@ export class Editor extends MissionEditor{
     }
   }
   filterTools(category){
-    const tokens=normalize($('#ed-search').value).split(/\s+/)
     for(const b of $$('.ed-categories button'))b.setAttribute('aria-pressed',String(b.dataset.filter===category))
+    const online=$('#ed-online')
+    online.hidden=category!=='Online'
+    if(!online.hidden){
+      if(!online.childElementCount)onlineAssets(online)
+      online.querySelector('input').focus()
+      return
+    }
+    const tokens=normalize($('#ed-search').value).split(/\s+/)
     for(const b of $$('.ed-library .ed-tool'))b.hidden=!tokens.every(q=>b.dataset.keywords.includes(q))
     const groups=$$('.ed-library section')
     for(const g of groups)g.hidden=(category!=='All'&&g.dataset.group!==category)||!g.querySelector('button:not([hidden])')
@@ -1083,7 +1093,10 @@ export class Editor extends MissionEditor{
         if(ctrl)this.action('ed-duplicate')
         else if(e.code==='KeyF')this.focusSelection()
         else if(e.shiftKey)this.help()
-        else{$('#ed-search').focus();$('#ed-search').select()}
+        else{
+          const search=$('#ed-online:not([hidden]) input')||$('#ed-search')
+          search.focus();search.select()
+        }
       }
       return true
     }
