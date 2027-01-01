@@ -31,14 +31,14 @@ export const schema={
   theater:Object.keys(theaterDefaults).filter(k=>k!=='region'),
   regions:['brush','radius','step','at','path','elevation'],
   roads:['path','grade','heights'],
-  props:['k','at','r','s'],
+  props:['k','at','r','s','board'],
   mission:[...singles,'teamRescue','initialRoe','collectIntel','enemies'],
   enemies:['at','to','r'],
   operations:['name','brief','story','template','level','limit','cap','interval','jitter','recovery','time','visibility','mist','issue','opposition','vehicles','alpha','bravo','exit','support','rally','posts','stages'],
   area:['at','radius','other','alternates'],
   posts:['at','to','r','stage','trigger','delay','coop'],
   stages:['name','mode','when','visibility','goals'],
-  goals:['name','kind','intel','at','seconds','optional','after'],
+  goals:['name','kind','intel','at','seconds','optional','after','holdPoint'],
   deployment:['index','seed'],
   sites:['type','at','seed','buildings',...Object.keys(siteOptions)],
   scatter:['at',...Object.keys(populationSettings({seed:1})).filter(k=>k!=='x'&&k!=='z')],
@@ -270,6 +270,10 @@ export function planRecipe(input,forceDefaults){
         fields(s,schema.props,'prop')
         if(typeof s.k!=='string'||!Object.hasOwn(fieldTypes,s.k)||[...singles,...actors,'road'].includes(s.k))throw Error('Choose a scenery asset.')
         groups[key]={k:s.k,...point(s.at),r:range(s.r??0,0,3,'r',true),s:range(s.s??1,.5,2,'s')}
+        if(Object.hasOwn(s,'board')){
+          if(s.k!=='sign')throw Error('Only road signs take board text.')
+          groups[key].board=s.board
+        }
       }else{
         const {at,...options}=s
         if(['x','z','id'].some(k=>Object.hasOwn(options,k)))throw Error('Use at for location and a named entry for id.')

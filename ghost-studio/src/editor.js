@@ -29,6 +29,7 @@ import priorVillage from '../examples/canal-village/previous.json'
 import originalVillage from '../examples/canal-village/original.json'
 import canalVillage from '../examples/canal-village/canal-village.json'
 import firstLightBasin from '../examples/first-light-basin/first-light-basin.json'
+import karskaXL from '../examples/karska-basin-xl/karska-basin-xl.json'
 import junction from '../examples/iron-junction.json'
 import emberSquare from '../examples/inferno/ember-square.json'
 import whiteQuay from '../examples/inferno/white-quay.json'
@@ -70,8 +71,12 @@ const magnifier='<svg class="icon" aria-hidden="true" width="18" height="18" vie
 // history, storage, gamepad input and the full briefing/playtest loop.
 export class Editor extends MissionEditor{
   constructor(app){
-    super(app)
-    this.lastDraft=stored('editorDraft')
+    // A link into the live pack must never displace an unfinished Studio draft.
+    // Standalone editions already have their own storage namespace.
+    const xlLink=new URLSearchParams(location.search).get('mission')==='karska-basin-xl'&&
+      !document.documentElement.matches('[data-basin],[data-village],[data-karska-xl]')
+    super(app,xlLink?'editorDraft.karska-basin-xl':undefined)
+    this.lastDraft=stored(this.draftKey)
     const village=document.documentElement.hasAttribute('data-village')
     // Upgrade the untouched starter only. Personal drafts stay exactly
     // where their author left them, with the new map available in Open.
@@ -87,6 +92,13 @@ export class Editor extends MissionEditor{
       if(this.map.name===firstLightBasin.name){
         this.restore3D=true
         this.savedPose={x:-3,z:-12,yaw:-.24,tilt:.45,distance:78}
+      }
+    }
+    if(xlLink||document.documentElement.hasAttribute('data-karska-xl')){
+      if(this.lastDraft===null)this.state=new MapEdits(karskaXL)
+      if(this.map.name===karskaXL.name){
+        this.restore3D=true
+        this.savedPose={x:299,z:300,yaw:-1.59,tilt:.14,distance:38}
       }
     }
     if(this.lastDraft===null||upgrade)return
@@ -114,7 +126,7 @@ export class Editor extends MissionEditor{
     if(warning)$('#ed-check').insertAdjacentHTML('beforeend','<small class="orange" role="status">'+warning+'</small>')
   }
   snapshot(){
-    if(!this.draftWarning&&stored('editorDraft')!==this.lastDraft){
+    if(!this.draftWarning&&stored(this.draftKey)!==this.lastDraft){
       this.draftWarning='Another tab changed the draft. Autosave paused.'
     }
     if(this.draftWarning){
@@ -122,11 +134,11 @@ export class Editor extends MissionEditor{
       const el=$('#ed-persist')
       el.classList.remove('sea')
       el.innerHTML=esc(this.draftWarning)+' '+(saved?'Mission saved.':'<button data-do="ed-backup-working">Download working draft</button>')+
-        (stored('editorDraft')!==null?' · <button data-do="ed-backup-draft">Download stored draft</button>':'')
+        (stored(this.draftKey)!==null?' · <button data-do="ed-backup-draft">Download stored draft</button>':'')
       return
     }
     super.snapshot()
-    this.lastDraft=stored('editorDraft')
+    this.lastDraft=stored(this.draftKey)
     const el=$('#ed-persist')
     if(!el.classList.contains('sea')&&this.lastDraft!==editorJSON(this.map)){
       el.insertAdjacentHTML('beforeend',' · <button data-do="ed-backup-working">Download working draft</button>')
@@ -821,6 +833,7 @@ export class Editor extends MissionEditor{
       [quay,'Coastal harbor · Reach the boats on the north shore'],
       [canalVillage,'512 m · Jungle insertion, canal maze and extraction'],
       [firstLightBasin,'1 km · Recover five intel files in three occupied alpine towns'],
+      [karskaXL,'1 km · Five villages, eight intel files and two checkpoints to hold with your squad'],
       [junction,'Five operations · Search, defend, sabotage, split up or survive'],
       [infernoMap(),'Inferno · Territory, armor, barrages and events'],
       [emberSquare,'Inferno · A burning avenue under heavy combined-arms fire'],
@@ -972,7 +985,7 @@ export class Editor extends MissionEditor{
       case 'ed-confirm-delete':if(this.canWrite())super.action(id,b);break
       case 'ed-backup-working':download('mission-backup.json',editorJSON(this.map,2));break
       case 'ed-backup-draft':case 'ed-backup-library':{
-        const k=id==='ed-backup-draft'?'editorDraft':'maps',raw=stored(k)
+        const k=id==='ed-backup-draft'?this.draftKey:'maps',raw=stored(k)
         if(raw!==null)download('ghost-commander-'+k+'-backup.json',raw)
         else toast('That browser copy is no longer available.')
         break

@@ -9,7 +9,7 @@ import {suppressionChoices} from './suppression.js'
 import {mesa,landscapeReady} from './mesa.js'
 import {loadout} from './kits.js'
 import {operationFields,bindOperationFields,operationBrief,operationOrders} from './operation-picker.js'
-import {issuedSquad} from './operation-plan.js'
+import {issuedSquad,squadPlan} from './operation-plan.js'
 import {operationLegend} from './operation-ui.js'
 import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast,timeField,fogField,openingVisibility} from './ui.js'
 import {siestaName} from './siesta.js'
@@ -130,7 +130,8 @@ export function briefing(app){
   const source=app.map,map=app.briefMap??source,op=map.operation,zone=map.battlefield?.territory
   const depot=app.practice?.name===depotName,range=map.range
   const slot=app.rangeSlot??Math.max(0,app.squad.findIndex(v=>loadout(v).kit.role==='recon'))
-  return `${head('Mission briefing',app.playtest?'Editor test':range?'Range practice':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
+  const party=app.studio&&app.playtest&&squadPlan(source)?btn('Co-op','online','group','slim'):''
+  return `${head('Mission briefing',app.playtest?'Editor test':range?'Range practice':app.practice?'Command practice':'Solo operation',party+btn('Controls','controls','pad','slim'))}
     <div class="brief-layout enters${source.version===5?' op-layout':zone?' territorial':''}">
       <div class="brief-panel">
         <div id="brief-time" class="eyebrow row">${briefTime(app)}</div>

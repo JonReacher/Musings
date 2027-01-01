@@ -1,7 +1,7 @@
 import {btn,esc,ico,iconBtn} from '../../ridgeline/src/ui.js'
 import {gridName} from '../../ridgeline/src/editor-state.js'
 import {mapBound} from '../../ridgeline/src/world.js'
-import {templates,goalKinds,issueModes,oppositionModes,motorPools,stageConditions,triggers,times} from '../../ridgeline/src/operation-plan.js'
+import {templates,goalKinds,issueModes,oppositionModes,motorPools,stageConditions,triggers,times,MAX_POSTS,canHoldPoint} from '../../ridgeline/src/operation-plan.js'
 import {canMoveGoal} from './operation-draft.js'
 
 export const sites={alpha:'Alpha',bravo:'Bravo',exit:'Extraction',rally:'Support'}
@@ -125,7 +125,7 @@ export function navigation(d){
       ${open?goals.join('')+action('Add objective','add-goal','plus',disabled(goals.length>=4),'ed-op-inline'):''}`
   })
   return headings+`<div class="ed-op-list" role="group" aria-label="Mission progression">
-    ${enemies?`<div class="ed-op-chapter"><h3>Enemies · ${posts.length}/20</h3>${action('Post','add-post','plus',disabled(posts.length>=20))}</div>
+    ${enemies?`<div class="ed-op-chapter"><h3>Enemies · ${posts.length}/${MAX_POSTS}</h3>${action('Post','add-post','plus',disabled(posts.length>=MAX_POSTS))}</div>
        <div class="ed-op-tree ed-op-enemies">${posts.join('')}</div>`:''}
     <div class="ed-op-chapter"><h3>Stages · ${stages.length}/8</h3>${action('Stage','add-stage','plus',disabled(stages.length>=8))}</div>
     <div class="ed-op-tree">${stages.join('')}</div>
@@ -249,6 +249,8 @@ function goal(panel){
       ${toggle('optional','Bonus task','goal.optional',g.optional)}
     </div>
     ${i?choices('after','Activate','goal.after',g.after,earlier,'data-number'):''}
+    ${canHoldPoint(s,g)?toggle('hold-point','Keep a teammate at '+'ABCD'[g.after-1],'goal.holdPoint',!!g.holdPoint):''}
+    ${g.holdPoint?hint('A squadmate or the other leader must hold the secured point throughout this search. The last survivor takes three times as long.'):''}
     ${hint(help+(g.optional?' Finish this bonus before the stage ends.':''))}
     ${zoneEditor(panel,g.kind==='extract'?'Shared exit':'Objective')}
     ${s.goals.length>1?pair(action('Earlier','earlier-goal','',disabled(!canMoveGoal(s,i,-1))),

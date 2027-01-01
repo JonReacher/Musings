@@ -120,8 +120,16 @@ Each operation starts from Commander's assault, raid, cooperative, defense, sabo
 
 - Use `name` (1–28 characters), `brief` (up to 140), `level` scout, regular or veteran, `limit` 0 or 60–3600 seconds, `time` map, day, night or random. `visibility` and `mist` accept −1 to inherit, 0 or 25–500 m. Use `catalog operations` for kit `issue`, `opposition`, `vehicles`, triggers and conditions.
 - Override `alpha`, `bravo`, `exit` and `rally`. Use a position or an area such as `{"at":"gate","radius":4,"other":[-5,42]}`. Area radius is 0–40 m. Set `support` to 0 for no second pair, 1 for initial deployment, or a later stage number for their arrival.
-- Up to 20 `posts` accept `at`, optional patrol `to`, facing `r`, `stage` (0 for deployment), `trigger`, `delay` 0–180 seconds, and `coop:true` for an additional two-player guard. The live `cap` is 1–20. `interval`, `jitter` and `recovery` set pacing in seconds. Explicit `posts:[]` removes operation opposition.
+- Up to 32 `posts` accept `at`, optional patrol `to`, facing `r`, `stage` (0 for deployment), `trigger`, `delay` 0–180 seconds, and `coop:true` for an additional two-player guard. The live `cap` is 1–20 and includes everyone present at deployment. Schedule extra posts as reserves. Use `trigger:"secure"` to start the delay when the first Secure task in that stage finishes. `interval`, `jitter` and `recovery` set pacing in seconds. Explicit `posts:[]` removes operation opposition.
 - Supply 1–8 `stages` with `name`, `mode` all or any, `when` always, alarm, quiet, bonus or missed, optional visibility change and 1–4 `goals`. Each goal has `kind` secure, hold, defend, search, disable, survive or extract. Set `at`, `name`, `seconds` 1–300, `optional` and `after` as needed. Extraction uses operation `exit`. `after:1` waits for the first task in that stage. The first stage must be unconditional. Every stage needs a required task. [Worked example](../examples/production/recipes/freight.json).
+
+#### Checkpoints
+
+For a split assignment, place a Secure task followed by a Search task with `after:1` and `holdPoint:true`. Change the number to match the Secure task's position in the same stage. A different friendly soldier on foot must hold the cleared point throughout the search. Losing contact or allowing an enemy onto the point resets the search. A lone survivor takes three times as long. Normal prerequisites still only check completion.
+
+Give a sign prop a `board` such as `"CP 01"` or `"RAVNA >"`. Use up to 12 capital letters, digits, spaces and arrows. The `CP ` prefix gives a sign an amber background.
+
+See the [Karska Basin XL recipe](../examples/karska-basin-xl/recipe.json) for both rules. Co-op missions with linked searches, capture-triggered arrivals or more than 20 posts need two clients with squad operations support. Those missions have a 330,000-unit transfer ceiling. Existing missions keep their previous limits.
 
 ### Ownership, performance and integration
 

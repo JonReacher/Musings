@@ -9,6 +9,12 @@ Open [Ghost Commander v0.11.0](index.html) in a desktop browser for solo play an
 
 **Campaign development:** [The Gazprimov Campaign — story, enemy, mission motivation and concept art](GAZPRIMOV_CAMPAIGN.md).
 
+## Karska Basin XL
+
+[Play Karska Basin XL](https://jonragland.com/ridgeline/?mission=karska-basin-xl) or select **Karska Basin XL · Campaign** in **Solo mission** or as the **Online co-op** host. In **The Sixth Driver**, recover eight records across five occupied villages. At Bell Gate and Scale House, leave a pair on the checkpoint while you go inside to copy the file.
+
+[Edit in Ghost Studio](https://jonragland.com/ghost-studio/?mission=karska-basin-xl) · [Field map](../ghost-studio/examples/karska-basin-xl/field-map.jpg) · [Squad orders and route guide](../ghost-studio/examples/karska-basin-xl/README.md)
+
 ## Story prototype · Night Register
 
 [Play Cinder Lane · Night Register](https://jonragland.com/ridgeline/?mission=cinder-story) or select it under **Solo mission** or **Online co-op**. Keep scenario **1 · Night Register**. **Roll** changes the deployment. The host chooses the seed for both commanders.

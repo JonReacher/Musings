@@ -1,4 +1,4 @@
-import {inZone} from './operation.js'
+import {inZone,checkpointDuty,linkedSearch} from './operation.js'
 
 // Both leaders read the same resolved plan and live counters. Never derive
 // elapsed time or completion locally from a player's own arrival.
@@ -7,6 +7,11 @@ export const currentStage=op=>op.stages[op.stage??0]
 export const available=g=>!g.done&&(g.active??!g.after)
 export const hasExit=op=>op.stages.some(s=>s.goals.some(g=>g.kind==='extract'))
 export const goalRadius=g=>g.kind==='survive'?0:g.kind==='search'||g.kind==='disable'?3.35:4.8
+function coveredSearch(g,sim){
+  if(!g.done||g.kind!=='secure'||!sim?.operation)return
+  const search=linkedSearch(currentStage(sim.operation),g)
+  if(search?.active)return search
+}
 export const atGoal=(sim,g,u)=>g.kind==='search'||g.kind==='disable'?sim.inReach(u,g):
   g.kind!=='survive'&&inZone(sim,g,u)
 export const remaining=(total,elapsed=0)=>Math.max(0,Math.ceil(total-elapsed-1e-6))
@@ -36,11 +41,20 @@ export function operationLegend(map){
 // Keep the little counters short enough for a single line alongside a
 // 28-character title. The larger map gives the full instruction at the pin.
 export function goalStatus(g,sim,side){
-  if(g.done)return 'Done'
+  if(g.done){
+    const search=coveredSearch(g,sim)
+    if(search){
+      const duty=checkpointDuty(sim,search,sim.players[search.side])
+      return duty.alone?'Manual':duty.contested?'Contested':duty.blocked?'Hold here':'Held'
+    }
+    return 'Done'
+  }
   if(!available(g))return g.after?'After '+'ABCD'[g.after-1]:'Closed'
   if(g.breach>0)return 'Lost in '+remaining(10,g.breach)+'s'
   if(g.contested)return 'Contested'
-  const time=remaining(g.seconds,g.elapsed)+'s'
+  const duty=g.holdPoint&&sim&&checkpointDuty(sim,g,sim.players[g.side])
+  if(duty?.blocked)return 'Hold '+duty.point.code
+  const time=remaining((g.seconds-(g.elapsed??0))*(duty?.alone?3:1))+'s'
   if(g.side>=0)return (g.side===side?'You':g.side?'Bravo':'Alpha')+' · '+time
   if(g.kind==='extract'&&sim.coop){
     const standing=sim.players.filter(p=>p.hp>0)
@@ -51,11 +65,21 @@ export function goalStatus(g,sim,side){
 }
 
 export function goalTask(g,sim,side,pad,interact){
+  const search=coveredSearch(g,sim)
+  if(search){
+    const duty=checkpointDuty(sim,search,sim.players[search.side])
+    return duty.contested?'Clear guards':duty.alone?'Complete':'Guard the point'
+  }
   if(g.done)return 'Complete'
   if(!available(g)&&!g.after)return 'No longer active'
   if(g.breach>0)return 'Retake now'
   if(g.contested)return 'Clear guards'
   if(g.side>=0)return g.side===side?'Stay close':'Cover partner'
+  if(g.holdPoint&&available(g)&&sim){
+    const duty=checkpointDuty(sim,g,sim.players[g.side])
+    if(duty.blocked)return duty.blocked
+    if(duty.alone)return 'Copy alone'
+  }
   const key='['+(interact||(pad?'A':'E'))+'] '
   switch(g.kind){
     case 'secure':return 'Secure'
@@ -73,11 +97,13 @@ export function reserveLabel(op){
 }
 
 export function goalHint(g,sim,side,pad,interact){
+  if(coveredSearch(g,sim))return 'Keep one teammate on this point during the search'
   if(g.done)return 'Complete'
   if(!available(g))return g.after?'Complete '+'ABCD'[g.after-1]+' first':'No longer active'
   if(g.breach>0)return 'Retake the position in '+remaining(10,g.breach)+'s'
   if(g.contested)return 'Clear the zone of guards'
   if(g.side>=0)return g.side===side?'Stay here':(g.side?'Bravo':'Alpha')+' is working here'
+  if(g.holdPoint)return 'Keep a teammate at '+'ABCD'[g.after-1]+' while searching'
   const key='['+(interact||(pad?'A':'E'))+']'
   switch(g.kind){
     case 'secure':return 'Occupy the zone and clear all guards'
