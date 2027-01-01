@@ -705,8 +705,10 @@ async function relayStation(){
   await until(()=>b.status==='won')
   assert.equal(a.status,'won')
   assert(a.players.every(p=>dist(p,a.extract)<EXFIL))
-  assert.equal(a.stats.alarms,0)
-  console.log('Relay Station derived case positions, alternating commander searches and joint extraction passed.')
+  // The patrols can now see the exposed crossings between the desks.
+  assert(a.stats.alarms>0&&b.seen)
+  assert.equal(b.stats.alarms,a.stats.alarms)
+  console.log('Relay Station shared alarms, alternating commander searches and joint extraction passed.')
 }
 async function canyon(){
   const example=new URL('../../ghost-studio/examples/rimrock-pass.json',import.meta.url)

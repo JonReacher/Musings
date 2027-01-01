@@ -2,6 +2,7 @@
 import {chromium} from 'playwright'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
+import {DEFAULT_SQUAD_RANGE} from '../src/engagement.js'
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--disable-dev-shm-usage']})
 try{
@@ -104,10 +105,11 @@ try{
   await click('[data-do=resetSettings]')
   const expected={assetQuality:'high',quality:'enhanced',backend:'gpu',adaptive:false,fov:67,
     motion:true,fps:true,autoFullscreen:true,combatEffects:1,shake:1,humanSuppression:'full',aiSuppression:'full',
-    sens:1,pad:1,deadzone:17,invert:false,aimExpo:0,aimDeadzone:0,rumble:'strong',quickButton:'rs',
+    sens:1,pad:1,deadzone:17,invert:false,aimExpo:0,aimDeadzone:0,rumble:'strong',squadRange:DEFAULT_SQUAD_RANGE,
     cyclePairs:false,toggle:false,wheelSlow:true,bodycam:true}
   const options=await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,testGame.settings[k]])),Object.keys(expected))
   assert.deepEqual(options,expected)
+  assert.equal(await run('g.input.label("quick",true)'),'RS')
   await open()
   assert.deepEqual(await values(),defaults)
   await run('g.back();g.back();g.back();step()')

@@ -1,3 +1,4 @@
+import {observeBattle} from './observe-battle.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MeshBasicMaterial,PerspectiveCamera,Scene} from 'three'
@@ -139,8 +140,9 @@ test('live Ash Crossing events activate exported cues for territory, waves, vehi
   const triggers=[{kind:'enter',radius:4},{kind:'capture',point:0},{kind:'loss',point:1},
     {kind:'wave'},{kind:'destroyed'},{kind:'impact'},{kind:'threshold',threshold:1.5}]
   // The Rangers capture Market before losing it in this battle.
-  const run=deploy(infernoMap(),triggers.map(trigger=>({id:'environment.sparks',x:-5,z:50,trigger})),1)
+  const run=deploy(infernoMap(),triggers.map(trigger=>({id:'environment.sparks',x:-15,z:46,trigger})),2)
   const {player,sim}=run
+  observeBattle(sim)
   const market=sim.battlefield.points[1]
   let lostMarket=false
   for(let i=0;i<30*100&&player.played<triggers.length;i++){

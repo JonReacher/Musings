@@ -37,9 +37,16 @@ test('First Light requires help and can be completed silently with one pair',()=
   s.inputs[0].crouch=true
   run(s,8)
   s.order(0,1,'follow')
-  const approach=[[-48,35],[-54,14],[-52,-28],[-38,-49],[-12,-52],[0,-35],
-    [1.5,-24],[4.5,-20.6],[4.6,-16.1]]
-  for(const [x,z] of approach)walk(s,0,pos(x,z))
+  // Let the sentry look away before crossing the exposed northern ridge.
+  const perimeter=[[-14,78],[78,77],[78,-78]]
+  const ridge=[[5,-78],[10,-55],[0,-35]],court=[[1.5,-24],[4.5,-20.6],[4.6,-16.1]]
+  const follow=points=>{for(const [x,z] of points)walk(s,0,pos(x,z))}
+  follow(perimeter)
+  run(s,11)
+  follow(ridge)
+  // Wait for the courtyard patrol to pass.
+  run(s,21)
+  follow(court)
   walk(s,0,s.prisoner,3.2)
   assert.equal(s.nextInteraction(0)?.action,'needHelp')
   s.interact(0)
@@ -54,7 +61,10 @@ test('First Light requires help and can be completed silently with one pair',()=
   run(s,1)
   assert.equal(s.saved,true)
   s.order(0,1,'follow')
-  for(const [x,z] of approach.slice(0,-1).reverse())walk(s,0,pos(x,z))
+  follow([...ridge,...court.slice(0,-1)].reverse())
+  // Let the east patrol turn south before crossing the open ridge.
+  run(s,23)
+  follow(perimeter.slice().reverse())
   walk(s,0,s.extract)
   run(s,4)
   assert.equal(s.status,'won')

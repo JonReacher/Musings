@@ -35,10 +35,14 @@ try{
     window.aimAt=i=>{
       const g=testGame.sim.guards[i]
       for(let n=0;n<32;n++){
-        if(testGame.target().id===g.id){tick();return}
-        const p=testGame.sim.players[0]
-        const delta=Math.atan2(g.x-p.x,p.z-g.z)-testGame.input.yaw
-        tick([],[0,0,Math.sign(delta)*(Math.abs(delta)>.11?.92:.57),0])
+        // A bodycam turn keeps moving after releasing RS. Center the requested
+        // heading, then let the sights settle before clicking LS in ADS.
+        const p=testGame.sim.players[0],input=testGame.input
+        const delta=Math.atan2(g.x-p.x,p.z-g.z)-(input.shoulder?.targetYaw??input.yaw)
+        if(Math.abs(delta)<.018){
+          tick([],undefined,3)
+          if(testGame.target().id===g.id)return
+        }else tick([],[0,0,Math.sign(delta)*(Math.abs(delta)>.11?.92:.57),0])
       }
       throw Error('Could not line up sentry '+i)
     }
@@ -89,9 +93,9 @@ try{
     await js('tick([6,10]);tick([6])')
     assert(await js('paint.some(t=>t.text.includes("REMOVE ID '+(i+1)+'"))'))
     await js('tick([],undefined,5)')
-    // At the far right sentry the first ID falls just outside the horizontal
-    // field of view. Pan back two frames so all four heads are on screen.
-    if(i===3)await js('tick([],[0,0,-.8,0],2);tick()')
+    // From the far right sentry, pan back and let the bodycam catch up
+    // so all four heads are on screen.
+    if(i===3)await js('tick([],[0,0,-.8,0],3);tick([],undefined,5)')
     assert.deepEqual(await js('plan.assignments'),expected)
     const drawn=await js('paint')
     const digits=drawn.filter(t=>t.color==='#ff625c'&&/^[1-4]$/.test(t.text))
@@ -107,7 +111,7 @@ try{
     assert(await js('s.teams[0].every(o=>o.roe==="hold"&&o.preSync==="hold") && !s.stats.shots'))
     await snapshot('id'+(i+1))
   }
-  await js('tick([],[0,0,-.8,0],5);tick()')
+  await js('tick([],[0,0,-.8,0],4);tick([],undefined,5)')
   await snapshot('all-ids')
   await js('tick([2],undefined,16);tick()')
   assert(await js('g.input.tool && paint.some(t=>t.text.includes("STOW EQUIPMENT"))'))

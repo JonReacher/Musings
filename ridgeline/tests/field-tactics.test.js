@@ -47,9 +47,12 @@ test('recon spots distant standing targets, engineers react quickly and support 
   const [rifle,engineer,recon,support]=s.guards
   Object.assign(recon,{kit:'recon',primary:ARMORY.svd})
   for(const g of s.guards){place(g,0,0);s.perceive(g,.1)}
-  assert.equal(rifle.sighted,false)
+  assert.equal(rifle.sighted,true)
   assert.equal(recon.sighted,true)
+  assert(recon.alert>rifle.alert)
   p.crouch=true;s.perceive(recon,.1)
+  assert.equal(recon.sighted,true)
+  p.hidden=true;s.perceive(recon,.1)
   assert.equal(recon.sighted,false)
   place(p,0,-10)
   for(const g of s.guards)s.engage(g,p,dt)

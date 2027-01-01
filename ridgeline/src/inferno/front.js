@@ -289,8 +289,9 @@ function choose(sim,u){
     for(const v of list){
       if(!v.hp||faction(v)===g.f)continue
       const d=dist2(u,v)
-      const range=v.hidden?14:g.f?ENEMY_RANGE:b.director?.phase==='lull'?11:
-        sim.territory&&v.crouch?38:CONTACT_RANGE
+      // Keep scripted pauses between the two armies. Players can still
+      // be seen, and Rangers under attack can acquire a distant shooter.
+      const range=v.battle&&b.director?.phase==='lull'?11:v.hidden?14:ENEMY_RANGE
       if(d>range*range||!inRange(sim,u,v,d))continue
       const score=d*(v.id===u.target?.6:v.id===g.contact?.8:1)
       if(score>=best||!seesTarget(world,u,v))continue

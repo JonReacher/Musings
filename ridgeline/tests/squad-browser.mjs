@@ -210,9 +210,11 @@ try{
   assert.equal(p.kit,'heavy')
   // The nearer co-op formation changes the angle to Bravo from Pike's position.
   await a.evaluate(yaw=>{Object.assign(g.input,{yaw,pitch:0});advance()},bearing(p,partner))
+  await a.keyboard.press('x')
+  // Let the rifle's bodycam settle before aiming the equipped launcher.
+  await a.evaluate('advance()')
   const yaw=bearing(p,v),pitch=Math.atan2(v.y+1.45-up(p),dist(p,v))
   await a.evaluate(({yaw,pitch})=>{Object.assign(g.input,{yaw,pitch})},{yaw,pitch})
-  await a.keyboard.press('x')
   await a.evaluate('advance()')
   assert.equal(await a.evaluate('g.view.gun.userData.id'),'heavyrocket')
   assert.deepEqual(await a.evaluate('window.partnerLabel'),{text:'BRAVO · CEDAR · MIN',visible:true})

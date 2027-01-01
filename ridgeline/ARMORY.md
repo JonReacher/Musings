@@ -199,7 +199,7 @@ Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and comp
 | PKM | Support | Belt box, carrying handle and bipod |
 | SVD | Recon | Open stock, short magazine and fixed PSO-1 sight |
 
-Tight posts favor short carbines. A mixed patrol can field one SVD per eight guards, up to three on large maps. Those shooters need an open approach and separate firing positions. Riflemen watch their posts or patrol routes. Support gunners fire in short bursts. Recon soldiers take longer to line up a shot and can spot a standing soldier farther away. Crouch before the alarm to stay out of sight. Engineers investigate noises farther from their posts and react quickly at close range. They can stop to clear a visible mine. Suppression interrupts the attempt.
+Tight posts favor short carbines. A mixed patrol can field one SVD per eight guards, up to three on large maps. Those shooters need an open approach and separate firing positions. Riflemen watch their posts or patrol routes. Support gunners fire in short bursts. Enemies can engage exposed troops at up to 250 ft (76.2 m). Recon soldiers spot targets faster but take longer to line up a shot. Crouch in brush to reduce visibility. Engineers investigate noises farther from their posts and react quickly at close range. They can stop to clear a visible mine. Suppression interrupts the attempt.
 
 ## How the counts work
 

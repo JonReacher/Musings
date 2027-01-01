@@ -71,13 +71,18 @@ test('the showcase runs a continuous two-minute hold with two finite armies and 
   assert.ok(map.studioEffects.cues.length>=35)
 })
 
-test('both armies close to 100 ft unless covering as Recon or returning fire',()=>{
+test('hostiles can open fire at 250 ft while Rangers close to 100 ft or return fire',()=>{
   const sim=new Mission(map,{battleSeed:47}),teams=sim.battlefield.teams
   for(const [f,team] of teams.entries()){
     const rifle=team.find(u=>u.hp&&u.kit==='rifleman')
     const recon=team.find(u=>u.hp&&u.kit==='recon')
     const attacker=teams[1-f].find(u=>u.hp&&u.kit==='support')
     assert.ok(inRange(sim,rifle,attacker,30.48**2))
+    if(f===1){
+      assert.ok(inRange(sim,rifle,attacker,76.2**2))
+      assert.ok(!inRange(sim,rifle,attacker,76.21**2))
+      continue
+    }
     assert.ok(!inRange(sim,rifle,attacker,30.49**2))
     assert.ok(inRange(sim,recon,attacker,40**2))
     incomingFire(sim,attacker,rifle)

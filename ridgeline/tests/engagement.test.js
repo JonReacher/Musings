@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {infernoMap} from '../src/inferno/map.js'
 import {Mission} from '../src/sim.js'
 import {advanceRounds,launch} from '../src/ballistics.js'
 import {alpine,bearing,dist,emptyMap,item,rng,up} from '../src/world.js'
@@ -8,8 +9,6 @@ import {SquadRadio} from '../src/radio.js'
 import {identify,updateSync,guardMarker} from '../src/sync.js'
 import {Replica,snapshot} from '../src/network.js'
 import {DEFAULT_SQUAD_RANGE,normalizeSquadRange} from '../src/engagement.js'
-import {equipGuard} from '../src/kits.js'
-import {ARMORY} from '../src/arsenal.js'
 
 function field(n=1,difficulty='regular',coop=false,squadRange,kit='rifleman'){
   const map=emptyMap()
@@ -76,20 +75,41 @@ test('only the attacked squad may reply at distance, even after a miss, and perm
   assert.equal(s.squadTarget(a,s.teams[0][0]),null)
 })
 
-test('Veterans wait beyond 150 ft except for recon or a shot passing them with suppression off',()=>{
+test('guards fire on exposed leaders and squadmates at 100 and 250 feet on every difficulty',()=>{
+  for(const level of ['scout','regular','veteran'])for(const metres of [30.48,76.2]){
+    for(const coop of [false,true]){
+      const side=+coop,s=field(1,level,coop,5),g=s.guards[0]
+      s.players.forEach(p=>s.order(p.side,0,'hold'))
+      for(const u of s.friendlies)Object.assign(u,{x:65,z:60})
+      const target=coop?s.squads[side][0]:s.players[side]
+      Object.assign(target,{x:0,z:0})
+      s.inputs[side].crouch=coop
+      Object.assign(g,{z:-metres,yaw:Math.PI,heading:Math.PI,home:{x:0,z:-metres}})
+      for(let i=0;i<210&&!g.flash;i++)s.step(1/30)
+      assert.equal(g.target,target.id)
+      assert(s.events.some(e=>e.type==='shot'&&e.id===g.id),level+' at '+metres)
+    }
+  }
+})
+
+test('guards recheck the 250 ft boundary before acquisition and each round',()=>{
+  const s=field(),g=s.guards[0],a=s.squads[0][0]
+  g.yaw=Math.PI;g.z=-76.21
+  s.perceive(g,3)
+  assert(!g.sighted)
+  g.z=-76.2
+  s.perceive(g,4)
+  assert.equal(g.target,a.id)
+  g.z=-76.21
+  assert(!s.engage(g,a,1/30))
+  assert(!s.fireAI(g,a))
+})
+
+test('Veterans can turn to answer a shot from behind with suppression off',()=>{
   const s=field(1,'veteran'),g=s.guards[0],a=s.squads[0][0]
-  g.yaw=Math.PI;g.lookout=true;g.z=-45.73
+  g.yaw=0;g.z=-50
   s.perceive(g,1)
   assert(!g.sighted)
-  g.z=-45.72
-  s.perceive(g,1)
-  assert(g.sighted)
-  g.z=-50
-  assert(!s.engage(g,a,1/30))
-  equipGuard(g,ARMORY.svd)
-  s.perceive(g,1)
-  assert(g.sighted)
-  equipGuard(g,ARMORY.ak47)
   s.aiSuppression='off'
   launch(s,a,.015,aimPitch(a.primary,50,0))
   for(let i=0;i<3;i++)advanceRounds(s,1/30)
@@ -97,6 +117,31 @@ test('Veterans wait beyond 150 ft except for recon or a shot passing them with s
   s.perceive(g,1)
   assert(g.sighted&&g.target===a.id)
   assert(s.engage(g,a,1/30))
+})
+
+test('battlefield rifles and mounted guns engage across grid cells out to 250 feet',()=>{
+  for(const mounted of [false,true]){
+    const map=emptyMap()
+    map.terrain={...alpine,height:()=>0}
+    const {points,bases,waveSeconds}=infernoMap().battlefield
+    map.battlefield={points,bases,waveSeconds,squads:1,vehicles:mounted?[
+      {kind:'mg',f:1,from:{x:-1,z:0},to:{x:1,z:0},delay:0,respawn:20}
+    ]:[]}
+    const s=new Mission(map,{coop:true,battleSeed:7,jeeps:false}),b=s.battlefield
+    const target=s.squads[1][0],gun=mounted?b.vehicles[0]:b.teams[1][0]
+    for(const u of b.units)if(u!==gun)u.hp=0
+    for(const u of s.friendlies)Object.assign(u,{x:65,z:65})
+    Object.assign(target,{x:75.21,z:0})
+    s.players.forEach(p=>s.order(p.side,0,'hold'))
+    if(!mounted)Object.assign(gun,{x:-1,z:0,goal:{x:-1,z:0}})
+    const fired=()=>s.events.some(e=>mounted?e.event==='vehicle.fire':e.type==='shot'&&e.id===gun.id)
+    for(let i=0;i<90;i++)s.step(1/30)
+    assert(!fired())
+    target.x=75.2
+    for(let i=0;i<120&&!fired();i++)s.step(1/30)
+    assert(fired(),mounted?'mounted gun':'rifle')
+    assert.equal(gun.target,mounted?target:target.id)
+  }
 })
 
 test('the chosen skill range governs routine fire, callouts and the guest snapshot',()=>{

@@ -121,6 +121,8 @@ test('the editor stress fixture validates and plays with all patrols and both sq
   assert.equal(sim.guards.length,MAX_GUARDS)
   assert.equal(sim.friendlies.length,6)
   for(const k of ['alpha','bravo','extract'])assert.ok(sim.world.nav.path(at(m,k),sim.prisoner).length)
+  // Keep both squads low so a patrol doesn't stop to engage across the map.
+  for(const p of sim.players)sim.inputs[p.side].crouch=true
   for(let i=0;i<60;i++)sim.step(1/30)
   for(const guard of sim.guards){
     assert.ok(dist2(guard,guard.home)>1)

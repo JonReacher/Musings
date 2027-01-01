@@ -654,7 +654,8 @@ export class Mission {
   perceive(g,dt){
     let who=null,best=-1
     const known=g.phase==='engage'||g.phase==='search'
-    for(const u of this.friendlies){
+    const acuity=g.lookout?2.25:g.kit==='recon'?1.55:1
+    for(const u of this.battlefield?.targets[1]??this.friendlies){
       if(u.hp<=0)continue
       const d2=dist2(g,u)
       if(!inRange(this,g,u,d2))continue
@@ -662,10 +663,10 @@ export class Mission {
       const d=Math.sqrt(d2)
       // Clear sight has the same reach on every difficulty. Low silhouettes
       // are harder to notice peripherally, and brush still conceals them.
-      const acuity=g.lookout?2.25:g.kit==='recon'?1.55:1
       const radius=u.hidden?(u.crouch?8:22)*acuity*(known?1.24:1)*this.dials[0]:ENEMY_RANGE
       const cone=known?1.42:u.crouch&&d>20*this.dials[0]?PI/12:.91
-      if(reply?d>Math.max(ENEMY_RANGE,weaponFor(g).range):d>radius||(d>3.4||u.crouch&&!known)&&Math.abs(diff(bearing(g,u),g.yaw))>cone)continue
+      if(!reply&&d>radius)continue
+      if(!reply&&(d>3.4||u.crouch&&!known)&&Math.abs(diff(bearing(g,u),g.yaw))>cone)continue
       if(!seesTarget(this.world,g,u))continue
       const rating=reply?2:(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)*Math.sqrt(acuity)+(g.target===u.id?.23:0)
       if(rating>best){best=rating;who=u}
@@ -675,7 +676,8 @@ export class Mission {
       g.alert=clamp(g.alert+dt*best*this.dials[0]*(g.injuryTime>0||g.blastTime>0?.55:1-.45*g.suppression),0,1)
       g.noticed=.23
       if(g.alert>=1||dist2(g,who)<2.8**2||g.phase==='engage')this.alarm(g,who)
-      else if(g.alert>.4)g.interest=bearing(g,who)
+      // Don't let an idle scan sweep past a clear target during recognition.
+      else if(!who.hidden||g.alert>.4)g.interest=bearing(g,who)
     }else{
       g.alert=clamp(g.alert-dt*(g.look>0?.095:.31),0,1)
       g.interest=null

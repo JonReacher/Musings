@@ -2,6 +2,7 @@ import {$,btn,esc,head,toast,download} from './ui.js'
 import {neutral,eye,up} from './sim.js'
 import {ASSET_QUALITY} from './asset-quality.js'
 import {clearShot} from './combat.js'
+import {DEFAULT_SQUAD_RANGE,ENEMY_RANGE} from './engagement.js'
 import {emulated,PRESETS as presets} from './performance.js'
 import {GpuTimer} from './diagnostic-timing.js'
 import {pos,point,bearing,diff,dist,clamp,lerp} from './world.js'
@@ -56,6 +57,9 @@ export class RescueTrack{
   drive(t,i){
     const p=this.lead,goal=this.goals[this.goalIndex]
     if(!goal||t<goal[0])return
+    // A revive can put the approach behind schedule. Wait for the scout
+    // before starting the escort and make up lost time on the way out.
+    if(this.goalIndex===3&&!this.sim.saved)return
     if(!this.path.length)this.path=this.sim.world.nav.path(p,goal[1])
     const target=this.path[0]
     if(!target)return
@@ -67,7 +71,8 @@ export class RescueTrack{
       }
       return
     }
-    const pace=Math.min(1,dist(p,target)/(3.95*STEP))
+    i.sprint=this.events.rescueAt>35
+    const pace=Math.min(1,dist(p,target)/((i.sprint?6.4:3.95)*STEP))
     const angle=bearing(p,target)-i.yaw
     i.x=Math.sin(angle)*pace;i.z=Math.cos(angle)*pace
   }
@@ -96,7 +101,14 @@ export class RescueTrack{
     const sim=this.sim,k=this.tick++,t=k*STEP,p=this.lead
     const order=(id,g=0,at=null)=>{if(sim.order(0,g,id,at))this.events.orders++}
     if(k===18)order('silent')
-    if(k===120)order('hold')
+    if(k===120){
+      order('hold')
+      // Give the marksman and machine gunner a forward pair to cover the ridge.
+      if(p.kit==='recon'||p.kit==='support'){
+        order('free',2)
+        order('move',2,cameras.valley)
+      }
+    }
     if(k===240)order('free')
     if(k===357)order('follow')
     if(k===555)order('hold',1)
@@ -108,23 +120,26 @@ export class RescueTrack{
     if(k===1554)order('move',2,this.captive)
     const [yaw,pitch]=this.heading(t)
     const i={...neutral(),yaw,pitch}
-    // Clear the approach before the two-person release. Follow moving
-    // targets through the sights, withholding fire when a teammate crosses.
-    if(k>=265&&k<855||k>=990&&k<1300){
+    // The ridge comes into view of the sentries during the valley sweep.
+    // Raise the sights there, then lower them to check the valley and advance.
+    const ridge=k>=120&&k<270
+    if(ridge||k>=294&&k<855||k>=990&&k<1300){
       let enemy=null,best=Infinity
       for(const g of sim.guards){
         const range=dist(p,g)
-        if(!g.hp||range>(p.kit==='recon'?65:39)||!sim.world.visible(p,g,eye(p),eye(g))||!clearShot(sim,p,g,up(g)))continue
+        if(!g.hp||range>ENEMY_RANGE||!sim.world.visible(p,g,eye(p),eye(g))||!clearShot(sim,p,g,up(g)-.1))continue
         if(g.phase!=='engage'&&Math.abs(diff(bearing(p,g),yaw))>1.3)continue
         const priority=g.id===sim.execution?.id ? .38 : g.phase==='engage' ? .72 : 1
         const score=range*priority
         if(score<best){enemy=g;best=score}
       }
       const desired=enemy?bearing(p,enemy):yaw
-      const elevation=enemy?Math.atan2(up(enemy)-up(p),dist(p,enemy)):pitch
+      const elevation=enemy?Math.atan2(up(enemy)-.1-up(p),dist(p,enemy)):pitch
       i.yaw=mixAngle(this.input.yaw,desired,.59)
       i.pitch=lerp(this.input.pitch,elevation,.66)
-      if(enemy&&Math.abs(diff(desired,i.yaw))<.014&&Math.abs(elevation-i.pitch)<.012)i.fire=true
+      i.aim=!!enemy&&ridge
+      // Release between rounds so automatic weapons settle between shots.
+      if(enemy&&!p.trigger&&Math.abs(diff(desired,i.yaw))<.014&&Math.abs(elevation-i.pitch)<.012)i.fire=true
     }
     if(k===855||k===1270)sim.reload(0)
     this.drive(t,i)
@@ -531,10 +546,11 @@ export class Benchmark{
       side:a.side,group:a.group,choice:a.choice}
     this.mode=mode;this.active=true;this.prev=null;this.runDeployMs=null
     a.input.unlocked=true
-    // Keep captures comparable regardless of the player's saved squad.
+    // Keep captures comparable regardless of the player's saved squad or range.
     a.start(a.original,0,false,'scout',[],false)
     if(!a.sim){this.stop();return false}
     this.scene=a.sim
+    this.scene.squadRange=DEFAULT_SQUAD_RANGE
     this.initial=a.sim.units.map(poseOf)
     a.screen='benchmark';$('#app').dataset.screen='benchmark'
     a.input.reset()

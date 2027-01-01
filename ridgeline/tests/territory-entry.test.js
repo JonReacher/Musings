@@ -81,7 +81,8 @@ test('Blocked starts retry without drawing from reserves; blocked waves wait for
 })
 
 test('A wiped faction fields fresh soldiers at the gates and walks the authored approach',()=>{
-  const spawn=pos(29,-45),stop=pos(15,-37)
+  // Give the wave room to walk its first leg before coming into rifle range.
+  const spawn=pos(29,-70),stop=pos(15,-63)
   const s=field([{start:10,reserve:0},{start:1,cap:6,reserve:3,interval:8,spawns:[spawn],route:[stop]}])
   s.damage(s.players[0],s.guards[0],1000)
   at(s,8)

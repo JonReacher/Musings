@@ -26,10 +26,9 @@ export function incomingFire(sim,attacker,victim){
 export const answering=(sim,u,v)=>sim.incoming?.get(recipient(sim,u))?.get(v)>sim.time
 export function inRange(sim,u,v,d=dist2(u,v)){
   // Hostile infantry and mounted guns use the same limit against troops.
-  // Armour duels retain their own reach. A distant attacker can draw a reply.
-  if(hostile(u))return v.f!=null||d<=ENEMY_RANGE**2||answering(sim,u,v)
-  if(u.battle&&sim.battlefield?.longApproach)
-    return d<=DEFAULT_SQUAD_RANGE**2||u.kit==='recon'||answering(sim,u,v)
+  // Armour duels retain their own reach.
+  if(hostile(u))return v.f!=null||d<=ENEMY_RANGE**2
+  if(u.battle&&sim.battlefield?.longApproach&&u.kit==='recon')return d<=ENEMY_RANGE**2||answering(sim,u,v)
   return d<=(u.side<2?sim.squadRange:DEFAULT_SQUAD_RANGE)**2||answering(sim,u,v)
 }
 
