@@ -86,6 +86,14 @@ for(const file of ['lantern-pass','relay-station']){
         assert.ok(s.saved)
         walk(s.extract)
         tick(150)
+        // The Veteran patrol can down Alpha inside extraction. Check the
+        // actual rescue and the renewed hold, without extending the walk.
+        if(s.status==='live'&&s.players[side].hp<=0){
+          assert.ok(dist(s.players[side],s.extract)<EXFIL)
+          const revives=s.stats.revives
+          tick(120)
+          assert.ok(s.players[side].hp>0&&s.stats.revives>revives)
+        }
         assert.equal(s.status,'won')
         assert.equal(s.stats.shots,0)
       })

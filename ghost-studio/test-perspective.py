@@ -98,6 +98,7 @@ def exercise(browser):
     key('d')
     assert scene() != panned
     click('ed-north')
+    paint()  # The compass refreshes with the next scene render.
     assert find('[data-do="ed-north"] svg').evaluate("el=>el.style.transform") == 'rotate(0rad)'
     click('ed-fit')
     assert scene() == village
