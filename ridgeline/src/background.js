@@ -205,7 +205,7 @@ export class Background {
       // A freshly exposed strip of trim can be coplanar with its wall.
       // Stage new batches before dispatch so both halves resolve
       // equal depths in the same order, even on the first frame.
-      if(!d?.start){
+      if(!d?.start||d.revision!==g.attributes.position.version){
         r.raster(obj,null,mode,0,obj.matrixWorld,index)
         d=r.cache.get(g)
       }
@@ -219,11 +219,18 @@ export class Background {
       if(!slot){
         const size=d.end-d.start
         const start=this.allocate(size)
-        slot={start,version:d.indexVersion,count:d.indexCount}
+        slot={start,version:d.indexVersion,count:d.indexCount,revision:d.revision}
         this.loaded.set(d,slot)
         const bytes=new Uint8Array(r.fast.memory.buffer,d.start,size).slice()
         updates.push(start,bytes)
         transfer.push(bytes.buffer)
+      }else if(slot.revision!==d.revision){
+        // A meadow slot only changes its positions and UVs. Keep its
+        // existing arena address, indices and draw order.
+        const bytes=new Uint8Array(r.fast.memory.buffer,d.start,d.indices-d.start).slice()
+        updates.push(slot.start,bytes)
+        transfer.push(bytes.buffer)
+        slot.revision=d.revision
       }
       const offset=slot.start-d.start
       if(slot.version!==index.version||slot.count<length){

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {MapEdits,configureTheater,editorJSON,exportMission,importMap,place} from '../ridgeline/src/editor-state.js'
 import {checkMission,emptyMap,World,pos,at} from '../ridgeline/src/world.js'
-import {mapSizes,terrainBases,wallSmoothingLevels} from '../ridgeline/src/landform.js'
+import {baseHeight,mapSizes,terrainBases,wallSmoothingLevels} from '../ridgeline/src/landform.js'
 import {readMission} from './src/files.js'
 import {packPreset,packs} from './src/packs.js'
 import {previewPopulation,populationSettings,populationBatch,removePopulation} from './src/population.js'
@@ -19,8 +19,16 @@ for(const [id,[size,base]] of grounds.entries()){
   const raw={...emptyMap(),lighting:notes,weather:notes,terrain:notes,roads:[[{x:0,z:-20,note:notes},pos(0,30)]]}
   if(base!=='original'){
     raw.version=2
-    raw.landform={size,base,seed:1784+id,relief:58+id*2,wallSmoothing:wallSmoothingLevels[turn],
+    // Sweep both endpoints of the supported range even as new sizes
+    // and generators increase the number of combinations.
+    const relief=50+Math.round(100*(id-1)/(grounds.length-2))
+    raw.landform={size,base,seed:1784+id,relief,wallSmoothing:wallSmoothingLevels[turn],
+      grassDensity:[0,60,100,150][turn],grassZones:[{x:8,z:-22,radius:12,density:turn*50,notes}],
       edits:[[44,-200,-300,-300]],notes}
+    if(size>=224){
+      const level=Math.max(-49,Math.min(69,Math.floor(baseHeight(raw.landform,-80,76)*relief/100)))
+      raw.landform.waterBodies=[{kind:['pond','creek','lake'][id%3],x:-80,z:76,radius:13,seed:id,level,notes}]
+    }
     raw.terrainPaint=[[33,3,'h'],[55,5,'r']]
   }
   for(const region of regions){
@@ -48,6 +56,9 @@ for(const [id,[size,base]] of grounds.entries()){
     const plain=JSON.parse(editorJSON(reopened))
     assert.deepEqual(plain,JSON.parse(file),label)
     assert.deepEqual(plain.terrain,notes,label)
+    assert.equal(plain.landform?.grassDensity,raw.landform?.grassDensity,label)
+    assert.deepEqual(plain.landform?.grassZones,raw.landform?.grassZones,label)
+    assert.deepEqual(plain.landform?.waterBodies,raw.landform?.waterBodies,label)
     assert.equal(plain.theater.region,region,label)
     assert.equal(plain.environment.time,environment.time,label)
     const mapped=checkMission(importMap(file))
@@ -60,6 +71,11 @@ for(const [id,[size,base]] of grounds.entries()){
     reopened.theater.detail=theater.detail==='high'?'basic':'high'
     const b=new World(checkMission(reopened))
     assert.deepEqual(a.solids,b.solids,label)
+    for(const w of raw.landform?.waterBodies??[]){
+      const h=a.meshGround(w.x,w.z)
+      assert.ok(h<w.level,label)
+      assert.equal(h,b.meshGround(w.x,w.z),label)
+    }
     assert(a.nav.reachable(at(mapped,'alpha'),at(mapped,'extract')),label)
     assert(b.nav.reachable(at(mapped,'bravo'),at(mapped,'prisoner')),label)
     for(let i=0;i<100;i++){

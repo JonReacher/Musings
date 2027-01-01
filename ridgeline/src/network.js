@@ -12,7 +12,7 @@ import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key,timeField,fogField,openingVisibility} from './ui.js'
 import {isFogPreset} from './fog.js'
 import {Scenario,checkMission,clamp,deploymentWorld,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
-import {hasLandform} from './landform.js'
+import {hasLandform,needsLandscape} from './landform.js'
 import {deploymentNight} from './environment.js'
 import {packNotebook,readNotebook} from './notebook.js'
 import {issuedSquad,squadPlan} from './operation-plan.js'
@@ -1238,7 +1238,7 @@ export class Online {
         this.partner=channel
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
-        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,jeeps:1,placedJeeps:1,
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,landscape:1,population:1,jeeps:1,placedJeeps:1,
           environment:1,fog:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,squadOps:SQUAD_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
       }
     }
@@ -1299,6 +1299,7 @@ export class Online {
       if(p.v!==VERSION||typeof p.ticket!=='string'||!/^\d{4}$/.test(p.ticket)){this.decline(channel,'version');return}
       clearTimeout(this.timeout)
       channel.landform=p.landform===TERRAIN_REVISION
+      channel.landscape=p.landscape===1
       channel.population=p.population===1
       channel.jeeps=p.jeeps===1
       channel.placedJeeps=channel.jeeps&&p.placedJeeps===1
@@ -1540,6 +1541,11 @@ export class Online {
     }
     if(landform&&!this.partner.landform){
       notice('Your partner needs the terrain update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
+    if(landform&&needsLandscape(this.map.landform)&&!this.partner.landscape){
+      notice('Your partner needs the updated terrain and water features to play this mission.')
       this.decline(this.partner,'version')
       return
     }

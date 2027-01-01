@@ -126,14 +126,23 @@ def check(browser, source, wasm):
             # shadow must vary smoothly even without a WebAssembly kernel.
             assert tab.evaluate('''()=>{
               const r=Object.create(testGame.view.renderer)
-              Object.assign(r,{w:32,h:1,generated:true,arid:false,span:2036,maskScale:1024/2036,
+              Object.assign(r,{w:32,h:1,generated:true,arid:false,regional:null,span:2036,maskScale:1024/2036,
                 depth:new Float32Array(32),rgb:new Uint32Array(32),
                 turf:new Uint32Array(512**2).fill(0xffcccccc),
                 mask:new Uint32Array(1024**2).fill(0xffff0000)})
               for(const i of [511,512])r.mask[i*1024+512]=0xffffff00
               const half=.5/r.maskScale
-              r.tri(1,0,0,0,1,-half,0,64,0,1,3*half,0,0,64,1,-half,0)
-              return new Set(r.rgb).size>24 && r.rgb.every((c,i)=>!i||c>=r.rgb[i-1])
+              function smooth(){
+                r.depth.fill(0);r.rgb.fill(0)
+                r.tri(1,0,0,0,1,-half,0,64,0,1,3*half,0,0,64,1,-half,0)
+                return new Set(r.rgb).size>24 && r.rgb.every((c,i)=>!i||c>=r.rgb[i-1])
+              }
+              if(!smooth())return false
+              // The regional path (now also used in the original valley)
+              // interpolates prelit RGB. Hold microdetail constant here.
+              r.regional={color:r.mask.fill(0x202020),page:r.turf.fill(0x800080)}
+              for(const i of [511,512])r.mask[i*1024+512]=0xcccccc
+              return smooth()
             }''')
         # The projected sight can cover just a few pixels. Verify its bright
         # centre survives between pixel centres and on an exact scanline.

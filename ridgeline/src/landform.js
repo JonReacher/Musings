@@ -1,10 +1,14 @@
 import {villageBed,villageWalk} from './canal-village.js'
 import {clamp,gridHeight,height,lerp} from './world.js'
+import {uplands} from './terrain-noise.js'
+import {basin,cleanWater} from './water.js'
+import {cleanGrassZones} from './ecology.js'
 
 // Version 2 stores a recipe, a feature mask and only the vertices that were
 // manually graded. The generated height field never enters JSON or a packet.
 export const mapSizes=[128,160,192,224,256,320,512,1000,1500,2000]
-export const terrainBases=['alpine','flat','rolling','highlands','canyon']
+export const terrainBases=['valley','foothills','alpine','flat','rolling','highlands','canyon']
+export const needsLandscape=recipe=>!!recipe?.waterBodies||recipe?.base==='valley'||recipe?.base==='foothills'
 export const defaultWallSmoothing='natural'
 // The outline filter works in 2 m samples. On the seeded canyon, expand
 // each side of the face in metres while keeping the bank centre fixed.
@@ -27,6 +31,12 @@ export function cleanLandform(raw){
     throw Error('Invalid terrain settings. Check map size, terrain type, seed and relief.')
   const {size,base,seed,relief}=raw,recipe={size,base,seed,relief}
   if(raw.site==='canal-village')recipe.site=raw.site
+  if(Object.hasOwn(raw,'grassDensity')){
+    if(!integer(raw.grassDensity,0,150))throw Error('Choose a grass density from 0 to 150%.')
+    recipe.grassDensity=raw.grassDensity
+  }
+  if(Object.hasOwn(raw,'waterBodies'))recipe.waterBodies=cleanWater(raw.waterBodies,size/2)
+  if(Object.hasOwn(raw,'grassZones'))recipe.grassZones=cleanGrassZones(raw.grassZones,size/2)
   if(Object.hasOwn(raw,'wallSmoothing')){
     if(!wallSmoothingLevels.includes(raw.wallSmoothing))throw Error('Invalid wall smoothing level.')
     recipe.wallSmoothing=raw.wallSmoothing
@@ -163,6 +173,7 @@ function noise(seed,x,z,scale){
 export function baseHeight({base,seed,wallSmoothing=defaultWallSmoothing},x,z){
   if(base==='alpine')return height(x,z)
   if(base==='flat')return 0
+  if(base==='valley'||base==='foothills')return uplands(seed,x,z,base==='valley')
   const hills=noise(seed,x+.37*z,z-.37*x,38)
   const detail=noise(seed+1,x,z,13)
   // Broad ridgelines separate the hills into districts on kilometre-wide
@@ -213,7 +224,9 @@ function baseGrid(recipe,bound){
   return grid
 }
 export function generatedTerrain(recipe,runs){
-  const key=JSON.stringify([recipe,runs])
+  // A cover preview changes the scene key but can reuse the entire bed.
+  const {grassDensity,grassZones,...surface}=recipe
+  const key=JSON.stringify([surface,runs])
   if(key===lastKey)return lastTerrain
   const {size,seed,relief}=recipe,bound=size/2,width=bound+1
   const paint=expand(runs,width**2),grid=baseGrid(recipe,bound)
@@ -235,6 +248,16 @@ export function generatedTerrain(recipe,runs){
     }
     elevations[index]=clamp(y*(relief/100),minGrade/100,maxGrade/100)
   }
+  const waters=recipe.waterBodies?.map(basin)
+  // Cut only the local basin, then apply the author's absolute grades.
+  // This also keeps a manual bridge of dry land across a lake on reroll.
+  if(waters)for(const w of waters){
+    for(let z=2*Math.ceil((w.z-w.reach)/2);z<=w.z+w.reach;z+=2)
+      for(let x=2*Math.ceil((w.x-w.reach)/2);x<=w.x+w.reach;x+=2){
+        const k=x/2+half+(z/2+half)*side
+        elevations[k]=w.bed(x,z,elevations[k])
+      }
+  }
   for(const run of recipe.edits??[])for(let i=1;i<run.length;i++){
     const k=run[0]+i-1
     elevations[k%width+margin+(Math.floor(k/width)+margin)*side]=run[i]/100
@@ -252,6 +275,7 @@ export function generatedTerrain(recipe,runs){
   lastKey=key
   lastTerrain={bound,span:size+36,sight:145,generated:true,painted:true,
     height:(x,z)=>Math.max(Math.abs(x),Math.abs(z))>2*half?height(x,z):gridHeight(elevations,half,x,z)}
+  if(waters)lastTerrain.waters=waters
   if(recipe.site==='canal-village'){
     lastTerrain.walk=villageWalk(lastTerrain.height,size)
     lastTerrain.districts=size>=256

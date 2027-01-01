@@ -9,6 +9,7 @@ import {shotSpread} from './firing.js'
 import {activeRule,leaders,modes,eye,groupOf,aimRay,acquire} from './sim.js'
 import {groupMembers,groupName} from './squad.js'
 import {KITS,ROLES,TOOLS,weaponFor,kitCode,scopeRadius} from './kits.js'
+import {binocularRadius,binocularOffset} from './optic.js'
 import {braced} from './arsenal.js'
 import {contact} from './ballistics.js'
 import {toolPreview} from './equipment.js'
@@ -63,7 +64,7 @@ function reviveBar(c,x,y,patient,label){
   for(let j=1;j<REVIVE_TIME;j++)rect(c,x-120+240*j/REVIVE_TIME,y+12,2,6,'#071613')
 }
 function binoculars(c,w,h,s,p,input,pad,levels){
-  const x=w/2,y=h/2,r=Math.min(w*.309,h*.43),dx=.54*r,a=Math.acos(dx/r)
+  const x=w/2,y=h/2,r=binocularRadius(w,h),dx=binocularOffset(r),a=Math.acos(dx/r)
   const target=acquire(s,p,input.yaw,input.pitch,.12)
   const range=target?.d??aimRay(s.world,p,input.yaw,input.pitch).range
   const marked=levels.enemies&&target&&guardMarker(s,p.side,target.hit)
@@ -75,7 +76,8 @@ function binoculars(c,w,h,s,p,input,pad,levels){
     c.arc(x-dx,y,r,a,TAU-a)
     c.closePath()
   }
-  c.beginPath();c.rect(0,0,w,h);lens()
+  // Bleed past fractional canvas edges at non-integer display scales.
+  c.beginPath();c.rect(-2,-2,w+4,h+4);lens()
   c.fillStyle='#030908';c.fill('evenodd')
   c.beginPath();lens();c.strokeStyle='#8eab9666';c.lineWidth=3;c.stroke()
   c.clip()
@@ -222,7 +224,7 @@ export function scopeSight(c,w,h,gun,view,pad,distance,limit=145,mode='full',hin
   const r=Math.min(scopeRadius(w,h),Math.max(40,Math.min(w,h)*.5-margin-4))
   const glass=r*(.984-.019*kick)
   c.save();c.translate(x,y)
-  c.beginPath();c.rect(-x,-y,w,h);c.moveTo(glass,0);c.arc(0,0,glass,0,TAU)
+  c.beginPath();c.rect(-x-2,-y-2,w+4,h+4);c.moveTo(glass,0);c.arc(0,0,glass,0,TAU)
   c.fillStyle='#030705';c.fill('evenodd')
   const steel=c.createLinearGradient(0,-r,0,r)
   for(const [t,col] of [[0,'#4c5853'],[.26,'#17211f'],[.6,'#0a1110'],[1,'#313937']])steel.addColorStop(t,col)

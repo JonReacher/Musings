@@ -132,10 +132,27 @@ test('measured counts require a completed 3D preview of this draft',()=>{
     renderer:{info:{render:{calls:12,triangles:3210}},w:840,h:540},
     env:{night:{lights:[{},{}],data:new Uint8Array(32)},fire:{count:23,field:{data:new Uint8Array(80)}}}}
   assert.deepEqual(previewCosts(view,map),{width:840,height:540,solidCount:57,lights:2,lightBytes:112,
-    particles:23,calls:12,triangles:3210})
+    particles:23,calls:12,triangles:3210,grassBytes:0,grassTriangles:0,waterTriangles:0})
   assert.equal(previewCosts(null,map),null)
   assert.equal(previewCosts(view,scene()),null)
   assert.equal(previewCosts({...view,dirty:true},map),null)
   assert.equal(previewCosts({...view,disposed:true},map),null)
   assert.equal(previewCosts({...view,env:{}},map).lightBytes,0)
+})
+
+test('3D review counts live grass and water triangles and the full grass allocation once',()=>{
+  const map=scene(),index={array:new Uint16Array(24),count:24}
+  const patch=(count,visible=true)=>({visible,geometry:{index,drawRange:{count},
+    attributes:{position:{array:new Float32Array(48)}}}})
+  const grass={visible:true,children:[patch(12),patch(0),patch(24,false),patch(18)]}
+  const pool={...patch(Infinity),userData:{water:true}}
+  const env={cover:{grass},water:{},scenery:[{visible:true,userData:{}},pool,{...pool,visible:false}]}
+  const view={indexed:map,env,renderer:{info:{render:{}},tuft:{}}}
+  const report=previewCosts(view,map)
+  assert.equal(report.grassBytes,4*48*4+24*2)
+  assert.equal(report.grassTriangles,10)
+  assert.equal(report.waterTriangles,8)
+  grass.visible=false
+  assert.equal(previewCosts(view,map).grassTriangles,0)
+  assert.equal(previewCosts(view,map).grassBytes,report.grassBytes)
 })

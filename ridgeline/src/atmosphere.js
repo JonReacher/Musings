@@ -8,8 +8,11 @@ export const skyRadius=290
 // The panorama is further away than the illuminated layer of fog. Stop
 // accumulating at its far edge to retain cloud detail above the valley.
 export const mistHorizon=155
-export function cameraAir(options,night,theater){
+export function cameraAir(options,night,theater,animated=true){
   const {visibility=0,exposure=100}=options??{}
+  // Density always uses the real sight distance. Only the optional moving
+  // mist grid and its lamp halos need a sampling range of their own.
+  const mistRange=animated?visibility:0
   // A burning skyline backlights the airborne soot over the town.
   // Use the existing depth filter. Keep authored fog independent so
   // local firelight and the light sources behind that smoke survive.
@@ -23,10 +26,10 @@ export function cameraAir(options,night,theater){
   const density=visibility?(Math.sqrt(20)-1)/visibility**2:0
   if(smoke){
     const soot=.000043,glow=soot/(soot+density)
-    return {visibility,density:density||soot,fog:density,gain:exposure/100,
+    return {visibility:mistRange,density:density||soot,fog:density,gain:exposure/100,
       color:[19+67*glow,31+17*glow,49-3*glow]}
   }
-  return {visibility,density,gain:exposure/100,color:night?[19,31,49]:[173,187,197]}
+  return {visibility:mistRange,density,gain:exposure/100,color:night?[19,31,49]:[173,187,197]}
 }
 
 // Glare is drawn over the filtered image. Use each light's own distance,

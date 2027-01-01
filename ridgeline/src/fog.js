@@ -1,3 +1,6 @@
+import {cameraAir} from './atmosphere.js'
+import {needsLandscape} from './landform.js'
+
 // Use the same visibility distances for deployments and authored missions.
 // Zero leaves the map's ordinary distance haze and skyline smoke intact.
 export const fogPresets=[
@@ -16,4 +19,14 @@ export function infernoFog(map){
   if(map.battlefield)return true
   return !!(map.theater?.skyline&&map.theater.fire==='always'&&map.studioEffects?.cues?.some(c=>
     !c.disabled&&['environment.structure','environment.wreck','environment.secondary'].includes(c.id)))
+}
+
+// Valleys, foothills and authored water were lit for uniform distance haze.
+// Preserve it in the editor and on deployment. Explicit weather orders and
+// Inferno scenes still use animated mist, including on the same terrain.
+export function missionAir(map,night,override=null){
+  const options=map.version>=3?map.environment:null
+  const animated=override!=null||!needsLandscape(map.landform)||infernoFog(map)
+  return cameraAir(override==null?options:{...options,visibility:override},night,
+    map.version>=4?map.theater:null,animated)
 }

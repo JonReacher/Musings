@@ -34,6 +34,9 @@ function lidMotion(lids,position,i,a,y){
 function blinkCycle(id,position,lids){
   const cycle=7.4+(id*13%19)*.16,offset=cycle*((id*47+17)%97)/97
   const second=cycle*(.41+(id*7%13)*.014)
+  // Lid vertices were collected in index order. Only this part of the
+  // bind position buffer can change after the face has been fitted.
+  const range=lids.length?{start:lids[0],count:lids[lids.length-5]+2-lids[0]}:null
   let last=0
   return (time,fall)=>{
     const phase=(time+offset)%cycle,t=phase<second?phase:phase-second
@@ -46,6 +49,7 @@ function blinkCycle(id,position,lids){
       position[i+1]=lids[j+2]+amount*lids[j+4]
     }
     last=amount
+    return range
   }
 }
 

@@ -39,7 +39,8 @@ for(const {file,building,path,rescue,always} of towns){
 
   for(const night of [false,true])for(const side of [0,1]){
     test((side?'Bravo':'Alpha')+' walks '+raw.name+', rescues and extracts by '+(night?'night':'day'),()=>{
-      const s=new Mission(checkMission(raw),{coop:!!side,night}),p=s.players[side]
+      const s=new Mission(checkMission(raw),{coop:!!side,night,squadRange:100}),p=s.players[side]
+      assert.ok(s.order(side,0,'free'))
       assert.equal(firesEnabled(s.map,night),always||night)
       const tick=n=>{for(let i=0;i<n&&s.status==='live';i++)s.step(1/30)}
       function walk(goal){

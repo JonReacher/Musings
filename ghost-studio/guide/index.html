@@ -1,0 +1,1369 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#123c33">
+<title>Larkspur Pass · Ghost Studio field guide</title>
+<meta name="description" content="Build the full Larkspur Pass valley in Ghost Studio. Download the maps, compare the terrain studies and verify the WebGL performance improvements.">
+<link rel="icon" href="data:,">
+<style>@font-face{font-family:Barlow;font-style:normal;font-weight:400;src:url("reference/manual/barlow-400.woff2") format("woff2");font-display:swap}@font-face{font-family:Barlow;font-style:normal;font-weight:600;src:url("reference/manual/barlow-600.woff2") format("woff2");font-display:swap}@font-face{font-family:Barlow;font-style:normal;font-weight:700;src:url("reference/manual/barlow-700.woff2") format("woff2");font-display:swap}@font-face{font-family:Condensed;font-style:normal;font-weight:600;src:url("reference/manual/barlow-condensed-600.woff2") format("woff2");font-display:swap}@font-face{font-family:Condensed;font-style:normal;font-weight:700;src:url("reference/manual/barlow-condensed-700.woff2") format("woff2");font-display:swap}@font-face{font-family:Mono;font-style:normal;font-weight:400;src:url("reference/manual/ibm-plex-mono-400.woff2") format("woff2");font-display:swap}@font-face{font-family:Mono;font-style:normal;font-weight:500;src:url("reference/manual/ibm-plex-mono-500.woff2") format("woff2");font-display:swap}
+:root{--pine:#103e35;--fern:#245f4b;--copper:#9d3c17;--ink:#20362f;--muted:#506a60;--paper:#fcfcf8;--rule:#d0dcd3;--head:65px;scroll-padding-top:calc(var(--head) + 18px)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:18px/1.54 Barlow,Arial,sans-serif;overflow-wrap:anywhere}
+a{color:#066550;text-underline-offset:.18em;text-decoration-thickness:.06em;font-weight:600}a:hover{color:var(--copper)}
+button,select,input{font:inherit;cursor:pointer}
+button,select{color:inherit}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,.scroll:focus-visible{outline:3px solid #df6b29;outline-offset:4px}
+.mono,.kicker,.running,pre,code,.print,.toggle,.nav-inner>a>span,output,h2 span,.markers,.copy{font:500 .76em/1.45 Mono,monospace}
+.skip{position:fixed;left:1rem;top:-5rem;background:white;padding:.65em;z-index:30}.skip:focus{top:1rem}
+header{height:var(--head);background:var(--pine);position:sticky;top:0;z-index:8;color:#f8fbf3}
+.mast,.wrap{max-width:1280px;padding:0 48px;margin:auto}
+.mast{display:flex;align-items:center;height:100%;gap:24px}
+.brand{display:flex;gap:12px;align-items:center;font:700 22px Condensed,Arial,sans-serif;letter-spacing:.095em;text-transform:uppercase}
+.brand svg{color:#ccd998}
+.mast a{color:inherit;text-decoration:none}.mast a:hover{color:#e6eda7}
+.running,.print,.toggle{text-transform:uppercase;letter-spacing:.06em;font-size:12px}
+.running{border-left:1px solid #508474;padding-left:24px;color:#d3e7df}
+.print{margin-left:auto}.toggle{display:none}
+.wrap{display:grid;grid-template-columns:246px minmax(0,1fr);gap:42px;align-items:start;padding-top:32px}
+nav{position:sticky;top:calc(var(--head) + 12px);max-height:calc(100vh - var(--head) - 16px);overflow-y:auto;scrollbar-width:thin}
+.nav-inner{padding:8px 0 24px}
+.label{margin:0 0 12px;padding:0 0 16px;color:var(--copper);border-bottom:1px solid var(--rule);text-transform:uppercase;letter-spacing:.11em;font-size:13px}
+.nav-inner>a,.resources a{display:flex;text-decoration:none;align-items:baseline;gap:11px;font-size:16px;line-height:1.25;padding:9px 5px;color:#40594f}
+.nav-inner>a>span{font-size:12px;color:#697e75;flex-shrink:0}
+.nav-inner>a:hover,.resources a:hover{color:var(--copper)}
+.nav-inner>a[aria-current]{color:var(--pine);background:#e7eee7;font-weight:700}
+.nav-inner>a[aria-current]>span{color:var(--copper)}
+.resources{margin-top:14px;border-top:1px solid var(--rule);padding-top:13px}
+.resources a{font-size:15px;padding:5px;color:#17614e}
+main{min-width:0;padding-bottom:50px}
+.hero{position:relative;background:#456052;isolation:isolate;overflow:hidden;height:clamp(290px,27vw,371px)}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 56%;z-index:-2}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(15deg,rgba(6,35,28,.91),rgba(8,34,29,.38) 39%,transparent 65%);z-index:-1}
+.stamp{position:absolute;left:4.2%;bottom:9%;color:#fff}
+.stamp .mono{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:#f3f5c9}
+h1,h2,h3{font-family:Condensed,Arial,sans-serif;line-height:1.08;color:var(--pine);margin:0;text-wrap:balance}
+h1{font-size:clamp(63px,7vw,96px);font-weight:700;color:white;letter-spacing:-.018em;line-height:1;margin-top:5px}
+.kicker{text-transform:uppercase;line-height:1.6;color:var(--copper);letter-spacing:.035em;margin:22px 0 13px;font-size:13px;white-space:pre-wrap}
+.lead{font-size:1.18em;line-height:1.44}.lead p{margin:0}
+.launch,.files,.line,footer{display:flex;flex-wrap:wrap;align-items:center;gap:1.2em;font-size:16px}
+.launch{margin:23px 0 31px}
+.launch a:first-child{padding:.58em 1em;color:#fff;background:var(--pine);text-decoration:none}.launch a:first-child:hover{background:var(--fern)}
+h2{padding-top:24px;border-top:2px solid var(--pine);font-size:clamp(36px,3.25vw,47px);margin:68px 0 24px;display:flex;gap:.5em;align-items:baseline}
+h2 span{font-size:16px;color:var(--copper);flex:none}
+h3{margin:36px 0 12px;font-size:clamp(26px,2.3vw,32px)}
+p{margin:0 0 1em}
+strong{color:#163f35}
+li{padding-left:.25em;margin-bottom:.58em}li::marker{font-weight:700;color:var(--copper)}
+ol,ul{padding-left:1.4em}
+code{font-size:.843em;background:#eaf0e9;color:#184e41;padding:.05em .2em;white-space:break-spaces}
+pre{font-size:14.25px;font-weight:400;line-height:1.59;background:#132f2a;color:#f4fcf7;margin:0;padding:18px 22px;overflow:auto;white-space:pre;tab-size:2}
+pre code{color:inherit;background:none;font:inherit;white-space:pre;padding:0}
+.codeblock{margin:20px 0}
+.codebar{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 6px 22px;background:#20483e;color:#f9faf5}
+.lang{font:500 12px Mono,monospace;letter-spacing:.1em;color:#d8ebd6;text-transform:uppercase}
+.copy{font-size:12px;background:none;border:1px solid #749889;padding:4px 12px}.copy:hover{color:#ffefa9}
+.notice{border-left:4px solid #457962;padding:19px 21px;background:#edf3eb;margin:22px 0}
+.notice p:last-child{margin:0}
+.scroll{margin:20px 0 26px;overflow-x:auto;scrollbar-width:thin}
+table{border-collapse:collapse;text-align:left;width:100%;font-size:16px;line-height:1.38;font-variant-numeric:tabular-nums;overflow-wrap:normal}
+td,th{padding:12px;vertical-align:top;border-bottom:1px solid var(--rule)}
+thead{color:white;background:var(--pine)}th{font-weight:600;vertical-align:bottom}
+td:first-child{color:var(--pine);font-weight:600}
+tr:nth-child(even){background:#eef3ec}
+td p{margin:.5em 0}td code{overflow-wrap:anywhere}
+figure{margin:28px 0}
+figure img{display:block;width:100%;height:auto}
+figcaption,.hint{font-size:16px;color:var(--muted);line-height:1.42;margin:10px 0 0}
+.chart{border:1px solid var(--rule);padding:18px}
+.chart svg{width:100%;display:block}
+.viewer{margin:24px 0 30px;background:#e8efe9;padding:15px}
+.line{margin:0 0 13px;gap:11px}
+label{color:var(--pine);font-weight:700}
+select{background:var(--paper);border:1px solid #8ca89b;padding:6px 8px;max-width:100%;font-weight:600}
+output{font-size:13px;margin-left:auto}
+.pair{position:relative;--at:50%;overflow:hidden;aspect-ratio:1920/974;background:#203a32}
+.pair img,.pair input{width:100%;height:100%;position:absolute;inset:0}
+#original{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+.markers{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;font-size:12px;color:white}
+.markers span{padding:5px 9px;background:rgba(5,30,24,.87)}
+.rule{position:absolute;left:clamp(1px,var(--at),calc(100% - 1px));width:2px;background:white;height:100%;transform:translateX(-50%)}
+.pair:after{content:'↔';font:24px/35px Arial,sans-serif;color:var(--pine);text-align:center;position:absolute;pointer-events:none;top:50%;left:clamp(19px,var(--at),calc(100% - 19px));transform:translate(-50%,-50%);width:35px;height:35px;border-radius:50%;background:white;box-shadow:0 0 5px #102f29}
+.pair input{appearance:none;margin:0;opacity:0;cursor:ew-resize}
+.pair input::-webkit-slider-thumb{appearance:none;width:2px;height:20px}
+.pair input::-moz-range-thumb{width:2px}
+.pair:focus-within{outline:3px solid var(--copper);outline-offset:2px}
+.files{gap:.5em}.files a{padding:3px 0}
+footer{margin-top:45px;border-top:1px solid var(--rule);padding:20px 0}
+@media(max-width:1150px){.mast,.wrap{padding-left:24px;padding-right:24px}.wrap{grid-template-columns:217px minmax(0,1fr);gap:25px}.nav-inner>a{font-size:15px;gap:8px}.nav-inner>a>span{font-size:11px}td,th{padding:10px}}
+@media(max-width:960px){
+ :root{--head:58px}.wrap{display:block;padding-top:20px}.toggle{display:inline-block;border:1px solid #8faf9d;padding:6px 10px;color:white;background:none}
+ nav{display:none;position:fixed;top:var(--head);right:0;padding:10px 22px 24px;background:var(--paper);width:min(335px,100vw);box-shadow:0 9px 20px #05271f33;z-index:7;max-height:calc(100vh - var(--head))}nav.visible{display:block}
+ .nav-inner>a{font-size:16px}.mast{gap:16px}.running{display:none}
+}
+@media(max-width:620px){
+ :root{--head:54px}.mast,.wrap{padding-left:16px;padding-right:16px}.wrap{padding-top:0}.mast{gap:10px}.print span{display:none}
+ .brand{font-size:17px;gap:7px}.brand svg{width:26px}.print,.toggle{font-size:11px}.toggle{padding:6px}.hero{margin:0 -16px;height:265px}
+ .stamp .mono{font-size:11px}h1{font-size:clamp(48px,14.5vw,70px)}
+ .kicker{font-size:11.5px;white-space:normal}.lead{font-size:1.09em}.launch{gap:12px 18px;margin:18px 0 26px}.launch a:first-child{width:100%;text-align:center}
+ body{font-size:17px}h2{margin-top:50px;gap:10px;padding-top:18px}h2 span{font-size:13px}h3{font-size:26px}
+ table{min-width:505px;font-size:15px}th,td{padding:10px}.scroll{border-right:2px solid #afc0b8}
+ .notice,.chart{padding:14px}.viewer{padding:10px}.line{gap:7px}output{margin:2px 0 0}figcaption,.hint{font-size:15px}
+ select{width:100%}.markers{font-size:10px;inset:7px 7px auto}.markers span{padding:3px 5px}
+ pre{font-size:13px;padding:12px 14px}.codebar{padding-left:14px}footer{gap:10px 13px;font-size:14px}
+}
+@media print{
+ header,nav,.launch,.copy,footer,.pair input,.rule{display:none}body{font-size:11pt;background:white}main{padding:0}.wrap{display:block;padding:0}.hero{height:58mm}
+ .scroll,pre,table{overflow:visible}pre,pre code{white-space:pre-wrap;font-size:8pt;background:#f3f4f2;color:#23372c;overflow-wrap:anywhere}
+ table{font-size:9pt;min-width:0}td,th{padding:5pt}thead,.codebar,.lang{color:#203831;background:#e8efeb}h2{break-before:page;margin-top:0}h3{break-after:avoid}tr,figure,.viewer,.codeblock{break-inside:avoid}
+}
+.resources a{display:block;position:relative}.resources a:after{content:"";display:inline-block;width:7px;height:7px;transform:rotate(-45deg);border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;margin-left:8px;position:relative;bottom:1px}
+.scroll-label{margin:-19px 0 22px;color:#43655a;font-size:14px;font-weight:600;text-align:right}
+.codeblock .scroll-label{margin:3px 0 0}
+@media print{.scroll-label{display:none}}
+
+.plates{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.plates figure{margin:0}
+.plates figcaption{margin:4px 0 0;color:#305045;font-weight:600}
+.plates img{aspect-ratio:16/9;object-fit:contain;background:#193933;display:block;width:100%}
+.obtain{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;font-size:15px;margin-top:18px}
+.obtain a{color:white;background:var(--pine);display:inline-block;padding:8px 12px;text-decoration:none}
+.obtain a:hover{background:var(--fern)}
+.pair.surface{aspect-ratio:4/3}
+#oldground{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+@media(max-width:620px){.plates{grid-template-columns:1fr}.obtain{margin-top:12px}.obtain a{width:100%;text-align:center}}
+
+
+.pair[data-edge="start"] .markers span:first-child,.pair[data-edge="end"] .markers span:last-child {visibility:hidden}
+.viewer .hint a {white-space:nowrap}
+.launch{gap:12px 17px}.launch a{white-space:nowrap}.notice+p{margin-top:1em}
+@media(max-width:620px){.launch a:first-child{white-space:normal}}
+</style>
+</head>
+<body id="top"><a class="skip" href="#overview">Skip to guide</a>
+<header><div class="mast"><a class="brand" href="#top"><svg viewBox="0 0 38 27" width="38" height="27" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.4" aria-hidden="true"><path d="M2 24 15 3 28 24H2ZM22 14 26 8 36 24H28M10 24L15 16 20 24"/></svg> Ghost Studio</a><span class="running">Reproduction guide</span><a href="Ghost-Studio-Larkspur-Pass.pdf" class="print" title="Print edition of the optimized reference build">PDF <span> · 29 pages</span></a>
+<button class="toggle" aria-controls="nav" aria-expanded="false">Contents</button></div></header>
+<div class="wrap"><nav aria-label="Table of contents" id="nav"><div class="nav-inner"><p class="mono label">Larkspur Pass</p><a href="#top"><span>00</span>Overview</a><a href="#open-the-reference"><span>01</span>Open the reference</a><a href="#rebuild-from-source"><span>02</span>Rebuild from source</a><a href="#follow-the-recipe"><span>03</span>Follow the recipe</a><a href="#author-a-variation"><span>04</span>Author a variation</a><a href="#how-the-landscape-works"><span>05</span>How the landscape works</a><a href="#how-the-renderer-saves-work"><span>06</span>How the renderer saves work</a><a href="#verify-the-mission"><span>07</span>Verify the mission</a><a href="#compare-the-renderers"><span>08</span>Compare the renderers</a><a href="#repeat-the-laptop-trial"><span>09</span>Repeat the laptop trial</a><a href="#troubleshooting"><span>10</span>Troubleshooting</a><a href="#repeat-the-terrain-studies"><span>11</span>Repeat the terrain studies</a>
+<div class="resources"><a href="#using-the-live-release">Live release</a><a href="../docs/larkspur-pass-plan.svg">Terrain plan</a><a href="#paired-views">Compare images</a><a href="../docs/LARKSPUR_PASS_REPRODUCTION.md">Source guide</a><a href="SHA256SUMS.txt">Reference checksums</a></div></div></nav>
+<main id="overview">
+<div class="hero"><img src="../examples/larkspur-pass/lake.jpg" alt="The south shore of Larkspur Pass, with the village beyond the water and forest on the valley walls" width="1280" height="720" loading="eager" decoding="async" fetchpriority="high">
+<div class="stamp"><span class="mono">Field guide &nbsp; / &nbsp; Full mission</span><h1>Larkspur Pass</h1></div></div>
+<p class="kicker">Full forest valley  /  320 m  /  843 scenery assets  /  Enhanced  /  WebGL 2  /  High artwork</p>
+<div class="lead"><p>Rebuild a forest valley from its first slope to its last stand of trees. The full map keeps the lake, creek, pond, two settlements, tent camp and nine guards. It averaged <strong>55.62 FPS at a fixed 1920 × 1080</strong> in the laptop test of the optimized reference build.</p></div>
+<div class="launch" id="launch"><a href="../index.html?mission=larkspur-pass&amp;profile=enhanced&amp;assets=high">Open Larkspur in Studio</a><a download href="../examples/larkspur-pass/larkspur-pass.json">Full JSON</a><a download href="../examples/larkspur-pass/larkspur-pass-light.json">Light JSON</a><a href="../examples/larkspur-pass/generate.mjs">Generator</a><a href="../../ridgeline/index.html?profile=enhanced&amp;assets=high">Commander</a></div>
+<aside class="notice"><p><strong>Live release</strong> · The full valley opens in a separate draft. Your current squad controls and six-person co-op roster carry over. Leave fog on the map setting for the reference colors. <a href="#using-the-live-release">See play and verification notes</a>.</p></aside>
+<div class="scroll" tabindex="0" role="region" aria-label="Table starting with Goal"><table>
+<thead>
+<tr class="header">
+<th scope="col">Goal</th>
+<th scope="col">Start here</th>
+<th scope="col">Evidence of success</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Play or edit the same world</td>
+<td><a href="#open-the-reference">Open the reference</a></td>
+<td>Two roads, three bodies of water, 856 item records</td>
+</tr>
+<tr class="even">
+<td>Recover the exact files</td>
+<td><a href="#rebuild-from-source">Rebuild from source</a></td>
+<td>Identical mission bytes and release checksums</td>
+</tr>
+<tr class="odd">
+<td>Recreate the layout or design a new valley</td>
+<td><a href="#follow-the-recipe">Follow the recipe</a>, <a href="#author-a-variation">Author a variation</a> and <a href="#repeat-the-terrain-studies">Repeat the terrain studies</a></td>
+<td>Known sites, clear entrances, traversable rescue route</td>
+</tr>
+<tr class="even">
+<td>Preserve the look and speed in a port</td>
+<td><a href="#how-the-landscape-works">How the landscape works</a> and <a href="#how-the-renderer-saves-work">How the renderer saves work</a></td>
+<td>Matching camera poses and images, lower submission cost</td>
+</tr>
+<tr class="odd">
+<td>Check a change</td>
+<td><a href="#verify-the-mission">Verify the mission</a>, <a href="#compare-the-renderers">Compare the renderers</a> and <a href="#repeat-the-laptop-trial">Repeat the laptop trial</a></td>
+<td>Passing tests, matched scenes and frame intervals from a real device</td>
+</tr>
+<tr class="even">
+<td>Diagnose a mismatch</td>
+<td><a href="#troubleshooting">Troubleshooting</a></td>
+<td>Isolate the first stage that differs</td>
+</tr>
+</tbody>
+</table></div><aside class="notice"><p><strong>What can be reproduced exactly?</strong> The saved map, its procedural reconstruction and both standalone pages have byte-level references below. A seed alone cannot recover this map. The generator also supplies starting markers, placement seeds, feature order, roads, grading and vegetation passes. Frame times depend on the machine and the view. The two laptop runs are observations, while the controlled comparison repeats camera and actor positions.</p></aside><h2 id="open-the-reference"><span>01</span>Open the reference</h2><h3 id="using-the-live-release">Using the live release</h3>
+<p><strong>Open the valley.</strong> The direct Studio link opens the full map in 3D the first time. It keeps a separate draft under <code>ridgeline.editorDraft.larkspur-pass</code>. The ordinary Studio draft and Karska Basin XL have separate keys. Opening the same link again restores your edits. For a fresh reference, export your changes first, then choose <strong>Open → Larkspur Pass</strong> or import <a href="../examples/larkspur-pass/larkspur-pass.json">the full JSON</a>. The editor links to the field guide from Help and from the Larkspur row in Open.</p>
+<p><strong>Take it into Commander.</strong> Save a named copy in Studio. Open or reload <a href="../../ridgeline/index.html?profile=enhanced&amp;assets=high">Commander</a> on the same origin, in the same browser profile. Select the saved mission in solo play or host it in co-op. On another device, import the JSON through <strong>Mission editor → Import → Save</strong>. Use current builds on both ends. The host transfers the full mission in 12 chunks and checks terrain, water and squad command compatibility.</p>
+<p><strong>Use the current controls.</strong> Solo keeps a leader and two pairs. Co-op gives Alpha and Bravo three people each, a leader and two individually selectable soldiers. Both squads start on <strong>Hold fire</strong>. Use <strong>Q</strong> for the four orders and <strong>Tab</strong> to plan up to six waypoints. Select one soldier in co-op, add a waypoint and start <strong>Move route</strong>. The other soldier should keep their orders. See the <a href="../../ridgeline/README.md#controls">squad controls</a> and <a href="../../ridgeline/XBOX_COMMANDS.md">controller guide</a>. For the current automated rescue under fire, set <strong>Squad skill range</strong> to <strong>100 m</strong> under <strong>Squad orders</strong>, then issue <strong>Weapons free</strong>. This is a walkthrough setting. The game still defaults to 100 feet (30.48 m).</p>
+<p><strong>Match the landscape.</strong> Leave fog on the map setting. At 240 m, Larkspur uses the playtested uniform distance haze, including in the Studio preview. The default skips animated mist sampling for valleys, foothills and authored water. An explicit weather override or an Inferno scene can still use moving mist. Neither changes the saved heights, water or ecology. The full and Light mission files have the same bytes as the playtested versions.</p>
+<p><strong>Choose the right comparison.</strong> The 55.62 FPS laptop result, standalone HTML digests and <a href="Ghost-Studio-Larkspur-Pass.pdf">29-page PDF</a> describe the optimized reference at <code>3577d51</code>. The live release adds newer controls, co-op and a different roster. Use the <a href="#rebuild-from-source">Git instructions</a> below for the historical application bytes. Use the current branch for live play and integration checks. The ten reference views and six ground captures matched the optimized version exactly in the controlled Chromium comparison. A new laptop run is needed to measure FPS on the integrated release.</p>
+<p><strong>Verify the integrated build.</strong> In a current checkout with Node 24 and Chromium, run the following from the repository root. Use a clean worktree because the build replaces both release pages. The <a href="../docs/larkspur-pass/verify-live.mjs">live verification script</a> checks the two missions, all 14 studies, the ten WebGL views on each draw path, every moving submission and six lossless ground captures. It prints the temporary capture directory before starting. Keep the entire directory to investigate a difference.</p>
+<pre class="sh"><code>npm --prefix ridgeline ci
+npm --prefix ridgeline run build
+npm --prefix ridgeline run build:qa
+export CHROMIUM=/usr/bin/chromium
+node ghost-studio/docs/larkspur-pass/verify-live.mjs</code></pre>
+<p>Use Chromium 156.0.8078.79 with SwiftShader for the pinned hashes. Check the browser version and graphics backend before interpreting a different hash as a terrain change. To recheck existing files without rendering again, pass <code>--compare</code> followed by the capture directory. For the browser workflow, install <a href="../docs/browser.md">Python Playwright</a> and run <code>python3 ghost-studio/test-larkspur-link.py</code>. For a two-profile handoff run <code>node ridgeline/tests/check-mission-coop.mjs ghost-studio/examples/larkspur-pass/larkspur-pass.json</code>.</p>
+<h3 id="local-play">Local play</h3><ol type="1">
+<li><p>Keep <code>ghost-studio/</code> and <code>ridgeline/</code> side by side. The built pages contain the assets and run locally without an account or build tools. Open <code>ghost-studio/index.html</code> from the checkout or extracted files. For a local web address, run the following from the folder containing both directories, then open <a href="http://127.0.0.1:8000/ghost-studio/?profile=enhanced&amp;assets=high">the full-quality trial</a>.</p>
+<pre class="sh"><code>python3 -m http.server 8000 --bind 127.0.0.1</code></pre></li>
+<li><p>Save any current draft elsewhere. Choose <strong>Open → Larkspur Pass</strong>, or import <a href="../examples/larkspur-pass/larkspur-pass.json">larkspur-pass.json</a> explicitly. A personal copy can have the same name. Press <strong>2</strong> for the map or <strong>3</strong> for the 3D view. Export a separate JSON file before changing browser, origin or workstation. A saved browser draft will not travel with a link.</p></li>
+<li><p>Choose <strong>Playtest</strong> in Studio and <strong>Playtest</strong> again in the briefing. Follow the lakeside dirt road north through the village. Bring a squadmate to the scout in the east tent, press <strong>E</strong>, then escort the scout north to extraction. <strong>Tab</strong> shows the map. For a frame-time report, pause during live play and use <strong>P → Save stats</strong> before finishing.</p></li>
+<li><p>For standalone play, import the same full JSON into the <a href="../../ridgeline/index.html?profile=enhanced&amp;assets=high">matching Commander's editor</a>. Larkspur is a Studio example. There is no need to add it to the Commander campaign roster.</p></li>
+</ol><h3 id="three-independent-quality-settings">Three independent quality settings</h3><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Control"><table>
+<thead>
+<tr class="header">
+<th scope="col">Control</th>
+<th scope="col">Reference</th>
+<th scope="col">Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mission pack</td>
+<td><code>theater.region = forest</code>, <code>detail = high</code>, <code>roads = trail</code></td>
+<td>Determines habitat, site art and ground treatment. Saved with the map.</td>
+</tr>
+<tr class="even">
+<td>Runtime trial</td>
+<td><code>?profile=enhanced</code></td>
+<td>Requests Enhanced, GPU rendering, adaptive resolution off and an FPS counter. Confirm the actual API in the report.</td>
+</tr>
+<tr class="odd">
+<td>Runtime artwork</td>
+<td><code>&amp;assets=high</code></td>
+<td>Requests High geometry and artwork independently of the preset.</td>
+</tr>
+</tbody>
+</table></div><p>The trial overrides in <a href="../../ridgeline/src/main.js">main.js</a> preserve saved graphics preferences. Use the full query string on every launch. Both laptop reports call the preset <strong>Enhanced</strong>. For the follow-up result, match a 1536 × 864 CSS viewport at device pixel ratio 1.25 and check that <strong>every</strong> submitted frame used 1920 × 1080 WebGL 2.</p><h2 id="rebuild-from-source"><span>02</span>Rebuild from source</h2>
+<aside class="notice"><p><strong>Working from the website?</strong> Use the Git checkout instructions with the <a href="https://github.com/JonReacher/Musings">Musings repository</a>. The companion archive instructions apply only to an existing offline copy. This page supplies the maps, studies, reference captures and <a href="SHA256SUMS.txt">checksums</a>. To verify those files from the repository root, run <code>sha256sum -c ghost-studio/guide/SHA256SUMS.txt</code>.</p></aside><p>Use a clean, disposable directory. The release build writes both tracked HTML files and <code>npm ci</code> replaces the dependency directory. Keep edits and playtest reports outside it. Commands below use Bash on Linux. Keep the same shell and working directory so <code>OUT</code> and <code>OLD</code> survive between blocks.</p><aside class="notice"><p><strong>One-command check for the companion archive.</strong> From the extracted folder, run <code>bash verify.sh</code> with Node and npm installed. It verifies the manifest, builds in a temporary copy, compares both missions and both release pages, rebuilds both QA fixtures and runs the focused Node tests. Use <code>bash verify.sh --render</code> for the additional browser, image and profile checks. That option also needs Chromium, Python Playwright and Pillow. The script prints the result directory. The procedures below give the equivalent steps for a manual rebuild.</p></aside><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Revision"><table>
+<thead>
+<tr class="header">
+<th scope="col">Revision</th>
+<th scope="col">What it contains</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>0b646d5849fd9f23f37981e418777a371f4ae6f3</code></td>
+<td>Original terrain release with this same full mission. Use for the slower reference renderer.</td>
+</tr>
+<tr class="even">
+<td><code>3577d5159a17c399b43365327de55b61fe79451d</code></td>
+<td>Full-quality optimized Studio and Commander. This is the game source to recover.</td>
+</tr>
+</tbody>
+</table></div><p>The guide was added after these revisions. Keep a copy open while working in the pinned revision. A branch name may move or lack these commits entirely. Fetch the full history if your local clone lacks either object.</p><h3 id="select-one-source">Select one source</h3><p><strong>Git checkout.</strong> From the repository root, create a detached working tree. The original directory stays untouched.</p><pre class="sh"><code>set -euo pipefail
+OUT="$(mktemp -d)"
+OLD=0b646d5849fd9f23f37981e418777a371f4ae6f3
+NEW=3577d5159a17c399b43365327de55b61fe79451d
+git worktree add --detach "$OUT/current" "$NEW"
+cd "$OUT/current"
+printf 'Checks and copies in %s\n' "$OUT"</code></pre><p><strong>Companion archive.</strong> Extract the archive first. From its root, verify all packaged files before rebuilding. Keep the untouched ZIP as the master copy. It contains the same game files, this guide, a snapshot of the old renderer source and the locked Linux x64 npm packages.</p><pre class="sh"><code>set -euo pipefail
+OUT="$(mktemp -d)"
+sha256sum --quiet -c SHA256SUMS
+printf 'Checks and copies in %s\n' "$OUT"</code></pre><h3 id="install-and-build">Install and build</h3><p>The recorded toolchain was Linux x64, Node <strong>24.22.3</strong>, npm <strong>11.19.1</strong>, Python <strong>3.12.14</strong> and Chromium <strong>156.0.8078.79</strong>. Use Node 24 with <code>import.meta.main</code> support. The lockfile pins Three <strong>0.180.0</strong>, esbuild <strong>0.25.12</strong>, AssemblyScript <strong>0.28.21</strong> and JS Playwright <strong>1.62.1</strong>. The optional Python browser suite used Python Playwright <strong>1.62.0</strong>. Node and npm suffice for rebuilding the pages. Chromium and the browser drivers are required for browser checks.</p><pre class="sh"><code>node --version
+npm --version
+if [[ -d offline-npm &amp;&amp; "$(uname -sm)" == "Linux x86_64" ]]; then
+  export npm_config_cache="$OUT/npm-cache" npm_config_offline=true
+  cp -R offline-npm "$npm_config_cache"
+fi
+npm --prefix ridgeline ci --no-audit --no-fund
+npm --prefix ridgeline run build
+npm --prefix ridgeline run build:qa</code></pre><p>In a Git checkout or on another platform, allow access to the npm registry or provide a populated cache. Use the locked dependency tree. The regular build produces both standalone pages. The QA build produces <code>ridgeline/tests/fixture.html</code> for browser instrumentation. Keep that fixture private and out of releases.</p><h3 id="regenerate-and-compare">Regenerate and compare</h3><pre class="sh"><code>EX=ghost-studio/examples/larkspur-pass
+node "$EX/generate.mjs" &gt; "$OUT/full.json"
+node "$EX/generate.mjs" --light &gt; "$OUT/light.json"
+cmp "$OUT/full.json" "$EX/larkspur-pass.json"
+cmp "$OUT/light.json" "$EX/larkspur-pass-light.json"
+node ghost-studio/level.mjs validate "$OUT/full.json" --limit 5
+node ghost-studio/level.mjs validate "$OUT/light.json" --limit 5</code></pre><p>Both <code>cmp</code> calls should be silent. The generator writes compact <code>editorJSON</code> directly to stdout. Whitespace, line endings, a final newline or a reordered object can break byte identity. Use the following independent check on the reference paths. It catches a coordinated change to both the generator and its example.</p><pre class="sh"><code>sha256sum -c - &lt;&lt;'SUMS'
+2032ee3134a8903599d1ccd048e8fc077f33bb88012b09becff300734845fc9b  ghost-studio/examples/larkspur-pass/generate.mjs
+372ed6ff9c21cf9d9bd6aa9e38392c74a1933b3e91a32edf7e470b10f342739d  ghost-studio/examples/larkspur-pass/larkspur-pass.json
+6ced3fa688bd7f447a563c530745a3cc66440becc7fcfd235ed188c9447b00a4  ghost-studio/examples/larkspur-pass/larkspur-pass-light.json
+7aed8c06c8f5c2bff44da46d3bd4b916e2db4c24ddc60c6cd433b79e184db0ed  ridgeline/package-lock.json
+caa5de80a47c4738c0b5e4dda8a3aabfc91950691a2c2abad738969049f64d85  ghost-studio/index.html
+ea80aabb9d4210e8be8b7617f4f7d01838a56878b4ac1b178aecbe26882a9c36  ridgeline/index.html
+045a495d6994e12abc9f3fd5f5afa81f64b6bc2096e0700bc762d5938e0629cb  ridgeline/tests/fixture.html
+SUMS</code></pre><p>All seven lines should report <code>OK</code>. This map uses the executable <a href="../examples/larkspur-pass/generate.mjs">generate.mjs</a> and the editor's actual Features API. The general Level CLI validates the result. Its recipe commands <code>update</code> and <code>verify</code> apply to other levels with embedded CLI recipes.</p><h2 id="follow-the-recipe"><span>03</span>Follow the recipe</h2><p>Distances and heights are in metres. Coordinates are <code>(x, z)</code>, with east toward positive x and north toward negative z. The centre is <code>(0, 0)</code>. Both axes span −160 to +160. Ground vertices sit at 2 m intervals, giving <strong>161 × 161 vertices</strong>. Array indices below start at zero. The editor labels grass circles from one.</p><figure><a href="../docs/larkspur-pass-plan.svg"><img src="../docs/larkspur-pass-plan.svg" alt="Plan of Larkspur Pass with six resolved sites, two roads, tree and building centres, grass circles and two-metre contours" width="1220" height="838" loading="lazy" decoding="async"></a><figcaption>Plan of Larkspur Pass with six resolved sites, two roads, tree and building centres, grass circles and two-metre contours. <a href="../docs/larkspur-pass-plan.svg">Open full size</a></figcaption></figure><h3 id="1-set-the-initial-state">1. Set the initial state</h3><p>Wrap <code>emptyMap()</code> and the overrides below in <code>editableMap</code>. Keep the initial item order. Both seed fields matter because the map and landform can be edited separately.</p><pre class="json"><code>{
+  "version": 4, "name": "Larkspur Pass", "seed": 443,
+  "landform": {
+    "base": "valley", "size": 320, "seed": 443,
+    "relief": 87, "grassDensity": 115
+  },
+  "theater": {
+    "region": "forest", "detail": "high", "roads": "trail",
+    "fire": "night", "skyline": false, "ambience": true
+  },
+  "environment": {
+    "time": "day", "fixtures": true, "visibility": 240,
+    "sky": "alpine", "backdrop": "pines", "exposure": 100
+  }
+}</code></pre><p>This block describes settings only. In the starting <code>items</code> array call <code>item</code> for Alpha <code>(-14, 109)</code>, Bravo <code>(-7, 109)</code>, prisoner <code>(140, -100)</code> and extraction <code>(7, -146)</code>, in that order. These temporary reservations affect which footprints can fit. Using the final rescue coordinates here can change the first successful survey and everything downstream.</p><h3 id="2-survey-the-water-and-settlements">2. Survey the water and settlements</h3><p>For each row call <code>previewFeatures(map, {...featureSettings(map, kind), ...overrides})</code> from <a href="../src/features.js">features.js</a>. Set <code>whole:false</code> and <code>count:1</code>. Leave <code>build</code>, <code>replant</code> and <code>links</code> true. The search circle and actual water radius are separate inputs. Use fixed <code>waterRadius</code> for the three water passes. Leave it unset for buildings. Feed each returned <code>result.map</code> to the <strong>next</strong> row. Stop on <code>result.error</code> or <code>result.found !== settings.count</code>, even if some placements look good.</p><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Pass"><table>
+<thead>
+<tr class="header">
+<th scope="col">Pass</th>
+<th style="text-align: right;" scope="col">Placement seed</th>
+<th scope="col">Search centre</th>
+<th style="text-align: right;" scope="col">Search radius</th>
+<th style="text-align: right;" scope="col">Fixed water radius</th>
+<th scope="col">Resolved centre</th>
+<th style="text-align: right;" scope="col">Water level or pad height</th>
+<th style="text-align: right;" scope="col">Shape or layout seed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1 · Lake</td>
+<td style="text-align: right;">632</td>
+<td>(−9, 48)</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">21</td>
+<td>(−12, 50)</td>
+<td style="text-align: right;">2.20</td>
+<td style="text-align: right;">2805299472</td>
+</tr>
+<tr class="even">
+<td>2 · Camp</td>
+<td style="text-align: right;">858</td>
+<td>(0, −105)</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">—</td>
+<td>(0, −106)</td>
+<td style="text-align: right;">3.78</td>
+<td style="text-align: right;">456270557</td>
+</tr>
+<tr class="odd">
+<td>3 · Village</td>
+<td style="text-align: right;">358</td>
+<td>(−5, −26)</td>
+<td style="text-align: right;">42</td>
+<td style="text-align: right;">—</td>
+<td>(0, −32)</td>
+<td style="text-align: right;">4.69</td>
+<td style="text-align: right;">1899657392</td>
+</tr>
+<tr class="even">
+<td>4 · Creek</td>
+<td style="text-align: right;">403</td>
+<td>(130, −27)</td>
+<td style="text-align: right;">35</td>
+<td style="text-align: right;">17</td>
+<td>(130, −26)</td>
+<td style="text-align: right;">5.33</td>
+<td style="text-align: right;">3400549242</td>
+</tr>
+<tr class="odd">
+<td>5 · Pond</td>
+<td style="text-align: right;">671</td>
+<td>(−102, −42)</td>
+<td style="text-align: right;">92</td>
+<td style="text-align: right;">9</td>
+<td>(−134, −52)</td>
+<td style="text-align: right;">16.56</td>
+<td style="text-align: right;">398508133</td>
+</tr>
+<tr class="even">
+<td>6 · Town</td>
+<td style="text-align: right;">521</td>
+<td>(119, 84)</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">—</td>
+<td>(120, 82)</td>
+<td style="text-align: right;">8.43</td>
+<td style="text-align: right;">4027903097</td>
+</tr>
+</tbody>
+</table></div><p>Use the left-hand seed for the placement control. The right-hand seed is an <strong>output</strong> after search and ranking. The creek's UI may show a length. The API value above is its radius. Keep the items returned by the camp pass for the scout placement.</p><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Site"><table>
+<thead>
+<tr class="header">
+<th scope="col">Site</th>
+<th scope="col">Local width × depth</th>
+<th style="text-align: right;" scope="col">Quarter-turns</th>
+<th style="text-align: right;" scope="col">Edge blend</th>
+<th style="text-align: right;" scope="col">Items added</th>
+<th style="text-align: right;" scope="col">Cumulative edited vertices</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tent compound</td>
+<td>32 × 28</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">571</td>
+</tr>
+<tr class="even">
+<td>Compact village</td>
+<td>44 × 38</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">1,702</td>
+</tr>
+<tr class="odd">
+<td>Hill town</td>
+<td>78 × 54</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">3,843</td>
+</tr>
+</tbody>
+</table></div><p>The layouts come from <a href="../src/site-recipes.js">site-recipes.js</a>. The camp uses an outpost compound with tent candidates. The other two insert streets. The village falls back to the compact layout. For this terrain <a href="../src/site-links.js">street linking</a> adds no cross-valley connector. Keep the two roads independent. No vegetation has been generated yet, so these placements move no cover.</p><h3 id="3-complete-the-two-roads">3. Complete the two roads</h3><p>Extend each two-node street at both ends. The lists below are the final ordered points. Keep the existing street once in each list. Reversal changes the route traversal in the regression test.</p><p><strong>Main road, 22 nodes.</strong> The original village street occupies indices 7 and 8.</p><pre class="text"><code>[(3,-160), (5,-145), (2,-133), (0,-122), (0,-91), (-2,-80),
+ (-2,-68), (0,-54), (0,-10), (2,0), (6,12), (10,23), (13,38),
+ (16,54), (15,66), (10,76), (2,86), (-6,93), (-9,104), (-4,125),
+ (0,145), (0,160)]</code></pre><p><strong>High road, 10 nodes.</strong> The original town street occupies indices 5 and 6.</p><pre class="text"><code>[(158,-42), (150,-13), (143,6), (127,22), (120,34),
+ (120,43), (120,121), (120,132), (126,144), (131,160)]</code></pre><h3 id="4-place-the-rescue-and-opposition">4. Place the rescue and opposition</h3><p>Move the initial four records in place. Then append the six guards and three patrols in the listed order. Wrap the result in <code>editableMap</code> again so subsequent grading and planting see the new world.</p><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Role"><table>
+<thead>
+<tr class="header">
+<th scope="col">Role</th>
+<th scope="col">Coordinates</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Alpha and Bravo</td>
+<td>(3, 65) and (11, 74)</td>
+</tr>
+<tr class="even">
+<td>Scout</td>
+<td><code>camp[0]</code>, the east tent at (9.51, −105)</td>
+</tr>
+<tr class="odd">
+<td>Extraction</td>
+<td>(6, −142)</td>
+</tr>
+<tr class="even">
+<td>Guards, rotation 0</td>
+<td>(−6, −16), (7, −36), (0, −54), (3, −84), (−4, −109), (7, −124)</td>
+</tr>
+<tr class="odd">
+<td>Patrols, start → destination</td>
+<td>(2, −9) → (0, −44), (1, −113) → (0, −90), (121, 63) → (120, 96)</td>
+</tr>
+</tbody>
+</table></div><h3 id="5-ease-only-the-steep-road-sections">5. Ease only the steep road sections</h3><p>Use <a href="../src/terrain.js">terrain.js</a> to grade the main road nodes with <code>8 &lt; z &lt; 110</code>, capping samples at <strong>5.35 m</strong>. Apply and refresh the map. Grade the high road nodes with <code>z &gt; 116</code> using the default <strong>70 m</strong> cap. Do not flatten the entire road.</p><p>For each selected line, sample <code>y[i] = min(cap, terrain.height(x[i], z[i]))</code> before changing any point. Keep both endpoints. Smooth each interior point once with <code>0.25 × y[i−1] + 0.5 × y[i] + 0.25 × y[i+1]</code> using the original samples. The brush follows this interpolated centreline.</p><pre class="js"><code>const profile = roadProfile(map, line, heights)
+const brush = sculptBrush(map, 'f', 9, line[0], 1, profile, .73)
+for (const p of line.slice(1)) brush.stroke(p)
+brush.apply(map)
+map = editableMap(map)</code></pre><p>After the second grade, <code>landform.edits</code> holds <strong>181 runs covering 4,492 vertices</strong>. Each run starts with a flattened vertex index followed by absolute heights in centimetres. Count heights with <code>sum(run.length − 1)</code>. Omitting this layer loses the settlement pads and the roadwork even if the seed matches.</p><h3 id="6-set-grass-then-plant-three-independent-batches">6. Set grass, then plant three independent batches</h3><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Pass"><table>
+<thead>
+<tr class="header">
+<th scope="col">Pass</th>
+<th scope="col">Scope</th>
+<th style="text-align: right;" scope="col">Seed</th>
+<th style="text-align: right;" scope="col">Value</th>
+<th scope="col">Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Grass 1</td>
+<td>Circle (0, −106), radius 14</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0%</td>
+<td>Bare tent yard</td>
+</tr>
+<tr class="even">
+<td>Grass 2</td>
+<td>Circle (−22, 72), radius 20</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">150%</td>
+<td>Deep meadow on the lakeshore</td>
+</tr>
+<tr class="odd">
+<td>Trees</td>
+<td>Whole map</td>
+<td style="text-align: right;">974</td>
+<td style="text-align: right;">422</td>
+<td>285 firs, 62 oaks, 75 poplars</td>
+</tr>
+<tr class="even">
+<td>Shrubs</td>
+<td>Whole map</td>
+<td style="text-align: right;">482</td>
+<td style="text-align: right;">290</td>
+<td>290 bushes</td>
+</tr>
+<tr class="odd">
+<td>Rocks</td>
+<td>Whole map</td>
+<td style="text-align: right;">150</td>
+<td style="text-align: right;">83</td>
+<td>83 rocks</td>
+</tr>
+</tbody>
+</table></div><p>Pass grass density through <code>count</code>. A successful bare circle has <code>found === 0</code> and still returns a changed map. Retain the global 115%. Later circles take precedence and blend through their outer fifth. Save the full map with <code>editorJSON</code> and keep the <code>studioScatter</code> tags. Those tags preserve the ability to remove or regenerate each unchanged batch.</p><p><strong>Reconcile the counts.</strong> The three site passes contribute 48 props including four poplars. The planting passes add 795. That gives <strong>843 scenery assets</strong>, including <strong>426 trees</strong>. Add four mission markers, six guards and three patrols to reach <strong>856 item records</strong>. Grass and water add no item records. The 640-asset reminder is a personal authoring budget. The full mission remains valid.</p><figure><a href="../examples/larkspur-pass/meadow.jpg"><img src="../examples/larkspur-pass/meadow.jpg" alt="Close grass, surface variation and the forest at the lakeside meadow" width="1280" height="720" loading="lazy" decoding="async"></a><figcaption>Close grass, surface variation and the forest at the lakeside meadow. <a href="../examples/larkspur-pass/meadow.jpg">Open full size</a></figcaption></figure><h3 id="optional-light-edition">Optional Light edition</h3><p>Start from the completed full version, after rocks. Replace generated shrubs across the whole map with 70 using seed <strong>443</strong>. Change global grass to <strong>75%</strong>, and edit the existing second circle (<code>zone:1</code>) to <strong>100%</strong>. The camp stays bare. Name the copy <code>Larkspur Pass - Light</code>. This removes 220 items while preserving the trees, rocks, manual grades, patrols, roads and water. Generating fewer shrubs before the rock pass can change where the rocks fit. The recorded 55.62 FPS run used the full file.</p><h2 id="author-a-variation"><span>04</span>Author a variation</h2><p>Use this path to get the same character on a new map. For the recorded coordinates, start with the exported mission or run the generator. Dragging an approximate search circle changes the candidates.</p><ol type="1">
+<li>Choose <strong>New → Terrain → Mountain valley</strong>. Enter size 320 m, seed 443 and relief 87%. Turn on <strong>Highlight slopes ≤ 12°</strong> to see promising benches, then <strong>Generate</strong>. The small preview estimates the base terrain before water, pads or buildings. Choose <strong>Packs → Temperate forest → Apply</strong> and confirm High detail and trail roads.</li>
+<li>Place water and major sites before planting. In <strong>Features</strong>, choose the feature type and <strong>Quantity</strong>, then <strong>Whole map</strong> or <strong>Circle</strong>. Drag the search region or enter its numbers. Use a placement seed to change the layout while holding the landform constant. Choose <strong>Auto fit</strong> to permit smaller water features, or hold a size. The reference creek's radius 17 appears as <strong>≈ 34 m</strong>. The transition to a bank can extend beyond the search circle.</li>
+<li>Use <strong>Next</strong> and <strong>Frame</strong> to inspect proposals. Press <strong>F</strong> to frame the search area. Compare <strong>Show original</strong> and <strong>Show preview</strong> at the same camera position. Inspect any shortfall or moved plants. <strong>Apply</strong> commits one undo step, <strong>Cancel</strong> discards the proposal and <strong>Ctrl+Z</strong> reverses an applied pass. If the count falls short, enlarge the search, choose a gentler site or lower the target.</li>
+<li>For a camp, village or town, clear <strong>Include buildings</strong> to reserve only a level site. <strong>Connect nearby roads</strong> attempts a safe link when available. Complete the roads, patrols and approaches before planting. Keep <strong>Move generated cover</strong> on if a later site may transplant untouched Features plants. Clear it to reserve every existing placement.</li>
+<li>In <strong>Trees</strong> or <strong>Shrubs</strong>, inspect <strong>Habitat</strong>. In <strong>Grass</strong>, use <strong>Growth map</strong>. The coarse overlay estimates suitability. The final pass checks exact footprints and routes. Inspect the result from eye level in <strong>3D</strong> and check <strong>Performance</strong> at the same position before and after a change.</li>
+</ol><h3 id="paint-a-buildable-clearing">Paint a buildable clearing</h3><p>Use <strong>Paint → Flat</strong>. Pick <strong>Camp · 24 m</strong> for a 12 m radius with an 8 m shoulder, or <strong>Village · 60 m</strong> for a 30 m radius with a 14 m shoulder. The labels give diameters. For a town start with a radius of at least 40 m. These hand-painted presets are distinct from the rectangular pads chosen automatically in the recipe.</p><ul>
+<li><strong>First point</strong> samples the ground under the initial click. <strong>Local average</strong> balances cut and fill. <strong>Fixed height</strong> lets multiple strokes meet at one height, −50 to 70 m in 0.01 m steps.</li>
+<li>Click for a disk or drag a continuous plateau. One target height applies to the whole stroke. The level area extends one grid diagonal (about 2.83 m) beyond the requested radius so the supporting triangles stay flat. The dashed shoulder blends into the hillside. Choose 4, 8, 14, 22 or 32 m. A wider blend usually eases a sharp entrance.</li>
+<li>Select <strong>Preview camp here</strong>, <strong>Preview village here</strong> or <strong>Preview town here</strong>. Verify that the building entries meet the ground, that the road joins smoothly and that the squad can cross both edges. A pad can be level and still have an obstructed doorway.</li>
+<li>For a bare yard use <strong>Features → Grass → Circle → Bare</strong>. <strong>Native</strong> restores the biome's 100% and <strong>Lush</strong> reaches 150%. Change or remove existing circles by number. Grading and grass density are independent.</li>
+</ul><figure><a href="../examples/larkspur-pass/studio.jpg"><img src="../examples/larkspur-pass/studio.jpg" alt="Studio preview of a proposed camp on the graded terrain" width="1500" height="908" loading="lazy" decoding="async"></a><figcaption>Studio preview of a proposed camp on the graded terrain. <a href="../examples/larkspur-pass/studio.jpg">Open full size</a></figcaption></figure><h3 id="change-the-biome-without-losing-authored-objects">Change the biome without losing authored objects</h3><p>Apply another <strong>Packs</strong> region. Grass updates immediately. Use <strong>Features → Trees → Replace generated trees</strong> for existing stands, then do the shrub and rock passes separately. Each preview starts in additive mode. Replacement uses the original batch and the object's centre in the selected area. A cactus can belong to different passes. Matching by species would remove the wrong objects. Moved, resized, annotated, attached and hand-placed props stay protected. To clear a generated layer, press <strong>V</strong>, select an untouched member and choose <strong>Remove batch</strong>. Keep an editable export before doing either.</p><h2 id="how-the-landscape-works"><span>05</span>How the landscape works</h2><h3 id="height-pads-and-water-share-one-surface">Height, pads and water share one surface</h3><p><a href="../../ridgeline/src/terrain-noise.js">Terrain noise</a> uses seeded gradient noise in world metres. Crop or extend the field around its origin without stretching the wavelengths. The valley warps x and z using 121, 76 and 31 m components <strong>before</strong> folding the ridge field. A 66 m spine, 27 m spurs and 10 and 5 m detail shape the flanks. The floor follows two bends at 118 and 45 m. The outer 169 m tributary field opens the secondary valley. Preserve these sampling functions and their seed offsets when porting.</p><p><a href="../../ridgeline/src/landform.js">Landform</a> and <a href="../../ridgeline/src/foundations.js">foundations</a> apply the layers in this order.</p><ol type="1">
+<li>Sample the base and painted landforms. Apply relief and clamp elevations.</li>
+<li>Carve the saved water beds. Overlay the saved manual centimetre heights. A later grade can fill part of a basin.</li>
+<li>Apply building foundations last. Removing a building should expose the underlying grade. Use the same triangle split for walking, collision, projectiles, sight, navigation, the map and the 3D surface. A different diagonal can leave a shoreline or entrance floating.</li>
+</ol><p><a href="../../ridgeline/src/water.js">Water</a> stores kind, centre, radius, absolute level and shape seed. A creek follows a winding course at one level. Nominal maximum depth is 0.44 m for a creek and 0.62 m for a pond or lake. A raised lip blends back into unchanged terrain. Clip each ground triangle against both the water plane and the basin. Units follow the shallow bed. Grass and water provide no physical cover.</p><p>Each radius is 7–48 m. Reserve <code>ceil(max(1.14r, 0.86r + 6)) + 9</code> metres from the centre for the banks. Reserve this reach inside the map and separate the basins by at least the sum of their reaches. A map supports 64 basins and 128 grass circles. To free a painted-over basin's reserved ground, uncheck it under <strong>Terrain → Water features</strong> and choose <strong>Generate</strong>. Reinspect every shore after a seed or relief change because saved water levels and manual grades remain absolute.</p><h3 id="why-the-same-input-lands-in-the-same-place">Why the same input lands in the same place</h3><p>The <a href="../src/features.js">Features search</a> seeds <code>rng</code> with <code>placementSeed ^ 0xf367ac9b</code>. Keep candidate order, draw order, rejection tests and rounding unchanged. The editor can yield for cancellation between candidates without consuming extra random values.</p><ul>
+<li><strong>Sites.</strong> Test existing level runs for reusable pads first. All supporting vertices must agree within 0.006 m. Try <code>420 + 120 × target</code> samples per pass, snapping centres to the 2 m grid. Full layouts precede compact ones. Fixed water sizes get one pass. Automatic sizes can try 100%, 80% and 60% subject to the minimum radius.</li>
+<li><strong>Survey.</strong> Sample 5 × 5 points over the actual footprint, following the course for a creek. For sites, start with height standard deviation plus 0.17 times relief across the sample. For water add <code>0.08 × mean − 0.61 × (rim mean − centre height)</code>. This favours low basins with a higher rim. Use mean height for a pad and mean minus 0.38 m for water, limited to −49 through 69 m for water. Round to centimetres.</li>
+<li><strong>Selection.</strong> Reject steep or conflicting candidates before ranking. Add a seeded jitter of up to 0.68, 0.57 per displaced item, 2.5 per fallback pass and 0.075 per metre from the requested circle centre. Pick lower scores first. Reserve clearance for prior sites, doors, roads, order lines, markers, patrols and water. A transplant failure leaves the old map intact.</li>
+<li><strong>Planting.</strong> <a href="../src/population.js">Population</a> protects approaches, roads, prior grades and props. After the first success, 73% of proposals cluster near an accepted item, 5–19 m away for trees or 2–9 m for other passes. Check habitat before species, orientation, size and fit. Cap attempts at <code>min(120000, 160 × count + 200)</code>. Tree, shrub and rock slope limits are 33°, 37° and 48°. In forest the minimum centre spacings are 3.4, 1.8 and 2.6 m respectively. Canopies can require additional clearance.</li>
+</ul><h3 id="biome-rules">Biome rules</h3><p><a href="../../ridgeline/src/ecology.js">Ecology</a> is shared by vegetation placement, the habitat preview and grass. Read weights as relative probabilities before rejection. The grade parameter is rise divided by run. The timberline controls a gradual fade. These are independent of the final hard placement limits.</p><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Region key"><table>
+<thead>
+<tr class="header">
+<th scope="col">Region key</th>
+<th scope="col">Inland tree weights</th>
+<th style="text-align: right;" scope="col">Tree spacing, m</th>
+<th style="text-align: right;" scope="col">Grade</th>
+<th style="text-align: right;" scope="col">Timberline, m</th>
+<th style="text-align: right;" scope="col">Fertility</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>forest</code></td>
+<td>fir 6, oak 3, poplar 1</td>
+<td style="text-align: right;">3.4</td>
+<td style="text-align: right;">0.85</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">1.00</td>
+</tr>
+<tr class="even">
+<td><code>classic</code></td>
+<td>fir 8, oak 2</td>
+<td style="text-align: right;">3.9</td>
+<td style="text-align: right;">0.78</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">0.78</td>
+</tr>
+<tr class="odd">
+<td><code>europe</code></td>
+<td>poplar 6, oak 4</td>
+<td style="text-align: right;">5.6</td>
+<td style="text-align: right;">0.55</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">0.55</td>
+</tr>
+<tr class="even">
+<td><code>country</code></td>
+<td>oak 6, poplar 4</td>
+<td style="text-align: right;">5.3</td>
+<td style="text-align: right;">0.61</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">0.92</td>
+</tr>
+<tr class="odd">
+<td><code>alpine</code></td>
+<td>fir</td>
+<td style="text-align: right;">4.3</td>
+<td style="text-align: right;">0.88</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">0.70</td>
+</tr>
+<tr class="even">
+<td><code>snow</code></td>
+<td>fir</td>
+<td style="text-align: right;">5.9</td>
+<td style="text-align: right;">0.68</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">0.35</td>
+</tr>
+<tr class="odd">
+<td><code>desert</code></td>
+<td>cactus</td>
+<td style="text-align: right;">7.2</td>
+<td style="text-align: right;">0.53</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">0.24</td>
+</tr>
+<tr class="even">
+<td><code>industry</code></td>
+<td>poplar 7, oak 3</td>
+<td style="text-align: right;">6.4</td>
+<td style="text-align: right;">0.48</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">0.37</td>
+</tr>
+<tr class="odd">
+<td><code>tropical</code></td>
+<td>palm</td>
+<td style="text-align: right;">3.1</td>
+<td style="text-align: right;">0.82</td>
+<td style="text-align: right;">49</td>
+<td style="text-align: right;">1.00</td>
+</tr>
+<tr class="even">
+<td><code>coast</code></td>
+<td>palm</td>
+<td style="text-align: right;">5.4</td>
+<td style="text-align: right;">0.60</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">0.50</td>
+</tr>
+</tbody>
+</table></div><p>Moisture combines 28, 8 and 2.6 m noise with weights 0.48, 0.29 and 0.17 around a base of 0.5. Add 0.47 within the 5 m bank zone and subtract 0.26 times grade. Reject wet locations within the 0.6 m water margin. Slope, altitude and fertility shape the remaining chances of a grove or grass. The bank mix in forest is poplar 4 to oak 1, and reeds 7 to bush 3. Desert banks favour palms. Snow suppresses reeds. A weighted choice does not guarantee any species count.</p><h3 id="keep-close-ground-from-repeating">Keep close ground from repeating</h3><figure><a href="../examples/larkspur-pass/village.jpg"><img src="../examples/larkspur-pass/village.jpg" alt="The village street and transitions from the road to vegetation and hillsides" width="1280" height="720" loading="lazy" decoding="async"></a><figcaption>The village street and transitions from the road to vegetation and hillsides. <a href="../examples/larkspur-pass/village.jpg">Open full size</a></figcaption></figure><ul>
+<li>In <a href="../../ridgeline/src/ground.js">ground.js</a>, mix two rotated, differently scaled WebGL ground projections. Use world coordinates, opposite warp offsets, the moisture mask and dry-soil blend. Keep slopes, stone and disturbed soil distinct. Preserve the separate street treatment so kerbs and joints stay aligned.</li>
+<li>In <a href="../../ridgeline/src/field-surface.js">field-surface.js</a> and <a href="../../ridgeline/src/pixels.ts">pixels.ts</a>, maintain the prelit 1024² field and 512² grain page. Warp and rotate the sampling coordinates in both JavaScript and WebAssembly, including SIMD. Increasing texture size alone leaves the periodic pattern.</li>
+<li>In <a href="../../ridgeline/src/sun.js">sun.js</a>, offset <strong>terrain casters only</strong> by factor 1.9 and units 2 in the static shadow bake. Low-angle self-shadowing can create equally spaced lines even on flat colour. Applying that offset to buildings and plants would weaken contact shadows.</li>
+<li>In <a href="../../ridgeline/src/water-reflection.js">water-reflection.js</a>, Enhanced with High artwork uses three local horizon samples baked from terrain and fixed scenery. The water shader can show nearby reflections without rendering the scene again. Software uses static ripples.</li>
+<li>Inspect open grass near the shore, the margin of the road and the hill behind the village at walking height. Turn slowly, then check a grazing angle and a low sun. Look for square repeats, parallel stripes, flickering edges, plant movement as a cell reloads, and misaligned road seams.</li>
+</ul><h2 id="how-the-renderer-saves-work"><span>06</span>How the renderer saves work</h2><p>The optimization keeps the full mission and its visual settings. The expensive work was repeatedly sending detailed moving bodies and submitting many smaller batches. Preserve the following behaviours together. The <a href="../docs/ARCHITECTURE.md">renderer architecture</a> and <a href="../docs/PERFORMANCE.md#full-quality-webgl-playtests">measured performance record</a> provide additional context.</p><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Change"><table>
+<thead>
+<tr class="header">
+<th scope="col">Change</th>
+<th scope="col">What to implement</th>
+<th scope="col">What must stay true</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Pose detailed characters on the GPU</td>
+<td><a href="../../ridgeline/src/pose-gl.js">pose-gl.js</a>, <a href="../../ridgeline/src/infantry.js">infantry.js</a>. Keep the original vertices and normals. Send 31 joints × 3 affine rows as 93 <code>vec4</code> values. Rigid parts use one joint, seams can use two. Update only the small blink ranges.</td>
+<td>Refresh the palette on every actor and shadow proxy, even for shared materials. Include the bolt and both bipod hinges. Keep the CPU path usable for software.</td>
+</tr>
+<tr class="even">
+<td>Group scenery by material and distance</td>
+<td><a href="../../ridgeline/src/scenery-gl.js">scenery-gl.js</a>. Use Three <code>BatchedMesh</code> pages up to 1,048,576 vertices. Keep near and distant pages separate. Groups under eight meshes stay plain.</td>
+<td>Preserve per-tile visibility, ordering and distance switches. Use <code>WEBGL_multi_draw</code> where present and indexed draws otherwise. Keep CPU tile views and local indices for recovery.</td>
+</tr>
+<tr class="odd">
+<td>Submit visible ground</td>
+<td><a href="../../ridgeline/src/visibility.js">visibility.js</a>. For one terrain mesh, test 12 × 12 cell blocks and compact visible index runs only when visibility changes. Larger tiled maps take their separate path.</td>
+<td>Keep the source indices, original triangles and complete near scenery for the sun bake. A camera-dependent shadow bake produces missing shadows.</td>
+</tr>
+<tr class="even">
+<td>Skip terrain-hidden scenery</td>
+<td><a href="../../ridgeline/src/ridge.js">ridge.js</a>. A continuous row or column of the actual height grid must cover the entire projected box. Pad the cached proof for 0.125 m of eye travel on each axis.</td>
+<td>Recheck on camera movement. Disable the shortcut when the near plane could cut through the ground. Draw uncertain objects. Never infer that an entire house is hidden from one ray to its centre.</td>
+</tr>
+<tr class="odd">
+<td>Stream only occupied grass</td>
+<td><a href="../../ridgeline/src/meadow.js">meadow.js</a>, <a href="../../ridgeline/src/regions.js">regions.js</a>. Recycle 6 × 6 slots of 20 m cells. Seed from map and cell coordinates. Each tuft uses two crossed cards. Set the draw range and attribute update ranges to the populated part.</td>
+<td>Keep the 46 m WebGL range and 28 m software cap. Preserve the worker layout and blade positions on camera returns. Studio reserves 150% for live edits. Gameplay reserves the actual saved peak.</td>
+</tr>
+<tr class="even">
+<td>Preserve light and shadows</td>
+<td><a href="../../ridgeline/src/actor-shadows.js">actor-shadows.js</a>, <a href="../../ridgeline/src/sun.js">sun.js</a>. Use posed geometry in both passes. Enhanced selects up to four nearest visible level-zero actors within 16 m.</td>
+<td>Keep the 1152 × 864 moving shadow target and 4096 × 2048 static atlas, subject to device limits. Verify shadows at the tent door, on slopes and with the squad close.</td>
+</tr>
+<tr class="odd">
+<td>Avoid work behind opaque optics</td>
+<td><a href="../../ridgeline/src/optic.js">optic.js</a>, <a href="../../ridgeline/src/view.js">view.js</a>, <a href="../../ridgeline/src/hud.js">hud.js</a>. Bound the visible glass with a padded scissor rectangle during suitable daytime views.</td>
+<td>Leave shadows complete. Skip clipping at night or during active combat light waves. Restore edges on menu, map and scope transitions. Check the composite with the HUD visible.</td>
+</tr>
+</tbody>
+</table></div><p>For the forest, <code>fieldCover</code> supplies a budget of 19,300 and scale 1.05. With High assets, High pack detail and the lush circle, the per-slot capacity is <code>ceil(20 × 20 × 1.5 × 19300 / 12100) = 958</code> candidates. Habitat and clearance reject many of them. A small dense circle can raise reserved capacity across all slots. Sending every unused buffer tail wastes bandwidth.</p><p>Do not trade away the map to establish a speedup. Keep actor detail, draw distances, water, foliage, resolution, lighting, shadows and simulation fixed first. The Light file, Basic artwork and adaptive resolution answer different questions. Compare each separately if needed.</p><h2 id="verify-the-mission"><span>07</span>Verify the mission</h2><p>Run after <a href="#rebuild-from-source">rebuilding</a>. The <a href="../docs/browser.md">browser setup notes</a> cover installing Chromium and Python Playwright. For the browser scripts set <code>CHROMIUM</code> to the installed executable. The sample assumes system Chromium on Linux.</p><pre class="sh"><code>node --test ghost-studio/test-larkspur.mjs
+node --test ridgeline/tests/terrain-gl.test.js ridgeline/tests/operator.test.js \
+  ridgeline/tests/diagnostic-timing.test.js ridgeline/tests/benchmark.test.js
+node ghost-studio/check-features.mjs
+export CHROMIUM=/usr/bin/chromium
+python3 ghost-studio/test-features.py
+node ridgeline/tests/check-mission-coop.mjs "$OUT/full.json"
+node ridgeline/tests/terrain-render-browser.mjs
+node ridgeline/tests/ground-regions-browser.mjs</code></pre><h3 id="checkpoints">Checkpoints</h3><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Static validation"><table>
+<thead>
+<tr class="header">
+<th scope="col">Static validation</th>
+<th style="text-align: right;" scope="col">Full</th>
+<th style="text-align: right;" scope="col">Light</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Errors and warnings</td>
+<td style="text-align: right;">0 and 0</td>
+<td style="text-align: right;">0 and 0</td>
+</tr>
+<tr class="even">
+<td>Editable JSON bytes</td>
+<td style="text-align: right;">133,415</td>
+<td style="text-align: right;">102,754</td>
+</tr>
+<tr class="odd">
+<td>Transfer units out of 165,000</td>
+<td style="text-align: right;">62,991</td>
+<td style="text-align: right;">52,064</td>
+</tr>
+<tr class="even">
+<td>Scenery assets / total records</td>
+<td style="text-align: right;">843 / 856</td>
+<td style="text-align: right;">623 / 636</td>
+</tr>
+<tr class="odd">
+<td>Static triangle estimate</td>
+<td style="text-align: right;">445,940</td>
+<td style="text-align: right;">418,220</td>
+</tr>
+<tr class="even">
+<td>Doors / rooms</td>
+<td style="text-align: right;">19 / 8</td>
+<td style="text-align: right;">19 / 8</td>
+</tr>
+<tr class="odd">
+<td>Friendly actors, solo / co-op, optimized reference</td>
+<td style="text-align: right;">5 / 10</td>
+<td style="text-align: right;">5 / 10</td>
+</tr>
+<tr class="even">
+<td>Friendly actors, solo / co-op, integrated release</td><td>5 / 6</td><td>5 / 6</td></tr>
+<tr><td>Hostile actors</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">9</td>
+</tr>
+</tbody>
+</table></div><p>The triangle estimator sums static models. A WebGL frame counts submitted geometry for that camera, including terrain, characters and moving shadows. The two counts can differ substantially.</p><ul>
+<li><a href="../test-larkspur.mjs">Larkspur tests</a> cover two structural checks and eight rescue walks. Expect 10 passes, intact approaches and patrol paths. On Regular at 30 simulation steps per second, follow road 0 in reverse for nodes with <code>−91 ≤ z ≤ 66</code>. Walk to (0, −105), then (8.35, −105). Wait 60 ticks, interact with the scout, wait 60 ticks, return through (0, −105), (0, −122), (2, −133) and reach (6, −142). Allow 150 ticks. Both starts win by day and night, on a clear route and under fire with the squad shooting.</li>
+<li>The four focused Commander test files give 38 passes on the pinned revision. The feature sweep exercised 120 maps, 1,080 passes, 1,639 relocations and 30 replacement runs. The large-field check reached 64 basins and 128 circles on a 2 km map. The editor browser test checks painted sites, preview, replacement, undo, export and matching Commander deployment.</li>
+<li>The full co-op smoke test transferred 12 chunks between two isolated profiles, deployed and acknowledged input. It uses an ordered in-memory channel. Real internet latency and combat balance still require playtesting.</li>
+<li><a href="../../ridgeline/tests/terrain-render-browser.mjs">Terrain rendering</a> checks a separate High valley scene, the two draw paths, optics and software recovery. The pinned run submitted 427,645 triangles on both paths with 47 versus 140 calls. Keep these figures separate from the Enhanced shore shot below.</li>
+<li><a href="../../ridgeline/tests/ground-regions-browser.mjs">Ground regions</a> measures three-pixel luminance differences in a 640 × 360 overhead view across shifts of 40–248 pixels. The earlier six-metre repeat peaked near 200 pixels. The terrain work reduced peak Wasm correlation from 0.898 to 0.037 with RMS contrast 4.57 to 4.62. JavaScript went from 0.483 to 0.033. WebGL already measured low and the rerun gave 0.039. Both renderer releases in this guide already contain the terrain changes.</li>
+</ul><p>For a broader release check, run <code>node --test ghost-studio/test-*.mjs</code> and <code>npm --prefix ridgeline test</code>. The pinned source passed 261 Studio and 1,012 Commander tests. Follow <a href="../docs/DEVELOPMENT_HANDOFF.md#build-and-verify">Build and verify</a> for the remaining suites. Review changes to the example and its expected values together.</p><h2 id="compare-the-renderers"><span>08</span>Compare the renderers</h2><h3 id="build-the-original-beside-the-current-one">Build the original beside the current one</h3><p>Use the same <code>OUT</code> and working directory as in <a href="#rebuild-from-source">Rebuild from source</a>. In a worktree, check out the old release separately. In the archive, copy the shared build inputs and substitute the preserved old <code>ridgeline/src</code> only in the scratch copy. The packaging scripts, lockfile, assets and mission are identical for this comparison. Confirm the resulting QA fixture before timing anything.</p><pre class="sh"><code>if [[ -d reference/ridgeline/src ]]; then
+  mkdir -p "$OUT/original"
+  tar --exclude=ridgeline/src --exclude=ridgeline/node_modules \
+      --exclude=ridgeline/tests/fixture.html -cf - ghost-studio ridgeline |
+    tar -xf - -C "$OUT/original"
+  cp -R reference/ridgeline/src "$OUT/original/ridgeline/src"
+else
+  git worktree add --detach "$OUT/original" "$OLD"
+fi
+npm --prefix "$OUT/original/ridgeline" ci --no-audit --no-fund
+npm --prefix "$OUT/original/ridgeline" run build:qa
+BASE="$OUT/original/ridgeline/tests/fixture.html"
+printf '%s  %s\n' d6029be66b571057163ef06823f375814cdbdbf6ab1886ff96c1574a1b311cf7 \
+  "$BASE" | sha256sum -c -</code></pre><h3 id="run-the-same-driver-three-times">Run the same driver three times</h3><p>Use the <strong>optimized revision's</strong> <a href="../../ridgeline/tests/profile-terrain-webgl.mjs">profile-terrain-webgl.mjs</a> for all three invocations. The driver launches headless Chromium with SwiftShader and a 1536 × 779 CSS viewport at 1.25 device scale. The rendered image is <strong>1920 × 974</strong>. It uses Enhanced and High with adaptive resolution and the camera motion setting off. The driver moves the player and squad along repeatable paths. It starts four squadmates at these offsets in metres (right, forward) relative to the player's heading, in order. Use (−1.7, 3.4), (1.5, 4.6), (−2.1, 7.1) and (2.2, 8.7). <code>--frames 140</code> times JavaScript preparation per view with drawing disabled. <code>--sweep 12</code> separately draws 12 moving frames per view including the first frame after each jump. The third run compares stills with multi-draw hidden.</p><pre class="sh"><code>DRIVER=ridgeline/tests/profile-terrain-webgl.mjs
+node "$DRIVER" --file "$BASE" --frames 140 --sweep 12 --out "$OUT/webgl-before"
+node "$DRIVER" --file ridgeline/tests/fixture.html --frames 140 --sweep 12 \
+  --out "$OUT/webgl-after"
+node "$DRIVER" --file ridgeline/tests/fixture.html --frames 140 --no-multi \
+  --out "$OUT/webgl-indexed"</code></pre><p>Each output contains <code>profile.json</code> and ten warmed PNG views. The companion archive stores the two sets of reference PNGs and all three profiles in <code>reference/webgl-*</code>. The indexed images matched the updated ones exactly, so only one copy of those images is needed. No laptop captures are needed to run this comparison.</p><h3 id="check-the-same-views">Check the same views</h3><p>The table gives the player's starting x, z and heading clockwise from north. Start at zero pitch. Compare the sampled camera and actor poses in the profiles after the scripted movement. Calls are shown as original, optimized with multi-draw and optimized using indexed draws. The pixel column counts pixels with at least one unequal RGB channel between the original and optimized versions.</p>
+<div class="viewer" id="paired-views" role="group" aria-label="Matched camera views">
+  <div class="line"><label for="view">Camera</label><select id="view"><option value="larkspur-shore" data-stats="223 → 47 draws · 1 changed pixel">Larkspur Pass · Shore</option><option value="larkspur-village" data-stats="173 → 48 draws · 185 changed pixels">Larkspur Pass · Village</option><option value="larkspur-ridge" data-stats="152 → 42 draws · 5 changed pixels">Larkspur Pass · Ridge</option><option value="larkspur-east" data-stats="154 → 45 draws · 92 changed pixels">Larkspur Pass · East approach</option><option value="larkspur-tent" data-stats="88 → 44 draws · 2 changed pixels">Larkspur Pass · Tent</option><option value="larkspur-door" data-stats="124 → 41 draws · 0 changed pixels">Larkspur Pass · Doorway</option><option value="larkspur-extract" data-stats="264 → 49 draws · 115 changed pixels">Larkspur Pass · Extraction</option><option value="first-overlook" data-stats="184 → 56 draws · 0 changed pixels">First Light overlook</option><option value="first-chapel" data-stats="162 → 53 draws · 197 changed pixels">First Light chapel</option><option value="first-road" data-stats="162 → 56 draws · 18 changed pixels">First Light road</option></select><output for="view" id="draws" aria-live="polite"></output></div>
+  <div class="pair">
+    <img id="optimized" src="reference/webgl-after/larkspur-shore.png" alt="Optimized, Larkspur Pass shore" loading="lazy" width="1920" height="974">
+    <img id="original" src="reference/webgl-before/larkspur-shore.png" alt="Original, Larkspur Pass shore" loading="lazy" width="1920" height="974">
+    <div class="markers"><span>Original</span><span>Optimized</span></div>
+    <div class="rule"></div>
+    <input id="divider" type="range" min="0" max="100" value="50" aria-label="Percentage of original image shown from the left">
+  </div>
+  <p class="hint">Drag the divider or use the arrow keys. Open the 1920 × 974 images at full size.<br><a id="origpng" href="reference/webgl-before/larkspur-shore.png">Original PNG</a> &nbsp; / &nbsp; <a id="optpng" href="reference/webgl-after/larkspur-shore.png">Optimized PNG</a></p>
+</div><div class="scroll" tabindex="0" role="region" aria-label="Table starting with View"><table>
+<thead>
+<tr class="header">
+<th scope="col">View</th>
+<th scope="col">x, z, heading</th>
+<th scope="col">Calls, original / optimized / indexed</th>
+<th scope="col">Triangles, original → optimized</th>
+<th style="text-align: right;" scope="col">Changed pixels</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Shore</td>
+<td>3, 65, 0°</td>
+<td>223 / 47 / 168</td>
+<td>546,057 → 439,333</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td>Village</td>
+<td>−8, −4, 4°</td>
+<td>173 / 48 / 146</td>
+<td>518,419 → 430,121</td>
+<td style="text-align: right;">185</td>
+</tr>
+<tr class="odd">
+<td>Ridge</td>
+<td>−54, −64, 48°</td>
+<td>152 / 42 / 139</td>
+<td>501,775 → 424,909</td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr class="even">
+<td>East approach</td>
+<td>−27, −96, 72°</td>
+<td>154 / 45 / 123</td>
+<td>506,459 → 410,461</td>
+<td style="text-align: right;">92</td>
+</tr>
+<tr class="odd">
+<td>Tent</td>
+<td>8.51, −104.25, 350°</td>
+<td>88 / 44 / 87</td>
+<td>512,317 → 427,151</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td>Doorway</td>
+<td>8.51, −104.25, 210°</td>
+<td>124 / 41 / 93</td>
+<td>524,259 → 292,355</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td>Extraction</td>
+<td>6, −142, 214°</td>
+<td>264 / 49 / 205</td>
+<td>597,939 → 499,463</td>
+<td style="text-align: right;">115</td>
+</tr>
+<tr class="even">
+<td>First Light overlook</td>
+<td>0, 70, 0°</td>
+<td>184 / 56 / 184</td>
+<td>462,103 → 453,599</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td>First Light chapel</td>
+<td>−12, 31, 12°</td>
+<td>162 / 53 / 162</td>
+<td>470,985 → 457,345</td>
+<td style="text-align: right;">197</td>
+</tr>
+<tr class="even">
+<td>First Light road</td>
+<td>−19, −48, 207°</td>
+<td>162 / 56 / 162</td>
+<td>462,513 → 448,633</td>
+<td style="text-align: right;">18</td>
+</tr>
+</tbody>
+</table></div><p>All 10 views had matching sampled poses. The two optimized draw paths agreed on every RGB pixel. The largest old-to-new difference was 197 out of 1,870,080 pixels, about 0.011% of one image. Small differences are possible when moving joint arithmetic to a shader. A new band of missing foliage, a silhouette change or a disappearing shadow warrants inspection even when the count is small. Different GPU drivers can produce different rasterization.</p><h3 id="check-moving-work">Check moving work</h3><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Mean per moving frame"><table>
+<thead>
+<tr class="header">
+<th scope="col">Mean per moving frame</th>
+<th style="text-align: right;" scope="col">Larkspur Pass, 84 frames</th>
+<th style="text-align: right;" scope="col">First Light, 36 frames</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Draw calls</td>
+<td style="text-align: right;">169.6 → 44.6</td>
+<td style="text-align: right;">169.4 → 55.6</td>
+</tr>
+<tr class="even">
+<td>Triangles</td>
+<td style="text-align: right;">523,877 → 418,141</td>
+<td style="text-align: right;">466,022 → 453,831</td>
+</tr>
+<tr class="odd">
+<td><code>bufferData</code> bytes</td>
+<td style="text-align: right;">219 → 0</td>
+<td style="text-align: right;">6,384 → 6,384</td>
+</tr>
+<tr class="even">
+<td><code>bufferSubData</code> bytes</td>
+<td style="text-align: right;">2,948,965 → 172,332</td>
+<td style="text-align: right;">2,876,454 → 116,559</td>
+</tr>
+<tr class="odd">
+<td><code>uniform4fv</code> bytes</td>
+<td style="text-align: right;">96 → 17,557</td>
+<td style="text-align: right;">96 → 27,512</td>
+</tr>
+<tr class="even">
+<td>Reduction across those three byte counters</td>
+<td style="text-align: right;">93.6%</td>
+<td style="text-align: right;">94.8%</td>
+</tr>
+</tbody>
+</table></div><p class="files">Recorded profiles &nbsp; <a href="reference/webgl-before/profile.json">Original</a> · <a href="reference/webgl-after/profile.json">Optimized</a> · <a href="reference/webgl-indexed/profile.json">Indexed</a></p><p>On Larkspur, draw calls fell about 74% and submitted triangles about 20%. The higher uniform traffic is the joint data replacing far larger transfers of transformed vertices. These counters omit texture uploads, other uniforms and driver copies. The preparation loop excludes command submission and GPU time. <strong>Do not convert these figures into expected laptop FPS.</strong> Software performance is a separate result. The earlier 960 × 540 High worker comparison gave overlapping daytime runs with medians of 58.64 and 55.14 FPS on this map.</p><h3 id="verify-the-profiles-and-pixels">Verify the profiles and pixels</h3><p>The driver rounds <code>moving.average</code> to whole numbers. Calculate fractional means from <code>moving.frames</code>. This script requires Python 3 and Pillow for the image checks. It compares the fresh outputs above. It expects multi-draw on the first two runs, as in the recorded Chromium setup.</p><pre class="sh"><code>python3 - "$OUT" &lt;&lt;'PY'
+import json, statistics, sys
+from pathlib import Path
+from PIL import Image, ImageChops
+
+root = Path(sys.argv[1])
+dirs = [root / ('webgl-' + tag) for tag in ('before', 'after', 'indexed')]
+reports = [json.loads((d / 'profile.json').read_text()) for d in dirs]
+for name, count in [('larkspur', 84), ('first', 36)]:
+    a, b, c = [r['scenes'][name] for r in reports]
+    assert [s['multi'] for s in (a, b, c)] == [True, True, False]
+    assert all((s['width'], s['height']) == (1920, 974) for s in (a, b, c))
+    assert a['poses'] == b['poses'] == c['poses']
+    assert a['moving']['poses'] == b['moving']['poses']
+    for scene in (a, b):
+        frames = scene['moving']['frames']
+        assert len(frames) == count
+        for key in scene['moving']['average']:
+            print(name, key, round(statistics.mean(f[key] for f in frames), 1))
+    assert a['views'].keys() == b['views'].keys() == c['views'].keys()
+    for view in a['views']:
+        assert b['views'][view]['triangles'] == c['views'][view]['triangles']
+        file = name + '-' + view + '.png'
+        old, new, indexed = [Image.open(d / file).convert('RGB') for d in dirs]
+        assert old.size == new.size == indexed.size == (1920, 974)
+        assert ImageChops.difference(new, indexed).getbbox() is None
+        red, green, blue = ImageChops.difference(old, new).split()
+        mask = ImageChops.lighter(red, ImageChops.lighter(green, blue))
+        changed = mask.width * mask.height - mask.histogram()[0]
+        print(file, changed, 'changed pixels')
+PY</code></pre><h2 id="repeat-the-laptop-trial"><span>09</span>Repeat the laptop trial</h2><h3 id="record-the-same-workload">Record the same workload</h3><ol type="1">
+<li>Use the full JSON on the optimized page with <code>?profile=enhanced&amp;assets=high</code>. For a new comparison choose daylight, one loadout and one difficulty and record them. Use the same browser version, power mode, display, zoom, refresh rate and foreground window for both runs. Keep the laptop plugged in and let it warm up. Record the actual GPU rather than relying solely on a browser label.</li>
+<li>Match <strong>1536 × 864 CSS pixels, DPR 1.25, fixed 1920 × 1080</strong> for the follow-up. Use WebGL 2 on real hardware. A SwiftShader run is useful for regression images. It does not measure the laptop GPU.</li>
+<li>Reach the western ridge before starting the comparison minute. Aim toward camp, descend to the tents, go inside the east tent, leave with the squad, turn southeast back toward the camp and head north to extraction. Include the turn even if the frame rate drops. The table below gives approximate camera locations from the successful minute. For the deterministic mission walk use <a href="#checkpoints">the separate test route</a>.</li>
+<li>Pause with <strong>P</strong> and select <strong>Save stats</strong> while still in play. <a href="../../ridgeline/src/benchmark.js">The recorder</a> keeps the most recent 60 seconds or 3,600 completed active frames, whichever limit arrives first. Menus and pauses are excluded. Save each report separately. At high frame rates a report may cover less than one minute.</li>
+<li>Verify <code>mission</code>, <code>objects = 856</code>, <code>guards = 9</code>, <code>trailNodes = 32</code>, <code>preset = Enhanced</code>, <code>assetQuality = high</code> and <code>adaptive = false</code>. Inspect <code>rendererSubmissions</code> for a mid-run fallback and <code>internalResolution.min</code>, <code>max</code> and <code>final</code> for scaling. Confirm the intended resolution throughout.</li>
+<li>For a new before/after comparison, run both builds on the same device at the same resolution. Alternate order over several pairs and retain the middle result and spread. Check First Light separately for a regression in a familiar mission. The original “50+ FPS” on a built-in mission was a recollection. There is no paired First Light laptop recording here.</li>
+</ol><h3 id="the-two-recorded-larkspur-results">The two recorded Larkspur results</h3><p>Both exports report the full map, Enhanced, WebGL 2, High assets and fixed resolution. The table preserves the measured values needed to identify the successful run without requiring either upload.</p><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Metric"><table>
+<thead>
+<tr class="header">
+<th scope="col">Metric</th>
+<th style="text-align: right;" scope="col">Earlier run, <code>ridgeline-playtest-1</code></th>
+<th style="text-align: right;" scope="col">Follow-up, <code>ridgeline-playtest-2</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CSS viewport at DPR 1.25</td>
+<td style="text-align: right;">1536 × 779</td>
+<td style="text-align: right;">1536 × 864</td>
+</tr>
+<tr class="even">
+<td>Internal image throughout</td>
+<td style="text-align: right;">1920 × 974</td>
+<td style="text-align: right;">1920 × 1080</td>
+</tr>
+<tr class="odd">
+<td>WebGL 2 frames / seconds</td>
+<td style="text-align: right;">1,184 / 60.039</td>
+<td style="text-align: right;">3,338 / 60.010</td>
+</tr>
+<tr class="even">
+<td><strong>Average FPS</strong></td>
+<td style="text-align: right;"><strong>19.72</strong></td>
+<td style="text-align: right;"><strong>55.62</strong></td>
+</tr>
+<tr class="odd">
+<td>Median FPS</td>
+<td style="text-align: right;">21.28</td>
+<td style="text-align: right;">59.17</td>
+</tr>
+<tr class="even">
+<td>Median / p95 / p99 interval, ms</td>
+<td style="text-align: right;">47 / 102 / 116</td>
+<td style="text-align: right;">16.9 / 23.5 / 29.5</td>
+</tr>
+<tr class="odd">
+<td>Worst interval, ms</td>
+<td style="text-align: right;">139</td>
+<td style="text-align: right;">69</td>
+</tr>
+<tr class="even">
+<td>Frames over 34 ms</td>
+<td style="text-align: right;">694</td>
+<td style="text-align: right;">13</td>
+</tr>
+<tr class="odd">
+<td>Frames over 50 ms</td>
+<td style="text-align: right;">571 (48.2%)</td>
+<td style="text-align: right;">1 (0.03%)</td>
+</tr>
+<tr class="even">
+<td>Windows averaging at least 50 FPS</td>
+<td style="text-align: right;">0 of 30</td>
+<td style="text-align: right;">28 of 30</td>
+</tr>
+<tr class="odd">
+<td>Median CPU / render submission, ms</td>
+<td style="text-align: right;">20 / 8</td>
+<td style="text-align: right;">2.7 / 1.7</td>
+</tr>
+<tr class="even">
+<td>Median draw calls / triangles</td>
+<td style="text-align: right;">117 / 206,655</td>
+<td style="text-align: right;">33 / 137,533</td>
+</tr>
+<tr class="odd">
+<td>GPU timing samples</td>
+<td style="text-align: right;">Unavailable</td>
+<td style="text-align: right;">555</td>
+</tr>
+<tr class="even">
+<td>Median / p95 GPU time, ms</td>
+<td style="text-align: right;">Unavailable</td>
+<td style="text-align: right;">13.51 / 17.79</td>
+</tr>
+</tbody>
+</table></div><figure class="chart"><strong>Follow-up laptop run · FPS by window</strong>
+ <svg viewBox="0 0 798 221" role="img" aria-labelledby="charttitle chartdesc"><title id="charttitle">The last minute of the follow-up laptop playtest</title><desc id="chartdesc">28 of 30 windows at or above 50 frames per second. A turn toward camp at 52 seconds averaged 43.21, and the partial final window averaged 49.41.</desc><g font-family="Mono,monospace" fill="#425d53" font-size="14"><text x="36" y="188" text-anchor="end">40</text><line x1="46" x2="766" y1="183" y2="183" stroke="#b4c7be" stroke-dasharray="4 3"/><text x="36" y="158" text-anchor="end">45</text><line x1="46" x2="766" y1="153" y2="153" stroke="#b4c7be" stroke-dasharray="4 3"/><text x="36" y="128" text-anchor="end">50</text><line x1="46" x2="766" y1="123" y2="123" stroke="#b4c7be" stroke-dasharray="4 3"/><text x="36" y="98" text-anchor="end">55</text><line x1="46" x2="766" y1="93" y2="93" stroke="#b4c7be" stroke-dasharray="4 3"/><text x="36" y="68" text-anchor="end">60</text><line x1="46" x2="766" y1="63" y2="63" stroke="#b4c7be" stroke-dasharray="4 3"/><text x="48" y="207" text-anchor="middle">0s</text><text x="168" y="207" text-anchor="middle">10s</text><text x="288" y="207" text-anchor="middle">20s</text><text x="408" y="207" text-anchor="middle">30s</text><text x="528" y="207" text-anchor="middle">40s</text><text x="648" y="207" text-anchor="middle">50s</text><text x="768" y="207" text-anchor="middle">60s</text><rect x="48" y="85.62" width="20" height="97.38" rx="1" fill="#33725b"><title>0.0 s · 56.23 FPS</title></rect><rect x="72" y="94.56" width="20" height="88.44" rx="1" fill="#33725b"><title>2.01 s · 54.74 FPS</title></rect><rect x="96" y="105.96" width="20" height="77.04" rx="1" fill="#33725b"><title>4.02 s · 52.84 FPS</title></rect><rect x="120" y="100.38" width="20" height="82.62" rx="1" fill="#33725b"><title>6.03 s · 53.77 FPS</title></rect><rect x="144" y="108.30" width="20" height="74.70" rx="1" fill="#33725b"><title>8.03 s · 52.45 FPS</title></rect><rect x="168" y="100.92" width="20" height="82.08" rx="1" fill="#33725b"><title>10.04 s · 53.68 FPS</title></rect><rect x="192" y="67.38" width="20" height="115.62" rx="1" fill="#33725b"><title>12.05 s · 59.27 FPS</title></rect><rect x="216" y="87.96" width="20" height="95.04" rx="1" fill="#33725b"><title>14.06 s · 55.84 FPS</title></rect><rect x="240" y="74.88" width="20" height="108.12" rx="1" fill="#33725b"><title>16.06 s · 58.02 FPS</title></rect><rect x="264" y="112.38" width="20" height="70.62" rx="1" fill="#33725b"><title>18.08 s · 51.77 FPS</title></rect><rect x="288" y="85.14" width="20" height="97.86" rx="1" fill="#33725b"><title>20.09 s · 56.31 FPS</title></rect><rect x="312" y="74.52" width="20" height="108.48" rx="1" fill="#33725b"><title>22.09 s · 58.08 FPS</title></rect><rect x="336" y="81.12" width="20" height="101.88" rx="1" fill="#33725b"><title>24.11 s · 56.98 FPS</title></rect><rect x="360" y="120.72" width="20" height="62.28" rx="1" fill="#33725b"><title>26.11 s · 50.38 FPS</title></rect><rect x="384" y="91.68" width="20" height="91.32" rx="1" fill="#33725b"><title>28.11 s · 55.22 FPS</title></rect><rect x="408" y="74.70" width="20" height="108.30" rx="1" fill="#33725b"><title>30.12 s · 58.05 FPS</title></rect><rect x="432" y="68.70" width="20" height="114.30" rx="1" fill="#33725b"><title>32.14 s · 59.05 FPS</title></rect><rect x="456" y="65.70" width="20" height="117.30" rx="1" fill="#33725b"><title>34.15 s · 59.55 FPS</title></rect><rect x="480" y="62.94" width="20" height="120.06" rx="1" fill="#33725b"><title>36.17 s · 60.01 FPS</title></rect><rect x="504" y="63.06" width="20" height="119.94" rx="1" fill="#33725b"><title>38.19 s · 59.99 FPS</title></rect><rect x="528" y="106.14" width="20" height="76.86" rx="1" fill="#33725b"><title>40.19 s · 52.81 FPS</title></rect><rect x="552" y="90.48" width="20" height="92.52" rx="1" fill="#33725b"><title>42.21 s · 55.42 FPS</title></rect><rect x="576" y="74.82" width="20" height="108.18" rx="1" fill="#33725b"><title>44.23 s · 58.03 FPS</title></rect><rect x="600" y="105.18" width="20" height="77.82" rx="1" fill="#33725b"><title>46.25 s · 52.97 FPS</title></rect><rect x="624" y="71.52" width="20" height="111.48" rx="1" fill="#33725b"><title>48.25 s · 58.58 FPS</title></rect><rect x="648" y="92.94" width="20" height="90.06" rx="1" fill="#33725b"><title>50.26 s · 55.01 FPS</title></rect><rect x="672" y="163.74" width="20" height="19.26" rx="1" fill="#ba4721"><title>52.26 s · 43.21 FPS</title></rect><rect x="696" y="62.82" width="20" height="120.18" rx="1" fill="#33725b"><title>54.28 s · 60.03 FPS</title></rect><rect x="720" y="62.82" width="20" height="120.18" rx="1" fill="#33725b"><title>56.29 s · 60.03 FPS</title></rect><rect x="744" y="126.54" width="20" height="56.46" rx="1" fill="#ba4721"><title>58.31 s · 49.41 FPS</title></rect></g></svg>
+ <figcaption>Each bar shows one reporting window, usually two seconds. The two rust bars mark averages below 50 FPS. The last window was shorter. <a href="#the-two-recorded-larkspur-results">Compare both runs</a>.</figcaption></figure><p>The follow-up rendered about <strong>10.9% more pixels</strong>. The earlier ANGLE label was “Radeon R9 200 Series … or similar” and the later one was “AMD Radeon Pro WX4150”, both using Direct3D 11. These strings cannot establish whether the physical device changed. Routes, camera angles and viewports differed. The measured averages rose by a factor of 2.82 across these captures. Only the controlled views isolate the rendering work. The reports cannot reconstruct exact inputs, loadout, time of day, power state or driver state.</p><h3 id="revisit-the-demanding-moments">Revisit the demanding moments</h3><p>The follow-up minute included 3,178 moving or aiming frames over 57.297 seconds, averaging <strong>55.47 FPS</strong>. Each row describes an approximately two-second window. Subtract the first window's <code>startSecond</code> from each later one. The reported camera is a midpoint sample. Use these landmarks to repeat the route by hand. The report does not retain individual inputs.</p><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Seconds into sample"><table>
+<thead>
+<tr class="header">
+<th style="text-align: right;" scope="col">Seconds into sample</th>
+<th scope="col">Camera x, z</th>
+<th style="text-align: right;" scope="col">Heading</th>
+<th style="text-align: right;" scope="col">Window FPS</th>
+<th scope="col">What to reproduce</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">0.00</td>
+<td>−38.87, −60.35</td>
+<td style="text-align: right;">33.1°</td>
+<td style="text-align: right;">56.23</td>
+<td>Aim from the western slope, vertical field of view about 34°</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">18.08</td>
+<td>−31.52, −68.42</td>
+<td style="text-align: right;">37.6°</td>
+<td style="text-align: right;">51.77</td>
+<td>Look across the slope toward the pass</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">34.15</td>
+<td>−20.44, −79.41</td>
+<td style="text-align: right;">14.4°</td>
+<td style="text-align: right;">59.55</td>
+<td>Descend toward camp with a wider view</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">40.19</td>
+<td>−4.13, −104.77</td>
+<td style="text-align: right;">91.1°</td>
+<td style="text-align: right;">52.81</td>
+<td>Cross the yard toward the east tent</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">42.21</td>
+<td>8.99, −105.28</td>
+<td style="text-align: right;">100.0°</td>
+<td style="text-align: right;">55.42</td>
+<td>Enter the scout's tent</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">44.23</td>
+<td>6.22, −105.36</td>
+<td style="text-align: right;">26.3°</td>
+<td style="text-align: right;">58.03</td>
+<td>Check the doorway transition and the isolated 69 ms interval</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">52.26</td>
+<td>−2.19, −115.09</td>
+<td style="text-align: right;">134.4°</td>
+<td style="text-align: right;"><strong>43.21</strong></td>
+<td>Turn back toward camp, pitch −5.5°, vertical field of view 66.98°</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">54.28</td>
+<td>−0.01, −124.10</td>
+<td style="text-align: right;">0.8°</td>
+<td style="text-align: right;">60.03</td>
+<td>Face north again</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">58.31</td>
+<td>8.16, −142.15</td>
+<td style="text-align: right;">258.7°</td>
+<td style="text-align: right;"><strong>49.41</strong></td>
+<td>Look west near extraction, final partial window</td>
+</tr>
+</tbody>
+</table></div><p><strong>What felt smoother.</strong> A 50 FPS average corresponds to 20 ms per frame. The follow-up exceeded that average goal. Its p95 was 23.5 ms, so some frames still took longer. The most useful stress case is the turn at 52.26 s. Its median draw submitted 534,023 triangles including 159,844 moving-shadow triangles. The next north-facing window fell to 54,193 triangles. Revisit the high-load direction before declaring a later change successful. A single fast shoreline screenshot misses that workload.</p><h3 id="read-the-timings-correctly">Read the timings correctly</h3><p><code>averageFPS</code> is completed frames divided by elapsed active time. <code>medianFPS</code> is 1,000 divided by the median frame interval in milliseconds. p95 and p99 are nearest-rank frame intervals. Compare average, tail intervals and slow-frame counts together.</p><p>The follow-up reported medians of 0.1 ms simulation, 0.7 ms HUD and 1.7 ms submission. CPU submission is the time spent issuing commands. It does not measure how long the GPU takes to finish. <a href="../../ridgeline/src/diagnostic-timing.js">GPU timing</a> uses <code>EXT_disjoint_timer_query_webgl2</code> when available, tries every sixth frame and permits four outstanding queries. Missing or disjoint results remain unavailable. The samples exclude the HUD and browser composition. CPU and GPU work can overlap, so adding their medians does not predict the frame interval.</p><h2 id="troubleshooting"><span>10</span>Troubleshooting</h2><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Symptom"><table>
+<thead>
+<tr class="header">
+<th scope="col">Symptom</th>
+<th scope="col">First check</th>
+<th scope="col">Recovery</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Blank generated file</td>
+<td>Node version, working directory, <code>import.meta.main</code></td>
+<td>Use the recorded Node release and run from the parent of both projects. Check stderr and file size before importing.</td>
+</tr>
+<tr class="even">
+<td>Right terrain, wrong buildings</td>
+<td>Temporary mission markers, fixed radii and feature order</td>
+<td>Compare resolved centres and seeds from the first pass onward. Return to the last matching draft.</td>
+</tr>
+<tr class="odd">
+<td>Right sites, wrong tree count</td>
+<td>Separate site trees from batch 1</td>
+<td>Expect 422 planted trees plus four site poplars. Compare the three batch tags before replacing anything.</td>
+</tr>
+<tr class="even">
+<td>Road floats, pond disappears or a door blocks</td>
+<td>Road node order, absolute edits, foundations and water levels</td>
+<td>Recover the 181 grade runs. Reinspect the grade after a terrain change. Test the rescue walk and patrols.</td>
+</tr>
+<tr class="odd">
+<td>Ground repeats or shows parallel bars</td>
+<td>Check both a flat-lit view and a low sun</td>
+<td>Check grain projection on the active backend, then the terrain-only shadow offset. Inspect road joints separately.</td>
+</tr>
+<tr class="even">
+<td>Many calls but the image matches</td>
+<td><code>WEBGL_multi_draw</code> availability</td>
+<td>Compare to the indexed column before blaming scene density. Confirm actual renderer and matching triangle counts.</td>
+</tr>
+<tr class="odd">
+<td>Good average, hitch when turning</td>
+<td>Slowest two-second windows, moving shadows, GPU samples</td>
+<td>Repeat the southeast look back with squadmates close. Compare frame intervals, occupied grass uploads and actor count at the same pose.</td>
+</tr>
+<tr class="even">
+<td>FPS rises but detail looks different</td>
+<td>Internal dimensions, pack detail, asset tier and actual file</td>
+<td>Restore fixed Enhanced, High artwork and the full 133,415-byte mission. Verify visibility and light settings.</td>
+</tr>
+<tr class="odd">
+<td>Page checksum differs</td>
+<td>Release revision, Node, npm lock, source assets and generated target</td>
+<td>Rebuild in an empty working copy. Compare the original release files before changing any expected hash. Keep the QA fixture separate.</td>
+</tr>
+</tbody>
+</table></div><h3 id="keep-the-result-recoverable">Keep the result recoverable</h3><p>Keep the generator, both editable JSON files, the two matching pages, the source trees, the dependency lock and this document together. The companion archive also contains <code>SHA256SUMS</code>, the pre-optimization renderer source, controlled profiles, paired screenshots and a reduced table of playtest windows. Run the manifest check on a fresh extraction. Diagnostics, reports and source archives belong outside the playable web root.</p><p>For the next iteration, start from a copy. Save any hand-edited export before rerunning the generator. Record the intentional difference, new seed or coordinates, matching page revisions, validation report, visual comparisons and repeated device measurements. Preserve this baseline even when a later design improves on it.</p><h2 id="repeat-the-terrain-studies"><span>11</span>Repeat the terrain studies</h2><h3 id="paint-the-timberline-hillside">Paint the Timberline hillside</h3><p>These four editable stages isolate the flat brush, site fitting and tree placement. The companion archive keeps them under <code>reference/studies/</code>. Its <code>verify-studies.mjs</code> reconstructs all four from settings, then checks every byte against the saved JSON. <code>bash verify.sh</code> runs it in the temporary build.</p><div class="viewer study" id="timberline" role="group" aria-label="Hillside stage">
+    <div class="line"><label for="timberline-choice">Hillside stage</label><select id="timberline-choice"><option value="base" data-map="reference/studies/stage-base.json" data-count="4" data-pic1="reference/studies/play-base.jpg" data-pic2="reference/studies/editor-base.jpg" >01 · Natural ridge</option><option value="level" data-map="reference/studies/stage-level.json" data-count="4" data-pic1="reference/studies/play-level.jpg" data-pic2="reference/studies/editor-level.jpg" >02 · Level ground</option><option value="village" data-map="reference/studies/stage-village.json" data-count="14" data-pic1="reference/studies/play-village.jpg" data-pic2="reference/studies/editor-village.jpg" >03 · Village</option><option value="forest" data-map="reference/studies/stage-forest.json" data-count="214" data-pic1="reference/studies/play-forest.jpg" data-pic2="reference/studies/editor-forest.jpg" >04 · Forest</option></select>
+    <output aria-live="polite" for="timberline-choice">4 records</output></div>
+    <div class="plates"><figure><a class="pic" href="reference/studies/play-base.jpg"><img loading="lazy" src="reference/studies/play-base.jpg" width="1280" height="720" alt="01 · Natural ridge · 3D view"></a><figcaption>3D view</figcaption></figure><figure><a class="pic" href="reference/studies/editor-base.jpg"><img loading="lazy" src="reference/studies/editor-base.jpg" width="1536" height="930" alt="01 · Natural ridge · Editor view"></a><figcaption>Editor view</figcaption></figure></div>
+    <div class="obtain"><a href="reference/studies/stage-base.json" class="savejson" download>Download editable JSON</a><span>In Studio, choose <strong>Import</strong> and select this file.</span></div>
+    </div><ol type="1">
+<li><strong>Natural ridge</strong> · <code>stage-base.json</code>. Start a mission called <code>Timberline</code> using Mountain valley at 320 m, seed 443 and <strong>100% relief</strong>. Apply Temperate forest. Use the same theater and environment as Larkspur except visibility 224. Start with no roads, water or grass overrides. Put Alpha at (−9, 56), Bravo at (12, 56), the scout at (2, −14) and extraction at (−27, 45).</li>
+<li><strong>Level ground</strong> · <code>stage-level.json</code>. Choose <strong>Paint → Flat → Village</strong> with <strong>First point</strong>. Click once at (86, 72). For exact coordinates call <code>levelBrush(map, 30, {x:86,z:72}, {mode:'start',blend:14})</code>. Apply the brush and refresh with <code>editableMap</code>. Expect <strong>16.67 m</strong> on the plateau, with 47 runs storing 1,733 edited heights.</li>
+<li><strong>Village</strong> · <code>stage-village.json</code>. Use <strong>Preview village here</strong>. Set count 1 and placement seed 443 inside the 30 m circle at (86, 72). Keep buildings enabled. Apply. The 44 m street runs from (64, 72) to (108, 72). Check the chapel, two terraces and barn, ten site items in total. The stored grade stays unchanged.</li>
+<li><strong>Forest</strong> · <code>stage-forest.json</code>. Apply Trees over the whole map, quantity 200, seed 443. The new batch adds 137 firs, 44 oaks and 19 poplars. Count the two site poplars separately. There are now 214 item records.</li>
+</ol><p>The four 1280 × 720 Enhanced views use the same camera at (35, 109), 23 m above the local ground, looking at (86, 72), 1 m above its ground. Check the height and road before comparing plant positions.</p><h3 id="compare-ten-lakeside-biomes">Compare ten Lakeside biomes</h3><p>Start each pack from a fresh copy of full Larkspur. Retain the four final mission markers. Remove all other items and roads. Replace the landform with a 320 m valley, seed 443, relief 87 and only the first saved water body, the lake. Omit edits, local circles and the global density override.</p><p>Apply <code>packPreset(base, key)</code>, name the map <code>Lakeside · </code> followed by the region name and normalize with <code>editableMap</code>. Use a circle at (−12, 50) with radius 74. Make three passes in order, each using the new map's <code>featureSettings</code> quantity. Use seed 974 for trees, 482 for shrubs and 150 for rocks. All packs placed 24 rocks.</p><div class="viewer study" id="lakeside" role="group" aria-label="Region">
+    <div class="line"><label for="lakeside-choice">Region</label><select id="lakeside-choice"><option value="forest" data-map="reference/studies/forest.json" data-count="308" data-pic1="reference/studies/forest-bank.jpg" data-pic2="reference/studies/forest-hill.jpg" >Temperate forest</option><option value="classic" data-map="reference/studies/classic.json" data-count="244" data-pic1="reference/studies/classic-bank.jpg" data-pic2="reference/studies/classic-hill.jpg" >Original valley</option><option value="alpine" data-map="reference/studies/alpine.json" data-count="215" data-pic1="reference/studies/alpine-bank.jpg" data-pic2="reference/studies/alpine-hill.jpg" >Alpine pass</option><option value="coast" data-map="reference/studies/coast.json" data-count="155" data-pic1="reference/studies/coast-bank.jpg" data-pic2="reference/studies/coast-hill.jpg" >Coastal harbor</option><option value="country" data-map="reference/studies/country.json" data-count="222" data-pic1="reference/studies/country-bank.jpg" data-pic2="reference/studies/country-hill.jpg" >Countryside</option><option value="desert" data-map="reference/studies/desert.json" data-count="93" data-pic1="reference/studies/desert-bank.jpg" data-pic2="reference/studies/desert-hill.jpg" >Desert post</option><option value="europe" data-map="reference/studies/europe.json" data-count="160" data-pic1="reference/studies/europe-bank.jpg" data-pic2="reference/studies/europe-hill.jpg" >European town</option><option value="industry" data-map="reference/studies/industry.json" data-count="121" data-pic1="reference/studies/industry-bank.jpg" data-pic2="reference/studies/industry-hill.jpg" >Industrial district</option><option value="snow" data-map="reference/studies/snow.json" data-count="124" data-pic1="reference/studies/snow-bank.jpg" data-pic2="reference/studies/snow-hill.jpg" >Winter village</option><option value="tropical" data-map="reference/studies/tropical.json" data-count="334" data-pic1="reference/studies/tropical-bank.jpg" data-pic2="reference/studies/tropical-hill.jpg" >Tropical settlement</option></select>
+    <output aria-live="polite" for="lakeside-choice">308 records</output></div>
+    <div class="plates"><figure><a class="pic" href="reference/studies/forest-bank.jpg"><img loading="lazy" src="reference/studies/forest-bank.jpg" width="1280" height="720" alt="Temperate forest · Lake bank"></a><figcaption>Lake bank</figcaption></figure><figure><a class="pic" href="reference/studies/forest-hill.jpg"><img loading="lazy" src="reference/studies/forest-hill.jpg" width="1280" height="720" alt="Temperate forest · Hillside"></a><figcaption>Hillside</figcaption></figure></div>
+    <div class="obtain"><a href="reference/studies/forest.json" class="savejson" download>Download editable JSON</a><span>In Studio, choose <strong>Import</strong> and select this file.</span></div>
+    </div><div class="scroll" tabindex="0" role="region" aria-label="Table starting with Region key"><table>
+<thead>
+<tr class="header">
+<th scope="col">Region key</th>
+<th style="text-align: right;" scope="col">Trees</th>
+<th style="text-align: right;" scope="col">Shrubs</th>
+<th style="text-align: right;" scope="col">Records</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>classic</td>
+<td style="text-align: right;">96</td>
+<td style="text-align: right;">120</td>
+<td style="text-align: right;">244</td>
+</tr>
+<tr class="even">
+<td>europe</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">85</td>
+<td style="text-align: right;">160</td>
+</tr>
+<tr class="odd">
+<td>country</td>
+<td style="text-align: right;">52</td>
+<td style="text-align: right;">142</td>
+<td style="text-align: right;">222</td>
+</tr>
+<tr class="even">
+<td>forest</td>
+<td style="text-align: right;">126</td>
+<td style="text-align: right;">154</td>
+<td style="text-align: right;">308</td>
+</tr>
+<tr class="odd">
+<td>alpine</td>
+<td style="text-align: right;">79</td>
+<td style="text-align: right;">108</td>
+<td style="text-align: right;">215</td>
+</tr>
+<tr class="even">
+<td>snow</td>
+<td style="text-align: right;">42</td>
+<td style="text-align: right;">54</td>
+<td style="text-align: right;">124</td>
+</tr>
+<tr class="odd">
+<td>desert</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">93</td>
+</tr>
+<tr class="even">
+<td>industry</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">121</td>
+</tr>
+<tr class="odd">
+<td>tropical</td>
+<td style="text-align: right;">152</td>
+<td style="text-align: right;">154</td>
+<td style="text-align: right;">334</td>
+</tr>
+<tr class="even">
+<td>coast</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">77</td>
+<td style="text-align: right;">155</td>
+</tr>
+</tbody>
+</table></div><p>Each <code>reference/studies/&lt;key&gt;.json</code> has a matching bank and hill view. The 1280 × 720 Enhanced bank camera is at (−11, 69), height 1.72, looking at (−7, 38), height 1.65. The hill camera is at (19, 80), height 8, looking at (−24, 28), height 1. Heights are offsets above the respective ground positions. Keep the bank and skyline in view when comparing packs.</p><h3 id="test-the-ground-for-repetition">Test the ground for repetition</h3><p>This comparison isolates the earlier surface redesign. Both renderers in the ten-view performance test already include the improved ground. The kit retains the older ground as image references. Compare against the lossless PNGs for measurements and the JPEGs for visual inspection.</p>
+    <div class="viewer" id="ground-view" role="group" aria-label="Ground material comparisons">
+      <div class="line"><label for="surface-select">Ground view</label>
+      <select id="surface-select"><option value="enhanced-close">Enhanced · Eye level</option><option value="enhanced-top">Enhanced · Overhead</option><option value="native-close">Native · Eye level</option><option value="native-top">Native · Overhead</option><option value="cpu-close">Software · Eye level</option><option value="cpu-top">Software · Overhead</option></select><output for="surface-select">1152 × 864 px</output></div>
+      <div class="pair surface">
+        <img id="updated" src="reference/studies/after-enhanced-close.jpg" alt="Updated texture at eye level" loading="lazy" width="1152" height="864">
+        <img id="oldground" src="reference/studies/before-enhanced-close.jpg" alt="Earlier texture at eye level" loading="lazy" width="1152" height="864">
+        <div class="markers"><span>Earlier ground</span><span>Updated ground</span></div>
+        <div class="rule"></div>
+        <input id="surface-slider" type="range" min="0" max="100" value="50" aria-label="Percentage of earlier ground shown from the left">
+      </div>
+      <p class="hint">Move the divider to compare the same patch. The software score uses the original lossless files.<br>
+      <a href="reference/studies/before-cpu-top.png">Earlier overhead PNG</a> &nbsp; / &nbsp;
+      <a href="reference/studies/after-cpu-top.png">Updated overhead PNG</a></p>
+    </div><p>Use <code>emptyMap()</code> with version 4, default environment plus open backdrop, default theater plus forest and a flat 320 m landform with seed 511 and relief 100. Freeze the simulation. Hide the weapon and grass tufts. Set the viewport to 1152 × 864, vertical field of view 67°, high assets, motion off, adaptive resolution off. Use x 54.91, z 41.71, yaw and roll zero. Take one view straight down from y 10, then one at y 1.72 pitched down 0.56 radians. Repeat for Enhanced, Native and software.</p><p>From the extracted kit run <code>bash verify.sh --render</code>. The script writes six PNGs under <code>ground/</code> in the results directory. The <a href="#run-the-studies-from-a-checkout">study commands</a> cover the optional measurement and the equivalent steps from source.</p><p><strong>Measurement.</strong> Convert the overhead PNG to 8-bit grayscale with Pillow, then cast to 32-bit float. Subtract a 6 px Gaussian blur from a 0.68 px blur. Compute the full autocorrelation by FFT convolution with the reversed image. Divide each lag by its overlap area times mean squared filtered intensity. Keep distances 40–410 px and nonnegative vertical shifts. Report the maximum and offset.</p><p><strong>Software result.</strong> The older ground peaked at <strong>0.917</strong> with a (0, 400) px repeat. The updated ground peaked at <strong>0.047</strong> at (121, 261) px. This score measures repeating translations on this flat sample. Inspect low-angle shadow bands, seams and steep ground visually. A weak correlation alone cannot rule them out.</p><p class="files">Study tools &nbsp; <a href="../docs/larkspur-pass/verify-studies.mjs">Check maps</a> · <a href="../docs/larkspur-pass/capture-ground.mjs">Capture surfaces</a> · <a href="../docs/larkspur-pass/measure-ground.py">Score repetition</a></p><h3 id="run-the-studies-from-a-checkout">Run the studies from a checkout</h3><p>Start in the repository root that contains <strong>this guide and its three companion scripts</strong>. They were added after the two game revisions. For a detached checkout of the optimized revision, copy <code>ghost-studio/docs/larkspur-pass/</code> into the same relative location first. Follow <a href="#install-and-build">Install and build</a> in a disposable copy. Confirm the release checksums. The archive's <code>bash verify.sh --render</code> runs the map and image steps automatically.</p><p><strong>Recover all 14 maps.</strong> Only Node and the installed project dependencies are needed for this step. Running <a href="../docs/larkspur-pass/verify-studies.mjs">verify-studies.mjs</a> without an argument checks in memory. Pass a new directory to export all the JSON files after every saved checksum matches. The program refuses to reuse an existing directory.</p><pre class="sh"><code>set -euo pipefail
+STUDY=ghost-studio/docs/larkspur-pass
+TRIAL="$(mktemp -d)"
+printf 'New study files in %s\n' "$TRIAL"
+node "$STUDY/verify-studies.mjs" "$TRIAL/maps"</code></pre><p>Choose <strong>Import</strong> in Studio and select <code>stage-level.json</code> to continue from the graded clearing or <code>forest.json</code> to inspect the lakeside grove. The stage names refer to Timberline, while the region keys refer to Lakeside. Keep any changes in a separate export.</p><p><strong>Recapture the ground.</strong> Keep the same shell. <a href="../docs/larkspur-pass/capture-ground.mjs">capture-ground.mjs</a> uses the instrumented QA page, the locked JavaScript Playwright package and Chromium with SwiftShader. It checks the actual backend, image size, field of view and hidden grass and weapon. Expect six PNG files. These are visual checks. Use a physical device to measure gameplay speed.</p><pre class="sh"><code>export CHROMIUM=/usr/bin/chromium
+node "$STUDY/capture-ground.mjs" "$TRIAL/ground"</code></pre><p><strong>Score a fresh overhead.</strong> <a href="../docs/larkspur-pass/measure-ground.py">measure-ground.py</a> needs Pillow, NumPy and SciPy. The recorded versions were 13.0.0, 2.3.5 and 1.17.0 respectively. For a separate Python environment on Linux, use the following in the same shell with access to the Python package index.</p><pre class="sh"><code>python3 -m venv "$TRIAL/venv"
+"$TRIAL/venv/bin/python" -m pip install \
+  Pillow==13.0.0 numpy==2.3.5 scipy==1.17.0
+"$TRIAL/venv/bin/python" "$STUDY/measure-ground.py" \
+  "$TRIAL/ground/cpu-top.png"</code></pre><p>In the archive, omit the PNG argument to score both saved software overheads. Keep the originals untouched. If a result differs, first verify the camera, dimensions, backend and source file before investigating the surface shader.</p><p><a href="../DEVELOPMENT_HANDOFF.md">Author guide</a> · <a href="../examples/larkspur-pass/README.md">Example notes</a> · <a href="../docs/ARCHITECTURE.md">Architecture</a> · <a href="../docs/PERFORMANCE.md">Studio performance</a> · <a href="../../ridgeline/PERFORMANCE.md">Commander performance</a> · <a href="../docs/DEVELOPMENT_HANDOFF.md">Maintenance handoff</a></p>
+<footer><a href="#top">Back to top ↑</a><a href="#using-the-live-release">Live release</a><a href="THIRD-PARTY.txt">Package notices</a></footer>
+</main></div>
+<script>'use strict';
+const query = selector => document.querySelector(selector);
+const nav = query('nav');
+const toggle = query('.toggle');
+function menu(on) {
+  toggle.setAttribute('aria-expanded', String(on));
+  nav.classList.toggle('visible',on);
+}
+toggle.addEventListener('click', () => menu(!nav.classList.contains('visible')));
+document.addEventListener('click', e => {
+  if (!toggle.contains(e.target) && (!nav.contains(e.target)|| e.target.closest('a'))) menu(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && nav.classList.contains('visible')) { menu(false); toggle.focus(); }
+});
+const toc = Array.from(document.querySelectorAll('.nav-inner > a'));
+const headings = toc.map(a => document.getElementById(a.hash.slice(1)));
+let queued=false;
+function active() {
+  const current = headings.reduce((match,node,i) => node.getBoundingClientRect().top < 142 ? i : match,0);
+  toc.forEach((a,i) => i === current ? a.setAttribute('aria-current','location') : a.removeAttribute('aria-current'));
+  queued=false;
+}
+function update() { if(!queued) {queued=true; requestAnimationFrame(active);}}
+addEventListener('scroll',update,{passive:true});
+addEventListener('resize',update);
+addEventListener('load',update);
+active();
+document.querySelectorAll('pre').forEach((el,i) => {
+  const wrapper = document.createElement('div');
+  wrapper.className='codeblock';
+  const bar = document.createElement('div');
+  bar.className='codebar';
+  const lang = document.createElement('span');
+  lang.className='lang';
+  const mode = el.querySelector('code')?.className || el.className;
+  lang.textContent = ({sh:'Shell',bash:'Shell',js:'JavaScript',javascript:'JavaScript',json:'JSON'})[mode] || 'Reference';
+  const copy = document.createElement('button');
+  copy.type='button';
+  copy.className='copy';
+  copy.textContent='Copy';
+  copy.setAttribute('aria-label','Copy block '+(i+1));
+  copy.setAttribute('aria-live','polite');
+  copy.addEventListener('click', async () => {
+    try {await navigator.clipboard.writeText(el.textContent);copy.textContent='Copied';}
+    catch {
+      const selection = getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      copy.textContent='Selected · copy now';
+    }
+    setTimeout(() => copy.textContent='Copy',2200);
+  });
+  el.parentElement.insertBefore(wrapper,el);
+  wrapper.append(bar,el);
+  bar.append(lang,copy);
+});
+const widePanels = Array.from(document.querySelectorAll('.scroll,pre')).map(panel=>{
+  const note=document.createElement('div');
+  note.className='scroll-label';
+  note.textContent='Scroll sideways to read more →';
+  panel.after(note);
+  return [panel,note];
+});
+function showLabels(){
+  for(const [panel,note] of widePanels)note.hidden=panel.scrollWidth<=panel.clientWidth+1;
+}
+addEventListener('resize',showLabels);
+document.fonts.ready.then(showLabels);
+showLabels();
+const slider=query('#divider');
+const view=query('#view');
+function setView(){
+  const selection = view.selectedOptions[0];
+  for(const [version,directory,link] of [['original','before','origpng'],['optimized','after','optpng']]){
+    const img=document.getElementById(version);
+    const src='reference/webgl-'+directory+'/'+selection.value+'.png';
+    if(img.getAttribute('src')!==src) img.src=src;
+    img.alt=version+' · '+selection.textContent;
+    document.getElementById(link).href=src;
+  }
+  query('#draws').textContent=selection.dataset.stats;
+}
+function divide() {
+  query('.pair').style.setProperty('--at',slider.value+'%');
+  query('.pair').dataset.edge=slider.value<15?'start':slider.value>85?'end':'';
+  slider.setAttribute('aria-valuetext',slider.value+' percent original');
+}
+view.addEventListener('change',setView);
+slider.addEventListener('input',divide);
+addEventListener('pageshow',()=>{setView();divide();});
+setView();divide();
+
+function updateStudy(study) {
+  const opt = study.querySelector('select').selectedOptions[0];
+  study.querySelectorAll('a.pic').forEach((link,i) => {
+    const img=link.querySelector('img');
+    const src=opt.dataset['pic'+(i+1)];
+    link.href=src;
+    if(img.getAttribute('src')!==src)img.src=src;
+    img.alt=opt.textContent+' · '+link.nextElementSibling.textContent;
+  });
+  study.querySelector('.savejson').href=opt.dataset.map;
+  study.querySelector('output').textContent=opt.dataset.count+' records';
+}
+document.querySelectorAll('.study').forEach(el => {
+  el.querySelector('select').addEventListener('change',()=>updateStudy(el));
+  addEventListener('pageshow',()=>updateStudy(el));
+  updateStudy(el);
+});
+const surface = query('#surface-select');
+const groundSlider = query('#surface-slider');
+function surfaceView(){
+  for (const [target,prefix] of [['#oldground','before'],['#updated','after']]) {
+    const img = query(target);
+    const src = 'reference/studies/'+prefix+'-'+surface.value+'.jpg';
+    if(img.getAttribute('src')!==src)img.src=src;
+    img.alt=(prefix==='before'?'Earlier':'Updated')+' ground · '+surface.selectedOptions[0].textContent;
+  }
+}
+function surfaceDivide() {
+  query('.surface').style.setProperty('--at',groundSlider.value+'%');
+  query('.surface').dataset.edge=groundSlider.value<15?'start':groundSlider.value>85?'end':'';
+  groundSlider.setAttribute('aria-valuetext',groundSlider.value+' percent earlier ground');
+}
+groundSlider.addEventListener('input',surfaceDivide);
+surface.addEventListener('change',surfaceView);
+addEventListener('pageshow',()=>{surfaceView();surfaceDivide();});
+surfaceView();surfaceDivide();
+</script>
+</body></html>

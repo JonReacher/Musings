@@ -9,16 +9,18 @@ import {SEARCH_SECONDS} from '../ridgeline/src/intel.js'
 import {inspectSite} from './src/sites.js'
 
 function route(map,side,night,difficulty='regular'){
-  const s=new Mission(map,{coop:!!side,...(night===undefined?{}:{night}),difficulty})
+  const s=new Mission(map,{coop:!!side,...(night===undefined?{}:{night}),difficulty,squadRange:45})
   assert.equal(s.night,night??map.environment.time==='night')
-  assert.ok(s.teams[side].every(pair=>pair.roe==='return'))
+  assert.ok(s.teams[side].every(o=>o.roe==='hold'))
+  if(map.collectIntel)assert.ok(s.order(side,0,'free'))
   const p=s.players[side]
   const tick=n=>{for(let i=0;i<n&&s.status==='live';i++)s.step(1/30)}
   function walk(goal){
     let limit=1500
     while(dist(goal,p)>.15&&s.status==='live'){
       assert.ok(--limit>0,'Unable to reach '+JSON.stringify(goal))
-      s.inputs[side]={...neutral(),yaw:bearing(p,goal),z:1}
+      // Keep Alpha low on Lantern Pass while crossing the patrol's view.
+      s.inputs[side]={...neutral(),yaw:bearing(p,goal),z:1,crouch:!map.collectIntel&&!side}
       tick(1)
     }
     s.inputs[side].z=0
@@ -72,6 +74,8 @@ for(const file of ['lantern-pass','relay-station']){
         for(const site of s.intel){
           walk(pos(site.x,site.z-1.5))
           tick(45)
+          // Give the nearest soldier time to leave cover and join the search.
+          for(let i=0;i<150&&s.nextInteraction(side)?.action==='needHelp';i++)tick(1)
           assert.ok(!s.saved&&!site.done)
           const action=s.nextInteraction(side)
           assert.equal(action?.action,'intel')
@@ -86,6 +90,14 @@ for(const file of ['lantern-pass','relay-station']){
         assert.ok(s.saved)
         walk(s.extract)
         tick(150)
+        // The Veteran patrol can down Alpha inside extraction. Check the
+        // actual rescue and the renewed hold, without extending the walk.
+        if(s.status==='live'&&s.players[side].hp<=0){
+          assert.ok(dist(s.players[side],s.extract)<EXFIL)
+          const revives=s.stats.revives
+          tick(120)
+          assert.ok(s.players[side].hp>0&&s.stats.revives>revives)
+        }
         assert.equal(s.status,'won')
         assert.equal(s.stats.shots,0)
       })

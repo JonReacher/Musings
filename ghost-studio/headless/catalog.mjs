@@ -8,6 +8,8 @@ import {presets} from '../../ridgeline/src/inferno/director.js'
 import {mobileLabel} from '../../ridgeline/src/inferno/hulls.js'
 import {fieldTypes,MAX_JEEPS} from '../../ridgeline/src/world.js'
 import {mapSizes,terrainBases,wallSmoothingLevels,minGrade,maxGrade} from '../../ridgeline/src/landform.js'
+import {waterSizes,maxWaters} from '../../ridgeline/src/water.js'
+import {maxGrassZones} from '../../ridgeline/src/ecology.js'
 import {roadNames,fireNames} from '../../ridgeline/src/theater.js'
 import * as plans from '../../ridgeline/src/operation-plan.js'
 import {assetGroups,toolKeywords,normalize} from '../src/editing.js'
@@ -38,6 +40,8 @@ export function catalog(topic,key){
   if(topic==='biomes')return key?{...populationSettings({seed:1}),biome:key,keepGrades:false,...lookup(biomes)}:lookup(biomes)
   if(topic==='sites')return key?{...lookup(siteTypes),options:siteOptions}:lookup(siteTypes)
   if(topic==='terrain')return {size:mapSizes,base:terrainBases,wallSmoothing:wallSmoothingLevels,brushes:Object.keys(brushes),
+    grassDensity:[0,150],grassZones:{fields:['x','z','radius','density'],max:maxGrassZones},
+    waterBodies:{kinds:Object.keys(waterSizes),radius:[7,48],level:[-49,69],fields:['kind','x','z','radius','level','seed'],max:maxWaters},
     relief:[50,150],range:[minGrade/100,maxGrade/100],roads:roadNames,fire:fireNames}
   if(topic==='effects')return lookup(Object.fromEntries(effects.map(e=>[e.id,{...e,modes:cueModes(e.id),maxCues:MAX_CUES}])))
   if(topic==='presets')return lookup(Object.fromEntries(effectPresets.map(p=>[p.name,p])),p=>p.cues.length)

@@ -1,6 +1,7 @@
 // Fixed exposure at sunrise. Albedo maps are stored in sRGB. Light, bounce,
 // rough reflections and occlusion are accumulated in linear space.
 import * as T from 'three'
+import {poseVertex} from './pose-gl.js'
 
 export const atmosphere=`
   uniform vec3 lightDir;
@@ -206,7 +207,7 @@ export const lighting=atmosphere+`
 `
 
 export function makeMaterial(uniforms,variant='static'){
-  const gun=variant==='gun',moving=variant==='mobile',fixed=variant==='static'
+  const rig=variant==='posed',gun=variant==='gun',moving=rig||variant==='mobile',fixed=variant==='static'
   const item=gun?`
       #if defined(ENHANCED) || defined(HIGH_ASSETS)
       varying vec4 part;
@@ -214,8 +215,9 @@ export function makeMaterial(uniforms,variant='static'){
   `:''
   const mat=new T.ShaderMaterial({
     // These are closed meshes, including the inner wall of the sight.
-    uniforms,side:T.FrontSide,
+    uniforms:rig?{...uniforms,poseRows:{value:null}}:uniforms,side:T.FrontSide,
     vertexShader:`
+      ${rig?poseVertex:''}
       attribute vec3 color;
       ${moving?`
         attribute vec3 bindPoint;
@@ -241,8 +243,13 @@ export function makeMaterial(uniforms,variant='static'){
         #ifdef USE_INSTANCING
         transform=modelMatrix*instanceMatrix;
         #endif
-        wp=(transform*vec4(position,1.)).xyz;
-        normalW=normalize(mat3(transform)*normal);
+        ${rig?`
+          wp=(transform*vec4(posed(vec4(position,1.)),1.)).xyz;
+          normalW=normalize(mat3(transform)*posed(vec4(normal,0.)));
+        `:`
+          wp=(transform*vec4(position,1.)).xyz;
+          normalW=normalize(mat3(transform)*normal);
+        `}
         tint=color;
         ${moving||gun?'heat=bodyHeat;':''}
         ${moving?`

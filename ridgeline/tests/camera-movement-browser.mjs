@@ -69,6 +69,10 @@ try{
   await open()
   await set(custom)
   await page.keyboard.press('Escape')
+  // Closing a native dialog queues its close event. The keyboard event
+  // can finish before the handler has restored focus to the opener.
+  await page.waitForFunction(()=>document.activeElement.dataset.do==='camera-movement',
+    undefined,{polling:10,timeout:3000})
   assert(await run('testGame.screen==="settings"&&!document.querySelector("dialog").open&&document.activeElement.dataset.do==="camera-movement"'))
   await page.reload()
   await settings()

@@ -7,7 +7,9 @@ import mission from './fixtures/story.json' with {type:'json'}
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',
   args:['--disable-dev-shm-usage']})
-const {peer,button,wait,launch,exchange,errors}=lobbyPeers(browser,mission,{assetQuality:'high',radioCaptions:true})
+// Straight-line timing matters. Detouring past the trigger changes the
+// order in which the notebook receives the optional radio call.
+const {peer,button,wait,launch,exchange,errors}=lobbyPeers(browser,mission,{assetQuality:'high',radioCaptions:true,bodycam:false})
 const press=(page,key)=>page.keyboard.press(key)
 const screen=page=>page.evaluate(()=>game.screen)
 const book=page=>page.evaluate(()=>game.sim.notebook)

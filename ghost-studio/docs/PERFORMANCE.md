@@ -1,6 +1,167 @@
 # Battlefield performance checks
 
-For the current [Basic and High asset comparison](../../ridgeline/PERFORMANCE.md#basic-and-high-assets), see the Commander audit. It covers adaptive play, fixed-resolution runs, regional scenery and WebGL draw counts. The results below document the earlier performance work and the original mission layouts used as references.
+Start with WebGL for the full [Larkspur Pass](../examples/larkspur-pass/README.md) and First Light comparison. The [Commander audit](../../ridgeline/PERFORMANCE.md#basic-and-high-assets) covers Basic and High artwork and adaptive play. Software measurements for the original terrain release and earlier milestones follow below.
+
+## Full-quality WebGL playtests
+
+For [the live map](https://jonragland.com/ghost-studio/?mission=larkspur-pass&profile=enhanced&assets=high), leave the weather on its map setting. [The field guide](../guide/index.html) separates the laptop measurements at `3577d51` from the current build with revised squad controls. The reference Larkspur valley has 240 m of uniform distance haze. Enabling animated mist changes the distant colors and adds a grid calculation each frame. The integrated build matched all ten reference images and six surface probes with the map setting.
+
+Use the [Larkspur reproduction guide](LARKSPUR_PASS_REPRODUCTION.md) to rebuild either renderer, compare the same ten views or [repeat the recorded laptop trial](LARKSPUR_PASS_REPRODUCTION.md#repeat-the-laptop-trial).
+
+Select **Open → Larkspur Pass → Playtest** in Studio and **Playtest** again in the briefing. Take the squad past the tents and look back toward camp from extraction. Pause with **P → Save stats**. The report covers up to 60 seconds or 3,600 completed frames of active play. For a repeat take the same route in the same window. First Light is a useful second mission to test on the same device. It has a different layout and workload.
+
+For a fixed comparison use **Enhanced**, **WebGL 2**, **High** assets and adaptive resolution off. Check the minimum and maximum internal dimensions and renderer submissions in both reports. Keep browser zoom, loadout and lighting the same. At 50 FPS a frame averages 20 ms. Look at average FPS, the 95th percentile interval and the share of frames over 50 ms. A sustained slowdown and a few isolated stalls can have the same average. The [export field guide](../../ridgeline/PERFORMANCE.md#full-quality-webgl-playtests) explains simulation, HUD, submission and optional GPU timings.
+
+### Moving squad
+
+The reference is the terrain release at `0b646d5`. Both QA builds used Chromium 156.0.8078.79 with SwiftShader at 1920 × 974, Enhanced, High and fixed resolution. The full 320 m valley kept its 843 scenery assets, three water bodies, nine guards and 115% grass density. Four squadmates moved near the camera. These controlled views measure WebGL work and image differences. They do not predict laptop FPS.
+
+Each trial drew 12 moving frames at each location, including the first frame after each jump to a new location. The sampled camera and actor poses agreed between builds. The table gives per-frame means with `WEBGL_multi_draw` available. Each arrow goes from the reference to the update.
+
+| Mission | Frames | Draw calls | Triangles | Buffer allocation, bytes | Buffer updates, bytes | Vector uniforms, bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Larkspur Pass | 84 | 169.6 → 44.6 | 523,877 → 418,141 | 219 → 0 | 2,948,965 → 172,332 | 96 → 17,557 |
+| First Light | 36 | 169.4 → 55.6 | 466,022 → 453,831 | 6,384 → 6,384 | 2,876,454 → 116,559 | 96 → 27,512 |
+
+The three byte columns count calls to `bufferData`, `bufferSubData` and `uniform4fv`. Together they fell 93.6% on Larkspur and 94.8% on First Light. This includes new joint parameters and terrain updates. It excludes texture transfers, other uniforms and internal driver copies. Stationary views can be substantially cheaper because the terrain and grass ranges change less often.
+
+The largest reduction came from posing detailed squad members in the vertex shader. The CPU used to send transformed positions and normals for every visible body each frame. It now sends the joint transforms, with small updates for blinks. The same shapes cast shadows. The renderer also groups scenery, skips ground and objects completely hidden behind ridges and transfers only the occupied part of each grass patch.
+
+With drawing disabled, median JavaScript scene preparation went from 1.8 to 0.4 ms on Larkspur and 1.7 to 0.3 ms on First Light. The 95th percentiles went from 2.5 to 0.9 ms and 2.3 to 0.5 ms respectively. This is a separate run of 140 steps per view on a shared host. Compare actual frame intervals on the target machine before drawing conclusions about responsiveness.
+
+### Matched views
+
+The first two numeric columns count draw calls with `WEBGL_multi_draw` available. The third gives the updated build's count with the extension disabled. The triangle totals include moving shadows. Each view was warmed before capture.
+
+| View | Original calls | Updated calls | Updated without multi-draw | Triangles | Changed RGB pixels |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Larkspur shore | 223 | 47 | 168 | 546,057 → 439,333 | 1 |
+| Village | 173 | 48 | 146 | 518,419 → 430,121 | 185 |
+| Ridge | 152 | 42 | 139 | 501,775 → 424,909 | 5 |
+| East approach | 154 | 45 | 123 | 506,459 → 410,461 | 92 |
+| Tent | 88 | 44 | 87 | 512,317 → 427,151 | 2 |
+| Tent doorway | 124 | 41 | 93 | 524,259 → 292,355 | 0 |
+| Extraction | 264 | 49 | 205 | 597,939 → 499,463 | 115 |
+| First Light overlook | 184 | 56 | 184 | 462,103 → 453,599 | 0 |
+| Chapel | 162 | 53 | 162 | 470,985 → 457,345 | 197 |
+| Road | 162 | 56 | 162 | 462,513 → 448,633 | 18 |
+
+Each image has 1,870,080 pixels. The two updated draw paths matched each other exactly. Across all ten views at most 197 pixels differed from the original in any one image. The new vertex shader applies the same joint transforms as the CPU with small rounding differences. The terrain, silhouettes, character detail settings, distances and shadow map sizes were preserved.
+
+A separate check compared the combined world and HUD with and without a padded rectangle behind the scope and binoculars. The centred scope needed a 950 × 950 rectangle, 48.3% of the original pixel area at this size. This saves fragment work under the opaque rim. Shadow maps still render in full. Menu transitions redraw the edges before removing the overlay.
+
+### Repeat the WebGL checks
+
+Run in `ridgeline/` with Node 24 and installed dependencies. Build the reference QA fixture in a separate checkout. Use the same current test script with both fixtures.
+
+```sh
+npm run build:qa
+node tests/profile-terrain-webgl.mjs --file /path/to/reference/tests/fixture.html --frames 140 --sweep 12 --out reports/terrain-reference
+node tests/profile-terrain-webgl.mjs --frames 140 --sweep 12 --out reports/terrain-updated
+node tests/profile-terrain-webgl.mjs --frames 140 --no-multi --out reports/terrain-indexed
+node tests/terrain-render-browser.mjs
+```
+
+Compare the ten PNGs and the sampled camera and unit poses in `profile.json`. The optional `--sweep` draws that many moving frames per view, including the first frame after changing location. The separate `--frames` loop disables drawing to isolate JavaScript scene preparation. It omits submission, GPU processing, simulation, the HUD and display scheduling.
+
+### Software regression checks
+
+These runs used the software renderer with its scenery worker at fixed 960 × 540 and High assets. Chromium 156.0.8078.79 ran on a shared Linux x64 host with an AMD EPYC 9V74 and a four-core quota. Each number is the median of three trials per build, with 40 warm-up and 300 measured frames each. Trial order was original/update, update/original, original/update. Memory is main renderer Wasm capacity, excluding worker and browser allocations. A single value means the two medians agreed.
+
+| Route | FPS | 1% low FPS | Mean ms | p95 ms | Main Wasm MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Timber Line | 48.49 → 50.68 | 19.25 → 25.88 | 20.62 → 19.73 | 27.79 → 25.20 | 86.25 |
+| Belfry Crossing, day | 55.62 → 59.08 | 26.01 → 25.00 | 17.98 → 16.93 | 22.68 → 21.61 | 93.19 |
+| Belfry Crossing, night | 36.47 → 35.33 | 14.19 → 16.96 | 27.42 → 28.30 | 33.54 → 35.55 | 129.38 |
+| Crossfire, 2 km | 44.24 → 44.07 | 22.63 → 20.46 | 22.61 → 22.69 | 28.38 → 29.40 | 87.31 |
+| Paper Trail, day | 45.89 → 45.54 | 18.93 → 25.14 | 21.79 → 21.96 | 27.28 → 27.54 | 103.50 |
+| Paper Trail, night | 30.73 → 31.28 | 13.52 → 14.02 | 32.54 → 31.97 | 40.88 → 41.48 | 144.12 → 144.38 |
+| Larkspur Pass, day | 58.64 → 55.14 | 20.18 → 20.82 | 17.05 → 18.14 | 22.30 → 23.34 | 84.19 |
+| Larkspur Pass, night | 48.92 → 48.81 | 20.73 → 22.71 | 20.44 → 20.49 | 26.09 → 25.46 | 104.44 |
+
+The full buffers and actor states were sampled every 12 frames. All 1,200 samples agreed with their route's reference. The last pair also produced 24 byte-identical PNG pairs at frames 12, 144 and 300. The FPS ranges overlapped on every route. Daytime Larkspur had the largest increase in median frame cost, 1.08 ms. It ranged from 54.26 to 60.36 FPS originally and 54.79 to 58.73 FPS after the change. The night ranges were 47.39–50.23 and 45.12–49.93. This comparison gives no clear evidence of a consistent software speedup.
+
+For the matching 960 × 540 software runs use the two fixtures from the WebGL checks. Repeat each command in a fresh directory for each trial, alternating the build order. The comparison verifies the sampled frames, camera, actors and final state. A changing division of work between the main thread and worker can change the submitted triangle count even when the rendered images agree.
+
+```sh
+routes=forest,town,fire,battle,ledger,blackout,larkspur,nightfall
+node tests/profile-battlefields.mjs --file /path/to/reference/tests/fixture.html --backend worker --assets high --scenes "$routes" --frames 300 --warmup 40 --out reports/before
+node tests/profile-battlefields.mjs --backend worker --assets high --scenes "$routes" --frames 300 --warmup 40 --out reports/after
+node tests/compare-battlefields.mjs reports/before reports/after
+```
+
+The same eight routes passed a separate WebGL smoke test using High assets at 480 × 270 with the native preset. The frame 12 screenshots matched pixel for pixel. The sampled actors and final game states also agreed. This short test covers larger fields and night scenes. Use the higher-resolution squad sweep above for the Enhanced workload. Run this command once per fixture with distinct output directories.
+
+```sh
+node tests/profile-battlefields.mjs --backend gpu --swiftshader --assets high --scenes "$routes" --frames 12 --warmup 5 --pictures 12 --width 480 --height 270 --out reports/webgl-smoke
+```
+
+## Terrain, vegetation and water
+
+Compare the release at `164daac` with the original terrain update at `0b646d5`. Both used Chromium 156.0.8078.79 on Linux x64, AMD EPYC 9V74, four CPU cores available, High assets and the software renderer with the scenery worker. These fixed 960 × 540 runs measure frame cost without adaptive resolution. The host is shared. Small differences can fall within run-to-run variation.
+
+Each cell gives the median of three trials per build. Run order was old/new, new/old, old/new. Each trial measured 300 frames after 40 warm-up frames on the same mission, commands and deployment. The 900 samples taken every 12 frames agreed on camera, units, status and combat results across runs and builds. Rendered images changed as expected. Wasm figures are main-renderer memory capacity, excluding worker and browser allocations.
+
+| Route | FPS | 1% low FPS | Mean ms | p95 ms | Main Wasm MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Timber Line | 54.86 → 51.55 | 24.93 → 28.20 | 18.23 → 19.40 | 21.91 → 23.68 | 84.25 → 86.25 |
+| Belfry Crossing, day | 61.78 → 59.11 | 39.63 → 27.31 | 16.19 → 16.92 | 19.73 → 20.98 | 91.69 → 93.06 |
+| Belfry Crossing, night | 36.57 → 36.13 | 16.90 → 17.27 | 27.35 → 27.68 | 35.12 → 36.03 | 128.56 → 129.38 |
+| Crossfire, 2 km | 50.84 → 45.53 | 25.35 → 16.83 | 19.67 → 21.96 | 25.56 → 28.12 | 85.31 → 87.31 |
+| Paper Trail, day | 47.05 → 46.21 | 17.71 → 17.91 | 21.25 → 21.64 | 27.59 → 28.05 | 102.94 → 103.50 |
+| Paper Trail, night | 32.46 → 31.29 | 14.24 → 16.68 | 30.80 → 31.96 | 38.98 → 40.55 | 143.62 → 144.12 |
+
+Each Crossfire frame took 2.30 ms longer. Its original fixed grass budget covered the entire 2 km map, leaving very few plants near the player. The new meadow streams 20 m patches near the camera. Mesh storage is bounded at 36 slots, independent of map area. The slots reuse the index buffer. The largest requested grass density, regional budget and decoration determine capacity. Software reduces the second crossed plane at range. A 100% Temperate forest with High artwork and decoration reserves 5,168,232 bytes of grass geometry for either a 320 m or a 2 km field.
+
+For a specific shot open **3D → Performance** in Studio. Grass and water counts include triangles submitted by visible meshes, before clipping or depth rejection. Reserved geometry includes spare capacity for streaming and excludes textures and renderer copies. The personal asset warning counts placed scenery. A small lush circle can set the capacity for the entire patch pool.
+
+### Larkspur Pass
+
+[The playable example](../examples/larkspur-pass/README.md) follows a separate route from the lake to the village. Both scenes use the same map with 843 assets, nine enemies, 115% field density and three water bodies. Fixed columns use the above method. The last two columns cover two High runs with adaptive resolution and the median buffer sizes used during movement.
+
+| Light | Fixed FPS | 1% low FPS | Mean ms | p95 ms | Ready, s | Adaptive FPS | Median resolution |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Day | 58.59 | 22.55 | 17.07 | 21.97 | 1.76 | 49.7–53.9 | 1024 × 576 and 896 × 504 |
+| Night | 49.96 | 25.61 | 20.02 | 25.00 | 1.85 | 47.9–48.4 | 896 × 504 |
+
+A separate 960 × 540 render-only check looked across a 224 m flat forest field from near the bank. A 30 m radius lake at the origin, seed 443, level −0.32 m, changed mean frame time from 9.13 to 11.98 ms. The camera moved a few metres with a 0.18 rad downward pitch. Each figure averages two 108-frame views after warm-up. This includes the bed, vegetation and shore changes. The result depends on water coverage. Enhanced WebGL used SwiftShader for visual and functional checks. No physical GPU timing was available.
+
+### Choosing planting density and asset quality
+
+A second set of fixed 960 × 540 trials paired the same route on both maps. Light keeps the trees, buildings, water, terrain and patrols. It uses 70 shrubs instead of 290 and 75% grass density instead of 115%. The meadow circle uses 100% instead of 150%. Both maps retain the bare camp circle. Asset quality is a local rendering preference.
+
+Each row gives medians from three trials, 300 measured frames each. Successive trials reversed both the order of the two maps and the order of the asset tiers. The same camera path ran in all 24 trials. At 12-frame intervals the 600 samples reproduced the image and actor state for their combination of settings. The triangle count is the average submitted per frame. Wasm covers the main renderer only. The original map with High assets was timed again as part of this comparison. Timing differences between the two tables show variation on a shared host.
+
+| Time | Map | Assets | FPS | p95 ms | Ready, s | Triangles | Wasm MiB |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Day | Full | High | 56.94 | 22.61 | 1.70 | 157,873 | 84.19 |
+| Day | Light | High | 58.43 | 21.16 | 1.48 | 152,864 | 82.38 |
+| Day | Full | Basic | 66.12 | 20.70 | 1.16 | 168,866 | 83.19 |
+| Day | Light | Basic | 66.52 | 20.41 | 1.73 | 164,574 | 82.12 |
+| Night | Full | High | 49.74 | 24.68 | 1.95 | 158,693 | 104.44 |
+| Night | Light | High | 50.88 | 25.70 | 1.71 | 153,685 | 102.56 |
+| Night | Full | Basic | 52.72 | 26.04 | 1.64 | 169,671 | 103.38 |
+| Night | Light | Basic | 55.91 | 23.57 | 1.22 | 165,378 | 101.94 |
+
+On the full daytime route Basic assets saved 2.44 ms per frame on average. With High assets, switching to the lighter map saved 0.45 ms and about 1.8 MiB of main renderer capacity. Try Basic first if the goal is a higher frame rate on this machine. Light is useful when the goal is a lower object count or more open sight lines. The average triangle count alone does not predict cost. Compare at the same time, resolution and camera position.
+
+### Repeat the checks
+
+With Node 24 and the dependencies in `ridgeline/`, use fresh report directories. The six earlier routes also accept `--file` pointing to a QA fixture made from `164daac`. Build the old fixture separately. Larkspur Pass needs the new reader.
+
+```sh
+npm run build:qa
+node tests/profile-battlefields.mjs --backend worker --assets high --scenes forest,town,fire,battle,ledger,blackout --repeat 3 --frames 300 --warmup 40 --out reports/terrain
+node tests/profile-battlefields.mjs --backend worker --assets high --scenes larkspur,nightfall --repeat 3 --frames 300 --warmup 40 --pictures 12,144,300 --out reports/valley
+node tests/compare-asset-motion.mjs --scenes larkspur,nightfall --repeat 2 --out reports/valley-motion
+node tests/profile-battlefields.mjs --backend worker --assets high --scenes larkspur,larkspur-light,nightfall,nightfall-light --repeat 3 --out reports/planting-high
+node tests/profile-battlefields.mjs --backend worker --assets basic --scenes larkspur,larkspur-light,nightfall,nightfall-light --repeat 3 --out reports/planting-basic
+node tests/ground-regions-browser.mjs
+```
+
+For a paired comparison, use one repetition per command, a fresh output directory and reverse the order of scenes and tiers between trials. The commands above also work for a quick comparison grouped by tier.
+
+The last script checks open turf at 640 × 360 with a fixed overhead camera. It compares three-pixel differences in brightness over horizontal and vertical offsets of 40–248 pixels. The former six-metre repeat peaked near 200 pixels. In Wasm the strongest correlation fell from 0.898 to 0.037 while RMS contrast changed from 4.57 to 4.62. The JavaScript result went from 0.483 to 0.033. The WebGL result was low on both builds. This measures a particular view and scale. Inspect low sunlight, oblique views, street joints and other biomes as well.
 
 ## Baseline and targets
 

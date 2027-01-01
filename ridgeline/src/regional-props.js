@@ -56,8 +56,12 @@ function deciduous(b,o,rnd,high,region){
     const w=spread*(.71+rnd()*.18)
     const h=narrow?2.39:1.84
     if(b.high){
-      clumpMesh(b,x*.841,y,z*.841,w*.673,h*.786,w*.676,col,a)
-      if(high)clumpMesh(b,x*1.034,y+.514,z*1.021,w*.363,.64,w*.41,tint(col,1.1),a+.73)
+      // Tuck the opaque core inside the outer sprays. The Basic pack
+      // decoration has no cutouts and still needs the full silhouette.
+      if(high){
+        clumpMesh(b,x*.563,y+.113,z*.563,w*.476,h*.613,w*.479,col,a)
+        clumpMesh(b,x*.61,y+.627,z*.602,w*.33,.64,w*.373,tint(col,1.1),a+.73)
+      }else clumpMesh(b,x*.841,y,z*.841,w*.673,h*.786,w*.676,col,a)
       continue
     }
     b.oval(x,y,z,w*.82,h*.94,w*.85,col,false,.2,a,.19)

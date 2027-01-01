@@ -1,6 +1,10 @@
 # Prompt for the next maintenance session
 
+For Larkspur use [the live release notes](LARKSPUR_PASS_REPRODUCTION.md#using-the-live-release) and [the illustrated guide](../guide/index.html). Preserve the full 320 m valley and the optimized imagery along with the independent soldier controls, Hold fire, six-person co-op deployment, fog overrides and Karska Basin XL. Keep the standard Studio, Larkspur and Karska drafts separate. Test the two production pages together. After building the QA fixture, run `node ghost-studio/docs/larkspur-pass/verify-live.mjs` for the pinned visual checks.
+
 For level creation start with [AGENTS.md](../AGENTS.md) and the [production examples](../examples/production/README.md). The following instructions cover source maintenance.
+
+For terrain, procedural features or full-quality WebGL performance, start with [Reproducing Larkspur Pass](LARKSPUR_PASS_REPRODUCTION.md). Check the full mission and matching release pages before comparing a new build.
 
 Work in JonReacher/Musings. Check the working tree, repository instructions, current remote main and merge history. Preserve unrelated work. The assigned Ghost Studio milestones 1–8 are complete. Stay within the requested change. Keep Commander and Studio playable and self-contained. Leave Ghost Engine alone.
 

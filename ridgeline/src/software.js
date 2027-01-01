@@ -9,7 +9,7 @@ import {emulated} from './performance.js'
 import {graphicsRecovery} from './recovery.js'
 import {TerrainIndex} from './visibility.js'
 import {Background} from './background.js'
-import {fieldSurface,streetTone} from './field-surface.js'
+import {fieldSurface,meadowGrain,streetTone} from './field-surface.js'
 import {plume} from './flash.js'
 import {drawTracers} from './tracers.js'
 import {projectShadow} from './actor-shadows.js'
@@ -30,6 +30,7 @@ const SUN={x:.3564,y:.1892,z:-.9149}
 const SILHOUETTE=-1,FLAT=0,TERRAIN=1,FIR=2,TUFT=3,SHADOW=4,GLASS=5,SCRUB=15
 // 16 draws plain kit, 17..22 sample the six field textures.
 const OUTFIT=16
+const WATER=33
 const dyes=[0xff49695c,0xff585e50,0xff4e6881,0xff5c7aa9,0xff3b524f,0xffe8e8e8]
 const means=[87,157,66,106,105,100,134,109,57]
 const images=new WeakMap(),sprites=new WeakMap()
@@ -73,6 +74,20 @@ function mix(a,b,t){
   t=t|0
   const rb=a&0xff00ff,g=a&0xff00
   return 0xff000000|((((rb<<8)+((b&0xff00ff)-rb)*t)>>>8)&0xff00ff)|((((g<<8)+((b&0xff00)-g)*t)>>>8)&0xff00)
+}
+function ripple(page,x,t){
+  return ((page[((Math.round(t)&511)<<9)+(Math.round(x)&511)]>>>24)-128)/60
+}
+function poolColor(page,image,x,t,bed,d,up,dx,dz){
+  const a=ripple(page,5*x+3.1*t,8.7*t-2*x),b=ripple(page,14*x+6*t,64*t-22*x+4*a)
+  const r=(b+.6*ripple(page,37*x-19*t,115*t+44*x+3*b))*Math.min(1,24/d)*clamp(bed*12,0,1)
+  const dy=Math.abs(d*up),c=dy/Math.sqrt(dx*dx+dy*dy+dz*dz+.0001),spec=(1-c)**4
+  const body=mix(0xff436477,0xff574e1e,256*clamp(bed/(.27+.36*c)+.042*a,0,1))
+  const s=.24+Math.atan2(dx,-dz)/(2*PI)+.006*a+.009*r
+  const u=Math.round((1-Math.abs(2*(s-Math.floor(s))-1))*2047)
+  const v=clamp(Math.round(1813-2190*c+85*a+111*r),0,2047)
+  const sky=image?.[(v<<11)+u]??0xffdfd8c8
+  return mix(body,sky,clamp(37+140*spec+r*(28+32*spec),0,225)*clamp(bed*14,0,1))
 }
 // Let a partially covered pixel transmit the same fraction of the
 // underlying heat as visible light. This matters at soft smoke edges.
@@ -311,13 +326,18 @@ export class Software {
     return .22+.78*((this.mask[i]>>>8)&255)/255
   }
   backgroundMeshes(env,draw){
+    const edges=env.water?[]:null
     for(const obj of env.scenery){
       if(!obj.visible)break
+      if(edges&&obj.userData.shallow){edges.push(obj);continue}
       draw(obj,FLAT,obj.geometry.index)
     }
     if(this.terrainTiles){
       for(const tile of this.terrainTiles)draw(tile,TERRAIN,tile.geometry.index)
     }else draw(env.terrain,TERRAIN,this.terrainIndex)
+    // The first few centimetres of water show through to the bed. Keep
+    // the same pass order on the worker and on the main thread.
+    if(edges)for(const obj of edges)draw(obj,FLAT,obj.geometry.index)
     if(this.tree)draw(env.cover.pines,FIR,env.cover.pines.geometry.index)
     if(this.scrub&&env.cover.scrub)draw(env.cover.scrub,SCRUB,env.cover.scrub.geometry.index)
     if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)draw(card,TUFT,card.geometry.index)
@@ -776,7 +796,6 @@ export class Software {
       this.refreshBuffers()
     }
     if(!data.start){
-      if(hasUV)new Float32Array(mem.buffer,start+n*12,n*2).set(attrs.uv.array)
       if(data.rgb)new Int32Array(mem.buffer,colors,l/3).set(data.rgb)
       if(grain)new Float32Array(mem.buffer,grainStart,grain.length).set(grain)
       if(data.stops)new Uint32Array(mem.buffer,lighting,data.stops.length).set(data.stops)
@@ -795,6 +814,7 @@ export class Software {
     }
     if(data.revision!==attrs.position.version){
       new Float32Array(mem.buffer,start,n*3).set(attrs.position.array)
+      if(hasUV)new Float32Array(mem.buffer,start+n*12,n*2).set(attrs.uv.array)
       if(kind)new Float32Array(mem.buffer,colors+n*12,n*3).set(attrs.normal.array)
       data.revision=attrs.position.version
     }
@@ -819,7 +839,7 @@ export class Software {
     // A null view matrix stages geometry without drawing or counting it.
     const m=inv&&this.mv.multiplyMatrices(inv,model).elements
     const ct=mode===TERRAIN,texture=mode!==FLAT
-    const uv=attributes.uv?.array,grain=(kind||this.surface)&&attributes.grain?.array
+    const uv=attributes.uv?.array,grain=(kind||this.surface||mesh.userData.water)&&attributes.grain?.array
     const outfit=kind&&grain
     const heat=this.vision===THERMAL&&attributes.bodyHeat?.array
     const w=this.w,h=this.h,cx=this.cx,cy=this.cy,f=this.f,near=this.near
@@ -895,11 +915,19 @@ export class Software {
     const clippedFaces=batched?this.batch(data,mode,kind,attributes,index,l,m,model):null
     if(!inv||batched&&!clippedFaces)return
     const {x,y,z,u,v,flag}=data
-    if(!batched)for(let i=0,a=0;i<n;i++,a+=3){
+    const active=mode===TUFT?Math.min(n,l/6*4):n
+    const meadow=mode===TUFT&&this.fieldMode,zoom=meadow?Math.max(1,f/h):1
+    let fadeAt=18,endAt=28
+    if(!batched)for(let i=0,a=0;i<active;i++,a+=3){
       const px=p[a],py=p[a+1],pz=p[a+2]
       const d=-(m[2]*px+m[6]*py+m[10]*pz+m[14])
-      if(mode===TUFT&&d>28){flag[i]=32;continue}
-      const fade=mode===TUFT?Math.max(0,d-18)*.068:0
+      if(meadow&&!(i&3)){
+        const size=p[a+7]-p[a+4]
+        fadeAt=clamp(size*zoom*(i&4?13:24),5,18)
+        endAt=Math.min(28,fadeAt+1.8+size*10)
+      }
+      if(mode===TUFT&&d>endAt){flag[i]=32;continue}
+      const fade=mode===TUFT?Math.max(0,d-fadeAt)*(meadow?.1:.068):0
       const sx=m[0]*px+m[4]*py+m[8]*pz+m[12],sy=m[1]*px+m[5]*py+m[9]*pz+m[13]-fade
       // Preserve side-plane flags behind the camera so a whole triangle
       // outside the viewport needn't go through the near-plane clipper.
@@ -1031,16 +1059,18 @@ export class Software {
           if(region){
             const k=largeFieldMask(region.color,512+x*this.maskScale,512+t*this.maskScale,region.street)
             const code=k>>>24,scale=region.street?80:167.18368
-            const a=Math.round(x*scale)&1023,b=Math.round(t*scale)&1023
-            const sx=region.street?a&511:a>511?1023-a:a,sz=region.street?b&511:b>511?1023-b:b
-            const grain=region.page[(sz<<9)+sx],base=grain&255
+            const tx=Math.round(x*scale),tz=Math.round(t*scale)
+            const grain=region.street&&code>=80&&code<254?region.page[((tz&511)<<9)+(tx&511)]:
+              meadowGrain(region.page,tx,tz,region.street,!!this.paint),base=grain&255
             const g=region.street?streetTone(code,grain):base+((grain>>16&255)-base)*code/256
             let c=light(k,2*g)
             if(code===255&&this.surface){
               const m=this.mv.elements
               const up=((i-y*w+.5-this.cx)*m[4]+(this.cy-yCtr)*m[5])/this.f-m[6]
-              const bed=(this.eyeY+d*up+.074*x-.045*t)*155
-              c=mix(c,this.surface[262144+((bed&511)<<9)+((x*146)&511)],123)
+              const h=this.eyeY+d*up
+              const east=(((140*h-26*x+16*t)&511)<<9)+((145*x+31*h+50*t)&511)
+              const north=(((72*h+21*x+34*t)&511)<<9)+((106*t+24*h-42*x)&511)
+              c=mix(c,mix(this.surface[262144+east],this.surface[262144+north],128),125)
             }
             buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z
             continue
@@ -1075,6 +1105,18 @@ export class Software {
           }
           c=light(c,brightness*(this.ambient?.65+.35*(k>>16&255)/255:1))
           buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z
+        }
+      }else if(mode===WATER){
+        const m=this.mv.elements,ox=-(m[0]*m[12]+m[1]*m[13]+m[2]*m[14])
+        const oz=-(m[8]*m[12]+m[9]*m[13]+m[10]*m[14])
+        for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
+          if(z<=depth[i])continue
+          const d=1/z,px=i-y*w+.5-this.cx,py=this.cy-yCtr
+          const x=ox+d*((px*m[0]+py*m[1])/this.f-m[2]),up=(px*m[4]+py*m[5])/this.f-m[6]
+          const bed=u*d,wet=clamp(bed*5,0,1)
+          const water=mix(poolColor(this.regional.page,this.sky,x,v*d,bed,d,up,x-ox,v*d-oz),shade,clamp((d-3)*.96,0,168))
+          buf[i]=wet<1&&depth[i]?mix(buf[i],water,256*wet*wet*(3-2*wet)):water
+          depth[i]=z
         }
       }else if(mode>=24){
         if(!this.village)continue

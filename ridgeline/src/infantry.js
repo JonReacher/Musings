@@ -11,6 +11,8 @@ import {muzzleFlash,shapeFlash} from './flash.js'
 import {weaponFor} from './kits.js'
 import {fieldRigs,fieldBlade} from './field-weapons.js'
 import {heatOf} from './vision.js'
+import {makeMaterial} from './light.js'
+import {jointsFor,bindPose} from './pose-gl.js'
 
 let shared
 function unpack(bytes,laptop){
@@ -127,9 +129,6 @@ function equip(actor,u){
 function makeLevel(level){
   const {rig,id,side}=this
   const geometry=new T.BufferGeometry(),piece=wardrobe(rig,level)
-  const size=rig.lods[level].position.length
-  for(const name of ['position','normal'])geometry.setAttribute(name,
-    new T.BufferAttribute(new Float32Array(size),3).setUsage(T.DynamicDrawUsage))
   geometry.setIndex(piece.index)
   geometry.setAttribute('bindPoint',piece.bindPoint)
   geometry.setAttribute('kit',piece.kit)
@@ -144,16 +143,32 @@ function makeLevel(level){
   geometry.setAttribute('color',face&&face.colors!==color.array?new T.BufferAttribute(face.colors,3):color)
   geometry.setAttribute('grain',grain)
   geometry.boundingSphere=new T.Sphere(new T.Vector3(0,.88,0),1.84)
-  const mesh=new T.Mesh(geometry,this.material)
+  const posed=this.material.posed
+  const mesh=new T.Mesh(geometry,posed||this.material)
   mesh.visible=false
   this.root.add(mesh)
   mesh.userData.blink=face?.blink
   mesh.userData.source=face&&face.position!==base.position?{...base,position:face.position}:base
+  if(posed){
+    // Local positions include the individual face. Normals, joint indices
+    // and weights are immutable and shared by every use of this loadout.
+    geometry.setAttribute('position',face?new T.BufferAttribute(face.position,3):piece.bindPoint)
+    geometry.setAttribute('normal',piece.normal??=new T.BufferAttribute(base.normals,3))
+    geometry.setAttribute('joints',piece.joints??=jointsFor(base))
+    mesh.onBeforeRender=bindPose(this.palette)
+  }else{
+    for(const name of ['position','normal'])geometry.setAttribute(name,
+      new T.BufferAttribute(new Float32Array(base.position.length),3).setUsage(T.DynamicDrawUsage))
+  }
   return mesh
 }
 
 export function soldierModels(sim,material,laptop){
   const soldier=uniforms(material,laptop)
+  if(!laptop){
+    material.posed=makeMaterial(material.uniforms,'posed')
+    Object.assign(material.posed.defines,material.defines)
+  }
   return sim.units.map(u=>{
     const actor=soldier(u)
     actor.sim=sim
@@ -197,10 +212,12 @@ export function uniforms(material,laptop){
     return actor
   }
 }
-// Automatic recovery can happen mid-stride. Exchange only the near mesh,
-// preserving pose history, attachments, team, skeleton and animation time.
+// Automatic recovery can happen mid-stride. Restore CPU pose buffers for
+// every active level while keeping the skeleton, attachments and animation.
 export function useLaptopModels(people){
   const source=uniform(true),select=fieldRigs(source,!!people[0]?.material.userData.highAssets)
+  const material=people[0]?.material
+  if(material?.posed){material.posed.dispose();material.posed=null}
   for(const actor of people){
     actor.select=select
     for(const set of actor.scout?[actor]:[actor.primary,actor.pistol]){
@@ -212,13 +229,13 @@ export function useLaptopModels(people){
         set.rig.muzzle=old.muzzle
       }
       if(old===actor.rig)actor.rig=set.rig
-      if(set.levels[0])discard(actor,set.levels[0])
-      set.levels[0]=null
+      for(const mesh of set.levels)if(mesh)discard(actor,mesh)
+      set.levels.length=0
     }
     // A failed WebGL pass may have already posed this frame. Reuse its
     // joint transforms so the first software draw still includes the body.
-    if(actor.level===0){
-      const body=actor.levels[0]=actor.makeLevel(0)
+    if(actor.level>=0){
+      const body=actor.levels[actor.level]=actor.makeLevel(actor.level)
       body.visible=true
       updateBody(actor,actor.lastTime)
     }
@@ -226,7 +243,15 @@ export function useLaptopModels(people){
 }
 function updateBody(actor,time){
   const body=actor.levels[actor.level],{position,normal}=body.geometry.attributes
-  body.userData.blink?.(time,actor.fall)
+  const changed=body.userData.blink?.(time,actor.fall)
+  if(actor.material.posed){
+    if(changed){
+      position.clearUpdateRanges()
+      position.addUpdateRange(changed.start,changed.count)
+      position.needsUpdate=true
+    }
+    return
+  }
   skin(body.userData.source,actor.palette,position.array,normal.array)
   normal.needsUpdate=position.needsUpdate=true
 }

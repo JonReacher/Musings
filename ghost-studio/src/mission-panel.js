@@ -302,7 +302,10 @@ export class MissionPanel{
       case 'ed-mission-battle':case 'ed-mission-apply':
         if(control('apply').disabled||!this.preview||ed.map!==this.original||ed.drag)return
         this.close()
-        if(ed.change(()=>this.preview,true)){if(this.pack)ed.lastPopulation=null;toast((this.pack?'Pack':'Mission')+' settings applied. Undo restores the previous settings.')}
+        if(ed.change(()=>this.preview,true)){
+          if(this.pack)ed.lastPopulation=ed.lastFeature=null
+          toast((this.pack?'Pack':'Mission')+' settings applied. Undo restores the previous settings.')
+        }
         if(id==='ed-mission-battle')ed.action('ed-battlefield')
         break
     }

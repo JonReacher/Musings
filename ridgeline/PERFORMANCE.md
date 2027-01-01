@@ -4,6 +4,22 @@ For the fixed-input forest, urban, burning night and two-squad trials, see [Batt
 
 The built-in v0.7 benchmark runs the same First Light rescue with five M4A1s on every device. Saved role and Armory preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
 
+## Full-quality WebGL playtests
+
+The [Larkspur Pass and First Light comparison](../ghost-studio/docs/PERFORMANCE.md#full-quality-webgl-playtests) measures graphics work at 1920 × 974, Enhanced, High assets and fixed resolution. It includes the moving squad, operator shadows, scoping and the ordinary indexed path on drivers without `WEBGL_multi_draw`. The [QA script](tests/profile-terrain-webgl.mjs) records both images and transfers. Use a real playtest to measure a device's frame rate.
+
+Editor playtest exports now use `ridgeline-playtest-2`. The summary and each approximately two-second window retain the existing frame interval, CPU, resolution and workload fields. The extra fields help locate stalls.
+
+| Field | Interpretation |
+| --- | --- |
+| `simulationMs`, `hudMs` | CPU wall time for fixed simulation steps and for drawing the overlay and battle status. A frame can have zero fixed steps. |
+| `renderSubmitMs` | Wall time spent preparing and submitting the view. Driver waits can appear here. |
+| `gpuFrameMs` | Valid elapsed-query sample count, median and p95 for the 3D commands. The browser can withhold timings. Missing samples leave both values null. |
+| `shadowTriangles`, `scopedFrames` | Triangles in the moving character depth pass, already included in the frame total, and frames looking through a magnifying weapon sight. |
+| `windows[].camera` | The middle frame's position in world metres, heading, pitch and vertical field of view. Moving units and the rest of the trajectory are absent. |
+
+The CPU and GPU can work concurrently. Use `frameIntervalMs` for the experienced interval. Adding the component medians would double-count overlapping work. For playback consistency check `rendererSubmissions` and both extremes of `internalResolution`, especially after a fallback.
+
 ## Basic and High assets
 
 Choose **Asset quality** separately from **Render quality**. On a laptop, start with High assets, High · Fast rendering and adaptive resolution. Use **Settings → Camera views → Assets** to compare the models from a fixed pose. Run **60 s benchmark** with each set to compare motion. If turns feel slow or adaptive resolution is losing too much detail, try Basic. The same maps and saves work in both modes.
@@ -80,7 +96,7 @@ The 40 sampled Basic frames matched the colour checksums and actor states from M
 
 Open `?profile=high` and `?profile=enhanced` in turn on the same display and browser. Go fullscreen and run **60 s benchmark** from each menu. Keep the tab visible, alternate the order across runs and check the saved JSON. For a valid fixed 1080p result all measured frames must use WebGL 2 and the minimum and maximum buffer sizes must both be 1920 × 1080. Exclude runs with a renderer switch or a hidden tab. Compare moving or aiming, the slowest ten seconds, and P95 frame intervals as well as the average. At 60 Hz each refresh is about 16.67 ms.
 
-The benchmark samples WebGL draws with the same asynchronous timer used by GPU diagnostics. `gpuFrameMs` describes only measured 3D submissions, excluding the HUD and browser presentation. Browsers may withhold timing. Null fields mean there were no valid samples. The camera comparison, normal missions and Software draws start no timing queries.
+The benchmark and editor playtests sample WebGL draws with the same asynchronous timer used by GPU diagnostics. `gpuFrameMs` describes only measured 3D submissions, excluding the HUD and browser presentation. Browsers may withhold timing. Null fields mean there were no valid samples. The camera comparison, ordinary missions outside the editor and Software draws start no timing queries.
 
 For an automated run, use `npm run benchmark -- --backend gpu --lock --quality enhanced --require-webgl-1080p`. The check saves the report first, then rejects any renderer fallback or resolution change. Inspect the adapter name too. A browser may implement WebGL in software.
 

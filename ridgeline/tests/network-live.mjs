@@ -152,6 +152,7 @@ async function direct(){
   await infernoFire()
   await village()
   await canyon()
+  await larkspur()
   await lantern()
   await relayStation()
   await belfry(false)
@@ -458,6 +459,11 @@ async function splitOperation(){
 // skip tasks or write progression state to make a run succeed.
 async function playIronJunction(h,g){
   const sim=h.app.sim,replica=g.app.sim,op=sim.operation,dt=1/30
+  // Give the two squads permission to engage before crossing the yard.
+  // Use the real Bravo command and wait for the host to accept it.
+  assert(sim.order(0,0,'free'))
+  g.command('order',[0,'free'])
+  await until(()=>sim.teams[1].every(o=>o.roe==='free'),2)
   const paths=[[],[]],targets=[null,null],angles=sim.players.map(p=>p.yaw)
   const goals=()=>op.stages[op.stage].goals
   let defended=false,climbed=false
@@ -478,10 +484,11 @@ async function playIronJunction(h,g){
       const separate=op.index===4&&op.stage===0&&goals()[side].active
       const goal=separate?goals()[side]:op.index===5?goals()[0]:sim.objective(side)
       if(!goal.active)continue
-      if(goal.kind==='survive'){
-        // Remain in the yard for the whole timer, including after a
+      const onSite=['hold','secure','defend'].includes(goal.kind)&&dist(p,goal)<1.3
+      if(goal.kind==='survive'||onSite){
+        // Defend occupied sites during their timers, including after a
         // handoff. Stay low and return short bursts only down a clear lane.
-        defended=true
+        if(goal.kind==='survive')defended=true
         input.crouch=true
         const target=sim.guards.filter(g=>focusShot(sim.world,p,g)&&clearShot(sim,p,g,up(g)-.32))
           .sort((a,b)=>dist(p,a)-dist(p,b))[0]
@@ -727,6 +734,49 @@ async function canyon(){
   host.sendState()
   await until(()=>b.teams[1][0].draft[0]?.z===860)
   console.log('Rimrock Pass transferred over direct WebRTC at night with identical terrain and a distant Bravo waypoint.')
+}
+async function larkspur(){
+  const example=new URL('../../ghost-studio/examples/larkspur-pass/larkspur-pass.json',import.meta.url)
+  const map=editableMap(JSON.parse(await readFile(example,'utf8')))
+  const [host,guest]=await connectDirect(map,false)
+  const a=host.app.sim,b=guest.app.sim
+  assert.equal(host.partner.landscape,true)
+  assert.deepEqual(b.map.landform,map.landform)
+  assert.equal(b.map.theater.region,'forest')
+  assert.equal(b.map.items.length,map.items.length)
+  const {waterBodies,grassZones}=b.map.landform
+  assert.equal(waterBodies.length,3)
+  assert.equal(grassZones.length,2)
+  for(const {x,z,radius} of [...waterBodies,...grassZones]){
+    for(let i=-radius;i<=radius;i++)assert.equal(b.world.height(x+i,z),a.world.height(x+i,z))
+  }
+  const {x,z,level}=waterBodies[0]
+  assert(b.world.height(x,z)<level)
+  // Queue a real stop for one Bravo soldier. Make sure the transfer does
+  // not start the route or change either squad's opening fire rule.
+  assert.equal(host.partner.squadOps,true)
+  assert.equal(host.partner.fog,true)
+  guest.command('order',[1,'route',pos(x,z)])
+  await until(()=>a.teams[1][0].draft[0]?.x===x)
+  host.sendState()
+  await until(()=>b.teams[1][0].draft[0]?.z===z)
+  for(const sim of [a,b]){
+    assert.deepEqual(sim.rosters.map(team=>team.length),[3,3])
+    assert.equal(sim.teams[1][0].mode,'follow')
+    assert.equal(sim.teams[1][1].draft.length,0)
+    assert(sim.teams.flat().every(order=>order.roe==='hold'))
+  }
+  guest.command('quick',[1,'moveRoute',null])
+  await until(()=>a.teams[1][0].mode==='move')
+  host.sendState()
+  await until(()=>b.teams[1][0].mode==='move')
+  for(const sim of [a,b]){
+    assert.equal(sim.teams[1][0].points[0].x,x)
+    assert.equal(sim.teams[1][0].points[0].z,z)
+    assert.equal(sim.teams[1][0].roe,'hold')
+    assert.equal(sim.teams[1][1].mode,'follow')
+  }
+  console.log('Larkspur Pass transferred terrain, water, local grass and a single-soldier Bravo route over direct WebRTC.')
 }
 async function village(){
   const [h,g]=await connectDirect(siestaMap())

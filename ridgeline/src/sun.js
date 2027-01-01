@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fullTerrain} from './visibility.js'
 
 // The visible sun in alps.webp is 21.27° east of north, 10.90° above the horizon.
 export const direction=new T.Vector3(.3564,.1892,-.9149).normalize()
@@ -32,6 +33,14 @@ export function bakeSun(renderer,scene,env,quality){
   eye.lookAt(0,8,0);eye.updateMatrixWorld()
   const blockers=new T.Scene()
   const solid=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
+  // At this low sun angle a receiver on level ground can see the next
+  // two depth texels of the ground itself, especially on wide maps. Bias
+  // only the terrain caster by its projected slope during the single bake.
+  // Leaves, foundations and walls keep their original contact shadows.
+  const ground=solid.clone()
+  ground.polygonOffset=true
+  ground.polygonOffsetFactor=1.9
+  ground.polygonOffsetUnits=2
   const tree=new T.ShaderMaterial({
     colorWrite:false,side:T.DoubleSide,uniforms:{needles:{value:leaves}},
     vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -41,8 +50,11 @@ export function bakeSun(renderer,scene,env,quality){
     if(!node.isMesh||node.userData.distant)continue
     const pine=node===env.cover.pines
     if(pine?!ready:node.material!==env.material&&node!==env.terrain)continue
-    blockers.add(new T.Mesh(node.geometry,pine?tree:solid))
-    if(node===env.terrain)for(const tile of node.children)blockers.add(new T.Mesh(tile.geometry,solid))
+    if(node===env.terrain){
+      fullTerrain(node)
+      blockers.add(new T.Mesh(node.geometry,ground))
+      for(const tile of node.children)blockers.add(new T.Mesh(tile.geometry,ground))
+    }else blockers.add(new T.Mesh(node.geometry,pine?tree:solid))
   }
   // Culling keeps only visible cards in the draw range. A new bake also
   // needs the hidden trees, which are still present at the end of the index.
@@ -64,7 +76,7 @@ export function bakeSun(renderer,scene,env,quality){
   }finally{
     canopy.setDrawRange(start,count)
     renderer.setRenderTarget(old)
-    solid.dispose();tree.dispose();blockers.clear()
+    solid.dispose();ground.dispose();tree.dispose();blockers.clear()
   }
   uniforms.sunDepth.value=depthTexture
   uniforms.sunMatrix.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)

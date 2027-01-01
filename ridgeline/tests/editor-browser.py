@@ -34,7 +34,8 @@ def exercise(tab):
     js("document.fonts.ready")
     # Isolate the editor from GPU and pointer-lock availability.
     js("""window.g=testGame; g.settings.backend='cpu'; g.settings.mute=true; g.input.unlocked=true
-          g.view={backend:g.settings.backend,forced:false,budget:{resetClock(){}},feedback:{reset(){}},load(){},clear(){}}""")
+          g.view={backend:g.settings.backend,forced:false,budget:{resetClock(){}},feedback:{reset(){}},
+            load(){},clear(){},revealWorld(){this.revealed=true}}""")
 
     def act(action):
         tab.locator(f'[data-do="{action}"]').first.click()
@@ -143,6 +144,7 @@ def exercise(tab):
     assert js("g.sim.map") == current
     assert js("g.sim.vehicles.map(v => [v.k,v.integrity])") == [["truck", 1], ["armor", 2]]
     key("Escape")
+    assert js("g.screen==='pause' && g.view.revealed")
     act("leave")
     assert js("g.screen") == "editor"
     assert js("g.editor.map") == current

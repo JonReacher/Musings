@@ -95,7 +95,11 @@ export class Batch {
 }
 export function disposeTree(root,keepMaterials=[]){
   const geos=new Set(),mats=new Set()
-  root.traverse(node=>{if(node.geometry)geos.add(node.geometry);if(node.material)mats.add(node.material)})
+  root.traverse(node=>{
+    if(node.isBatchedMesh)node.dispose()
+    else if(node.geometry)geos.add(node.geometry)
+    if(node.material)mats.add(node.material)
+  })
   for(const g of geos)g.dispose()
   for(const m of mats)if(!keepMaterials.includes(m))m.dispose()
   root.clear()

@@ -139,12 +139,29 @@ export function sitePlan(map){
   // Reserve the walkable centre of each possible spawn, patrol end
   // and objective. Random rolls skip obstructed spots within the ring.
   // Keep these separate from item footprints used for manual selection.
-  const orders=m.operations&&siteGrid()
-  if(orders)for(const op of m.operations)for(const {area,focus} of operationPoints(op)){
+  const orders=(m.operations||m.battlefield)&&siteGrid()
+  if(m.operations)for(const op of m.operations)for(const {area,focus} of operationPoints(op)){
     const margin=focus.tab==='starts'?7:focus.tab==='enemy'?2:4.8
     for(const point of [area,area.other])if(point){
       const box={x:point.x,z:point.z,a:margin,b:margin}
       orders.add(box,box)
+    }
+  }
+  if(m.battlefield){
+    const {territory,points,bases,vehicles=[]}=m.battlefield
+    const pin=({x,z},r)=>{
+      const box={x,z,a:r,b:r}
+      orders.add(box,box)
+    }
+    for(const p of points)pin(p,3)
+    for(const p of bases)pin(p,6)
+    for(const v of vehicles){
+      pin(v.from,4);pin(v.to,4)
+      if(v.kind!=='heli')patrols.push({...v.from,to:v.to})
+    }
+    if(territory){
+      pin(territory,4)
+      for(const side of territory.sides)for(const p of [...side.starts,...side.spawns,...side.route])pin(p,4)
     }
   }
   // Keep just the current surface, even with fifty large maps in history.

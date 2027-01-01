@@ -8,8 +8,8 @@
 
 ## Milestone 2 — Assisted terrain generation · Complete
 
-- Eight square dimensions from 128 m through 2 km. The default remains 160 m. Resizing checks existing content and preserves world positions.
-- Alpine, flat, rolling, highland and canyon bases with deterministic controls. Added cliff, canyon and basin features, adjustable wall smoothing, site flattening, local smoothing, raising, lowering and reversible erasure.
+- Studio now offers ten square sizes from 128 m through 2 km. The default remains 160 m. Resizing checks existing content and preserves world positions.
+- The original Alpine, flat, rolling, highland and canyon bases have deterministic controls. Added cliff, canyon and basin features, adjustable wall smoothing, site flattening, local smoothing, raising, lowering and reversible erasure.
 - Version 2 terrain travels with the rescue mission. Both views and Commander use the same generated surface. Existing version 1 heights and files are preserved. [Rimrock Pass](../examples/rimrock-pass.json) demonstrates the 2 km workflow.
 
 ## Milestone 3 — Environmental population · Complete
@@ -47,3 +47,9 @@
 - [Batch and incremental authoring](production.md) tracks generated groups, detects hand edits, handles manual imports and protects existing outputs. Requested releases get an independent Commander picker entry.
 - [Validation](validation.md) covers authoring, geometry, routes, solo and co-op starts, cost budgets and a targeted marker repair. Controlled walks and [real Chromium checks](browser.md) separately exercise the simulation, editor and renderer.
 - [Acceptance missions](../examples/production/README.md) include recipes, editable exports, captured views, timings and limitations. Their layouts remain examples. Future performance comparisons should include a target-device pass and combat under representative network conditions.
+
+## Terrain and biome tools · Implemented
+
+- [Terrain and painting](../DEVELOPMENT_HANDOFF.md#shape-a-valley-and-fill-it-with-life) add Foothills, Mountain valley, a shaded preview, gentle slope highlighting and a level brush with a blended edge.
+- **Features** previews trees, shrubs, rocks, grass, camps, villages, towns, ponds, lakes and creeks. The habitat and grass overlays reflect local conditions in all ten biomes.
+- [Larkspur Pass](../examples/larkspur-pass/README.md) includes a complete rescue and a second copy with lighter undergrowth. [Performance checks](PERFORMANCE.md#terrain-vegetation-and-water) cover the six established routes and the new lakeshore by day and night.

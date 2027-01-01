@@ -4,7 +4,7 @@ import {ASSET_QUALITY} from './asset-quality.js'
 import {clearShot} from './combat.js'
 import {DEFAULT_SQUAD_RANGE,ENEMY_RANGE} from './engagement.js'
 import {emulated,PRESETS as presets} from './performance.js'
-import {GpuTimer} from './diagnostic-timing.js'
+import {GpuTimer,summarizeMs} from './diagnostic-timing.js'
 import {pos,point,bearing,diff,dist,clamp,lerp} from './world.js'
 
 const STEP=1/30, DURATION=60, WARM=4
@@ -347,10 +347,34 @@ function cameraActivity(frames){
   const stats=({frames,ms})=>({frames,observedSeconds:rounded(ms/1000,3),averageFPS:ms?rounded(1000*frames/ms):null})
   return {movingOrAiming:stats(movingOrAiming),still:stats(still)}
 }
+function playtestStats(frames){
+  const hudMs=distribution(frames.map(f=>f.hud))
+  const gpuFrameMs=summarizeMs(frames.map(f=>f.gpu?.ms))
+  const shadowTriangles=distribution(frames.map(f=>f.casters))
+  const scopedFrames=frames.filter(f=>f.scoped).length
+  return {...summarizeFrames(frames),hudMs,gpuFrameMs,shadowTriangles,scopedFrames}
+}
+
 // Bounded history for editor playtests and the optional F3 overlay.
 export class PlaytestProfile {
   constructor(){
     this.frames=[];this.write=0;this.total=0;this.previous=null
+  }
+  beginDraw(renderer){
+    this.sampleGPU=null
+    if(renderer.software){this.dispose();return}
+    const timer=this.timer??=new GpuTimer(renderer.getContext())
+    if(!timer.supported)return
+    timer.poll()
+    const sample={}
+    if(timer.begin('field',sample))this.sampleGPU=sample
+  }
+  endDraw(){
+    if(this.sampleGPU)this.timer.end()
+  }
+  dispose(){
+    this.timer?.dispose()
+    this.timer=null
   }
   sample(at,info,camera,aim=0){
     const frame={...info,at,...cameraPose(camera)}
@@ -377,9 +401,13 @@ export class PlaytestProfile {
     const flush=()=>{
       if(!batch.length)return
       const middle=batch[Math.floor(batch.length/2)]
-      windows.push({startSecond:rounded((batch[0].end-batch[0].ms)/1000),
-        camera:{x:rounded(middle.x),z:rounded(middle.z),headingDegrees:rounded((middle.yaw*180/Math.PI%360+360)%360,1)},
-        ...summarizeFrames(batch)})
+      const camera={x:rounded(middle.x),z:rounded(middle.z),headingDegrees:rounded((middle.yaw*180/Math.PI%360+360)%360,1)}
+      if(Number.isFinite(middle.fov)){
+        camera.height=rounded(middle.y)
+        camera.pitchDegrees=rounded(middle.pitch*180/Math.PI,1)
+        camera.fovDegrees=rounded(middle.fov,2)
+      }
+      windows.push({startSecond:rounded((batch[0].end-batch[0].ms)/1000),camera,...playtestStats(batch)})
       batch=[]
     }
     for(const f of frames){
@@ -387,7 +415,7 @@ export class PlaytestProfile {
       batch.push(f)
     }
     flush()
-    return {...summarizeFrames(frames),cameraActivity:cameraActivity(frames),windows}
+    return {...playtestStats(frames),gpuTimer:this.timer?.state??null,cameraActivity:cameraActivity(frames),windows}
   }
 }
 
@@ -428,11 +456,16 @@ export class Benchmark{
     if(this.play)this.play.previous=null
   }
   deployStart(){
+    this.endPlaytest()
     this.play=this.app.playtest?new PlaytestProfile():null
     this.deployAt=clock();this.drawPending=true;this.live=null
     this.diagMemory=null;this.diagRenderer=null;this.diagSource=null;this.nextDiag=0
   }
-  rendered(){
+  endPlaytest(){
+    this.play?.dispose()
+    this.play=null
+  }
+  rendered(simulation,hudStart){
     const a=this.app
     if(this.drawPending){
       this.drawPending=false
@@ -448,7 +481,9 @@ export class Benchmark{
     if((!this.diagnostics&&!this.play)||!a.view?.sim||document.hidden)return
     const at=clock(),v=a.view
     if(this.play&&a.screen==='game'){
-      this.play.sample(at,{...frameInfo(v),cpu:at-this.frameStart,render:v.drawMs},v.camera,v.aim)
+      this.play.sample(at,{...frameInfo(v),cpu:at-this.frameStart,render:v.drawMs,simulation,
+        hud:at-hudStart,gpu:this.play.sampleGPU,scoped:v.scoped,
+        casters:v.renderer.software?null:v.shadowTriangles},v.camera,v.aim)
     }
     if(!this.diagnostics)return
     // Only actual pauses and tab changes break the clock. Even multi-second
@@ -506,14 +541,17 @@ export class Benchmark{
     const a=this.app,r=this.play?.report()
     if(!r||!a.playtest||!a.sim)return
     const {map}=a.sim
-    const report={version:'ridgeline-playtest-1',createdUTC:new Date().toISOString(),
+    const report={version:'ridgeline-playtest-2',createdUTC:new Date().toISOString(),
       mission:map.name,objects:map.items.length,guards:a.sim.guards.length,trailNodes:map.roads.reduce((n,p)=>n+p.length,0),
       renderer:rendererDetails(a.view),preset:presets[a.view.quality],assetQuality:a.view.env.assetQuality,adaptive:!!a.settings.adaptive,
       viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},...r,
       notes:['Most recent 60 seconds or 3,600 completed frames of active play. Pauses and menus are excluded.',
         'Move/aim includes camera translation, turning, zoom changes and holding the sight up. Still covers the remaining draws.',
         'Windows give approximate camera coordinates in editor metres and clockwise degrees from north.',
-        'Intervals use completed draw submissions. CPU times do not measure GPU execution.']}
+        'Intervals use completed draw submissions. CPU times do not measure GPU execution.',
+        'Simulation covers fixed steps and HUD covers overlay drawing. Shadow triangles count the moving character depth pass.',
+        'GPU samples time WebGL commands on selected frames, excluding the HUD and browser composition. Missing or invalid results contribute no samples.',
+        'Camera height is world Y in metres. Pitch and vertical field of view are in degrees.']}
     if(a.sim.operation){
       const {name,index,seed,stage,visibility}=a.sim.operation
       report.operation={name,index,seed,stage:stage+1,visibility,night:a.sim.night,difficulty:a.sim.difficulty,

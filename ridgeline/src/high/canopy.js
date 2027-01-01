@@ -68,10 +68,16 @@ export function clumpMesh(b,x,y,z,w,h,d,col,angle){
   b.use(layer,repeat)
 }
 
+// Four rings of eight leaf clusters, from the underside to the crown.
+// Radius, bottom, rise and outward lean in metres. Lean across the
+// trunk at the top so the canopy also closes in overhead views.
+const oak=[[1.74,2.31,2.05,3.45],[3.28,2.46,3.98,.19],[2.79,4.32,3.97,-1.26],[1.5,6.33,3.13,-2.65]]
+const poplar=[[.91,2.33,2.56,1.89],[1.51,2.66,4.67,.15],[1.33,5.38,4.65,-.49],[.79,8.04,3.83,-1.54]]
+
 // Emit complete groups of four for CardOrder. The export path uses
 // these same local clusters around the representative catalog tree.
 export function crownCards(o,ground,quad){
-  const draw=(x,y,z,w,h,angle,light)=>quad(x,y,z,w,h,angle,light,1,0,1,0,true)
+  const draw=(x,y,z,w,h,angle,light,lean=0,roll=0)=>quad(x,y,z,w,h,angle,light,1,0,1,0,true,lean,roll)
   const {k,x,z,s}=o
   if(k==='hedge'){
     const rot=o.r*PI*.5,c=Math.cos(rot),a=Math.sin(rot)
@@ -89,14 +95,16 @@ export function crownCards(o,ground,quad){
     return
   }
   const tall=k==='poplar',y=ground(x,z),offset=x*3+z
-  // Complete one ring at a time. The rings overlap the textured core and
-  // tilt irregularly about the trunk, avoiding a visible repeating grid.
-  for(let j=0;j<4;j++)for(let i=0;i<8;i++){
-    const a=offset+i*TAU/8+j*1.201,d=Math.sin(i*7.47+j*23.71+offset)
-    const radius=s*((tall?1.433-j*.196:3.431-.683*j)+d*(tall?.126:.326))
-    const u=x+Math.cos(a)*radius,v=z+Math.sin(a)*radius
-    const h=(tall?4.47:3.89)*s
-    const bottom=(tall?2.201+j*1.864:2.356+j*1.243)+d*.37
-    draw(u,y+s*bottom,v,(tall?2.522:4.252)*s,h,a+PI*.5+.348*d,.86+j*.098+d*.058)
+  const rings=tall?poplar:oak,width=(tall?2.52:4.34)*s
+  for(let j=0;j<rings.length;j++){
+    const [reach,bottom,rise,lean]=rings[j],light=j?.88+j*.077:.587
+    for(let i=0;i<8;i++){
+      const a=offset+i*TAU/8+j*1.201,d=Math.sin(i*7.47+j*23.71+offset)
+      const roll=.27*Math.cos(a*2.71),bend=Math.sin(i*3.4+j*5.6+offset)
+      const radius=s*(reach+d*(tall?.121:.312))
+      const u=x+Math.cos(a)*radius,v=z+Math.sin(a)*radius
+      draw(u,y+s*(bottom+d*.328),v,width,(rise+roll)*s,a+PI*.5+.247*d,
+        light+bend*.077,s*(lean+bend*(tall?.23:.46)),s*roll)
+    }
   }
 }

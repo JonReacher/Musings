@@ -1,5 +1,9 @@
 # Ghost Studio
 
+[Open Larkspur Pass in its own draft](https://jonragland.com/ghost-studio/?mission=larkspur-pass&profile=enhanced&assets=high) · [Field guide, editable terrain studies and camera comparisons](guide/index.html)
+
+For terrain, choose **Open → Larkspur Pass**. [Reproduce the full valley and its performance](docs/LARKSPUR_PASS_REPRODUCTION.md), compare [the full and lighter maps](examples/larkspur-pass/README.md) or [start a valley from scratch](#shape-a-valley-and-fill-it-with-life).
+
 For Project Inferno, choose **Open → Ember Square → Playtest** to enter a burning avenue under shellfire. See the [Effects and Battlefield guide](../ridgeline/PROJECT_INFERNO_PART3.md) and [three playable examples with recipes](examples/inferno/README.md).
 
 [Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Iron Junction](examples/iron-junction.json) · [Belfry Crossing](examples/belfry-crossing.json) · [Cinder Lane](examples/cinder-lane.json) · [Lantern Pass](examples/lantern-pass.json) · [Relay Station](examples/relay-station.json) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
@@ -7,6 +11,54 @@ For Project Inferno, choose **Open → Ember Square → Playtest** to enter a bu
 Download the Studio HTML and open it in a desktop browser. It includes the editor, game and assets. Use the matching Commander build for operations, scenery packs, environment settings, intel missions, generated terrain, missions with more than 640 objects or files over 512 KiB.
 
 If your browser blocks local HTML, run `python3 -m http.server 8000 --bind 127.0.0.1` from the folder containing both apps. Open [Studio](http://127.0.0.1:8000/ghost-studio/) and [Commander](http://127.0.0.1:8000/ridgeline/) on that computer. For an offline download, extract the entire ZIP first.
+
+## Shape a valley and fill it with life
+
+Choose **Open → Larkspur Pass** to explore a [finished 320 m example](examples/larkspur-pass/README.md). Start on the lake shore and follow the road north through the village to the tents. A second valley holds a creek and a hill town. Use **3** to look around, **2** to return to the map or **Playtest** to walk the route.
+
+To measure the full valley, select **Playtest** again in the briefing. Bring the squad past the east tent, then look back toward camp from extraction. After about a minute, press **P** and choose **Save stats**. The file includes the most recent 60 seconds or 3,600 active frames. Repeat on **First Light** with the same window size, time of day, loadout and graphics options. The [WebGL comparison](docs/PERFORMANCE.md#full-quality-webgl-playtests) explains how to read the results.
+
+For a new map, try this order. Each **Apply** adds one undo step, so you can try a different seed or number without losing earlier work.
+
+1. Choose **New → Terrain → Mountain valley**, **320 m**, seed **443** and **87%** relief. Turn on **Highlight slopes ≤ 12°** to compare building space. Choose **Generate**, then **Packs → Temperate forest → Apply**.
+2. Open **Features**. Choose **Lake**, leave **Auto fit** on, and check the proposed shoreline. **Whole map** searches all open ground. Choose **Circle** and drag on the map to narrow the search. The usable site fits inside the circle. Its transition into the hillside may extend beyond it. Press **F** to frame the search area.
+3. Choose **Apply**, then return to **Features** for a **Village** or **Camp**. Change **Quantity**, try another placement seed or use **Next** to inspect each site. **Frame** shows one proposal on the map or in 3D. Clear **Include buildings** for a level site you can build on later. With **Connect nearby roads**, new streets can extend to an existing road or another new street if the route is clear.
+4. Choose **Trees**, then try **Shrubs** or **Rocks**. The suggested counts depend on field size and biome. Enter your own whole number to change the target. Studio shows how many fit. It leaves space for crowns, doors, roads, water, patrols, mission markers and manual grades. To remove a pass, press **V**, select an unchanged plant and choose **Remove batch**. Edited objects stay.
+5. Choose **Features → Grass**. **Whole map** sets the default. For a tent yard choose **Circle → Bare** and drag a clearing. Try **Lush** by a creek. **Native** restores 100% of the biome's natural density. Choose any value from 0 to 150%. The outer fifth of each circle blends with earlier cover. Pick a numbered circle to move, resize, change or remove it. Press **3** and zoom in to see the tufts. Grass is visual and adds no mission objects.
+
+In the Grass tool, **Growth map** shows where the selected biome can support grass. Brighter green means denser growth. It estimates the effects of water, slope, exposure, grading and local density. Check the exact tufts in 3D.
+
+To change a planting, select a new biome in **Packs**, then choose **Features → Trees → Replace generated trees**. Set the new quantity and check the old and new counts before applying. Only unchanged trees from Features with their centres in the search area are eligible. Trees you placed by hand, moved, resized, annotated or attached effects to stay where they are. The same option works separately for **Shrubs** and **Rocks**. Each preview starts with replacement off.
+
+On a same-size preview, use **Show original** and **Show preview** to compare from the same camera position. You can plant first. **Move generated cover** lets Studio replant unchanged vegetation and rocks from Features to make room for a site or water. Clear it to protect every placement. The preview reports partial fits, route problems and any proposed moves. If a crowded map needs more room, the larger preview changes your map size only on **Apply**.
+
+### How terrain affects placement
+
+- **Packs** changes the grass across the map and the species offered in the next planting pass. Existing trees remain editable. Forests mix firs, oaks and poplars. Alpine firs thin out near the timberline. Dry desert ground supports scattered cacti, with palms along water. Moist ground favours denser grass and broadleaves, while exposed grades thin both trees and grass. **Populate** remains available for an explicit mix and spacing.
+- **Pond**, **Lake** and **Creek** carve shallow, walkable beds. Auto fit can shrink a feature to find space. Choose a fixed radius or approximate creek length to hold its size. Each creek is a winding stretch with one water level. Changing the base keeps the water levels and manual heights, so check the banks afterward.
+- **Terrain → Water features** lists the basins on the map. If you paint over a pond, plants and automatic sites still leave room for it. To release the area, uncheck that entry and choose **Generate**. A field can hold up to 64 separate basins and 128 grass circles.
+- Use the matching Commander build when sharing. **Enhanced** with **High** assets adds nearby reflections to the rippled surface. The software renderer uses static ripples. In either view, units and vehicles follow the bed. Grass and water do not block sight or provide cover.
+
+### Pick a biome
+
+The tree pass uses a minimum distance between centres. Canopies, slope and other objects may require more space. Grass density is relative to the selected biome. A winter field at 100% still has much less grass than a tropical field at 100%.
+
+| Packs region | Tree spacing | What grows |
+| --- | ---: | --- |
+| Original valley | 3.9 m | Mostly conifers with occasional oaks and patches of meadow grass |
+| Temperate forest | 3.4 m | Close conifers and oaks with more poplars by water, dense lowland grass |
+| Alpine pass | 4.3 m | Shorter grass and conifers that thin out on high ridges |
+| Winter village | 5.9 m | Scattered conifers and sparse stubble, with snow left exposed |
+| Countryside | 5.3 m | More oaks inland and poplars along banks, tall grass and flowers |
+| European town | 5.6 m | Poplars and oaks on gentler slopes, shorter grass |
+| Industrial district | 6.4 m | Widely spaced poplars and oaks, dry and patchy scrub |
+| Desert post | 7.2 m | Cacti on dry ground, palms by water and little ground cover |
+| Tropical settlement | 3.1 m | Closely spaced palms, banana plants, tall grass and flowering clumps |
+| Coastal harbor | 5.4 m | Scattered palms, shrubs and shorter grass with exposed sand |
+
+In **Features → Trees** or **Shrubs**, switch on **Habitat** in the map view. Green areas suit the selected plants. The biome panel lists species for inland sites and banks. The final count also depends on crown spacing, doors, trails and mission routes.
+
+Try the same placement seed at two locations. Moist ground can support a stand where a dry or steep patch only accepts a few plants. If the preview falls short, widen the circle, choose gentler ground or reduce the quantity. To compare two layouts in the same place, reroll the placement seed. The terrain seed and existing work stay the same.
 
 ## Create or revise a mission from a recipe
 
@@ -98,9 +150,9 @@ Every row is a complete mission. Search by name or region in **Open**. The links
 
 ## Set the objective and conditions
 
-1. Choose **Mission**. Select **Rescue · Solo release**, **Rescue · Team release** or **Collect intel**. Solo release allows one soldier to free the prisoner. A team release or search can use an AI teammate in single player. Both squads deploy on **Return fire**. Change fire orders in the field. The legacy selector applies to older game releases.
+1. Choose **Mission**. Select **Rescue · Solo release**, **Rescue · Team release** or **Collect intel**. Solo release allows one soldier to free the prisoner. A team release or search can use an AI teammate in single player. Both squads deploy on **Hold fire**. Select **Weapons free** to let them engage within the squad skill range. Change fire orders in the field. The legacy selector applies to older game releases.
 2. Choose **Day** or **Night**. With **Automatic night lights** on, supported buildings, roads and checkpoints light up after dark. Turn this off for a blackout. Set **Exposure** from 60 to 140%. Choose a **Sky** and a wooded or open **Horizon** independently of the terrain.
-3. Under **Environment → Fog**, try **Light** (220 m), **Medium** (120 m) or **Dense** (65 m). Enter any whole distance from 25 to 500 m in **Visibility** for finer control. Shorter distances give thicker fog. The selected distance targets 95% contrast loss, with local variation as mist drifts over the terrain. **Off** (0) keeps the usual haze. Fog leaves AI sight and thermal optics unchanged.
+3. Under **Environment → Fog**, try **Light** (220 m), **Medium** (120 m) or **Dense** (65 m). Enter any whole distance from 25 to 500 m in **Visibility** for finer control. Shorter distances give thicker fog. The selected distance targets 95% contrast loss. Valleys, foothills and maps with water use uniform haze by default. Explicit weather overrides and Inferno scenes can use drifting mist. **Off** (0) keeps the usual haze. Fog leaves AI sight and thermal optics unchanged.
    Battlefield missions use orange fog that catches the flicker of nearby fires. The same tint appears in scenes with an always-burning skyline and an enabled structure fire, burning wreck or secondary explosion cue. Try **Ember Square** at night.
 4. Choose **Preview in 3D**, then select a marker on the right to frame it. Zoom in with the wheel and choose **Play fog** or **Play effects** if fires are active too. **Reset** restores environmental defaults. **Cancel** discards the preview. **Apply** saves all settings in one undo step. In Playtest or Commander, leave **Fog** set to **Mission** to follow the map and any operation weather changes. A solo player or co-op host can choose a preset for the entire deployment without editing the map.
 5. **Apply** before placing objects. Select a marker or a patrol endpoint on the right to find and move it. Alpha starts solo. Bravo joins in co-op. Keep both approaches clear. If a route fails, use **Locate**, move the pin or obstruction and check it again. An incomplete draft can be repaired before saving, exporting or testing.
@@ -130,6 +182,8 @@ Open **Belfry Crossing**, choose **Mission → Night**, apply, then click **Perf
 4. Check entrances, firelight and smoke in **Playtest**. Open the pause menu and choose **Save stats** for a report with the squad active. Export from either the review or the usual toolbar.
 
 Whole-model estimates use samples on level ground at the selected **Asset quality**. For a direct comparison, keep the same view, change the quality and reopen **Performance** after the redraw. A camera may see several squares or just one room. The sheet figures cover shared images before mipmaps. Light maps, terrain, people, browser buffers and the rest of the artwork use additional memory. **Warn at** remains a personal reminder.
+
+To check a lakeshore, zoom in until you can see individual plants and open **Performance**. The last frame includes separate counts for grass and water triangles submitted before clipping. The grass memory figure includes spare room for nearby patches, counted once per geometry buffer. Textures and renderer copies use additional memory. Lower **Features → Grass** density or use a local **Bare** circle to reduce drawing work. If any circle stays lush, Studio still reserves space for it.
 
 The matching game uses the faster loading, visibility and lighting paths automatically, including on older maps. Export keeps the editable mission and all placements. No extra preparation or quality changes are necessary.
 
@@ -167,13 +221,13 @@ To see how much the site work changed the land, open **Terrain**, leave the sett
 
 ## Make a map
 
-**New** starts a 160 × 160 m rescue. Choose **Terrain** to set a square side of **128, 160, 192, 224, 320, 512, 1,000, 1,500 or 2,000 metres**. The largest playable area is 4 km². Objects, trails and edits keep their world positions. If anything would be cut off, Studio explains what to move or clear. Resizing adds or removes ground around the centre.
+**New** starts a 160 × 160 m rescue. Choose **Terrain** to set a square side of **128, 160, 192, 224, 256, 320, 512, 1,000, 1,500 or 2,000 metres**. The largest playable area is 4 km². Objects, trails and edits keep their world positions. If anything would be cut off, Studio explains what to move or clear. Resizing adds or removes ground around the centre.
 
-Choose **Flat**, **Alpine**, **Rolling hills**, **Highlands** or **Canyon**. The last three vary with the terrain seed. On Flat and Alpine the seed varies painted rock faces. Relief scales the base and feature heights from 50% to 150%. The preview shows up to 160 m at the centre, before paint and buildings. **Generate** keeps existing marks and fixed manual heights unless you check **Clear paint and manual heights**. The separate scenery seed affects prop variations.
+Choose **Mountain valley** for a winding pass between ridges or **Foothills** for more open land between hills. **Rolling hills**, **Highlands** and **Canyon** also vary with the terrain seed. On **Flat** and **Alpine** the seed varies painted rock faces and cover. Relief scales the base and feature heights from 50% to 150%. The preview shows the whole base before paint, water and buildings. **Central 160 m** gives a closer look on larger fields. The gentle slope percentage is a sample of the visible area. **Generate** keeps existing marks and fixed manual heights unless you check **Clear paint and manual heights**. The separate scenery seed affects prop variations.
 
 ### Paint the land
 
-Choose **Paint** and click or drag on the overhead map. Set the radius with the slider or **[ ]**. It ranges from 4 to 32 m on small maps and up to 96 m on maps of 512 m or more. Release to rebuild the contours. **Ctrl+Z** undoes one stroke or generation, **Ctrl+Shift+Z** redoes it. **Preview terrain** hides the colour overlay. Press **3** to inspect the result. On large maps the camera follows the last stroke unless you select an object.
+Choose **Paint** and click or drag on the overhead map. Set the radius with the slider or **[ ]**. It ranges from 4 to 32 m on small maps and up to 96 m on maps of 256 m or more. Release to rebuild the contours. **Ctrl+Z** undoes one stroke or generation, **Ctrl+Shift+Z** redoes it. **Preview terrain** hides the colour overlay. Press **3** to inspect the result. On large maps the camera follows the last stroke unless you select an object.
 
 | Colour | Brush | Effect |
 | --- | --- | --- |
@@ -196,7 +250,11 @@ Choose **Paint → Cliff** or **Canyon**, then set **Wall smoothing**. The chang
 
 ### Make a camp or town site
 
-Start with **Highlands** or an existing rough hillside. Make a few passes with **Smooth** to soften sharp changes while keeping the slope. For a level pad, choose **Flat**, start at the height you want and drag across the site in one stroke. The centre stays level and the edges blend into the hillside. Try a 12 m radius for tents or 25–40 m for a group of buildings. **Raise** and **Lower** taper towards the edge and adjust the centre by 0.25, 0.5, 1, 2 or 5 m per stroke. Check the ground height below the map and the fit of each building in 3D.
+Choose **Paint → Flat**. Use **Camp · 24 m** or **Village · 60 m** for a single clearing, or set the level radius yourself. The presets give the diameter. The inner disk stays level up to its edge. A dashed ring shows the extra transition. Widen **Edge blend** on steep slopes.
+
+**First point** matches the ground under the cursor. **Local average** balances nearby cuts and fills. **Fixed height** keeps separate strokes at the same elevation, from −50 to 70 m. Click once or drag to extend one level surface. After painting, use **Preview camp here**, **Preview village here** or **Preview town here** for radii from 12, 30 or 40 m respectively. Studio checks the footprint before building.
+
+**Smooth** softens changes while retaining the slope. **Raise** and **Lower** taper towards the edge and adjust the centre by 0.25, 0.5, 1, 2 or 5 m per stroke. Check the ground height below the map and the fit of each building in 3D.
 
 ## Place objects and share
 

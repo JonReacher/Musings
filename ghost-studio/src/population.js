@@ -2,6 +2,8 @@ import {dist,dist2,edgeDist,item,mapBound,rng,roadDist,round,TAU} from '../../ri
 import {editableMap,editorFields,mapStatus,place} from '../../ridgeline/src/editor-state.js'
 import {streetSurface} from '../../ridgeline/src/theater.js'
 import {isFoundation} from '../../ridgeline/src/foundations.js'
+import {nearWater} from '../../ridgeline/src/water.js'
+import {paintString} from '../../ridgeline/src/landform.js'
 import {sharingNotice} from './files.js'
 import {footprint,outside,overlaps,reserve,siteGrid,sitePlan,slopeDegrees} from './sites.js'
 
@@ -50,14 +52,16 @@ export function validatePopulation(s,bound){
   }
 }
 
-function manualMask(map,bound){
-  if(!map.landform?.edits)return null
+export function manualMask(map,bound,protectPaint=false){
+  const paint=protectPaint&&paintString(map)
+  if(!map.landform?.edits&&!paint)return null
   const side=bound+1,mask=new Uint8Array(side*side)
-  for(const run of map.landform.edits)mask.fill(1,run[0],run[0]+run.length-1)
+  for(const run of map.landform?.edits??[])mask.fill(1,run[0],run[0]+run.length-1)
+  if(paint)for(let i=0;i<paint.length;i++)if(paint[i]!=='.')mask[i]=1
   // Include the full cells influenced by each manually graded vertex.
   return ({x,z,a,b})=>{
-    const left=Math.floor((x-a+bound)/2),right=Math.ceil((x+a+bound)/2)
-    const top=Math.floor((z-b+bound)/2),bottom=Math.ceil((z+b+bound)/2)
+    const left=Math.max(0,Math.floor((x-a+bound)/2)),right=Math.min(bound,Math.ceil((x+a+bound)/2))
+    const top=Math.max(0,Math.floor((z-b+bound)/2)),bottom=Math.min(bound,Math.ceil((z+b+bound)/2))
     for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++)if(mask[i+j*side])return true
     return false
   }
@@ -94,8 +98,8 @@ function candidate(random,s,bound,mix){
 
 // Scatter and the single-asset brush share exclusion rules. The latter
 // deliberately allows planting on a manually graded site.
-export function plantingSites(map,{spacing,keepGrades,slope}){
-  const {ground,grid,patrols,orders}=sitePlan(map),bound=mapBound(map)
+export function plantingSites(map,{spacing,keepGrades,slope,exclude}){
+  const {ground,grid,patrols,orders,terrain}=sitePlan(map),bound=mapBound(map)
   const mask=keepGrades&&manualMask(map,bound)
   // The base grid is immutable and shared between hover previews.
   // Only this stroke or scatter sees its own additions.
@@ -115,6 +119,8 @@ export function plantingSites(map,{spacing,keepGrades,slope}){
     if(grid.some(p,a,b,q=>occupied(q.space)||q.doors.some(occupied))||pending.some(p,a,b,occupied))return false
     if(orders?.some(p,a,b,occupied))return false
     if(mask&&mask(p))return false
+    if(exclude?.(p))return false
+    if(nearWater(terrain.waters,o.x,o.z,r))return false
     if(patrols.some(q=>edgeDist(q,q.to,o.x,o.z)<r+2))return false
     if(roadDist(map.roads,o.x,o.z)<r+(streetSurface(map)?4.2:2.2))return false
     if(slope!=null&&slopeDegrees(box,ground)>slope)return false
@@ -145,12 +151,30 @@ function* scatter(map,s,target,area){
 // existing extra fields mechanism, never through the simulation or network.
 // If an author moves, resizes or annotates an item, batch cleanup leaves it.
 const original=o=>[o.k,o.x,o.z,o.r,o.s]
+const vegetation={trees:'Trees',shrubs:'Undergrowth',rocks:'Boulders'}
 function batchTag(o){
   const record=editorFields('',o),tag=record.studioScatter
   if(tag?.v!==1||!Number.isSafeInteger(tag.batch)||tag.batch<1||typeof tag.biome!=='string'||
-    !Object.hasOwn(biomes,tag.biome)||Object.keys(tag).length!==4||!Array.isArray(tag.placed)||
+    !(Object.hasOwn(biomes,tag.biome)||Object.hasOwn(vegetation,tag.biome))||Object.keys(tag).length!==4||!Array.isArray(tag.placed)||
     Object.keys(record).length!==6||!Object.hasOwn(scales,o.k))return null
   return tag.placed.length===5&&original(o).every((n,i)=>n===tag.placed[i])?tag:null
+}
+
+// Automatic features may make space by transplanting their own untouched
+// plants only. A hand edit or an attached effect permanently opts one out.
+export function movableCover(map,kind){
+  const planted=new Set(),attached=new Set(map.studioEffects?.cues.map(c=>c.item))
+  const kinds=['bush','rock','fir','cactus','palm','oak','poplar','banana','reeds','scree']
+  map.items.forEach((o,i)=>{
+    if(!kinds.includes(o.k)||attached.has(i))return
+    const source=batchTag(o)?.biome
+    if(Object.hasOwn(vegetation,source)&&(!kind||source===kind))planted.add(i)
+  })
+  return planted
+}
+export function transplant(o,p){
+  const plant={...o,x:p.x,z:p.z}
+  return {...plant,studioScatter:{...batchTag(o),placed:original(plant)}}
 }
 export function populationBatch(map,index){
   const tag=map.items[index]&&batchTag(map.items[index])
@@ -160,7 +184,7 @@ export function populationBatch(map,index){
     const other=batchTag(o)
     if(other?.batch===tag.batch&&other.biome===tag.biome)indices.push(i)
   })
-  return {name:biomes[tag.biome].name,indices}
+  return {name:biomes[tag.biome]?.name??vegetation[tag.biome],indices}
 }
 export function removePopulation(map,index){
   const batch=populationBatch(map,index)
@@ -193,10 +217,7 @@ export function* populationItems(map,settings){
   return result
 }
 
-export function* populationSteps(map,settings){
-  const result=yield* populationItems(map,settings)
-  const {items}=result
-  if(result.error)return result
+export function appendBatch(map,items,biome){
   const used=new Set(map.items.map(o=>editorFields('',o).studioScatter?.batch))
   let batch=1
   while(used.has(batch))batch++
@@ -205,9 +226,16 @@ export function* populationSteps(map,settings){
   const draft=editableMap(map)
   for(const o of items){
     place(draft,o.k,o,o.r,o.s)
-    draft.items.at(-1).studioScatter={v:1,batch,biome:settings.biome,placed:original(o)}
+    draft.items.at(-1).studioScatter={v:1,batch,biome,placed:original(o)}
   }
-  const next=editableMap(draft)
+  return editableMap(draft)
+}
+
+export function* populationSteps(map,settings){
+  const result=yield* populationItems(map,settings)
+  const {items}=result
+  if(result.error)return result
+  const next=appendBatch(map,items,settings.biome)
   const status=mapStatus(next)
   if(!status.ok)result.error=status.message+' Change the preview or cancel to repair the mission.'
   else result.warning=[next.version>map.version?'Apply upgrades to version 4 for new scenery.':'',sharingNotice(next)].filter(Boolean).join(' ')||undefined

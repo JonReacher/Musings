@@ -31,6 +31,13 @@ def exercise(browser, name, east=False):
 
     example = ROOT/f'ghost-studio/examples/{name}.json'
     mission = json.loads(example.read_text())
+    # This route holds W down without steering. The bodycam's shoulder
+    # heading drifts off the centreline before reaching the church door.
+    click('settings')
+    click('camera-movement')
+    find('#bc-enabled').uncheck()
+    find('#camera-movement [data-do=back]').click()
+    click('back')
     click('editor')
     find('#ed-file').set_input_files(example)
     tab.wait_for_function("n=>document.querySelector('#ed-name').value===n", arg=mission['name'])
@@ -63,8 +70,16 @@ def exercise(browser, name, east=False):
         walk(24.75 if east else -9)
         tab.wait_for_function("testGame.sim.nextInteraction(0)?.action==='vip'")
         assert tab.evaluate('testGame.sound.shelter') == 2
+        revives = tab.evaluate('testGame.sim.stats.revives')
         tab.keyboard.press('e')
-        tab.wait_for_function('testGame.sim.saved')
+        # Getting downed in Cinder Lane cancels the two-second release.
+        # Only try again after a squad revive restores the prompt.
+        tab.wait_for_function('testGame.sim.saved || testGame.sim.players[0].hp <= 0')
+        if not tab.evaluate('testGame.sim.saved'):
+            tab.wait_for_function("""n => testGame.sim.stats.revives > n &&
+                testGame.sim.nextInteraction(0)?.action === 'vip'""", arg=revives)
+            tab.keyboard.press('e')
+            tab.wait_for_function('testGame.sim.saved')
         walk(47 if east else -55)
         tab.wait_for_selector('[data-screen=debrief]')
         assert find('h1').text_content() == 'Extracted'

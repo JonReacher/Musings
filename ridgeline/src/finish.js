@@ -194,11 +194,12 @@ function plants(b,k,r,profile,frost){
     for(let i=0;i<5;i++){
       const a=i*2.4+r(),x=.851*Math.cos(a),z=.851*Math.sin(a),y=profile(x,z)
       const tip=1.045+r()*.461
-      b.use(FLAT).rod(x,y-.054,z,x*1.105,y+tip,z*1.116,.023,0x68673b,.42,3,true)
-      // Folded seed heads. Each point sits on its own stem, even when
-      // the bush straddles two sloping triangles.
-      const u=x*1.105,v=y+tip,w=z*1.116,col=frost?snow:0xb19b56
-      b.box(u,v,w,.081,.217,.082,col,.23,a,.047,5)
+      // Two slender spikes among five tapering stalks. The rounded tips
+      // cost the same forty triangles as five open-ended boxes.
+      const head=i===0||i===3,u=x*1.105,v=y+tip,w=z*1.116
+      b.use(FLAT).rod(x,y-.054,z,u,v,w,.012,0x68673b,head?.42:.06,3,true)
+      if(head)b.oval(u,v,w,.023,.072+.028*tip,.023,frost?snow:i?0xbd9a5b:0xa78144,
+        false,.16*z,a,-.16*x)
     }
   }else if(k==='rock'){
     // A handful of angular scree chips on the bank, sampled independently.

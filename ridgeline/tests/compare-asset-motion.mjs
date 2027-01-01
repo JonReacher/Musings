@@ -6,7 +6,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
 import {chromium} from 'playwright'
-import {battlefield,cases,command,operations} from './battlefield-scenarios.mjs'
+import {battlefield,cases,command,operations,landscapes} from './battlefield-scenarios.mjs'
 
 const {values:opt}=parseArgs({options:{
   scenes:{type:'string',default:cases.join(',')},
@@ -15,7 +15,7 @@ const {values:opt}=parseArgs({options:{
 }})
 const repeat=Number(opt.repeat),scenes=opt.scenes.split(',')
 if(!Number.isSafeInteger(repeat)||repeat<1)throw Error('Use a positive number of pairs')
-const choices=[...cases,...operations]
+const choices=[...cases,...operations,...landscapes]
 if(!scenes.every(k=>choices.includes(k))||new Set(scenes).size!==scenes.length)throw Error('Choose from '+choices.join(', '))
 const html=readFileSync(new URL('fixture.html',import.meta.url),'utf8')
 const fixture=createHash('sha256').update(html).digest('hex')

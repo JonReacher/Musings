@@ -1,17 +1,18 @@
 import * as T from 'three'
 import {direction} from './sun.js'
 import {skin} from './rig.js'
+import {poseDepth} from './pose-gl.js'
 import {height} from './world.js'
 
 // The world atlas is baked once and cannot resolve the brim of a helmet.
 // Fit a separate, small orthographic projection to the closest visible
 // operators. Reuse their already posed positions for one depth-only pass.
 const focus=new T.Vector3(),size=new T.Vector2()
-function create(){
+function create(posed){
   const scene=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,1,359)
   eye.position.copy(direction).multiplyScalar(180)
   eye.lookAt(0,0,0);eye.updateMatrixWorld()
-  const material=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
+  const material=posed?poseDepth():new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
   return {eye,material,scene,candidates:[],dispose(){
     this.target?.dispose()
     material.dispose()
@@ -40,7 +41,7 @@ export function castOperators(renderer,env,actors,camera,quality){
     return
   }
   const high=quality==='high'||quality==='enhanced',limit=high?4:2
-  const casters=env.casters??=create()
+  const casters=env.casters??=create(env.mobile?.posed)
   const {scene,eye,material,candidates}=casters
   candidates.length=0
   for(const a of actors){
@@ -64,6 +65,7 @@ export function castOperators(renderer,env,actors,camera,quality){
     }
     proxy.visible=true
     proxy.geometry=g
+    if(env.mobile?.posed)proxy.onBeforeRender=a.levels[0].onBeforeRender
     a.root.updateMatrix()
     proxy.matrix.copy(a.root.matrix)
     proxy.matrixWorldNeedsUpdate=true

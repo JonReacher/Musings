@@ -30,6 +30,7 @@ for(const id of ['ember-square','white-quay','last-bell']){
   test(id+' wins a live solo rescue through ordinary movement and interaction',()=>{
     const world=deploymentWorld(open(read(id)))
     const sim=new Mission(world.map,{world,battleSeed:7}),leader=sim.players[0]
+    assert.ok(sim.order(0,0,'free'))
     function walk(goal,radius=.2){
       const path=world.nav.path(leader,goal)
       assert(path.length)

@@ -1,6 +1,17 @@
-# Ghost Studio handoff — Milestone 8, headless production
+# Ghost Studio handoff — Terrain and procedural features
 
 [Studio](../index.html) · [Commander](../../ridgeline/index.html) · [Author guide](../DEVELOPMENT_HANDOFF.md) · [Roadmap](DEVELOPMENT_ROADMAP.md) · [Measurements](PERFORMANCE.md) · [Maintenance prompt](NEXT_SESSION_PROMPT.md)
+
+## Terrain and procedural features
+
+For the exact Larkspur baseline, use the [reproduction guide](LARKSPUR_PASS_REPRODUCTION.md). It pins both renderer revisions, the generator inputs, original checksums, camera comparisons and measured laptop results.
+
+Start with the [author guide](../DEVELOPMENT_HANDOFF.md#shape-a-valley-and-fill-it-with-life) or [Larkspur Pass](../examples/larkspur-pass/README.md). Keep the [shared renderer and file contract](ARCHITECTURE.md#assisted-terrain) in sync across the two standalone releases.
+
+- `ridgeline/src/terrain-noise.js` evaluates Foothills and Mountain valley at fixed world coordinates. The two-metre triangle grid is shared by the editor, movement, projectiles and water. Preserve legacy elevation functions and the order of base, landform paint, basins and manual grades.
+- `ghost-studio/src/terrain.js` owns the swept level brush and grading. `feature-panel.js` shares the cancellable preview and one-step Apply with Populate. `features.js` works against the unchanged draft, protecting authored objects, approaches and patrols. `site-links.js` attempts short road connections. The example generator uses those same placement functions.
+- `ridgeline/src/ecology.js` defines regional tree mixes, spacing, exposure, moisture and grass. `meadow.js` streams visible patches into reusable geometry. Keep scalar, SIMD, JavaScript and worker rendering in sync when changing texture coordinates or draw ranges. The editor can change grass density in place while comparing the original draft.
+- `water.js` clips the surface to the final terrain. `water-surface.js` and `water-reflection.js` supply shallow edges, ripples and optional shore reflections. Creeks are shallow level pools. Water adds no separate collision plane, currents or swimming. Older peers must advertise support for maps with new landforms or basins.
 
 ## Level production
 
@@ -57,6 +68,12 @@ Read the [architecture](ARCHITECTURE.md) and [Commander reference](GHOST_COMMAND
 
 ## Performance
 
+- [Full-quality WebGL checks](PERFORMANCE.md#full-quality-webgl-playtests) use the full Larkspur Pass and the built-in First Light. Keep the High artwork, vegetation, fixed resolution and squad placement the same across comparisons. For a field run use **Playtest** twice, then **P → Save stats**. [Commander timing fields](../../ridgeline/PERFORMANCE.md#full-quality-webgl-playtests) cover the last minute of active play.
+- `ridgeline/src/scenery-gl.js` packs world-space scenery tiles into pages for WebGL. Keep each tile's visibility and detail selection independent. Near and distant pages are separate so that the static sun bake takes the complete near meshes. Preserve local indices when sharing the packed vertex arrays. Software recovery restores the ordinary tiles.
+- `visibility.js` retains full terrain indices for the sun bake and software path. Single-mesh WebGL terrain sends visible index runs when the set changes. `ridge.js` only rejects a tile when an unbroken row or column of the two-metre grid covers the entire projected box. The cache includes eye movement of 0.125 m on each axis. Keep the near plane test and fall back to drawing when in doubt.
+- `pose-gl.js` feeds the same joint transforms to the colour and depth shaders. Face shaping and blinks remain local to each actor. Include both joints in the bounds of a blended vertex. A solid wall can hide a body, while its independent shadow can still cross a doorway. `infantry.js` recreates the CPU meshes on recovery without restarting the animation.
+- `optic.js` and `hud.js` share the lens dimensions. The padded WebGL scissor only applies while the opaque overlay is present. `view.js` restores full coverage for menus, captures, lights at night and blast distortion. Test the final composite and the first frame after pausing.
+
 - The reference is the Milestone 5 merge `ce92591`. The four-route QA harness landed first in `e999583`. `ridgeline/tests/compare-battlefields.mjs` checks and combines matching trial folders with Node 24.2 or later. The combined implementation and release pages are in `c910581`. See the [measurements](PERFORMANCE.md) for repeatable commands, absolute frame costs, storage tradeoffs and device limits.
 - Studio uses `src/performance-panel.js` and `src/performance.js`. The scan uses the same model builders as the game and stores no results in the map. The runtime improvements work on ordinary imports, saved maps, co-op and local playtests without a format change.
 - Commander builds a validated `World` once per deployment. The scene cache in `view.js` owns exact geometry for sight and projectiles. Include every layout-affecting setting in the scene key. Never retain unit state or per-search data across a deployment.
@@ -74,9 +91,17 @@ npm run build:qa
 npm test
 node --test ../ghost-studio/test-*.mjs
 node ../ghost-studio/check-regions.mjs
+node ../ghost-studio/check-features.mjs
 node ../ghost-studio/check-operations.mjs
 for test in ../ghost-studio/test-*.py; do python3 "$test" || exit 1; done
 npm run test:browser
+```
+
+With the corresponding Playwright browsers installed, repeat the terrain workflow in other engines. The optional `FIREFOX` and `WEBKIT` variables can point to the matching Playwright executables.
+
+```sh
+python3 ../ghost-studio/test-features.py --browser firefox
+python3 ../ghost-studio/test-features.py --browser webkit
 ```
 
 Use `node build.mjs --studio` for Studio-only iteration. Commit matching release pages with source. Keep QA fixtures and local reports out of Git. For the optional native local WebRTC check, run these commands in `ridgeline/`.
@@ -89,6 +114,38 @@ node tests/network-live.mjs --direct --play
 Pass `--direct` alone for a shorter lobby and replay check. Adding `--play` steers both squads with ordinary commands through each Iron Junction objective. This test uses local peers. It does not measure latency, NAT traversal or a public matchmaking service.
 
 ## Verification record
+
+### Larkspur with the updated squad controls
+
+Use [the integrated guide](LARKSPUR_PASS_REPRODUCTION.md#using-the-live-release) and the [interactive comparisons](../guide/index.html). The Studio URL `?mission=larkspur-pass&profile=enhanced&assets=high` uses an isolated draft. Keep the full JSON, generator, terrain and water, steady 240 m haze and the High artwork. The historical optimized build is `3577d51`. The newer controls, squad fire rules and co-op path come from `5dcba42`. Rebuild both packaged pages from the integrated sources.
+
+The live squad tests exercise a leader with four allies in solo, and two leaders with two individually controlled allies each in co-op. A guest can plan and start a route for just one soldier. An ordered two-profile browser test and a direct WebRTC deployment both transferred Larkspur. Use `node ridgeline/tests/network-live.mjs --direct` with the optional native dependency for the latter. The 100 m skill setting and Weapons free apply to automated Larkspur rescue walks only. The default remains Hold fire and 100 feet.
+
+The integrated Node suites cover 269 Studio and 1,018 Commander tests. Compare all ten warmed images and six ground probes against the reference before accepting an environmental change. Use `python3 ghost-studio/test-larkspur-link.py` after a release build to check the field guide, isolated drafts and the saved map in Commander.
+
+### Full-quality WebGL update at `3577d51`
+
+The checks covered 1,012 Commander and 261 Studio model tests. [The terrain browser check](../../ridgeline/tests/terrain-render-browser.mjs) exercises multi-draw, its indexed fallback, the second sun bake, operator shadows, scopes, binoculars, playtest diagnostics and a mid-mission switch to software. Both WebGL paths produced the same ten test images at 1920 × 974. See the [field comparison](PERFORMANCE.md#full-quality-webgl-playtests) for the differences against the original release.
+
+The Chromium suite covered 25 Studio and 50 Commander browser checks. WebKit 26.5 also passed the Studio feature workflow and four WebGL views of the valley at 800 × 450. The latter changed at most 54 of 360,000 pixels against the original on that engine. The offline archive opened directly from disk in WebKit. Firefox could not start its content process in this environment for this update.
+
+The local direct WebRTC run transferred the Larkspur terrain, local grass and water beds and acknowledged a shared rally point in the lake. Both peers completed and replayed all five Iron Junction operations. Rebuilding the standalone apps produced byte-identical copies of both the packaged and the published HTML files.
+
+The release pages exported `ridgeline-playtest-2` from both the full Larkspur Pass and First Light. Confirm that a missing GPU timing has zero samples and null durations. Playtest data stays on the player's device until exported. Keep private reports out of fixtures and releases.
+
+### Terrain and procedural features
+
+The original terrain release (`0b646d5`) passed 1,003 Commander and 261 Studio model tests. The region sweep covered 639 pack and terrain combinations, 15,975 placements and 63,900 terrain and collision checks. The operations sweep checked 1,586 deployments and 82,562 routes across 102 map and template pairs.
+
+[`check-features.mjs`](../check-features.mjs) applies nine consecutive features in three orders on both new landforms, across all ten biomes and two field sizes. It checks suggested quantities, opens each export again and checks paths, three water bodies, retained object counts and generated scenery clear of the water. These 120 maps cover 1,080 applications and 1,639 relocations. On a different field an exact target can be impossible. Keep the preview's shortfall message and area controls.
+
+The same check changes the pack of an already developed valley ten times. Replacing the three planting layers each time gave 1,936 placements, including 27 along banks. The other 61 objects, roads, height edits and water stayed intact. The [full and lighter versions](../examples/larkspur-pass/README.md) have the same 422 trees and patrols. The full example also passed the complete rescue from both starts on Regular by day and night with all nine enemies present. These are scripted routes with squadmates returning fire. Human difficulty and match balance still require playtesting.
+
+A final 2 km tropical field combines 850 trees, two camps, two towns, 64 basins at the maximum radius and 128 local grass circles. Its export reopened identically. The sweep checks the depth of all 126,326 water triangles against the playable terrain and verifies the limits on both layers. Two Commander profiles also transferred this field over the local ordered channel in 14 chunks, deployed and acknowledged input.
+
+All 25 Studio and 49 Commander browser checks passed. [`test-features.py`](../test-features.py) covers grading, replacing a biome, moving and removing grass circles, water, preview, undo and Commander import. This workflow passed in Chromium 156, Firefox 153 and WebKit 26.5 on Linux. The Cinder Lane keyboard test now repeats an interrupted release only after a confirmed squad revive. Both releases retain the existing difficulty and camera defaults.
+
+[Larkspur Pass](../examples/larkspur-pass/README.md) is a version 4 Studio example. Rebuild it with the supplied generator when its recipe or placement rules change. Both variants passed day and night browser deployment. Two Commander profiles transferred the full map in 12 chunks and Light in 10, confirmed identical mission data and acknowledged player input. The full map also passed native direct WebRTC, including matching ground heights across all three basins and both grass circles and a shared rally point in the lake. Both peers completed the five Iron Junction operations and replayed each seed. Use the [performance checks](PERFORMANCE.md) for desktop motion and frame costs.
 
 ### Shared asset quality
 

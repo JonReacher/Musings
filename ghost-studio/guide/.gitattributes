@@ -1,0 +1,5 @@
+# The print edition has a long text header followed by embedded binary streams.
+*.pdf binary
+# Keep the reference hashes stable on checkouts with automatic line endings.
+*.json text eol=lf
+*.txt text eol=lf

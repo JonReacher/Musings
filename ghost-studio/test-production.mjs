@@ -57,6 +57,20 @@ test('catalog reflects the Studio library and compact locations have stable, sco
   for(const coop of [true,false])assert.equal(deploymentWorld(a,a.deployment,coop).map.operation.stages.length,2)
 })
 
+test('recipe terrain reproduces local grass and water and allows removing both in an update',()=>{
+  const terrain={base:'valley',grassDensity:120,grassZones:[{x:60,z:-50,radius:14,density:0}],
+    waterBodies:[{x:-40,z:30,radius:9,level:4.25,kind:'pond',seed:41}]}
+  const r={name:'Timberline',size:256,seed:5,terrain}
+  const source=produce(r).map
+  assert.deepEqual(source.landform,{...terrain,seed:5,size:256,relief:100})
+  assert.ok(source.terrain.height(-40,30)<4.25)
+  assert.deepEqual(raw(open(editorJSON(source))),raw(source))
+  const fresh={...r,terrain:{base:'valley'}}
+  const updated=produce(fresh,{source}).map
+  assert.deepEqual(updated.landform,produce(fresh).map.landform)
+  assert.equal(updated.terrain.waters?.length??0,0)
+})
+
 test('strict input rejects unknown fields, bad locations, unsafe edits and unsupported tasks',()=>{
   for(const [input,error] of [
     [{szie:128},/szie/],[{size:310},/terrain/],[{sites:{b:{type:'desert',at:'b'}}},/Circular/],

@@ -8,6 +8,7 @@ import {verge} from './high/materials.js'
 import {bakeStreets,disturbedSoil,pavingTile} from './paving.js'
 import {reshapesGround} from './earthworks.js'
 import {groundTones,sandy,surfaceFor} from './regions.js'
+import {banks,moistureField} from './ecology.js'
 
 // The software renderer samples a single light map. Bake the grazing
 // sunrise into it so the two sides of a ridge no longer light identically.
@@ -56,7 +57,7 @@ export function bakeRoads(pixels,w,span,roads){
 // triangle traces the mesh diagonal even on a smoothly sculpted bank.
 // Take the RMS of the opposing slopes so a crest with equal heights
 // either side still shows stone. Centred differences would cancel there.
-export function exposedRock(terrain){
+export function exposedRock(terrain,high=false){
   const n=terrain.span/2,side=n+1
   const slope=new Float32Array(side*side)
   // Sample each vertex only once, even on the full kilometre grid.
@@ -76,7 +77,8 @@ export function exposedRock(terrain){
     const u=(x+n)/2,v=(z+n)/2,i=Math.min(n-1,Math.floor(u)),j=Math.min(n-1,Math.floor(v))
     const a=u-i,b=v-j,k=i+j*side
     const top=slope[k]*(1-a)+slope[k+1]*a,bottom=slope[k+side]*(1-a)+slope[k+side+1]*a
-    const t=Math.max(0,Math.min(1,(top*(1-b)+bottom*b-.65)/1.25))
+    const grade=top*(1-b)+bottom*b
+    const t=Math.max(0,Math.min(1,high?(grade-.46)/.87:(grade-.65)/1.25))
     return t*t*(3-2*t)
   }
 }
@@ -86,6 +88,8 @@ export function exposedRock(terrain){
 // Alpha falls from 255 to 128 on cliffs, retaining RGB during canvas upload.
 export function groundMask(map,poles=[],terrain=map.terrain??alpine,high=false){
   let samples
+  const growth=high&&!terrain.arid?moistureField(map.landform?.seed??map.seed,terrain.span,1024):null
+  const soil=banks(terrain,disturbedSoil(map,terrain.span),growth)
   const out=makeTexture(1024,1024,(ctx,w)=>{
     const span=terrain.span,scale=w/span
     const make=(white=false)=>{
@@ -185,7 +189,7 @@ export function groundMask(map,poles=[],terrain=map.terrain??alpine,high=false){
     if(paved)bakeStreets(pixels,w,span,map.roads)
     const sun=read(shade,1.45).data,contact=read(ao,1.3).data
     const slope=slopeLight(terrain),side=Math.sqrt(slope.length),step=(side-1)/w
-    const rock=terrain.generated&&exposedRock(terrain)
+    const rock=terrain.generated&&exposedRock(terrain,high)
     for(let y=0,i=0;y<w;y++)for(let x=0;x<w;x++,i+=4){
       const a=(x+.5)*step,b=(y+.5)*step,k=Math.floor(b)*side+Math.floor(a)
       const u=a-Math.floor(a),v=b-Math.floor(b)
@@ -195,11 +199,15 @@ export function groundMask(map,poles=[],terrain=map.terrain??alpine,high=false){
       pixels[i+3]=rock?255-127*rock((x+.5)/scale-span/2,(y+.5)/scale-span/2):255
     }
     if(high)verge(pixels,w,span,terrain.arid||paved)
-    samples=pixels
+    // The hardware shader calculates direct light from shadow maps. Put
+    // moisture in G on the GPU only. CPU lighting still needs the bake.
+    samples=growth?pixels.slice():pixels
+    if(growth)for(let i=0;i<growth.length;i++)pixels[4*i+1]=growth[i]
     ctx.putImageData(combined,0,0)
   })
   out.userData.samples=samples
-  out.userData.soil=disturbedSoil(map,terrain.span)
+  out.userData.soil=soil
+  out.userData.growth=growth
   return out
 }
 
@@ -265,6 +273,8 @@ function terrainMesh(terrain,mat,high){
   if(high&&terrain.arid&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch,24)
   if(terrain.generated&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch)
   const geo=new T.PlaneGeometry(2*n,2*n,n,n)
+  if(terrain.generated&&Number.isInteger(edge))geo.userData.gridEdge=edge
+  geo.index.setUsage(T.DynamicDrawUsage)
   geo.rotateX(-Math.PI/2)
   const verts=geo.attributes.position
   for(let i=0;i<verts.count;i++){
@@ -278,13 +288,15 @@ function terrainMesh(terrain,mat,high){
 function bindSurface(mat,settings){
   const {region,roads,detail}=settings
   const highAssets=!!mat.uniforms.paintTex
-  mat.userData.surface=highAssets?{...settings,highAssets}:settings
+  // Geometry-only consumers build the same triangles without the light map.
+  const {growth,soil}=mat.uniforms.shadowTex?.value?.userData??{}
+  mat.userData.surface=highAssets?{...settings,highAssets,growth}:settings
   const tones=groundTones[region].map(c=>new T.Vector3(c>>16,c>>8&255,c&255).multiplyScalar(1/255))
   mat.defines.REGIONAL=1
+  if(mat.userData.surface.growth)mat.defines.BIOME_FIELD=1
   mat.uniforms.fieldLo={value:tones[0]};mat.uniforms.fieldHi={value:tones[1]}
   mat.uniforms.dirtTint={value:tones[2].multiplyScalar(2.32)}
   mat.uniforms.fieldGrain={value:new T.Vector2(sandy(region)?.483:.419,region==='snow'?.48:1.41)}
-  const soil=mat.uniforms.shadowTex.value.userData.soil
   if(soil){
     const mask=new T.DataTexture(soil,1024,1024,T.RedFormat)
     mask.minFilter=mask.magFilter=T.LinearFilter;mask.needsUpdate=true
@@ -320,6 +332,15 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
       vec3 meadowColor(vec3 photo,float dry){
         return mix(fieldLo,fieldHi,dry)*(1.+(photo.g-fieldGrain.x)*fieldGrain.y);
       }
+      #ifdef BIOME_FIELD
+      vec3 groundCover(vec2 p,vec2 bend,float dry){
+        vec2 a=mat2(.928,-.414,.414,.928)*p;
+        vec2 b=mat2(.289,.695,-.695,.289)*p;
+        vec3 grass=texture2D(ground,a*.253+bend).rgb;
+        vec3 straw=texture2D(ground,b*.273-bend.yx).rgb;
+        return mix(grass,straw,.18+.50*dry);
+      }
+      #endif
       #endif
       #ifdef DISTURBED
       uniform sampler2D soilMask;
@@ -364,15 +385,25 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
       // meadow lookup would stretch a single texel up a near-vertical wall.
       vec3 cliff(vec3 color,float alpha){
         #ifdef GENERATED_TERRAIN
-        vec3 p=wp*.36,dx=dFdx(p),dy=dFdy(p);
+        // Project at different angles and scales. Slow changes in colour
+        // and bedding follow the hillside through the texture boundaries.
+        vec2 cut=wp.xz+wp.y*vec2(.56,-.85);
+        vec2 gx=dFdx(cut),gy=dFdy(cut);
+        vec2 st=vec2(dot(wp,vec3(.283,.06,.098)),dot(wp,vec3(-.051,.273,.031)));
+        vec2 uv=vec2(dot(wp,vec3(-.082,.047,.207)),dot(wp,vec3(.041,.141,.066)));
+        vec2 sx=dFdx(st),sy=dFdy(st),ux=dFdx(uv),uy=dFdy(uv);
         vec3 face=abs(normalize(normalW));
         float exposure=max(1.-smoothstep(.49,.71,face.y),sat((1.-alpha)*1.85));
         if(exposure>.001){
-          vec3 a=textureGrad(uPhoto,vec3(p.xy,1.),dx.xy,dy.xy).rgb;
-          vec3 b=textureGrad(uPhoto,vec3(p.zy,1.),dx.zy,dy.zy).rgb;
-          vec3 rock=mix(a,b,smoothstep(.2,.8,face.x))*vec3(.93,.89,.84);
-          float bed=wp.y+.074*wp.x-.045*wp.z+.58*rock.g;
-          rock*=1.+.07*sin(2.8*bed)+.045*sin(6.1*bed);
+          vec3 veins=textureGrad(grainTex,cut*.00091,gx*.00091,gy*.00091).rgb-.45;
+          vec3 fleck=textureGrad(grainTex,cut*.0037,gx*.0037,gy*.0037).rgb-.45;
+          vec2 drift=veins.xy*.23+fleck.yz*.045;
+          exposure=smoothstep(.0,1.,exposure+(.48*veins.g+.34*fleck.x)*exposure*(1.-exposure)*3.);
+          vec3 a=textureGrad(uPhoto,vec3(st+drift,1.),sx,sy).rgb;
+          vec3 b=textureGrad(uPhoto,vec3(uv-drift.yx,1.),ux,uy).rgb;
+          float seam=smoothstep(-.19,.14,veins.y+.42*fleck.z+.22*(b.g-a.g));
+          vec3 rock=mix(a,b,.15+.37*seam+.34*smoothstep(.2,.8,face.x));
+          rock*=mix(vec3(.69,.71,.69),vec3(1.04,.956,.88),seam)*(1.+.33*veins.z+.16*fleck.x);
           color=mix(color,rock,exposure);
         }
         #endif
@@ -393,7 +424,15 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         float d=max(.01,length(ray));
         vec3 v=ray/d;
         vec3 geom=normalize(normalW);
+        #ifdef BIOME_FIELD
+        // An axis-aligned normal field shows its interpolation grid in
+        // grazing light. Keep small blade highlights distinct from the
+        // slower changes in soil colour and exposure.
+        vec2 local=mat2(.957,-.289,.289,.957)*uv;
+        vec3 scatter=texture2D(grainTex,local*.081).rgb-.5;
+        #else
         vec3 scatter=texture2D(grainTex,uv*.037).rgb-.5;
+        #endif
         vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
         #ifdef ENHANCED
         // Metre-scale hummocks break up the broad fields. Filter the small
@@ -419,10 +458,22 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         // clumps survive close to the roots and ochre tufts on exposed banks.
         mat2 turn=mat2(.8,-.6,.6,.8);
         vec2 bend=big.xy*.32+patchNoise.yz*.043;
+        #ifdef BIOME_FIELD
+        vec3 spots=texture2D(grainTex,mat2(.6,-.8,.8,.6)*uv*.0168).rgb-.5;
+        float dry=smoothstep(.035,.93,1.-mask.g+.32*patchNoise.g+.18*big.r);
+        vec3 color=groundCover(uv,bend*.48+spots.yx*.006,dry);
+        gravel=max(gravel,smoothstep(.75,1.28,dry+.53*patchNoise.x+.39*spots.z+.19*scatter.r)*.84);
+        #else
         vec3 field=texture2D(ground,uv*.225+bend).rgb;
         vec3 straw=texture2D(ground,turn*uv*.122-bend.yx).rgb;
         float dry=smoothstep(-.25,.27,big.r+.38*patchNoise.g-.34*roots);
         vec3 color=mix(field,straw,.19+.57*dry);
+        #endif
+        #ifdef BIOME_FIELD
+        color=meadowColor(color,dry)*(.991+.29*big.g+.18*patchNoise.b+.10*spots.r);
+        vec2 grit=scatter.xy*.154+spots.xy*.058+patchNoise.zx*.044;
+        float cavity=(1.+scatter.b*.142+spots.y*.087)*(1.+.2*patchNoise.z);
+        #else
         #ifdef REGIONAL
         color=meadowColor(color,dry)*(.998+.23*big.g+.11*patchNoise.b);
         #else
@@ -430,6 +481,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         #endif
         vec2 grit=scatter.xy*.48+patchNoise.zx*.12;
         float cavity=1.+scatter.b*.10;
+        #endif
         if(gravel>0.){
           // Stony soil catches in the verge and gives way to a dark, damp
           // forest floor under the pines. Rotate its tangent normal back.
@@ -488,11 +540,18 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         float thin=smoothstep(.06,.49,road+scatter.x*.18)*(1.-earth);
         float litter=clamp((1.-mask.b)*1.45+thin*.67+max(0.,big.b-.11)*1.15,0.,1.);
         vec2 stretch=mat2(.885,-.465,.465,.885)*uv;
-        vec3 color=texture2D(ground,uv*.213+big.xy*.13).rgb;
+        #ifdef BIOME_FIELD
+        vec3 motes=texture2D(grainTex,stretch*.0031).rgb-.5;
+        float meadow=smoothstep(.035,.93,1.-mask.g+.32*motes.g+.18*big.r);
+        vec3 color=groundCover(uv,big.xy*.12+motes.yz*.025,meadow);
+        litter=max(litter,smoothstep(.82,1.32,meadow+.7*motes.x)*.72);
+        #else
+        vec3 color=texture2D(ground,(aridTerrain?uv:stretch)*.213+big.xy*.13).rgb;
         float meadow=smoothstep(-.25,.36,big.r);
         #ifndef NATIVE_FAST
-          vec3 other=texture2D(ground,stretch*.105).rgb;
+          vec3 other=texture2D(ground,(aridTerrain?stretch:uv)*.105).rgb;
           color=mix(color,other,meadow*.68);
+        #endif
         #endif
         #ifdef REGIONAL
         color=meadowColor(color,meadow)*(.996+big.g*.24);
@@ -526,7 +585,11 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
           if(earth>0.||detailLevel>1.5)bump=textureGrad(relief,st,dx,dy).rgb;
         #endif
         float near=1.-smoothstep(7.,29.,d);
+        #ifdef BIOME_FIELD
+        vec2 grit=mix(scatter.xy*.25+motes.yz*.09,bump.rg*2.-1.,earth);
+        #else
         vec2 grit=mix(scatter.xy*.71,bump.rg*2.-1.,earth);
+        #endif
         #ifdef STREETS
         pave(uv,color,grit,earth);
         #endif
@@ -557,5 +620,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
       }`})
   mat.name='Meadow, verge and trail'
   if(settings)bindSurface(mat,settings)
+  else if(!terrain.arid)bindSurface(mat,{region:'classic',roads:'trail'})
+  if(terrain.waters?.length)mat.userData.surface={...mat.userData.surface,water:true}
   return terrainMesh(terrain,mat,!!uniforms.paintTex)
 }

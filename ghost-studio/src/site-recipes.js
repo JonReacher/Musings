@@ -81,12 +81,12 @@ export function planSite(map,s){
   // between lots. Non-grid sites have staggered setbacks and rotated yards.
   const pitch=Math.max(18,Math.min(34,Math.sqrt(plot/density)*.83))
   const columns=Math.max(1,Math.floor(width/pitch))
-  const front=plaza?21:fortified?16:18.5
+  const front=s.front??(plaza?21:fortified?16:18.5)
   if(street){
     for(let row=0;row*pitch<b&&lots.length<target;row++){
       for(let i=0;i<columns;i++){
         const u=width*((i+.5)/columns-.5)
-        for(const side of signs)build(u+jitter(1),side*(front+row*pitch+jitter(1.1)),side<0?0:2)
+        for(const side of signs)build(u+jitter(1),side*(front+row*pitch+jitter(s.front!=null&&depth<21?.32:1.1)),side<0?0:2)
       }
       if(plaza)for(const side of signs)for(const end of signs)
         build(side*(front+row*pitch),end*(12+jitter(2)),side<0?3:1)
@@ -175,5 +175,5 @@ export function planSite(map,s){
       items.push(item('blaze',round(o.x-Z[o.r]*d),round(o.z+X[o.r]*d),o.r,o.k==='wreck'?.7:1))
     }
   }
-  return {items,target,warnings}
+  return {items,target,warnings,buildings:lots.length}
 }

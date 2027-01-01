@@ -3,6 +3,7 @@ import {seatActor} from './jeep-model.js'
 import {animate} from './infantry.js'
 import {makeTexture} from './mesh.js'
 import {castOperators,addContacts} from './actor-shadows.js'
+import {poseBounds} from './pose-gl.js'
 import {footShadows} from './sun.js'
 import {operatorRanges,operatorLevel} from './performance.js'
 import {dist2,lerp,PI} from './world.js'
@@ -65,6 +66,16 @@ export function poseActors(view,p,frustum,dt,alpha=1,zoomed=false){
     if(obj.root.visible){
       animate(obj,u,dt,clock,operatorLevel(range2,obj.level,ranges),x,z,view.settings?.motion!==false,view.settings?.combatEffects)
       if(seated)seatActor(view,obj,u)
+      if(!cpu&&obj.level<2){
+        // Only hide the colour mesh. Keep equipment, motion, foot contacts
+        // and the independent sun projection live across a window or door.
+        const mesh=obj.levels[obj.level],walls=view.env.blockers
+        mesh.visible=true
+        if(walls.count||walls.streets){
+          obj.root.updateMatrix()
+          mesh.visible=!walls.hidden(poseBounds(mesh.geometry,obj.palette,obj.root.matrix),true)
+        }
+      }
     }
     // A shadow can still cross the screen after its owner has left it.
     // The bounds include its full length and the slope rotations.

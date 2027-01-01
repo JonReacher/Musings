@@ -173,6 +173,26 @@ test('co-op reserves the larger manifest for terrain missions and rejects incomp
   assert.match(hugeHost.lastError,/too large for co-op/)
 })
 
+test('new landforms and water share the same bed on both peers and refuse pre-landscape guests',t=>{
+  for(const base of ['valley','foothills','rolling']){
+    const w={kind:'lake',x:52,z:-30,level:4,radius:20,seed:74}
+    const landform={size:224,seed:93,base,relief:100,...(base==='rolling'?{waterBodies:[w]}:{})}
+    const map=checkMission({...emptyMap(),version:2,landform})
+    const [host,guest]=deploy(t,map)
+    const ask=guest.partner.packets.find(p=>p.t==='ask')
+    assert.equal(ask.landscape,1)
+    for(const [x,z] of [[0,2],[52,-30],[55,-17],[66,90]])
+      assert.equal(host.app.sim.world.height(x,z),guest.app.sim.world.height(x,z))
+    if(base==='rolling')assert.ok(guest.app.sim.world.height(w.x,w.z)<w.level)
+    const h=create(t,'host','Birch',map),earlier=new EventEmitter(),packets=[]
+    Object.assign(earlier,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
+    h.bind(earlier)
+    earlier.emit('data',JSON.stringify({...ask,landscape:undefined}))
+    h.accept()
+    assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  }
+})
+
 test('v3 co-op transmits authored settings, separates the host time override and omits author notes',t=>{
   const environment={...environmentDefaults,time:'night',sky:'desert',visibility:83,fixtures:false}
   for(const terrain of [{},{landform:{size:192,base:'flat',seed:9,relief:100}}]){

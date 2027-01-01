@@ -77,7 +77,7 @@ test('operations use real dependencies, alternate markers, both rosters and clas
   assert.equal(v.ok,true)
   assert.equal(v.metrics.operations,5)
   assert.equal(v.metrics.soloSpawn.friendlies,5)
-  assert.equal(v.metrics.coopSpawn.friendlies,10)
+  assert.equal(v.metrics.coopSpawn.friendlies,6)
   assert.ok(v.metrics.soloSpawn.enemies<v.metrics.coopSpawn.enemies)
   m.deployment.index=0
   assert.equal(validate(m).ok,true)

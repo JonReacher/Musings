@@ -10,7 +10,8 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(()=>{
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true}))
+    // This check targets fixed screen coordinates with the classic sight.
+    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true,bodycam:false}))
     const frames=[]
     window.requestAnimationFrame=f=>frames.push(f)
     let pad

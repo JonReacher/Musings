@@ -20,7 +20,8 @@ for(const [region,slug] of Object.entries(examples)){
     assert.ok(JSON.stringify(map).length<=transferLimit(map))
     const world=new World(map)
     assert.ok(world.clear(at(map,'alpha'),at(map,'extract'),.4))
-    const s=new Mission(map),p=s.players[0]
+    const s=new Mission(map,{squadRange:45}),p=s.players[0]
+    assert.ok(s.order(0,0,'free'))
     const tick=n=>{for(let i=0;i<n&&s.status==='live';i++)s.step(1/30)}
     function walk(goal){
       let limit=1800

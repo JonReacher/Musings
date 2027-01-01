@@ -10,8 +10,16 @@ export const cases=['forest','town','fire','battle']
 // Keep the four comparison routes unchanged for earlier builds. These
 // two additional routes require the version 5 reader in both fixtures.
 export const operations=['ledger','blackout']
+// Opt-in routes for builds with procedural terrain. Leave the original
+// defaults intact for comparisons to clients without the new map format.
+export const landscapes=['larkspur','nightfall','larkspur-light','nightfall-light']
 
 export function battlefield(id){
+  if(landscapes.includes(id)){
+    const map=read('larkspur-pass/larkspur-pass'+(id.endsWith('-light')?'-light':''))
+    checkMission(map)
+    return {id,map,night:id.startsWith('nightfall'),coop:false}
+  }
   if(operations.includes(id)){
     const map=read('iron-junction'),night=id==='blackout'
     map.deployment={index:1,seed:night?0:42}
@@ -57,6 +65,13 @@ function battle(){
 // At 30 simulation steps per second the 240-frame reference route covers
 // eight seconds. Face the flanks while moving along the same central lane.
 export function command(id,frame,side=0){
+  if(landscapes.includes(id)){
+    // Walk north beside the lake, looking across water and back at the
+    // approach to the village. Cross several streamed grass boundaries.
+    const yaw=-.25+.96*Math.sin(frame/39)
+    return {x:-Math.sin(yaw),z:Math.cos(yaw),yaw,pitch:-.15+.1*Math.sin(frame/48),
+      aim:false,zoom:0,sprint:true,fire:false,crouch:false,revive:null}
+  }
   if(operations.includes(id)){
     // Move exactly 32 m up South Street. Search for three seconds, then
     // approach the warehouse in the new mist. Scan both sides while

@@ -14,7 +14,8 @@ try{
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(()=>{
     window.requestAnimationFrame=()=>0
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',volume:100,rumble:'strong',shake:10,combatEffects:'invalid'}))
+    // Isolate combat shake from the bodycam's independent roll.
+    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',bodycam:false,volume:100,rumble:'strong',shake:10,combatEffects:'invalid'}))
     window.effects=[]
     const draw=CanvasRenderingContext2D.prototype.fillText
     window.labels=[];window.widths=[]

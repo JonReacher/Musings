@@ -20,7 +20,8 @@ try{
   await page.addInitScript(()=>{
     const frames=[]
     window.requestAnimationFrame=fn=>frames.push(fn)
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true}))
+    // The circular mask measured below belongs to the classic camera.
+    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true,bodycam:false}))
     // An old or corrupt preference must never become an unplayable squad.
     if(!localStorage.getItem('ridgeline.squad'))localStorage.setItem('ridgeline.squad','["toString"]')
     const pad={index:0,id:'Xbox',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:[]}

@@ -6,6 +6,7 @@ import * as T from 'three'
 import {packUniform,filterUniform} from '../pack-uniform.mjs'
 import {decodeUniform,compactMesh,dress,dressCartel,fabric,skin} from '../src/rig.js'
 import {populateIdentity} from '../src/identity.js'
+import {jointsFor,bindPose,poseDepth,poseRows,poseBounds} from '../src/pose-gl.js'
 import {createContacts,addContacts,castOperators,projectShadow} from '../src/actor-shadows.js'
 import {sunUniforms} from '../src/sun.js'
 import {height} from '../src/world.js'
@@ -105,6 +106,43 @@ function validateGeometry(suit,budget){
 test('every operator and scout mesh is finite, skinnable and within its draw budget',()=>{
   validateGeometry(rig,[45000,6000,1100])
   validateGeometry(rig.scout,[28000,4000,900])
+})
+
+test('WebGL actor and shadow palettes address the same joint rows as the CPU pose',()=>{
+  const shadow=poseDepth()
+  for(const body of [rig,rig.scout]){
+    const palette=new Float32Array(body.size)
+    for(let i=0;i<palette.length;i++)palette[i]=Math.sin(i*.32)
+    shadow.uniformsNeedUpdate=false
+    bindPose(palette)(null,null,null,null,shadow)
+    assert.equal(shadow.uniforms.poseRows.value,palette)
+    assert.equal(shadow.uniformsNeedUpdate,true)
+    for(const source of body.lods){
+      const n=source.position.length,positions=new Float32Array(n),normals=new Float32Array(n)
+      skin(source,palette,positions,normals)
+      const a=jointsFor(source)
+      assert.equal(a.count,n/3)
+      assert.ok(!a.normalized)
+      const geometry={attributes:{joints:a,position:new T.BufferAttribute(source.position,3)}}
+      const world=new T.Matrix4().makeRotationY(1.05).setPosition(42,3,-17)
+      const bounds=poseBounds(geometry,palette,world),point=new T.Vector3()
+      for(let i=0;i<n;i+=3){
+        assert.ok(bounds.containsPoint(point.fromArray(positions,i).applyMatrix4(world)))
+      }
+      for(let i=0;i<n/3;i+=17){
+        const weight=a.getZ(i)/255
+        for(const [v,w,expected] of [[source.position,1,positions],[source.normals,0,normals]]){
+          for(let j=0;j<3;j++){
+            const row=k=>palette[k]*v[3*i]+palette[k+1]*v[3*i+1]+palette[k+2]*v[3*i+2]+palette[k+3]*w
+            const first=row(4*(a.getX(i)+j)),second=row(4*(a.getY(i)+j))
+            nearly(first+(second-first)*weight,expected[3*i+j])
+          }
+        }
+      }
+    }
+  }
+  assert.throws(()=>bindPose(new Float32Array(poseRows*4+1)),/joint capacity/)
+  shadow.dispose()
 })
 
 test('packed stream keeps all field vertices and only references authored vertices on laptops',async()=>{
@@ -227,8 +265,10 @@ test('team colors, woven patches, facial variations and blink poses stay indepen
     assert.deepEqual(a.position,b.position)
     assert.notEqual(a.position,base.position)
     assert.notEqual(a.colors,colors)
-    a.blink(1,1)
+    const changed=a.blink(1,1)
     assert(a.position.some((v,i)=>v!==b.position[i]))
+    assert(a.position.every((v,i)=>v===b.position[i]||i>=changed.start&&i<changed.start+changed.count))
+    assert.equal(a.blink(1,1),undefined)
     a.blink(1,0)
     b.blink(1,0)
     assert.deepEqual(a.position,b.position)

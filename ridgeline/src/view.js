@@ -13,8 +13,7 @@ import {bakeSun,prepareLight} from './sun.js'
 import {createContacts} from './actor-shadows.js'
 import {createShade,createShadows,poseActors,drawActorShadows} from './field-actors.js'
 import {createResolve} from './resolve.js'
-import {cameraAir} from './atmosphere.js'
-import {infernoFog} from './fog.js'
+import {infernoFog,missionAir} from './fog.js'
 import {weapon,positionWeapon} from './models.js'
 import {resetActor,useLaptopModels,soldierModels} from './infantry.js'
 import {disposeTree} from './mesh.js'
@@ -22,7 +21,8 @@ import {lerp,PI} from './world.js'
 import {eye} from './sim.js'
 import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
-import {aimCamera,sightFov} from './optic.js'
+import {aimCamera,sightFov,glassBounds} from './optic.js'
+import {unbatchScenery} from './scenery-gl.js'
 import {bodycamLens} from './bodycam.js'
 import {Inferno} from './inferno.js'
 import {updateVehicles} from './inferno/models.js'
@@ -94,10 +94,13 @@ export class View {
     this.feedback.reset()
     this.recoil=0;this.power=weaponFor(sim.players[side]).power;this.drawn=sim.players[side].drawn
     this.scoped=false;this.observer=-1;this.opticKey=null
+    this.masked=false
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
     if(reuse){
       // A battlefield can share all its geometry with a classic mission.
-      this.env.infernoGlow=infernoFog(sim.map)
+      const glow=infernoFog(sim.map)
+      if(this.env.infernoGlow!==glow)this.visibility=undefined
+      this.env.infernoGlow=glow
       this.effects.reset()
       this.inferno.reset()
       this.resetActors()
@@ -110,6 +113,7 @@ export class View {
     }else{
       this.buildScene(sim,side)
       this.visibility=sim.map.version>=3?sim.map.environment.visibility:0
+      this.airOverride=null
       this.sceneKey=key
       this.budget.reset()
     }
@@ -129,16 +133,18 @@ export class View {
   updateWeather(){
     const {operation,map,night,fogOverride}=this.sim
     const options=map.version>=3?map.environment:null
-    const visibility=fogOverride??operation?.visibility??options?.visibility??0
-    if(visibility===this.visibility)return
+    const override=fogOverride??(this.variableAir?operation?.visibility:null)
+    const visibility=override??options?.visibility??0
+    if(visibility===this.visibility&&override===this.airOverride)return
     this.visibility=visibility
+    this.airOverride=override
     // A cached deployment can acquire or lose its depth pass without
     // rebuilding scenery. Operations with changing weather already have one.
     if(this.resolve&&!this.variableAir){
       this.resolve.dispose()
       this.resolve=null
     }
-    this.env.air=cameraAir({...options,visibility},night,map.version>=4?map.theater:null)
+    this.env.air=missionAir(map,night,override)
   }
   resetActors(){
     for(const u of this.sim.units){
@@ -148,7 +154,7 @@ export class View {
     }
   }
   buildScene(sim,side){
-    const env=this.env=environment(this.scene,sim,assetQuality(this.settings.assetQuality))
+    const env=this.env=environment(this.scene,sim,assetQuality(this.settings.assetQuality),!this.renderer.software)
     this.people=soldierModels(sim,env.mobile,!!this.renderer.software)
     this.gun=weapon(env.gun,side,weaponFor(sim.players[side]));this.hands.add(this.gun)
     // Glass, the sight dot and flash blend over the finished world. Put
@@ -208,6 +214,7 @@ export class View {
     this.releaseRenderer()
     this.lost=false
     this.renderer=next;this.canvas=next.domElement
+    unbatchScenery(this.scene,this.env)
     useLaptopModels(this.people)
     this.shadows=createShadows(this);this.scene.add(this.shadows)
     // A failed world pass may already have posed the actors for this frame.
@@ -295,7 +302,7 @@ export class View {
       mesh.prevX=u.x;mesh.prevZ=u.z
     }
   }
-  render(elapsed,input,swayX=0,swayY=0,alpha=1,parallel=false){
+  render(elapsed,input,swayX=0,swayY=0,alpha=1,parallel=false,showGlass=false){
     const dt=Math.min(.2,elapsed)
     if(!this.sim||this.disposed||document.hidden||!this.canvas.isConnected)return
     this.frame++
@@ -401,7 +408,7 @@ export class View {
     this.actionKick*=Math.exp(-dt*19)
     if(!this.renderer.software){
       try{
-        this.drawWebGL(alive)
+        this.drawWebGL(alive,showGlass&&alive?glassBounds(this,zoom):null)
         graphicsRecovery.presented()
       }catch{
         this.recoverWebGL()
@@ -415,7 +422,13 @@ export class View {
     }
     this.drawMs=performance.now()-started
   }
-  drawWebGL(alive){
+  // Pause and the tactical map remove the HUD over the last world frame.
+  // Complete its edges once, without advancing the camera or simulation.
+  revealWorld(){
+    if(!this.masked||!this.sim||this.renderer.software||this.lost)return
+    try{this.drawWebGL(true)}catch{this.recoverWebGL()}
+  }
+  drawWebGL(alive,clip=null){
     const cam=this.camera,uniforms=this.env.uniforms,thermal=this.vision===THERMAL
     if(uniforms.thermal.value!==thermal){
       uniforms.thermal.value=thermal
@@ -435,8 +448,39 @@ export class View {
     const pass=resolve?this.resolve:null
     this.renderer.info.reset()
     drawActorShadows(this)
+    this.shadowTriangles=this.renderer.info.render.triangles
     pass?.start(this.renderer,this.canvas.width,this.canvas.height,cam,alive?this.handcam:null,this.env)
     this.renderer.clear()
+    // The same padded scissor applies to the world target and the final
+    // resolve. All shadow passes and unmasked captures retain full coverage.
+    this.masked=!!clip
+    if(clip){
+      this.renderer.setScissor(...clip)
+      this.renderer.setScissorTest(true)
+    }
+    try{
+      this.drawWorld(alive,pass)
+    }finally{
+      if(clip){
+        this.renderer.setScissorTest(false)
+        this.renderer.setScissor(0,0,this.canvas.width,this.canvas.height)
+      }
+    }
+    // ANGLE can fail when it first compiles a vertex-input variant at
+    // draw time, even after a successful link. Only check new programs.
+    const count=this.renderer.info.programs.length
+    if(this.checkedPrograms!==count){
+      this.checkedPrograms=count
+      const gl=this.renderer.getContext(),error=gl.getError()
+      if(error!==gl.NO_ERROR){
+        graphicsRecovery.fail(error===gl.CONTEXT_LOST_WEBGL?'WebGL context lost':
+          'WebGL drawing error (0x'+error.toString(16)+')')
+        throw Error(graphicsRecovery.reason)
+      }
+    }
+  }
+  drawWorld(alive,pass){
+    const cam=this.camera
     if(alive){
       // Split depth ranges so the opaque rifle rejects hidden world
       // fragments even when facing a wall. Keep the original FOV of each
@@ -455,19 +499,7 @@ export class View {
         gl.depthRange(0,1)
       }
     }else this.renderer.render(this.scene,cam)
-    pass?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(uniforms,this.env.night):1,this.sim.wind)
-    // ANGLE can fail when it first compiles a vertex-input variant at
-    // draw time, even after a successful link. Only check new programs.
-    const count=this.renderer.info.programs.length
-    if(this.checkedPrograms!==count){
-      this.checkedPrograms=count
-      const gl=this.renderer.getContext(),error=gl.getError()
-      if(error!==gl.NO_ERROR){
-        graphicsRecovery.fail(error===gl.CONTEXT_LOST_WEBGL?'WebGL context lost':
-          'WebGL drawing error (0x'+error.toString(16)+')')
-        throw Error(graphicsRecovery.reason)
-      }
-    }
+    pass?.draw(this.renderer,this.vision,this.clock,this.vision===NIGHT?nightGain(this.env.uniforms,this.env.night):1,this.sim.wind)
   }
 }
 const actorFrustum=new T.Frustum()

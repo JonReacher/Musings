@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
 import {applyAir,cameraAir,lampGain,skyRadius} from '../src/atmosphere.js'
 import {environmentDefaults} from '../src/environment.js'
-import {infernoFog} from '../src/fog.js'
+import {infernoFog,missionAir} from '../src/fog.js'
 import {infernoMap} from '../src/inferno/map.js'
 import {sampleMist,mistWidth,mistHeight} from '../src/mist.js'
 import {THERMAL} from '../src/vision.js'
@@ -13,6 +13,23 @@ import {sunUniforms} from '../src/sun.js'
 import {NightLights} from '../src/night.js'
 
 const channels=c=>[c&255,c>>>8&255,c>>>16&255]
+
+test('authored landscape haze keeps its depth and color without a moving mist pass',()=>{
+  const url=new URL('../../ghost-studio/examples/larkspur-pass/larkspur-pass.json',import.meta.url)
+  const map=JSON.parse(readFileSync(url))
+  for(const night of [false,true]){
+    const air=missionAir(map,night)
+    assert.equal(sampleMist({air},new PerspectiveCamera()),null)
+    assert.equal(air.density,(Math.sqrt(20)-1)/240**2)
+    assert.deepEqual(air.color,night?[19,31,49]:[173,187,197])
+    assert.equal(missionAir(map,night,120).visibility,120)
+    assert.equal(missionAir(map,night,0),null)
+    assert.equal(missionAir({...map,landform:{base:'foothills'}},night).visibility,0)
+    assert.equal(missionAir({...map,landform:{base:'rolling'}},night).visibility,240)
+    assert.equal(missionAir({...map,battlefield:{}},night).visibility,240)
+    assert.equal(map.environment.visibility,240)
+  }
+})
 
 test('Inferno fog follows battlefield settings and scripted fire scenes, not mission names',()=>{
   const map=path=>JSON.parse(readFileSync(new URL(path+'.json',import.meta.url)))

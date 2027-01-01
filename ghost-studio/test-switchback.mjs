@@ -6,10 +6,12 @@ import {readFileSync} from 'node:fs'
 import {bearing,checkMission,dist,pos,World} from '../ridgeline/src/world.js'
 import {EXFIL,Mission,neutral} from '../ridgeline/src/sim.js'
 
+// Cross outside the longer guard sight lines. A third value waits that
+// many seconds in cover before setting out for the next waypoint.
 playtest('switchback',[
-  [[-49,35],[-61,5],[-54,-29],[-42,-51],[-2,-48],[10,-42],[9,-33]],
-  [[42,37],[45,-17],[44,-42],[20,-54],[10,-42],[9,-33]]
-],[[9,-33],[10,-42],[-1,-46],[-28,-45]])
+  [[-52,55],[-60,38],[-66,4],[-57,-28],[-50,-51,2],[-42,-51],[-2,-48],[8,-42],[9,-33]],
+  [[52,55,1],[64,35],[75,-3],[74,-35],[67,-49,1],[20,-46],[13,-43],[11,-33]]
+],[[9,-33],[11,-41],[-2,-48],[-28,-45]])
 
 const pass=[[-4,25],[1,16],[12,2],[10,-6],[4,-16],[4,-28]]
 playtest('rimrock-pass',[
@@ -62,7 +64,10 @@ function playtest(file,approaches,escape){
         sim.inputs[side].z=0
         assert.ok(sim.status==='won'||dist(player,goal)<Math.max(.22,radius))
       }
-      for(const [x,z] of approach)walk(pos(x,z))
+      for(const [x,z,wait=0] of approach){
+        for(let i=0;i<30*wait;i++)sim.step(dt)
+        walk(pos(x,z))
+      }
       walk(sim.prisoner,2.2)
       assert.equal(sim.nextInteraction(side)?.action,'vip')
       sim.interact(side)

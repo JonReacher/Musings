@@ -26,7 +26,7 @@ export const schema={
   battlefield:['points','bases','preset','squads','waveSeconds','vehicles','barrages','events','territory'],
   territory:['x','z','radius','ratio','hold','minimum','timeLimit','resolution','sides'],
   sides:['start','reserve','interval','wave','cap','starts','spawns','route','vehicles','replacements'],
-  terrain:['base','seed','relief','wallSmoothing','range','site'],
+  terrain:['base','seed','relief','wallSmoothing','range','site','grassDensity','grassZones','waterBodies'],
   environment:Object.keys(environmentDefaults),
   theater:Object.keys(theaterDefaults).filter(k=>k!=='region'),
   regions:['brush','radius','step','at','path','elevation'],

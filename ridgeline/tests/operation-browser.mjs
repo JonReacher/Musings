@@ -17,7 +17,8 @@ try{
   await page.route('https://junction.test/',r=>r.fulfill({path:fixture,contentType:'text/html'}))
   await page.addInitScript(map=>{
     window.requestAnimationFrame=()=>0
-    localStorage['ridgeline.options']=JSON.stringify({mute:true,volume:0,quality:'low'})
+    // This scripted route follows the street centreline with W alone.
+    localStorage['ridgeline.options']=JSON.stringify({mute:true,volume:0,quality:'low',bodycam:false})
     localStorage['ridgeline.maps']=JSON.stringify([map])
   },junction)
   await page.goto('https://junction.test/',{timeout:120000})
@@ -91,7 +92,9 @@ try{
   // A display change leaves the current mission alone until the next load.
   await click('settings')
   await page.locator('[data-opt=assetQuality]').selectOption('basic')
-  await click('back')
+  // The settings screen also has a Done button with the same action.
+  await button('back').and(page.locator('.back')).evaluate(b=>b.click())
+  assert.deepEqual(errors,[])
   assert.equal(await js('g.view.env.assetQuality'),'high')
   await click('op-retry')
   assert.equal(await js('g.view.env.assetQuality'),'basic')

@@ -31,7 +31,8 @@ def test_commands(p):
     js('document.fonts.ready')
     # Exclude WebGL from this set of tests. Exercise both pointer modes using the real event handlers.
     js("""window.g=testGame;g.settings.backend='cpu';g.settings.mute=true;g.input.unlocked=true;
-        g.view={backend:g.settings.backend,forced:false,budget:{resetClock(){}},feedback:{reset(){}},load(){},clear(){},remember(){},render(){},event(){}}""")
+        g.view={backend:g.settings.backend,forced:false,budget:{resetClock(){}},feedback:{reset(){}},
+          load(){this.revealed=false},clear(){},remember(){},render(){},event(){},revealWorld(){this.revealed=true}}""")
     keys = tab.keyboard
     mouse = tab.mouse
 
@@ -115,6 +116,7 @@ def test_commands(p):
     keys.press('Tab')
     fit('#screen,.tm-control')
     assert js('g.screen') == 'map'
+    assert js('g.view.revealed')
     assert 'Bravo' in tab.locator('.tm-other').inner_text().title()
     cx,cy = center('#tm-canvas')
     scale = tab.locator('#tm-canvas').bounding_box()['width']/160

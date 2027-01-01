@@ -100,6 +100,8 @@ test('the sun atlas includes hidden casters and survives camera motion and resol
   const material=new T.ShaderMaterial(),building=new T.Mesh(new T.BoxGeometry(),material)
   const terrain=new T.Mesh(new T.PlaneGeometry()),pines=new T.Mesh(new T.PlaneGeometry(),
     new T.ShaderMaterial({uniforms:{map:{value:leaves}}}))
+  const tile=new T.Mesh(new T.PlaneGeometry())
+  terrain.add(tile)
   const mobile=new T.Mesh(new T.BoxGeometry())
   scene.add(building,terrain,pines,mobile)
   const env={uniforms,material,terrain,cover:{pines}}
@@ -115,12 +117,19 @@ test('the sun atlas includes hidden casters and survives camera motion and resol
       assert.notEqual(bound,saved)
       assert.deepEqual(pines.geometry.drawRange,{start:0,count:Infinity})
       assert.deepEqual(pines.geometry.index.updateRanges,[])
+      // The shallow solar angle used to draw evenly spaced bands on
+      // level ground. Offset both terrain tiles, never nearby props.
+      for(const mesh of blockers.children){
+        const ground=mesh.geometry===terrain.geometry||mesh.geometry===tile.geometry
+        assert.equal(mesh.material.polygonOffset,ground)
+        if(ground)assert.ok(mesh.material.polygonOffsetFactor>1)
+      }
       draws.push(blockers.children.map(mesh=>mesh.geometry))
     }
   }
   building.visible=false
   bakeSun(renderer,scene,env,'medium')
-  assert.deepEqual(draws[0],[building.geometry,terrain.geometry])
+  assert.deepEqual(draws[0],[building.geometry,terrain.geometry,tile.geometry])
   assert.equal(bound,saved)
   const first=env.atlas
   let released=0
@@ -137,7 +146,7 @@ test('the sun atlas includes hidden casters and survives camera motion and resol
   bakeSun(renderer,scene,env,'medium')
   assert.equal(pines.geometry.drawRange.count,3)
   assert.ok(pines.geometry.index.version>before)
-  assert.deepEqual(draws[1],[building.geometry,terrain.geometry,pines.geometry])
+  assert.deepEqual(draws[1],[building.geometry,terrain.geometry,tile.geometry,pines.geometry])
   assert.equal(released,1)
   assert.equal(uniforms.sunDepth.value,env.atlas.depthTexture)
   assert.equal(uniforms.detailLevel.value,1)

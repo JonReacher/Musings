@@ -226,6 +226,7 @@ class GhostCommander {
     if(this.bindingEditor.active)this.bindingEditor.close()
     if(screen!=='game'){
       this.sound.pressure(0)
+      if(this.screen==='game'&&['map','pause','notebook','debrief'].includes(screen))this.view?.revealWorld()
       if(this.view?.canvas)this.view.canvas.style.filter=''
     }
     if(screen!=='game'&&screen!=='map')this.sound.resetRadio()
@@ -351,7 +352,7 @@ class GhostCommander {
         break
       case 'op-brief':
         if(this.run&&!this.sim?.coop){
-          this.sim=null;this.bench.play=null
+          this.sim=null;this.bench.endPlaytest()
           if(this.view)this.view.sim=null
           this.history=[this.playtest?'editor':'menu']
           this.show('brief')
@@ -498,7 +499,7 @@ class GhostCommander {
     this.radial?.close()
     this.net?.destroy();this.net=null
     this.cuePlayer=null
-    this.sim=null;this.history=[];this.bench.play=null;this.run=null
+    this.sim=null;this.history=[];this.bench.endPlaytest();this.run=null
     // Keep one reusable scene only for the round trip back to the editor.
     // Returning to the menu or starting a different map disposes it.
     if(this.view)this.view.sim=null
@@ -522,6 +523,7 @@ class GhostCommander {
       if(this.screen==='game'&&!this.radial.active&&!this.waiting&&!i.zoom)i.fire=true
       this.tapFire=false
     }
+    const profile=this.bench.play,stepStart=profile?performance.now():0
     while(this.acc>=h){
       if(this.acc<2*h)this.view.remember()
       if(this.net?.connected)this.net.step(h,i)
@@ -533,6 +535,7 @@ class GhostCommander {
       i.fire=sustainedFire
       this.acc-=h
     }
+    const simulation=profile?performance.now()-stepStart:0
     this.net?.flushEvents?.()
     const events=sim.events.splice(0)
     if(this.screen==='game'&&!this.waiting&&!document.hidden)this.cuePlayer?.frame(this,events)
@@ -553,7 +556,10 @@ class GhostCommander {
     if(this.screen==='map')this.mapUI.frame(dt)
     let job
     if(this.screen==='game'){
-      job=this.view.render(elapsed,i,this.input.mouseX,this.input.mouseY,this.acc/h,true)
+      profile?.beginDraw(this.view.renderer)
+      try{
+        job=this.view.render(elapsed,i,this.input.mouseX,this.input.mouseY,this.acc/h,true,!this.radial.active)
+      }finally{profile?.endDraw()}
       const renderer=this.view.renderer
       if(renderer?.fallbackReason&&renderer!==this.reportedRenderer){
         this.reportedRenderer=renderer
@@ -562,9 +568,10 @@ class GhostCommander {
       this.sound.frame(sim.players[this.side],dt)
       const finish=()=>{
         if(this.sim!==sim||this.screen!=='game')return
+        const hudStart=profile?performance.now():0
         this.hud.draw(dt)
         showFront(sim,$('#battle-line'),hudLevels(this.settings,this.input.reveal).front)
-        this.bench.rendered()
+        this.bench.rendered(simulation,hudStart)
       }
       if(job)job=job.then(finish)
       else finish()
