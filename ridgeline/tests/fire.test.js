@@ -7,6 +7,7 @@ import {fireLight,fireParticles} from '../src/fire-raster.js'
 import {NightLights,utilityPoles} from '../src/night.js'
 import {sampleLight} from '../src/moonlight.js'
 import {cameraAir} from '../src/atmosphere.js'
+import {sampleMist,mistWidth,mistHeight} from '../src/mist.js'
 import {THERMAL,NIGHT} from '../src/vision.js'
 import {theaterDefaults} from '../src/theater.js'
 import {Batch} from '../src/mesh.js'
@@ -169,6 +170,27 @@ test('skyline roofs follow the regional rim while local sites obey the camera fa
   const distant=scene({},[{...site,z:-600}])
   assert.equal(particles(distant).length,0)
   distant.dispose()
+})
+
+test('Inferno mist scatters the current fire pulse locally on both render paths',()=>{
+  const cam=camera(14),fire=scene({fire:'always'})
+  const air=cameraAir({visibility:65},true)
+  const env={air,night:true,infernoGlow:true,uniforms:sunUniforms()}
+  const unlit=sampleMist(env,cam,1).slice()
+  env.fire=fire
+  const pass=createResolve(false,null,air,fire)
+  const renderer={setRenderTarget(){},render(mesh){if(mesh.isMesh)this.u=mesh.material.uniforms}}
+  pass.start(renderer,640,360,cam,cam,env)
+  pass.draw(renderer,0,1)
+  const lit=renderer.u.mistGrid.value.image.data.slice()
+  assert.deepEqual(lit,sampleMist(env,cam,1))
+  const centre=4*((mistWidth*mistHeight-1)/2)
+  assert(lit[centre]>unlit[centre]+20)
+  assert.equal(lit[centre+3],unlit[centre+3])
+  assert.equal(lit[0],unlit[0])
+  fire.pulses.fill(0)
+  assert.deepEqual(sampleMist(env,cam,1),unlit)
+  pass.dispose();fire.dispose()
 })
 
 test('a daytime WebGL fire resolves against both depth ranges in one instanced sprite pass',()=>{

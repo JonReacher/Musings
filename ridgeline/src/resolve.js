@@ -3,7 +3,8 @@ import {optics,rayVertex,lensFragment} from './optics.js'
 import {nightFragment,nightUniforms,glarePoints} from './night-gl.js'
 import {fireFragment,fireUniforms,fireSprites} from './fire-gl.js'
 import {combatFragment,combatUniforms,setCombatUniforms} from './combat-gl.js'
-import {skyRadius} from './atmosphere.js'
+import {skyRadius,mistHorizon} from './atmosphere.js'
+import {sampleMist,mistWidth,mistHeight,mistScale} from './mist.js'
 import {NORMAL,NIGHT,THERMAL,sensorSeed} from './vision.js'
 
 // Match the software sensor in the existing full-screen pass. The HUD is
@@ -105,6 +106,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
   // Only Enhanced samples between pixels when tracing an edge.
   const filter=enhanced?T.LinearFilter:T.NearestFilter
   const fog=variableAir||air?.density
+  const mist=variableAir||air?.visibility
   const lens=enhanced||night||fog||fire||combat?optics():null
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false,
     depthTexture:lens?.uniforms.sceneZ.value??null,minFilter:filter,magFilter:filter})
@@ -116,6 +118,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
     depthTest:false,depthWrite:false,defines:night?{AFTER_DARK:1}:{},
     uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,...(night?nightUniforms(night):{}),
       ...(fire?.field?fireUniforms(fire):{}),...(lens?combatUniforms():{}),
+      mistGrid:{value:null},mistActive:{value:false},
       airDensity:{value:air?.density??0},airGain:{value:air?.gain??1},
       airColor:{value:air?new T.Vector3(...air.color).multiplyScalar(1/255):variableAir?new T.Vector3():null},
       vision:{value:NORMAL},seed:{value:0},gain:{value:1}},
@@ -130,6 +133,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
       uniform vec2 pixel;
       uniform float airDensity,airGain;
       uniform vec3 airColor;
+      ${mist?'uniform sampler2D mistGrid; uniform bool mistActive;':''}
       varying vec2 st;
       float toneOf(vec3 c){return dot(c,vec3(.264,.659,.077));}
       vec4 rgbaAt(vec2 d){return textureLod(frame,st+pixel*d,0.);}
@@ -173,9 +177,20 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
         // Hands stay clear, sky samples use the panorama radius.
         float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).x;
         float range=z>=1.?${skyRadius}.:z<handLens.x?0.:worldLens.z/(worldLens.x-z+worldLens.y);
-        float t=1./(1.+airDensity*range*range);
+        vec3 tint=airColor;
+        float density=airDensity;
+        ${mist?`
+        if(mistActive){
+          vec2 size=vec2(${mistWidth}.,${mistHeight}.);
+          vec2 uv=(vec2(st.x,1.-st.y)*(size-1.)+.5)/size;
+          vec4 bank=textureLod(mistGrid,uv,0.);
+          if(z>=1.)range=${mistHorizon}.;
+          tint=bank.rgb;
+          density*=bank.a*(255./${mistScale}.);
+        }`:''}
+        float t=1./(1.+density*range*range);
         transmission=t*t;
-        base=mix(airColor,base,transmission);`:''}
+        base=mix(tint,base,transmission);`:''}
         ${air||variableAir?'base*=airGain;':''}
         if(vision==${NIGHT}){
           gl_FragColor=vec4(intensify(base,transmission),1.);
@@ -191,13 +206,13 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
   tri.frustumCulled=false
   const halos=night?glarePoints(night,material.uniforms):null
   const flames=fire?fireSprites(fire,material.uniforms,aperture):null
-  let sceneCamera
+  let sceneCamera,sceneEnv,texture
   return {
     target,enhanced,
     start(renderer,w,h,cam,hand,env){
       target.setSize(w,h)
       step.set(1/w,1/h)
-      sceneCamera=cam
+      sceneCamera=cam;sceneEnv=env
       // A change of stage only updates the depth filter and the light
       // uniforms. Keep the render target and the fire atlas resident.
       if(variableAir&&env.air!==air){
@@ -222,12 +237,27 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
       material.uniforms.vision.value=vision
       material.uniforms.seed.value=sensorSeed(clock)>>>0
       material.uniforms.gain.value=gain
+      // Update the fire pulses before sampling their light in the fog.
       fire?.prepare(sceneCamera,target.width,target.height,clock,air,vision,wind)
+      if(mist){
+        const active=vision!==THERMAL&&!!air?.visibility
+        material.uniforms.mistActive.value=active
+        if(active){
+          const grid=sampleMist(sceneEnv,sceneCamera,clock,wind)
+          if(!texture){
+            texture=new T.DataTexture(grid,mistWidth,mistHeight)
+            texture.magFilter=texture.minFilter=T.LinearFilter
+            material.uniforms.mistGrid.value=texture
+          }
+          texture.image.data=grid
+          texture.needsUpdate=true
+        }
+      }
       renderer.setRenderTarget(null)
       renderer.render(tri,camera)
       halos?.draw(renderer,sceneCamera,vision)
       flames?.draw(renderer,sceneCamera)
     },
-    dispose(){flames?.dispose();halos?.dispose();target.dispose();geometry.dispose();material.dispose()}
+    dispose(){texture?.dispose();flames?.dispose();halos?.dispose();target.dispose();geometry.dispose();material.dispose()}
   }
 }

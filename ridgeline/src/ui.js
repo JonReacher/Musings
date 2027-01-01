@@ -1,3 +1,5 @@
+import {fogPresets} from './fog.js'
+
 export const $=s=>document.querySelector(s)
 export const $$=s=>[...document.querySelectorAll(s)]
 export const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -6,6 +8,21 @@ export function timeField(night,id='time-of-day'){
     <option value="day" ${night?'':'selected'}>Day</option>
     <option value="night" ${night?'selected':''}>Night</option>
   </select></label>`
+}
+// The first stage can replace the visibility chosen by the operation seed
+// before the first frame. A deployment override applies to all stages.
+export function openingVisibility(map,override){
+  const first=map.operation?.stages[0]?.visibility
+  return override??(first>=0?first:map.version>=3?map.environment.visibility:0)
+}
+export function fogField(map,override,id='fog'){
+  const distance=openingVisibility(map,override)
+  return `<label class="field" title="Mission follows the map and any weather changes. Choose a preset to keep the same fog throughout. AI and thermal sights are unaffected.">
+    <span>Fog <span class="fog-distance" aria-live="polite">${distance?distance+' m':'Off'}</span></span>
+    <select id="${id}" aria-label="Fog">
+      <option value="map" ${override==null?'selected':''}>Mission</option>
+      ${fogPresets.map(({visibility,label})=>`<option value="${visibility}" ${override===visibility?'selected':''}>${label}</option>`).join('')}
+    </select></label>`
 }
 export function read(key,fallback){
   try{return JSON.parse(localStorage.getItem('ridgeline.'+key))??fallback}catch{return fallback}

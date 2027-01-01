@@ -20,6 +20,7 @@ import {scopeRadius} from './kits.js'
 import {moonlight,lampGlare} from './moonlight.js'
 import {fireLight,fireParticles} from './fire-raster.js'
 import {applyAir} from './atmosphere.js'
+import {sampleMist} from './mist.js'
 import {combatLight} from './combat-raster.js'
 import {Sensor,NIGHT,THERMAL,nightGain} from './vision.js'
 
@@ -619,7 +620,7 @@ export class Software {
     const {air,fire}=view.env
     if(this.vision!==THERMAL){
       if(view.env.combatLights?.active)combatLight(this,view.camera,view.env.combatLights)
-      if(air)applyAir(this,air)
+      if(air)applyAir(this,air,sampleMist(view.env,view.camera,view.clock,view.sim?.wind))
       if(this.night)lampGlare(this,view.camera,this.night,air)
     }
     this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth,fire)

@@ -1991,6 +1991,53 @@ export function atmosphere(density:f32,gain:f32,sky:f32,r:f32,g:f32,b:f32):void{
   }
 }
 
+// Depth tiles are no longer needed after the worker merge and opaque
+// passes. Reuse their storage for the small RGBA grid shared with WebGL.
+export function mistAddress():i32{return TILES}
+@inline function mistEdge(i:i32,stride:i32,v:f32):f32{
+  const a=f32(load<u8>(i))
+  return a+(f32(load<u8>(i+stride))-a)*v
+}
+@inline function mistChannel(c:v128,a:v128,b:v128,left:f32,delta:f32,u:v128):v128{
+  const color=f32x4.add(float4(left),f32x4.mul(u,float4(delta)))
+  return f32x4.add(f32x4.mul(unpackChannel4(c),a),f32x4.mul(color,b))
+}
+export function mist(density:f32,gain:f32,sky:f32,w:i32,h:i32):void{
+  const stride=w*4,sx=f32(w-1)/f32(width),sy=f32(h-1)/f32(height)
+  // Interpolate the two edges once per span. Four adjacent pixels still
+  // have independent world depths, including across actors and foliage.
+  for(let row=0,i=0;row<height;row++){
+    const y=(f32(row)+.5)*sy,v=y-f32(i32(y))
+    let p=TILES+i32(y)*stride
+    let r=mistEdge(p,stride,v),g=mistEdge(p+1,stride,v)
+    let b=mistEdge(p+2,stride,v),d=mistEdge(p+3,stride,v)*density
+    for(let cell=0,col=0;cell<w-1;cell++){
+      p+=4
+      const rr=mistEdge(p,stride,v),gg=mistEdge(p+1,stride,v)
+      const bb=mistEdge(p+2,stride,v),dd=mistEdge(p+3,stride,v)*density
+      const end=((cell+1)*width+(w-1)/2)/(w-1)
+      if(ASC_FEATURE_SIMD)for(;col+4<=end;col+=4,i+=16){
+        const u=span4((f32(col)+.5)*sx-f32(cell),sx)
+        const depth=v128.load(DEPTH+i)
+        const q=v128.bitselect(float4(sky),depth,f32x4.eq(depth,float4(0.)))
+        const qq=f32x4.mul(q,q),rho=f32x4.add(float4(d),f32x4.mul(u,float4(dd-d)))
+        const k=f32x4.div(qq,f32x4.add(qq,rho))
+        const a=f32x4.mul(float4(gain),f32x4.mul(k,k)),t=f32x4.sub(float4(gain),a)
+        const c=v128.load(RGB+i)
+        store<v128>(RGB+i,exposed4(mistChannel(c,a,t,r,rr-r,u),
+          mistChannel(i32x4.shr_u(c,8),a,t,g,gg-g,u),mistChannel(i32x4.shr_u(c,16),a,t,b,bb-b,u)))
+      }
+      for(;col<end;col++,i+=4){
+        const u=(f32(col)+.5)*sx-f32(cell),c=load<u32>(RGB+i),depth=load<f32>(DEPTH+i)
+        const q=depth==0?sky:depth,qq=q*q,k=qq/(qq+d+(dd-d)*u),a=gain*k*k,t=gain-a
+        store<u32>(RGB+i,exposed(f32(c&255)*a+(r+(rr-r)*u)*t,
+          f32((c>>8)&255)*a+(g+(gg-g)*u)*t,f32((c>>16)&255)*a+(b+(bb-b)*u)*t))
+      }
+      r=rr;g=gg;b=bb;d=dd
+    }
+  }
+}
+
 // Projected flash volume in camera metres. Most receivers of a rifle
 // flash are beyond its reach. Reject entire spans on inverse depth alone.
 export function combatLight(x0:i32,x1:i32,y0:i32,y1:i32,near:f32,far:f32,f:f32,

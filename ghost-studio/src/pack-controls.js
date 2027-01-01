@@ -64,7 +64,7 @@ export function packPreview(panel,markers){
       <p>${sites.length} fire site${sites.length===1?'':'s'} · ${active?'Burning':'Out'}${skyline&&active?' + skyline':''}</p>
       <p class="muted">Place a Fire site from Assets. Scale changes flame height.
         ${region==='europe'?'At scale 0.9 or above, a fire inside a damaged shop or townhouse reaches its upper windows.':''}
-        ${active&&(sites.length||skyline)?'Choose Play fire in 3D.':''} Fire adds light and sound without causing injury.</p>
+        ${active&&(sites.length||skyline)?'Choose Play '+(environment.visibility?'effects':'fire')+' in 3D.':''} Fire adds light and sound without causing injury.</p>
     </div>
     ${markers(map,ed.chart.bound,true)}
     <p class="muted">Apply to keep this look. Use Populate to add scenery. Your objects and grades stay in place.</p>`

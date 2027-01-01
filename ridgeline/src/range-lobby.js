@@ -69,7 +69,7 @@ export class RangeLobby{
       this.refresh()
     }else if(id==='host'||id==='join'){
       room.open(benchProfile(this.name.value,sim.gun,faceOf(sim.card),this.mounted),
-        sim.wind,id==='join'?this.input.value:null,sim.night)
+        sim.wind,id==='join'?this.input.value:null,sim.night,sim.fogOverride)
     }else return false
     return true
   }
@@ -83,13 +83,16 @@ export class RangeLobby{
     const {range:r,sim,room,panel}=this
     const shared=room.ready&&!room.host
     const night=sim.desert&&(shared?room.night:r.app.night)
-    if(sim.night!==night){
+    const fogOverride=shared?room.fogOverride:sim.desert&&r.app.practice?.range?r.app.fogOverride:null
+    if(sim.night!==night||sim.fogOverride!==fogOverride){
       sim.night=night
+      sim.fogOverride=fogOverride
       sim.revision++
     }
-    if(this.previewNight!==sim.night){
+    if(this.previewNight!==sim.night||this.previewFog!==fogOverride){
       this.previewNight=sim.night
-      landscapeReady.then(()=>firingLine(r.el('.firing-line'),sim.night,r.scene.high))
+      this.previewFog=fogOverride
+      landscapeReady.then(()=>firingLine(r.el('.firing-line'),sim.night,r.scene.high,fogOverride))
     }
     if(room.ready&&sim.bench!==room.seat)sim.moveBench(room.seat)
     if(shared&&(sim.wind.mph!==room.wind.mph||sim.wind.heading!==room.wind.heading)){
@@ -127,7 +130,8 @@ export class RangeLobby{
     r.el('.range-line').innerHTML=room.ready?room.members.map((m,i)=>m?
       `<span style="--tint:${benchTint(i)}">${number(i)} ${esc(m.name)} · ${m.hits}/${m.shots}</span>`:'').join(''):''
     panel.querySelector('[role=status]').textContent=room.status||(room.ready?
-      room.host?'Share this code with up to three friends. You control the wind.':'Connected. The host controls the wind. Each bench keeps its own score.':
+      (room.host?'Share this code with up to three friends. You control the wind.':'Connected. The host controls the wind. Each bench keeps its own score.')+
+        (sim.fogOverride?' Fog visibility is '+sim.fogOverride+' m.':''):
       'Pick a bench or host a private WebRTC range. Anyone with the code can join. Only share it with people you trust.')
     r.labels()
   }

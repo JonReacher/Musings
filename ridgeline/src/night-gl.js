@@ -109,15 +109,17 @@ export function glarePoints(field,uniforms){
       uniform vec4 worldLens;
       uniform vec2 pixel;
       uniform float airDensity,airGain;
+      uniform bool mistActive;
       varying vec3 source,light;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         float d=-p.z;
         if(d<.25||d>155.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
         gl_Position=projectionMatrix*p;
-        gl_PointSize=min(.47/pixel.y,8.*lampShape.x*worldLens.w/d+.024/pixel.y);
-        source=vec3(.5+.5*gl_Position.xy/gl_Position.w,worldLens.x+worldLens.y-worldLens.z/(d-.21));
         float t=1.+airDensity*d*d;
+        float spread=mistActive?1.+1.65*(1.-1./t):1.;
+        gl_PointSize=min(.47/pixel.y,(8.*lampShape.x*worldLens.w/d+.024/pixel.y)*spread);
+        source=vec3(.5+.5*gl_Position.xy/gl_Position.w,worldLens.x+worldLens.y-worldLens.z/(d-.21));
         light=voltage(position.xz)*lightColor*lampShape.y*min(1.,36./d)/255.*(airGain/(t*t));
       }`,
     fragmentShader:`

@@ -1,10 +1,11 @@
 // One PeerJS host and up to three independent shooters. The host assigns
-// seats, time of day and wind. No mission squads, map edits or saves cross this
+// seats, time of day, fog and wind. No mission squads, map edits or saves cross this
 // channel. Each client runs its own bench physics and reports impacts.
 import {callSign,cleanCode,inviteCode,letterCode,peerLib} from './network.js'
 import {decodeBuild,encodeBuild} from './arsenal.js'
 import {benches,paper,plate,yardLines} from './range-session.js'
 import {windFor} from './scope.js'
+import {isFogPreset} from './fog.js'
 
 const prefix='ghost-sierra-1-'
 const index=(v,n)=>Number.isInteger(v)&&v>=0&&v<n
@@ -57,7 +58,7 @@ export class RangeRoom{
     peer?.destroy()
     this.change()
   }
-  async open(profile,wind,code=null,night=false){
+  async open(profile,wind,code=null,night=false,fogOverride=null){
     if(this.active)return
     const host=this.host=code===null
     this.code=host?inviteCode():cleanCode(code)
@@ -65,6 +66,7 @@ export class RangeRoom{
     const generation=++this.generation
     this.wind=wind
     this.night=night
+    this.fogOverride=fogOverride
     this.profile=profile
     this.status=host?'Opening range…':'Requesting a bench…'
     this.change()
@@ -148,13 +150,14 @@ export class RangeRoom{
   publish(){
     this.status=''
     for(const [c,seat] of this.links)if(seat>=0)
-      send(c,{t:'state',seat,members:this.members,night:this.night,wind:[this.wind.mph,this.wind.heading]})
+      send(c,{t:'state',seat,members:this.members,night:this.night,fog:this.fogOverride??undefined,wind:[this.wind.mph,this.wind.heading]})
     this.change()
   }
   receive(c,msg){
     if(msg.t==='full'){this.close('All four benches are occupied.');return}
     if(msg.t==='state'){
       if(!index(msg.seat,benches)||!Array.isArray(msg.members)||msg.members.length!==benches)return
+      if(msg.fog!==undefined&&!isFogPreset(msg.fog))return
       const members=msg.members.map((m,i)=>{
         const u=member(m,i)
         if(!u)return null
@@ -171,6 +174,7 @@ export class RangeRoom{
       this.seat=msg.seat
       this.members=members
       this.night=msg.night===true
+      this.fogOverride=msg.fog??null
       this.wind=windFor(msg.wind?.[0],msg.wind?.[1])
       this.status='';this.ready=true;this.change()
     }else if(this.ready&&msg.seat!==this.seat&&index(msg.seat,benches)&&validEvent(msg)){

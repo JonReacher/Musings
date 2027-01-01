@@ -1,6 +1,7 @@
 import vista from '../assets/sierra-seca.webp'
 import deck from '../assets/range-bench.webp'
 import {rng} from './world.js'
+import {cameraAir,lampGain} from './atmosphere.js'
 import {benchSpacing,benches} from './range-session.js'
 import {landscapeImage} from './high/materials.js'
 
@@ -58,7 +59,20 @@ function afterDark(image){
   dark.set(image,canvas)
   return canvas
 }
-export function mesa(c,w,h,f,yaw,pitch,night=false,high=false){
+// The fixed range photograph has no depth buffer. Reconstruct the ground
+// from its horizon and keep the high sky, bench and hands clear.
+function rangeMist(c,w,h,f,y,night,visibility){
+  const air=cameraAir({visibility},night)
+  const tint=night?'25,36,53':'196,190,178'
+  const mist=c.createLinearGradient(0,y-.5*f,0,y+.5*f)
+  for(const [height,distance] of [[-.5,0],[-.23,24],[-.12,48],[-.05,130],[0,950],
+    [.01,162],[.02,81],[.04,40.5],[.08,20.25],[.16,10.125],[.5,3.24]])
+    mist.addColorStop(.5+height,'rgba('+tint+','+(1-lampGain(air,distance))+')')
+  c.fillStyle=mist
+  c.fillRect(-w/2,-h/2,w,h)
+}
+
+export function mesa(c,w,h,f,yaw,pitch,night=false,high=false,visibility=0){
   const y=f*Math.tan(pitch)
   c.fillStyle='#a0988b';c.fillRect(-w/2,-h/2,w,h)
   if(!ridge.naturalWidth)return
@@ -86,6 +100,7 @@ export function mesa(c,w,h,f,yaw,pitch,night=false,high=false){
     c.fillStyle=glow;c.fillRect(mx-r,my-r,2*r,2*r)
     c.fillStyle='#f3f8ff';c.beginPath();c.arc(mx,my,height*.007,0,Math.PI*2);c.fill()
   }
+  if(visibility)rangeMist(c,w,h,f,y,night,visibility)
   c.restore()
 }
 
@@ -122,11 +137,16 @@ export function bench(c,w,h,f,bench,p,night=false,high=false){
 
 // The lobby looks over the entire firing line, aligned with the seat list.
 // Foreshorten the near edge of each deck toward the common vanishing point.
-export function firingLine(canvas,night=false,high=false){
+export function firingLine(canvas,night=false,high=false,visibility=0){
   const {width:w,height:h}=canvas,c=canvas.getContext('2d')
   const peaks=background(high),wood=tabletop(high)
   c.imageSmoothingQuality='high'
   c.drawImage(night?afterDark(peaks):peaks,0,h*.575-w/3*horizon,w,w/3)
+  if(visibility){
+    c.save();c.translate(w/2,h/2)
+    rangeMist(c,w,h,w/3,h*.075,night,visibility)
+    c.restore()
+  }
   const deck=night?afterDark(wood):wood
   const spacing=w/benches,top=Math.round(h*.59),depth=h-top
   for(let i=0;i<benches;i++){

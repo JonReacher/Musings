@@ -3,6 +3,7 @@
 import {rng,TAU} from './world.js'
 import {NightLights} from './night.js'
 import {skyRadius} from './atmosphere.js'
+import {sampleLight} from './moonlight.js'
 import {NIGHT,THERMAL} from './vision.js'
 import {burningSills,windowFire} from './fire-windows.js'
 import {STREAK,carry,particleLimit} from './embers.js'
@@ -85,6 +86,13 @@ class Fire{
     this.particles=new Float32Array((sites.length*particleLimit(high)+horizon.length*24)*stride)
   }
   dispose(){this.field?.texture.dispose()}
+  // Use the same occluded light and flicker as the surrounding masonry.
+  radiance(x,y,z){
+    const light=sampleLight(this.field,x,y,z)
+    if(!light)return 0
+    const p=this.pulses
+    return ((light&255)*p[0]+(light>>8&255)*p[1]+(light>>16&255)*p[2])/255
+  }
   prepare(camera,w,h,t,air,mode,wind){
     this.count=0
     this.w=w;this.h=h

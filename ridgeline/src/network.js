@@ -8,7 +8,8 @@ import {advanceSight,recoil} from './handling.js'
 import {recoverPressure,strength,strengthName} from './suppression.js'
 import {startCycle,tickCooldown} from './firing.js'
 import {windFor} from './scope.js'
-import {$,btn,head,esc,ico,toast,key,timeField} from './ui.js'
+import {$,btn,head,esc,ico,toast,key,timeField,fogField,openingVisibility} from './ui.js'
+import {isFogPreset} from './fog.js'
 import {Scenario,checkMission,clamp,deploymentWorld,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
 import {hasLandform} from './landform.js'
 import {deploymentNight} from './environment.js'
@@ -958,7 +959,7 @@ export class Online {
     this.peer=null;this.partner=null;this.pending=null
     this.generation=0;this.ready=false;this.revision=0;this.lastSeen=0
     this.map=null;this.level='regular';this.night=false;this.lastError='';this.direct=false
-    this.selection=null;this.preview=null;this.planSource=null
+    this.selection=null;this.preview=null;this.planSource=null;this.fogOverride=null
     this.invite='';this.requestedCode='';this.session=0;this.suspended=false
     this.squads=[normalizeSquad(app.squad),null];this.edits=[0,0];this.editing=false
     this.partnerSlot=-1
@@ -1002,7 +1003,7 @@ export class Online {
     this.destroy()
     this.stage='entry';this.role='';this.lastError='';this.opponent='';this.ready=false
     this.map=null;this.depot=false;this.code='';this.direct=false;this.directConfig=null;this.invite='';this.latency=0;this.transit=null;this.ticket=''
-    this.selection=null;this.preview=null;this.planSource=null
+    this.selection=null;this.preview=null;this.planSource=null;this.fogOverride=null
     this.suspended=false;this.ticks=0;this.streaming=false;this.signallerDown=false
     this.session=0;this.revision=0;this.busy=false
     this.squads=[normalizeSquad(this.app.squad),null];this.edits=[0,0];this.editing=false
@@ -1061,8 +1062,17 @@ export class Online {
   setOperation(value){
     if(this.map?.version!==5||this.role!=='host'||this.stage!=='lobby'||this.suspended||this.connected)return false
     if(this.sameSelection(value))return false
+    const previous=this.selection
     try{this.resolveSelection(value)}
     catch(e){notice('Cannot deploy this selection. '+e.message,6500);this.render();return false}
+    if(previous?.index!==this.selection.index)this.fogOverride=null
+    this.offerMap();this.render()
+    return true
+  }
+  setFog(value){
+    if(this.role!=='host'||this.stage!=='lobby'||this.suspended||this.connected||
+      value===this.fogOverride||value!==null&&!isFogPreset(value))return false
+    this.fogOverride=value
     this.offerMap();this.render()
     return true
   }
@@ -1244,7 +1254,7 @@ export class Online {
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
         send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,jeeps:1,placedJeeps:1,
-          environment:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,squadOps:SQUAD_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
+          environment:1,fog:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,squadOps:SQUAD_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
       }
     }
     channel.on('data',raw=>{
@@ -1308,6 +1318,7 @@ export class Online {
       channel.jeeps=p.jeeps===1
       channel.placedJeeps=channel.jeeps&&p.placedJeeps===1
       channel.environment=p.environment===1
+      channel.fog=p.fog===1
       channel.theater=p.theater===1
       channel.story=p.story===STORY_REVISION
       channel.operations=p.operations===OPERATION_REVISION
@@ -1537,6 +1548,11 @@ export class Online {
       this.decline(this.partner,'version')
       return
     }
+    if(this.fogOverride!==null&&!this.partner.fog){
+      notice('Your partner needs the fog update. Choose Mission under Fog to use the original weather.')
+      this.decline(this.partner,'version')
+      return
+    }
     if(landform&&!this.partner.landform){
       notice('Your partner needs the terrain update to play this mission.')
       this.decline(this.partner,'version')
@@ -1555,6 +1571,7 @@ export class Online {
     const text=JSON.stringify(village?SIESTA:builtIn?ASH_CROSSING:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
     if(parts>mapChunks(landform||environment,squad)){this.fail('This mission is too large for co-op transfer.');return}
     let sent=send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
+      fog:this.fogOverride??undefined,
       ...(this.jeeps?{jeeps:1}:{}),
       ...(hasStory(this.map)?{story:STORY_REVISION}:{}),
       ...(operations?{operations:squad?SQUAD_REVISION:OPERATION_REVISION,selection:this.selection}:{}),
@@ -1569,6 +1586,7 @@ export class Online {
     const squad=p.operations===SQUAD_REVISION
     if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=(this.transit?.id??this.revision)||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment,squad))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
+    if(p.fog!==undefined&&!isFogPreset(p.fog)){this.fail('The host sent an invalid fog setting.');return}
     if(p.story!==undefined&&p.story!==STORY_REVISION){this.fail('Incompatible Story operation.');return}
     if(p.territory!==undefined&&(p.territory!==TERRITORY_REVISION||p.inferno!==INFERNO_REVISION)){
       this.fail('The host sent an incompatible Territorial Supremacy mission. Load the same version of Ghost Commander.')
@@ -1589,7 +1607,7 @@ export class Online {
       catch{this.fail('The host sent an invalid mission or seed.');return}
     }
     this.transit={id:p.id,squad,story:p.story===STORY_REVISION,jeeps:p.jeeps,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
-      who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),selection,text:'',
+      who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),fogOverride:p.fog??null,selection,text:'',
       alpha:p.alpha,locked:p.locked,battlefield:p.inferno===INFERNO_REVISION,territory:p.territory===TERRITORY_REVISION}
     this.ready=false
     this.arm(22000,'The mission transfer stopped. Ask the host to re-open the room.')
@@ -1615,7 +1633,7 @@ export class Online {
         if(this.preview.operation&&this.night!==t.night)throw Error('Operation time mismatch.')
       }else{this.preview=null;this.selection=null;this.planSource=null}
     }catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
-    this.opponent=t.who;this.level=t.level;this.night=t.night;this.revision=t.id
+    this.opponent=t.who;this.level=t.level;this.night=t.night;this.fogOverride=t.fogOverride;this.revision=t.id
     this.jeeps=t.jeeps===1
     this.suspended=!!t.locked
     this.squads=[t.alpha,t.locked||this.squads[1]||normalizeSquad(this.app.squad)]
@@ -1693,7 +1711,7 @@ export class Online {
       // The first real click enters mouse look instead of firing a bullet.
       const wasUnlocked=a.input.unlocked
       if(side===1)a.input.unlocked=true
-      a.start(this.map,side,true,this.level,this.squads,this.night,this.selection??undefined)
+      a.start(this.map,side,true,this.level,this.squads,this.night,this.selection??undefined,this.fogOverride)
       a.input.unlocked=wasUnlocked
       if(!a.sim||a.sim===previous){this.fail('Could not start multiplayer. Check WebGL support and try again.');return}
     }
@@ -2075,6 +2093,7 @@ export class Online {
       `<option value="${id}" ${id===preset?'selected':''}>${id[0].toUpperCase()+id.slice(1)}</option>`).join('')}</select></label>`:''
     const label=zone?'Territorial Supremacy':op?op.name:intel?'Intel':'Rescue'
     const time=this.night?'Night':'Day'
+    const visibility=openingVisibility(resolved,this.fogOverride)
     const first=op?.stages[0].goals.find(g=>!g.optional&&!g.after)
     const reserves=zone?.sides?.map(s=>s.reserve)
     const stock=reserves?`<span class="net-op-hint">Opening reserves · Friendly ${reserves[0]} · Enemy ${reserves[1]}</span>`:''
@@ -2092,9 +2111,10 @@ export class Online {
           <label class="field grow">Mission<select id="net-map" ${playtest?'disabled':''}>${maps}</select></label>
           <label class="field">Difficulty<select id="net-level">${levels}</select></label>
           ${op?`<div class="field net-op-time">Time<span>${time}</span></div>`:timeField(this.night,'net-time')}
+          ${fogField(resolved,this.fogOverride,'net-fog')}
         </div>${intensity}${operationFields(this.map,this.selection,'net-op')}`:`
           ${op?`<div class="net-choice" aria-live="polite"><strong>${esc(label)}</strong><span class="mono">Seed ${this.selection.seed}</span></div>`:''}
-          <div class="cap muted">${op?'Operation':label} &nbsp; / &nbsp; ${LEVELS[this.level]} &nbsp; / &nbsp; ${time}${preset?' &nbsp; / &nbsp; '+esc(preset):''}</div>`}
+          <div class="cap muted">${op?'Operation':label} &nbsp; / &nbsp; ${LEVELS[this.level]} &nbsp; / &nbsp; ${time}${preset?' &nbsp; / &nbsp; '+esc(preset):''} &nbsp; / &nbsp; Fog ${visibility?visibility+' m':'off'}</div>`}
         <div class="net-lineup">${this.lobbyLineup()}</div>
         ${host&&full?btn('Remove guest','net-dismiss','close','slim danger net-remove'):''}
       </section>
@@ -2152,8 +2172,10 @@ export class Online {
         this.map=previous;app.choice=choice;this.depot=depot
         notice('Cannot host this mission. '+e.message,6500);this.render();return
       }
+      this.fogOverride=null
       this.offerMap();this.render()
     }
+    $('#net-fog')?.addEventListener('change',e=>this.setFog(e.target.value==='map'?null:+e.target.value))
     $('#net-intensity')?.addEventListener('change',e=>this.setIntensity(e.target.value))
     $('#net-time')?.addEventListener('change',e=>{
       this.night=e.target.value==='night'
@@ -2169,7 +2191,7 @@ export class Online {
       new Chart($('#net-chart'),this.preview||this.map).draw()
       app.setup.highlight(this)
     }
-    if(['net-map','net-level','net-time','net-intensity','net-op-index','net-op-seed'].includes(focus))document.getElementById(focus)?.focus({preventScroll:true})
+    if(['net-map','net-level','net-time','net-fog','net-intensity','net-op-index','net-op-seed'].includes(focus))document.getElementById(focus)?.focus({preventScroll:true})
     else if(app.pad){
       const active=action&&[...screen.querySelectorAll('button:not(:disabled)')].find(b=>b.dataset.do===action)
       const next=active||$('[data-do="net-deny"],#screen .primary:not(:disabled),[data-do="net-copy"],[data-do="net-ready"]')||$('[data-do="net-setup"]')

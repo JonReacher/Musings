@@ -1,4 +1,5 @@
 import {THERMAL} from './vision.js'
+import {cameraAir,lampGain} from './atmosphere.js'
 import {sightAngles} from './handling.js'
 import {mesa,bench,landscapeReady} from './mesa.js'
 import {PI,rng,clamp} from './world.js'
@@ -205,9 +206,10 @@ function targetLight(c,k){
   disc(c,0,0,1.28*k,halo(c,0,0,1.28*k,'#fff9db8f','#ffe9ab26','#ffe5a900'))
   c.restore()
 }
-function outdoor(c,w,h,f,session,p,night,high){
-  const {wind,targets,card:focus}=session
-  mesa(c,w,h,f,p.yaw,p.pitch,night,high)
+function outdoor(c,w,h,f,session,p,night,high,visibility,layer){
+  const {targets,card:focus}=session
+  mesa(c,w,h,f,p.yaw,p.pitch,night,high,visibility)
+  const air=visibility?cameraAir({visibility},night):null
   const sp=Math.sin(p.pitch),cp=Math.cos(p.pitch)
   // Aim the camera and trace rounds against the same angular target faces.
   for(let i=targets.length-1;i>=0;i--){
@@ -216,40 +218,20 @@ function outdoor(c,w,h,f,session,p,night,high){
     const k=f/(depth*t.range),x=f*Math.sin(angle)/depth,y=f*sp/cp
     if(Math.abs(x)>w/2+3*k||Math.abs(y)>h/2+3*k)continue
     c.save();c.translate(x,y)
-    const steel=t.steel,r=(steel?plate:paper)*k
-    if(night){
-      c.save();c.translate(0,1.62*k);c.scale(1,.19)
-      disc(c,0,0,2*k,halo(c,0,0,2*k,'#ffdc8c8a','#ffe9ab2c','#ffe5a900'))
-      c.restore()
-    }
-    c.fillStyle='#45342a80';c.beginPath();c.ellipse(.63*k,1.62*k,1.25*k,.045*k,0,0,PI*2);c.fill()
-    for(const side of [-1,1]){
-      const dx=side*(steel?.68:.54)*k
-      rect(c,dx,-.8*k,Math.max(.7,.07*k),2.42*k,'#352d24')
-      rect(c,dx,-.8*k,.023*k,2.42*k,'#bba374')
-      if(steel)rect(c,side*.15*k,-.77*k,.027*k,.5*k,'#191b19')
-    }
-    rect(c,-.784*k,-.85*k,1.568*k,.09*k,'#242326')
-    if(steel)steelFace(c,t,r)
-    else{
-      rect(c,-r*1.05,-r*1.05,r*2.1,r*2.1,'#4e3829')
-      card(c,{...t,desert:true,station:t.index,stats:t},r)
-      // A visible windsock on each frame, pointing with the crosswind.
-      const force=wind.mph/30,dx=clamp((wind.x*t.cos+wind.z*t.sin)/6,-1,1)
-      rect(c,-.74*k,-1.87*k,Math.max(.7,.025*k),1.04*k,'#332f29')
-      c.save();c.translate(-.725*k,-1.84*k)
-      c.rotate(Math.atan2(1-force*.95,dx*1.65))
-      c.scale(k*(.53+.47*Math.abs(dx)),k)
-      for(let j=0;j<5;j++)rect(c,.22*j,.018*j-.16,.222,.32-.036*j,j%2?'#f4efca':'#ee491c')
-      c.restore()
-      if(k>11){
-        rect(c,-.65*k,.87*k,1.3*k,.45*k,'#20201f')
-        c.fillStyle='#fff4d7';c.textAlign='center';c.textBaseline='middle'
-        c.font='bold '+.36*k+'px monospace'
-        c.fillText(String(yardLines[t.index]),0,1.1*k)
-      }
-    }
-    if(night)targetLight(c,k)
+    // Fade a whole stand as one surface. Applying alpha separately to
+    // each scoring ring would leave a black bullseye in dense fog.
+    if(air){
+      const size=Math.ceil(6*k+8)
+      if(layer.width<size||layer.height<size)layer.width=layer.height=size
+      const target=layer.getContext('2d')
+      target.clearRect(0,0,size,size)
+      target.save();target.translate(size/2,size/2)
+      stand(target,session,t,k,night)
+      target.restore()
+      c.globalAlpha=lampGain(air,t.range)
+      c.drawImage(layer,0,0,size,size,-size/2,-size/2,size,size)
+      c.globalAlpha=1
+    }else stand(c,session,t,k,night)
     // A lane marker above the selected stand, clear of both scoring faces.
     if(t===focus&&k<35){
       const a=-k*2-12
@@ -259,6 +241,43 @@ function outdoor(c,w,h,f,session,p,night,high){
     c.restore()
   }
   bench(c,w,h,f,session.bench,p,night,high)
+}
+function stand(c,session,t,k,night){
+  const {wind}=session
+  const steel=t.steel,r=(steel?plate:paper)*k
+  if(night){
+    c.save();c.translate(0,1.62*k);c.scale(1,.19)
+    disc(c,0,0,2*k,halo(c,0,0,2*k,'#ffdc8c8a','#ffe9ab2c','#ffe5a900'))
+    c.restore()
+  }
+  c.fillStyle='#45342a80';c.beginPath();c.ellipse(.63*k,1.62*k,1.25*k,.045*k,0,0,PI*2);c.fill()
+  for(const side of [-1,1]){
+    const dx=side*(steel?.68:.54)*k
+    rect(c,dx,-.8*k,Math.max(.7,.07*k),2.42*k,'#352d24')
+    rect(c,dx,-.8*k,.023*k,2.42*k,'#bba374')
+    if(steel)rect(c,side*.15*k,-.77*k,.027*k,.5*k,'#191b19')
+  }
+  rect(c,-.784*k,-.85*k,1.568*k,.09*k,'#242326')
+  if(steel)steelFace(c,t,r)
+  else{
+    rect(c,-r*1.05,-r*1.05,r*2.1,r*2.1,'#4e3829')
+    card(c,{...t,desert:true,station:t.index,stats:t},r)
+    // A visible windsock on each frame, pointing with the crosswind.
+    const force=wind.mph/30,dx=clamp((wind.x*t.cos+wind.z*t.sin)/6,-1,1)
+    rect(c,-.74*k,-1.87*k,Math.max(.7,.025*k),1.04*k,'#332f29')
+    c.save();c.translate(-.725*k,-1.84*k)
+    c.rotate(Math.atan2(1-force*.95,dx*1.65))
+    c.scale(k*(.53+.47*Math.abs(dx)),k)
+    for(let j=0;j<5;j++)rect(c,.22*j,.018*j-.16,.222,.32-.036*j,j%2?'#f4efca':'#ee491c')
+    c.restore()
+    if(k>11){
+      rect(c,-.65*k,.87*k,1.3*k,.45*k,'#20201f')
+      c.fillStyle='#fff4d7';c.textAlign='center';c.textBaseline='middle'
+      c.font='bold '+.36*k+'px monospace'
+      c.fillText(String(yardLines[t.index]),0,1.1*k)
+    }
+  }
+  if(night)targetLight(c,k)
 }
 export class RangeScene{
   constructor(high=false){
@@ -279,11 +298,12 @@ export class RangeScene{
     }
     if(session.desert){
       const night=session.night&&renderer.vision!==THERMAL
-      if(this.night!==night||this.revision!==session.revision||this.f!==f||this.w!==w||this.h!==h||!this.outside){
-        this.night=night;this.outside=true
+      const visibility=renderer.vision===THERMAL?0:session.fogOverride??0
+      if(this.visibility!==visibility||this.night!==night||this.revision!==session.revision||this.f!==f||this.w!==w||this.h!==h||!this.outside){
+        this.night=night;this.outside=true;this.visibility=visibility
         this.revision=session.revision;this.f=f;this.w=w;this.h=h
         ctx.save();ctx.translate(w/2,h/2)
-        outdoor(ctx,w,h,f,session,sight,night,this.high)
+        outdoor(ctx,w,h,f,session,sight,night,this.high,visibility,this.base)
         ctx.restore()
         baseColor.set(new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer))
       }
@@ -296,8 +316,11 @@ export class RangeScene{
       this.outside=false;this.f=f;this.w=w;this.h=h
       this.base.width=w+2*pad;this.base.height=h+2*pad
       const c=this.base.getContext('2d')
+      // Outdoor target layers reuse this canvas at the origin.
+      c.save()
       c.translate(w/2+pad,h/2+pad)
       hall(c,this.base.width,this.base.height,f,this.grain,this.high)
+      c.restore()
       this.revision=null
     }
     if(this.revision!==session.revision){

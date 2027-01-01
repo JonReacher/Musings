@@ -16,6 +16,7 @@ import {NightLights,utilityPoles} from './night.js'
 import {createFire} from './fire.js'
 import {streetSurface} from './theater.js'
 import {cameraAir,skyRadius} from './atmosphere.js'
+import {infernoFog} from './fog.js'
 import {dressVillage} from './village.js'
 import {paintedAtlas} from './high/atlas.js'
 import {firCrown} from './high/botany.js'
@@ -280,7 +281,7 @@ export function environment(scene,sim,assetQuality='basic'){
   for(const batch of tiles.values())pack(batch)
   const treeCount=options?.backdrop==='open'?authoredTrees:trees.length
   const cover=foliage(scene,trees,bushes,sim,uniform,random,high,treeCount)
-  return {assetQuality,sky,air,night,fire,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  return {assetQuality,land:rim,sky,air,infernoGlow:infernoFog(sim.map),night,fire,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
