@@ -2,6 +2,7 @@ import {Box3,Frustum,Matrix4,PerspectiveCamera,Raycaster,Scene,Vector3} from 'th
 import {at,clamp,cleanMap,fieldTypes,pos,size,World} from '../../ridgeline/src/world.js'
 import {environment} from '../../ridgeline/src/landscape.js'
 import {cameraAir} from '../../ridgeline/src/atmosphere.js'
+import {infernoFog} from '../../ridgeline/src/fog.js'
 import {environmentDefaults} from '../../ridgeline/src/environment.js'
 import {footprintRange,placement} from '../../ridgeline/src/grounding.js'
 import {disposeTree} from '../../ridgeline/src/mesh.js'
@@ -132,7 +133,8 @@ export class Perspective{
     const lastTerrain=preview??operation?.geometryKey??this.editor.lastTerrain
     const options=map.version>=3?map.environment:environmentDefaults,night=options.time==='night'
     const lighting=JSON.stringify([night,night&&options.fixtures,options.sky,options.backdrop,map.theater,map.collectIntel])
-    const atmosphere=JSON.stringify([options.visibility,options.exposure])
+    const infernoGlow=infernoFog(map)
+    const atmosphere=JSON.stringify([options.visibility,options.exposure,infernoGlow])
     const {assetQuality}=this.editor.app.settings
     const extract=at(map,'extract')
     // Removing a marker shifts array indices even when scenery is unchanged.
@@ -150,6 +152,7 @@ export class Perspective{
       // Keep the terrain, light field, foliage and pick meshes intact.
       if(this.atmosphere===atmosphere)return false
       this.atmosphere=atmosphere
+      this.env.infernoGlow=infernoGlow
       this.env.air=cameraAir(options,night,map.version>=4?map.theater:null)
       return true
     }

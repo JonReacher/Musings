@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
 import {applyAir,cameraAir,lampGain,skyRadius} from '../src/atmosphere.js'
 import {environmentDefaults} from '../src/environment.js'
+import {infernoFog} from '../src/fog.js'
+import {infernoMap} from '../src/inferno/map.js'
 import {sampleMist,mistWidth,mistHeight} from '../src/mist.js'
 import {THERMAL} from '../src/vision.js'
 import {createResolve} from '../src/resolve.js'
@@ -10,6 +13,41 @@ import {sunUniforms} from '../src/sun.js'
 import {NightLights} from '../src/night.js'
 
 const channels=c=>[c&255,c>>>8&255,c>>>16&255]
+
+test('Inferno fog follows battlefield settings and scripted fire scenes, not mission names',()=>{
+  const map=path=>JSON.parse(readFileSync(new URL(path+'.json',import.meta.url)))
+  for(const preset of ['restrained','frontline','inferno'])assert(infernoFog(infernoMap(preset)))
+  for(const id of ['cinder-inferno','cinder-story'])assert(infernoFog(map('../missions/'+id)))
+  const example=id=>map('../../ghost-studio/examples/'+id)
+  for(const id of ['ember-square','white-quay','last-bell'])assert(infernoFog(example('inferno/'+id)))
+  const rescue=example('cinder-lane')
+  rescue.name='Cinder Lane: Inferno'
+  assert(!infernoFog(rescue))
+  rescue.studioEffects={cues:[{id:'environment.wreck',disabled:true},{id:'audio.artillery'}]}
+  assert(!infernoFog(rescue))
+})
+
+test('Inferno changes the light in the fog without changing visibility',()=>{
+  const camera=new PerspectiveCamera(67,16/9,.055,420)
+  camera.position.set(0,2,20)
+  camera.updateMatrixWorld()
+  for(const night of [false,true]){
+    const env={night,air:cameraAir({visibility:120},night)}
+    const cool=sampleMist(env,camera,1).slice()
+    env.infernoGlow=true
+    const warm=sampleMist(env,camera,1)
+    for(let i=3;i<warm.length;i+=4)assert.equal(warm[i],cool[i])
+    const centre=4*((mistWidth*mistHeight-1)/2)
+    const [r,g,b]=warm.subarray(centre,centre+3)
+    assert(r>g*1.4&&g>b*1.25)
+    assert(night?r<165:r>180)
+    env.infernoGlow=false
+    assert.deepEqual(sampleMist(env,camera,1),cool)
+    env.air=cameraAir({visibility:0},night)
+    env.infernoGlow=true
+    assert.equal(sampleMist(env,camera,1),null)
+  }
+})
 
 test('the original look and default environment skip the extra filter',()=>{
   for(const night of [false,true]){

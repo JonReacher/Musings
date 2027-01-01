@@ -69,6 +69,8 @@ Choose **Fog** in the mission briefing or as the co-op host. **Mission** follows
 
 Try **Medium** on First Light and follow the trail down toward the village. Mist gathers in low ground and drifts with the wind. At night it catches the light around streetlamps. Fog affects normal sight and night vision. Thermal optics, AI detection and ballistics stay unchanged. Sierra Seca uses the same distances on its outdoor range.
 
+For a firelit view, try **Medium** at night on **Cinder Lane: Inferno** or **Ash Crossing**. Low fog glows orange and brightens with nearby flames. Daylight gives it a softer amber tint. The original Cinder Lane rescue keeps its cool fog.
+
 In Ghost Studio, open **Mission → Environment → Fog**. Choose a preset or enter 25–500 m. Select **Preview in 3D**, frame a marker and choose **Play fog** (or **Play effects** with active fires). **Apply** saves the weather with the map. You can try a different setting at the Playtest briefing without editing the mission.
 
 ## Deploy at night

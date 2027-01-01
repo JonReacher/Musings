@@ -14,6 +14,7 @@ import {createContacts} from './actor-shadows.js'
 import {createShade,createShadows,poseActors,drawActorShadows} from './field-actors.js'
 import {createResolve} from './resolve.js'
 import {cameraAir} from './atmosphere.js'
+import {infernoFog} from './fog.js'
 import {weapon,positionWeapon} from './models.js'
 import {resetActor,useLaptopModels,soldierModels} from './infantry.js'
 import {disposeTree} from './mesh.js'
@@ -95,6 +96,8 @@ export class View {
     this.scoped=false;this.observer=-1;this.opticKey=null
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
     if(reuse){
+      // A battlefield can share all its geometry with a classic mission.
+      this.env.infernoGlow=infernoFog(sim.map)
       this.effects.reset()
       this.inferno.reset()
       this.resetActors()

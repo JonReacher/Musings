@@ -7,3 +7,13 @@ export const fogPresets=[
   {visibility:65,label:'Dense'}
 ]
 export const isFogPreset=value=>fogPresets.some(p=>p.visibility===value)
+
+// Battlefield missions include every intensity of Ash Crossing. Studio's
+// smaller Inferno scenes pair a burning skyline with scripted fires or
+// secondary explosions. A normal rescue can have a skyline on its own.
+export function infernoFog(map){
+  if(!(map.version>=4))return false
+  if(map.battlefield)return true
+  return !!(map.theater?.skyline&&map.theater.fire==='always'&&map.studioEffects?.cues?.some(c=>
+    !c.disabled&&['environment.structure','environment.wreck','environment.secondary'].includes(c.id)))
+}

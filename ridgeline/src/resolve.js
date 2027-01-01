@@ -237,6 +237,8 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
       material.uniforms.vision.value=vision
       material.uniforms.seed.value=sensorSeed(clock)>>>0
       material.uniforms.gain.value=gain
+      // Update the fire pulses before sampling their light in the fog.
+      fire?.prepare(sceneCamera,target.width,target.height,clock,air,vision,wind)
       if(mist){
         const active=vision!==THERMAL&&!!air?.visibility
         material.uniforms.mistActive.value=active
@@ -251,7 +253,6 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
           texture.needsUpdate=true
         }
       }
-      fire?.prepare(sceneCamera,target.width,target.height,clock,air,vision,wind)
       renderer.setRenderTarget(null)
       renderer.render(tri,camera)
       halos?.draw(renderer,sceneCamera,vision)
