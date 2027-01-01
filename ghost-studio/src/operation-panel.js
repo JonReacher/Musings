@@ -1,7 +1,7 @@
 import {$,$$,btn,esc,toast} from '../../ridgeline/src/ui.js'
 import {clamp,dist,deploymentWorld,round} from '../../ridgeline/src/world.js'
 import {gridName} from '../../ridgeline/src/editor-state.js'
-import {issueModes,oppositionModes} from '../../ridgeline/src/operation-plan.js'
+import {issueModes,oppositionModes,MAX_POSTS,canHoldPoint} from '../../ridgeline/src/operation-plan.js'
 import {nextSeed} from '../../ridgeline/src/operation-picker.js'
 import {canMoveGoal,changeGoal,changeStage,markerAt,OperationDraft,operationPoints} from './operation-draft.js'
 import {configuration,inspector,navigation} from './operation-controls.js'
@@ -144,6 +144,10 @@ export class OperationPanel{
     else if(path==='patrol')d.patrol(value==='patrol')
     else if(path==='goal.kind')d.kind(value)
     else d[group][key]=group==='point'&&key!=='radius'&&Number.isFinite(value)?round(value):value
+    if(group==='goal')for(const g of d.stage.goals){
+      if(!g.holdPoint||!canHoldPoint(d.stage,g))delete g.holdPoint
+    }
+    if(path==='post.stage'&&!value&&d.post.trigger==='secure')d.post.trigger='start'
     if(d.op?.support<2&&d.focus.site==='rally')d.focus.site='alpha'
     if(!typing){
       this.placing=false
@@ -390,7 +394,7 @@ export class OperationPanel{
         this.change(()=>d.addGoal());this.arm(true)
         return
       case 'add-post':
-        if(d.op.posts.length>=20)return
+        if(d.op.posts.length>=MAX_POSTS)return
         this.seedView=false
         this.change(()=>d.addPost(ed.snapPoint(ed.view?.pose??ed.mapPoint(.5,.5))))
         this.arm(true)

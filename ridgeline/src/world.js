@@ -257,6 +257,9 @@ function caseSite(desk,index,ordinal){
   return {id:-2-ordinal,code,name:'Case '+code,file:['Ledger','Manifest','Codes'][ordinal],x,z,index}
 }
 export function cleanMap(raw){
+  return readMap(raw,MAX_GUARDS)
+}
+function readMap(raw,guardLimit){
   if(!isMission(raw)||!Array.isArray(raw.items)||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
   const m={version:raw.version,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
   if(hasLandform(raw))m.landform=cleanLandform(raw.landform)
@@ -297,6 +300,11 @@ export function cleanMap(raw){
     if(!o||typeof o.k!=='string'||!Object.hasOwn(fieldTypes,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')
     if(m.version<4&&isTheaterProp(o.k))throw Error('This object needs a version 4 mission. Choose a pack in Studio.')
     let v={k:o.k,...xy(o),r:o.r,s:round(o.s)}
+    if(v.k==='sign'&&Object.hasOwn(o,'board')){
+      if(typeof o.board!=='string'||!/^[A-Z0-9 <>]{1,12}$/.test(o.board)||!o.board.trim())
+        throw Error('Use 1–12 capital letters, digits, spaces or arrows (< >) on a road sign.')
+      v.board=o.board
+    }
     if(o.k==='jeep'&&v.s!==1)throw Error('Drivable jeeps require 100% scale.')
     if(o.k==='patrol')v.to=xy(o.to)
     if(m.collectIntel&&v.k==='desk'&&m.intel.length<3)m.intel.push(caseSite(v,m.items.length,m.intel.length))
@@ -315,7 +323,7 @@ export function cleanMap(raw){
     }})
   }
   for(const k of singles)if(m.items.filter(o=>o.k===k).length!==1)throw Error('Place exactly one '+types[k][0].toLowerCase()+'.')
-  if(m.items.filter(o=>actors.includes(o.k)).length>MAX_GUARDS)throw Error('Limit each map to 20 guards.')
+  if(m.items.filter(o=>actors.includes(o.k)).length>guardLimit)throw Error('Limit each map to '+guardLimit+' guards.')
   if(m.items.filter(o=>o.k==='jeep').length>MAX_JEEPS)throw Error('Limit each map to '+MAX_JEEPS+' jeeps.')
   let segments=0
   for(const path of raw.roads){
@@ -848,7 +856,15 @@ export function deploymentWorld(map,selection=map?.deployment,coop=false){
   if(!resolved)return w
   const {items,environment,operation,rebuild}=resolved
   trackAttachments(m)?.(items)
-  const game=cleanMap({...m,items,environment,collectIntel:false,teamRescue:false})
+  // Only a checked operation can allocate additional, inactive reserve slots.
+  const game=readMap({...m,items,environment,collectIntel:false,teamRescue:false},operation.posts.length)
+  // Deployment replaces the three classic cases. Match the visible terminal
+  // letters to the resolved search pins, without writing back to the draft.
+  const searches=operation.stages.flatMap(s=>s.goals).filter(g=>g.kind==='search')
+  if(searches.some(g=>g.holdPoint))for(const desk of game.items)if(desk.k==='desk'){
+    const site=searches.find(g=>dist2(g,desk)<3.35**2)
+    if(site)Object.defineProperty(desk,'code',{value:site.code})
+  }
   planInteriors(game)
   Object.defineProperty(game,'operation',{value:operation})
   if(rebuild)return new World(game)

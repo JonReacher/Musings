@@ -2028,6 +2028,32 @@ test('the operation capability is mandatory in both directions, even for a class
   }
 })
 
+test('checkpoint missions require capable peers even when small enough to fit the old limits',t=>{
+  const raw=cooperativeMap(),op=raw.operations[0]
+  const [a,b]=op.stages[0].goals
+  a.kind='secure'
+  Object.assign(b,{kind:'search',after:1,holdPoint:true})
+  raw.deployment.index=1
+  const map=checkMission(raw),host=create(t,'host','Birch',map),guest=join(t,host)
+  host.selectTime()
+  host.accept()
+  const manifest=host.partner.packets.find(p=>p.t==='manifest')
+  assert.equal(transferLimit(map),330000)
+  assert.equal(manifest.operations,2)
+  assert.ok(guest.preview.operation.stages[0].goals[1].holdPoint)
+  const oldHost=create(t,'host','Larch',map)
+  join(t,oldHost)
+  oldHost.pending.squadOps=false
+  const packets=oldHost.pending.packets
+  oldHost.accept()
+  assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  const incoming=create(t,'guest','Elm')
+  incoming.manifest({...manifest,operations:1,parts:1})
+  incoming.receiveMap({id:manifest.id,i:0,data:JSON.stringify(map)})
+  assert.equal(incoming.map,null)
+  assert.match(incoming.lastError,/invalid|incompatible/)
+})
+
 test('v5 keeps the standard transfer budget and rebuilds generated terrain after chunking',t=>{
   const raw=cooperativeMap()
   raw.landform={size:192,base:'flat',seed:19,relief:100}
