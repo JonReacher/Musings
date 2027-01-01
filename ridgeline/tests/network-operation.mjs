@@ -1,13 +1,13 @@
 // Compact shared exercise for the lobby, native WebRTC and browser suites.
 // The leaders can start work at separate sites. An optional task calls in
-// support and a co-op-only enemy before the common extraction.
+// solo support or a co-op enemy before the common extraction.
 import {at,emptyMap,item,pos} from '../src/world.js'
 import {configureOperations} from '../src/editor-state.js'
 import {createOperation,createStage,createGoal,createPost,zone} from '../src/operation-plan.js'
 
 export function cooperativeMap(){
   const m=emptyMap()
-  m.name='Kiln Road';m.initialRoe='return'
+  m.name='Kiln Road'
   Object.assign(at(m,'alpha'),pos(-8,16))
   Object.assign(at(m,'bravo'),pos(8,16))
   Object.assign(at(m,'extract'),pos(0,-12))

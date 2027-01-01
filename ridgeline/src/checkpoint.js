@@ -3,7 +3,6 @@
 // Keep shared identities between the squads, in-flight rounds and units.
 import {attachSites} from './environment-sites.js'
 import {rng} from './world.js'
-import {copySpentMarker} from './equipment.js'
 
 function copyRun(source){
   const seen=new Map()
@@ -33,13 +32,12 @@ function copyRun(source){
     for(const k of Object.keys(value))result[k]=copy(value[k])
     return result
   }
-  const state=copy(source)
-  for(const team of source.teams)for(const {mark} of team)if(mark)copySpentMarker(mark,seen.get(mark))
-  return state
+  return copy(source)
 }
 export function saveStage(sim){
   if(sim.coop||!sim.operation?.stage||!sim.random.state||sim.players[0].hp<=0)return
-  const {map,world,vehicles,random,events,checkpoint,...state}=sim
+  // Retrying a stage keeps the current skill range selected in Settings.
+  const {map,world,vehicles,random,events,checkpoint,squadRange,...state}=sim
   sim.checkpoint={state:copyRun(state),seed:random.state(),integrity:vehicles.map(v=>v.integrity)}
 }
 export function retryStage(sim){

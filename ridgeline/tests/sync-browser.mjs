@@ -35,10 +35,14 @@ try{
     window.aimAt=i=>{
       const g=testGame.sim.guards[i]
       for(let n=0;n<32;n++){
-        if(testGame.target().id===g.id){tick();return}
-        const p=testGame.sim.players[0]
-        const delta=Math.atan2(g.x-p.x,p.z-g.z)-testGame.input.yaw
-        tick([],[0,0,Math.sign(delta)*(Math.abs(delta)>.11?.92:.57),0])
+        // A bodycam turn keeps moving after releasing RS. Center the requested
+        // heading, then let the sights settle before clicking LS in ADS.
+        const p=testGame.sim.players[0],input=testGame.input
+        const delta=Math.atan2(g.x-p.x,p.z-g.z)-(input.shoulder?.targetYaw??input.yaw)
+        if(Math.abs(delta)<.018){
+          tick([],undefined,3)
+          if(testGame.target().id===g.id)return
+        }else tick([],[0,0,Math.sign(delta)*(Math.abs(delta)>.11?.92:.57),0])
       }
       throw Error('Could not line up sentry '+i)
     }
@@ -60,7 +64,7 @@ try{
     if(process.env.SYNC_SCREENSHOTS)await page.screenshot({path:process.env.SYNC_SCREENSHOTS+'/'+name+'.png'})
   }
   const restart=async()=>{
-    await js('tap(9);for(let n=0;n<4;n++)tap(13);tap(0);s=g.sim;plan=s.sync[0]')
+    await js('tap(9);for(let n=0;n<3;n++)tap(13);tap(0);s=g.sim;plan=s.sync[0]')
     assert.deepEqual(await js('[g.screen,s.stats.shots,plan.targets.length]'),['game',0,0])
   }
   await js('window.g=testGame;tick();tap(10)')
@@ -70,9 +74,8 @@ try{
   assert.deepEqual(await js('[g.screen,g.pad,g.group,s.guards.length]'),['game',true,0,4])
   await snapshot('sightlines')
   await js('tick([],undefined,22)')
-  assert(await js('plan.targets.length===4 && plan.targets.every(t=>t.auto) && !s.stats.shots'))
-  await page.keyboard.press('Backspace')
-  await js('tick()')
+  assert(await js('!plan.targets.length && !s.stats.shots && s.guards.every(u=>!u.tagged&&!u.known)'),
+    'Squadmates cannot tag guards or assign IDs on their own')
   const layouts=[[1,1,1,1],[1,0,0,0],[1,2,0,0],[1,2,3,0]]
   const names=['VEGA','PIKE','SATO','REED']
   for(const [i,expected] of layouts.entries()){
@@ -86,13 +89,13 @@ try{
     }
     await js('tick([6])')
     assert(await js('s.players[0].aim'))
-    assert(!await js('paint.some(t=>t.text.includes("ID TARGET"))'))
+    assert(await js('paint.some(t=>t.text==="RS")'))
     await js('tick([6,10]);tick([6])')
     assert(await js('paint.some(t=>t.text.includes("REMOVE ID '+(i+1)+'"))'))
     await js('tick([],undefined,5)')
-    // At the far right sentry the first ID falls just outside the horizontal
-    // field of view. Pan back two frames so all four heads are on screen.
-    if(i===3)await js('tick([],[0,0,-.8,0],2);tick()')
+    // From the far right sentry, pan back and let the bodycam catch up
+    // so all four heads are on screen.
+    if(i===3)await js('tick([],[0,0,-.8,0],3);tick([],undefined,5)')
     assert.deepEqual(await js('plan.assignments'),expected)
     const drawn=await js('paint')
     const digits=drawn.filter(t=>t.color==='#ff625c'&&/^[1-4]$/.test(t.text))
@@ -104,17 +107,17 @@ try{
     }
     const heads=digits.filter(t=>t.y<550)
     assert.deepEqual(heads.map(t=>+t.text).sort(),Array.from({length:i+1},(_,k)=>k+1))
-    assert(drawn.some(t=>t.text.includes('ON MY SHOT')&&t.text.includes(expected.filter(Boolean).length+' READY')))
-    assert(await js('s.teams[0].every(o=>o.roe==="sync") && !s.stats.shots'))
+    assert(drawn.some(t=>t.text.includes('SYNC SHOT')&&t.text.includes(expected.filter(Boolean).length+' READY')))
+    assert(await js('s.teams[0].every(o=>o.roe==="hold"&&o.preSync==="hold") && !s.stats.shots'))
     await snapshot('id'+(i+1))
   }
-  await js('tick([],[0,0,-.8,0],5);tick()')
+  await js('tick([],[0,0,-.8,0],4);tick([],undefined,5)')
   await snapshot('all-ids')
   await js('tick([2],undefined,16);tick()')
   assert(await js('g.input.tool && paint.some(t=>t.text.includes("STOW EQUIPMENT"))'))
-  assert(await js('!paint.some(t=>t.text.includes("[ RT ]   ON MY SHOT"))'))
+  assert(await js('!paint.some(t=>t.text.includes("[ RT ]   SYNC SHOT"))'))
   await js('tap(1)')
-  assert(await js('!g.input.tool && paint.some(t=>t.text.includes("[ RT ]   ON MY SHOT"))'))
+  assert(await js('!g.input.tool && paint.some(t=>t.text.includes("[ RT ]   SYNC SHOT"))'))
   assert(await js('new Set(plan.assignments.filter(Boolean)).size===3 && (!plan.player || !plan.assignments.includes(plan.player))'))
   await js('tap(8);tick([],undefined,3)')
   assert(await js('g.screen==="map" && [1,2,3,4].every(n=>pins.includes(String(n)))'))
@@ -122,7 +125,7 @@ try{
   await js('tap(1);tick([7]);tick()')
   assert.equal(await js('s.stats.shots'),1)
   assert.deepEqual(await js('plan.assignments'),[0,0,0,0])
-  assert.deepEqual(await js('s.teams[0].map(o=>o.roe)'),['return','return'])
+  assert.deepEqual(await js('s.teams[0].map(o=>o.roe)'),['hold','hold'])
   assert.equal(await js('s.squads[0].filter(u=>u.ammo<u.primary.mag).length'),3)
   assert(await js('!paint.some(t=>t.color==="#ff625c"&&/^[1-4]$/.test(t.text))'))
   await snapshot('volley')
@@ -146,14 +149,17 @@ try{
   assert.deepEqual(await js('plan.assignments'),[0,0,0,0])
   await js('pressID();tick()')
   assert.equal(await js('plan.targets.length'),0,'Off-target LS must not acquire another guard')
-  await js('tap(8);plotAt(-3,25);tap(2);plotAt(-5,20);tick([],[1,0,0,0]);tap(0);tap(3);tick([],[0,1,0,0]);tap(0)')
+  await js('tap(8);plotAt(-3,25);tap(2);plotAt(-5,20);tick([],[1,0,0,0]);tap(0)')
   assert(await js('g.screen==="map" && s.teams[0][0].draft[1].recon && pins.includes("R2")'))
-  await snapshot('fire-rule')
-  await js('tap(3);tap(3);tick([],[0,1,0,0]);tap(0);window.pair=s.teams[0][0]')
+  await snapshot('route-draft')
+  await js('tap(1);tick([6])')
+  assert(await js('paint.some(t=>t.text==="MOVE ROUTE")'))
+  await js('tick([6,11]);tick();window.pair=s.teams[0][0]')
   assert.deepEqual(await js('[pair.mode,pair.roe,s.teams[0][1].mode]'),['move','hold','follow'])
-  await js('pins.length=0;tick([],undefined,135)')
+  await js('tap(8);pins.length=0;tick([],undefined,135)')
   assert.deepEqual(await js('[pair.mode,pair.reconUntil,s.reports.filter(r=>r.kind==="guard").length]'),['recon',0,4])
-  assert.match(await page.locator('.tm-pair').first().innerText(),/Recon · Defend only/i)
+  assert(await js('s.guards.every(u=>!u.tagged&&!u.known)'),'Recon reports leave guards unmarked')
+  assert.match(await page.locator('.tm-pair').first().innerText(),/Recon · Hold fire/i)
   assert(await js('pins.includes("PRISONER · SEEN") && pins.includes("EXTRACT · SEEN")'))
   await js('plotAt(-2.45,12);tick([],undefined,3)')
   assert(!await js('pins.some(t=>t.includes("· GUARD ·"))'))
@@ -163,7 +169,7 @@ try{
   await snapshot('recon-close')
   await js('tick([1,7]);tick([7],undefined,2);tick()')
   assert.equal(await js('s.stats.shots'),0,'A held zoom trigger must never fire on return to the field')
-  assert(await js('paint.some(t=>t.text==="DEFEND ONLY")'))
+  assert(await js('paint.some(t=>t.text==="HOLD FIRE")'))
 
   // Moving without LT uses LS for sprint. Keyboard Z changes soldier unless
   // the player is aiming with the right mouse button.
@@ -177,7 +183,7 @@ try{
   await page.mouse.down({button:'right'})
   await js('tick()')
   assert(await js('!g.pad && s.players[0].aim && g.target().id===s.guards[1].id'))
-  assert(!await js('paint.some(t=>t.text.includes("ID TARGET"))'))
+  assert(await js('paint.some(t=>t.text==="F")'))
   await page.keyboard.press('z')
   await js('tick()')
   assert.deepEqual(await js('[s.players[0].name,plan.assignments]'),['Alpha',[1,1,1,1]])

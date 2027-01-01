@@ -1,6 +1,11 @@
 import {bearing,diff,dist2,eye} from './world.js'
 
-export const squadRange=100*.3048,veteranRange=150*.3048
+// World coordinates are metres. The initial 100 ft limit remains independent
+// of patrol difficulty and the two autonomous armies' engagement distances.
+export const MIN_SQUAD_RANGE=5,MAX_SQUAD_RANGE=150,DEFAULT_SQUAD_RANGE=100*.3048
+export const normalizeSquadRange=value=>Number.isFinite(value)?
+  Math.max(MIN_SQUAD_RANGE,Math.min(MAX_SQUAD_RANGE,value)):DEFAULT_SQUAD_RANGE
+export const ENEMY_RANGE=250*.3048
 const accuracy={scout:.4,regular:.55,veteran:.7}
 export const proficiency=(sim,hostile)=>hostile?accuracy[sim.difficulty]:.6
 
@@ -19,20 +24,16 @@ export function incomingFire(sim,attacker,victim){
   threats.set(attacker,sim.time+7)
 }
 export const answering=(sim,u,v)=>sim.incoming?.get(recipient(sim,u))?.get(v)>sim.time
-export const directed=o=>o?.mode==='focus'||o?.mode==='suppress'||o?.mode==='move'&&o.assault
 export function inRange(sim,u,v,d=dist2(u,v)){
-  // Both advancing armies close to the same distance before opening fire.
-  // Marksmen cover the approach and anyone taking fire can answer it.
-  if(u.battle&&sim.battlefield?.longApproach)
-    return d<=squadRange**2||u.kit==='recon'||answering(sim,u,v)
-  if(hostile(u)){
-    if(sim.difficulty!=='veteran'||u.kit==='recon'||d<=veteranRange**2)return true
-  }else if(d<=squadRange**2)return true
-  return answering(sim,u,v)
+  // Hostile infantry and mounted guns use the same limit against troops.
+  // Armour duels retain their own reach.
+  if(hostile(u))return v.f!=null||d<=ENEMY_RANGE**2
+  if(u.battle&&sim.battlefield?.longApproach&&u.kit==='recon')return d<=ENEMY_RANGE**2||answering(sim,u,v)
+  return d<=(u.side<2?sim.squadRange:DEFAULT_SQUAD_RANGE)**2||answering(sim,u,v)
 }
 
-export function spots(sim,a,g){
-  return a.hp>0&&a.transport==null&&g.hp>0&&dist2(a,g)<=squadRange**2&&
+export function spots(sim,a,g,range=sim.squadRange){
+  return a.hp>0&&a.transport==null&&g.hp>0&&dist2(a,g)<=range**2&&
     (a.target===g.id||Math.abs(diff(bearing(a,g),a.yaw))<1.25)&&
     sim.world.visible(a,g,eye(a),eye(g)-.1)
 }

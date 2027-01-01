@@ -1,3 +1,4 @@
+import {groupOf} from './squad.js'
 import {spots} from './engagement.js'
 import {bearing,diff,dist2} from './world.js'
 import {downed,eye,up} from './combat.js'
@@ -7,12 +8,8 @@ import {weaponFor} from './kits.js'
 // Speech is local presentation. Read the same events and replicated state on
 // both peers, without adding marks, alerting guards or consuming the AI's RNG.
 const rank={action:1,arrival:2,order:3,aid:4,danger:5,down:6}
-const replies={
-  move:'move',moveRoute:'move',push:'move',slip:'move',hold:'hold',follow:'follow',
-  flankL:'flankL',flankR:'flankR',cover:'cover',watch:'watch',stage:'stage',help:'help',
-  silent:'silent',sync:'sync',free:'free',return:'return'
-}
-const pair=a=>1+Math.floor(a.slot/2)
+const replies={move:'move',moveRoute:'move',hold:'hold',follow:'follow',silent:'silent',sync:'sync',free:'free'}
+const pair=a=>1+groupOf(a)
 const standing=a=>a?.hp>0&&!a.dead
 const inGroup=(a,group)=>a.role==='ally'&&(!group||pair(a)===group)
 const direction=(p,g)=>['front','right','rear','left'][(Math.round(diff(bearing(p,g),p.yaw)*2/Math.PI)+4)%4]
@@ -28,7 +25,6 @@ export class SquadRadio {
     this.patients=new Map()
     this.last=new Map()
     this.contacts=new Map()
-    this.suppression=[null,null]
     this.nextScan=0
     this.combatUntil=-Infinity
     this.lastSpeaker=null
@@ -93,24 +89,17 @@ export class SquadRadio {
   }
   order(e){
     if(e.silent||draftEdits.includes(e.cmd))return
-    let group=e.group
-    if(e.cmd==='go'&&e.executed){
-      const mask=e.executed[this.side]
-      if(!mask)return
-      group=mask===3?0:mask
-    }
+    const group=e.group
     if(![0,1,2].includes(group))return
     // A correction supersedes the old instruction, including an unsent
     // "in position" from a pair that has just been sent somewhere else.
     for(const [id,c] of this.pending)if((c.cmd||c.key==='arrive')&&
       (!group||e.requested===0||!c.group||c.group===group))this.pending.delete(id)
-    if(e.cmd==='clear')return
-    const actor=e.cmd==='help'?this.squad.find(a=>a.id===e.actor||e.actor==null&&a.rescue!=null):this.responder(group)
+    const actor=this.responder(group)
     const tag='ack'+group+e.cmd
     if(!actor||!inGroup(actor,group)||this.recent(tag,1.8))return
     const key=replies[e.cmd]||(this.recent('copy',6)&&!this.recent('roger',3)?'roger':'copy')
-    // A genuine burst is a better receipt for Suppress than an extra "copy".
-    this.offer('order'+group,'order',key,actor,1.55,e.cmd==='suppress'?.65:.12,{group,cmd:e.cmd,tag})
+    this.offer('order'+group,'order',key,actor,1.55,.12,{group,cmd:e.cmd,tag})
   }
   canSee(a,g){
     return a.role==='ally'&&spots(this.sim,a,g)
@@ -173,17 +162,7 @@ export class SquadRadio {
   shot(a){
     if(a?.role==='guard'){this.danger(a,true);return}
     if(a?.side!==this.side||a.role!=='ally'||!standing(a))return
-    const group=pair(a),o=this.sim.teams[this.side][group-1]
-    if(o.mode==='suppress'){
-      // Key the first burst to the actual seven-second order. The command
-      // wheel can stretch those seven seconds across much more wall time.
-      if(this.suppression[group-1]===o.until)return
-      this.suppression[group-1]=o.until
-      if(this.recent('suppress',2)||this.pending.has('suppress')||
-        this.recent('ack'+group+'suppress',6.9)||this.recent('ack0suppress',6.9))return
-      for(const [token,c] of this.pending)if(c.cmd==='suppress'&&(!c.group||group===c.group))this.pending.delete(token)
-      this.offer('suppress','order','suppress',a,.9,0,{group})
-    }else if(this.sim.units[a.target]?.role==='guard'){
+    if(this.sim.units[a.target]?.role==='guard'){
       if(!this.fighting&&!this.recent('engage',16)&&!weaponFor(a).suppressed)
         this.offer('engage','action','engage',a,.7,.14)
       this.combatUntil=this.now+4
@@ -231,12 +210,9 @@ export class SquadRadio {
       if(!standing(guard)||!c.sighting&&(!standing(victim)||victim.side!==this.side||!c.fired&&!guard.aim)||!this.canSee(a,guard))return false
       c.key=direction(this.player,guard)
     }
-    if(key==='sync'&&this.now>=c.ready&&this.sim.teams[this.side][pair(a)-1].roe!=='sync')return false
-    if(key==='help'&&this.now>=c.ready&&(!downed(this.sim.units[a.rescue])||
-      this.sim.friendlies.some(u=>u.reviver===a.id)))return false
+    if(key==='sync'&&this.now>=c.ready&&this.sim.teams[this.side][pair(a)-1].preSync==null)return false
     if(key==='reload'&&a.reload<=0&&this.now>=c.ready)return false
     if(key==='engage'&&!standing(this.sim.units[a.target]))return false
-    if(key==='suppress'&&this.sim.teams[this.side][group-1].mode!=='suppress')return false
     if(key==='arrive'&&(this.fighting||!['hold','recon'].includes(this.sim.teams[this.side][group-1].mode)))return false
     return true
   }

@@ -53,23 +53,32 @@ export function interruptSearch(s,site){
   site.search=null
   s.message(site.name+'  /  Search interrupted'+(pair!=null?' · Regroup and resend Recon':''))
 }
-// A pair can reach a final stop with only one soldier still standing.
-// Keep that soldier on watch while the leader decides how to recover.
+// A case still takes two soldiers. In co-op the only search pair (0)
+// spans two independent orders, so both must remain on final Recon.
+const finalRecon=o=>o.mode==='recon'&&!o.points.length&&!o.paused
+const onRecon=(s,side,k)=>s.coop?s.teams[side].every(finalRecon):finalRecon(s.teams[side][k])
+
 export function reconArrival(s,side,k,stop){
   const site=nearCase(s,stop)
   if(!site||site.search)return
   const squad=s.squads[side]
-  const pair=squad.slice(k*2,k*2+2)
-  if(pair.some(a=>a.dead))s.message(site.name+'  /  Send another pair or enter with a teammate',side)
-  else if(!pair.every(a=>ready(s,a,site)))
+  const pair=s.coop?squad:squad.slice(k*2,k*2+2)
+  if(pair.some(a=>a.dead)){
+    s.message(site.name+'  /  '+(s.coop?'Enter with a teammate':'Send another pair or enter with a teammate'),side)
+  }else if(s.coop&&!squad[1-k].hp){
+    s.message(site.name+'  /  Revive '+squad[1-k].name+' or enter with a teammate',side)
+  }else if(s.coop&&!finalRecon(s.teams[side][1-k])){
+    const other=s.teams[side][1-k],last=other.points.at(-1)
+    if(!other.paused&&last?.recon&&nearCase(s,last)===site)return
+    s.message(site.name+'  /  Send '+squad[1-k].name+' here on Recon',side)
+  }else if(!pair.every(a=>ready(s,a,site)))
     s.message(site.name+'  /  Two soldiers needed · Regroup and resend Recon',side)
 }
 // A final Recon pin commits the whole pair. A passing observation stop
 // never starts a search or strands one soldier while the route resumes.
 function reconTeam(s,site){
-  for(const p of s.players)for(let k=0;k<2;k++){
-    const o=s.teams[p.side][k]
-    if(o.mode!=='recon'||o.points.length||o.paused)continue
+  for(const p of s.players)for(let k=0;k<s.squads[p.side].length/2;k++){
+    if(!onRecon(s,p.side,k))continue
     const a=s.squads[p.side][k*2],b=s.squads[p.side][k*2+1]
     if(!ready(s,a,site)||!ready(s,b,site))continue
     const first=dist2(a,site)<dist2(b,site)
@@ -90,9 +99,9 @@ export function updateIntel(s,dt,radius){
     if(!site.search)reconTeam(s,site)
     const t=site.search
     if(!t)continue
-    const a=s.units[t.lead],b=s.units[t.helper],order=s.teams[t.side][t.pair]
+    const a=s.units[t.lead],b=s.units[t.helper]
     if(!ready(s,a,site)||!ready(s,b,site)||t.pair!=null&&
-        (order.mode!=='recon'||order.points.length||order.paused||(a.slot>>1)!==t.pair||(b.slot>>1)!==t.pair)){
+        (!onRecon(s,t.side,t.pair)||(a.slot>>1)!==t.pair||(b.slot>>1)!==t.pair)){
       interruptSearch(s,site)
       continue
     }

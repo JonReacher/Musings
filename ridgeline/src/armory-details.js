@@ -18,10 +18,10 @@ export const recognition={
 export const roleText={
   rifleman:`Restore ${MEDICAL_HP} HP to yourself and allies within ${TOOLS.medkit.radius} m. Riflemen move to treat wounds after combat.`,
   support:`Share up to ${AMMO_MAGS} spare magazines within ${TOOLS.ammo.radius} m. Support soldiers refill low reserves automatically.`,
-  recon:`Tag visible guards up to ${TOOLS.scanner.radius} m away for ${SCAN_SECONDS} s. Switch to Recon and scan to share tags.`,
-  engineer:'One hit disables a truck. Armor takes two. Order Suppress on a vehicle to request a shot.',
-  heavy:'One round disables an armored carrier or a truck. Order Suppress on a vehicle for a shot.',
-  grenadier:'Fire an arcing explosive round. On Suppress, grenadiers target visible guards clear of friendlies.',
+  recon:`Switch to Recon and scan to tag visible guards within ${TOOLS.scanner.radius} m for ${SCAN_SECONDS} s. Both squads see the tags.`,
+  engineer:'Switch to this soldier to fire. One hit disables a truck. Armor takes two.',
+  heavy:'Switch to this soldier to fire. One round disables an armored carrier or a truck.',
+  grenadier:'Switch to this soldier to fire. Check the arc and blast area for friendlies.',
   miner:`Only guards trigger the mine. It arms in ${ARM_SECONDS} s. Switch to this soldier to place one.`
 }
 

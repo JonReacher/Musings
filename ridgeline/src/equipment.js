@@ -282,20 +282,13 @@ export function useTool(sim,side,yaw,pitch){
   return commit(sim,u,planTool(sim,u,yaw??u.yaw,pitch??u.pitch))
 }
 
-// Suppress may use one appropriate gadget per marker. An order
-// to all four shares its marker across pairs, including repeated roles.
-const spent=new WeakSet()
-export function copySpentMarker(source,copy){
-  if(spent.has(source))spent.add(copy)
-}
 const wounded=v=>v.hp>0&&v.hp<=MAX_HP-15
 const lowAmmo=v=>v.hp>0&&(v.reserve<=weaponFor(v).mag||v.spare<=weaponFor(v,true).mag)
 export function aidTeam(sim,u,o){
   if(!u.charges||u.toolCool||u.cool||u.reload||u.stress||o.preSync!=null||u.shelter)return
-  // Spotting scopes require an explicit use by the controlling player.
   const medical=u.kit==='rifleman',supply=u.kit==='support'
-  if(!medical&&!supply||u.target!=null||o.mode!=='hold'&&o.mode!=='follow'&&o.mode!=='watch')return
-  if(o.roe==='sync'||assisting(sim,u))return
+  if(!medical&&!supply||u.target!=null||o.mode!=='hold'&&o.mode!=='follow')return
+  if(assisting(sim,u))return
   const urgent=medical?wounded:lowAmmo
   if(!sim.friendlies.some(urgent))return
   const plan=planTool(sim,u,u.yaw,u.pitch)
@@ -321,43 +314,4 @@ export function aidTeam(sim,u,o){
 export function vehicleAt(sim,m,wrecks=false){
   return m&&(sim.world.mobiles?.find(v=>v.active&&(wrecks||v.hp>0)&&v.f===1&&hullContains(v,m.x,m.z,.35))||
     sim.vehicles.find(t=>(wrecks||t.integrity>0)&&m.x>=t.left-.35&&m.x<=t.right+.35&&m.z>=t.top-.35&&m.z<=t.bottom+.35))
-}
-
-const vehicleDamage=u=>TOOLS[KITS[u.kit].tool].vehicleDamage
-
-// When an order points at a vehicle, the AT soldier turns toward it even
-// if a guard in the same sector has drawn the other soldier's attention.
-export function vehicleTarget(sim,u,o){
-  return o.mode==='suppress'&&u.charges&&vehicleDamage(u)&&!spent.has(o.mark)&&vehicleAt(sim,o.mark)
-}
-
-function supportPlan(sim,u,aim){
-  const yaw=bearing(u,aim),range=dist(u,aim)
-  if(u.stress||range<9)return null
-  const vehicle=!!vehicleDamage(u)
-  const y=vehicle?hullHeight(aim,1.35):up(aim)-.45+.5*GRAVITY*(range/speed.grenade)**2
-  const plan=planTool(sim,u,yaw,Math.atan2(y-up(u),range))
-  const p=plan.preview
-  if(p.reason||p.warning||sim.friendsWithVip.some(v=>v.hp>0&&dist2(v,p)<(p.radius+2)**2))return null
-  if(vehicle?plan.vehicle!==aim:!exposure(sim,p,null,aim,p.radius*.65))return null
-  return plan
-}
-
-export function supportFire(sim,u,o,target){
-  if(o?.mode!=='suppress'||!o.mark||spent.has(o.mark)||u.stress||!u.charges||u.toolCool||u.reload)return false
-  const damage=vehicleDamage(u),vehicle=vehicleAt(sim,o.mark)
-  if(vehicle?!damage:u.kit!=='grenadier'||!target?.hp)return false
-  const aim=vehicle||target
-  if(Math.abs(diff(bearing(u,aim),u.yaw))>.2)return false
-  const plan=supportPlan(sim,u,aim)
-  if(!plan)return false
-  // Let the best-matched launcher finish turning, but only if its operator
-  // has the same order, a ready charge and a clear, safe line to this hull.
-  if(vehicle&&damage!==vehicle.integrity&&sim.squads[u.side].some((other,i)=>{
-    const order=sim.teams[u.side][Math.floor(i/2)]
-    return order.mode==='suppress'&&order.mark===o.mark&&vehicleDamage(other)===vehicle.integrity&&
-      supportPlan(sim,other,vehicle)
-  }))return false
-  spent.add(o.mark)
-  return commit(sim,u,plan)
 }

@@ -2,6 +2,7 @@ import {keyHint} from './control-hints.js'
 import {promptFor} from './bindings.js'
 import {$,$$,esc,head,ico,key,write} from './ui.js'
 import {leaders,names} from './sim.js'
+import {COOP_ROSTER_SIZE} from './squad.js'
 import {KITS,ROLES,TOOLS,DEFAULT_SQUAD,validSquad,kitName,loadout,seat} from './kits.js'
 import {roleText} from './armory-details.js'
 import {drawItem} from './armory.js'
@@ -51,11 +52,12 @@ export function kitDebrief(sim){
       `<span>${badge(role)}<b>${n}</b> ${label}</span>`).join('')}
   </section>`
 }
-function roster(side,remote){
+function roster(side,remote,size){
+  const sections=size===COOP_ROSTER_SIZE?['Lead','Squadmates']:['Lead','Pair 01','','Pair 02']
   return `<section class="sq-roster ${remote?'sq-other':'sq-own'}" data-side="${side}" aria-label="${remote?'Partner’s squad':'Your squad'}">
       <div class="sq-heading"><h2>${leaders[side]}</h2><span class="mono">${remote?'Partner':'Your squad'}</span></div>
-    ${[0,1,2,3,4].map(i=>{
-      const label=i===0?'Lead':i%2?'Pair 0'+Math.ceil(i/2):''
+    ${Array.from({length:size},(_,i)=>{
+      const label=sections[i]
       const tag=remote?'div':'button'
       return `${label?`<div class="sq-section">${label}</div>`:''}
         <${tag} class="sq-person" data-slot="${i}" ${remote?'aria-live="polite" aria-atomic="true"':'data-do="sq-member"'}>
@@ -88,7 +90,7 @@ export class SquadSetup {
     const line=i=>{
       const team=net.squads[i]||(i===side?this.app.squad:null)
       if(!team||i!==side&&!net.approved&&!locked)return ''
-      return `<div class="sq-line" data-side="${i}"><b>${leaders[i]}</b><span class="sq-icons">${buttons(team,i)}</span></div>`
+      return `<div class="sq-line" data-side="${i}"><b>${leaders[i]}</b><span class="sq-icons">${buttons(team.slice(0,COOP_ROSTER_SIZE),i)}</span></div>`
     }
     return `<div class="sq-summary">${line(0)}${line(1)}</div>
       ${locked?`<span class="sq-locked">${ico('lock',16)} Kits locked</span>`:
@@ -98,6 +100,7 @@ export class SquadSetup {
     // Incoming changes must never reset the partner's focus or scroll position.
     if(net&&$('#squad-setup')){this.partner(net);return}
     this.net=net
+    this.size=net?COOP_ROSTER_SIZE:DEFAULT_SQUAD.length
     this.side=Number(net?.role==='guest')
     const app=this.app,fromBrief=app.history.at(-1)==='brief'
     this.slot=0;this.undo=[];this.resetNavigation()
@@ -107,7 +110,7 @@ export class SquadSetup {
     $('#screen').innerHTML=head('Squad setup',subtitle,extra)+`
       <div id="squad-setup" class="${net?'sq-coop':''} enters">
         <div class="sq-board">
-          ${roster(this.side,false)}
+          ${roster(this.side,false,this.size)}
           <section class="sq-kit" aria-label="Assigned kit">
             <div class="sq-heading"><h2>Role <span id="sq-for"></span></h2><span class="sq-any">No role limits</span></div>
             <div class="sq-roles" role="group" aria-label="Choose a role">
@@ -115,7 +118,7 @@ export class SquadSetup {
             </div>
             <div class="sq-details" aria-live="polite"></div>
           </section>
-          ${net?roster(1-this.side,true):''}
+          ${net?roster(1-this.side,true,this.size):''}
         </div>
         <div class="sq-actions">
           ${option('all','Apply to all','group','LB')}
@@ -176,7 +179,7 @@ export class SquadSetup {
       `<span class="sq-guns">${esc(primary.name)}<span> · ${esc(sidearm.name)}</span></span>`
   }
   paint(){
-    const squad=this.app.squad,value=squad[this.slot]
+    const squad=this.app.squad.slice(0,this.size),value=squad[this.slot]
     const {kit,primary:gun,sidearm}=loadout(value),tool=TOOLS[kit.tool]
     this.status()
     for(const el of $$('.sq-own .sq-person')){
@@ -222,7 +225,7 @@ export class SquadSetup {
       {assetQuality:this.app.settings.assetQuality})
   }
   select(slot){
-    const next=(slot+5)%5
+    const next=(slot+this.size)%this.size
     if(next===this.slot)return
     this.slot=next
     this.net?.publishSlot()
@@ -267,8 +270,8 @@ export class SquadSetup {
       case 'sq-member':this.select(+b.dataset.slot);break
       case 'sq-role':this.assign(b.dataset.role);break
       case 'sq-gear':this.assign(b.dataset.id,true);break
-      case 'sq-all':this.change(squad.map(()=>squad[this.slot]));break
-      case 'sq-default':this.change(DEFAULT_SQUAD.slice());break
+      case 'sq-all':this.change(squad.slice().fill(squad[this.slot],0,this.size));break
+      case 'sq-default':this.change(squad.map((kit,i)=>i<this.size?DEFAULT_SQUAD[i]:kit));break
       case 'sq-undo':this.undoChange();break
       case 'sq-done':this.app.back();break
     }

@@ -249,7 +249,7 @@ test('territorial waves stay off the Story HUD and large live rosters replicate 
   const launch=()=>new Mission(map,{coop:true})
   const host=launch(),guest=new Replica(launch())
   assert.equal(host.jeeps.length,2)
-  assert.equal(host.units.length,110)
+  assert.equal(host.units.length,106)
   assert.deepEqual(host.territory.active,[40,40])
   let wave=false
   for(let i=0;i<330;i++){

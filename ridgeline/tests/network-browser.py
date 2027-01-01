@@ -92,6 +92,7 @@ def check(browser):
     }""")
     assert typed == "P7NTJ9M8"
     pair(a, b)
+    assert b.evaluate("outbox.map(p=>JSON.parse(p)).find(p=>p.t==='ask').v") == 15
     flush(a, b)
     assert a.evaluate("testGame.net.pending===endpoint")
     assert b.evaluate("testGame.net.stage==='requested'")
@@ -139,6 +140,8 @@ def check(browser):
     for page in (a, b):
         assert page.evaluate("testGame.net.streaming&&testGame.screen==='game'")
         assert page.evaluate("testGame.sim.night&&!!testGame.view.env.night")
+        assert page.evaluate("testGame.sim.squads.map(team=>team.map(u=>u.name))") == [
+            ["Vega", "Pike"], ["Vale", "Knox"]]
         assert page.evaluate("testGame.view.visibility===120&&testGame.view.env.air.density>0")
     # Each camera keeps its own vision while movement and orders replicate.
     a.keyboard.press("o")
@@ -172,7 +175,7 @@ def check(browser):
         flush(a, b)
     for page in (a, b):
         assert page.evaluate("testGame.sim.teams[1][0].draft.length===3 && testGame.sim.teams[1][0].mode==='hold'")
-    b.evaluate("testGame.order('moveRoute')")
+    b.keyboard.press("f")
     flush(a, b)
     for page in (a, b):
         page.evaluate("advance()")
@@ -180,7 +183,7 @@ def check(browser):
     for page in (a, b):
         assert page.evaluate("testGame.sim.teams[1][0].points.length===3 && !testGame.sim.teams[1][0].draft.length")
     # Guest and host use the same pad input path. Neither wheel may slow the
-    # simulation. Only one action packet may be sent for the two-bumper gesture.
+    # simulation. Selecting and releasing a command sends just one action.
     for page in (a, b):
         page.evaluate("""()=>{
           let pad
@@ -205,57 +208,42 @@ def check(browser):
         }""")
     b.evaluate("padTap(15);samplePad([4],[0,0,-1,0])")
     assert b.evaluate("testGame.radial.active && !testGame.radial.slow && testGame.group===2 && testGame.radial.index===-1")
-    b.evaluate("samplePad([4,5],[-1,0,1,0]);samplePad()")
-    assert b.evaluate("outbox.map(p=>JSON.parse(p)).filter(p=>p.t==='action').map(p=>p.name)") == ['standby']
+    assert b.text_content('#wheel .rw-pair.chosen span') == 'Knox'
+    b.evaluate("samplePad([4],[0,-1,0,0]);samplePad()")
+    assert b.evaluate("outbox.map(p=>JSON.parse(p)).filter(p=>p.t==='action').map(p=>p.name)") == ['order']
     flush(a, b)
     a.evaluate("advance()")
     flush(a, b)
     for page in (a, b):
-        assert page.evaluate("testGame.sim.teams[1][1].staged.cmd==='hold' && testGame.sim.teams[1][1].mode==='follow'")
+        assert page.evaluate("testGame.sim.teams[1][1].mode==='hold' && testGame.sim.teams[1][0].mode==='move'")
     a.evaluate("padTap(4)")
     assert a.evaluate("testGame.radial.active && !testGame.radial.slow")
-    a.evaluate("padTap(3)")
-    assert a.evaluate("testGame.radial.page==='movement' && testGame.sim.players[0].name==='Alpha'")
-    a.evaluate("padTap(1);padTap(1);padDown(3,440)")
-    assert a.evaluate("!testGame.radial.active && testGame.sim.teams[1][1].staged?.cmd==='hold'")
-    a.evaluate("padDown(3,120);samplePad();advance()")
-    flush(a, b)
-    for page in (a, b):
-        assert page.evaluate("testGame.sim.players[0].name==='Alpha'")
-        assert page.evaluate("testGame.sim.teams[1][1].mode==='hold' && !testGame.sim.teams[1][1].staged")
-        assert page.evaluate("testGame.sim.teams[1][0].mode==='move'")
+    a.evaluate("padTap(1)")
+    assert a.evaluate("!testGame.radial.active")
 
-    # Bravo plans with LS and Y. Wait for the host's copy of the draft
-    # before using Stage, then let Alpha execute that exact route.
+    # Bravo selects Weapons free for Knox, then plans a waypoint and a
+    # recon stop. Neither map edit starts movement or changes the rule.
+    b.evaluate("padTap(12)")
+    flush(a, b)
+    a.evaluate("advance()")
+    flush(a, b)
     b.evaluate("""()=>{
       const ui=testGame.mapUI
       padTap(8)
       ui.aim({x:23,z:59.5});padTap(0)
       ui.aim({x:26,z:54});samplePad([],[1,0,0,0]);padTap(0)
-      padTap(3);samplePad([],[1,0,0,0]);padTap(0)
     }""")
-    assert b.evaluate("testGame.screen==='map' && testGame.mapUI.tool==='sync'")
+    assert b.evaluate("testGame.screen==='map' && testGame.mapUI.tool==='recon'")
     flush(a, b)
     a.evaluate("advance()")
     flush(a, b)
     for page in (a, b):
         assert page.evaluate("""()=>{
           const order=testGame.sim.teams[1][1]
-          return order.mode==='hold' && order.roe==='return' && order.draftRoe==='sync'
+          return order.mode==='hold' && order.roe==='free'
             && order.draft.length===2 && !order.draft[0].recon && order.draft[1].recon
         }""")
-    b.evaluate("padTap(3);samplePad([],[1,0,0,0]);padTap(0)")
-    assert b.evaluate("testGame.mapUI.tool==='stage'")
-    flush(a, b)
-    a.evaluate("advance()")
-    flush(a, b)
-    for page in (a, b):
-        assert page.evaluate("""()=>{
-          const order=testGame.sim.teams[1][1]
-          return order.mode==='hold' && order.staged?.roe==='sync' && order.staged.points[1].recon
-        }""")
-    # Leaving the map changes Y back to a field control. A guest double tap
-    # switches soldiers without executing the route. A long host hold sends it.
+    # A guest switch leaves Knox's route intact. ADS + RS starts it.
     b.evaluate("padTap(1);padTap(3);padTap(3)")
     assert b.evaluate("testGame.screen==='game'")
     assert b.evaluate("outbox.map(p=>JSON.parse(p)).filter(p=>p.t==='action').map(p=>p.name)") == ['switch']
@@ -263,16 +251,18 @@ def check(browser):
     a.evaluate("advance()")
     flush(a, b)
     for page in (a, b):
-        assert page.evaluate("testGame.sim.players[1].name==='Vale' && testGame.sim.teams[1][1].staged?.roe==='sync'")
-    a.evaluate("padHold(3);advance()")
+        assert page.evaluate("testGame.sim.players[1].name==='Vale' && testGame.sim.teams[1][1].draft.length===2")
+    b.evaluate("advance();samplePad([6]);samplePad([6,11]);samplePad()")
+    flush(a, b)
+    a.evaluate("advance()")
     flush(a, b)
     for page in (a, b):
         assert page.evaluate("""()=>{
           const order=testGame.sim.teams[1][1]
-          return order.mode==='move' && order.roe==='sync' && order.points[1].recon
-            && !order.staged && !order.draft.length && !order.draftRoe
+          return order.mode==='move' && order.roe==='free' && order.points[1].recon
+            && !order.draft.length && testGame.sim.teams[1][0].roe==='hold'
         }""")
-    print("Invitation, controller code, approval, readiness, shared routes, Xbox standby/execute and staged recon passed.")
+    print("Invitation, controller code, approval, readiness, shared routes, field wheel and ADS recon passed.")
 
     # Use the actual keyboard bindings on Bravo. The host must agree about
     # the new soldier before inputs can affect their position or equipment.
@@ -320,7 +310,7 @@ def check(browser):
     }""")
     sync_frames()
     for page in (a, b):
-        assert page.evaluate("testGame.sim.players[1].name==='Knox' && testGame.sim.units[6].dead")
+        assert page.evaluate("testGame.sim.players[1].name==='Knox' && testGame.sim.units[4].dead")
     assert b.evaluate("testGame.input.actor===testGame.sim.players[1].id && !testGame.input.zoom")
     print("Bravo handoff, binoculars and automatic reassignment after bleed-out passed.")
     a.close()

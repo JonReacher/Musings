@@ -220,38 +220,30 @@ test('relative motion tests the face at the instant the round passes',()=>{
   close(p.suppression,0)
 })
 
-test('a Suppress order builds pressure through real bursts and stops for a friendly in the lane',()=>{
-  function setup(gun){
+test('Weapons free builds pressure through real bursts and stops for a friendly in the lane',()=>{
+  function setup(){
     const map=emptyMap()
     map.items.push(item('guard',0,-34))
-    const s=new Mission(map),u=s.squads[0][0]
+    const s=new Mission(map,{squadRange:50}),u=s.squads[0][0],gun=ARMORY.m16
     Object.assign(u,{x:0,z:5,yaw:0,kit:gun.role,primary:gun,ammo:gun.mag})
-    Object.assign(s.teams[0][0],{mode:'suppress',mark:{x:0,z:-34},until:5})
+    s.order(0,0,'hold')
+    s.order(0,1,'free')
     for(const other of s.squads[0].slice(1))other.cool=100
-    // A stationary target with a repeatable rightward miss at 39 m.
     s.guardAI=()=>{}
-    s.random=()=>gun===ARMORY.carbine?.81:.98
-    return {s,u,g:s.guards[0]}
+    s.random=()=>.81
+    return {s,u,g:s.guards[0],gun}
   }
-  for(const [gun,count,weight] of [[ARMORY.carbine,3,1/3],[ARMORY.lmg,5,1/6]]){
-    const {s,u,g}=setup(gun)
-    let rise=0,rounds=0
-    for(let i=0;i<23;i++){
-      const before=g.suppression
+  for(const block of [false,true]){
+    const {s,u,g,gun}=setup()
+    let peak=0
+    for(let i=0;i<26;i++){
       s.step(dt)
-      if(g.suppression>before)close(g.suppression,++rounds*weight)
-      rise=Math.max(rise,u.climb||0)
+      if(block&&u.burst===2)Object.assign(s.players[0],{x:0,z:-5})
+      peak=Math.max(peak,g.suppression)
     }
     assert.equal(g.hp,60)
-    assert.equal(gun.mag-u.ammo,count)
-    assert.equal(rounds,count)
-    assert(rise>0)
+    assert.equal(gun.mag-u.ammo,block?1:3)
+    assert.equal(u.burst,0)
+    assert(peak>0)
   }
-  const {s,u}=setup(ARMORY.lmg)
-  for(let i=0;i<11;i++)s.step(dt)
-  assert.equal(u.burst,4)
-  Object.assign(s.players[0],{x:0,z:-5})
-  for(let i=0;i<12;i++)s.step(dt)
-  assert.equal(u.burst,0)
-  assert.equal(ARMORY.lmg.mag-u.ammo,1)
 })

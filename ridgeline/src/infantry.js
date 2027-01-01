@@ -138,7 +138,9 @@ function makeLevel(level){
   const role=this.sim?.intel&&side===2?(u?.lookout?'lookout':u?.patrol?'patrol':'guard'):null
   const {color,grain}=piece.outfit(side,role,this.material.userData.highAssets)
   const base=rig.lods[level]
-  const face=level<2?populateIdentity(base,id,side,rig.channels,color.array,level):null
+  // Bravo follows all five Alpha profiles in the authored face table.
+  const profile=side===1&&this.sim?.coop?5+this.sim.rosters[1].indexOf(u):id
+  const face=level<2?populateIdentity(base,profile,side,rig.channels,color.array,level):null
   geometry.setAttribute('color',face&&face.colors!==color.array?new T.BufferAttribute(face.colors,3):color)
   geometry.setAttribute('grain',grain)
   geometry.boundingSphere=new T.Sphere(new T.Vector3(0,.88,0),1.84)

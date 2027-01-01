@@ -1,3 +1,4 @@
+import {observeBattle} from './observe-battle.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {infernoMap} from '../src/inferno/map.js'
@@ -9,6 +10,7 @@ function round(seed,seconds=70){
   const map=infernoMap()
   const world=deploymentWorld(JSON.parse(JSON.stringify(map)))
   const s=new Mission(world.map,{world,battleSeed:seed}),b=s.battlefield
+  observeBattle(s)
   const ids=s.units.map(u=>u.id),events=new Set(),initial=s.players[0].ammo
   let retreats=0,cover=0
   for(let i=0;i<seconds*30;i++){

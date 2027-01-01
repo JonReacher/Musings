@@ -2,11 +2,11 @@
 
 [Quick start](README.md#set-up-your-squad) · [Armory](ARMORY.md) · [Xbox controls](XBOX_COMMANDS.md#squad-and-armory)
 
-Choose **Squad & armory** on the title screen or **Squad setup** in a mission briefing or co-op lobby. You control the lead and two pairs. Alpha starts with Vega, Pike, Sato and Reed. Bravo starts with Vale, Knox, Moss and Dunn. The first slot is the soldier you play first.
+Choose **Squad & armory** on the title screen or **Squad setup** in a mission briefing or co-op lobby. In solo, Alpha leads two pairs of soldiers, Vega and Pike, then Sato and Reed. In co-op, each player leads two AI soldiers. Alpha starts with Vega and Pike, and Bravo starts with Vale and Knox. Select either soldier by name or choose **Both** to give a shared order. The first slot is the soldier you play first.
 
 ## Build a squad
 
-Pick a soldier, then a role. For Engineers, choose Anti-vehicle, Anti-armor, Grenadier or Mines. The initial lineup is two Riflemen, one Support, one Recon and one anti-vehicle Engineer. Any combination works, including ten identical kits across both squads.
+Pick a soldier, then a role. For Engineers, choose Anti-vehicle, Anti-armor, Grenadier or Mines. The starting lineup is two Riflemen and one Support. Solo adds one Recon and one anti-vehicle Engineer. Any combination works, including six identical kits across both co-op squads.
 
 | Action in setup | Mouse or keyboard | Xbox |
 | --- | --- | --- |
@@ -14,14 +14,14 @@ Pick a soldier, then a role. For Engineers, choose Anti-vehicle, Anti-armor, Gre
 | Assign role | Click a role or use ← → | D-pad or left stick ← → |
 | Change Engineer equipment | Click a specialty or press E | X |
 | Open the Armory | Click Armory or press W | RT |
-| Copy the selected kit to all five | Apply to all | LB |
+| Copy the selected kit to your squad | Apply to all | LB |
 | Restore the initial lineup | Reset squad | RB |
 | Undo an edit | Undo or Ctrl+Z | Y |
 | Return | Done or Esc | A or B |
 
 Open **Armory** to change the selected soldier’s primary and sidearm. You can also click the sidearm name to open **Sidearm** or the equipment image to open **Gear**. The [weapon roster](ARMORY.md#weapon-roster) lists all eight choices per role and six pistols. **Apply to all** copies the entire loadout, including both firearms, their attachments and finishes, and the Engineer specialty.
 
-Changing roles gives the soldier the new role’s issued primary and keeps their sidearm. Switching between Engineer specialties keeps both weapons. **Undo** recovers the previous setup. **Reset squad** restores all five starting kits and their issued weapons.
+Changing roles gives the soldier the new role’s issued primary and keeps their sidearm. Switching between Engineer specialties keeps both weapons. **Undo** recovers the previous setup. **Reset squad** restores the starting kits and their issued weapons. In the co-op lobby, **Apply to all** and **Reset squad** affect only the three visible slots. The final two solo kits stay saved.
 
 ## Seven kits
 
@@ -41,7 +41,7 @@ Standard issue includes an M17 sidearm and an OKC-3S knife for every squad membe
 
 Changes take effect immediately. The last lineup stays on this browser and device if local storage is available. If the screen says **Session only**, you can still play. Existing saved roles receive their issued primary and M17. Loadouts belong to the squad, so sharing a mission file leaves the recipient’s lineup intact.
 
-Use matching **v0.10.0** builds. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
+Use matching builds with co-op protocol 15. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
 
 A confirmed mission locks both lineups. A returning guest resumes the existing Bravo soldiers with their current health, weapons and supplies. Restarting the mission restores the deployed loadouts and clears placed mines and vehicle damage. Leaving the mission makes setup available again.
 
@@ -49,7 +49,7 @@ A confirmed mission locks both lineups. A returning guest resumes the existing B
 
 **Ready equipment with X on the keyboard.** On Xbox, release LT and hold X for equipment or tap X to reload. For a hand grenade, hold B to preview the arc and release B to throw. Press X while holding B to cancel. Click, press Enter or pull RT to use equipment once. It stows after a valid use. Press X again to cancel, or use Esc on keyboard or B on Xbox. You can check a target without spending a charge.
 
-**Swap weapons** with keyboard **Y** or tap Xbox **Y**. Double-tap Xbox **Y** to switch soldiers. Each firearm keeps its own loaded rounds and reserve. Switch power on a variable optic with **N**, the wheel while aiming or Xbox **LT + View**. For a bipod, crouch and stop moving until **BRACED** appears.
+**Swap weapons** with keyboard **Y** or tap Xbox **Y**. Double-tap Xbox **Y** to switch soldiers. Each firearm keeps its own loaded rounds and reserve. Switch power on a variable optic with **N**, the mouse wheel while aiming or Xbox **LT + View**. For a bipod, crouch and stop moving until **BRACED** appears.
 
 The table shows chest damage against a 60 HP soldier at two distances. Damage changes continuously with projectile speed. Use the [Armory comparison](ARMORY.md#read-the-comparison) to check a customized build.
 
@@ -61,27 +61,55 @@ The table shows chest damage against a 60 HP soldier at two distances. Damage ch
 | HK MP7A2 | 40 / 160 | 28 | 22 | 50 m | 1.75 s |
 | M17 | 17 / 51 | 28 | 24 | 25 m | 1.42 s |
 
-**Switch soldiers** with keyboard **Z** while unaimed or Xbox **Y** with **LT** released. Keys 4–7 switch to a pair member directly. Each soldier keeps both firearms, the weapon in hand, remaining charges and ammunition. The orders stay with the pair. Every role can revive, use binoculars, perform a knife takedown and help rescue the scout.
+**Switch soldiers** with **Z** while your sights are down or double-tap Xbox **Y**. To take control directly, use keys **4–5** in co-op or **4–7** in solo. Each soldier keeps their health, firearms, equipment and ammunition. The soldier you leave takes over the selected slot’s orders. In co-op, the selection labels update to show the current names.
+
+### Give an order
+
+| Action | Mouse or keyboard | Xbox |
+| --- | --- | --- |
+| Select the first or second soldier in co-op, or pair in solo | 2 or 3 | D-pad left or right |
+| Select everyone you command | 1 | Repeat the selected direction |
+| Move here or start a planned route | F or middle click | Hold LT and click RS |
+| Hold position or regroup | H | Tap D-pad down |
+| Toggle the fire rule | T | Tap D-pad up |
+| Assign or remove a numbered ID | Aim with right mouse and press Z | Hold LT and click LS |
+| Clear IDs for the selection | Backspace | Aim away from guards with LT and hold LS in |
+| Command wheel | Q | LB |
+| Tactical map | Tab or M | View |
+
+For Xbox D-pad commands, lower the sights first. Hold **Q** or **LB** to point at an order with the mouse or left stick, then release. You can also tap to open the wheel, choose a direction and confirm with a click or **A**.
+
+- **↑ Hold position** stops the selection. **↓ Regroup** brings them back into formation.
+- **← Hold fire** is the starting rule. Soldiers defend the squad when fired upon.
+- **→ Weapons free** lets soldiers engage visible enemies within **Settings → Squad orders → Squad skill range**. The range is adjustable from 5 to 150 m. In co-op, the host sets it for both squads.
+
+**Numbered shots** work under either rule. Assign IDs while aiming and check the numbers beside your soldiers. With one ID, everyone assigned who has a clear shot fires with you. With several, aim at your own target and let the assigned soldiers cover the others. Firing clears the IDs.
+
+### Move here and move route
+
+Aim at terrain to give **Move here**. To plan a longer trip, open the tactical map, select the recipients and click the map or press **X** at the cursor to place up to six stops. Select **Recon point** to observe for six seconds at a stop or keep watch at the end of the route. On Xbox, point the left stick right and press **A** to add a recon stop.
+
+Close the map. **Move here** becomes **Move route** for a selection with planned stops. Press **F**, middle click or hold **LT** and click **RS** to start. Each selected soldier or pair follows its own route. If only one has planned stops, the other keeps its current orders. Both moves preserve the fire rule, including during observation.
+
+For an AI search, put the last **Recon point** on the intel case. Both soldiers in a solo pair or both of your co-op squadmates must reach it. In co-op they can take separate routes. Alternatively, approach the case with a teammate and interact with **E** or **A**.
 
 ### Equipment and orders
 
-Both squads start on **Return fire**. Choose **Hold fire** for a quiet approach. Field dressings and ammo packs are available under **Hold fire** too.
-
-After contact, followers can leave formation to revive a squadmate within 25 m or bring supplies within 18 m, then regroup. Soldiers holding a position or watching a sector help within reach. A player already treating a casualty takes priority. Renewed fire interrupts automatic buddy rescues. Use **Coordination → Medic** to direct a rescue, including across squads.
+After contact, followers can leave formation to revive a squadmate within 25 m or bring supplies within 18 m, then regroup. Soldiers holding position help within reach. A player already treating a casualty takes priority. Renewed fire can interrupt automatic rescues. To revive a nearby casualty yourself, hold **E** or Xbox **A** for five seconds.
 
 - **Rifleman** carries two field dressings. Each restores up to 30 HP to every wounded, standing friendly within 4 m and in reach, including the user. An AI Rifleman uses a dressing when someone has 45 HP or less and the squad is clear of combat. Everyone in reach can benefit, even with lighter wounds. Downed soldiers need a five-second revive, which any role can perform.
 - **Support** supplies both weapons of every eligible friendly within 5 m, including the user. Each pack adds up to three magazines per firearm, capped at its full reserve. AI Support helps when either weapon has one spare magazine or less. Ammo packs leave equipment charges unchanged.
-- **Recon** carries three scans. Each scan tags visible guards in a forward sector up to 100 m away for 18 seconds, shared with both squads. Take control of a Recon soldier and use the spotting scope to scan. **Watch sector** leaves all charges available. On a **Recon point**, the Recon soldier’s observation range extends to 100 m. Terrain and buildings still block sight.
+- **Recon** has three spotting scope scans. Take control of the soldier and scan to tag visible guards up to 100 m away for 18 seconds. Both squads see the tags. A scan can also assign numbered IDs while slots are available. AI squadmates report sightings without tagging guards.
 - **Engineer · Anti-vehicle** gets two M136 AT4 shots with a 5 m blast radius. One direct hit disables an unarmored truck or damages a carrier. A second hit disables the carrier.
 - **Engineer · Anti-armor** carries one M3 MAAWS round with a 6 m blast radius. A direct hit disables either vehicle.
 - **Engineer · Grenadier** carries six M32A1 MGL rounds with a 6 m blast radius. The dotted arc previews the flight. A moving target or ally can still enter the path after you fire.
 - **Engineer · Mines** carries three M86 PDM mines. Switch to that soldier to place a mine. It arms in 1.5 seconds. Only a nearby guard can trigger it. The 4 m blast can still injure friendlies. An M and a ring mark the mine and its blast area on both maps.
 
-Select a pair with an Engineer and use **Engagement → Suppress** on a visible vehicle for an anti-vehicle shot, or on a group of guards for grenadier support. Soldiers check distance, aim and nearby allies before committing. If both launchers can fire, they prefer heavy AT for intact armor and light AT for trucks or damaged armor. A single Suppress marker spends at most one specialist charge, even when sent to several soldiers with the same role. AI never places mines automatically.
+Switch to an Engineer to fire a launcher or place a mine. Check the impact preview and nearby teammates before firing.
 
 Player explosives can injure either squad. A red warning flags friendlies in the predicted blast area. The game blocks a launch predicted to hit the captive and holds a mine while the captive is exposed. Blast damage respects cover. Loud blasts attract guards and can put a quiet rescue at risk.
 
-The after-action screen combines both squads’ equipment results. It counts spent charges, actual HP restored, reserve rounds supplied, tags from scans, disabled vehicles and guards killed by blasts. A renewed tag counts again. These results include AI contributions and leave rifle accuracy and mission objectives unchanged.
+The after-action screen combines both squads’ equipment results. It counts spent charges, actual HP restored, reserve rounds supplied, Recon tags, disabled vehicles and guards killed by blasts. A renewed tag counts again. These results include AI contributions and leave rifle accuracy and mission objectives unchanged.
 
 ### Vehicles
 
@@ -91,9 +119,9 @@ Both vehicles are stationary. Only direct AT hits reduce vehicle integrity. Gren
 
 ## Try Motor Pool
 
-1. Choose **Motor Pool · Kit practice** in Solo mission or as the co-op host. The solo shortcut is `?practice=kit`. Put an anti-vehicle Engineer in Alpha’s lead slot, a Recon in Pair 1 and a grenadier and anti-armor Engineer in Pair 2.
+1. Choose **Motor Pool · Kit practice** in Solo mission or as the co-op host. The solo shortcut is `?practice=kit`. Put an anti-vehicle Engineer in Alpha’s lead slot. In solo, add a Recon in Pair 1 and a grenadier and anti-armor Engineer in Pair 2. In co-op, split these roles across the two squads.
 2. Alpha starts facing the truck. Ready the launcher, look for **Disable truck**, clear any friendly warning and fire. Aim to the right at the armored carrier. Compare **Damage armor** with the light launcher and **Disable armor** with the heavy launcher. Fire and check the tactical map.
-3. Switch to Recon, aim down sights to inspect the depot, then order Watch sector and check that no guards are tagged. Use a scan to tag them. In co-op, compare the shared contacts. Try the grenadier’s arc from cover.
+3. Switch to Recon and use the spotting scope to scan the depot. In co-op, compare the shared tags. Try the grenadier’s arc from cover.
 4. On a replay, assign a mine carrier and approach the patrol behind the barn. Check the marker on both maps. Rescue the prisoner and return to the green zone, or restart to reset the exercise.
 
 ## Design references

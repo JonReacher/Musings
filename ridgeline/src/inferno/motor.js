@@ -1,4 +1,4 @@
-import {inRange,incomingFire,proficiency} from '../engagement.js'
+import {ENEMY_RANGE,inRange,incomingFire,proficiency} from '../engagement.js'
 import {hullContains} from './hulls.js'
 import {smokeBlocks} from '../environment-smoke.js'
 import {bearing,clamp,diff,dist,dist2,edgeDist,lerp,pos} from '../world.js'
@@ -172,9 +172,8 @@ function acquire(s,v){
   function consider(o,vehicle){
     if(!o.hp||vehicle&&(!o.active||o.f===v.f)||!vehicle&&faction(o)===v.f)return
     const d=dist2(v,o)
-    // Armoured duels take precedence. Machine guns keep the approaches
-    // clear. Territorial observation range is identical for both sides.
-    const reach=vehicle?110:s.territory?(o.hidden?24:o.crouch?47:62):o.side<2?25:62
+    // Armoured duels take precedence over exposed infantry.
+    const reach=vehicle?110:o.hidden?24:v.f?ENEMY_RANGE:s.territory&&o.crouch?47:62
     if(d>reach**2||!inRange(s,v,o,d))return
     if(vehicle&&o.kind==='heli'&&v.kind==='tank')return
     const priority=d*(vehicle?.045:1)*(o===v.target?.65:1)

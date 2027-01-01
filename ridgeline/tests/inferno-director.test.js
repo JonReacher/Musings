@@ -1,3 +1,4 @@
+import {observeBattle} from './observe-battle.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {infernoMap} from '../src/inferno/map.js'
@@ -19,6 +20,7 @@ test('presets respect the authored ceiling, classic missions and files without a
 })
 test('a live round regroups and launches a counterattack, without removing actors or incoming rounds',()=>{
   const s=run('frontline'),b=s.battlefield,d=b.director
+  observeBattle(s)
   const phases=new Set(),ticks={},fire={}
   for(let i=0;i<30*118;i++){
     s.step(1/30)

@@ -93,14 +93,18 @@ def check(browser):
     advance()
     assert guest.evaluate('g.view.power===1&&!g.input.zoom')
     for page in (host, guest):
-        assert page.evaluate('g.sim.teams[1][0].roe==="free"')
+        assert page.evaluate('g.sim.teams[1][0].roe==="hold"')
     # Release LT before Y. Neither a switch nor an execute order should leak
     # out of this chord while the guest is waiting for the host's response.
     advance([6, 3])
     advance([3])
-    advance(frames=13)
+    # Wait for the host to finish drawing before testing a semi-auto press.
+    for _ in range(24):
+        advance()
+        if all(page.evaluate('bravo().drawn&&bravo().cool===0') for page in (host, guest)):
+            break
     for page in (host, guest):
-        assert page.evaluate('bravo().id===5&&bravo().drawn&&bravo().ammo===15&&bravo().stowed===20')
+        assert page.evaluate('bravo().id===3&&bravo().drawn&&bravo().cool===0&&bravo().ammo===15&&bravo().stowed===20')
     assert guest.evaluate('g.view.gun.userData.id==="g19"&&drawn.includes("LIGHT + LASER")')
     assert guest.evaluate('heard.filter(x=>x==="shift").length>=1')
     # A held trigger must spend a single round and the acknowledged report
@@ -115,14 +119,16 @@ def check(browser):
     for page in (host, guest):
         assert page.evaluate('!bravo().drawn&&bravo().ammo===20&&bravo().stowed===14')
     assert guest.evaluate('g.view.power===1')
-    # Normal Y still changes body. Each soldier retains the power selected
+    # Double-tap Y changes body. Each soldier retains the power selected
     # on their own optic across snapshots and commander handoffs.
     advance([3])
+    advance()
+    advance([3])
     advance(frames=5)
-    assert guest.evaluate('bravo().id===6&&g.view.power===6')
+    assert guest.evaluate('bravo().id===4&&g.view.power===6')
     guest.keyboard.press('4')
     advance(frames=5)
-    assert guest.evaluate('bravo().id===5&&g.view.power===1&&bravo().stowed===14')
+    assert guest.evaluate('bravo().id===3&&g.view.power===1&&bravo().stowed===14')
     assert not errors, errors
     print('Bravo loadout, variable optic, pistol swap, trigger interlock, shot audio and handoff passed.')
 

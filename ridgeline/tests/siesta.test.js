@@ -27,7 +27,8 @@ test('Siesta has two screened insertions, three indoor cases and a northern exit
   // A JSON map cannot supply executable terrain or bypass the editor limits.
   assert.throws(()=>checkMission(JSON.parse(JSON.stringify(map))))
   const s=new Mission(map,{coop:true,difficulty:'veteran'}),w=s.world
-  assert.equal(s.friendlies.length,10)
+  assert.equal(s.friendlies.length,6)
+  assert.deepEqual(s.squads.map(squad=>squad.map(a=>a.name)),[['Vega','Pike'],['Vale','Knox']])
   const starts=s.friendlies.map(u=>pos(u.x,u.z))
   for(const u of starts){
     assert(!w.blocked(u.x,u.z))

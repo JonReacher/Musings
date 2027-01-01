@@ -137,15 +137,12 @@ test('co-op treatment cannot stack or transfer between revivers and walls block 
   ticks(s,1);assert.equal(u.hp,60)
 })
 
-test('the automatic medic and an ordered medic both take five seconds at the casualty',()=>{
-  for(const auto of [true,false]){
+test('automatic medics take five seconds for both a leader and a teammate',()=>{
+  for(const leader of [true,false]){
     const s=field(),p=s.players[0],a=place(s.squads[0][0],p.x+1,p.z)
-    const u=auto?p:a
+    const u=leader?p:a
     s.damage(p,u,60)
-    if(!auto){
-      place(s.squads[0][1],a.x-1,a.z)
-      assert.equal(s.order(0,1,'help'),true)
-    }
+    if(!leader)place(s.squads[0][1],a.x-1,a.z)
     ticks(s,149);assert.equal(u.hp,0);assert.ok(u.revive>4.9)
     ticks(s,1);assert.equal(u.hp,60)
   }
@@ -160,7 +157,7 @@ test('a medic stays off the numbered firing line through treatment and rejoins o
   assert(applyCommand(s,0,'identify',[1,null,s.guards[0]]))
   assert.deepEqual(s.sync[0].assignments,[1,1,0,0])
   s.damage(p,c,MAX_HP)
-  assert(s.order(0,1,'help',c))
+  a.rescue=c.id
   ticks(s,149)
   assert.equal(a.attending,c.id)
   assert.equal(c.reviver,a.id)
@@ -214,6 +211,8 @@ test('medics wait out an exposed approach and route directly to a casualty when 
   const s=field([item('guard',-9,41)]),g=s.guards[0],p=s.players[0]
   const a=place(s.squads[0][1],p.x-4,p.z)
   s.order(0,0,'silent')
+  // Keep the threat alive while the approaches are exposed.
+  for(const u of s.squads[0])u.cool=2
   s.damage(g,p,60);g.firedUntil=5
   ticks(s,10)
   assert.equal(a.x,p.x-4);assert.equal(a.attending,null);assert.equal(p.revive,0)
@@ -237,10 +236,10 @@ test('switches preserve bodies, ammunition, routes and identities and cannot tak
   assert.equal(s.squads[0][0],p);assert.equal(p.hp,21);assert.equal(p.ammo,12)
   assert.deepEqual(s.teams[0][0],task)
   const seen=[a.id]
-  for(let j=0;j<4;j++){s.switchSoldier(0);seen.push(s.players[0].id)}
-  assert.deepEqual(seen,[1,2,3,4,0])
+  for(let j=0;j<2;j++){s.switchSoldier(0);seen.push(s.players[0].id)}
+  assert.deepEqual(seen,[1,2,0])
   assert.equal(s.players[0],p);assert.equal(s.players[1],q)
-  assert.equal(new Set([p,...s.squads[0]]).size,5)
+  assert.equal(new Set([p,...s.squads[0]]).size,3)
   s.damage(q,p,60)
   assert.ok(s.switchSoldier(0,a.id))
   assert.ok(downed(p));assert.ok(!s.switchSoldier(0,p.id))
@@ -367,7 +366,7 @@ test('combat and prisoner threats cannot grant or renew either leader’s guard 
   assert(s.fireAI(g,p))
   assert(g.firedUntil>0&&g.phase==='engage')
   for(const side of [0,1])assert.equal(guardMarker(s,side,g),null)
-  assert(s.order(0,0,'mark',g))
+  s.ping(0,g,'mark')
   for(const side of [0,1])assert(guardMarker(s,side,g))
   assert.equal(s.sync[0].targets[0].id,g.id)
   applyCommand(s,0,'clearSync',[0])
@@ -378,7 +377,7 @@ test('combat and prisoner threats cannot grant or renew either leader’s guard 
   assert.equal(g.known,.2)
   ticks(s,7)
   for(const side of [0,1])assert.equal(guardMarker(s,side,g),null)
-  assert(s.order(0,0,'focus',g))
+  s.ping(0,g,'mark')
   for(const side of [0,1])assert(guardMarker(s,side,g))
 })
 
@@ -394,7 +393,6 @@ test('binocular tags are independent, visible only and cannot fire live rounds',
   }
   aim(p,c);assert.equal(s.tag(0),false);assert.equal(c.known,0)
   assert.equal(s.stats.shots,0);assert.equal(p.ammo,30);assert.ok(a.known>0)
-  assert.ok(s.order(0,1,'focus',a));assert.equal(a.known,25)
   s.order(0,1,'hold')
   ticks(s,420);assert.ok(a.tagged>10);assert.ok(b.tagged>10)
   ticks(s,331);assert.equal(a.tagged,0);assert.equal(b.tagged,0)
@@ -422,12 +420,12 @@ test('binocular marks and a silent takedown leave the remaining numbered shot ar
   assert.equal(s.stats.alarms,0)
   assert.deepEqual(s.sync[0].targets,[{id:far.id,number:2,mask:1}])
   assert.deepEqual(s.sync[0].assignments,[2,2,0,0])
-  assert.equal(s.teams[0][0].roe,'sync')
+  assert.equal(s.teams[0][0].preSync,'hold')
   ticks(s,22)
   p.pitch=.5;s.shoot(0);resolveShot(s)
   assert.equal(s.stats.shots,1)
   assert.equal(far.hp,0)
-  assert.equal(s.teams[0][0].roe,'return')
+  assert.equal(s.teams[0][0].roe,'hold')
 })
 
 test('crouching behind an unaware guard allows a silent knife takedown, only from the rear',()=>{

@@ -104,12 +104,20 @@ try{
   await connect(a,b)
   await click(a,'net-accept')
   await until(a,'g.net.edits[1]>0')
-  assert.deepEqual(await kits(a,'.sq-line[data-side="1"]'),initial)
-  assert.deepEqual(await kits(b,'.sq-line[data-side="0"]'),DEFAULT_SQUAD)
+  assert.deepEqual(await kits(a,'.sq-line[data-side="1"]'),initial.slice(0,3))
+  assert.deepEqual(await kits(b,'.sq-line[data-side="0"]'),DEFAULT_SQUAD.slice(0,3))
   console.log(pcs.length?'Native WebRTC':'Local queue','· independent rosters and host approval passed')
 
   await click(b,'net-setup')
-  await slot(b,2)
+  assert.deepEqual(await b.locator('.sq-own .sq-name strong').allTextContents(),['Bravo','Vale','Knox'])
+  assert.deepEqual(await b.locator('.sq-other .sq-name strong').allTextContents(),['Alpha','Vega','Pike'])
+  assert.doesNotMatch(await b.locator('.sq-board').innerText(),/Pair 0?[12]/i)
+  await click(b,'sq-default')
+  assert.deepEqual(await b.evaluate('g.squad'),[...DEFAULT_SQUAD.slice(0,3),...initial.slice(3)])
+  assert(await b.locator('[data-do="sq-default"]').isDisabled())
+  await click(b,'sq-undo')
+  await b.keyboard.press('ArrowUp')
+  assert.equal(await b.evaluate('g.setup.slot'),2)
   await until(a,'g.net.partnerSlot===2')
   assert.equal(await a.locator('.sq-line[data-side="1"] [data-selecting]').getAttribute('data-kit'),'grenadier')
   await b.locator('[data-id="grenadier"]').evaluate(el=>el.focus())
@@ -121,18 +129,20 @@ try{
   await role(a,'engineer')
   await until(b,'document.querySelector(".sq-other [data-slot]").dataset.kit==="engineer"')
   assert.deepEqual(await b.evaluate('[g.setup.slot,document.activeElement.dataset.id]'),[2,'grenadier'])
-  assert.deepEqual(await kits(a,'.sq-other'),initial)
+  assert.deepEqual(await kits(a,'.sq-other'),initial.slice(0,3))
   await a.screenshot({path:output+'/setup.png'})
-  await Promise.all([slot(a,4),slot(b,0)])
-  await Promise.all([gear(a,'heavy'),role(b,'engineer')])
-  await Promise.all([slot(a,3),gear(b,'miner')])
+  await Promise.all([slot(a,2),slot(b,0)])
+  await Promise.all([role(a,'engineer'),role(b,'engineer')])
+  await Promise.all([gear(a,'heavy'),gear(b,'miner')])
+  await slot(a,1)
   await Promise.all([role(a,'engineer'),click(b,'sq-all')])
   await gear(a,'grenadier')
-  await until(a,'g.net.squads[1].every(x=>x==="miner")')
-  await until(b,'g.net.squads[0][3]==="grenadier"')
-  assert.equal(await b.locator('.sq-other [data-selecting]').getAttribute('data-slot'),'3')
+  await until(a,'g.net.squads[1].slice(0,3).every(x=>x==="miner")')
+  await until(b,'g.net.squads[0][1]==="grenadier"')
+  assert(await b.locator('[data-do="sq-all"]').isDisabled())
+  assert.equal(await b.locator('.sq-other [data-selecting]').getAttribute('data-slot'),'1')
   assert.equal(await a.locator('.sq-other [data-selecting]').getAttribute('data-slot'),'0')
-  const bravo=Array(5).fill('miner')
+  const bravo=Array(3).fill('miner')
   assert.deepEqual(await kits(a,'.sq-other'),bravo)
   assert.deepEqual(await kits(b,'.sq-own'),bravo)
   assert.equal(await a.locator('.sq-other button').count(),0)
@@ -143,19 +153,20 @@ try{
   await click(b,'net-ready')
   await until(a,'g.net.ready')
   assert.equal(await a.locator('.sq-other [data-selecting]').count(),0)
-  await slot(a,1)
-  await until(b,'g.net.partnerSlot===1')
+  await slot(a,2)
+  await until(b,'g.net.partnerSlot===2')
   assert(await b.evaluate('g.net.ready'))
-  await slot(a,3)
+  await slot(a,1)
   await role(a,'recon')
-  await until(b,'!g.net.ready && g.net.squads[0][3]==="recon"')
+  await until(b,'!g.net.ready && g.net.squads[0][1]==="recon"')
   await click(a,'sq-done')
   assert(await a.locator('[data-do="net-launch"]').isDisabled())
-  const alpha=['engineer','rifleman','support','recon','heavy']
+  const alpha=['engineer','recon','heavy']
   assert.deepEqual(await kits(b,'.sq-line[data-side="0"]'),alpha)
-  for(const [page,roster] of [[a,alpha],[b,bravo]]){
+  const saved=[[...alpha,...DEFAULT_SQUAD.slice(3)],[...bravo,...initial.slice(3)]]
+  for(const [page,roster] of [[a,saved[0]],[b,saved[1]]]){
     assert.deepEqual(await page.evaluate('JSON.parse(localStorage.getItem("ridgeline.squad"))'),roster)
-    assert.deepEqual(await page.evaluate('g.net.squads'),[alpha,bravo])
+    assert.deepEqual(await page.evaluate('g.net.squads'),saved)
     assert.equal(await page.evaluate('g.library.length'),1)
   }
   await a.screenshot({path:output+'/lobby.png'})
@@ -185,17 +196,25 @@ try{
   for(const page of [a,b]){
     assert.deepEqual(await page.evaluate('g.sim.players.map(p=>[p.kit,p.charges,p.ammo])'),
       [['engineer',1,40],['miner',2,40]])
-    assert.equal(await page.evaluate('g.sim.mines[0].owner'),5)
+    assert.equal(await page.evaluate('g.sim.mines[0].owner'),3)
   }
+  // Solo-only shortcuts must leave the current leader in control.
+  for(const key of ['6','7'])await a.keyboard.press(key)
+  await a.evaluate('advance()')
+  assert.equal(await a.evaluate('g.sim.players[0].name'),'Alpha')
   // Switch to the heavy specialist. Aim at the actual carrier body, then
   // use the normal equip and launch keys on Alpha's client.
-  await a.keyboard.press('7')
+  await a.keyboard.press('5')
   await a.evaluate('advance()')
-  const [p,v]=await a.evaluate('[g.sim.players[0],g.sim.vehicles[1]]')
+  const [p,v,partner]=await a.evaluate('[g.sim.players[0],g.sim.vehicles[1],g.sim.players[1]]')
   assert.equal(p.kit,'heavy')
+  // The nearer co-op formation changes the angle to Bravo from Pike's position.
+  await a.evaluate(yaw=>{Object.assign(g.input,{yaw,pitch:0});advance()},bearing(p,partner))
+  await a.keyboard.press('x')
+  // Let the rifle's bodycam settle before aiming the equipped launcher.
+  await a.evaluate('advance()')
   const yaw=bearing(p,v),pitch=Math.atan2(v.y+1.45-up(p),dist(p,v))
   await a.evaluate(({yaw,pitch})=>{Object.assign(g.input,{yaw,pitch})},{yaw,pitch})
-  await a.keyboard.press('x')
   await a.evaluate('advance()')
   assert.equal(await a.evaluate('g.view.gun.userData.id'),'heavyrocket')
   assert.deepEqual(await a.evaluate('window.partnerLabel'),{text:'BRAVO · CEDAR · MIN',visible:true})
@@ -206,16 +225,17 @@ try{
   await until(b,'g.sim.vehicles[1].integrity===0 && g.sim.players[0].charges===0')
   await b.keyboard.press('x')
   await b.keyboard.press('z')
-  await until(a,'g.sim.players[1].id===6')
+  await until(a,'g.sim.players[1].id===4')
   await a.evaluate('advance(2)')
-  await until(b,'g.sim.players[1].id===6')
-  assert.deepEqual(await b.evaluate('g.sim.squads[1].map(u=>u.charges)'),[2,3,3,3])
-  assert.deepEqual(await b.evaluate('[g.input.tool,g.input.actor]'),[true,5])
+  await until(b,'g.sim.players[1].id===4')
+  assert.deepEqual(await b.evaluate('g.sim.squads[1].map(u=>u.charges)'),[2,3])
+  assert.deepEqual(await b.evaluate('[g.input.tool,g.input.actor]'),[true,3])
   await b.keyboard.press('Enter')
   await b.evaluate('advance()')
-  assert.deepEqual(await b.evaluate('[g.input.tool,g.input.actor]'),[false,6])
+  assert.deepEqual(await b.evaluate('[g.input.tool,g.input.actor]'),[false,4])
   await b.keyboard.press('Tab')
   await b.evaluate('advance(2)')
+  assert.deepEqual(await b.locator('.tm-groups .rw-pair:not([data-group="0"]) span').allTextContents(),['Bravo','Knox'])
   await b.screenshot({path:output+'/field-map.png'})
   assert.deepEqual(await a.evaluate('[g.sim.mines.length,g.sim.players[1].charges]'),[1,3])
   await a.keyboard.press('p')
@@ -226,24 +246,24 @@ try{
     assert.deepEqual(await page.evaluate('g.sim.rosters.map(t=>t.map(u=>u.kit))'),[alpha,bravo])
     assert.deepEqual(await page.evaluate('[g.sim.mines.length,g.sim.vehicles.map(v=>v.integrity),g.sim.players[1].charges]'),[0,[1,2],3])
   }
-  // Aim at the exposed end of the carrier, clear of its sentry. Request
-  // fire from Pair 2 using the ordinary Engagement wheel on the host.
-  const lead=await a.evaluate('g.sim.players[0]'),hull={x:v.x+2,z:v.z}
-  await a.evaluate(({yaw,pitch})=>{Object.assign(g.input,{yaw,pitch});advance()},
-    {yaw:bearing(lead,hull),pitch:Math.atan2(v.y+1.3-up(lead),dist(lead,hull))})
-  for(const key of ['3','q','ArrowRight','Enter','ArrowRight'])await a.keyboard.press(key)
-  assert.equal(await a.evaluate('g.radial.page'),'contact')
-  assert.match(await a.locator('#wheel').innerText(),/Heavy AT/i)
-  await a.evaluate('advance()')
-  await a.screenshot({path:output+'/suppress.png'})
+  // Set Pike's fire rule without changing Vega's, then use Alpha's light AT.
+  for(const key of ['3','q','ArrowRight'])await a.keyboard.press(key)
+  assert.deepEqual(await a.locator('#wheel .rw-pair:not([data-group="0"]) span').allTextContents(),['Vega','Pike'])
+  assert.deepEqual(await a.locator('#wheel .rw-sector').evaluateAll(nodes=>nodes.map(n=>n.dataset.cmd)),['hold','free','follow','silent'])
+  await a.screenshot({path:output+'/fire-rule.png'})
   await a.keyboard.press('Enter')
-  await a.evaluate('advance(18)')
-  await until(b,'g.sim.vehicles[1].integrity===0')
+  await a.evaluate('advance(2)')
+  await until(b,'g.sim.teams[0][1].roe==="free"')
+  for(const page of [a,b])assert.deepEqual(await page.evaluate('g.sim.teams[0].map(o=>o.roe)'),['hold','free'])
+  await a.keyboard.press('x')
+  await a.keyboard.press('Enter')
+  await a.evaluate('advance(7)')
+  await until(b,'g.sim.vehicles[0].integrity===0')
   for(const page of [a,b]){
-    assert.deepEqual(await page.evaluate('[g.sim.players[0].charges,g.sim.squads[0][3].charges,g.sim.vehicles[0].integrity]'),[2,0,1])
+    assert.deepEqual(await page.evaluate('[g.sim.players[0].charges,g.sim.squads[0][1].charges,g.sim.vehicles[1].integrity]'),[1,1,2])
   }
   // Fast-forward the rescue to the last step of extraction and let the
-  // live simulation finish it. Both debriefs should count the AI shot.
+  // live simulation finish it. Both debriefs should count the rocket.
   await a.evaluate(()=>{
     const s=g.sim,{x,z}=s.extract
     for(const u of [s.players[0],s.prisoner])Object.assign(u,{x,z})
@@ -259,7 +279,7 @@ try{
   assert.equal(await summary(b),result)
   await a.screenshot({path:output+'/results.png'})
   assert.deepEqual(errors,[])
-  console.log('Mixed High and Basic deployment, light and heavy AT, guest mine, handoff, tactical map, restart, ordered anti-armor fire and debrief passed')
+  console.log('Mixed High and Basic deployment, light and heavy AT, guest mine, handoff, tactical map, restart, independent fire rules and debrief passed')
 }finally{
   if(errors.length)console.error(errors)
   for(const pc of pcs)pc.close()

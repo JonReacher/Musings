@@ -467,6 +467,29 @@ test('enemy arrivals are finite, spaced and gated by recovery, trigger, populati
   assert.equal(sim.guards.filter(g=>g.hp>0||g.waiting).length,0)
 })
 
+test('scheduled reinforcements join the solo squad only, with two soldiers per leader throughout co-op',()=>{
+  const file=scenario([stage(task('survive',0,0,1)),stage(task('survive',0,0,2))],
+    {support:2,rally:point(32,-28)})
+  const shared=deploy(file,0,true),solo=deploy(file)
+  const checkShared=()=>{
+    assert.deepEqual(shared.squads.map(squad=>squad.length),[2,2])
+    assert.equal(shared.friendlies.length,6)
+    assert(shared.friendlies.every(u=>u.hp>0&&!u.waiting))
+    assert(!shared.events.some(e=>e.text==='Second pair on the field'))
+  }
+  checkShared()
+  assert.equal(solo.friendlies.filter(u=>u.waiting).length,2)
+  tick(shared,1)
+  assert.equal(shared.operation.stage,1)
+  checkShared()
+  tick(shared,2)
+  assert.equal(shared.status,'won')
+  checkShared()
+  tick(solo,1)
+  assert.equal(solo.squads[0].length,4)
+  assert(solo.squads[0].every(u=>u.hp>0&&!u.waiting))
+})
+
 test('time budgets include travel and interactions, victory wins a tie and no reserves count as survivors',()=>{
   const sim=deploy(scenario([stage(task('search',0,-66,180)),stage(task('extract',0,0,35))],{limit:60}))
   assert.ok(sim.operation.limit>250)
@@ -532,7 +555,7 @@ test('checkpoint restores a complete independent solo state, shared references, 
   p.hp=44;p.ammo=3
   sim.vehicles[0].integrity=1
   sim.stats.revives=2
-  sim.teams[0][1].mark=sim.teams[0][0].mark={x:0,z:-22}
+  sim.teams[0][1].draft[0]=sim.teams[0][0].draft[0]={x:0,z:-22}
   launch(sim,p,0,.05)
   const id=p.id
   rules(sim,2)
@@ -545,7 +568,8 @@ test('checkpoint restores a complete independent solo state, shared references, 
     for(const u of sim.units){u.hp=0;u.ammo=0}
     sim.rounds[0].group.warned.add(2)
     sim.rounds.pop()
-    sim.teams[0][0].mark.x=80
+    sim.teams[0][0].draft[0].x=80
+    sim.squadRange=45+i
     sim.vehicles[0].integrity=0
     sim.operation.visibility=25
     sim.stats.revives++
@@ -573,8 +597,9 @@ test('checkpoint restores a complete independent solo state, shared references, 
       assert.equal(shot.group,sim.rounds[0].group)
       assert.equal(shot.group.warned.size,0)
     }
-    assert.equal(sim.teams[0][0].mark,sim.teams[0][1].mark)
-    assert.equal(sim.teams[0][0].mark.x,0)
+    assert.equal(sim.squadRange,45+i)
+    assert.equal(sim.teams[0][0].draft[0],sim.teams[0][1].draft[0])
+    assert.equal(sim.teams[0][0].draft[0].x,0)
     assert.deepEqual(Array.from({length:5},sim.random),random)
   }
   tick(sim,6)

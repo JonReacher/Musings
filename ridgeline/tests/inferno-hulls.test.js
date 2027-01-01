@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mission,lookPoint,up} from '../src/sim.js'
 import {World,emptyMap,pos,bearing,dist,item,checkMission} from '../src/world.js'
-import {toolPreview,vehicleAt,advanceEquipment,supportFire} from '../src/equipment.js'
+import {toolPreview,vehicleAt,advanceEquipment} from '../src/equipment.js'
 import {infernoMap} from '../src/inferno/map.js'
 import {hullAim,hullContains,mobileMask} from '../src/inferno/hulls.js'
 
@@ -120,17 +120,18 @@ test('light rockets require two contacts, and a moving target or intervening bui
     assert.equal(v.hp,2)
   }
 })
-test('squad suppression fires once at a hostile emplacement or helicopter, never at a friendly hull',()=>{
+test('after taking over a heavy only hostile emplacements or helicopters can be targeted',()=>{
   for(const kind of ['mg','heli']){
     const {sim,p,v}=firingLane(kind)
     Object.assign(p,{x:-8})
-    const a=sim.squads[0][0],o=sim.teams[0][0]
-    Object.assign(a,{x:0,z:25,yaw:0})
-    Object.assign(o,{mode:'suppress',mark:pos(v.x,v.z)})
+    const a=sim.squads[0][0]
+    Object.assign(a,{x:0,z:25,yaw:p.yaw,pitch:p.pitch})
+    assert(sim.switchSoldier(0,a.id))
     v.f=0
-    assert(!supportFire(sim,a,o,null))
+    assert(!vehicleAt(sim,pos(v.x,v.z)))
     v.f=1
-    assert(supportFire(sim,a,o,null))
+    assert.equal(vehicleAt(sim,pos(v.x,v.z)),v)
+    assert(sim.useTool(0))
     finish(sim)
     assert.equal(v.hp,0)
     assert.equal(a.charges,0)

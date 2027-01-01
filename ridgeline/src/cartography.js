@@ -1,6 +1,7 @@
 import {hasVillage,villagePlan} from './canal-village.js'
 import {heightRows,at,fieldTypes,types,size,PI,TAU,rng,actors,clamp,pos,alpine} from './world.js'
-import {EXFIL,leaders} from './sim.js'
+import {EXFIL,leaders,groupOf} from './sim.js'
+import {groupMembers,groupName} from './squad.js'
 import {squadRoutes} from './orders.js'
 import {guardMarker} from './sync.js'
 import {SEARCH_SECONDS} from './intel.js'
@@ -529,16 +530,16 @@ function intel(c,X,sim,side){
     c.restore()
   }
 }
-function routeStop(c,X,p,n,col,waiting,draft){
-  const x=X(p.x),z=X(p.z),edge=waiting?GOLD:col
+function routeStop(c,X,p,n,col,draft){
+  const x=X(p.x),z=X(p.z)
   const ink=draft?col:'#10201e',bg=draft?'#091617':col
   if(p.recon){
     // An eye and R prefix survive downscaling and distinguish a scan
     // from a move even when its colour is shared by both pairs.
     c.beginPath();c.moveTo(x-28,z)
     c.quadraticCurveTo(x,z-36,x+28,z);c.quadraticCurveTo(x,z+36,x-28,z)
-    c.fillStyle=bg;c.fill();c.lineWidth=3;c.strokeStyle=edge;c.stroke()
-  }else ring(c,x,z,14,edge,2.75,bg)
+    c.fillStyle=bg;c.fill();c.lineWidth=3;c.strokeStyle=col;c.stroke()
+  }else ring(c,x,z,14,col,2.75,bg)
   label(c,x,z+.6,(p.recon?'R':'')+n,ink,'center','600 23px Condensed',false)
 }
 export class Chart {
@@ -766,43 +767,41 @@ export class Chart {
     }else{
       sim.players.forEach((p,i)=>{
         const col=i===0?ALPHA:BRAVO
+        const groups=sim.teams[i].map((_,j)=>groupMembers(sim,i,j))
+        const callSign=group=>sim.coop?groupName(sim,i,group).toUpperCase():(i?'B':'A')+group
         for(let j=0;j<2;j++){
-          const o=sim.teams[i][j],who=sim.squads[i][2*j]
-          if(who.waiting&&sim.squads[i][2*j+1].waiting)continue
+          const o=sim.teams[i][j]
+          if(groups[j].every(u=>u.waiting))continue
           if(o.mode==='recon'){
-            const partner=sim.squads[i][2*j+1],center=who.hp?who:partner
-            if(center.hp){
+            const center=groups[j].find(u=>u.hp)
+            if(center){
               c.save()
               const x=X(center.x),z=X(center.z)
               c.setLineDash([7,7]);ring(c,x,z,38,col,2.4,col+'14')
               c.restore()
               const direction=x<140||j&&x<limit-140?1:-1
-              label(c,x+direction*87,clamp(z,16,limit-16),(i?'B':'A')+(j+1)+' · RECON',col)
+              label(c,x+direction*87,clamp(z,16,limit-16),callSign(j+1)+' · RECON',col)
             }
           }
-          if(o.mark)route(c,X,[who,o.mark],o.mode==='suppress'?FOE:col,2,[3,6])
-          if(o.staged?.p){route(c,X,[who,o.staged.p],GOLD,2,[10,8]);ring(c,X(o.staged.p.x),X(o.staged.p.z),9,GOLD,2)}
         }
         for(const {pair,kind,points,first} of squadRoutes(sim.teams[i])){
           const selected=side===i&&(!pair||!group||group===pair)
-          const draft=kind==='draft',staged=kind==='staged',paused=kind==='paused'
+          const draft=kind==='draft'
           c.save()
           c.globalAlpha=selected?1:.78
           for(const j of pair?[pair-1]:[0,1]){
-            const who=sim.squads[i][2*j]
-            const origin=who.hp?who:sim.squads[i][2*j+1]
-            if(origin.hp){
+            const origin=groups[j].find(u=>u.hp)
+            if(origin){
               const path=arid?this.plannedPath(sim.world,origin,points):[origin,...points]
-              route(c,X,path,col,selected?3.4:2,draft?[8,6]:staged?[3,6]:[])
+              route(c,X,path,col,selected?3.4:2,draft?[8,6]:[])
             }
           }
           points.forEach((q,k)=>{
             const x=X(q.x),y=X(q.z)
-            routeStop(c,X,q,first+k,col,staged||paused,draft||staged)
+            routeStop(c,X,q,first+k,col,draft)
             if(!k){
-              const id=(i?'B':'A')+pair
               label(c,clamp(x,56,limit-56),y<48?y+34:y-34,
-                (pair?id:leaders[i].toUpperCase())+(paused?' Ⅱ':staged?' · WAIT':''),col)
+                pair?callSign(pair):leaders[i].toUpperCase(),col)
             }
           })
           c.restore()
@@ -811,12 +810,11 @@ export class Chart {
           if(a.waiting||a.transport!=null)continue
           const x=X(a.x),z=X(a.z)
           ring(c,x,z,8,'#081c1b',2,a.hp?col:FOE)
-          label(c,x,z+.5,a.dead?'×':a.hp?Math.floor(a.slot/2)+1:'+','#0c1717','center','600 15px Condensed',false)
+          const marker=sim.coop?a.name[0]:groupOf(a)+1
+          label(c,x,z+.5,a.dead?'×':a.hp?marker:'+','#0c1717','center','600 15px Condensed',false)
         }
         if(side===i)ring(c,X(p.x),X(p.z),20,col,2)
         arrow(c,X(p.x),X(p.z),p.yaw,col,1.37)
-        const ping=sim.pings[i]
-        if(ping)objective(c,X,ping,ping.kind.toUpperCase(),ping.kind==='danger'?FOE:col,false,limit)
       })
       intel(c,X,sim,side)
     }

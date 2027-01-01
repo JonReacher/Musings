@@ -68,6 +68,7 @@
 .sq-heading h2{font-size:clamp(1.52rem,2.3vw,2.32rem)}
 .sq-heading .mono,.sq-any{color:var(--muted);font:400 clamp(.7rem,.91vw,.9rem)/1.35 var(--mono);letter-spacing:.078em;text-transform:uppercase}
 .sq-roster{--team:var(--sea);display:grid;grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto 1fr 1fr auto 1fr 1fr;gap:5px}
+.sq-coop .sq-roster{grid-template-rows:auto auto 1fr auto 1fr 1fr}
 .sq-roster[data-side="1"]{--team:var(--sky)}
 .sq-roster .sq-heading{border-color:var(--team)}
 .sq-roster .sq-heading h2{color:var(--team)}
@@ -283,6 +284,7 @@ button.sq-person:hover{background-color:#3d534c;border-color:var(--team)}
   .sq-special button{min-height:33px}
   .sq-board,.sq-coop .sq-board{display:flex;flex-direction:column;gap:15px}
   .sq-own,.sq-coop .sq-other{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:auto auto;gap:5px}
+  .sq-coop .sq-roster{grid-template-columns:repeat(3,1fr);grid-template-rows:auto auto}
   .sq-roster .sq-heading{grid-column:1/-1;align-items:center;flex-direction:row;justify-content:space-between;padding:0 0 5px;min-height:0}
   .sq-roster .sq-heading .mono{display:block}
   .sq-section,.sq-name small{display:none}

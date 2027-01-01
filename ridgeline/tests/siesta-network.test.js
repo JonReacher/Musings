@@ -78,7 +78,7 @@ test('Siesta uses one built-in key and a local map, never trusted scenario data 
   assert(!g.map)
 })
 
-test('Bravo can stage a distant route, share concurrent searches, rejoin and extract north',t=>{
+test('Bravo can plan a distant route, share concurrent searches, rejoin and extract north',t=>{
   const h=client(t),g=deploy(t,h),s=h.app.sim,copy=g.app.sim
   assert(!copy.prisoner)
   assert.equal(copy.guards.length,s.guards.length)
@@ -89,12 +89,10 @@ test('Bravo can stage a distant route, share concurrent searches, rejoin and ext
     assert(Math.abs(copy.units[u.id].z-u.z)<.006)
   }
   g.command('order',[1,'recon',s.extract])
-  g.command('standby',[1,'moveRoute'])
-  g.command('order',[0,'rally',s.extract])
   h.sendState()
   const exit=pos(s.extract.x,s.extract.z)
-  assert.deepEqual(copy.teams[1][0].staged.points,[{...exit,recon:true}])
-  assert.deepEqual(copy.pings[1],{...exit,kind:'rally',life:12,id:null})
+  assert.deepEqual(copy.teams[1][0].draft,[{...exit,recon:true}])
+  g.command('order',[1,'clearDraft'])
   // Isolate timing and replication from combat.
   for(const guard of s.guards)guard.hp=0
   for(const side of [0,1])s.order(side,0,'hold')
@@ -103,15 +101,17 @@ test('Bravo can stage a distant route, share concurrent searches, rejoin and ext
     Object.assign(u,pos(site.x-.9,site.z+.8))
     Object.assign(v,pos(site.x+.9,site.z+.8))
   }
+  // Alpha lends one soldier to each leader. Bravo sends both to case C.
   place(a,s.players[0],s.squads[0][0])
-  place(b,s.players[1],s.squads[1][0])
-  place(c,...s.squads[1].slice(2))
+  place(b,s.players[1],s.squads[0][1])
+  place(c,...s.squads[1])
   s.interact(0)
   g.command('interact',[])
-  g.command('order',[2,'recon',pos(c.x,c.z)])
-  g.command('order',[2,'moveRoute'])
+  g.command('order',[0,'clearDraft'])
+  g.command('order',[0,'recon',pos(c.x,c.z)])
+  g.command('order',[0,'moveRoute'])
   ticks(h,g,30)
-  assert.deepEqual(copy.intel.map(site=>site.search?.pair),[null,null,1])
+  assert.deepEqual(copy.intel.map(site=>site.search?.pair),[null,null,0])
   assert(copy.reports.some(r=>r.kind==='intel'&&r.id===c.id))
   g.destroy()
   assert(h.suspended)
@@ -179,7 +179,7 @@ test('a Siesta guest keeps both custom weapons and patrol reloads beyond the alp
   assert.deepEqual(guest.guards.map(u=>u.primary.key),s.guards.map(u=>u.primary.key))
 })
 
-test('all Siesta guards, reports, 30 mines and 72 precise route pins fit a single relay packet',()=>{
+test('all Siesta guards, reports, 18 mines and 48 precise route pins fit a single relay packet',()=>{
   const squads=[0,1].map(()=>Array(5).fill('miner'))
   const s=new Mission(siestaMap(),{coop:true,squads}),copy=new Mission(siestaMap(),{coop:true})
   const route=()=>Array.from({length:MAX_STOPS},(_,j)=>({x:-101-Math.PI/(j+1),z:-141-Math.E*(j+1),recon:true}))
@@ -189,11 +189,11 @@ test('all Siesta guards, reports, 30 mines and 72 precise route pins fit a singl
   }
   s.time=13456.652323232384
   for(const o of s.teams.flat())Object.assign(o,{
-    mode:'recon',roe:'sync',preSync:'return',paused:true,reconRule:'return',reconUntil:s.time+6,
-    points:route(),draft:route(),draftRoe:'return',staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
+    mode:'recon',roe:'hold',preSync:'hold',reconUntil:s.time+6,
+    points:route(),draft:route()
   })
   s.sync=s.players.map((_,side)=>({
-    targets:s.guards.slice(5*side,5*side+5).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:5,assignments:[1,2,3,4]
+    targets:s.guards.slice(3*side,3*side+3).map((v,j)=>({id:v.id,mask:3,number:j+1})),player:3,assignments:[1,2]
   }))
   s.reports=[...s.guards,...s.intel,{id:-1}].map(({id})=>({
     id,x:-133-Math.PI,z:141+Math.E,time:s.time,side:1,group:2,kind:id===-1?'extract':id<0?'intel':'guard'
@@ -204,5 +204,5 @@ test('all Siesta guards, reports, 30 mines and 72 precise route pins fit a singl
   assert.deepEqual(copy.reports,s.reports)
   assert.deepEqual(copy.mines,s.mines)
   assert.deepEqual(copy.sync,s.sync)
-  for(const o of copy.teams.flat())for(const stops of [o.points,o.draft,o.staged.points])assert.deepEqual(stops,route())
+  for(const o of copy.teams.flat())for(const stops of [o.points,o.draft])assert.deepEqual(stops,route())
 })

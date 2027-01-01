@@ -31,9 +31,10 @@ async function inspect(page,name,width,height){
   assert(metrics.pixels>200&&metrics.size>200)
   if(width===1280)assert(metrics.button<=height,name+' launch control is below the fold')
   assert.deepEqual(metrics.kits.map(side=>side.slice(1)),[
-    ['grenadier','support','rifleman','engineer'],['engineer','rifleman','support','recon']])
+    ['grenadier','support'],['engineer','rifleman']])
   assert.match(metrics.tasks,/Search the post.*Disable the truck/)
-  assert.match(metrics.tasks,/Second pair in stage 2/)
+  assert.match(metrics.tasks,/Two soldiers each/)
+  assert.doesNotMatch(metrics.tasks,/pair/i)
 }
 try{
   const [a,b]=await Promise.all([peer(true),peer(false)])
@@ -74,7 +75,7 @@ try{
   for(const p of [a,b]){
     assert.equal(await p.evaluate(()=>game.view.env.assetQuality),p===a?'high':'basic')
     assert.deepEqual(await p.evaluate(()=>[game.sim.operation.seed,game.sim.operation.index,
-      game.sim.night,game.sim.difficulty,game.sim.squads[1][2].waiting]),[195,1,true,'regular',true])
+      game.sim.night,game.sim.difficulty,game.sim.squads.map(squad=>squad.length)]),[195,1,true,'regular',[2,2]])
   }
   const next=await b.evaluate(()=>game.sim.squads[1][0].id)
   await b.keyboard.press('4')

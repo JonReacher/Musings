@@ -98,16 +98,16 @@ async function deploy(h,g,edit=false,selection){
   }
   if(edit){
     await until(()=>h.squads[1])
-    const alpha=['support','rifleman','recon','heavy','miner']
+    const alpha=['support','rifleman','heavy','recon','miner']
     const bravo=Array(5).fill('engineer')
-    for(const [n,slot] of [[h,3],[g,0]]){
+    for(const [n,slot] of [[h,2],[g,0]]){
       n.app.setup={slot,highlight(){}}
       n.editing=true
       n.publishSlot()
     }
     assert(h.setSquad(alpha))
     assert(g.setSquad(bravo))
-    await until(()=>h.partnerSlot===0&&g.partnerSlot===3&&h.squads[1][0]==='engineer'&&g.squads[0][0]==='support')
+    await until(()=>h.partnerSlot===0&&g.partnerSlot===2&&h.squads[1][0]==='engineer'&&g.squads[0][0]==='support')
     for(const n of [h,g]){
       assert.deepEqual(n.squads,[alpha,bravo])
       n.editing=false
@@ -115,9 +115,9 @@ async function deploy(h,g,edit=false,selection){
     }
     g.setReady()
     await until(()=>h.ready)
-    assert(h.setSquad(['support','rifleman','recon','grenadier','miner']))
+    assert(h.setSquad(['support','rifleman','grenadier','recon','miner']))
     assert(!h.ready)
-    await until(()=>!g.ready&&g.squads[0][3]==='grenadier'&&g.partnerSlot===-1&&h.partnerSlot===-1)
+    await until(()=>!g.ready&&g.squads[0][2]==='grenadier'&&g.partnerSlot===-1&&h.partnerSlot===-1)
     console.log('Both lobby selections, simultaneous unrestricted edits and Ready invalidation passed.')
   }
   if(selection){
@@ -138,16 +138,15 @@ async function deploy(h,g,edit=false,selection){
   assert.equal(h.app.side,0);assert.equal(g.app.side,1)
   for(const n of [h,g]){
     const seats=n.app.sim.rosters.map(team=>team.map(u=>seat(KITS[u.kit],u.primary,u.sidearm)))
-    assert.deepEqual(seats,h.squads.map((personal,side)=>issuedSquad(n.app.sim.operation,personal,side)))
+    assert.deepEqual(seats,h.squads.map((personal,side)=>issuedSquad(n.app.sim.operation,personal,side).slice(0,3)))
   }
   if(h.direct)console.log('Both customized primaries and sidearms survived direct deployment.')
 }
 async function direct(){
-  // Four uncovered sentries in front of Bravo, facing away from the pair.
+  // Four uncovered sentries in front of Bravo, facing away from the squad.
   const map=emptyMap()
   Object.assign(at(map,'bravo'),pos(0,12))
   for(const x of [-9,-3,3,9])map.items.push(item('guard',x,-8))
-  map.initialRoe='return' // Keep all four sentries available for the sync drill.
   const [h,g]=await connectDirect(map)
   await directOrders(h,g)
   await infernoFire()
@@ -228,7 +227,7 @@ async function walkTogether(h,g,crouch=false){
   const a=h.app.sim,tick=stepTogether(h,g,crouch)
   a.order(0,0,'hold')
   g.command('order',[0,'hold'])
-  await until(()=>a.teams[1].every((o,i)=>a.squads[1][2*i].waiting||o.mode==='hold'))
+  await until(()=>a.teams[1].every(o=>o.mode==='hold'))
   async function walk(left,right){
     const aims=[left,right]
     for(let i=0;i<900;i++){
@@ -364,7 +363,8 @@ async function splitOperation(){
   const [search,disable]=a.operation.stages[0].goals
   for(const sim of [a,b]){
     assert(sim.night&&sim.operation.seed===selection.seed)
-    assert(sim.guards[0].waiting&&sim.squads[1][2].waiting)
+    assert(sim.guards[0].waiting)
+    assert(sim.friendlies.length===6&&sim.friendlies.every(u=>!u.waiting))
   }
   assert.deepEqual(a.map.operation,b.map.operation)
   const first=await walkTogether(h,g)
@@ -387,9 +387,9 @@ async function splitOperation(){
     assert.equal(sim.operation.visibility,72)
     assert.equal(sim.vehicles[0].integrity,0)
     assert(sim.guards[0].hp>0&&!sim.guards[0].waiting)
-    assert(sim.friendlies.every(u=>!u.waiting&&u.hp>0))
+    assert(sim.friendlies.length===6&&sim.friendlies.every(u=>!u.waiting&&u.hp>0))
   }
-  const relief=b.squads[1][2].id
+  const relief=b.squads[1][1].id
   g.command('switch',[relief])
   await until(()=>a.players[1].id===relief)
   h.sendState()
@@ -448,7 +448,8 @@ async function splitOperation(){
     assert.deepEqual(replay.map.operation,a.map.operation)
     assert.equal(replay.operation.stage,0)
     assert.equal(replay.operation.bonus,0)
-    assert(replay.vehicles[0].integrity&&replay.squads[1][2].waiting)
+    assert(replay.vehicles[0].integrity&&replay.guards[0].waiting)
+    assert(replay.friendlies.length===6&&replay.friendlies.every(u=>!u.waiting))
   }
   console.log('Split operation passed selection, simultaneous tasks, reinforcements, handoff, manual rejoin, joint extraction and same-seed replay.')
 }
@@ -559,7 +560,7 @@ async function ironJunction(){
         assert.equal(sim.operation.stage,0)
         assert.equal(sim.operation.bonus,0)
         assert.equal(sim.time,0)
-        assert.equal(sim.friendlies.filter(u=>u.waiting).length,plan.support===1?0:4)
+        assert(sim.friendlies.length===6&&sim.friendlies.every(u=>!u.waiting))
       }
       assert.deepEqual(g.app.sim.vehicles.map(v=>v.k),h.app.sim.vehicles.map(v=>v.k))
     }
@@ -635,7 +636,7 @@ async function lantern(){
   assert.deepEqual(a.map.environment,b.map.environment)
   assert.equal(b.map.environment.notes,undefined)
   assert.deepEqual(JSON.parse(editorJSON(map)),raw)
-  for(const s of [a,b])assert(s.teams.flat().every(o=>o.roe==='return'))
+  for(const s of [a,b])assert(s.teams.flat().every(o=>o.roe==='hold'))
   const {walk,tick}=await walkTogether(h,g)
   await walk(pos(-1,30),pos(1,30))
   await walk(pos(-1,0),pos(1,0))
@@ -704,8 +705,10 @@ async function relayStation(){
   await until(()=>b.status==='won')
   assert.equal(a.status,'won')
   assert(a.players.every(p=>dist(p,a.extract)<EXFIL))
-  assert.equal(a.stats.alarms,0)
-  console.log('Relay Station derived case positions, alternating commander searches and joint extraction passed.')
+  // The patrols can now see the exposed crossings between the desks.
+  assert(a.stats.alarms>0&&b.seen)
+  assert.equal(b.stats.alarms,a.stats.alarms)
+  console.log('Relay Station shared alarms, alternating commander searches and joint extraction passed.')
 }
 async function canyon(){
   const example=new URL('../../ghost-studio/examples/rimrock-pass.json',import.meta.url)
@@ -719,11 +722,11 @@ async function canyon(){
   assert.equal(b.map.rooms.length,a.map.rooms.length)
   for(const [x,z] of [[0,0],[12,-28],[42,-12],[-622,-548],[766,670],[930,860]])
     assert.equal(b.world.height(x,z),a.world.height(x,z))
-  guest.command('order',[0,'rally',pos(930,860)])
-  await until(()=>a.pings[1]?.x===930)
+  guest.command('order',[1,'route',pos(930,860)])
+  await until(()=>a.teams[1][0].draft[0]?.x===930)
   host.sendState()
-  await until(()=>b.pings[1]?.z===860)
-  console.log('Rimrock Pass transferred over direct WebRTC at night with identical terrain and a distant Bravo marker.')
+  await until(()=>b.teams[1][0].draft[0]?.z===860)
+  console.log('Rimrock Pass transferred over direct WebRTC at night with identical terrain and a distant Bravo waypoint.')
 }
 async function village(){
   const [h,g]=await connectDirect(siestaMap())
@@ -763,53 +766,48 @@ async function directOrders(h,g){
   g.command('order',[1,'hold'])
   await until(()=>h.app.sim.teams[1][0].mode==='hold')
   g.command('toggleHold',[1])
-  g.command('standby',[2,'hold'])
-  await until(()=>h.app.sim.teams[1][1].staged?.cmd==='hold')
+  g.command('order',[2,'hold'])
+  g.command('order',[2,'free'])
+  await until(()=>h.app.sim.teams[1][1].roe==='free')
   h.sendState()
-  await until(()=>g.app.sim.teams[1][1].staged?.cmd==='hold')
-  for(const n of [h,g])assert(n.app.sim.teams[1].every(o=>o.mode==='follow'))
-  g.command('order',[0,'go'])
-  await until(()=>h.app.sim.teams[1][1].mode==='hold')
-  h.sendState()
-  await until(()=>g.app.sim.teams[1][1].mode==='hold')
-  assert(!g.app.sim.teams[1][1].staged)
-  console.log('Manual offer, answer, approval, deployment, Hold/Regroup, standby and Execute passed.')
+  await until(()=>g.app.sim.teams[1][1].roe==='free')
+  for(const n of [h,g])assert.deepEqual(n.app.sim.teams[1].map(o=>[o.mode,o.roe]),[['follow','hold'],['hold','free']])
+  g.command('order',[2,'silent'])
+  await until(()=>h.app.sim.teams[1][1].roe==='hold')
+  console.log('Manual offer, answer, approval, deployment, Hold/Regroup and independent fire rules passed.')
   await planAndSync(h,g)
   await handoff(h,g)
 }
 async function planAndSync(h,g){
-  const s=h.app.sim,guest=g.app.sim,pair=()=>guest.teams[1][0],dt=1/30
-  g.command('planRoe',[1,'hold'])
-  // Send the scouts left of center, outside the second pair's firing lanes.
+  const s=h.app.sim,guest=g.app.sim,scout=()=>guest.teams[1][0],dt=1/30
+  // Send Vale left of center, outside Knox's firing lane.
   g.command('order',[1,'recon',pos(-3,8)])
   g.command('order',[1,'route',pos(0,-1)])
-  g.command('standby',[1,'moveRoute'])
-  g.command('planRoe',[1,'free'])
-  await until(()=>s.teams[1][0].draftRoe==='free')
+  await until(()=>s.teams[1][0].draft.length===2)
   h.sendState()
-  await until(()=>pair().draftRoe==='free')
-  assert.equal(pair().staged.roe,'hold')
-  assert(pair().staged.points[0].recon)
-  assert(s.order(0,0,'go'))
+  await until(()=>scout().draft.length===2)
+  assert.equal(scout().mode,'follow')
+  assert(scout().draft[0].recon)
+  g.command('quick',[1,'moveRoute',null])
+  await until(()=>s.teams[1][0].mode==='move')
+  assert.equal(s.teams[1][1].mode,'hold')
   // Advance the host to arrival without flooding the channel with states.
   for(let n=0;n<180&&s.teams[1][0].mode!=='recon';n++)s.step(dt)
   assert.equal(s.teams[1][0].mode,'recon')
   h.flushEvents();h.sendState()
-  await until(()=>pair().mode==='recon')
-  assert.equal(pair().roe,'hold')
+  await until(()=>scout().mode==='recon')
+  assert.equal(scout().roe,'hold')
   assert.deepEqual(guest.reports,s.reports)
   assert.equal(guest.reports.filter(r=>r.kind==='guard').length,4)
-  // Clear any passive sightings before assigning one ID at a time.
-  g.command('clearSync',[0])
-  await until(()=>!s.sync[1].targets.length)
-  for(const [i,{id,x,z}] of guest.guards.entries()){
+  assert.equal(guest.sync[1].targets.length,0)
+  for(const [i,{id,x,z}] of guest.guards.slice(0,3).entries()){
     g.command('identify',[0,'identify',{x,z,id}])
     await until(()=>s.sync[1].targets.length===i+1)
     h.sendState()
     await until(()=>guest.sync[1].targets.length===i+1)
     assert.deepEqual(guest.sync[1],s.sync[1])
     const ids=guest.sync[1].assignments.filter(Boolean)
-    assert.equal(ids.length,i||4)
+    assert.equal(ids.length,i||2)
     if(i)assert.equal(new Set(ids).size,i)
   }
   const p=s.players[1],target=s.guards[2]
@@ -821,11 +819,11 @@ async function planAndSync(h,g){
   for(const sim of [s,guest]){
     const shots=sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].side===1)
     assert.equal(shots[0].id,sim.players[1].id)
-    assert.equal(shots.length,4)
-    assert.equal(new Set(shots.map(e=>e.id)).size,4)
+    assert.equal(shots.length,3)
+    assert.equal(new Set(shots.map(e=>e.id)).size,3)
     assert.equal(sim.sync[1].targets.length,0)
   }
-  console.log('Staged travel fire rule, recon reports, four guest IDs and synchronized volley passed.')
+  console.log('Planned route under Hold fire, recon reports, three guest IDs and synchronized volley passed.')
 }
 async function handoff(h,g){
   const host=h.app.sim,guest=g.app.sim
@@ -858,7 +856,7 @@ async function broker(){
   await until(()=>extra.lastError)
   assert.match(extra.lastError,/two players/);assert.equal(extra.map,null)
   console.log('A third player was denied with no mission transfer.')
-  b.command('order',[2,'silent'])
+  b.command('order',[2,'free'])
   d.command('order',[1,'free'])
   // First Light starts Bravo at z=63 behind cover. Compare both networked
   // paths with local movement from the real spawn, including collisions.
@@ -873,9 +871,9 @@ async function broker(){
     a.step(1/30,neutral());c.step(1/30,neutral())
     await wait(18)
   }
-  assert.equal(a.app.sim.teams[1][1].roe,'hold')
-  assert.equal(c.app.sim.teams[1][1].roe,'return')
-  assert.equal(a.app.sim.teams[1][0].roe,'return')
+  assert.equal(a.app.sim.teams[1][1].roe,'free')
+  assert.equal(c.app.sim.teams[1][1].roe,'hold')
+  assert.equal(a.app.sim.teams[1][0].roe,'hold')
   assert.equal(c.app.sim.teams[1][0].roe,'free')
   assert.equal(a.app.sim.stats.shots,1);assert.equal(c.app.sim.stats.shots,0)
   assert.equal(b.app.sim.stats.shots,1);assert.equal(d.app.sim.stats.shots,0)

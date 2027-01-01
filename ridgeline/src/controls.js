@@ -111,7 +111,6 @@ export class Controls{
   cancelPadAction(){
     const app=this.app
     this.stopRumble()
-    app.mapUI?.cancelFlick()
     if(app.radial?.active&&app.radial.source==='pad')app.radial.close()
     if(app.screen==='editor'&&app.pad&&app.editor.drag)app.editor.abortDrag()
   }
@@ -275,7 +274,6 @@ export class Controls{
   updateLabels(){
     if(this.app.radial?.active)this.app.radial.paint()
     if(this.app.screen==='map')this.app.mapUI?.update()
-    if(this.app.screen==='layout')this.app.wheelEditor.hints()
     if(this.app.screen==='editor'){this.app.editor.inspect();this.app.editor.draw()}
     const el=$('#inputs')
     if(el)el.innerHTML=hints(this.app.pad,this.app.settings)
@@ -285,17 +283,10 @@ export class Controls{
     const pad=$('#pad-state');if(pad)pad.textContent=padStatus(this.app)
   }
   context(){return inputContext(this)}
-  // A modifier may already be held when the wheel opens. Resolve its
-  // actual assignment in the wheel, independently of sprint in the field.
-  queueing(){
-    if(this.router.held('queue'))return true
-    const held=[...this.physical,...this.rawWas.flatMap((v,i)=>v?['Pad'+i]:[])]
-    return held.some(code=>this.router.lookup(code,'wheel',held).some(b=>b.action.id==='queue'&&b.trigger==='press'))
-  }
   label(id,pad=this.app.pad,detail=false){return buttonLabel(this.app.settings,id,pad,detail)}
   trigger(entry,down){triggerAction(this,entry,down)}
   repeat(entry){
-    if(this.app.setup.active||['menu','editor','layout'].includes(entry.context))sendShortcut(this,entry)
+    if(this.app.setup.active||['menu','editor'].includes(entry.context))sendShortcut(this,entry)
   }
   // Use physical positions and preserve the browser's typing shortcuts
   // inside text fields. Escape always remains available for pointer unlock.
@@ -585,7 +576,7 @@ export class Controls{
     const {yaw,pitch}=this.sight()
     return quickOrder(sim,side,group,yaw,pitch)
   }
-  // Use the current input sample so LT and LS can arrive together. Optics
+  // Use the current sample so LT and either stick click can arrive together. Optics
   // and a trigger held through the map never count as rifle aim.
   aiming(){
     const {sim,side}=this.app,p=sim.players[side]
@@ -713,7 +704,7 @@ export class Controls{
     }else if(!live){
       if(app.setup.active)app.setup.pad(axes,b,press,dt)
       else{
-        const editor=app.screen==='layout'?app.wheelEditor:app.screen==='editor'?app.editor:null
+        const editor=app.screen==='editor'?app.editor:null
         if(editor?.pad(axes,b,press,off,dt)){this.was=b;return}
         this.padWait=Math.max(0,(this.padWait||0)-dt)
         if(press(1)||press(9)&&app.screen==='pause')app.back()

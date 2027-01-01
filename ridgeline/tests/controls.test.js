@@ -1,23 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {actions,byId,chord,cleanBindings,conflicts,editBinding,resetBinding,slotValue,slotDefault,
-  validSlot,buttonLabel,buttonList,codeName,canSwapQuick} from '../src/bindings.js'
+  validSlot,buttonLabel,buttonList,codeName} from '../src/bindings.js'
 import {hudParts,changeHudPart,cleanHudParts,hudLevels,validHudMode} from '../src/hud-settings.js'
 import {InputRouter} from '../src/input-router.js'
+import {triggerAction} from '../src/input-actions.js'
 
 const bind=(code,trigger='press')=>({code,trigger})
-test('every action has distinct, valid defaults on both Xbox layouts',()=>{
+test('every action has distinct, valid defaults',()=>{
+  const s={}
   assert.equal(Object.keys(byId).length,actions.length)
-  for(const quickButton of ['rs','rb']){
-    const s={quickButton}
-    for(const a of actions)for(let i=0;i<4;i++){
-      const v=slotDefault(s,a.id,i)
-      assert(validSlot(a,i>>1,v),a.id)
-      assert.deepEqual(conflicts(s,a.id,i,v),[],a.id)
-      if(v)assert(codeName(v.code))
-    }
-    assert.equal(buttonLabel(s,'quick',true),quickButton==='rb'?'RB':'RS')
+  for(const a of actions)for(let i=0;i<4;i++){
+    const v=slotDefault(s,a.id,i)
+    assert(validSlot(a,i>>1,v),a.id)
+    assert.deepEqual(conflicts(s,a.id,i,v),[],a.id)
+    if(v)assert(codeName(v.code))
   }
+  assert.equal(buttonLabel(s,'quick',true),'RS')
+  assert.equal(buttonList(s,'quick',false),'F / MMB')
 })
 
 test('only overlapping contexts and gestures collide, including secondary inputs',()=>{
@@ -36,29 +36,27 @@ test('only overlapping contexts and gestures collide, including secondary inputs
 test('swap is atomic, replace clears only conflicts and reset restores the action',()=>{
   const s={bindings:{}}
   s.bindings=editBinding(s,'reload',0,bind('KeyF'),'swap')
-  assert.equal(buttonLabel(s,'mark'),'R')
+  assert.equal(buttonLabel(s,'quick'),'R')
   assert.equal(buttonLabel(s,'reload'),'F')
-  assert.equal(buttonLabel(s,'mapMark'),'F')
   s.bindings=editBinding(s,'reload',1,bind('Ctrl+Mouse4'))
   assert.equal(buttonList(s,'reload',false),'F / Ctrl + Mouse 5')
   s.bindings=cleanBindings(JSON.parse(JSON.stringify(s.bindings)))
   assert.equal(buttonList(s,'reload',false),'F / Ctrl + Mouse 5')
   s.bindings=resetBinding(s,'reload')
   assert.equal(buttonLabel(s,'reload'),'R')
-  assert.equal(buttonLabel(s,'mark'),'MMB')
-  s.bindings=resetBinding(s,'mark')
+  assert.equal(buttonLabel(s,'quick'),'MMB')
+  s.bindings=resetBinding(s,'quick')
   assert.deepEqual(s.bindings,{})
-  // Y can swap weapons while aiming on Xbox. Sending it to the whole
-  // field must resolve both Y actions plus the long press.
+  // Y already handles weapon swaps and switching soldiers.
   assert.equal(editBinding(s,'fire',2,bind('Pad3'),'swap'),null)
   s.bindings=editBinding(s,'fire',2,bind('Pad3'),'replace')
   assert.equal(buttonLabel(s,'fire',true),'Y')
-  for(const id of ['switch','execute','swap'])assert.equal(slotValue(s,id,2),null)
+  for(const id of ['switch','swap'])assert.equal(slotValue(s,id,2),null)
 })
 
 test('input persistence accepts only known actions, devices, codes and gestures',()=>{
   const raw={'aim.1':bind('Mouse4','toggle'),'aim.2':null,'reload.0':bind('Pad11'),'hud.3':bind('KeyQ'),
-    'binTag.0':bind('Escape'),'mark.1':bind('<x>'),'reload.2':bind('Pad8','toggle'),'bad.0':null,
+    'binTag.0':bind('Escape'),'quick.1':bind('<x>'),'reload.2':bind('Pad8','toggle'),'bad.0':null,
     'vision.2':bind('Pad1+Pad1'),'stats.0':bind('WheelUp','hold'),'stats.1':bind('Alt+KeyK')}
   assert.deepEqual(cleanBindings(raw),{'aim.1':bind('Mouse4','toggle'),'aim.2':null,'stats.1':bind('Alt+KeyK')})
   assert.deepEqual(cleanBindings(null),{})
@@ -67,10 +65,10 @@ test('input persistence accepts only known actions, devices, codes and gestures'
 })
 
 test('new combat shortcuts yield to saved bindings only where their contexts overlap',()=>{
-  const old={'fire.0':bind('KeyI'),'sprint.1':bind('KeyU','toggle'),'hud.1':bind('Mouse3'),
+  const old={'fire.0':bind('KeyI'),'reload.0':bind('KeyF'),'sprint.1':bind('KeyU','toggle'),'hud.1':bind('Mouse3'),
     'mapRight.0':bind('Mouse4'),'vision.2':bind('Pad2+Pad3')}
   const settings={bindings:cleanBindings(old,true)}
-  assert.deepEqual(settings.bindings,{...old,'ammo.0':null,'ammo.2':null,'grenade.0':null,'leanLeft.1':null})
+  assert.deepEqual(settings.bindings,{...old,'ammo.0':null,'ammo.2':null,'grenade.0':null,'leanLeft.1':null,'quick.0':null})
   assert.equal(buttonList(settings,'leanLeft',false),',')
   assert.equal(buttonList(settings,'leanRight',false),'. / Mouse 5')
   assert.equal(buttonLabel(settings,'grenade',true),'B')
@@ -166,9 +164,9 @@ test('a modifier used in a shortcut does not also toggle crouch or issue an orde
     assert.deepEqual(events,[['hud',true],['hud',false]])
   }
   events.length=0
-  input.mode='map'
+  input.mode='setup'
   r.press('Pad5',['Pad5'])
-  assert.deepEqual(events,[['mapStage',true]])
+  assert.deepEqual(events,[['setupReset',true]])
 })
 
 test('sustained actions accept only gestures with an observable duration',()=>{
@@ -179,13 +177,49 @@ test('sustained actions accept only gestures with an observable duration',()=>{
   assert(validSlot(byId.fire,0,bind('Mouse0','tap')))
 })
 
-test('the two-button order preset does not override a custom assignment or expose a conflict',()=>{
-  const s={bindings:{},quickButton:'rs'}
-  assert(canSwapQuick(s))
-  s.bindings=editBinding(s,'quick',2,bind('Pad16'))
-  assert(!canSwapQuick(s))
-  s.bindings=resetBinding(s,'quick')
-  assert(canSwapQuick(s))
-  s.bindings=editBinding(s,'kitUse',3,bind('Pad11'))
-  assert(s.bindings&&!canSwapQuick(s))
+test('stick clicks distinguish movement and sync IDs in ADS from hip-fire actions',()=>{
+  const {r}=inputTest()
+  const ids=(context,code)=>r.lookup(code,context,[]).map(item=>item.action.id)
+  for(const context of ['ads','scope','variable']){
+    assert.deepEqual(ids(context,'Pad11'),['quick'])
+    assert.deepEqual(ids(context,'Pad10'),['identify','clear'])
+    assert.deepEqual(ids(context,'KeyZ'),['identify'])
+  }
+  assert.deepEqual(ids('field','Pad11'),['knife'])
+  assert.deepEqual(ids('field','Pad10'),['sprint'])
+  assert.deepEqual(ids('field','Pad5'),[])
+  for(const code of ['KeyF','Mouse1'])assert.deepEqual(ids('field',code),['quick'])
+  assert.deepEqual(ids('bin','KeyF'),['binTag'])
+  assert.deepEqual(ids('bin','Pad5'),['binTag'])
+  assert.deepEqual(ids('map','Mouse1'),['mapPan'])
+  assert.deepEqual(ids('field','Pad13'),['vision','hold'])
+  assert.deepEqual(ids('field','Pad12'),['binos','roe'])
+  assert.deepEqual(ids('field','Pad14'),['pair1'])
+  assert.deepEqual(ids('field','Pad15'),['pair2'])
+})
+
+test('move and route shortcuts send the actual selection, and arrow keys point at matching sectors',()=>{
+  const {input,r}=inputTest()
+  const point={x:4,z:50},events=[]
+  input.trigger=(entry,down)=>triggerAction(input,entry,down)
+  input.quick=()=>input.app.group===1?{id:'moveRoute',point:null}:{id:'move',point}
+  Object.assign(input.app,{
+    group:2,command:(...args)=>events.push(args),
+    radial:{hover:slot=>events.push(['wheel',slot])},
+    mapUI:{select:slot=>events.push(['map',slot])}
+  })
+  const tap=key=>{r.press(key,[]);r.release(key)}
+  tap('KeyF')
+  tap('Mouse1')
+  input.mode='ads'
+  input.app.group=1
+  tap('Pad11')
+  assert.deepEqual(events.splice(0),[
+    ['quick',2,'move',point],['quick',2,'move',point],['quick',1,'moveRoute',null]
+  ])
+  for(const mode of ['wheel','map']){
+    input.mode=mode
+    for(const direction of ['Up','Right','Down','Left'])tap('Arrow'+direction)
+    assert.deepEqual(events.splice(0),[0,1,2,3].map(slot=>[mode,slot]))
+  }
 })

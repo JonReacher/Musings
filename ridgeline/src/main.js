@@ -13,14 +13,15 @@ import {nextSeed} from './operation-picker.js'
 import {retryStage} from './checkpoint.js'
 import {Online} from './network.js'
 import {MapUI} from './mapui.js'
-import {Radial,WheelEditor} from './wheel.js'
+import {normalizeSquadRange} from './engagement.js'
+import {Radial} from './wheel.js'
 import {BindingEditor} from './binding-menu.js'
 import {cleanBindings} from './bindings.js'
 import {cleanHudParts,validHudMode,hudLevels} from './hud-settings.js'
 import {HUD} from './hud.js'
 import {$,$$,read,write,ico,btn,head,logo,esc,toast} from './ui.js'
 import {defaultMap,checkMission,deploymentWorld,clone} from './world.js'
-import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
+import {Mission,neutral,leaders,lookPoint} from './sim.js'
 import {View,PRESETS} from './view.js'
 import {assetQuality,ASSET_QUALITY} from './asset-quality.js'
 import {Controls} from './controls.js'
@@ -28,7 +29,7 @@ import {loadTuning} from './bodycam-tuning.js'
 import {bindFullscreen} from './fullscreen.js'
 import {applyCommand} from './commands.js'
 import {laptopGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief,notebookPage} from './menu.js'
-import {targeted,validLayout} from './orders.js'
+import {targeted} from './orders.js'
 import {Sound} from './sound.js'
 import {WeaponFeedback} from './weapon-feedback.js'
 import {preload} from './landscape.js'
@@ -60,6 +61,7 @@ class GhostCommander {
     this.settings.bindings=cleanBindings(this.settings.bindings,true)
     this.settings.hudMode=validHudMode(this.settings.hudMode)
     this.settings.hudParts=cleanHudParts(this.settings.hudParts)
+    this.settings.squadRange=normalizeSquadRange(this.settings.squadRange)
     for(const k of ['humanSuppression','aiSuppression'])this.settings[k]=strengthName(this.settings[k])
     if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality=defaults.quality
     // Trial links leave saved display preferences alone, even if the
@@ -90,7 +92,6 @@ class GhostCommander {
       this.beforeTrial.hudMode=this.settings.hudMode
       this.settings.hudMode='simple'
     }
-    this.layout=validLayout(read('wheel',null))
     const squad=read('squad',null)
     this.squad=validSquad(squad)?squad:DEFAULT_SQUAD.slice()
     this.setup=new SquadSetup(this)
@@ -103,7 +104,7 @@ class GhostCommander {
     this.hud=new HUD(this,$('#hud'))
     this.last=performance.now();this.acc=0
     this.reloadMaps()
-    this.radial=new Radial(this);this.wheelEditor=new WheelEditor(this);this.mapUI=new MapUI(this)
+    this.radial=new Radial(this);this.mapUI=new MapUI(this)
     $('#screen').addEventListener('click',e=>{
       const b=e.target.closest('[data-do]');if(!b||b.disabled)return
       this.sound.start();this.sound.tick(true)
@@ -193,6 +194,7 @@ class GhostCommander {
     if(changed==='bindings')this.input.backHint()
     if(this.sim&&!this.side){
       this.sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
+      this.sim.squadRange=normalizeSquadRange(this.settings.squadRange)
       setSuppression(this.sim,this.settings.humanSuppression,this.settings.aiSuppression)
     }
     // Studio and Commander may be open side by side. A quality change
@@ -249,7 +251,6 @@ class GhostCommander {
       case 'setup':this.setup.show();break
       case 'settings':case 'controls':case 'hud':case 'bindings':layer.innerHTML=settings(this,screen);bindPreferences(this);break
       case 'diagnostics':this.gpu.show();break
-      case 'layout':this.wheelEditor.show();break
       case 'online':(this.net??=new Online(this)).show();break
       case 'editor':(this.editor??=new Editor(this)).show();break
       case 'map':this.mapUI.show();break
@@ -282,7 +283,6 @@ class GhostCommander {
     if(id.startsWith('ed-'))return this.editor.action(id,b)
     if(id.startsWith('map-'))return this.mapUI.action(id,b)
     if(id.startsWith('net-'))return this.net.action(id,b)
-    if(id.startsWith('wh-'))return this.wheelEditor.action(id,b)
     if(id.startsWith('sq-'))return this.setup.action(id,b)
     switch(id){
       case 'bodycam-start':
@@ -301,7 +301,7 @@ class GhostCommander {
         if(this.screen==='pause')this.resume()
         toast(this.settings.bodycam?'Bodycam handling':'Classic handling',1400)
         break
-      case 'editor':case 'online':case 'layout':case 'setup':this.visit(id);break
+      case 'editor':case 'online':case 'setup':this.visit(id);break
       case 'range-coop':this.playtest=false;this.practice=desertRange;this.rangeParty=true;this.visit('brief');break
       case 'solo':this.playtest=false;this.rangeParty=false;this.visit('brief');break
       case 'deploy':{
@@ -399,12 +399,9 @@ class GhostCommander {
   hold(){
     this.command('toggleHold',this.group)
   }
-  order(cmd,p=null,queue=false,standby=false){
-    if(!this.sim||this.waiting)return
-    // One ordered network action. A disconnected or older host must never
-    // receive a live order when the player only asked to put it on standby.
+  order(cmd,p=null){
     const point=p??(targeted.includes(cmd)?this.target():null)
-    this.command(standby?'standby':'order',this.group,cmd,point,queue)
+    this.command('order',this.group,cmd,point)
   }
   command(type,...args){
     if(!this.sim||this.sim.status!=='live'||this.waiting)return
@@ -454,7 +451,7 @@ class GhostCommander {
         this.disposeView()
       }
       const v=this.view??=new View($('#world'),backend,adaptive)
-      const sim=new Mission(map,{world,coop,difficulty,squads,night,jeeps:!coop||!this.net||this.net.jeeps===true})
+      const sim=new Mission(map,{world,coop,difficulty,squads,night,squadRange:this.settings.squadRange,jeeps:!coop||!this.net||this.net.jeeps===true})
       sim.fogOverride=fogOverride
       if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)

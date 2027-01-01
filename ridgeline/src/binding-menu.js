@@ -1,3 +1,4 @@
+import {actionLabel} from './control-hints.js'
 import {$,$$,esc,ico,toast} from './ui.js'
 import {actions,byId,allowedTriggers,bindingName,codeName,chord,conflicts,deviceNames,editBinding,
   gestures,isCustom,modifiers,resetBinding,slotDefault,slotValue,validCode,wheelCode} from './bindings.js'
@@ -14,13 +15,14 @@ const notes={
   grenadeCancel:'Escape also cancels the throw.',
   swap:'Tap to draw the other firearm. Double tap switches soldier by default.',
   power:'On Xbox, press while aiming with a variable optic.',
+  quick:'Aim first on Xbox. Planned waypoints take priority over the crosshair.',
   identify:'While aiming at a guard.',
   clear:'Hold off target while aiming on Xbox.',
   dialUp:'While aiming with a scope.',dialDown:'While aiming with a scope.',
   dialLeft:'While aiming with a scope.',dialRight:'While aiming with a scope.',
-  knife:'At a takedown prompt this takes priority over an order on RS.',
+  knife:'On Xbox, lower the sights to perform a takedown.',
   interact:'With A shared, an available interaction takes priority over vaulting.',
-  mapPan:'Drag on a zoomed map, or click to place a mark.',
+  mapPan:'Drag to pan a zoomed map.',
   wheel:'Press for tap or release selection. Toggle always waits for confirmation.',
   back:'Escape remains available to cancel and unlock the pointer.',
   hud:'Temporary Full view over Simple, Custom or Off.'
@@ -81,7 +83,7 @@ export class BindingEditor{
     const slots=[device*2,device*2+1],query=this.query.trim().toLowerCase()
     let html='',last='',count=0
     for(const a of actions){
-      const {id,name:label,section}=a
+      const {id,section}=a,label=actionLabel(this.app,a)
       if(this.section&&this.section!==section||this.changed&&!isCustom(s,id,device))continue
       const values=slots.map(i=>bindingName(slotValue(s,id,i)))
       if(![label,section,...values].join(' ').toLowerCase().includes(query))continue
@@ -115,9 +117,9 @@ export class BindingEditor{
   confirmReset(id){
     this.resetId=id
     this.current=null;this.listening=false
-    const title=id?'Reset '+byId[id].name+'?':'Reset all bindings?'
+    const title=id?'Reset '+actionLabel(this.app,byId[id])+'?':'Reset all bindings?'
     this.dialog.innerHTML=`<div class="eyebrow">Controls</div><h2 id="bind-title">${esc(title)}</h2>
-      <p>${id?'Restore both devices for this action. Any conflicting assignments will be cleared.':'Restore the default keyboard, mouse and Xbox bindings, stick layout and quick-order button.'}</p>
+      <p>${id?'Restore both devices for this action. Any conflicting assignments will be cleared.':'Restore the default keyboard, mouse and Xbox bindings and stick layout.'}</p>
       <div class="row end">${cancel+dialogButton('reset','Restore defaults',true)}</div>`
     this.start()
   }
@@ -138,9 +140,9 @@ export class BindingEditor{
     const prompt=pad?'Press an Xbox button or combination':'Press a key, click here or scroll'
     const current=bindingName(slotValue(this.settings,id,i))
     const choices=allowedTriggers(action,code||'')
-    const warning=collisions.length?`<div class="bind-conflict" role="alert">Already used by <b>${collisions.map(c=>esc(byId[c.id].name)+' · '+esc(byId[c.id].section)).join(', ')}</b>. Replace clears ${collisions.length===1?'that slot':'those slots'}.</div>`:''
+    const warning=collisions.length?`<div class="bind-conflict" role="alert">Already used by <b>${collisions.map(c=>esc(actionLabel(this.app,byId[c.id]))+' · '+esc(byId[c.id].section)).join(', ')}</b>. Replace clears ${collisions.length===1?'that slot':'those slots'}.</div>`:''
     this.dialog.innerHTML=`<div class="eyebrow">${esc(deviceNames[i>>1])} &nbsp; / &nbsp; ${esc(action.section)} &nbsp; / &nbsp; ${name(i)}</div>
-      <h2 id="bind-title">${esc(action.name)}</h2>
+      <h2 id="bind-title">${esc(actionLabel(this.app,action))}</h2>
       <div class="bind-capture ${this.listening?'listening':''}" role="status">
         <span>${this.listening?prompt:'New binding'}</span><strong>${this.listening?esc(current):esc(codeName(code))}</strong>
         <small>${this.listening?'Current assignment':'Replaces '+esc(current)}</small>
@@ -161,7 +163,7 @@ export class BindingEditor{
     if(choice==='cancel')return this.close()
     if(choice==='reset'){
       if(this.resetId)this.settings.bindings=resetBinding(this.settings,this.resetId)
-      else Object.assign(this.settings,{bindings:{},swapSticks:false,swapMapSticks:false,swapMenuSticks:false,quickButton:'rs'})
+      else Object.assign(this.settings,{bindings:{},swapSticks:false,swapMapSticks:false,swapMenuSticks:false})
       for(const b of $$('#stick-layout input'))b.checked=this.settings[b.dataset.opt]
     }else{
       const state=this.current

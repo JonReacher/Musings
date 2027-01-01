@@ -182,7 +182,7 @@ test('Under fire a guard moves into real cover, ducks, then peeks and aims again
   assert(s.events.some(e=>e.type==='shot'&&e.id===g.id))
 })
 
-test('A near miss can move a follower to cover. Hold, Watch and directed moves take priority',()=>{
+test('A near miss can move a follower to cover. Hold and directed moves take priority',()=>{
   const s=field(item('guard',1,10),item('wall',0,0))
   const p=s.players[0],g=s.guards[0],a=s.squads[0][0]
   Object.assign(p,pos(3,-1));Object.assign(a,pos(3.6,-1.5))
@@ -192,7 +192,7 @@ test('A near miss can move a follower to cover. Hold, Watch and directed moves t
   assert(a.stress>0&&a.hp===MAX_HP)
   s.squadAI(0,dt,true)
   assert(a.shelter)
-  for(const cmd of ['hold','watch','move','slip','push']){
+  for(const cmd of ['hold','move']){
     const goal=pos(8,-4)
     s.inputs[0]={...neutral(),crouch:true}
     p.crouch=true
@@ -201,8 +201,7 @@ test('A near miss can move a follower to cover. Hold, Watch and directed moves t
     const before=pos(a.x,a.z)
     s.squadAI(0,dt,true)
     assert(!a.shelter)
-    assert.equal(dist(a,before)>0,!['hold','watch'].includes(cmd))
-    if(cmd==='push')assert(!a.crouch&&s.teams[0][0].roe==='free')
-    if(cmd==='slip')assert(a.crouch&&s.teams[0][0].roe==='hold')
+    assert.equal(dist(a,before)>0,cmd==='move')
+    assert(a.crouch&&s.teams[0][0].roe==='hold')
   }
 })

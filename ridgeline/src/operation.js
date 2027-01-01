@@ -112,7 +112,7 @@ export function checkpointDuty(sim,g,p){
   if(sim.guards.some(u=>inZone(sim,point,u)))return {point,contested:true,blocked:'Clear '+point.name}
   if(sim.friendlies.filter(u=>!u.dead).length===1)return {point,alone:true}
   if(!sim.friendlies.some(u=>u!==p&&u.transport==null&&inZone(sim,point,u)))
-    return {point,blocked:'Send a pair to '+point.name}
+    return {point,blocked:(sim.coop?'Send a teammate to ':'Send a pair to ')+point.name}
   return {point}
 }
 
@@ -203,7 +203,7 @@ function tickGoal(sim,g,dt,radius){
     sim.message('Notebook  /  '+g.intel.title)
   }else if(g.kind==='secure'&&linkedSearch(current(sim.operation),g)){
     const alone=sim.friendlies.filter(u=>!u.dead).length===1
-    sim.message(g.name+' secured  /  '+(alone?'Copy the file manually':'Leave a pair here during the search'))
+    sim.message(g.name+' secured  /  '+(alone?'Copy the file manually':sim.coop?'Leave a teammate here during the search':'Leave a pair here during the search'))
   }else if(!sim.notebook||(['defend','disable'].includes(g.kind)&&usesCheckpoints(sim.operation))){
     sim.message((g.optional?'Bonus':'Complete')+'  /  '+g.name)
   }

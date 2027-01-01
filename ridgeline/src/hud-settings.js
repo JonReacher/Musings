@@ -7,7 +7,7 @@ export const hudGroups={
     front:['Battlefield status','Control timer and force counts, or the active field task'],
     goals:['Objective markers','Small diamonds on active goals'],
     routes:['Routes & waypoints','Next stop for the selected team'],
-    pings:['Shared marks','Colored diamonds without names'],
+    pings:['Friendly mines','Small diamonds without labels'],
     stealth:['Detection','Only suspicion or contact']
   },
   'Soldier & equipment':{
@@ -27,7 +27,7 @@ export const hudGroups={
     sync:['Sync shot','Rifles ready and targets covered']
   },
   'Squad & messages':{
-    squad:['Squad status','Pair status on changes and casualties'],
+    squad:['Squad status','Status changes and casualties'],
     partner:['Co-op partner','Distance or time left to revive'],
     interact:['Actions & warnings','Nearby actions and urgent alerts'],
     hints:['Control hints','Contextual prompts only'],

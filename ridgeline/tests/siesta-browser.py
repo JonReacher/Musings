@@ -60,9 +60,9 @@ def check(browser):
       const p=g.sim.teams[0][0].draft[0],a=g.sim.intel[0]
       return p?.recon&&p.x===a.x&&p.z===a.z&&!g.sim.teams[0][1].draft.length
     }""")
-    page.keyboard.press("r")
-    assert js("g.sim.teams[0][0].points.some(p=>p.recon)")
     page.keyboard.press("Tab")
+    page.keyboard.press("f")
+    assert js("g.sim.teams[0][0].points.some(p=>p.recon)")
     # Fix positions on either side of each case to test E and HUD timing
     # independently of the simulation's longer combat and navigation checks.
     js("""()=>{

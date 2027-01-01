@@ -1,3 +1,4 @@
+import {groupOf} from './squad.js'
 import {bearing,clamp,diff,dist,dist2,eye,eyes,base,up,lerp} from './world.js'
 import {WEAPONS} from './kits.js'
 import {weaponDamage} from './trajectory.js'
@@ -98,7 +99,7 @@ export function chooseMedic(sim,patient,candidates){
   return medic
 }
 
-// A manual medic or a player already treating a casualty owns that job.
+// A player already treating a casualty owns that job.
 // Keep one rescuer per patient and continue the same five-second treatment
 // across ticks. A leader can still be recovered under cover during a fight.
 export function autoRescues(sim,side,clear){
@@ -112,10 +113,10 @@ export function autoRescues(sim,side,clear){
     const available=squad.filter(a=>{
       if(a.hp<=0||jobs[a.slot]||a.rescue!=null)return false
       if(patient===lead)return true
-      const o=sim.teams[side][a.slot>>1]
-      if(o.preSync!=null||o.roe==='sync'||a.stress||a.shelter)return false
+      const o=sim.teams[side][groupOf(a)]
+      if(o.preSync!=null||a.stress||a.shelter)return false
       return o.mode==='follow'?dist2(a,patient)<=25**2:
-        (o.mode==='hold'||o.mode==='watch')&&canTreat(sim.world,a,patient)
+        o.mode==='hold'&&canTreat(sim.world,a,patient)
     })
     const medic=chooseMedic(sim,patient,available)
     if(medic)jobs[medic.slot]=patient

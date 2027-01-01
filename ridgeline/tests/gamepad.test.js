@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readPad,dpadPress,padGroup,padBindings,wheelDirection,pulse,advancePulse,stopPulse} from '../src/gamepad.js'
+import {readPad,dpadPress,padGroup,wheelDirection,pulse,advancePulse,stopPulse} from '../src/gamepad.js'
 import {WEAPONS} from '../src/kits.js'
 
 function xbox(axes=[0,0,0,0],down=[]){
@@ -48,8 +48,6 @@ test('direct pair selection, same side for all, and optional cyclic selection',(
   assert.deepEqual([0,1,2].map(group=>padGroup(group,15)),[2,2,0])
   assert.deepEqual([0,1,2].map(group=>padGroup(group,14,true)),[2,0,1])
   assert.deepEqual([0,1,2].map(group=>padGroup(group,15,true)),[1,2,0])
-  assert.deepEqual(padBindings({}),{quick:11,mark:5,quickKey:'Press RS',markKey:'RB'})
-  assert.deepEqual(padBindings({quickButton:'rb'}),{quick:5,mark:11,quickKey:'RB',markKey:'Press RS'})
 })
 
 test('rolling or pressing diagonal D-pad contacts sends one action, favoring the recipient',()=>{
@@ -66,16 +64,16 @@ test('rolling or pressing diagonal D-pad contacts sends one action, favoring the
   assert.equal(dpadPress(Array(15).fill(false),[]),0)
 })
 
-test('each octant resists bounce, including wraparound, and has a neutral escape',()=>{
+test('each cardinal direction resists bounce, including wraparound, and has a neutral escape',()=>{
   const direction=(steps,previous=-1,r=1)=>{
-    const a=steps*Math.PI/4
+    const a=steps*Math.PI/2
     return wheelDirection(Math.sin(a)*r,-Math.cos(a)*r,previous)
   }
-  for(let i=0;i<8;i++){
+  for(let i=0;i<4;i++){
     assert.equal(direction(i),i)
     for(const s of [-1,1]){
-      assert.equal(direction(i+s*.57,i),i)
-      assert.equal(direction(i+s*.68,i),(i+s+8)%8)
+      assert.equal(direction(i+s*.54,i),i)
+      assert.equal(direction(i+s*.68,i),(i+s+4)%4)
     }
     assert.equal(direction(i,-1,.32),-1)
     assert.equal(direction(i,-1,.42),i)

@@ -1,13 +1,13 @@
-import {spots,answering} from './engagement.js'
+import {groupOf,groupName} from './squad.js'
 import {sightAngles} from './handling.js'
 import {bearing,diff,dist,dist2,eyes,point} from './world.js'
 import {contact,up} from './ballistics.js'
 import {clearShot,assisting} from './combat.js'
-import {focusShot,groupOf,groups,seesGuard} from './sim.js'
+import {focusShot,seesGuard} from './sim.js'
 
 // Numbers belong to a leader, not to a guard's global unit ID. Bit 0 is
-// Pair 1, bit 1 is Pair 2. Each soldier has at most one numbered assignment.
-export const createSync=()=>({targets:[],player:0,assignments:[0,0,0,0]})
+// the first group, bit 1 the second. Each soldier has at most one numbered assignment.
+export const createSync=(count=4)=>({targets:[],player:0,assignments:Array(count).fill(0)})
 const selected=group=>group===0?3:group
 const feedback=(sim,side,text)=>sim.emit('msg',{text,side,topic:'sync'})
 const liveGuard=g=>g?.role==='guard'&&g.hp>0
@@ -32,7 +32,7 @@ export function visibleID(sim,side,g){
   const plan=sim.sync[side],tag=plan.targets.find(t=>t.id===g.id)
   if(!tag||!liveGuard(g))return null
   const ready=plan.assignments.includes(tag.number)
-  if(!ready&&!(g.known>0)&&!(tag.auto&&sim.squads[side].some(a=>spots(sim,a,g)))&&!seesGuard(sim.world,sim.players[side],g))return null
+  if(!ready&&!(g.known>0)&&!seesGuard(sim.world,sim.players[side],g))return null
   return {number:tag.number,ready}
 }
 
@@ -48,12 +48,12 @@ function sightLine(sim,a,g){
   // Trace both heights independently. Low cover may leave only the head
   // exposed, and a crossing guard can block an otherwise clear sightline.
   const from={x:a.x,z:a.z,y:up(a)},to={x:g.x,z:g.z,y:up(g)}
-  if(focusShot(sim.world,a,g,0)&&clearShot(sim,a,g,to.y)){
+  if(focusShot(sim.world,a,g,0,sim.squadRange)&&clearShot(sim,a,g,to.y)){
     const impact=contact(sim.world,from,to,sim.guards)
     if(impact.hit===g&&impact.head)return 'head'
   }
   to.y-=.32
-  return focusShot(sim.world,a,g)&&clearShot(sim,a,g,to.y)&&
+  return focusShot(sim.world,a,g,undefined,sim.squadRange)&&clearShot(sim,a,g,to.y)&&
     contact(sim.world,from,to,sim.guards).hit===g?'body':null
 }
 
@@ -79,7 +79,7 @@ function playerID(sim,side,targets,angles){
   return number
 }
 
-// Four rifles, up to five IDs. Try skipping a slot too, so a soldier with
+// Up to four rifles and five IDs. Try skipping a slot too, so a soldier with
 // one possible shot can take it even if another rifle can see every ID.
 function assign(sim,side,angles){
   const plan=sim.sync[side],{targets,assignments}=plan
@@ -120,42 +120,12 @@ function assign(sim,side,angles){
 }
 
 export const capacity=(sim,side)=>sim.rosters[side]?.filter(u=>u.hp>0&&!u.waiting).length??0
-function addID(plan,id,mask,auto=false){
+function addID(plan,id,mask){
   const number=[1,2,3,4,5].find(n=>!plan.targets.some(t=>t.number===n))
   const tag={id,number,mask}
-  if(auto)tag.auto=true
   plan.targets.push(tag)
   plan.targets.sort((a,b)=>a.number-b.number)
   return tag
-}
-
-// Passive sightings must not replace explicit orders or prevent self-defence.
-// A cleared or spent contact has to leave sight before it can be called again.
-export function scanContacts(sim,side){
-  const p=sim.players[side],plan=sim.sync[side],contacts=sim.contacts[side]
-  if(!p.hp||p.transport!=null)return
-  let mask=0
-  for(const [k,o] of sim.teams[side].entries()){
-    if(['return','sync'].includes(o.roe)&&!['recon','focus','suppress'].includes(o.mode))mask|=1<<k
-  }
-  mask&=liveMask(sim,side)
-  const manual=plan.targets.some(t=>!t.auto)
-  const seen=new Set()
-  for(const g of sim.guards){
-    if(!g.hp||!sim.squads[side].some(a=>spots(sim,a,g)))continue
-    seen.add(g.id)
-    if(!contacts.has(g.id))contacts.set(g.id,sim.time)
-    if(manual){contacts.set(g.id,null);continue}
-    const start=contacts.get(g.id)
-    if(!mask||start===null||sim.time-start<.35||answering(sim,p,g)||
-      plan.targets.length>=capacity(sim,side)||plan.targets.some(t=>t.id===g.id))continue
-    addID(plan,g.id,mask,true)
-    contacts.set(g.id,null)
-  }
-  for(const id of contacts.keys())if(!seen.has(id))contacts.delete(id)
-  for(const t of plan.targets)if(t.auto){
-    t.mask&=seen.has(t.id)&&!answering(sim,p,sim.units[t.id])?mask:0
-  }
 }
 
 // A shared ping or scanner can add a mark, never toggle an existing one off.
@@ -163,22 +133,11 @@ export function markGuard(sim,side,g){
   const plan=sim.sync[side],mask=liveMask(sim,side)
   if(!mask||!liveGuard(g))return
   const tag=plan.targets.find(t=>t.id===g.id)
-  if(tag){if(tag.auto)tag.mask=mask;delete tag.auto}
-  else{
-    if(!makeRoom(sim,side))return
+  if(!tag){
+    if(plan.targets.length>=capacity(sim,side))return
     addID(plan,g.id,mask)
   }
-  sim.contacts[side].set(g.id,null)
   updateSync(sim,side)
-}
-
-function makeRoom(sim,side){
-  const plan=sim.sync[side]
-  if(plan.targets.length<capacity(sim,side))return true
-  const index=plan.targets.findLastIndex(t=>t.auto)
-  if(index<0)return false
-  plan.targets.splice(index,1)
-  return true
 }
 
 function resetAim(sim,side,k){
@@ -196,26 +155,16 @@ export function updateSync(sim,side,angles){
   const limit=capacity(sim,side)
   for(const t of plan.targets)t.mask&=liveGuard(sim.units[t.id])?available:0
   plan.targets=plan.targets.filter(t=>t.mask)
-  while(plan.targets.length>limit){
-    const index=plan.targets.findLastIndex(t=>t.auto)
-    plan.targets.splice(index,1)
-  }
+  if(plan.targets.length>limit)plan.targets.length=limit
+  // A volley reserves rifles without changing their normal fire rule,
+  // even if the player edits that rule or sends a new route while aiming.
   let active=0
-  for(const t of plan.targets)if(!t.auto)active|=t.mask
+  for(const t of plan.targets)active|=t.mask
   for(const [k,o] of sim.teams[side].entries()){
-    if(active & (1<<k)){
-      if(o.preSync!=null)continue
-      o.preSync=o.roe;o.roe='sync'
-      // A focus or suppression order otherwise bypasses the fire rule.
-      if(o.mode==='focus'||o.mode==='suppress'){
-        o.mode='hold';o.mark=null;o.target=null
-      }
-    }else{
-      if(o.preSync==null)continue
-      if(o.roe==='sync')o.roe=o.preSync
-      delete o.preSync
-    }
-    resetAim(sim,side,k)
+    const reserved=!!(active & (1<<k))
+    if(reserved!==(o.preSync!=null))resetAim(sim,side,k)
+    if(reserved)o.preSync=o.roe
+    else delete o.preSync
   }
   if(plan.targets.length)assign(sim,side,angles)
   else{plan.assignments.fill(0);plan.player=0}
@@ -226,20 +175,15 @@ function remove(sim,side,mask){
   updateSync(sim,side)
 }
 
-// Explicit orders can replace a pair's rule without canceling its partner.
-export function dropSyncPair(sim,side,k){
-  remove(sim,side,1<<k)
-}
-
 export function clearSync(sim,side,group=0){
   if(sim.status!=='live'||!sim.players[side]?.hp||![0,1,2].includes(group))return false
   const mask=selected(group)
   if(!sim.sync[side].targets.some(t=>t.mask & mask)){
-    sim.message('No IDs for '+groups[group],side)
+    sim.message('No IDs for '+groupName(sim,side,group),side)
     return false
   }
   remove(sim,side,mask)
-  feedback(sim,side,groups[group]+'  /  IDs cleared')
+  feedback(sim,side,groupName(sim,side,group)+'  /  IDs cleared')
   sim.emit('ping',{side});sim.stats.commands++
   return true
 }
@@ -256,25 +200,24 @@ export function identify(sim,side,group,point){
   const mask=liveMask(sim,side,group),plan=sim.sync[side]
   if(!mask)return fail('No soldier available')
   let tag=plan.targets.find(t=>t.id===g.id)
-  sim.contacts[side].set(g.id,null)
-  if(tag&&!tag.auto&&(tag.mask & mask)===mask){
+  if(tag&&(tag.mask & mask)===mask){
     tag.mask&=~mask
     updateSync(sim,side)
-    feedback(sim,side,groups[group]+'  /  ID '+tag.number+' removed')
+    feedback(sim,side,groupName(sim,side,group)+'  /  ID '+tag.number+' removed')
     sim.emit('ping',{side});sim.stats.commands++
     return true
   }
-  const first=!plan.targets.some(t=>!t.auto)
-  if(tag){tag.mask=tag.auto?mask:tag.mask|mask;delete tag.auto}
+  const first=!plan.targets.length
+  if(tag)tag.mask|=mask
   else{
-    if(!makeRoom(sim,side))return fail('All IDs in use. Remove a mark to free a slot.')
+    if(plan.targets.length>=capacity(sim,side))return fail('All IDs in use. Remove a mark to free a slot.')
     tag=addID(plan,g.id,mask)
   }
   updateSync(sim,side)
   const recipients=sim.squads[side].filter(a=>mask & (1<<groupOf(a)))
   const ready=recipients.filter(a=>plan.assignments[a.slot]===tag.number).length
   const status=plan.player===tag.number?'Your target':ready?ready+' ready':recipients.some(a=>sightLine(sim,a,g))?'All rifles assigned':'No clear shot'
-  feedback(sim,side,groups[group]+'  /  ID '+tag.number+' · '+status)
+  feedback(sim,side,groupName(sim,side,group)+'  /  ID '+tag.number+' · '+status)
   sim.emit('order',{side,group,cmd:'sync',silent:!first});sim.stats.commands++
   return true
 }

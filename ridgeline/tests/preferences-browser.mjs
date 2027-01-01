@@ -49,6 +49,14 @@ try{
   }
   await js('window.g=testGame;g.action("settings")')
   assert.deepEqual(await js('[g.settings.humanSuppression,g.settings.aiSuppression,g.settings.hudMode]'),['full','full','full'])
+  const range=page.locator('[data-opt="squadRange"]')
+  const setRange=value=>range.evaluate((el,v)=>{
+    el.value=v
+    el.dispatchEvent(new Event('input'))
+    return el.parentElement.querySelector('output').textContent
+  },value)
+  assert.deepEqual(await range.evaluate(el=>[+el.min,+el.max]),[5,150])
+  assert.equal(await setRange(45),'45 m')
   await page.selectOption('[data-opt="humanSuppression"]','half')
   await page.selectOption('[data-opt="aiSuppression"]','off')
   await click('[data-do="hud"]')
@@ -75,7 +83,7 @@ try{
   await slot('crouch',1)
   const target=await page.locator('.bind-capture').boundingBox()
   await page.mouse.click(target.x+25,target.y+10,{button:'middle'})
-  assert.match(await page.locator('.bind-conflict').textContent(),/Mark target/)
+  assert.match(await page.locator('.bind-conflict').textContent(),/Move here \/ move route/)
   await choose('replace')
   await slot('swap',1)
   await page.mouse.wheel(0,-90)
@@ -100,6 +108,7 @@ try{
   // Verify real keyboard entry still unlocks the Web Audio graph.
   await key('j')
   await js('g.start(g.original);window.s=g.sim;window.p=s.players[0];window.i=g.input;tick(2)')
+  assert.equal(await js('s.squadRange'),45)
   assert.deepEqual(await js('[s.humanSuppression,s.aiSuppression,g.settings.hudMode,i.label("reload"),i.label("backward")]'),['half','off','custom','K','W'])
   assert(await js('draw().includes("M4A1")&&labels.some(t=>t.includes("°"))'))
   await page.keyboard.down('s')
@@ -183,7 +192,11 @@ try{
   await js('g.action("settings")')
   await page.selectOption('[data-opt="humanSuppression"]','off')
   assert.equal(await js('p.suppression'),0)
-  await js('g.side=1;g.show("settings")')
+  assert.equal(await setRange(80),'80 m')
+  assert.equal(await js('s.squadRange'),80)
+  await js('s.squadRange=65;g.side=1;g.show("settings")')
+  assert(await range.isDisabled())
+  assert.equal(await range.inputValue(),'65')
   assert(await js('document.querySelector("[data-opt=humanSuppression]").disabled&&document.querySelector("[data-opt=aiSuppression]").disabled'))
   await js('g.side=0;g.leave();g.action("setup")')
   await key('g')

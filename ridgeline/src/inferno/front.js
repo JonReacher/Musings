@@ -1,4 +1,4 @@
-import {inRange} from '../engagement.js'
+import {ENEMY_RANGE,inRange} from '../engagement.js'
 import {muster,advanceEntries,marchGoal} from './entry.js'
 import {bearing,clamp,dist2,edgeDist,pos,rng} from '../world.js'
 import {seesTarget,MAX_HP} from '../combat.js'
@@ -266,7 +266,8 @@ function plan(sim){
 
 // Rebuild a sparse grid at perception rate, never run a full visibility
 // pass per frame. Targets remain subject to the engine's final shot trace.
-const cell=(x,z)=>Math.floor(x/48)+256*Math.floor(z/48)
+// The nine-cell search must span the longest acquisition distance.
+const cell=(x,z)=>Math.floor(x/ENEMY_RANGE)+256*Math.floor(z/ENEMY_RANGE)
 function index(sim,b){
   for(const list of b.cells.values())list.length=0
   for(const u of sim.combatants)if(u.hp){
@@ -288,8 +289,9 @@ function choose(sim,u){
     for(const v of list){
       if(!v.hp||faction(v)===g.f)continue
       const d=dist2(u,v)
-      const range=b.director?.phase==='lull'?11:sim.territory?(v.hidden?14:v.crouch?38:CONTACT_RANGE):
-        v.side<2?(v.hidden?14:v.crouch?22:32)*(u.kit==='recon'?1.45:1):48
+      // Keep scripted pauses between the two armies. Players can still
+      // be seen, and Rangers under attack can acquire a distant shooter.
+      const range=v.battle&&b.director?.phase==='lull'?11:v.hidden?14:ENEMY_RANGE
       if(d>range*range||!inRange(sim,u,v,d))continue
       const score=d*(v.id===u.target?.6:v.id===g.contact?.8:1)
       if(score>=best||!seesTarget(world,u,v))continue

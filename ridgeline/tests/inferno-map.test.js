@@ -30,10 +30,16 @@ test('Ash Crossing geometry plays through with ordinary version 4 case and extra
   playCases(new Mission(checkMission(JSON.parse(JSON.stringify(raw)))))
 })
 
-test('all cases and extraction remain playable with both armies, barrages and secondary goals live',()=>{
-  // This battle exercises both outcomes for the optional front objectives.
-  const sim=new Mission(checkMission(infernoMap()),{battleSeed:5})
+function coverCrossing(battleSeed){
+  // Cover the crossing from the ridge while the first wave moves up.
+  const sim=new Mission(checkMission(infernoMap()),{battleSeed,squadRange:90})
   sim.order(0,0,'free')
+  for(let i=0;i<30*30;i++)sim.step(1/30)
+  return sim
+}
+
+test('all cases and extraction remain playable with both armies, barrages and secondary goals live',()=>{
+  const sim=coverCrossing(1)
   playCases(sim)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)
@@ -42,9 +48,7 @@ test('all cases and extraction remain playable with both armies, barrages and se
 })
 
 test('Ash Crossing can recover the last file after a helper goes down under fire',()=>{
-  // Keep a second helper close enough to take over in the active battle.
-  const sim=new Mission(checkMission(infernoMap()),{battleSeed:126})
-  sim.order(0,0,'free')
+  const sim=coverCrossing(9)
   assert.equal(playCases(sim,true),1)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)
@@ -58,7 +62,8 @@ function playCases(sim,retry=false){
   function walk(stop){
     const route=sim.world.nav.path(leader,stop)
     assert(route.length)
-    input.z=1
+    // Sprint across open ground and bring the wedge in tight at each stop.
+    input.sprint=true;input.crouch=false;input.z=1
     for(const point of route){
       for(let n=0;n<700&&dist(leader,point)>.12;n++){
         input.yaw=bearing(leader,point)
@@ -66,7 +71,7 @@ function playCases(sim,retry=false){
       }
       assert(dist(leader,point)<=.12)
     }
-    input.z=0
+    input.sprint=false;input.crouch=true;input.z=0
     wait(120)
   }
   assert.equal(sim.intel.length,3)
@@ -87,9 +92,15 @@ function playCases(sim,retry=false){
       assert.equal(site,sim.intel.at(-1))
       assert.equal(first.helper.hp,0)
       assert.equal(site.search,null)
+      // Step clear of the revive prompt while staying beside the file.
+      input.yaw=bearing(first.helper,leader)
+      input.z=1
+      wait(20)
+      input.z=0
       const next=sim.nextInteraction(0)
       assert.equal(next?.action,'intel')
       assert.notEqual(next.helper,first.helper)
+      assert.equal(next.helper.role,'ally')
       sim.interact(0)
       wait(100)
       retries++

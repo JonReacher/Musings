@@ -239,7 +239,7 @@ export function resolveOperation(w,selection,coop){
     cap:plan.cap,interval:plan.interval,recovery:plan.recovery,
     issue:plan.issue==='random'?pick(3,['assault','recon','armor','medical']):plan.issue,
     opposition:plan.opposition==='random'?pick(4,['mixed','rifles','mobile']):plan.opposition,
-    vehicles:plan.vehicles,support:plan.support,rally,posts,stages}
+    vehicles:plan.vehicles,support:coop?0:plan.support,rally,posts,stages}
   if(plan.story)operation.story=plan.story
   operation.limit=safeDuration(w,operation,starts)
   return {items,environment,operation,rebuild:enabled.length!==vehicles.length}

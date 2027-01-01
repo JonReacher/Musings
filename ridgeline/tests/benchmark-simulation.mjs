@@ -43,6 +43,8 @@ function scene(map,coop){
     const load=performance.now()
     const sim=new Mission(map,{coop,difficulty:'scout'})
     const track=coop?null:new RescueTrack(sim)
+    // Keep both idle leaders low while patrols cross the editor stress map.
+    if(coop)for(const input of sim.inputs)input.crouch=true
     const start=performance.now()
     for(let j=0;j<1800;j++){
       const before=performance.now()

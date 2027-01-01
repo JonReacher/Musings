@@ -37,7 +37,7 @@ test('the real rescue uses collision-limited steps, squad commands, rapid turns 
   const valleyLocation={x:lead.x,z:lead.z}
   placeCamera(sim,'overlook',original)
   const track=new RescueTrack(sim),interact=sim.interact.bind(sim)
-  let calls=0,distance=0,maxTurn=0,visited=false
+  let calls=0,distance=0,maxTurn=0,visited=false,aimedOnRidge=false
   sim.interact=side=>{
     assert.equal(sim.nextInteraction(side).action,'vip')
     calls++;interact(side)
@@ -45,6 +45,7 @@ test('the real rescue uses collision-limited steps, squad commands, rapid turns 
   for(let tick=1;tick<=1800;tick++){
     const before={x:lead.x,z:lead.z},yaw=track.input.yaw
     track.advance(tick/30)
+    if(!track.events.viewAt&&track.input.aim&&track.input.fire)aimedOnRidge=true
     const step=dist(before,lead)
     assert(step<=3.95/30+.001,'script bypassed movement or collision')
     distance+=step
@@ -52,7 +53,7 @@ test('the real rescue uses collision-limited steps, squad commands, rapid turns 
     if(dist(lead,valleyLocation)<.025&&Math.abs(diff(track.input.yaw,valley.yaw))<.001
       &&Math.abs(track.input.pitch-valley.pitch)<.001)visited=true
   }
-  assert(visited);assert(distance>132);assert(maxTurn>.16)
+  assert(aimedOnRidge);assert(visited);assert(distance>132);assert(maxTurn>.16)
   assert.equal(calls,1);assert(sim.stats.shots>=4);assert(sim.stats.commands>=6)
   assert.equal(track.tick,1800)
   assert.equal(sim.saved,true);assert.equal(sim.status,'won')
@@ -227,21 +228,22 @@ test('playtest reports contain actual completed frames, local camera positions a
 })
 
 test('A coordinated assault can rescue the scout on Regular under covering fire',()=>{
-  const sim=new Mission(checkMission(defaultMap()),{difficulty:'regular'})
+  const sim=new Mission(checkMission(defaultMap()),{difficulty:'regular',squadRange:60})
   const track=new RescueTrack(sim)
   let coveringShots=0
   const count=e=>{
     if(e.type==='shot'&&[3,4].includes(e.id))coveringShots++
   }
   track.advance(8.4)
-  assert(sim.order(0,2,'suppress',{x:1,z:16}))
-  assert(sim.order(0,1,'push',{x:0,z:12}))
+  assert(sim.order(0,2,'free'))
+  assert(sim.order(0,1,'move',{x:0,z:12}))
   track.advance(15,count)
-  assert(coveringShots>0)
   assert(sim.order(0,2,'follow'))
-  track.advance(24.6)
-  assert(sim.order(0,2,'suppress',{x:2,z:-16}))
-  assert(sim.order(0,1,'push',sim.prisoner))
+  // The rear pair also covers the advance down to the chapel road.
+  track.advance(24.6,count)
+  assert(coveringShots>0)
+  assert(sim.order(0,2,'free'))
+  assert(sim.order(0,1,'move',sim.prisoner))
   track.advance(30)
   assert(sim.release&&sim.release.helper!==sim.players[0].id)
   track.advance(60)
