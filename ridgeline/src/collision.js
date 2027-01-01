@@ -36,16 +36,16 @@ class Surfaces extends Batch {
     this.bounds.union(bounds)
     this.parts.push({bounds,material:this.material})
   }
-  collect(start){
+  collect(start,sheetMetal){
     const bounds=new T.Box3()
     for(let i=start;i<this.indices.length;i++)bounds.expandByPoint(a.fromArray(this.positions,3*this.indices[i]))
     this.bounds.union(bounds)
-    this.parts.push({bounds,material:this.material,start,end:this.indices.length})
+    this.parts.push({bounds,material:this.material,start,end:this.indices.length,sheetMetal})
   }
-  put(...args){
+  put(g,...args){
     const start=this.indices.length
-    super.put(...args)
-    this.collect(start)
+    super.put(g,...args)
+    this.collect(start,g.sheetMetal)
   }
   tri(...args){
     const start=this.indices.length
@@ -104,9 +104,18 @@ class SurfaceGroup {
         if(!ray.intersectTriangle(a,b,c,false,p))continue
         const u=p.sub(ray.origin).dot(ray.direction)*invLength2
         if(u<=limit&&u<nearest){
+          const tin=part.sheetMetal?.[(i-part.start)/3]
+          // Only a live round requests crossings. Keep searching for
+          // the nearest hard stop, even within the same mesh or tick.
+          if(tin&&surface?.sheets){
+            T.Triangle.getNormal(a,b,c,p)
+            if(p.dot(ray.direction)>0)p.negate()
+            surface.sheets.push({t:u,normal:p.toArray()})
+            continue
+          }
           nearest=u
           if(surface){
-            surface.material=part.material
+            surface.material=tin?'metal':part.material
             T.Triangle.getNormal(a,b,c,face)
             if(face.dot(ray.direction)>0)face.negate()
           }

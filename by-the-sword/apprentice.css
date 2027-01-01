@@ -75,7 +75,6 @@
   :is(#anvil,#heat,#grind).training[open] {display:flex;flex-direction:column}
   .training .coach {order:-1}
   #anvil.training .work {height:88px}
-  #anvil.training .smithHammer {--width:78px}
   #heat.training .metalView {height:clamp(100px,calc(100dvh - 525px),240px)}
   #anvil.training p {margin:4px 0}
   .training .likeness img {object-position:50% 18%}

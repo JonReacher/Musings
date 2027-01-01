@@ -27,6 +27,9 @@ const grain:Record<Technique,number>={braid:1,seam:2,shell:3,bands:4,lattice:5,t
 function alloy(hex,mode=0){
 return new T.ShaderMaterial({side:T.DoubleSide,userData:{rackFinish:true},uniforms:{age,tint:{value:new T.Color(hex)},sun,mode:{value:mode},wear,grain:{value:0}},
 vertexShader:`varying vec3 n,p;varying float across;
+#ifdef FORGING
+varying float along;
+#endif
 #ifdef ON_RACK
 uniform vec3 rackLamp;
 varying vec3 lampRay;
@@ -38,6 +41,9 @@ varying vec4 finish;
 #endif
 void main(){
 n=normalMatrix*normal;
+#ifdef FORGING
+along=(modelMatrix*vec4(position,1.)).x;
+#endif
 #ifdef ON_RACK
 lampRay=mat3(viewMatrix)*(rackLamp-(modelMatrix*vec4(position,1.)).xyz);
 #endif
@@ -48,6 +54,10 @@ p=position;across=uv.y;
 #endif
 gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
 fragmentShader:`varying vec3 n,p;varying float across;uniform float sun,age;uniform sampler2D wear;
+#ifdef FORGING
+varying float along;
+uniform float heat;
+#endif
 #ifdef ON_RACK
 uniform vec3 windowLight;
 varying vec3 lampRay;
@@ -120,6 +130,12 @@ float glint=mode==1. ? .024 : .92*band(1.-dot(R,L),59.)*(1.-age*.76);
 vec3 brassLight=tint*.31*max(0.,dot(N,L))+glint;
 col+=vec3(1.,.39,.093)*brassLight/(.61+.82*dot(lampRay,lampRay));
 #endif
+#ifdef FORGING
+// Fire scale and the dark welds remain visible through the hot metal.
+// The part of the blank under the hammer is hottest.
+float hot=heat*(.43+.57*band(along,25.));
+col=col*(1.-hot*.82)+vec3(1.57,.56*hot,.092*hot*hot)*hot*(1.+.78*scuff);
+#endif
 gl_FragColor=vec4(max(col,vec3(0.)),1.);
 #include <colorspace_fragment>
 }`})}
@@ -148,9 +164,9 @@ function ribbon(rows:number[][]){
 const bladeSurfaces=[edge,steel,channel].map(m=>add(new T.BufferGeometry(),m))
 const bands=[0,1,0,2,0,1,0]
 let lastProfile=0
-function profile(id:number,short=false,knife=false){
+function profile(id:number,short=false,knife=false,surfaces=bladeSurfaces){
  const key=knife?10+id:short?-id:id
- if(key===lastProfile)return
+ if(surfaces===bladeSurfaces&&key===lastProfile)return
  const broad=[1,.72,1.16,1.32,.93,1,.87,1.13,1.25,1.07][id-1]
  const curve=[0,0,0,0,-.23,.5,1.19,-.54,.89,1.57][id-1]
  const flare=[0,-.08,.25,-.4,.73,.06,.4,.02,-.18,.6][id-1]
@@ -159,7 +175,7 @@ function profile(id:number,short=false,knife=false){
    const t=i/96
    return [-2.39+7.39*t,(1-.34*t-.18*t*t-.48*t**10)]
  }) : short ? [slices[0],[-2.02,1-.03*.37/.84],...slices.slice(1)] : slices
- const strips=bladeSurfaces.map(()=>[] as T.BufferGeometry[])
+ const strips=surfaces.map(()=>[] as T.BufferGeometry[])
  for(const face of [-1,1])for(let j=0;j<bands.length;j++){
    const points=[],uv=[]
    for(const [x,s] of samples){
@@ -183,13 +199,13 @@ function profile(id:number,short=false,knife=false){
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    strips[knife && j>0 ? (j===6?2:1) : bands[j]].push(g)
  }
- bladeSurfaces.forEach((o,i)=>{
+ surfaces.forEach((o,i)=>{
    o.geometry.dispose()
    const merged=mergeGeometries(strips[i])
    o.geometry=curve||knife?merged:merged.toNonIndexed()
    if(!curve&&!knife)o.geometry.computeVertexNormals()
  })
- lastProfile=key
+ if(surfaces===bladeSurfaces)lastProfile=key
 }
 // Measure cosmetic wear from the actual outline, including flares and bends.
 edge.userData.rackFinish=false
@@ -271,6 +287,62 @@ let lastGuard=0, lastSeal=''
 
 // Model coordinates at the guard and metres per unit of the reference blade.
 export const guardX = -2.39, metresPerUnit = .82 / (5 - guardX)
+function drawBlade(b:number,short:boolean,knife:boolean,values:number[]|undefined,surfaces:typeof bladeSurfaces){
+ const cut=knife?-2.12:short?-1.36:0
+ profile(b,short,knife,surfaces)
+ // Keep the root at the guard while drawing. At fixed mass a longer
+ // blade has a slimmer section. Keep the existing profile and fittings.
+ const draw=!short&&values?values[0]/82:1
+ const section=!short&&values?T.MathUtils.clamp(Math.sqrt(values[1]/1.2/draw),.84,1.16):1
+ for(const o of surfaces){
+   o.scale.set(knife?.55:short?.81:draw,knife?1.22:short?1.36:section,section)
+   o.position.x=knife?guardX*(1-o.scale.x)-cut:short?.93:guardX*(1-draw)
+ }
+ return cut
+}
+
+const metals={steel,leather,silver,accents,cloth,channel,socket,edge,bright}
+function finishMetal(finish:number,parts:number[],classic:boolean,extra?:string,materials=metals){
+const [b,g,h,a=1]=parts
+const {steel,leather,silver,accents,cloth,channel,socket}=materials
+leather.uniforms.tint.value.set(hues[(classic?h:g)-1])
+silver.uniforms.tint.value.set(trim[g-1])
+accents.uniforms.tint.value.set(trim[(classic?a:h)-1])
+cloth.uniforms.tint.value.set(hues[h-1])
+steel.uniforms.tint.value.set([faces[b-1],0x647589,0xb6aa94][finish])
+steel.uniforms.mode.value=[0,2,3][finish]
+const facing=treatment(extra)
+for(const material of [steel,leather,silver,accents,channel,socket])material.uniforms.grain.value=0
+if(facing){
+ const material={Edge:steel,Head:socket,Grip:leather,Guard:silver,Pommel:accents}[facing.use]
+ material.uniforms.tint.value.set(facing.tint)
+ if(extra&&Object.hasOwn(grain,extra))material.uniforms.grain.value=grain[extra as Technique]
+ if(classic&&material===steel&&extra!=='seam')channel.uniforms.grain.value=steel.uniforms.grain.value
+}
+}
+
+// The viewer and its portrait queue can change selection at any time. Build
+// slot zero with their generators but independent buffers and uniforms.
+export function bareMetal(type:number,parts:number[],finish:number,wearAmount:number,values?:number[],extra?:string){
+ const model=new T.Group(),short=shortBlade(type),classic=!type||short
+ const materials={...metals}
+ for(const key of Object.keys(materials) as (keyof typeof metals)[]){
+   const copy=metals[key].clone()
+   copy.uniforms.wear=wear
+   copy.uniforms.age.value=wearAmount
+   copy.uniforms.sun.value=0
+   materials[key]=copy
+ }
+ finishMetal(finish,parts,classic,extra,materials)
+ if(classic){
+   const surfaces=[materials.edge,materials.steel,materials.channel].map(m=>new T.Mesh(new T.BufferGeometry(),m))
+   drawBlade(parts[0],short,type===knifeType,values,surfaces)
+   model.add(...surfaces)
+   for(const o of surfaces)o.userData.slot=0
+ }else buildRelic(type,parts[0],parts[1],parts[2],extra==='bands',model,materials)
+ return model
+}
+
 export function style(finish,mark,initials='',wearAmount=0,parts=[1,1,1,1],type=0,values?: number[],extra?:string){
 age.value=wearAmount
 const [b,g,h,a=1]=parts,knife=type===knifeType,short=shortBlade(type),classic=!type||short
@@ -280,21 +352,8 @@ for(const [i,o] of originals.entries()){
  o.visible=classic
  o.userData.slot=i<bladeEnd?0:i<guardStart?2:i<sealStart?1:3
 }
-leather.uniforms.tint.value.set(hues[(classic?h:g)-1])
-silver.uniforms.tint.value.set(trim[g-1])
-accents.uniforms.tint.value.set(trim[(classic?a:h)-1])
-cloth.uniforms.tint.value.set(hues[h-1])
 if(classic){
- const cut=knife?-2.12:short?-1.36:0
- profile(b,short,knife)
- // Keep the root at the guard while drawing. At fixed mass a longer
- // blade has a slimmer section. Keep the existing profile and fittings.
- const draw=!short&&values?values[0]/82:1
- const section=!short&&values?T.MathUtils.clamp(Math.sqrt(values[1]/1.2/draw),.84,1.16):1
- for(const o of bladeSurfaces){
-   o.scale.set(knife?.55:short?.81:draw,knife?1.22:short?1.36:section,section)
-   o.position.x=knife?guardX*(1-o.scale.x)-cut:short?.93:guardX*(1-draw)
- }
+ const cut=drawBlade(b,short,knife,values,bladeSurfaces)
  const sweep=[1,.35,-.6,1.2,.75,0,-1,.55,1.43,-.4][g-1]
  const guard=originals[guardStart],pos=guard.geometry.attributes.position
  if(lastGuard!==g){
@@ -333,16 +392,7 @@ if(classic){
  if(g>1)for(const side of [-1,1]){
  oval(-2.37+.51*sweep-cut,side*guard.scale.y*1.56,0,.15,.13,.14,accents);sword.children.at(-1).userData.slot=1}
 }else buildRelic(type,b,g,h,extra==='bands')
-steel.uniforms.tint.value.set([faces[b-1],0x647589,0xb6aa94][finish])
-steel.uniforms.mode.value=[0,2,3][finish]
-const facing=treatment(extra)
-for(const material of [steel,leather,silver,accents,channel,socket])material.uniforms.grain.value=0
-if(facing){
- const material={Edge:steel,Head:socket,Grip:leather,Guard:silver,Pommel:accents}[facing.use]
- material.uniforms.tint.value.set(facing.tint)
- if(extra&&Object.hasOwn(grain,extra))material.uniforms.grain.value=grain[extra as Technique]
- if(classic&&material===steel&&extra!=='seam')channel.uniforms.grain.value=steel.uniforms.grain.value
-}
+finishMetal(finish,parts,classic,extra)
 const sealKey=JSON.stringify([mark,initials,parts[3]])
 if(lastSeal===sealKey)return
 lastSeal=sealKey
@@ -363,11 +413,15 @@ ctx.restore();tex.needsUpdate=true}
 // Keep prior symbol indices stable for pieces saved before the career update.
 
 // Miniature fantasy props. Each mesh carries its gallery slot for isolated renders.
-function buildRelic(type,b,g,h,banded=false){
+function buildRelic(type,b,g,h,banded=false,target=sword,materials=metals){
+ const {steel,leather,silver,accents,cloth,socket,bright}=materials
+ const fitted=target===sword
  const staff=type===2
  const stem=staff?2.24:3.94
  function mesh(geo,m,x,y,slot,z=0){
- const o=add(geo,m,x,y,z);o.userData.slot=slot;return o}
+ const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.userData.slot=slot
+ target.add(o)
+ return o}
  function band(x,r,w,m,slot=1){
  const o=mesh(new T.CylinderGeometry(r,r,w,32),m,x,0,slot)
  o.rotation.z=1.571;return o}
@@ -377,12 +431,14 @@ function buildRelic(type,b,g,h,banded=false){
  const shape=new T.Shape(path.map(([x,y])=>new T.Vector2(x,y)))
  return mesh(new T.ExtrudeGeometry(shape,{depth:.024,bevelThickness:.008,bevelSize:.008,bevelSegments:3}),m,0,0,slot,z-.012)}
  const r=(staff?.117:.17)+.012*(g%4)
- band((stem-4.82)/2,r,stem+4.82,leather)
- band(-4.79,r+.055,.27,silver)
- for(let i=0;i<g+1;i++)band(-4.38+i*.29,r+.018,.056,silver)
- band(-1.76,r+.065,.21,silver)
+ if(fitted){
+   band((stem-4.82)/2,r,stem+4.82,leather)
+   band(-4.79,r+.055,.27,silver)
+   for(let i=0;i<g+1;i++)band(-4.38+i*.29,r+.018,.056,silver)
+   band(-1.76,r+.065,.21,silver)
+ }
  if(banded)band(staff?1.78:type===1?2.78:2.16,r+.101,.50,socket,0)
- else band(stem-.18,r+.065,.21,silver)
+ else if(fitted)band(stem-.18,r+.065,.21,silver)
  // Loft paired faces between two outlines, with a separate highlight band.
  // All bands share exact boundary samples so they stay joined when rotated.
  function panel(sample,sections,materials,angle=0){
@@ -418,13 +474,16 @@ function buildRelic(type,b,g,h,banded=false){
      },[[0,0],[.45,1],[.87,.43],[1,0]],[steel,steel,bright])
    }
    band(2.13,r+.086,.19,silver,0)
+   if(!fitted)return
    const len=.86+.13*h
    relief([[1.95,-.1],[1.19,-.1],[1.13,-len],[1.51,-len+.34],[1.94,-len-.06]],cloth,2)
    gem(1.56,-.57,.18,accents,2,.02)
  }else{
-   for(let i=0;i<7+h;i++){
-     const wrap=band(-1.39+i*.165,r+.035,.149,cloth,2);wrap.rotation.z+=.07}
-   for(const x of [-1.52,-1.39+(7+h)*.165])band(x,r+.07,.1,accents,2)
+   if(fitted){
+     for(let i=0;i<7+h;i++){
+       const wrap=band(-1.39+i*.165,r+.035,.149,cloth,2);wrap.rotation.z+=.07}
+     for(const x of [-1.52,-1.39+(7+h)*.165])band(x,r+.07,.1,accents,2)
+   }
    if(type===1){
      const v=1.1+.14*((b-1)%5)
      for(const side of b>5?[1,-1]:[1]){

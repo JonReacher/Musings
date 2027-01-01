@@ -28,6 +28,7 @@ import relay from '../examples/relay-station.json'
 import priorVillage from '../examples/canal-village/previous.json'
 import originalVillage from '../examples/canal-village/original.json'
 import canalVillage from '../examples/canal-village/canal-village.json'
+import firstLightBasin from '../examples/first-light-basin/first-light-basin.json'
 import junction from '../examples/iron-junction.json'
 import emberSquare from '../examples/inferno/ember-square.json'
 import whiteQuay from '../examples/inferno/white-quay.json'
@@ -80,6 +81,13 @@ export class Editor extends MissionEditor{
     if(village&&this.map.landform?.site==='canal-village'){
       this.restore3D=true
       this.savedPose={x:0,z:6,yaw:.28,tilt:.75,distance:103}
+    }
+    if(document.documentElement.hasAttribute('data-basin')){
+      if(this.lastDraft===null)this.state=new MapEdits(firstLightBasin)
+      if(this.map.name===firstLightBasin.name){
+        this.restore3D=true
+        this.savedPose={x:-3,z:-12,yaw:-.24,tilt:.45,distance:78}
+      }
     }
     if(this.lastDraft===null||upgrade)return
     try{
@@ -812,6 +820,7 @@ export class Editor extends MissionEditor{
       [hollowGrove,'Tropical settlement · A camp in the palms'],
       [quay,'Coastal harbor · Reach the boats on the north shore'],
       [canalVillage,'512 m · Jungle insertion, canal maze and extraction'],
+      [firstLightBasin,'1 km · Recover five intel files in three occupied alpine towns'],
       [junction,'Five operations · Search, defend, sabotage, split up or survive'],
       [infernoMap(),'Inferno · Territory, armor, barrages and events'],
       [emberSquare,'Inferno · A burning avenue under heavy combined-arms fire'],

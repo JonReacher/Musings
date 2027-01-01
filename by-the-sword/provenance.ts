@@ -1,7 +1,9 @@
 import { treatment } from './rare-stock'
 import { assistants, worker } from './assistants'
 import { billet } from './billets'
-import { hasMeasurements } from './forge-specs'
+import type { Piece } from './career'
+import type { Workpiece } from './workpiece'
+import { drawLength, hasMeasurements } from './forge-specs'
 import { swordNames } from './sword-names'
 import { materials } from './smithy'
 import type { OrderRef } from './transactions'
@@ -25,6 +27,20 @@ export function appearance(item) {
     initials: item.initials ?? '', wear: item.wear ?? 0,
     values: hasMeasurements(item) ? item.finished.values : item.drawn,
   }
+}
+
+export type ForgePiece = Workpiece | Piece
+
+// Only the master's lessons use scrap. Paid work follows the frozen design,
+// then the draw actually achieved. A repair keeps the finished measurements.
+export function forgeAppearance(piece?: ForgePiece) {
+  if (!piece) return { type: 3, parts: [1,1,1,1], wear: .65 }
+  if (!('stage' in piece)) return piece
+  const { type, parts, plan, results, treatment, stamp } = piece
+  const drawn = plan && results.hammer
+    ? [drawLength(type, parts, plan, results.hammer), plan.values[1]]
+    : plan?.values
+  return { type, parts, treatment, ...stamp, drawn, wear: piece.stage === 'grind' ? .16 : .65 }
 }
 
 export function origin(day: number, commission?: OrderRef) {
