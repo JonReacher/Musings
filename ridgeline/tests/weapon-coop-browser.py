@@ -93,12 +93,13 @@ def check(browser):
     advance()
     assert guest.evaluate('g.view.power===1&&!g.input.zoom')
     for page in (host, guest):
-        assert page.evaluate('g.sim.teams[1][0].roe==="free"')
+        assert page.evaluate('g.sim.teams[1][0].roe==="return"')
     # Release LT before Y. Neither a switch nor an execute order should leak
     # out of this chord while the guest is waiting for the host's response.
     advance([6, 3])
     advance([3])
-    advance(frames=13)
+    # Wait through the double-tap window and then the draw cooldown.
+    advance(frames=20)
     for page in (host, guest):
         assert page.evaluate('bravo().id===5&&bravo().drawn&&bravo().ammo===15&&bravo().stowed===20')
     assert guest.evaluate('g.view.gun.userData.id==="g19"&&drawn.includes("LIGHT + LASER")')
@@ -115,8 +116,10 @@ def check(browser):
     for page in (host, guest):
         assert page.evaluate('!bravo().drawn&&bravo().ammo===20&&bravo().stowed===14')
     assert guest.evaluate('g.view.power===1')
-    # Normal Y still changes body. Each soldier retains the power selected
+    # Double-tapping Y changes body. Each soldier retains the power selected
     # on their own optic across snapshots and commander handoffs.
+    advance([3])
+    advance()
     advance([3])
     advance(frames=5)
     assert guest.evaluate('bravo().id===6&&g.view.power===6')
