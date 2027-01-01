@@ -1,6 +1,6 @@
 // A template is a starting set of editable orders. Nothing in the
 // simulation branches on its name. Scenery and rooms stay on the map.
-import {at,actors,deploymentWorld,dist} from './world.js'
+import {at,actors,deploymentWorld,dist,MAX_GUARDS} from './world.js'
 import {normalizeSquad} from './kits.js'
 
 export const templates={
@@ -18,8 +18,17 @@ export const issueModes={
 export const oppositionModes={mixed:'Mixed patrol',rifles:'Rifle squad',mobile:'Light patrol',random:'Vary force'}
 export const motorPools={all:'All vehicles',trucks:'Trucks only',armor:'Carriers only',none:'None',random:'Vary vehicles'}
 export const stageConditions={always:'Always',alarm:'Alarm raised',quiet:'Undetected',bonus:'Any bonus completed',missed:'No bonus yet'}
-export const triggers={start:'Stage starts',alarm:'Alarm raised',bonus:'Any bonus completed'}
+export const triggers={start:'Stage starts',alarm:'Alarm raised',bonus:'Any bonus completed',secure:'Point secured'}
 export const times={map:'Map default',day:'Day',night:'Night',random:'Day or night'}
+// Includes the reserve. The live cap remains 20, even on a long operation.
+export const MAX_POSTS=32
+export const canHoldPoint=(stage,g)=>g.kind==='search'&&g.after>0&&
+  stage.goals[g.after-1]?.kind==='secure'
+// Older peers drop unrecognized rules on import. Negotiate this format
+// only when the mission actually needs the extra reserve or linked tasks.
+export const squadPlan=map=>map?.version===5&&!!map.operations?.some(op=>
+  op.posts.length>MAX_GUARDS||op.posts.some(p=>p.trigger==='secure')||
+  op.stages.some(s=>s.goals.some(g=>g.holdPoint)))
 
 // Issued kit changes are local to a deployment. Each player keeps their
 // leader and compatible personal builds. Bravo complements Alpha.

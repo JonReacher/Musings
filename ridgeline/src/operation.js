@@ -7,16 +7,19 @@ import {saveStage} from './checkpoint.js'
 import {MAX_HP} from './combat.js'
 import {issuedSquad} from './operation-plan.js'
 
-const fired=(sim,condition)=>{
+const fired=(sim,condition,stage)=>{
   switch(condition){
     case 'alarm':return sim.seen
     case 'quiet':return !sim.seen
     case 'bonus':return sim.operation.bonus>0
     case 'missed':return !sim.operation.bonus
+    case 'secure':return sim.operation.stages[stage-1].goals.some(g=>g.kind==='secure'&&g.done)
     default:return true
   }
 }
 const current=op=>op.stages[op.stage]
+const usesCheckpoints=op=>op.stages.some(s=>s.goals.some(g=>g.holdPoint))
+export const linkedSearch=(stage,point)=>stage.goals.find(g=>!g.done&&g.holdPoint&&stage.goals[g.after-1]===point)
 const manual=g=>g.kind==='search'||g.kind==='disable'
 const enabled=(stage,g)=>!g.done&&(!g.after||stage.goals[g.after-1].done)
 const live=u=>u.hp>0
@@ -99,15 +102,34 @@ export function operationTarget(sim,side){
   return best??list[list.length-1]
 }
 
+// Capture unlocks the search, but somebody else must stay on the point.
+// Check physical presence, so a Move order, a held pair and Bravo all work.
+// A casualty can be revived until bleed-out. Only the last survivor can
+// bypass an empty post, with a slower manual copy.
+export function checkpointDuty(sim,g,p){
+  if(!g.holdPoint)return null
+  const point=current(sim.operation).goals[g.after-1]
+  if(sim.guards.some(u=>inZone(sim,point,u)))return {point,contested:true,blocked:'Clear '+point.name}
+  if(sim.friendlies.filter(u=>!u.dead).length===1)return {point,alone:true}
+  if(!sim.friendlies.some(u=>u!==p&&u.transport==null&&inZone(sim,point,u)))
+    return {point,blocked:(sim.coop?'Send a teammate to ':'Send a pair to ')+point.name}
+  return {point}
+}
+
 export function operationInteraction(sim,p){
-  let goal=null
-  for(const g of current(sim.operation).goals){
+  const stage=current(sim.operation)
+  let goal=null,locked=null
+  for(const g of stage.goals){
+    if(g.holdPoint&&!g.active&&!g.done&&sim.inReach(p,g))locked=stage.goals[g.after-1]
     if(!g.active||!manual(g)||!sim.inReach(p,g))continue
     if(!goal||dist2(p,g)<dist2(p,goal))goal=g
     if(g.side===p.side){goal=g;break}
   }
-  if(!goal)return null
+  if(!goal)return locked?{action:'needHelp',label:'Secure '+locked.name+' first'}:null
   if(goal.side!==-1)return {action:'busy',label:sim.players[goal.side].name+' · '+(goal.intel?'Searching':goal.name)+' '+Math.floor(100*goal.elapsed/goal.seconds)+'%'}
+  const duty=checkpointDuty(sim,goal,p)
+  if(duty?.blocked)return {action:'needHelp',label:duty.blocked}
+  if(duty?.alone)return {action:'operation',goal,label:'Copy alone · '+goal.seconds*3+' s'}
   const verb=goal.kind==='disable'?'Disable '+(sim.vehicles[goal.vehicle].k==='armor'?'carrier':'truck'):goal.intel?'Search':'Search '+goal.code
   return {action:'operation',goal,label:verb+' · '+goal.seconds+' s'}
 }
@@ -115,7 +137,8 @@ export function beginTask(sim,side,goal){
   const stage=current(sim.operation)
   if(stage.goals.some(g=>g.side===side))return
   goal.side=side;goal.actor=sim.players[side].id
-  sim.message((goal.intel?'Searching':goal.name)+'  /  Stay close for '+goal.seconds+' s',side)
+  const seconds=goal.seconds*(checkpointDuty(sim,goal,sim.players[side])?.alone?3:1)
+  sim.message((goal.intel?'Searching':goal.name)+'  /  Stay close for '+seconds+' s',side)
 }
 
 function updateManual(sim,g,dt){
@@ -123,12 +146,13 @@ function updateManual(sim,g,dt){
   if(vehicle&&!vehicle.integrity){g.elapsed=g.seconds;return}
   if(g.side<0)return
   const p=sim.players[g.side]
-  if(p.id!==g.actor||p.vault||!sim.inReach(p,g)){
-    sim.message((g.intel?'Search':g.name)+' interrupted  /  Move closer and retry',g.side)
+  const duty=checkpointDuty(sim,g,p)
+  if(p.id!==g.actor||p.vault||!sim.inReach(p,g)||duty?.blocked){
+    sim.message((g.intel?'Search':g.name)+' interrupted  /  '+(duty?.blocked??'Move closer and retry'),g.side)
     g.side=g.actor=-1;g.elapsed=0
     return
   }
-  g.elapsed+=dt
+  g.elapsed+=duty?.alone?dt/3:dt
   if(vehicle&&g.elapsed>=g.seconds-1e-8){
     // Field sabotage is slower than an AT round but needs no ammo. The
     // standard disabled hull, cover, smoke and map indicators take over.
@@ -150,7 +174,11 @@ function tickGoal(sim,g,dt,radius){
     }else{
       const occupied=sim.friendlies.some(inside)
       const enemy=sim.guards.some(inside)
-      if(occupied)g.taken=true
+      if(occupied&&!g.taken){
+        g.taken=true
+        if(sim.notebook&&['secure','defend'].includes(g.kind)&&usesCheckpoints(sim.operation))
+          sim.message(g.name+'  /  Hold for '+g.seconds+' s')
+      }
       g.contested=enemy&&g.kind!=='hold'
       if(g.kind==='defend'){
         if(occupied&&!enemy)g.elapsed+=dt
@@ -173,7 +201,12 @@ function tickGoal(sim,g,dt,radius){
   if(g.intel){
     recordSearch(sim,g)
     sim.message('Notebook  /  '+g.intel.title)
-  }else if(!sim.notebook)sim.message((g.optional?'Bonus':'Complete')+'  /  '+g.name)
+  }else if(g.kind==='secure'&&linkedSearch(current(sim.operation),g)){
+    const alone=sim.friendlies.filter(u=>!u.dead).length===1
+    sim.message(g.name+' secured  /  '+(alone?'Copy the file manually':sim.coop?'Leave a teammate here during the search':'Leave a pair here during the search'))
+  }else if(!sim.notebook||(['defend','disable'].includes(g.kind)&&usesCheckpoints(sim.operation))){
+    sim.message((g.optional?'Bonus':'Complete')+'  /  '+g.name)
+  }
 }
 
 // Once-only entries. A blocked approach postpones the arrival, never
@@ -197,7 +230,7 @@ function reinforcements(sim){
   for(let i=0;i<op.posts.length;i++){
     if(live(sim.guards[i]))count++
     const p=op.posts[i]
-    if(p.armed&&p.due===null&&fired(sim,p.trigger))p.due=t+p.delay
+    if(p.armed&&p.due===null&&fired(sim,p.trigger,p.stage))p.due=t+p.delay
   }
   if(t+1e-8<op.nextArrival||count>=op.cap)return
   for(const [i,post] of op.posts.entries()){

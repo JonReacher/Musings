@@ -65,6 +65,7 @@ export function operationBrief(map,coop=false){
     <span class="op-supply">${op.stages.length} stage${op.stages.length===1?'':'s'}${time} · ${kits} · ${pair}</span>`
 }
 export function objectiveHint(goal,coop=false){
+  if(goal.holdPoint)return 'Keep a teammate on '+'ABCD'[goal.after-1]+' and press '+key('E','A')+' at the case.'
   switch(goal.kind){
     case 'secure':return 'Keep the area clear of guards. Your squad can take it.'
     case 'hold':return 'Stay inside or send soldiers to hold the point.'

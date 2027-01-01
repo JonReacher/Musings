@@ -27,7 +27,9 @@ const glyphs={
   A:'0003142320 0121',B:'000414231202 1212211000',C:'241403011020',D:'00041423211000',
   E:'24040020 0212',F:'000424 0212',G:'2414030110202212',H:'0004 2024 0222',
   I:'0424 1410 0020',L:'040020',M:'0004122420',N:'00042024',O:'0004242000',
-  P:'0004242202',R:'0004242202 1220',S:'240402222000',T:'0424 1410',U:'0401102124',Z:'04240020'
+  J:'0424 24211001',K:'0004 240220',P:'0004242202',Q:'0004242000 1120',
+  R:'0004242202 1220',S:'240402222000',T:'0424 1410',U:'0401102124',V:'0402102224',
+  W:'0400122024',X:'0420 0024',Y:'041224 1210',Z:'04240020','>':'032201','<':'230221'
 }
 export function paint(b,word,x,y,z,h,col){
   const unit=h*.25
@@ -427,16 +429,17 @@ function checkpoint(b){
 }
 function sign(b,text){
   const stop=text==='ALTO',width=stop?1.32:3.09
+  const checkpoint=text.startsWith('CP ')
   b.use(STEEL).tube(0,1.32,0,.087,3.05,iron,1,6)
   if(stop){
     b.tube(0,2.41,.063,.69,.136,cream,1,8,PI/2,PI/8)
     b.tube(0,2.41,.096,.62,.126,0xde311e,1,8,PI/2,PI/8)
   }else{
     b.box(0,2.41,.075,width,.9,.1,cream)
-    b.box(0,2.41,.124,width-.12,.79,.063,0x11645b)
+    b.box(0,2.41,.124,width-.12,.79,.063,checkpoint?0xf9ae2d:0x11645b)
     if(text==='SIESTA')b.night?.sign(b)
   }
-  if(!stop||!b.high)paint(b,text,0,2.41,.17,Math.min(.44,width/(text.length*.96)),0xfffada)
+  if(!stop||!b.high)paint(b,text,0,2.41,.17,Math.min(.44,width/(text.length*.96)),checkpoint?0x231f1b:0xfffada)
   if(b.high)roadSign(b,width,stop)
 }
 function desk(b,code){
@@ -540,7 +543,7 @@ export function villageProp(b,o,r,fit,skirt=0){
     case 'mast':radio(b,skirt);break
     case 'desk':desk(b,o.code??'A');break
     case 'barrier':checkpoint(b);break
-    case 'sign':sign(b,o.text??'ALTO');break
+    case 'sign':sign(b,o.board??o.text??'ALTO');break
     case 'palm':palm(b,r);break
     case 'cactus':cactus(b,r);break
     case 'kiln':

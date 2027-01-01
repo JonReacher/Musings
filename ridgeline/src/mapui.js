@@ -36,9 +36,19 @@ export function stickMove(p,x,z,dt,bound=BOUND){
   const speed=dt*(23+55*d)*bound/BOUND
   return pos(clamp(p.x+x*speed,1-bound,bound-1),clamp(p.z+z*speed,1-bound,bound-1))
 }
-// Use the command's four-metre capture radius consistently for route
-// validation, the drawn path and the final pin. Regular stops stay precise.
-const snapSite=(sim,p,id)=>id==='recon'?nearCase(sim,p,4):null
+// On a kilometre map a checkpoint is only a few pixels wide. Use the same
+// point for the preview and the order. Never give away a notebook location.
+function routeCheckpoint(sim){
+  if(!sim.operation||sim.notebook)return
+  const {goals}=currentStage(sim.operation)
+  const search=goals.find(g=>g.holdPoint&&!g.done)
+  return search&&goals[search.after-1]
+}
+function snapSite(sim,p,id){
+  if(id==='recon')return nearCase(sim,p,4)
+  const post=id==='route'&&routeCheckpoint(sim)
+  return post&&dist2(post,p)<7**2?post:null
+}
 const routeGoal=(sim,p,id)=>waypoint(sim.world,snapSite(sim,p,id)??p)
 function equipment(u){
   const kit=KITS[u.kit]
@@ -374,7 +384,8 @@ export class MapUI{
     const pairs=livePairs(sim,side,group)
     const why=this.problem(id,pairs)
     if(why){this.feedback(why);this.frame(.1);return}
-    app.order(id,routeEdit(id)?this.cursor:null)
+    const post=id==='route'&&snapSite(sim,this.cursor,id)
+    app.order(id,post?pos(post.x,post.z):routeEdit(id)?this.cursor:null)
     this.frame(.1)
   }
   feedback(message){
@@ -418,6 +429,9 @@ export class MapUI{
     }
     if(!why&&!changing&&sim.intel&&!sim.saved&&id==='route')
       hint=(pad?'Select Recon point':'Press '+label('mapRight','→')+' for Recon')+' on a gold case to send '+(sim.coop?'both soldiers':'a pair')+' to copy it.'
+    const post=routeCheckpoint(sim)
+    if(!why&&!changing&&post&&id==='route')
+      hint='Select '+(sim.coop?'a soldier':'a pair')+', plot a stop on '+post.code+' and use '+move+' in the field to start the route. Leave them there until the search ends.'
     this.html('detail',`<strong class="${why?'muted':''}">${heading}</strong><span>${hint}</span>`)
     this.html('keys',hints(pad?[
       [select,'Select'],[label('mapPrevItem mapNextItem','↑ ↓'),'Step'],[confirm,why?'Confirm':verb]
@@ -559,7 +573,7 @@ export class MapUI{
       text=(blocked.length===1?groupName(sim,side,blocked[0])+' · ':'')+(changing?'Set '+label:duplicate?'Stop plotted':full?'Route full':'No route')
     }
     if(!pairs.length&&selected<0)text='No soldier available'
-    if(site&&!blocked.length&&pairs.length){
+    if(site&&tool==='recon'&&!blocked.length&&pairs.length){
       text=site.code+' · '+site.file+' · '+(site.search?site.search.blocked?'Exposed':'Copying':'Final recon')
       if(site.search?.blocked)color=FOE
     }else if(goal&&selected<0&&!blocked.length){

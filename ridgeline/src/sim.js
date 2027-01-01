@@ -407,7 +407,7 @@ export class Mission {
     if(action.action==='revive')return
     if(action.action==='operation'){beginTask(this,side,action.goal);return}
     if(action.action==='intel'){beginSearch(this,action.site,this.players[side],action.helper);return}
-    if(action.action==='needHelp'){this.message(this.intel?action.label:'Bring a teammate to the scout, then try again',side);return}
+    if(action.action==='needHelp'){this.message(this.intel||this.operation?action.label:'Bring a teammate to the scout, then try again',side);return}
     if(action.action==='busy')return
     if(!this.saved){
       if(!action.helper){this.releaseScout(side);return}

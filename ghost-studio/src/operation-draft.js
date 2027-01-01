@@ -37,6 +37,7 @@ export function changeGoal(stage,i,delta){
   move(stage.goals,i,delta)
   for(const goal of stage.goals){
     if(goal.after)goal.after=stage.goals.indexOf(old[goal.after-1])+1
+    if(!goal.after)delete goal.holdPoint
   }
 }
 export function canMoveGoal(stage,i,delta){

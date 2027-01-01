@@ -1,7 +1,7 @@
 // The portable file is deliberately finite. Every reference is local
 // and forward progress never depends on arbitrary code or raw actor IDs.
 import {messages} from './notebook.js'
-import {templates,goalKinds,issueModes,oppositionModes,motorPools,stageConditions,triggers,times} from './operation-plan.js'
+import {templates,goalKinds,issueModes,oppositionModes,motorPools,stageConditions,triggers,times,MAX_POSTS,canHoldPoint} from './operation-plan.js'
 
 const difficulties={scout:1,regular:1,veteran:1}
 function record(v,field){
@@ -100,6 +100,10 @@ function readStage(s,bound,i,story){
     }
     const at=zone(g.at,bound,target)
     const goal={name,kind,at,seconds:number(g.seconds,1,300,target+' seconds'),optional,after}
+    if(Object.hasOwn(g,'holdPoint')&&bool(g.holdPoint,target+' checkpoint duty')){
+      if(!canHoldPoint(s,goal))throw Error('For checkpoint duty, set a search to follow a Secure objective.')
+      goal.holdPoint=true
+    }
     if(story&&kind==='search'){
       const {title,source,text}=record(g.intel,'acquired intelligence for '+target)
       goal.intel={title:line(title,64,'intel title'),source:line(source,48,'intel source'),text:line(text,320,'intel text')}
@@ -133,18 +137,20 @@ function readOperation(op,bound,index){
     if(stage.goals.some(g=>g.optional))bonus=true
   }
   const cap=number(op.cap,1,20,'enemy limit')
-  const posts=list(op.posts,0,20,'enemy positions',(p,i)=>{
+  const posts=list(op.posts,0,MAX_POSTS,'enemy positions',(p,i)=>{
     const field='enemy '+(i+1)
     record(p,field)
     const stage=number(p.stage,0,stages.length,field+' arrival stage')
     const trigger=choice(p.trigger,triggers,'an arrival rule for '+field)
     if(stage&&trigger==='bonus'&&!bonus)throw Error('Add an optional task to trigger '+field+'.')
+    if(trigger==='secure'&&!stages[stage-1]?.goals.some(g=>g.kind==='secure'))
+      throw Error('Choose an arrival stage with a Secure objective for '+field+'.')
     return {at:zone(p.at,bound,field),to:p.to===null?null:zone(p.to,bound,field+' patrol end'),
       r:number(p.r,0,3,field+' facing'),stage,trigger,delay:number(p.delay,0,180,field+' delay'),
       coop:bool(p.coop,field+' co-op setting')}
   })
   if(posts.filter(p=>!p.stage).length>cap)
-    throw Error('Initial enemies including co-op exceed the limit. Raise the cap or schedule some arrivals.')
+    throw Error('Initial enemies including co-op exceed the limit. Use 0–20 at deployment within the cap and schedule the rest.')
   return {name,...(op.brief===undefined?{}:{brief:op.brief}),template:choice(op.template,templates,'a template'),level:choice(op.level,difficulties,'a difficulty'),
     limit:op.limit===0?0:number(op.limit,60,3600,'time limit in seconds or 0 for untimed'),
     cap,interval:number(op.interval,2,90,'reinforcement interval'),jitter:number(op.jitter,0,60,'extra random delay'),

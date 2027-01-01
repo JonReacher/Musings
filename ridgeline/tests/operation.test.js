@@ -104,6 +104,11 @@ test('untrusted plans are bounded, typed and acyclic, with useful errors for imp
   bad(o=>o.exit.x=Infinity,/within the map/)
   bad(o=>o.posts=[post(0,-10,{stage:1,trigger:'bonus'})],/optional task/)
   bad(o=>o.posts=Array(21).fill(post(0,0)),/0–20/)
+  bad(o=>o.posts=Array(33).fill(post(0,0,{stage:1})),/0–32/)
+  bad(o=>o.posts=[post(0,-10,{stage:1,trigger:'secure'})],/Secure objective/)
+  bad(o=>o.stages[1].goals[0].holdPoint='yes',/true or false/)
+  bad(o=>o.stages[1].goals[0].holdPoint=true,/Secure objective/)
+  bad(o=>o.stages[0].goals.push(task('search',8,0,2,{after:1,holdPoint:true})),/Secure objective/)
   bad(o=>o.posts=[post(0,-15,{coop:1})],/true or false/)
   bad(o=>o.stages[1].goals.push(task('hold',14,4,2,{optional:true,after:1})),/stage ends/)
   bad(o=>o.stages[1].goals.push(task('hold',14,4,2,{after:1}),task('hold',14,4,2,{optional:true,after:2})),/stage ends/)
@@ -111,6 +116,71 @@ test('untrusted plans are bounded, typed and acyclic, with useful errors for imp
     (o.stages[1].goals[1].after=1),/cannot depend/)
   bad(o=>o.stages[2].goals.push(task('extract')),/one extraction/)
   bad(o=>o.stages[1]={...stage(task('hold'),task('search',2,3,2,{after:1})),mode:'any'},/already finish/)
+})
+
+function checkpointMap(){
+  return scenario([stage(task('secure',0,0,2,{name:'West gate'}),
+    task('search',20,0,2,{after:1,holdPoint:true})),stage(task('extract'))],{
+    posts:[post(-52,-16,{stage:1,trigger:'secure',delay:1})]})
+}
+
+test('a checkpoint search needs a second soldier on foot throughout and a counterattack can interrupt it',()=>{
+  const sim=deploy(checkpointMap())
+  const p=sim.players[0],cover=sim.friendlies.find(u=>u!==p),enemy=sim.guards[0]
+  const [gate,desk]=current(sim)
+  move(p,desk)
+  assert.match(sim.nextInteraction(0).label,/Secure West gate first/)
+  rules(sim,4)
+  assert.ok(enemy.waiting)
+  move(p,gate)
+  rules(sim,2)
+  assert.ok(gate.done&&desk.active&&enemy.waiting)
+  move(p,desk)
+  assert.match(sim.nextInteraction(0).label,/Send a pair/)
+  move(cover,gate)
+  cover.transport=0
+  assert.equal(sim.nextInteraction(0).action,'needHelp')
+  cover.transport=null
+  sim.interact(0)
+  rules(sim,1)
+  assert.ok(!enemy.waiting&&desk.elapsed>.99)
+  move(enemy,gate)
+  rules(sim,.1)
+  assert.deepEqual([desk.side,desk.elapsed],[-1,0])
+  assert.match(sim.nextInteraction(0).label,/Clear West gate/)
+  enemy.hp=0
+  sim.interact(0)
+  rules(sim,1)
+  move(cover,sim.extract)
+  rules(sim,.1)
+  assert.deepEqual([desk.side,desk.elapsed],[-1,0])
+  move(cover,gate)
+  sim.interact(0)
+  rules(sim,2)
+  assert.ok(desk.done&&sim.checkpoint)
+  assert.ok(retryStage(sim))
+  assert.equal(sim.operation.stage,1)
+})
+
+test('Bravo can cover Alpha and a lone survivor can finish after bleed-out at one third speed',()=>{
+  for(const coop of [true,false]){
+    const sim=deploy(checkpointMap(),0,coop)
+    const [gate,desk]=current(sim),[p,bravo]=sim.players
+    move(bravo??p,gate)
+    rules(sim,2)
+    move(p,desk)
+    if(!coop){
+      for(const ally of sim.friendlies)if(ally!==p)ally.hp=0
+      assert.equal(sim.nextInteraction(0).action,'needHelp')
+      for(const ally of sim.friendlies)if(ally!==p)ally.dead=true
+      assert.match(sim.nextInteraction(0).label,/Copy alone · 6 s/)
+    }
+    sim.interact(0)
+    rules(sim,2)
+    assert.equal(desk.done,coop)
+    if(!coop)rules(sim,4)
+    assert.ok(desk.done)
+  }
 })
 
 test('both circles, every co-op post and each simultaneous objective are validated before deployment',()=>{

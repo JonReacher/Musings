@@ -210,7 +210,7 @@ export function resolveOperation(w,selection,coop){
       const vehicle=g.kind==='disable'?nearestMotor(vehicles,p):null
       if(vehicle)required.add(vehicle)
       goals.push({name:g.name,kind:g.kind,seconds:g.seconds,after:g.after,optional:g.optional,
-        ...(g.intel?{intel:g.intel}:{}),...p,code:'ABCD'[i],vehicle})
+        ...(g.holdPoint?{holdPoint:true}:{}),...(g.intel?{intel:g.intel}:{}),...p,code:'ABCD'[i],vehicle})
     }
     return {...stage,goals}
   })

@@ -198,9 +198,10 @@ const fieldName=id=>$('#ed-'+id)
 const button=id=>$('[data-do="ed-'+id+'"]')
 
 export class Editor{
-  constructor(app){
+  constructor(app,draftKey='editorDraft'){
     this.app=app
-    const draft=read('editorDraft',null)
+    this.draftKey=draftKey
+    const draft=read(draftKey,null)
     if(draft){try{this.state=new MapEdits(draft)}catch{}}
     if(!this.state)this.state=new MapEdits({...app.original,teamRescue:false,name:uniqueName(app.original.name,app.library)})
     this.reset()
@@ -324,7 +325,7 @@ export class Editor{
     this.draw()
   }
   snapshot(){
-    const ok=write('editorDraft',this.map,editorFields)
+    const ok=write(this.draftKey,this.map,editorFields)
     const stored=this.app.library.some((o,i)=>i>0&&o.name===this.map.name&&editorJSON(o)===editorJSON(this.map))
     const el=fieldName('persist')
     el.classList.toggle('sea',stored)

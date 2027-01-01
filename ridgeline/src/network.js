@@ -14,7 +14,7 @@ import {Scenario,checkMission,clamp,deploymentWorld,diff,lerp,LEGACY_ITEMS,PI} f
 import {hasLandform} from './landform.js'
 import {deploymentNight} from './environment.js'
 import {packNotebook,readNotebook} from './notebook.js'
-import {issuedSquad} from './operation-plan.js'
+import {issuedSquad,squadPlan} from './operation-plan.js'
 import {cleanSelection} from './operation-format.js'
 import {operationLegend} from './operation-ui.js'
 import {operationFields,bindOperationFields,operationBrief,objectiveHint} from './operation-picker.js'
@@ -48,7 +48,7 @@ const VERSION=15
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
 const TERRAIN_REVISION=2
-const OPERATION_REVISION=1,STORY_REVISION=1
+const OPERATION_REVISION=1,SQUAD_REVISION=2,STORY_REVISION=1
 const hasStory=map=>!!map.operations?.some(op=>op.story)
 const INFERNO_REVISION=5
 const TERRITORY_REVISION=3
@@ -58,10 +58,10 @@ const SIESTA='siesta-v2'
 const ASH_CROSSING='ash-crossing-v'+INFERNO_REVISION
 const MAX_PACKET=15900,CHUNK=5500,MAX_QUEUE=9,MAX_ACTIONS=20
 const MAX_BATTLE_STATE=32768
-// Keep the original allowance for v1 and Siesta. Terrain and environment
-// extensions each require explicit peer support and allow 30 chunks.
-const mapChunks=extended=>extended?30:12
-export const transferLimit=map=>CHUNK*mapChunks(map.version>=2)
+// Preserve the original packet size and limits for older peers. Permit
+// extra graded terrain and scenery in negotiated multi-stage campaigns.
+const mapChunks=(extended,squad=false)=>squad?60:extended?30:12
+export const transferLimit=map=>CHUNK*mapChunks(map.version>=2,squadPlan(map))
 // Automatic intervals include the previous tick's fractional remainder.
 // A three-round burst has one trigger, then a longer recovery.
 const stepsFor=seconds=>Math.ceil(seconds*30-1e-8)
@@ -1070,13 +1070,22 @@ export class Online {
     const relayed=!direct&&hasRelay()&&(host?viaSite:code[0]==='Z')
     this.role=host?'host':'guest';this.code=host&&!direct?(relayed?'Z'+letterCode(7):inviteCode()):code
     this.localName=callSign(this.app.settings.callsign,host?'Alpha':'Bravo')
-    this.direct=direct;this.map=host?selectedMap(this.app):null
+    this.direct=direct
     this.level=oneOf(this.app.settings.difficulty,LEVELS,'regular')
     if(host){
-      try{this.selectTime()}
+      try{
+        if(this.app.studio&&this.app.playtest){
+          // Strip the recipe and editor metadata before sending the map.
+          this.map=checkMission(this.app.editor.map)
+          this.resolveSelection(this.app.selection)
+        }else{
+          this.map=selectedMap(this.app)
+          this.selectTime()
+        }
+      }
       catch(e){this.fail('Cannot host this mission. '+e.message);return}
     }
-    else this.night=false
+    else{this.map=null;this.night=false}
     this.stage=direct?'exchange':'connecting'
     this.ticket=pad(crypto.getRandomValues(new Uint32Array(1))[0]%10000)
     this.render()
@@ -1220,7 +1229,7 @@ export class Online {
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
         send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,population:1,jeeps:1,placedJeeps:1,
-          environment:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
+          environment:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,squadOps:SQUAD_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
       }
     }
     channel.on('data',raw=>{
@@ -1287,6 +1296,7 @@ export class Online {
       channel.theater=p.theater===1
       channel.story=p.story===STORY_REVISION
       channel.operations=p.operations===OPERATION_REVISION
+      channel.squadOps=p.squadOps===SQUAD_REVISION
       channel.inferno=p.inferno===INFERNO_REVISION
       channel.territory=p.territory===TERRITORY_REVISION
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
@@ -1464,6 +1474,12 @@ export class Online {
     const village=this.map instanceof Scenario&&this.map.name===siestaName
     const landform=hasLandform(this.map),environment=this.map.version>=3,theater=this.map.version>=4
     const operations=this.map.version===5
+    const squad=squadPlan(this.map)
+    if(squad&&!this.partner.squadOps){
+      notice('Your partner needs the squad operations update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     const battlefield=!!this.map.battlefield
     const territory=!!this.map.battlefield?.territory
     if(this.suspended&&this.jeeps&&!this.partner.jeeps){
@@ -1522,11 +1538,11 @@ export class Online {
     }
     const builtIn=battlefield&&!territory&&this.map===this.app.inferno&&this.map.battlefield.preset==='frontline'
     const text=JSON.stringify(village?SIESTA:builtIn?ASH_CROSSING:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
-    if(parts>mapChunks(landform||environment)){this.fail('This mission is too large for co-op transfer.');return}
+    if(parts>mapChunks(landform||environment,squad)){this.fail('This mission is too large for co-op transfer.');return}
     let sent=send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,night:this.night,parts,landform,environment,theater,who:this.localName,
       ...(this.jeeps?{jeeps:1}:{}),
       ...(hasStory(this.map)?{story:STORY_REVISION}:{}),
-      ...(operations?{operations:OPERATION_REVISION,selection:this.selection}:{}),
+      ...(operations?{operations:squad?SQUAD_REVISION:OPERATION_REVISION,selection:this.selection}:{}),
       ...(battlefield?{inferno:INFERNO_REVISION}:{}),
       ...(territory?{territory:TERRITORY_REVISION}:{}),
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
@@ -1535,7 +1551,8 @@ export class Online {
   }
   manifest(p){
     const landform=p.landform===true,environment=p.environment===true
-    if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=(this.transit?.id??this.revision)||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment))return
+    const squad=p.operations===SQUAD_REVISION
+    if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=(this.transit?.id??this.revision)||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>mapChunks(landform||environment,squad))return
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
     if(p.story!==undefined&&p.story!==STORY_REVISION){this.fail('Incompatible Story operation.');return}
     if(p.territory!==undefined&&(p.territory!==TERRITORY_REVISION||p.inferno!==INFERNO_REVISION)){
@@ -1549,14 +1566,14 @@ export class Online {
     }
     let selection
     if(p.operations!==undefined||p.selection!==undefined){
-      if(p.operations!==OPERATION_REVISION||!environment||p.theater!==true||typeof p.night!=='boolean'||!oneOf(p.level,LEVELS,null)){
+      if((!squad&&p.operations!==OPERATION_REVISION)||!environment||p.theater!==true||typeof p.night!=='boolean'||!oneOf(p.level,LEVELS,null)){
         this.fail('The host sent an incompatible operation. Load the same version of Ghost Commander.')
         return
       }
       try{selection=cleanSelection(p.selection,8)}
       catch{this.fail('The host sent an invalid mission or seed.');return}
     }
-    this.transit={id:p.id,story:p.story===STORY_REVISION,jeeps:p.jeeps,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
+    this.transit={id:p.id,squad,story:p.story===STORY_REVISION,jeeps:p.jeeps,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
       who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),selection,text:'',
       alpha:p.alpha,locked:p.locked,battlefield:p.inferno===INFERNO_REVISION,territory:p.territory===TERRITORY_REVISION}
     this.ready=false
@@ -1574,6 +1591,7 @@ export class Online {
       if(hasLandform(raw)!==t.landform||(raw?.version>=3)!==t.environment||(raw?.version>=4)!==t.theater||
         (raw?.version===5)!==!!t.selection)throw Error('Mission format mismatch.')
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
+      if(squadPlan(this.map)!==t.squad)throw Error('Squad operation format mismatch.')
       if(hasStory(this.map)!==t.story)throw Error('Story format mismatch.')
       if(!!this.map.battlefield!==t.battlefield||!!this.map.battlefield?.territory!==t.territory)
         throw Error('Battlefield mismatch.')
@@ -1914,6 +1932,7 @@ export class Online {
   }
   entryView(){
     const invite=!!this.requestedCode
+    const draft=this.app.studio&&this.app.playtest&&this.app.editor.map
     const dial=this.dial?`<div class="net-slots">${Array.from({length:8},(_,i)=>`<select class="net-slot" aria-label="Code character ${i+1}">
       <option value="">–</option>${[...ALPHABET].map(c=>`<option ${c===this.requestedCode[i]?'selected':''}>${c}</option>`).join('')}
     </select>`).join('')}</div><span class="net-pad-help">← → Change character &nbsp; ↑ ↓ Move to next slot</span>`:''
@@ -1928,13 +1947,13 @@ export class Online {
           <input id="net-name" type="text" maxlength="16" value="${esc(callSign(this.app.settings.callsign,''))}" placeholder="Use squad name" autocomplete="off" spellcheck="false">
         </label>
       </div>
-      ${btn('Sierra Seca · 4-player range','net-range','target','slim')}
+      ${draft?`<div class="eyebrow row">${ico('editor',18)} ${esc(draft.name)} · Studio playtest</div>`:btn('Sierra Seca · 4-player range','net-range','target','slim')}
       ${this.lastError?`<div role="alert" class="net-alert row">${ico('alert',21)}<span>${esc(this.lastError)}</span></div>`:''}
       <div class="net-options">
         <section class="pane net-option">
           <div class="row sea">${ico('radio',22)}<span class="cap">Alpha &nbsp; / &nbsp; Host</span></div>
           <h2>Start a mission</h2>
-          <p>Pick a mission, share its private code and approve one partner.</p>
+          <p>${draft?'Host this draft. Both players need the squad operations update.':'Pick a mission, share its private code and approve one partner.'}</p>
           <div class="net-push"></div>
           ${hasRelay()?btn('Host via site relay','net-relay','radio','wide slim'):''}
           ${btn('Create lobby','net-host','plus','wide big '+(invite?'':'primary'))}
@@ -2027,7 +2046,8 @@ export class Online {
       ${/^https?:$/.test(location.protocol)?btn('Copy link','net-link','radio','slim'):''}</div>
     </div>`:''
     const issue=this.signallerDown&&host&&!full?`<div class="net-alert row wrap">Lobby service interrupted. ${btn('Reconnect','net-reconnect','radio','slim')}</div>`:''
-    const maps=app.library.map((m,i)=>`<option value="${i}" ${!this.depot&&i===app.choice?'selected':''}>${esc(m.name)}${i?'':' · Original'}</option>`).join('')+
+    const playtest=app.studio&&app.playtest
+    const maps=playtest?`<option>${esc(this.map.name)}</option>`:app.library.map((m,i)=>`<option value="${i}" ${!this.depot&&i===app.choice?'selected':''}>${esc(m.name)}${i?'':' · Original'}</option>`).join('')+
       rosterOptions(app,!this.depot)+
       `<option value="siesta" ${!this.depot&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>`+
       `<option value="inferno" ${!this.depot&&app.choice==='inferno'?'selected':''}>Ash Crossing · Inferno</option>`+
@@ -2054,7 +2074,7 @@ export class Online {
         ${this.suspended?`<p class="orange">The mission is paused. Both squads keep their field kits.${op?' Resume restores the current stage.':''}</p>`:''}
         ${invitation+issue}
         ${host&&!this.suspended?`<div class="formRow mission-options">
-          <label class="field grow">Mission<select id="net-map">${maps}</select></label>
+          <label class="field grow">Mission<select id="net-map" ${playtest?'disabled':''}>${maps}</select></label>
           <label class="field">Difficulty<select id="net-level">${levels}</select></label>
           ${op?`<div class="field net-op-time">Time<span>${time}</span></div>`:timeField(this.night,'net-time')}
         </div>${intensity}${operationFields(this.map,this.selection,'net-op')}`:`
@@ -2107,7 +2127,7 @@ export class Online {
     }
     const map=$('#net-map'),level=$('#net-level')
     if(map)bindOperationFields(this.map,this.selection,'net-op',next=>this.setOperation(next))
-    if(map)map.onchange=()=>{
+    if(map&&!map.disabled)map.onchange=()=>{
       const previous=this.map,choice=app.choice,depot=this.depot
       this.depot=map.value==='kit'
       if(this.depot)this.map=depotMap(app.original)
