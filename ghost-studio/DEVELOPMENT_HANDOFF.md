@@ -14,6 +14,8 @@ If your browser blocks local HTML, run `python3 -m http.server 8000 --bind 127.0
 
 Choose **Open → Larkspur Pass** to explore a [finished 320 m example](examples/larkspur-pass/README.md). Start on the lake shore and follow the road north through the village to the tents. A second valley holds a creek and a hill town. Use **3** to look around, **2** to return to the map or **Playtest** to walk the route.
 
+To measure the full valley, select **Playtest** again in the briefing. Bring the squad past the east tent, then look back toward camp from extraction. After about a minute, press **P** and choose **Save stats**. The file includes the most recent 60 seconds or 3,600 active frames. Repeat on **First Light** with the same window size, time of day, loadout and graphics options. The [WebGL comparison](docs/PERFORMANCE.md#full-quality-webgl-playtests) explains how to read the results.
+
 For a new map, try this order. Each **Apply** adds one undo step, so you can try a different seed or number without losing earlier work.
 
 1. Choose **New → Terrain → Mountain valley**, **320 m**, seed **443** and **87%** relief. Turn on **Highlight slopes ≤ 12°** to compare building space. Choose **Generate**, then **Packs → Temperate forest → Apply**.

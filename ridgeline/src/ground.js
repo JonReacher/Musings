@@ -273,6 +273,8 @@ function terrainMesh(terrain,mat,high){
   if(high&&terrain.arid&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch,24)
   if(terrain.generated&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch)
   const geo=new T.PlaneGeometry(2*n,2*n,n,n)
+  if(terrain.generated&&Number.isInteger(edge))geo.userData.gridEdge=edge
+  geo.index.setUsage(T.DynamicDrawUsage)
   geo.rotateX(-Math.PI/2)
   const verts=geo.attributes.position
   for(let i=0;i<verts.count;i++){

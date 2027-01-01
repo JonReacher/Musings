@@ -1,4 +1,6 @@
 import {Box3,Vector3,DynamicDrawUsage} from 'three'
+import {syncScenery} from './scenery-gl.js'
+import {RidgeView} from './ridge.js'
 
 // Static positions are already in world space. AABB tests are especially
 // useful for wide, flat patches that almost always pass a sphere test.
@@ -38,9 +40,8 @@ export class SplitRows {
 }
 
 const nearFirst=(a,b)=>a.distance-b.distance
-// The software rasterizer otherwise walks the entire terrain grid, even
-// when facing a wall. Copy visible runs of cells in the original scanline
-// order. The WebGL mesh (also used to bake sunlight) stays immutable.
+// Keep an immutable source for the full sun bake. Copy only visible runs
+// of cells, preserving the original diagonal and both triangles in a cell.
 export class TerrainIndex {
   constructor(geometry){
     const {widthSegments:w,heightSegments:h}=geometry.parameters
@@ -63,16 +64,19 @@ export class TerrainIndex {
       this.rows.push({cells,start:y*w*6,end:bottom*w*6,stride:w*6})
     }
   }
-  update(view){
-    let dirty=false
+  update(view,reverse=false,ridges=null){
+    let dirty=reverse!==this.reverse
+    this.reverse=reverse
     for(const row of this.rows)for(const c of row.cells){
-      const visible=view.intersectsBox(c.box)
+      const visible=view.intersectsBox(c.box)&&!ridges?.hidden(c.box)
       if(visible!==c.visible){dirty=true;c.visible=visible}
     }
     if(!dirty)return
     let n=0
-    for(const {cells,start,end,stride} of this.rows)for(let j=start;j<end;j+=stride){
-      for(let i=0;i<cells.length;i++){
+    for(let r=0;r<this.rows.length;r++){
+      // Front rows can reject hidden ground before the material shader.
+      const {cells,start,end,stride}=this.rows[reverse?this.rows.length-1-r:r]
+      for(let j=start;j<end;j+=stride)for(let i=0;i<cells.length;i++){
         if(!cells[i].visible)continue
         const a=cells[i].start
         while(cells[i+1]?.visible)i++
@@ -84,6 +88,41 @@ export class TerrainIndex {
     this.count=n
     this.version++
   }
+}
+
+// WebGL uses a single draw for medium fields. Retain the same normals,
+// vertices and GPU buffer, and upload nothing while the visible set holds.
+// Larger fields are already separate mesh tiles and bypass this path.
+const groundIndices=new WeakMap()
+export function fullTerrain(mesh){
+  const g=mesh?.geometry,grid=groundIndices.get(g)
+  if(!grid||g.index.array===grid.source)return
+  g.index.array=grid.source
+  g.index.clearUpdateRanges()
+  g.index.needsUpdate=true
+  g.setDrawRange(0,Infinity)
+}
+function visibleTerrain(mesh,frustum,north,camera,diagonal){
+  const g=mesh?.geometry
+  if(!g?.parameters?.widthSegments||!g.parameters.heightSegments)return
+  let grid=groundIndices.get(g)
+  if(!grid){
+    grid=new TerrainIndex(g)
+    if(g.userData.gridEdge)grid.ridges=new RidgeView(g)
+    groundIndices.set(g,grid)
+  }
+  const version=grid.version,index=g.index
+  const ridges=grid.ridges?.prepare(camera,diagonal)
+  grid.update(frustum,north,ridges)
+  if(index.array===grid.array&&version===grid.version)return ridges
+  index.array=grid.array
+  index.clearUpdateRanges()
+  if(grid.count){
+    index.addUpdateRange(0,grid.count)
+    index.needsUpdate=true
+  }
+  g.setDrawRange(0,grid.count)
+  return ridges
 }
 // Group immutable bounds separately from the renderer's stable draw
 // order. On wide fields one rejected 108 m area can skip dozens of
@@ -281,7 +320,10 @@ class StreetViews {
 // corners. A box may be culled only if it fits entirely inside that cone.
 export class Occluders {
   constructor(){this.boxes=[];this.faces=[]}
-  add(box){this.boxes.push(box.expandByScalar(-.03))}
+  add(box,actors=true){
+    box.actors=actors
+    this.boxes.push(box.expandByScalar(-.03))
+  }
   update(camera,frustum,diagonal,village=false){
     this.eye=camera.position
     this.frustum=frustum
@@ -300,29 +342,32 @@ export class Occluders {
       this.face(box,'z','x',near)
     }
   }
-  face({min,max},axis,side,near){
+  face({min,max,actors=true},axis,side,near){
     const eye=this.eye
     const sign=eye[axis]<min[axis]?1:-1
     const d=sign>0?min[axis]-eye[axis]:eye[axis]-max[axis]
     if(d<near||d>12||eye[side]<min[side]-d||eye[side]>max[side]+d)return
     const f=this.faces[this.count++]??={}
-    f.axis=axis;f.side=side;f.sign=sign;f.d=d
+    f.axis=axis;f.side=side;f.sign=sign;f.d=d;f.actors=actors
     f.left=(min[side]-eye[side])/d;f.right=(max[side]-eye[side])/d
     f.bottom=(min.y-eye.y)/d;f.top=(max.y-eye.y)/d
   }
   intersectsBox(box){
-    if(!this.frustum.intersectsBox(box))return false
+    return this.frustum.intersectsBox(box)&&!this.hidden(box)
+  }
+  hidden(box,actor=false){
     const {min,max}=box,eye=this.eye
-    if(this.streets?.hidden(box,eye))return false
+    if(this.streets?.hidden(box,eye))return true
     for(let i=0;i<this.count;i++){
-      const {axis,side,sign,d,left,right,bottom,top}=this.faces[i]
+      const {axis,side,sign,d,left,right,bottom,top,actors}=this.faces[i]
+      if(actor&&!actors)continue
       const lo=sign>0?min[axis]-eye[axis]:eye[axis]-max[axis]
       if(lo<=d)continue
       const hi=sign>0?max[axis]-eye[axis]:eye[axis]-min[axis]
       if(min[side]-eye[side]>left*(left>0?hi:lo)&&max[side]-eye[side]<right*(right>0?lo:hi)&&
-          min.y-eye.y>bottom*(bottom>0?hi:lo)&&max.y-eye.y<top*(top>0?lo:hi))return false
+          min.y-eye.y>bottom*(bottom>0?hi:lo)&&max.y-eye.y<top*(top>0?lo:hi))return true
     }
-    return true
+    return false
   }
 }
 
@@ -351,10 +396,12 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
   // Flat, 128 m terrain tiles often pass Three's sphere test far outside
   // the image. Exclude the mesh on layer 0, not its children. The first
   // tile is also their parent. Sun bakes use separate meshes with all tiles.
+  let ridges
   if(blend&&env.terrain?.children.length){
     terrainLayer(env.terrain,frustum)
     for(const tile of env.terrain.children)terrainLayer(tile,frustum)
-  }
+  }else if(blend)ridges=visibleTerrain(env.terrain,frustum,m[10]>0,camera,diagonal)
+  else fullTerrain(env.terrain)
   visitAreas(solids,view,meshBox,(group,inside)=>{
     for(const mesh of group){
       const box=mesh.geometry.boundingBox
@@ -366,10 +413,12 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
         if(lodBox)mesh.visible=distant===(nearest>cut*focal/1.5)
         if(trim&&nearest>trim*focal/1.5)mesh.visible=false
       }
-      mesh.distance=mesh.visible?mesh.userData.center.distanceToSquared(eye):Infinity
+      if(mesh.visible&&ridges?.hidden(box))mesh.visible=false
+      if(!env.pages)mesh.distance=mesh.visible?mesh.userData.center.distanceToSquared(eye):Infinity
     }
   })
-  solids.sort(nearFirst)
+  if(env.pages)syncScenery(env.pages)
+  else solids.sort(nearFirst)
   // Blend WebGL edges against more distant trees. Software cutouts are
   // opaque and benefit from rejecting the nearest hidden pixels first.
   for(const cards of cover.orders)cards.update(eye,view,blend)

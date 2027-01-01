@@ -37,7 +37,7 @@ export class GpuTimer {
     this.stop('lost')
     return false
   }
-  begin(stageId){
+  begin(stageId,sample=null){
     if(this.active||!this.supported)return false
     let stage=this.stages.get(stageId)
     if(!stage){
@@ -51,7 +51,7 @@ export class GpuTimer {
       query=this.gl.createQuery()
       if(!query)throw Error('No GPU timer query')
       this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT,query)
-      this.active={stage,query}
+      this.active={stage,query,sample}
       return true
     }catch{
       stage.dropped++
@@ -71,7 +71,7 @@ export class GpuTimer {
   }
   poll(){
     if(this.active||!this.pending.length||!this.available())return
-    const {gl,ext}=this,{stage,query}=this.pending[0]
+    const {gl,ext}=this,{stage,query,sample}=this.pending[0]
     try{
       // Inspect only the oldest query. Reading QUERY_RESULT before the
       // browser signals availability would serialize CPU and GPU execution.
@@ -87,8 +87,13 @@ export class GpuTimer {
         return
       }
       const ns=gl.getQueryParameter(query,gl.QUERY_RESULT)
-      if(Number.isSafeInteger(ns)&&ns>0)stage.values.push(ns/1e6)
-      else stage.dropped++
+      if(Number.isSafeInteger(ns)&&ns>0){
+        // During an open-ended playtest write back to the original frame,
+        // never to the frame that happens to collect this query. The ring
+        // buffer, rather than a second unbounded list, owns these samples.
+        if(sample)sample.ms=ns/1e6
+        else stage.values.push(ns/1e6)
+      }else stage.dropped++
       this.pending.shift()
       this.release(query)
     }catch{this.stop('error')}

@@ -3,7 +3,8 @@ import {Mission,eye} from './sim.js'
 import {height} from './world.js'
 import {placeCamera} from './benchmark.js'
 import {environment} from './landscape.js'
-import {cullEnvironment} from './visibility.js'
+import {cullEnvironment,fullTerrain} from './visibility.js'
+import {syncScenery} from './scenery-gl.js'
 import {bakeSun,prepareLight} from './sun.js'
 import {createResolve} from './resolve.js'
 import {configureMaterials,define} from './quality.js'
@@ -44,7 +45,7 @@ export async function createDiagnosticScene(renderer,map,signal,assetQuality){
   const {yaw,pitch}=placeCamera(sim,'valley',[])
   const origin=p.x,scene=new T.Scene(),hands=new T.Scene()
   const camera=new T.PerspectiveCamera(67,1,.055,420),handcam=new T.PerspectiveCamera(53,1,.025,3)
-  const env=environment(scene,sim,assetQuality),{cover}=env
+  const env=environment(scene,sim,assetQuality,true),{cover}=env
   const vegetation=[cover.pines.material,cover.scrub.material,cover.grass.children[0]?.material].filter(Boolean)
   const village={...env,cover:{orders:[],grass:{visible:false}}}
   const frustum=new T.Frustum(),matrix=new T.Matrix4()
@@ -71,7 +72,10 @@ export async function createDiagnosticScene(renderer,map,signal,assetQuality){
     previous=0
     if(renderer.domElement.width!==width||renderer.domElement.height!==height)renderer.setSize(width,height,false)
     for(const c of [camera,handcam]){c.aspect=width/height;c.updateProjectionMatrix()}
-    if(!active.buildings)for(const mesh of env.scenery)mesh.visible=false
+    if(!active.buildings){
+      for(const mesh of env.scenery)mesh.visible=false
+      syncScenery(env.pages)
+    }
     if(env.wires)env.wires.visible=active.buildings
     cover.pines.visible=cover.scrub.visible=cover.grass.visible=active.foliage
     for(const mat of [env.terrain.material,env.material,...vegetation])define(mat,'NO_SUN',!active.lighting)
@@ -120,6 +124,7 @@ export async function createDiagnosticScene(renderer,map,signal,assetQuality){
     prepareLight(env,camera,p,time,dt)
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     if(active.buildings)cullEnvironment(active.foliage?env:village,camera,frustum,active.high?46:32,renderer.domElement.height,true)
+    else fullTerrain(env.terrain)
     if(active.full){
       actors.clock=time
       poseActors(actors,p,frustum,dt)

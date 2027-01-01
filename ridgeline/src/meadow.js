@@ -115,7 +115,13 @@ export function meadowPatches(grass,add,sim,mask,high,precision){
     }else box.makeEmpty()
     box.getBoundingSphere(g.boundingSphere)
     g.setDrawRange(0,n*6)
-    position.needsUpdate=tuft.needsUpdate=uv.needsUpdate=true
+    // A reused patch often has far less grass than the maximum density.
+    // Never transfer the unused tail of its allocation when crossing a cell.
+    if(n)for(const a of [position,tuft,uv]){
+      a.clearUpdateRanges()
+      a.addUpdateRange(0,4*n*a.itemSize)
+      a.needsUpdate=true
+    }
   }
   let left,top,right,bottom
   function update(eye,range){

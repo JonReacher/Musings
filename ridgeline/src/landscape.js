@@ -2,6 +2,7 @@ import {hasVillage,villagePanels,villageStreet} from './canal-village.js'
 import * as T from 'three'
 import {isMission,rng,TAU,PI} from './world.js'
 import {staticBounds,CardOrder,Occluders} from './visibility.js'
+import {batchScenery} from './scenery-gl.js'
 import {tint,makeTexture} from './mesh.js'
 import {Village,materials} from './surfaces.js'
 import {populate,ROCK,PLANK,STEEL,LAMP} from './scenery.js'
@@ -125,7 +126,11 @@ class Scenery extends Village {
     // An oversized occluder would hide objects beside a tilted prop.
     if(this.location.elements[1]||this.location.elements[9])return
     const box=new T.Box3(new T.Vector3(x-w/2,y-h/2,z-d/2),new T.Vector3(x+w/2,y+h/2,z+d/2))
-    this.blockers.add(box.applyMatrix4(this.location))
+    // A rotated prop's enclosing box can extend beyond its actual sides.
+    // Only trust aligned, full-size faces when testing moving characters.
+    const m=this.location.elements
+    const aligned=Math.min(Math.abs(m[0]),Math.abs(m[2]))<.000001
+    this.blockers.add(box.applyMatrix4(this.location),aligned&&Math.min(w,h,d)*m[5]>TRIM)
   }
   box(x,y,z,w,h,d,col,rx=0,ry=0,rz=0){
     const e=this.location.elements
@@ -135,7 +140,7 @@ class Scenery extends Village {
     if(keep!==7)this.fine().box(x,y,z,w,h,d,col,rx,ry,rz,7^keep)
   }
 }
-export function environment(scene,sim,assetQuality='basic'){
+export function environment(scene,sim,assetQuality='basic',webgl=false){
   const library=preload(sim.map,assetQuality)
   const high=assetQuality==='high'
   const random=rng(sim.map.seed),{arid,bound,span}=sim.world.terrain
@@ -273,17 +278,18 @@ export function environment(scene,sim,assetQuality='basic'){
         info.range=main.range
         info.distant=batch===main.far
       }
-      scene.add(mesh)
+      if(!webgl)scene.add(mesh)
       scenery.push(mesh)
     }
     // Release staging pages as soon as the tile is immutable.
     tiles.delete(main.key)
   }
   for(const batch of tiles.values())pack(batch)
+  const pages=webgl?batchScenery(scene,scenery):null
   const water=waterSurface(scene,scenery,sim.world.terrain,uniform,sim.map)
   const treeCount=options?.backdrop==='open'?authoredTrees:trees.length
   const cover=foliage(scene,trees,bushes,sim,uniform,random,high,treeCount)
-  return {assetQuality,sky,air,night,fire,scenery,water,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  return {assetQuality,sky,air,night,fire,scenery,pages,water,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)

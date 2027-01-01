@@ -226,6 +226,34 @@ test('playtest reports contain actual completed frames, local camera positions a
   assert.equal(profile.report().averageFPS,20)
 })
 
+test('playtest timing windows keep asynchronous GPU samples distinct from HUD and simulation',()=>{
+  const profile=new PlaytestProfile()
+  const camera={position:{x:7,y:3.2,z:4},rotation:{x:-Math.PI/6,y:-Math.PI/4},fov:51}
+  const info={width:1920,height:974,cpu:10,simulation:2,render:5,hud:1,casters:44000,scoped:true}
+  const sample={}
+  profile.sample(0,info,camera)
+  for(let i=1;i<=150;i++)profile.sample(i*20,{...info,gpu:i===25?sample:null},camera)
+  const empty={samples:0,medianMs:null,p95Ms:null}
+  assert.deepEqual(profile.report().gpuFrameMs,empty)
+  sample.ms=4.75
+  const r=profile.report()
+  assert.equal(r.scopedFrames,150)
+  assert.equal(r.shadowTriangles.median,44000)
+  assert.equal(r.hudMs.median,1)
+  assert.equal(r.simulationMs.median,2)
+  assert.equal(r.renderSubmitMs.median,5)
+  assert.deepEqual(r.gpuFrameMs,{samples:1,medianMs:4.75,p95Ms:4.75})
+  assert.deepEqual(r.windows[0].gpuFrameMs,r.gpuFrameMs)
+  assert.deepEqual(r.windows[1].gpuFrameMs,empty)
+  assert.deepEqual(r.windows[0].camera,{x:7,z:4,height:3.2,headingDegrees:45,pitchDegrees:-30,fovDegrees:51})
+  profile.beginDraw({getContext:()=>({getExtension:()=>null})})
+  profile.endDraw()
+  assert.equal(profile.report().gpuTimer,'unsupported')
+  profile.beginDraw({software:true})
+  profile.endDraw()
+  assert.equal(profile.report().gpuTimer,null)
+})
+
 test('A coordinated assault can rescue the scout on Regular under covering fire',()=>{
   const sim=new Mission(checkMission(defaultMap()),{difficulty:'regular'})
   const track=new RescueTrack(sim)

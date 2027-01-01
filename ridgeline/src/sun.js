@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fullTerrain} from './visibility.js'
 
 // The visible sun in alps.webp is 21.27° east of north, 10.90° above the horizon.
 export const direction=new T.Vector3(.3564,.1892,-.9149).normalize()
@@ -50,6 +51,7 @@ export function bakeSun(renderer,scene,env,quality){
     const pine=node===env.cover.pines
     if(pine?!ready:node.material!==env.material&&node!==env.terrain)continue
     if(node===env.terrain){
+      fullTerrain(node)
       blockers.add(new T.Mesh(node.geometry,ground))
       for(const tile of node.children)blockers.add(new T.Mesh(tile.geometry,ground))
     }else blockers.add(new T.Mesh(node.geometry,pine?tree:solid))

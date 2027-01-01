@@ -6,7 +6,9 @@ A forested valley, a rescue in a tent camp and a second settlement over the ridg
 
 ## Explore the valley
 
-Choose **Playtest → Deploy squad**. Alpha and Bravo start on the southeast shore. Follow the dirt road north through the village to the camp. Enter the east tent, bring a squadmate to the scout and press **E**. Lead the scout north to the extraction marker. Nine guards cover the two roads and the camp. Press **Tab** to check your route.
+Choose **Playtest** in Studio and again in the briefing. Alpha and Bravo start on the southeast shore. Follow the dirt road north through the village to the camp. Enter the east tent, bring a squadmate to the scout and press **E**. Lead the scout north to the extraction marker. Nine guards cover the two roads and the camp. Press **Tab** to check your route.
+
+For a [performance check](../../docs/PERFORMANCE.md#full-quality-webgl-playtests), pause with **P** and select **Save stats**. Include the turn back toward camp near extraction with the squad in view. Use the same graphics settings and window size for each run.
 
 In Studio, press **3** for the 3D view and **2** for the map. The original map spans 320 m. Coordinates below are in metres from the centre, with north toward negative Z.
 

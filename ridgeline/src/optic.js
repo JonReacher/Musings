@@ -2,6 +2,27 @@ import {clamp,lerp,PI} from './world.js'
 import {fovFor,powerFor} from './arsenal.js'
 import {Vector3} from 'three'
 import {offsetAim} from './aim.js'
+import {scopeRadius} from './kits.js'
+
+export const binocularRadius=(w,h)=>Math.min(w*.309,h*.43)
+export const binocularOffset=r=>.54*r
+
+// The HUD centres both glasses in CSS space. Bound the *largest* possible
+// opening (ignoring the smaller free-aim rim and recoil), then round out to
+// WebGL pixels. Keep neighbours for edge reconstruction, depth contacts,
+// night vision, canvas scaling and the suppression blur. Lamps can query an
+// off-screen light source and blast waves distort UVs, so leave those intact.
+export function glassBounds(view,zoom){
+  if(!view.scoped&&!zoom||view.env.night||view.env.combatLights?.waveCount)return null
+  const {canvas:{width,height},w,h,scoped}=view
+  const x=width*.5*(1+(scoped?view.aimX:0)),y=height*.5*(1+(scoped?view.aimY:0))
+  const r=scoped?scopeRadius(w,h):binocularRadius(w,h)
+  const guard=6+Math.ceil(height*.007)+Math.ceil(14*Math.max(width/w,height/h))
+  const dx=(scoped?r:r+binocularOffset(r))*width/w+guard,dy=r*height/h+guard
+  const left=Math.max(0,Math.floor(x-dx)),bottom=Math.max(0,Math.floor(y-dy))
+  const sx=Math.min(width,Math.ceil(x+dx))-left,sy=Math.min(height,Math.ceil(y+dy))-bottom
+  return sx>0&&sy>0&&sx*sy<width*height?[left,bottom,sx,sy]:null
+}
 
 const screen=new Vector3(),forward=new Vector3(0,0,-1)
 // Project the sight into both lenses. The rifle has its own FOV and

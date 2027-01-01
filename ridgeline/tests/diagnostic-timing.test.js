@@ -22,6 +22,31 @@ function driver(){
   }
 }
 
+test('playtest GPU results follow the submitted frame without accumulating a second history',()=>{
+  const gl=driver(),timer=new GpuTimer(gl)
+  for(let i=0;i<250;i++){
+    const frame={}
+    assert.ok(timer.begin('field',frame))
+    timer.end()
+    timer.poll()
+    assert.equal(frame.ms,undefined)
+    const q=gl.queries.at(-1)
+    q.ready=true;q.ns=1e6*(i+1)
+    for(let j=1;j<6;j++)assert.equal(timer.begin('field',{}),false)
+    timer.poll()
+    assert.equal(frame.ms,i+1)
+    assert.equal(timer.stats('field').samples,0)
+    assert.equal(timer.pending.length,0)
+  }
+  assert.equal(gl.deleted.length,250)
+  const invalid={}
+  timer.begin('field',invalid);timer.end()
+  gl.queries.at(-1).ready=gl.disjoint=true
+  timer.poll()
+  assert.equal(invalid.ms,undefined)
+  assert.equal(timer.stats('field').disjoint,1)
+})
+
 test('empty timing samples stay null and the nearest-rank p95 leaves input intact',()=>{
   assert.deepEqual(summarizeMs([NaN,null,Infinity,-1]),{samples:0,medianMs:null,p95Ms:null})
   const values=Float32Array.from({length:20},(_,i)=>19-i)

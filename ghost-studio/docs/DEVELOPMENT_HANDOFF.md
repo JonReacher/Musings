@@ -66,6 +66,12 @@ Read the [architecture](ARCHITECTURE.md) and [Commander reference](GHOST_COMMAND
 
 ## Performance
 
+- [Full-quality WebGL checks](PERFORMANCE.md#full-quality-webgl-playtests) use the full Larkspur Pass and the built-in First Light. Keep the High artwork, vegetation, fixed resolution and squad placement the same across comparisons. For a field run use **Playtest** twice, then **P → Save stats**. [Commander timing fields](../../ridgeline/PERFORMANCE.md#full-quality-webgl-playtests) cover the last minute of active play.
+- `ridgeline/src/scenery-gl.js` packs world-space scenery tiles into pages for WebGL. Keep each tile's visibility and detail selection independent. Near and distant pages are separate so that the static sun bake takes the complete near meshes. Preserve local indices when sharing the packed vertex arrays. Software recovery restores the ordinary tiles.
+- `visibility.js` retains full terrain indices for the sun bake and software path. Single-mesh WebGL terrain sends visible index runs when the set changes. `ridge.js` only rejects a tile when an unbroken row or column of the two-metre grid covers the entire projected box. The cache includes eye movement of 0.125 m on each axis. Keep the near plane test and fall back to drawing when in doubt.
+- `pose-gl.js` feeds the same joint transforms to the colour and depth shaders. Face shaping and blinks remain local to each actor. Include both joints in the bounds of a blended vertex. A solid wall can hide a body, while its independent shadow can still cross a doorway. `infantry.js` recreates the CPU meshes on recovery without restarting the animation.
+- `optic.js` and `hud.js` share the lens dimensions. The padded WebGL scissor only applies while the opaque overlay is present. `view.js` restores full coverage for menus, captures, lights at night and blast distortion. Test the final composite and the first frame after pausing.
+
 - The reference is the Milestone 5 merge `ce92591`. The four-route QA harness landed first in `e999583`. `ridgeline/tests/compare-battlefields.mjs` checks and combines matching trial folders with Node 24.2 or later. The combined implementation and release pages are in `c910581`. See the [measurements](PERFORMANCE.md) for repeatable commands, absolute frame costs, storage tradeoffs and device limits.
 - Studio uses `src/performance-panel.js` and `src/performance.js`. The scan uses the same model builders as the game and stores no results in the map. The runtime improvements work on ordinary imports, saved maps, co-op and local playtests without a format change.
 - Commander builds a validated `World` once per deployment. The scene cache in `view.js` owns exact geometry for sight and projectiles. Include every layout-affecting setting in the scene key. Never retain unit state or per-search data across a deployment.
@@ -107,9 +113,19 @@ Pass `--direct` alone for a shorter lobby and replay check. Adding `--play` stee
 
 ## Verification record
 
+### Full-quality WebGL update
+
+The checks covered 1,012 Commander and 261 Studio model tests. [The terrain browser check](../../ridgeline/tests/terrain-render-browser.mjs) exercises multi-draw, its indexed fallback, the second sun bake, operator shadows, scopes, binoculars, playtest diagnostics and a mid-mission switch to software. Both WebGL paths produced the same ten test images at 1920 × 974. See the [field comparison](PERFORMANCE.md#full-quality-webgl-playtests) for the differences against the original release.
+
+The Chromium suite covered 25 Studio and 50 Commander browser checks. WebKit 26.5 also passed the Studio feature workflow and four WebGL views of the valley at 800 × 450. The latter changed at most 54 of 360,000 pixels against the original on that engine. The offline archive opened directly from disk in WebKit. Firefox could not start its content process in this environment for this update.
+
+The local direct WebRTC run transferred the Larkspur terrain, local grass and water beds and acknowledged a shared rally point in the lake. Both peers completed and replayed all five Iron Junction operations. Rebuilding the standalone apps produced byte-identical copies of both the packaged and the published HTML files.
+
+The release pages exported `ridgeline-playtest-2` from both the full Larkspur Pass and First Light. Confirm that a missing GPU timing has zero samples and null durations. Playtest data stays on the player's device until exported. Keep private reports out of fixtures and releases.
+
 ### Terrain and procedural features
 
-The matching release pages passed 1,003 Commander and 261 Studio model tests. The region sweep covered 639 pack and terrain combinations, 15,975 placements and 63,900 terrain and collision checks. The operations sweep checked 1,586 deployments and 82,562 routes across 102 map and template pairs.
+The original terrain release (`0b646d5`) passed 1,003 Commander and 261 Studio model tests. The region sweep covered 639 pack and terrain combinations, 15,975 placements and 63,900 terrain and collision checks. The operations sweep checked 1,586 deployments and 82,562 routes across 102 map and template pairs.
 
 [`check-features.mjs`](../check-features.mjs) applies nine consecutive features in three orders on both new landforms, across all ten biomes and two field sizes. It checks suggested quantities, opens each export again and checks paths, three water bodies, retained object counts and generated scenery clear of the water. These 120 maps cover 1,080 applications and 1,639 relocations. On a different field an exact target can be impossible. Keep the preview's shortfall message and area controls.
 

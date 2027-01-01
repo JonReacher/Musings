@@ -11,7 +11,7 @@ export function define(material,name,on){
 
 export function configureMaterials(env,quality,thermal=false){
   const enhanced=quality==='enhanced'
-  for(const mat of [env.terrain.material,env.material,env.mobile,env.gun,env.water]){
+  for(const mat of [env.terrain.material,env.material,env.mobile,env.mobile?.posed,env.gun,env.water]){
     if(!mat)continue
     define(mat,'HIGH_ASSETS',env.assetQuality==='high')
     define(mat,'NATIVE_FAST',quality==='native')
