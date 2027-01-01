@@ -12,7 +12,7 @@ import {loadout} from './kits.js'
 import {operationFields,bindOperationFields,operationBrief,operationOrders} from './operation-picker.js'
 import {issuedSquad,squadPlan} from './operation-plan.js'
 import {operationLegend} from './operation-ui.js'
-import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast,timeField} from './ui.js'
+import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast,timeField,fogField,openingVisibility} from './ui.js'
 import {siestaName} from './siesta.js'
 import {intelCount} from './intel.js'
 import {LEVELS} from './sim.js'
@@ -101,13 +101,13 @@ function intelGoals(map,s){
   return `<div class="row">${ico('target')}<div><strong>Copy the three files in any order</strong><p>Press ${keyHint(s,'interact','E','A')} at a case with a teammate, or send a pair there with a final Recon order. Cover them for 3 seconds.</p></div></div>
     <div class="row">${ico('flag')}<div><strong>${exit}</strong><p>${detail}</p></div></div>`
 }
-function briefTime({map,briefMap,night,original,practice}){
+function briefTime({map,briefMap,night,original,practice,fogOverride}){
   map=briefMap??map
   const time=night?'22:30':map.range?'16:30':map.intel?'06:40':'05:40'
-  const location=!map.operation&&map.battlefield?.territory?'Territorial Supremacy':map.operation?esc(map.operation.name)+(map.environment.visibility?' · Fog '+map.environment.visibility+' m':''):
-    map.range||map.intel&&!map.collectIntel?'Sonora, Mexico':map===original||practice?'Karska Pass':
-    map.environment?.visibility?`Fog · ${map.environment.visibility} m`:map.collectIntel?'Intelligence':'Rescue'
-  return `${ico(night?'moon':'sun',18)} ${time} &nbsp; / &nbsp; ${location}`
+  const location=map.operation?esc(map.operation.name):map.battlefield?.territory?'Territorial Supremacy':
+    map.range||map.intel&&!map.collectIntel?'Sonora, Mexico':map===original||practice?'Karska Pass':map.collectIntel?'Intelligence':'Rescue'
+  const distance=openingVisibility(map,fogOverride)
+  return `${ico(night?'moon':'sun',18)} ${time} &nbsp; / &nbsp; ${location}${distance?' · Fog '+distance+' m':''}`
 }
 function missionBrief(app){
   const map=app.map
@@ -174,6 +174,7 @@ export function briefing(app){
           ${app.choice==='inferno'&&!app.playtest&&map.battlefield?`<label class="field">Intensity<select id="battle-intensity">${['restrained','frontline','inferno'].map(id=>
             `<option value="${id}" ${id===(app.intensity||'frontline')?'selected':''}>${id[0].toUpperCase()+id.slice(1)}</option>`).join('')}</select></label>`:''}
           ${op?`<div class="field">Time of day<span class="op-time">${ico(app.night?'moon':'sun',18)} ${app.night?'Night':'Day'}</span></div>`:timeField(app.night)}
+          ${fogField(map,app.fogOverride)}
         </div>
         ${btn(range?'Enter range':app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
         <div class="hint brief-hint" ${range&&!app.night?'hidden':''}>${briefHint(app)}</div>
@@ -192,6 +193,7 @@ export function drawBrief(app){
     app.selection=next
     if(previous.index!==next.index){
       app.operationLevel=null
+      app.fogOverride=null
       if(!next.index)app.night=app.map.environment.time==='night'
     }
     app.show('brief')
@@ -201,6 +203,13 @@ export function drawBrief(app){
     app.setVillageMode(e.target.value)
     write('villageMode',app.villageMode)
   })
+  $('#fog').onchange=e=>{
+    app.fogOverride=e.target.value==='map'?null:+e.target.value
+    const distance=openingVisibility(map,app.fogOverride)
+    $('.fog-distance').textContent=distance?distance+' m':'Off'
+    $('#brief-time').innerHTML=briefTime(app)
+    if(app.map.range)preview()
+  }
   if(!map.operation)$('#time-of-day').onchange=e=>{
     app.night=e.target.value==='night'
     $('#brief-time').innerHTML=briefTime(app)
@@ -212,7 +221,7 @@ export function drawBrief(app){
   const preview=()=>{
     const c=$('#range-preview').getContext('2d')
     c.setTransform(1,0,0,1,450,450)
-    landscapeReady.then(()=>mesa(c,900,900,700,-.4,.05,app.night,app.settings.assetQuality==='high'))
+    landscapeReady.then(()=>mesa(c,900,900,700,-.4,.05,app.night,app.settings.assetQuality==='high',app.fogOverride))
   }
   if(app.map.range){
     preview()

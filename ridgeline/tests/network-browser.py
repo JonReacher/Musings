@@ -126,6 +126,13 @@ def check(browser):
     assert not b.locator("#net-time").count()
     press(b, "net-ready")
     flush(a, b)
+    a.select_option("#net-fog", "120")
+    flush(a, b)
+    assert not launch.is_enabled()
+    assert not b.locator("#net-fog").count()
+    assert "Fog 120 m" in b.text_content(".brief-panel")
+    press(b, "net-ready")
+    flush(a, b)
     for page in (a, b):
         page.set_viewport_size({"width": 860, "height": 580})
     press(a, "net-launch")
@@ -135,6 +142,7 @@ def check(browser):
         assert page.evaluate("testGame.sim.night&&!!testGame.view.env.night")
         assert page.evaluate("testGame.sim.squads.map(team=>team.map(u=>u.name))") == [
             ["Vega", "Pike"], ["Vale", "Knox"]]
+        assert page.evaluate("testGame.view.visibility===120&&testGame.view.env.air.density>0")
     # Each camera keeps its own vision while movement and orders replicate.
     a.keyboard.press("o")
     b.keyboard.press("o")

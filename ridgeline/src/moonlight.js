@@ -142,7 +142,9 @@ export function lampGlare(renderer,camera,field,air){
     const u=cx+f*(m[0]*x+m[4]*y+m[8]*z+m[12])/d
     const v=cy-f*(m[1]*x+m[5]*y+m[9]*z+m[13])/d
     if(u<0||u>=w||v<0||v>=h||depth[(v|0)*w+(u|0)]>1/(d-.21))continue
-    const radius=Math.min(h*.235,4*bulb*f/d+.012*h)
+    // A thicker column scatters the attenuated lamp over a wider halo.
+    const spread=air?.visibility?1+1.65*(1-1/(1+air.density*d*d)):1
+    const radius=Math.min(h*.235,(4*bulb*f/d+.012*h)*spread)
     const power=glare*Math.min(1,36/d)*lampGain(air,d)*(field.circuits?.count?voltage(field.circuits,x,z):1)
     if(!power)continue
     const x0=Math.max(0,u-radius|0),x1=Math.min(w,u+radius+1|0)

@@ -235,6 +235,7 @@ class GhostCommander {
     const map=this.sim?.map??(screen==='brief'?this.map:null)
     this.operation(map?.range||map?.intel&&!map.collectIntel)
     const layer=$('#screen');layer.innerHTML='';layer.scrollTop=0
+    if(screen==='menu'||screen==='editor')this.fogOverride=null
     if(this.radial.active)this.radial.close()
     if(screen!=='game'){this.input.unlock();this.tapFire=false}
     switch(screen){
@@ -242,7 +243,7 @@ class GhostCommander {
       case 'brief':
         // Switching maps picks up the author's default. Returning from
         // Controls or Squad setup keeps the player's explicit choice.
-        if(this.map!==this.deploymentMap){this.selection=this.map.deployment;this.operationLevel=null}
+        if(this.map!==this.deploymentMap){this.selection=this.map.deployment;this.operationLevel=null;this.fogOverride=null}
         this.briefMap=this.map.version===5?deploymentWorld(this.map,this.selection).map:this.map
         this.night=this.briefMap.operation?this.briefMap.environment.time==='night':deploymentNight(this.map,this.deploymentMap,this.night)
         this.deploymentMap=this.map
@@ -307,7 +308,7 @@ class GhostCommander {
         if(!this.map.range){
           const plan=this.briefMap?.operation
           const source=this.map.battlefield&&this.map===this.inferno&&this.intensity?infernoMap(this.intensity):this.map
-          this.start(source,0,false,plan?this.operationLevel??plan.level:this.settings.difficulty,[this.squad],this.night,this.selection)
+          this.start(source,0,false,plan?this.operationLevel??plan.level:this.settings.difficulty,[this.squad],this.night,this.selection,this.fogOverride)
           break
         }
         this.rangeSlot=+$('#range-slot').value
@@ -439,7 +440,7 @@ class GhostCommander {
     previous.replaceWith(previous.cloneNode(false))
     this.view=null
   }
-  start(source,side=0,coop=false,difficulty,squads=[this.squad],night,selection=source.deployment){
+  start(source,side=0,coop=false,difficulty,squads=[this.squad],night,selection=source.deployment,fogOverride=null){
     this.bench.deployStart()
     try{
       const world=deploymentWorld(source,selection,coop),map=world.map
@@ -451,6 +452,7 @@ class GhostCommander {
       }
       const v=this.view??=new View($('#world'),backend,adaptive)
       const sim=new Mission(map,{world,coop,difficulty,squads,night,squadRange:this.settings.squadRange,jeeps:!coop||!this.net||this.net.jeeps===true})
+      sim.fogOverride=fogOverride
       if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)
       this.run=source.version===5?{source,selection:{...selection}}:null
@@ -477,8 +479,8 @@ class GhostCommander {
     if(this.run&&roll&&this.sim.operation){
       const {source,selection}=this.run
       this.selection={index:selection.index,seed:nextSeed(selection.seed)}
-      this.start(source,0,false,this.sim.difficulty,[this.squad],undefined,this.selection)
-    }else this.start(this.run?.source??this.sim.map,0,false,this.sim.difficulty,[this.squad],this.sim.night,this.run?.selection)
+      this.start(source,0,false,this.sim.difficulty,[this.squad],undefined,this.selection,this.sim.fogOverride)
+    }else this.start(this.run?.source??this.sim.map,0,false,this.sim.difficulty,[this.squad],this.sim.night,this.run?.selection,this.sim.fogOverride)
   }
   pause(){
     if(!this.sim||!['game','map'].includes(this.screen))return

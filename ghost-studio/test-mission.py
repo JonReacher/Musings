@@ -36,6 +36,12 @@ def exercise(browser):
     def field(name):
         return find('#ed-mission-' + name)
 
+    def fog_preset(label, visibility):
+        button('mission-fog').filter(has_text=label).click()
+        assert field('visibility').input_value() == str(visibility)
+        assert find('[data-do=ed-mission-fog][aria-pressed=true]').all_text_contents() == [label]
+        assert button('mission-apply').is_enabled()
+
     def template(name):
         click('open')
         find('[data-do=ed-template]', has_text=name).click()
@@ -98,6 +104,7 @@ def exercise(browser):
     for text in ['', '-1', '24', '25.5', '501']:
         field('visibility').fill(text)
         assert button('mission-apply').is_disabled() and '25' in field('status').text_content()
+    fog_preset('Light', 220)
     for text in ['25', '500', '0']:
         field('visibility').fill(text)
         assert button('mission-apply').is_enabled()
@@ -107,12 +114,29 @@ def exercise(browser):
     click('mission-view')
     tab.wait_for_selector('.ed-perspective[data-ready=true]')
     day = photo()
+    previews = {day}
+    for label, metres in [('Light', 220), ('Medium', 120), ('Dense', 65)]:
+        fog_preset(label, metres)
+        previews.add(photo())
+    assert len(previews) == 4 and draft() == original
+    click('mission-apply')
+    assert draft() == dict(original, version=3, environment=dict(DEFAULTS, visibility=65))
+    click('mission')
+    assert find('[data-do=ed-mission-fog][aria-pressed=true]').text_content() == 'Dense'
+    fog_preset('Off', 0)
+    assert photo() == day
+    click('mission-cancel')
+    assert draft()['environment']['visibility'] == 65
+    click('undo')
+    assert draft() == original
+    click('mission')
     field('time').select_option('night')
     night = photo()
     field('fixtures').uncheck()
     dark = photo()
     assert 0 < dark < night < day, (dark, night, day)
     field('visibility').fill('40')
+    assert not find('[data-do=ed-mission-fog][aria-pressed=true]').count()
     fog = photo()
     assert fog != dark
     field('exposure').press('Home')
@@ -123,7 +147,7 @@ def exercise(browser):
     field('backdrop').select_option('open')
     assert draft() == original
     click('mission-reset')
-    assert photo() == day
+    assert photo() == day and find('[data-do=ed-mission-fog][aria-pressed=true]').text_content() == 'Off'
     field('time').select_option('night')
     click('mission-cancel')
     assert draft() == original and photo() == day

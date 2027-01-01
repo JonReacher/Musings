@@ -200,7 +200,7 @@ b,strong{font-weight:600}
 
 /* Briefing, settings and pause */
 .brief-layout{flex:1;display:flex;align-items:center;justify-content:space-between;gap:clamp(22px,5.8vw,120px);padding:3vh var(--margin) 5vh;max-width:1730px;margin:auto;width:100%}
-.brief-panel{flex:1;display:flex;flex-direction:column;gap:clamp(12px,2.3vh,29px);max-width:610px;min-width:300px}
+.brief-panel{flex:1;display:flex;flex-direction:column;gap:clamp(12px,2.3vh,29px);max-width:610px;min-width:300px;container-type:inline-size}
 .brief-panel .hero{font-size:clamp(3rem,6.2vw,5.8rem)}
 [data-operation=siesta] .brief-panel .hero{font-size:clamp(2.35rem,min(5.19vw,9.6vh),5.2rem)}
 .brief-desc{font-size:clamp(1rem,1.28vw,1.28rem);color:#d7ddd7;max-width:51ch}
@@ -212,16 +212,22 @@ b,strong{font-weight:600}
 .brief-hint>span{display:inline-flex;gap:.5rem;align-items:center;margin-left:.52rem}
 .formRow{display:flex;gap:1rem;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:.53rem;font:400 .82rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .field input,.field select{font:600 1.056rem var(--body);color:var(--ink);text-transform:none;letter-spacing:0;min-height:44px;width:100%}
-.mission-options{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.8rem}
+.mission-options{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:.7rem}
 .mission-options .field,.mission-options .field.grow{min-width:0}
-.mission-options:has(#range-slot){grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
-@media(min-width:781px) and (max-width:1050px){
-  .mission-options{gap:.55rem}
+.mission-options .field select{padding-left:.65rem;padding-right:2rem;background-position:calc(100% - .65rem) center}
+.mission-options .fog-distance{color:var(--sea);letter-spacing:0;font-size:.93em;text-transform:none}
+.mission-options:has(:where(#range-slot)){grid-template-columns:repeat(2,minmax(0,1fr)) auto auto}
+.mission-options:not(:has(:where(.grow))){grid-template-columns:repeat(3,minmax(0,1fr))}
+.mission-options:has(:where(#battle-intensity,#village-mode)){grid-template-columns:repeat(4,minmax(0,1fr))}
+.mission-options:has(#battle-intensity) .grow{grid-column:1/-1}
+@container (max-width:510px){
+  .mission-options{gap:.5rem}
   .mission-options .field{font-size:.75rem}
-  .mission-options .field select{font-size:.98rem;padding-left:.65rem;padding-right:1.85rem;background-position:calc(100% - .6rem) center}
+  .mission-options .field select{font-size:.96rem;padding-left:.5rem;padding-right:1.75rem;background-position:calc(100% - .45rem) center}
 }
-.mission-options:not(:has(.grow)){grid-template-columns:1fr 1fr}
-@media(max-width:510px){.mission-options,.mission-options:has(#range-slot){grid-template-columns:minmax(0,1fr) auto}.mission-options .grow{grid-column:1/-1}}
+@container (max-width:375px){
+  .brief-panel .mission-options.formRow{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .field.grow{min-width:162px}.field>select{max-width:100%;text-overflow:ellipsis}
 .brief-map{width:min(48vw,72vh);min-width:345px;display:flex;flex-direction:column;gap:18px}
 .chart-wrap{width:100%;aspect-ratio:1;position:relative;border:1px solid #99a4976e;background:#2a3a34;box-shadow:0 12px 44px #070e0c41}
@@ -292,8 +298,6 @@ b,strong{font-weight:600}
 #battle-line.simple.zone{left:2.35%;top:3%;transform:none}
 #app:not([data-screen=game]) #battle-line{display:none}
 @media(max-width:640px){#battle-line{white-space:pre-line;top:16%}}
-.mission-options:has(#battle-intensity){grid-template-columns:minmax(0,1fr) auto auto}
-.mission-options:has(#battle-intensity) .grow{grid-column:1/-1}
 
 #battle-line.territory{
   left:clamp(10px,2.3vw,38px);top:clamp(10px,2.2vh,24px);transform:none;

@@ -11,6 +11,7 @@ import {CombatLights} from '../src/combat-light.js'
 import {combatLight} from '../src/combat-raster.js'
 import {moonlight} from '../src/moonlight.js'
 import {applyAir,cameraAir} from '../src/atmosphere.js'
+import {sampleMist} from '../src/mist.js'
 import {Sensor,NIGHT,THERMAL} from '../src/vision.js'
 
 // The scalar build is also the reference for each SIMD path. Use dyadic
@@ -233,6 +234,30 @@ test('fog and exposure match the JS renderer in both Wasm kernels, including sky
       }
     }
     compare()
+  }
+})
+
+test('drifting fog matches JS in both kernels at depth breaks and odd row ends',()=>{
+  const w=917,h=53,n=w*h
+  const camera=new PerspectiveCamera(68,16/9,.055,420)
+  camera.position.set(3,3,-15)
+  camera.rotation.set(-.15,-.32,.04)
+  camera.updateMatrixWorld()
+  const air=cameraAir({visibility:120,exposure:135},false)
+  const grid=sampleMist({air},camera,1.5,{x:3,z:2})
+  const depth=Float32Array.from({length:n},(_,i)=>[0,64,.01,1/23,1/125,1/380][i%6])
+  const reference={w,h,rgb:new Uint32Array(n).fill(blank),depth:depth.slice()}
+  applyAir(reference,air,grid)
+  for(const {module} of kernels){
+    const fast=new WebAssembly.Instance(module).exports
+    const start=fast.init(w,h),mem=fast.memory.buffer
+    const r={w,h,fast,rgb:new Uint32Array(mem,start,n),depth:new Float32Array(mem,start+4*n,n)}
+    r.depth.set(depth);r.rgb.fill(blank)
+    applyAir(r,air,grid)
+    assert.deepEqual(r.depth,depth)
+    for(let i=0;i<n;i++)for(const shift of [0,8,16]){
+      assert(Math.abs((r.rgb[i]>>>shift&255)-(reference.rgb[i]>>>shift&255))<=1)
+    }
   }
 })
 

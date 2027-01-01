@@ -14,6 +14,7 @@ import {createContacts} from './actor-shadows.js'
 import {createShade,createShadows,poseActors,drawActorShadows} from './field-actors.js'
 import {createResolve} from './resolve.js'
 import {cameraAir} from './atmosphere.js'
+import {infernoFog} from './fog.js'
 import {weapon,positionWeapon} from './models.js'
 import {resetActor,useLaptopModels,soldierModels} from './infantry.js'
 import {disposeTree} from './mesh.js'
@@ -75,7 +76,7 @@ export class View {
     // mutates maps in place. Compare the full geometry inputs, not map names
     // or object identity. A side change also changes the first-person sleeve.
     const {seed,items,roads,terrainPaint,landform}=sim.map
-    this.variableAir=!!sim.operation?.stages.some(stage=>stage.visibility>=0)
+    this.variableAir=sim.fogOverride==null&&!!sim.operation?.stages.some(stage=>stage.visibility>=0)
     // The software renderer appends each new mesh to its geometry cache.
     // Rebuild the scene when the lobby has supplied a different weapon set.
     const key=JSON.stringify([assetQuality(settings.assetQuality),side,sim.night,this.variableAir,sim.map.version,sim.map.environment,sim.map.theater,sim.map.collectIntel,seed,items,roads,landform,terrainPaint,sim.units.map(u=>
@@ -95,6 +96,8 @@ export class View {
     this.scoped=false;this.observer=-1;this.opticKey=null
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
     if(reuse){
+      // A battlefield can share all its geometry with a classic mission.
+      this.env.infernoGlow=infernoFog(sim.map)
       this.effects.reset()
       this.inferno.reset()
       this.resetActors()
@@ -106,7 +109,7 @@ export class View {
       this.budget.resetClock()
     }else{
       this.buildScene(sim,side)
-      this.visibility=sim.map.environment?.visibility??0
+      this.visibility=sim.map.version>=3?sim.map.environment.visibility:0
       this.sceneKey=key
       this.budget.reset()
     }
@@ -124,11 +127,18 @@ export class View {
   // The host can change visibility at a stage boundary, on a restart
   // or when rejoining. Neither the opaque scene nor the map is modified.
   updateWeather(){
-    const {operation,map,night}=this.sim
-    const visibility=operation?.visibility??map.environment?.visibility??0
+    const {operation,map,night,fogOverride}=this.sim
+    const options=map.version>=3?map.environment:null
+    const visibility=fogOverride??operation?.visibility??options?.visibility??0
     if(visibility===this.visibility)return
     this.visibility=visibility
-    this.env.air=cameraAir({...map.environment,visibility},night,map.version>=4?map.theater:null)
+    // A cached deployment can acquire or lose its depth pass without
+    // rebuilding scenery. Operations with changing weather already have one.
+    if(this.resolve&&!this.variableAir){
+      this.resolve.dispose()
+      this.resolve=null
+    }
+    this.env.air=cameraAir({...options,visibility},night,map.version>=4?map.theater:null)
   }
   resetActors(){
     for(const u of this.sim.units){

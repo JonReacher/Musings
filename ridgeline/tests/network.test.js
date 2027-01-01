@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot,transferLimit} from '../src/network.js'
+import {openingVisibility} from '../src/ui.js'
 import {Relay} from '../src/relay.js'
 import {configureOperations,editableMap,environmentDefaults} from '../src/editor-state.js'
 import {createOperation,createGoal,createPost,createStage,zone} from '../src/operation-plan.js'
@@ -21,8 +22,9 @@ import {cooperativeMap} from './network-operation.mjs'
 const dt=1/30
 const app=()=>({
   screen:'online',input:{heading(){}},history:[],settings:{},choice:0,
-  start(map,side,coop,difficulty,squads,night,selection){
+  start(map,side,coop,difficulty,squads,night,selection,fogOverride){
     this.side=side;this.sim=new Mission(checkMission(map),{coop,difficulty,squads,night,selection});this.screen='game'
+    this.sim.fogOverride=fogOverride
   },
   show(name){this.screen=name},
   leave(){this.net.destroy();this.screen='menu';this.sim=null}
@@ -198,6 +200,72 @@ test('v3 co-op transmits authored settings, separates the host time override and
       assert.equal(n.app.sim.world.bound,terrain.landform?96:80)
     }
   }
+})
+
+test('fog is a host deployment choice on legacy maps, including Ready, restart and rejoin',t=>{
+  const host=create(t,'host','Birch'),guest=join(t,host)
+  host.accept()
+  guest.setReady()
+  assert(!guest.setFog(65))
+  for(const invalid of ['65',true,{},25,101,-1,undefined])assert(!host.setFog(invalid))
+  assert(host.ready)
+  assert(host.setFog(120))
+  assert(!host.ready&&!guest.ready)
+  assert.equal(guest.fogOverride,120)
+  assert(host.setFog(null))
+  assert.equal(guest.fogOverride,null)
+  assert(host.setFog(220))
+  guest.setReady();host.start();host.restart()
+  for(const net of [host,guest]){
+    assert.equal(net.app.sim.fogOverride,220)
+    assert.equal(net.map.version,1)
+    assert(!net.map.environment)
+  }
+  guest.destroy()
+  assert(host.suspended&&!host.setFog(65))
+  const replacement=join(t,host)
+  host.accept();replacement.setReady();host.start()
+  assert.equal(replacement.app.sim.fogOverride,220)
+})
+
+test('fog overrides preserve authored operation weather and reset when switching scenarios',t=>{
+  const map=cooperativeMap()
+  map.operations[0].stages[0].visibility=81
+  const host=create(t,'host','Birch',map),guest=join(t,host)
+  host.accept()
+  host.setOperation({index:1,seed:42})
+  assert.equal(openingVisibility(guest.preview),81)
+  host.setFog(0)
+  host.setOperation({index:1,seed:43})
+  assert.equal(guest.fogOverride,0)
+  assert.equal(openingVisibility(guest.preview,guest.fogOverride),0)
+  host.setOperation({index:0,seed:43})
+  assert.equal(guest.fogOverride,null)
+  host.setOperation({index:1,seed:42})
+  host.setFog(0)
+  guest.setReady();host.start()
+  for(const net of [host,guest]){
+    assert.equal(net.app.sim.fogOverride,0)
+    assert.equal(net.app.sim.operation.visibility,81)
+    assert.equal(net.app.sim.map.environment.visibility,135)
+  }
+})
+
+test('invalid fog manifests fail closed and legacy guests require the original weather',t=>{
+  const host=create(t,'host','Birch'),guest=join(t,host)
+  host.accept()
+  const manifest=host.partner.packets.find(p=>p.t==='manifest')
+  assert(!Object.hasOwn(manifest,'fog'))
+  guest.manifest({...manifest,id:manifest.id+1,fog:'120'})
+  assert.match(guest.lastError,/invalid fog/)
+  const other=create(t,'host','Birch')
+  join(t,other)
+  const channel=other.pending
+  assert(channel.fog)
+  channel.fog=false
+  other.setFog(120)
+  other.accept()
+  assert.deepEqual(channel.packets,[{t:'refuse',reason:'version'}])
 })
 
 test('environment and terrain capabilities are independent and must agree with the payload',t=>{
@@ -2005,6 +2073,9 @@ test('checkpoint missions require capable peers even when small enough to fit th
   const manifest=host.partner.packets.find(p=>p.t==='manifest')
   assert.equal(transferLimit(map),330000)
   assert.equal(manifest.operations,2)
+  assert.ok(guest.preview.operation.stages[0].goals[1].holdPoint)
+  assert(host.setFog(120))
+  assert.equal(guest.fogOverride,120)
   assert.ok(guest.preview.operation.stages[0].goals[1].holdPoint)
   const oldHost=create(t,'host','Larch',map)
   join(t,oldHost)
