@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bearing,checkMission,dist,pos,World} from '../ridgeline/src/world.js'
-import {editorJSON} from '../ridgeline/src/editor-state.js'
+import {configureMission,editorJSON} from '../ridgeline/src/editor-state.js'
 import {EXFIL,Mission,neutral} from '../ridgeline/src/sim.js'
 import {larkspurPass} from './examples/larkspur-pass/generate.mjs'
 import {inspectSite} from './src/sites.js'
@@ -11,6 +11,19 @@ import {readMission} from './src/files.js'
 
 const json=readFileSync(new URL('./examples/larkspur-pass/larkspur-pass.json',import.meta.url),'utf8')
 const light=readFileSync(new URL('./examples/larkspur-pass/larkspur-pass-light.json',import.meta.url),'utf8')
+
+test('the grade follows the mission through renames and lighting edits, independent of its title',()=>{
+  for(const text of [json,light]){
+    const draft=readMission(text)
+    draft.name='My valley'
+    configureMission(draft,{environment:{...draft.environment,exposure:95}})
+    const saved=JSON.parse(editorJSON(draft))
+    assert.equal(checkMission(saved).environment.colorGrade,'larkspur')
+    saved.name='Larkspur Pass'
+    delete saved.environment.colorGrade
+    assert.equal(checkMission(saved).environment.colorGrade,undefined)
+  }
+})
 
 test('Larkspur Pass reproduces exactly with independent batches, walkable doors and valid patrols',()=>{
   assert.equal(editorJSON(larkspurPass()),json.trim())

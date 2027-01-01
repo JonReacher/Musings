@@ -72,6 +72,8 @@ const planted = pass(village, 'trees', {whole:true,count:200,seed:443})
 check('stage-forest', planted)
 
 const full = JSON.parse(read('../../examples/larkspur-pass/larkspur-pass.json'))
+// These ten historical pack studies predate Larkspur's daylight grade.
+delete full.environment.colorGrade
 const base = {
   ...full, roads: [],
   items: full.items.filter(o => ['alpha','bravo','prisoner','extract'].includes(o.k)),

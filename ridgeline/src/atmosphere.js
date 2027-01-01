@@ -39,9 +39,9 @@ export const lampGain=(air,d)=>air?air.gain/(1+air.density*d*d)**2:1
 // Apply once to the complete image, after the worker merge and moonlight.
 // Keep the cached backdrop and depth untouched. pixels.ts uses this same
 // reciprocal-depth expression in the SIMD and scalar kernels.
-export function applyAir({rgb,depth,fast,w,h},air,grid=null){
+export function applyAir({rgb,depth,fast,w,h},air,grid=null,skyDistance=skyRadius){
   const {density,gain,color:[r,g,b]}=air
-  const sky=1/(grid?mistHorizon:skyRadius)
+  const sky=1/(grid?mistHorizon:skyDistance)
   if(grid){
     if(fast){
       new Uint8Array(fast.memory.buffer,fast.mistAddress(),grid.length).set(grid)

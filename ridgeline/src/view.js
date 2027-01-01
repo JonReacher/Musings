@@ -264,7 +264,7 @@ export class View {
       if(this.resolve&&(k==='low'||this.resolve.enhanced!==enhanced)){
         this.resolve.dispose();this.resolve=null
       }
-      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night,this.env?.air,this.env?.fire,this.variableAir)
+      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced,this.env?.night,this.env?.air,this.env?.fire,this.variableAir,false,this.env?.grade)
       this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
     }catch(error){
       if(this.renderer.software)throw error
@@ -436,15 +436,15 @@ export class View {
     }
     // Reuse one depth attachment from the first flash. Low skips the
     // pass when idle without reallocating the target for every round.
-    const {night,air,fire,combatLights}=this.env
+    const {night,air,fire,combatLights,grade}=this.env
     // In thermal mode alpha describes surface heat, not emissive coverage.
     this.effects.traces.material.blending=night&&!thermal?T.CustomBlending:T.NormalBlending
     const flash=!thermal&&combatLights?.active
-    const resolve=this.quality!=='low'||this.vision||night||air||fire||flash
+    const resolve=this.quality!=='low'||this.vision||night||air||fire||flash||grade
     if(flash&&this.resolve&&!this.resolve.target.depthTexture){
       this.resolve.dispose();this.resolve=null
     }
-    if(resolve)this.resolve??=createResolve(this.quality==='enhanced',night,air,fire,this.variableAir,flash)
+    if(resolve)this.resolve??=createResolve(this.quality==='enhanced',night,air,fire,this.variableAir,flash,grade)
     const pass=resolve?this.resolve:null
     this.renderer.info.reset()
     drawActorShadows(this)

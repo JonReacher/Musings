@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
 import {applyAir,cameraAir,lampGain,skyRadius} from '../src/atmosphere.js'
 import {environmentDefaults} from '../src/environment.js'
+import {gradeFrame,larkspurDay} from '../src/color-grade.js'
 import {infernoFog,missionAir} from '../src/fog.js'
 import {infernoMap} from '../src/inferno/map.js'
 import {sampleMist,mistWidth,mistHeight} from '../src/mist.js'
@@ -13,6 +14,23 @@ import {sunUniforms} from '../src/sun.js'
 import {NightLights} from '../src/night.js'
 
 const channels=c=>[c&255,c>>>8&255,c>>>16&255]
+
+test('Larkspur rolls bright lime into olive, cools water and preserves weapon colour and depth',()=>{
+  const grade=larkspurDay()
+  const source=[[223,234,57],[74,109,120],[181,181,181],[223,234,57]]
+  const rgb=Uint32Array.from(source,([r,g,b])=>0xff000000|b<<16|g<<8|r)
+  const depth=Float32Array.of(.05,.1,0,64),original=depth.slice()
+  gradeFrame({rgb,depth},grade)
+  const [leaf,lake,sky,weapon]=Array.from(rgb,channels)
+  assert(leaf[0]>leaf[1]&&leaf[1]>leaf[2]&&leaf[1]<150)
+  assert(lake[2]>lake[1]&&lake[1]>lake[0])
+  assert(sky[2]>sky[0]+40)
+  assert.deepEqual(weapon,source[3])
+  assert.deepEqual(depth,original)
+  const pass=createResolve(false,null,null,null,false,false,grade)
+  assert(pass.target.depthTexture,'the sky and weapon still need depth with fog off')
+  pass.dispose()
+})
 
 test('authored landscape haze keeps its depth and color without a moving mist pass',()=>{
   const url=new URL('../../ghost-studio/examples/larkspur-pass/larkspur-pass.json',import.meta.url)

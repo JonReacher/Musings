@@ -10,7 +10,7 @@ import {roadProfile,sculptBrush} from '../../src/terrain.js'
 export function larkspurPass({light=false}={}){
   let map=editableMap({...emptyMap(),name:'Larkspur Pass',seed:443,version:4,
     items:[item('alpha',-14,109),item('bravo',-7,109),item('prisoner',140,-100),item('extract',7,-146)],
-    environment:{...environmentDefaults,visibility:240},
+    environment:{...environmentDefaults,visibility:240,colorGrade:'larkspur'},
     theater:{...theaterDefaults,region:'forest',roads:'trail'},
     landform:{base:'valley',size:320,seed:443,relief:87,grassDensity:115}})
 

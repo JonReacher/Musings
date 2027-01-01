@@ -20,6 +20,7 @@ import {scopeRadius} from './kits.js'
 import {moonlight,lampGlare} from './moonlight.js'
 import {fireLight,fireParticles} from './fire-raster.js'
 import {applyAir} from './atmosphere.js'
+import {daylightSky,gradeFrame} from './color-grade.js'
 import {sampleMist} from './mist.js'
 import {combatLight} from './combat-raster.js'
 import {Sensor,NIGHT,THERMAL,nightGain} from './vision.js'
@@ -600,7 +601,7 @@ export class Software {
     if(view.gun.visible){
       // Use the separate hand depth range even on the first still frame.
       // Thermal, local lighting and fog need the remaining world depths.
-      if(!early&&(this.night||view.env.fire||view.env.combatLights?.active||view.env.air?.density||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
+      if(!early&&(this.night||view.env.fire||view.env.combatLights?.active||view.env.air?.density||view.env.grade||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
     }
@@ -640,7 +641,9 @@ export class Software {
     const {air,fire}=view.env
     if(this.vision!==THERMAL){
       if(view.env.combatLights?.active)combatLight(this,view.camera,view.env.combatLights)
-      if(air)applyAir(this,air,sampleMist(view.env,view.camera,view.clock,view.sim?.wind))
+      const grade=!this.vision&&view.env.grade
+      if(grade)gradeFrame(this,grade)
+      if(air)applyAir(this,air,sampleMist(view.env,view.camera,view.clock,view.sim?.wind),grade?daylightSky:undefined)
       if(this.night)lampGlare(this,view.camera,this.night,air)
     }
     this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth,fire)

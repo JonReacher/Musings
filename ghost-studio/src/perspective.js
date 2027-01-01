@@ -131,7 +131,7 @@ export class Perspective{
     const map=preview??operation?.scene??this.editor.missionPanel?.preview??this.editor.map
     const lastTerrain=preview??operation?.geometryKey??this.editor.lastTerrain
     const options=map.version>=3?map.environment:environmentDefaults,night=options.time==='night'
-    const lighting=JSON.stringify([night,night&&options.fixtures,options.sky,options.backdrop,map.theater,map.collectIntel])
+    const lighting=JSON.stringify([night,night&&options.fixtures,options.sky,options.backdrop,options.colorGrade,map.theater,map.collectIntel])
     const infernoGlow=infernoFog(map)
     const atmosphere=JSON.stringify([options.visibility,options.exposure,infernoGlow])
     const {assetQuality}=this.editor.app.settings

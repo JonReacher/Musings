@@ -32,7 +32,7 @@ run('ghost-studio/docs/larkspur-pass/verify-studies.mjs')
 // The same camera path must reproduce the entire sequence of submissions.
 for(const indexed of [false,true]){
   const name=indexed?'webgl-indexed':'webgl-after',dir=join(out,name)
-  if(!args.length)run('ridgeline/tests/profile-terrain-webgl.mjs','--frames','140',
+  if(!args.length)run('ridgeline/tests/profile-terrain-webgl.mjs','--reference-lighting','--frames','140',
     ...(indexed?['--no-multi']:['--sweep','12']),'--out',dir)
   const expected=report(join(reference,name)),actual=report(dir)
   if(actual.chromium!==expected.chromium)

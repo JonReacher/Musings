@@ -19,6 +19,7 @@ import {NightLights,utilityPoles} from './night.js'
 import {createFire} from './fire.js'
 import {streetSurface} from './theater.js'
 import {skyRadius} from './atmosphere.js'
+import {larkspurDay} from './color-grade.js'
 import {infernoFog,missionAir} from './fog.js'
 import {dressVillage} from './village.js'
 import {paintedAtlas} from './high/atlas.js'
@@ -146,6 +147,7 @@ export function environment(scene,sim,assetQuality='basic',webgl=false){
   const high=assetQuality==='high'
   const random=rng(sim.map.seed),{arid,bound,span}=sim.world.terrain
   const options=sim.map.version>=3?sim.map.environment:null
+  const grade=!sim.night&&options?.colorGrade==='larkspur'?larkspurDay():null
   const panorama=arid||options?.sky==='desert'?library.desertSky:library.sky,thermal={value:false}
   const air=missionAir(sim.map,sim.night)
   // Put the panorama on the sphere before interpolation. Its UVs already
@@ -290,7 +292,7 @@ export function environment(scene,sim,assetQuality='basic',webgl=false){
   const water=waterSurface(scene,scenery,sim.world.terrain,uniform,sim.map)
   const treeCount=options?.backdrop==='open'?authoredTrees:trees.length
   const cover=foliage(scene,trees,bushes,sim,uniform,random,high,treeCount)
-  return {assetQuality,land:rim,sky,air,infernoGlow:infernoFog(sim.map),night,fire,scenery,pages,water,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  return {assetQuality,land:rim,sky,air,grade,infernoGlow:infernoFog(sim.map),night,fire,scenery,pages,water,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)

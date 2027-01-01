@@ -13,12 +13,15 @@ const path=file=>fileURLToPath(new URL(file,import.meta.url))
 const {values:opt}=parseArgs({options:{
   file:{type:'string',default:path('fixture.html')},out:{type:'string',default:'reports/terrain-gl'},
   frames:{type:'string',default:'140'},sweep:{type:'string',default:'0'},
-  'no-multi':{type:'boolean',default:false}
+  'no-multi':{type:'boolean',default:false},
+  'reference-lighting':{type:'boolean',default:false}
 }})
 const count=Number(opt.frames),sweep=Number(opt.sweep)
 if(!Number.isInteger(count)||count<10||count>3000)throw Error('Use 10 to 3000 preparation frames per view')
 if(!Number.isInteger(sweep)||sweep<0||sweep>600)throw Error('Use 0 to 600 WebGL frames per view')
 const map=JSON.parse(readFileSync(path('../../ghost-studio/examples/larkspur-pass/larkspur-pass.json')))
+// Only the pinned terrain comparison needs the pre-grade palette.
+if(opt['reference-lighting'])delete map.environment.colorGrade
 const {x,z}=map.items.find(o=>o.k==='prisoner')
 const shots={
   larkspur:[
