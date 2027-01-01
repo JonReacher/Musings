@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
+import {readFileSync} from 'node:fs'
 import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot,transferLimit} from '../src/network.js'
 import {openingVisibility} from '../src/ui.js'
 import {Relay} from '../src/relay.js'
@@ -2262,7 +2263,7 @@ test('a delayed operation launch accepts only the same seed, map revision and sq
   }
 })
 
-test('the site relay replaces partially transferred operations and delivers the latest complete state',async t=>{
+async function relayLobby(t,m){
   // Only the two remote mailboxes are local. Exercise the actual relay
   // queues, acknowledgements, packet sizes and ordered channel bindings.
   const boxes={host:'',guest:''},bytes=[]
@@ -2276,9 +2277,6 @@ test('the site relay replaces partially transferred operations and delivers the 
     }
     return {ok:true,json:async()=>result}
   }
-  const m=cooperativeMap()
-  m.operations[0].brief='Approach the café. Cover the east gate.'
-  while(m.items.length<2400)m.items.push(item('bush',-70+m.items.length%130,70))
   const h=create(t,'host','Birch',checkMission(m)),g=create(t,'guest','Ash')
   h.selectTime()
   for(const n of [h,g]){
@@ -2287,8 +2285,8 @@ test('the site relay replaces partially transferred operations and delivers the 
     n.relay.schedule=()=>{} // The test clocks every request explicitly.
     await n.relay.start()
   }
-  async function until(done){
-    for(let i=0;i<24&&!done();i++){
+  async function until(done,polls=24){
+    for(let i=0;i<polls&&!done();i++){
       await g.relay.poll()
       await h.relay.poll()
     }
@@ -2296,6 +2294,37 @@ test('the site relay replaces partially transferred operations and delivers the 
   }
   await until(()=>h.pending)
   h.accept()
+  return {h,g,until,bytes}
+}
+
+test('the site relay carries Karska Basin XL through approval, reselection and deployment',async t=>{
+  const m=JSON.parse(readFileSync(new URL('../missions/karska-basin-xl.json',import.meta.url),'utf8'))
+  const {h,g,until,bytes}=await relayLobby(t,m)
+  assert.ok(h.relay.link?.open,'XL transfer closed the relay before the first poll')
+  await until(()=>g.transit&&!g.map)
+  assert(h.setOperation({index:2,seed:443}))
+  // The XL transfer needs nine envelopes, each with a send, read and ack.
+  await until(()=>g.revision===h.revision&&h.edits[1]>0,36)
+  assert.deepEqual(g.map,h.map)
+  g.setReady()
+  await until(()=>h.ready)
+  h.start()
+  await until(()=>h.streaming&&g.streaming)
+  assert.equal(g.app.sim.operation.index,2)
+  assert.equal(g.app.sim.guards.length,32)
+  assert(Math.max(...bytes)<=104000)
+  // The additional space ends with the transfer. Ordinary stalled traffic
+  // must still close the link at the original buffer limit.
+  const link=h.relay.link
+  for(let i=0;i<21;i++)link.send('x'.repeat(15000))
+  assert.equal(link.open,false)
+})
+
+test('the site relay replaces partially transferred operations and delivers the latest complete state',async t=>{
+  const m=cooperativeMap()
+  m.operations[0].brief='Approach the café. Cover the east gate.'
+  while(m.items.length<2400)m.items.push(item('bush',-70+m.items.length%130,70))
+  const {h,g,until,bytes}=await relayLobby(t,m)
   await until(()=>g.transit&&!g.map)
   for(const seed of [0,84,4294967295,195])assert(h.setOperation({index:1,seed}))
   await until(()=>g.revision===h.revision&&h.edits[1]>0)
