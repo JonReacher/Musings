@@ -1,9 +1,12 @@
-export function mapMusic(button, label) {
+import { pauseMusicFor } from '../soundtrack'
+
+export function mapMusic(button, label, dialog) {
   // Original, softly plucked strings. No audio context is created before a click.
   let audio,
     master,
     playing = false,
-    melodyTimer
+    melodyTimer,
+    resumeScore
   function pluck(freq, delay, volume = 0.13, length = 1.7) {
     if (!playing) return
     const t = audio.currentTime + delay
@@ -51,11 +54,17 @@ export function mapMusic(button, label) {
       master.connect(audio.destination)
     }
     await audio.resume()
-    if (!button.isConnected) return
+    if (!button.isConnected || !dialog.open) return
     playing = !playing
     master.gain.setTargetAtTime(playing ? 0.75 : 0, audio.currentTime, 0.045)
-    if (playing) playMusic()
-    else clearTimeout(melodyTimer)
+    // Only the optional map tune takes over from the workshop score.
+    if (playing) {
+      resumeScore = pauseMusicFor(dialog)
+      playMusic()
+    } else {
+      clearTimeout(melodyTimer)
+      resumeScore()
+    }
     label(button, playing ? 'Mute map music' : 'Play map music', playing ? 'sound' : 'muted')
     button.setAttribute('aria-pressed', String(playing))
   }

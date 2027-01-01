@@ -1593,3 +1593,11 @@ Started from main at `0a33a0f` on local `work` for `by-the-sword/river-gate-repa
 - Chromium with software WebGL passed the scenery, hammer, grind and new forge scene checks. Compared straight and curved swords with captions hidden. Verified the same drawing after interruption, reload and stock rework. The Echoes test checked a customer’s axe, cancellation and successful repair. It now accepts a revalidated HTTP 304 and still checks that the illustration decoded.
 - Recorded a silent curved sword run at 1280 × 720 with scripted input and a stepped clock. Verified practice and paid controls have matching dimensions at that size. These checks do not measure hardware performance or replace player feedback.
 - Checked the master’s hammer and wheel lessons at 800 × 520, including a hit and a miss. Full historical browser coverage, a physical controller and integrated GPU measurements remain open. Next, run `npm ci` and `npm run bench:workshop` on the target laptop, then check a curved sword at 1280 × 720 in Performance with a controller.
+
+## 2027-01-01 · Music on the regional map
+
+- Started from `98b9d5d` on `by-the-sword/map-music-continuity`. No career, travel, save format or recording changes.
+- Removed the pause on map entry in `regional-map.ts`. In `atlas/map.js`, `atlas/music.js` and `soundtrack.ts`, selecting the map tune pauses the score until the player turns the tune off or leaves the map. Updated the README, input actions, decisions and handoff.
+- Build, TypeScript, gamepad and asset checks and all 62 simulation suites passed. Updated `audio.browser.test.cjs` to use the current journal and forge controls. Chromium passed the audio suite, including checks for interruptions, volume changes, extra players and the optional tune.
+- In a separate Chromium profile with a copy of a day eight save, travelled from Acworth to Wulfhamstead, paused the journey, spoke to Nell and returned home. The same player advanced at full volume throughout, with one play event and no pause, seek or end events.
+- Browser checks used software WebGL and simulated input. No known blocker. Next, listen with a physical controller at River Gate. Open the map mid-song, switch to the map tune and close it to check the first notes on return.

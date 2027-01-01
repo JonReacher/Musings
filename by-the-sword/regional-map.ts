@@ -8,7 +8,6 @@ import { mountAtlas } from './atlas/map'
 import { converse } from './conversation'
 import { buyLot, daggers, guardOf, ironMerchant, lotOffer, wharf } from './contacts'
 import { meetWulfric } from './contact-ui'
-import { pauseMusicFor } from './soundtrack'
 import {
   destinations,
   fit,
@@ -98,7 +97,6 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
   document.body.append(dialog)
   if (settleGifts(state)) save()
   dialog.showModal()
-  pauseMusicFor(dialog)
   let selected = destinations[0],
     itemId = 0
   const unmount = mountAtlas(host, {

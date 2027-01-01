@@ -42,7 +42,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     )
   })
 
-  const music = mapMusic($('audio'), label)
+  const music = mapMusic($('audio'), label, dialog)
   drawTerritories($('realms'))
   const realmNames = drawNames($('names'))
   const nodes = {}

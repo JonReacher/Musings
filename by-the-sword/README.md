@@ -133,7 +133,9 @@ Each file carries one snapshot. The two computers keep separate progress and set
 
 ### River Gate audio
 
-The score starts on the title screen. If your browser blocks autoplay, click or press a key. The same track continues into the workshop. Walk from the yard toward the hearth to hear the birds recede. The music continues while you forge and inspect weapons. It pauses for the regional map, commission fights and background tabs.
+The score starts on the title screen. If your browser blocks autoplay, click or press a key. The same track continues into the workshop. Walk from the yard toward the hearth to hear the birds recede. The music continues while you forge, inspect weapons, open the map and travel. It pauses for commission fights and background tabs.
+
+The map’s speaker button switches to a separate tune. Press it again or leave the map to pick up the workshop score where you left off.
 
 Use **Menu → Settings → Music volume** to choose Off, Faint, Soft (default) or Full. Off leaves the birds and workshop effects on. The speaker button and **Workshop sound** mute both music and effects. The browser remembers these settings separately from career progress.
 

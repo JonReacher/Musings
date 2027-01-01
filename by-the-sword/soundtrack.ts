@@ -26,7 +26,7 @@ function createPlayer() {
   audio.loop = true
   audio.onpause = () => {
     // Recover an interruption without waiting for the next menu gesture.
-    // Recheck in case the smith muted or opened the map during the delay.
+    // Recheck in case the smith muted or switched tracks during the delay.
     if (!audio.paused || audio.error || !shouldPlay() || retry !== undefined) return
     retry = setTimeout(() => {
       retry = undefined
@@ -54,11 +54,14 @@ export function playMusic() {
 export function pauseMusicFor(dialog: HTMLDialogElement) {
   pausedFor = dialog
   player?.pause()
-  dialog.addEventListener('close', () => {
+  function resume() {
+    dialog.removeEventListener('close', resume)
     if (pausedFor !== dialog) return
     pausedFor = undefined
     if (player) playMusic()
-  }, { once: true })
+  }
+  dialog.addEventListener('close', resume)
+  return resume
 }
 
 export function toggleSound() {
