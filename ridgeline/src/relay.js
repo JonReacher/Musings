@@ -32,7 +32,13 @@ class Link{
     }
     this.queue.push([++this.sent,message])
     this.dataChannel.bufferedAmount+=message.length
-    if(this.queue.length>400||this.dataChannel.bufferedAmount>300000){this.close();return}
+    // The host queues the entire map before the first poll. For negotiated
+    // squad operations, 60 × 5,500 characters can double when JSON-escaped.
+    // Reserve space for packet headers only while map chunks are outstanding.
+    const limit=300000,buffered=this.dataChannel.bufferedAmount
+    const mapTransfer=buffered>limit&&this.room.host&&this.squadOps&&
+      this.queue.some(([,msg])=>msg.startsWith('{"t":"chunk",'))
+    if(this.queue.length>400||buffered>(mapTransfer?700000:limit)){this.close();return}
     if(!this.room.playing())this.room.schedule(20)
   }
   envelope(){
