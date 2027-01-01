@@ -405,7 +405,7 @@ printf '%s  %s\n' d6029be66b571057163ef06823f375814cdbdbf6ab1886ff96c1574a1b311c
 
 ### Run the same driver three times
 
-Use the **optimized revision's** [profile-terrain-webgl.mjs](../../ridgeline/tests/profile-terrain-webgl.mjs) for all three invocations. The driver launches headless Chromium with SwiftShader and a 1536 × 779 CSS viewport at 1.25 device scale. The rendered image is **1920 × 974**. It sets Enhanced, High, adaptive off, camera motion off, four squadmates in fixed relative positions, and fixed camera and actor motion. `--frames 140` times JavaScript preparation per view with drawing disabled. `--sweep 12` separately draws 12 moving frames per view including the first frame after each jump. The third run compares stills with multi-draw hidden.
+Use the **optimized revision's** [profile-terrain-webgl.mjs](../../ridgeline/tests/profile-terrain-webgl.mjs) for all three invocations. The driver launches headless Chromium with SwiftShader and a 1536 × 779 CSS viewport at 1.25 device scale. The rendered image is **1920 × 974**. It uses Enhanced and High with adaptive resolution and the camera motion setting off. The driver moves the player and squad along repeatable paths. It starts four squadmates at these offsets in metres (right, forward) relative to the player's heading, in order. Use (−1.7, 3.4), (1.5, 4.6), (−2.1, 7.1) and (2.2, 8.7). `--frames 140` times JavaScript preparation per view with drawing disabled. `--sweep 12` separately draws 12 moving frames per view including the first frame after each jump. The third run compares stills with multi-draw hidden.
 
 ```sh
 DRIVER=ridgeline/tests/profile-terrain-webgl.mjs
@@ -420,7 +420,7 @@ Each output contains `profile.json` and ten warmed PNG views. The companion arch
 
 ### Check the same views
 
-Coordinates below are camera x, z and clockwise heading from north in degrees. Calls are shown as original, optimized with multi-draw and optimized using indexed draws. The pixel column counts pixels with at least one unequal RGB channel between the original and optimized versions.
+The table gives the player's starting x, z and heading clockwise from north. Start at zero pitch. Compare the sampled camera and actor poses in the profiles after the scripted movement. Calls are shown as original, optimized with multi-draw and optimized using indexed draws. The pixel column counts pixels with at least one unequal RGB channel between the original and optimized versions.
 
 | View | x, z, heading | Calls, original / optimized / indexed | Triangles, original → optimized | Changed pixels |
 | --- | --- | --- | --- | ---: |
@@ -577,7 +577,7 @@ These four editable stages isolate the flat brush, site fitting and tree placeme
 3. **Village** · `stage-village.json`. Use **Preview village here**. Set count 1 and placement seed 443 inside the 30 m circle at (86, 72). Keep buildings enabled. Apply. The 44 m street runs from (64, 72) to (108, 72). Check the chapel, two terraces and barn, ten site items in total. The stored grade stays unchanged.
 4. **Forest** · `stage-forest.json`. Apply Trees over the whole map, quantity 200, seed 443. The new batch adds 137 firs, 44 oaks and 19 poplars. Count the two site poplars separately. There are now 214 item records.
 
-The four Enhanced views use the same camera at (35, 109), 23 m above the local ground, looking at (86, 72), 1 m above its ground. Check the height and road before comparing plant positions.
+The four 1280 × 720 Enhanced views use the same camera at (35, 109), 23 m above the local ground, looking at (86, 72), 1 m above its ground. Check the height and road before comparing plant positions.
 
 ### Compare ten Lakeside biomes
 
