@@ -2,11 +2,15 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const root = path.join(__dirname,'textures')
-const bytes = fs.readFileSync(path.join(root,'workshop.glb'))
-assert.equal(bytes.toString('ascii',0,4),'glTF')
-assert.equal(bytes.readUInt32LE(4),2)
-assert.equal(bytes.readUInt32LE(8),bytes.length)
-const json = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+function glb(file) {
+  const bytes = fs.readFileSync(path.join(root,file))
+  assert.equal(bytes.toString('ascii',0,4),'glTF')
+  assert.equal(bytes.readUInt32LE(4),2)
+  assert.equal(bytes.readUInt32LE(8),bytes.length)
+  const json = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  return {json,bytes}
+}
+const {json,bytes} = glb('workshop.glb')
 assert.deepEqual(json.nodes.map(n=>n.name).sort(),['Clay','Gritstone','Linen'])
 let triangles = 0
 for(const mesh of json.meshes){
@@ -29,6 +33,28 @@ for(const name of ['rock_diff','rock_nor_gl','rock_rough','rock_ao','wood_normal
   size+=jpeg.length
 }
 console.log('Workshop assets:',triangles,'triangles,',size,'bytes')
+
+// The animation assumes metre units, contact at zero and a separate tool.
+for (const [file,base,tool] of [['anvil.glb','Anvil','Hammer'],['grinding-wheel.glb','Stand','Rotor']]) {
+  const {json,bytes} = glb(file)
+  assert.deepEqual(json.nodes.map(n=>n.name),[base,tool])
+  assert.match(json.asset.extras.license,/CC-BY-4.0/)
+  for (const key of ['author','source','changes']) assert(json.asset.extras[key])
+  assert(json.images.length && json.images.every(image=>json.bufferViews[image.bufferView]))
+  const bounds = node => json.accessors[json.meshes[node.mesh].primitives[0].attributes.POSITION]
+  const [fixed,moving] = json.nodes
+  if (tool==='Hammer') {
+    assert(Math.abs(bounds(fixed).max[1])<.001)
+    assert.equal(bounds(moving).min[1],0)
+  } else {
+    assert.deepEqual(moving.translation,[0,-.3,0])
+    for (const axis of [1,2]) {
+      assert(Math.abs(bounds(moving).min[axis]+.3)<.001)
+      assert(Math.abs(bounds(moving).max[axis]-.3)<.001)
+    }
+  }
+  console.log(file,bytes.length,'bytes')
+}
 
 const buyers = require('./docs/CHARACTERS.json').buyers
 const portraits = new Set(fs.readdirSync(path.join(root,'portraits')))

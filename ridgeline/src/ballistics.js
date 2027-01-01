@@ -37,7 +37,10 @@ const proneParts=[
   [.39,-.03,.24,.37,'legs'],[.74,.13,.26,.27,'legs']
 ]
 export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,surface=null,bullets=false){
+  const sheets=bullets&&world.village?[]:null
+  if(sheets)(surface??={}).sheets=sheets
   let t=world.trace(from,to,from.y,to.y,0,false,false,surface),hit=null,zone=null
+  if(sheets)surface.sheets=null
   const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y
   for(const u of targets){
     if(u===ignore)continue
@@ -74,7 +77,7 @@ export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,s
     const level=(y+vy*t)/top
     zone=skull<body?'head':level>=.6?'chest':level>=.42?'abdomen':'legs'
   }
-  return {t,hit,head:zone==='head',zone}
+  return {t,hit,head:zone==='head',zone,sheets}
 }
 
 export function launch(sim,shooter,yaw,pitch,execution=false){
@@ -120,6 +123,8 @@ function flyby(sim,shot,a,b,hit,speed,nextSpeed){
   }
 }
 
+const along=(a,b,t)=>({x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),z:lerp(a.z,b.z,t)})
+
 export function advanceRounds(sim,dt){
   if(!sim.rounds.length)return
   // Resolve all contacts before applying casualties. The first lethal hit
@@ -133,22 +138,39 @@ export function advanceRounds(sim,dt){
     shot.age+=dt
     const speed=speedOf(velocity),next=flight(weapon,pos,velocity,dt,shot.wind),nextSpeed=speedOf(velocity)
     const surface={}
-    const {hit,zone,t}=contact(sim.world,pos,next,targets,0,true,shooter,surface,true)
-    const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
+    const {hit,zone,t,sheets}=contact(sim.world,pos,next,targets,0,true,shooter,surface,true)
+    const end=t>1?next:along(pos,next,t)
+    let retained=1
+    if(sheets?.length){
+      // The grid visits meshes out of order. Discard hits behind the
+      // nearest body/solid and count a shared triangle edge only once.
+      let last=0
+      for(const sheet of sheets.sort((a,b)=>a.t-b.t)){
+        if(sheet.t>=t)break
+        if(sheet.t-last<1e-6)continue
+        last=sheet.t
+        const point=along(pos,next,last)
+        impacts.push({shooter,load,guard,start:shot.trail??start,end:point,...sheet,material:'metal'})
+        shot.trail=point
+        // Apply the loss both to same-tick damage and to later flight.
+        retained*=.8
+      }
+      velocity.x*=retained;velocity.y*=retained;velocity.z*=retained
+    }
     suppressPasses(sim,opponents,shot,pos,end,hit,Math.min(1,t))
-    const impactSpeed=lerp(speed,nextSpeed,Math.min(1,t))
+    const impactSpeed=lerp(speed,nextSpeed,Math.min(1,t))*retained
     if(!weapon.pellets)flyby(sim,shot,pos,end,hit,speed,impactSpeed)
     if(t>1&&shot.age<MAX_FLIGHT&&Math.max(Math.abs(end.x),Math.abs(end.z))<sim.world.bound+18){
       shot.pos=end
       sim.rounds[keep++]=shot
       continue
     }
-    impacts.push({shooter,weapon,load,player,group:shot.group,start,end,guard,t,hit,zone,impactSpeed,
+    impacts.push({shooter,weapon,load,player,group:shot.group,start,trail:shot.trail,end,guard,t,hit,zone,impactSpeed,
       casualty:downed(hit),normal:surface.normal,material:surface.material,sourceMobile:surface.mobile?.index})
   }
   sim.rounds.length=keep
-  for(const {shooter,weapon,load,player,group,start,end,guard,t,hit,zone,impactSpeed,casualty,material,normal,sourceMobile} of impacts){
-    const event={id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit,material:hit?null:material,normal:hit?null:normal}
+  for(const {shooter,weapon,load,player,group,start,trail,end,guard,t,hit,zone,impactSpeed,casualty,material,normal,sourceMobile} of impacts){
+    const event={id:shooter.id,start:trail??start,end,hit:!!hit,solid:t<=1&&!hit,material:hit?null:material,normal:hit?null:normal}
     event.tracer=load===TRACER?guard?2:1:0
     if(!hit&&sourceMobile!=null)event.sourceMobile=sourceMobile
     sim.emit('impact',event)

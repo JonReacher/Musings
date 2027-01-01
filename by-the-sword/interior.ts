@@ -1,6 +1,6 @@
 import { air, framing, masonry } from './reconstruction'
 import { buildHearth, fireTools } from './hearth'
-import { anvil } from './ironwork'
+import { ironwork } from './ironwork'
 import { workshopTools } from './workshop-tools'
 import { counter } from './trade-counter'
 import { smithSign, noticeBoards } from './joinery'
@@ -151,7 +151,7 @@ function interior(scene: T.Scene, software: boolean, equipment: WorkshopDefiniti
     // The anvil face sits two centimetres to the right of its label.
     const [x, , az] = equipment.forge.at,
       ax = x + 0.02
-    anvil(tools, ax, az)
+    ironwork(tools, ax, az, signal)
   }
   for (let i = 0; i < 5; i++)
     for (let k = 0; k < 5 - i; k++) log(-4.5 + k * 0.38 + i * 0.19, 0.19 + i * 0.33, 3.51, 0.19, 1 + rand() * 0.21)
@@ -305,6 +305,9 @@ function interior(scene: T.Scene, software: boolean, equipment: WorkshopDefiniti
     streetStone,
     streetWood,
   })
+  // In Performance the architecture is baked, but the new steel and stone
+  // still catch the live hearth light close to the fire.
+  if (software && equipment.forge) fire.visible = true
   const dust = new T.BufferGeometry(),
     pts = [],
     colors = []

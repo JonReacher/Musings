@@ -15,11 +15,11 @@ Both squads insert in the south woods. Follow the dirt trail north as it bends r
 | **3 · West Bank Sweep** | Look for the boat register at Ropewalk, clear the hall at Blue Bend and retrieve the manifests in the northern yards. |
 | **0 · Classic** | Explore without opposition, free the prisoner in the original village and escort them through the maze to extraction. |
 
-[Field map](map.jpg) · [Skyline](skyline.jpg) · [Insertion](spawn.jpg) · [South gate](gate.jpg) · [Footbridge](canal.jpg) · [Raised street](steps.jpg) · [Old village](old.jpg) · [Way out](exit.jpg) · [Studio](studio.jpg)
+[Field map](map.jpg) · [Skyline](skyline.jpg) · [Insertion](spawn.jpg) · [South gate](gate.jpg) · [Timber doorway](doorway.jpg) · [Footbridge](canal.jpg) · [Raised street](steps.jpg) · [Old village](old.jpg) · [Way out](exit.jpg) · [Studio](studio.jpg)
 
 The 512 × 512 m map has a roughly 378 × 383 m settlement with eight named quarters around the original centre. The outer lanes weave between 691 timber houses, 293 corner shops, 48 halls and 72 covered stalls. Try cutting through a house when the next street is watched. The 19 raised walks have ramps at both ends and cross streets underneath. The new canals have 90 bridges and 111 ramps out of the water. The character ducks under low planks automatically. Face the bank and use **Vault** (Space by default) where there is a clear landing.
 
-Player movement and shots use the actual triangles. Squad pathfinding uses a single level at each location and favours bridge decks. Companions may take a different route when you wade or climb.
+Sheet metal blocks movement and sight. Bullets pass through it in either direction, losing 20% of their speed per sheet. Timber walls and plank decks still stop rounds. Squad pathfinding uses a single level at each location and favours bridge decks. Companions may take a different route when you wade or climb.
 
 ## Settings and drafts
 
@@ -39,6 +39,8 @@ python3 -B "$site/bake.py" /path/to/slum_area_village_lowpoly.glb
 ```
 
 One source unit is 0.84 m. The bake rebuilds `site.json`, `atlas.webp` and `settlement.json` under `ridgeline/assets/canal-village/`. The old `districts.py` generator is unused by the new site.
+
+Studio and Commander use [village-framing.js](../../../ridgeline/src/village-framing.js) to fit timber to exposed panel edges and openings after the cuts. The trim is visual. Player movement and shots still use the underlying triangles, so the doorway clearances stay the same. [canal-village.js](../../../ridgeline/src/canal-village.js) identifies tin separately from boards on the shared texture atlas.
 
 To revise the mission, edit `recipe.json`, build to a fresh path with `node ghost-studio/level.mjs build "$site/recipe.json" -o village-revision.json` and review the result before replacing the template.
 
