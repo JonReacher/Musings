@@ -20,7 +20,7 @@ import {beginRecon,updateRecon,reconHeading,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
 import {attachSites,advanceSites,battlefieldSites} from './environment-sites.js'
 import {aimPitch} from './trajectory.js'
-import {aimError,answering,incomingFire,inRange,normalizeSquadRange} from './engagement.js'
+import {aimError,answering,ENEMY_RANGE,incomingFire,inRange,normalizeSquadRange} from './engagement.js'
 import {braced} from './arsenal.js'
 import {BURST_ROUNDS,beginReload,cancelReload,countdown,tickCooldown,advanceReload,shouldFire,discharge} from './firing.js'
 import {issueLoads,loads,loadFor} from './ammunition.js'
@@ -632,17 +632,17 @@ export class Mission {
     for(const u of this.friendlies){
       if(u.hp<=0)continue
       const d2=dist2(g,u)
-      // An SVD patrol can pick out a standing silhouette at a distance.
-      // Keep stealth routes open to a crouched squad before the alarm.
-      const recon=g.kit==='recon'&&(known||!u.crouch)
       if(!inRange(this,g,u,d2))continue
       const reply=this.difficulty==='veteran'&&answering(this,g,u)
-      if(!reply&&d2>(g.lookout?112:recon?82:52)**2)continue
       const d=Math.sqrt(d2)
-      const radius=(u.crouch?20:32)*(g.lookout?2.25:recon?1.55:1)*(known?1.24:1)*(u.sprinting?1.25:1)*this.dials[0]*(u.hidden?(u.crouch?.4:.68):1)
-      if(reply?d>weaponFor(g).range:d>radius||(d>3.4||u.crouch&&!known)&&Math.abs(diff(bearing(g,u),g.yaw))>(known?1.42:.91))continue
-      if(!seesTarget(this.world,g,u,.15))continue
-      const rating=reply?2:(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)+(g.target===u.id?.23:0)
+      // Clear sight has the same reach on every difficulty. Low silhouettes
+      // are harder to notice peripherally, and brush still conceals them.
+      const acuity=g.lookout?2.25:g.kit==='recon'?1.55:1
+      const radius=u.hidden?(u.crouch?8:22)*acuity*(known?1.24:1)*this.dials[0]:ENEMY_RANGE
+      const cone=known?1.42:u.crouch&&d>20*this.dials[0]?PI/12:.91
+      if(reply?d>Math.max(ENEMY_RANGE,weaponFor(g).range):d>radius||(d>3.4||u.crouch&&!known)&&Math.abs(diff(bearing(g,u),g.yaw))>cone)continue
+      if(!seesTarget(this.world,g,u))continue
+      const rating=reply?2:(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)*Math.sqrt(acuity)+(g.target===u.id?.23:0)
       if(rating>best){best=rating;who=u}
     }
     g.sighted=!!who
