@@ -1,0 +1,30 @@
+# AI & Forces implementation handoff
+
+Start with the [design and acceptance criteria](AI_FORCE_DEPLOYMENT.md), [Studio instructions](../AGENTS.md) and repository instructions. Work from the repository root with Node 24. Keep example maps out of the roster.
+
+## Baseline and integration decisions
+
+Inspected remote main at `5f52fc6` on January 1, 2027. The Cloud checkout initially stopped at `61ed86c`. The intervening changes include the Larkspur palette, new map instructions and the design. The squad setup, both squad controls, Xbox command, field combat integration and squad survival branches all had zero commits outside main. The most recent squad merge was [#145](https://github.com/JonReacher/Musings/pull/145) at `5dcba42`, followed by the Cinder keyboard update. The open GhostEngine and controller work touches rendering, diagnostics, the entry point and generated builds. It has no competing simulation or squad controller. Refresh main and regenerate both HTML files if those branches land.
+
+- [Squad guide](../../ridgeline/SQUAD_SETUP.md), [Inferno sections](../../ridgeline/PROJECT_INFERNO_PART2.md), [city notes](../../ridgeline/PROJECT_INFERNO_PART4.md) and [Story handoff](../../ridgeline/STORY_MODE_HANDOFF.md) inform integration. Current solo has two pairs and co-op two individual followers per commander. Historical city notes predate that change. Keep command slots, fire rules, soldier switches, sync, recovery and range settings in `sim.js`, `squad.js`, `orders.js`, `engagement.js` and related modules.
+- `Mission` initializes authored patrols and posts, then operational waiting slots, jeeps and battlefield actors. Perception, `alarm`, weapon noise, damage and simulated blasts are valid inputs. Ambient cues, presentation audio, sprinting and an unwitnessed takedown are insufficient to deploy. Local alerts carry an event origin. Only ordinary perception supplies a live target.
+- `inferno/front.js` allocates autonomous sections of four with alternating pairs, perception cells and bounded cover/navigation work. Reuse its activation, advance, target and order paths plus `assault.js`. Use the normal guard lifecycle for dedicated posts. Never assign an autonomous replacement to a player order slot.
+- Arrival audit covers `entry.js` opening, retries and waves, `front.js` initial deployment, recycling and fallback flank, `director.js` rally and relief, `incidents.js` emergency and counterattack, `motor.js` carrier, convoy, first sortie and replacement, `operation.js` delayed guards and second pair. Revives, leader switches and dismounts involve existing actors. Only maps without a force layer should run implicit battlefield spawning.
+- `world.js` reads portable fields, builds static collision, checks layouts and resolves operation variants. `planInteriors` derives real doors and furniture by file order. Keep stable building IDs on items, never room ordinals. The editor uses immutable `MapEdits` and opaque metadata via `editorJSON`. CLI generation hashes owned layers and retains editable history. Preserve the original version 4/5 sparse territory defaults and recipe snapshots.
+- `network.js` transfers a checked layout and stable unit snapshots. Capability-gate new maps. The host owns budgets, path requests, alert timing and outcomes. On a guest, positions and waiting flags come from snapshots. Check suspension, checkpoint retry, restart, bounded compression, commander-only visibility and stale peers.
+- Existing headless gaps include Features surveys, seeded water and landscape placement, replacement and cleanup, per-asset brush strokes, grade and growth inspection, group-level battlefield and effect editing, and combat-enabled diagnostics. The underlying shared helpers already exist for many of these, including `headless/landscape.mjs`. Add semantic CLI access and tests rather than duplicating the generators.
+
+## 1. Shared contract
+
+Branch `codex/forces-01-contract`. `ridgeline/src/forces/` owns the opt-in version 1 format, presets, budgets, issue records, visibility, cached routes and fair queue. Dedicated sentry and patrol slots cannot be recycled. Only activated soldiers debit their group. Reserves do not allocate one unit per soldier. The 100 active AI and 112 fixed slot ceilings bound work around the existing maximum-roster packet. Player squads and the prisoner have dedicated seats. The live reader is connected with the policy implementation so no partial configuration is offered for play.
+
+The shipped city uses its original screen and route cache through the shared access module. New admissions use both living commanders, including transported and leaning eyes, against multiple body rays on the static projectile geometry. Temporary smoke and moving hulls cannot conceal an entry. This distinction avoids changing historical map balance. Terrain, shaders, graphics settings and squad tuning are unchanged.
+
+Verification on Node 24.22.3. The baseline passed all 1,020 Commander tests. The first increment passed 120 focused contract, squad, entry, network, report, editor and recipe tests. `node ridgeline/tests/territory-profile.mjs --seconds 120 --seed 7 --cpu` reproduced the exact original Cinder trajectory digest `95f3a28ea55add645ebefda7b43d447f96bca090da795eebb62f87152ee91518` across 3,600 live ticks, six wave ticks, ending reserves 234 / 221 and shots 123 / 323. Baseline wall p95 was 0.750 ms per tick on this machine. Treat timings as local measurements.
+
+## Next steps
+
+1. Connect garrison geometry, alert events, section activation, reader, Studio and CLI. Test seeded quiet and loud play, visibility, doors and depletion.
+2. Add independent field formations, guard all bypasses, preserve legacy city behavior and verify mixed funding, support and victory rules.
+3. Complete site safety, UI and CLI parity, templates, browser/co-op/performance tests and the author references.
+4. Rebuild Commander and Studio with `npm --prefix ridgeline run build`, refresh the ignored QA fixture with `npm --prefix ridgeline run build:qa` and verify the release against main.

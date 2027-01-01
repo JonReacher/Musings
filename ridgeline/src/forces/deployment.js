@@ -1,0 +1,143 @@
+import {dist2,rng} from '../world.js'
+import {accessible,entryProblem} from './access.js'
+import {inside} from './format.js'
+
+// Only the host services requests. No callbacks or world objects in this
+// state. The existing solo checkpoint copier preserves slot identities,
+// cached routes and the independent, rewindable random streams.
+export function createDeployment(forces,debug=false){
+  const groups=forces.groups.filter(g=>g.enabled).map(spec=>({
+    spec,f:+(spec.faction==='enemy'),remaining:spec.reserve,replacements:spec.replacements??0,
+    units:[],sources:[],paths:new Map(),random:rng(spec.seed,true),cursor:0,
+    next:spec.interval,pending:0,retry:0,deployed:0,starting:0,waves:0,awareness:'unaware'
+  }))
+  return {groups,cap:forces.cap,cursor:0,trace:debug?[]:null}
+}
+
+export function diagnostics(sim,pool,reason,at,unit){
+  const log=sim.forces.trace
+  if(!log)return
+  if(log.length>=256)log.shift()
+  log.push({time:sim.time,group:pool.spec.id,reason,remaining:pool.remaining,
+    active:pool.units.filter(u=>u.hp>0).length,cap:pool.spec.cap,
+    ...(at&&{x:at.x,z:at.z}),...(unit&&{slot:unit.id})})
+}
+export function forceStatus(sim){
+  if(!sim.forces)return
+  return {cap:sim.forces.cap,groups:sim.forces.groups.map(p=>({
+    id:p.spec.id,policy:p.spec.policy,faction:p.spec.faction,remaining:p.remaining,
+    replacements:p.replacements,deployed:p.deployed,starting:p.starting,
+    pending:p.pending,waves:p.waves,awareness:p.awareness,cap:p.spec.cap,
+    active:p.units.filter(u=>u.hp>0).map(u=>({id:u.id,x:u.x,z:u.z,leg:u.march,phase:u.phase,
+      section:u.group?.index,role:u.patrol?'patrol':u.battle?'section':'sentry'}))
+  })),trace:sim.forces.trace}
+}
+
+// Missed intervals cannot accumulate a backlog or reserve a vacancy.
+// An unfinished wave stays queued without drawing a single additional seat.
+export function request(pool){
+  if(pool.pending||!pool.remaining)return false
+  pool.pending=Math.min(pool.spec.wave,pool.remaining)
+  pool.inWave=0
+  return true
+}
+
+const living=u=>u.hp>0&&!u.waiting&&!u.dead
+export function capacity(sim){
+  let space=sim.forces.cap
+  for(const u of sim.combatants)if(u.side>=2&&living(u))space--
+  return space
+}
+
+function allowed(sim,pool,source,q,opening){
+  const g=pool.spec,w=sim.world
+  if(g.policy==='garrison'){
+    if(!source.remaining||!source.alert||source.until<sim.time)return 'quiet'
+    if(w.roomAt(q.x,q.z)?.forceId!==source.building||!inside(q,g.area))return 'shelter'
+  }else{
+    const gate=source.gate
+    if(!inside(q,gate)||w.roomAt(q.x,q.z))return 'outside'
+    if(!opening&&dist2(q,g.area)<(g.area.radius+g.setback)**2)return 'setback'
+    if(w.blocked(gate.x,gate.z,.41)||!w.clear(q,gate,.36))return 'gate'
+  }
+  return entryProblem(sim,q,g.clearance,opening&&sim.time===0)
+}
+
+// Candidates are compiled from the assigned shelters or staging areas.
+// Always recheck the complete exit/approach against current traffic. A
+// successful path is reusable, but a cached path is never permission.
+function pathOpen(world,paths,source,q){
+  let from=source.gate??q
+  for(const to of source.via){
+    if(!accessible(world,paths,from,to))return false
+    from=to
+  }
+  return true
+}
+
+function slot(pool,time){
+  const list=pool.units
+  let ready=null,space=pool.spec.cap
+  for(const u of list){
+    if(living(u))space--
+    else if(!ready&&u.force===pool&&u.battle&&u.dead&&u.returnAt<=time)ready=u
+  }
+  return space>0&&ready
+}
+
+// One activation is atomic. Never charge a rejected candidate, an occupied
+// slot, a repeated request, or a request belonging to another group.
+export function admit(sim,pool,activate,opening=false){
+  const {time,world}=sim
+  if(!sim.forces.groups.includes(pool)||sim.status!=='live'||
+    (opening?pool.starting>=pool.spec.start:!pool.pending||!pool.remaining))return false
+  const u=slot(pool,time)
+  if(!u||capacity(sim)<=0){
+    diagnostics(sim,pool,u===false?'group cap':u?'map cap':'no slot')
+    return false
+  }
+  const sources=opening?pool.assembly:pool.sources
+  if(!sources?.length)return false
+  let reason='no candidate',q
+  // A blocked building cannot monopolize a tick. Keep cursors moving so
+  // crowded gates and large interiors get another sample next time.
+  const budget=opening&&time===0?Math.max(...sources.map(s=>s.points.length))*sources.length:Math.min(8,sources.length*3)
+  for(let i=0;i<budget;i++){
+    const source=sources[pool.cursor++%sources.length]
+    if(!source.points.length)continue
+    q=source.points[source.cursor++%source.points.length]
+    reason=allowed(sim,pool,source,q,opening)
+    if(reason)continue
+    if(!pathOpen(world,pool.paths,source,q)){reason='route';continue}
+    activate(sim,u,q,source,opening)
+    if(!living(u))throw Error('Force activation did not occupy slot '+u.id)
+    pool.deployed++
+    if(opening)pool.starting++
+    else{
+      pool.pending--
+      pool.remaining--
+      if(source.building)source.remaining--
+      if(!pool.inWave++)pool.waves++
+    }
+    diagnostics(sim,pool,opening?'assembly':'activated',q,u)
+    return true
+  }
+  diagnostics(sim,pool,reason,q)
+  return false
+}
+
+// At most two groups per tick. Round-robin priority survives a full map.
+// Rotate after success even if every other group must wait for capacity.
+export function service(sim,activate){
+  const d=sim.forces,n=d.groups.length
+  let tries=0
+  for(let i=0;i<n&&tries<2;i++){
+    const p=d.groups[d.cursor%n]
+    if(!p.pending||sim.time+1e-8<p.retry){d.cursor=(d.cursor+1)%n;continue}
+    if(capacity(sim)<=0){diagnostics(sim,p,'map cap');break}
+    d.cursor=(d.cursor+1)%n
+    tries++
+    const accepted=admit(sim,p,activate)
+    p.retry=sim.time+(accepted?(p.spec.policy==='garrison'?.55:.1):.65)
+  }
+}
