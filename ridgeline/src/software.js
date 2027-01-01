@@ -161,6 +161,8 @@ export class Software {
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
       this.paint=this.paintCache=null
       this.fast?.preparePaint(0)
+      this.village=this.villageCache=null
+      this.fast?.prepareVillage(0,0)
     }}
     this.info={render:{calls:0,triangles:0}}
     this.missing=new Uint32Array(1024*1024);this.missing.fill(pack(97,105,65))
@@ -345,6 +347,21 @@ export class Software {
     new Uint32Array(mem.buffer,start,this.paint.length).set(this.paint)
     this.fast.preparePaint(start)
   }
+  bindVillage(texture){
+    if(!texture?.userData.ready||this.villageCache===this.cache)return
+    const {width:side,data}=texture.image
+    const pixels=new Uint32Array(data.buffer)
+    const bytes=pixels.byteLength*(1+341/1024)
+    this.village={side,pixels,bytes}
+    this.villageCache=this.cache
+    this.lastCam=''
+    if(!this.fast)return
+    const start=this.arena
+    this.arena+=bytes
+    this.reserve(this.arena)
+    new Uint32Array(this.fast.memory.buffer,start,pixels.length).set(pixels)
+    this.fast.prepareVillage(start,side)
+  }
   renderScene(view,parallel=false){
     const env=view.env
     this.night=env.night
@@ -365,6 +382,7 @@ export class Software {
     }
     if(!raw)this.surface=null
     this.bindPaint(env.uniforms.paintTex?.value)
+    this.bindVillage(env.uniforms.villageTex?.value)
     const settings=env.terrain.material.userData?.surface
     this.regional=settings?fieldSurface(settings,this.mask,this.turf,this.surface,this.regional,env.shadows.userData.soil):null
     this.fieldMode=this.regional?.street?2:this.regional?1:0
@@ -401,7 +419,7 @@ export class Software {
     const precision=Math.max(1300,this.f*4)
     // With free aim the scope moves across a stationary backdrop. Keep
     // that whole image so a cached frame never exposes a masked edge.
-    const mask=view.scoped&&!view.settings?.aimDeadzone
+    const mask=view.scoped&&!(view.aimLimit??view.settings?.aimDeadzone)
     const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0,mask?1:0].map((n,i)=>Math.round(n*(i<3?140:i<6?precision:1300))).join('/')
     // While moving continuously, fill opaque hands and rifle first. Their
     // depth rejects the scenery, grass and actors they cover. A still camera
@@ -720,8 +738,11 @@ export class Software {
   // fan can lose the centre row at odd resolutions. Evaluate the same core
   // and halo as the WebGL emitter over just the few pixels the dot covers.
   sightDot(mesh,inv){
-    const {w,h,cx,cy,f,depth,rgb}=this
-    const z=-1/this.mv.multiplyMatrices(inv,mesh.matrixWorld).elements[14]
+    const {w,h,f,depth,rgb}=this
+    // Bodycam and free aim can move the firing ray off screen centre.
+    // Project the emitter through the hand camera, just like the lens.
+    const m=this.mv.multiplyMatrices(inv,mesh.matrixWorld).elements
+    const z=-1/m[14],cx=this.cx+f*m[12]*z,cy=this.cy-f*m[13]*z
     const radius=Math.max(2.25,mesh.geometry.parameters.radius*f*z*inv.elements[15])
     for(let y=Math.max(0,Math.floor(cy-radius));y<Math.min(h,cy+radius);y++){
       for(let x=Math.max(0,Math.floor(cx-radius));x<Math.min(w,cx+radius);x++){
@@ -1053,6 +1074,16 @@ export class Software {
           }
           c=light(c,brightness*(this.ambient?.65+.35*(k>>16&255)/255:1))
           buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z
+        }
+      }else if(mode>=24){
+        if(!this.village)continue
+        const {pixels,side}=this.village,base=(mode-24)*side*side
+        for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
+          if(z<=depth[i])continue
+          const k=side/z,mask=side-1
+          const t=pixels[base+(Math.floor(v*k)&mask)*side+(Math.floor(u*k)&mask)]
+          buf[i]=pack((t&255)*(color&255)/229,(t>>8&255)*(color>>8&255)/229,(t>>16&255)*(color>>16&255)/229)
+          depth[i]=z
         }
       }else if(mode>=OUTFIT){
         const layer=mode-OUTFIT-1,map=layer>=0&&this.field

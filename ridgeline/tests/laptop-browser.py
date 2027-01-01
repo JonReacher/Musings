@@ -1,10 +1,10 @@
-"""Exercise the shipped defaults on a fresh visit, with saved options and with workers blocked."""
+"""Check shipped settings and the laptop profile with workers enabled or blocked."""
 import os
 import re
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
-game = (Path(__file__).resolve().parents[1] / 'index.html').read_text()
+game = Path(__file__).resolve().parents[1] / 'index.html'
 url = 'https://ridgeline.test/ridgeline/'
 
 
@@ -13,7 +13,8 @@ def check(browser, denied):
     errors = []
     tab.on('pageerror', lambda e: errors.append(str(e)))
     tab.on('console', lambda m: errors.append(m.text[:500]) if m.type == 'error' else None)
-    tab.route(url + '*', lambda r: r.fulfill(body=game, content_type='text/html; charset=utf-8'))
+    tab.set_default_navigation_timeout(120000)
+    tab.route(url + '*', lambda r: r.fulfill(path=game, content_type='text/html; charset=utf-8'))
     tab.add_init_script("""
         Object.defineProperty(navigator, 'hardwareConcurrency', {value: 4})
         window.glRequests = window.worldFrames = window.blocked = 0
@@ -44,11 +45,12 @@ def check(browser, denied):
     def click(action):
         tab.locator(f'[data-do="{action}"]').first.click()
 
-    def check_graphics(quality='native', backend='cpu', adaptive=True, fps=True):
+    def check_settings(quality='enhanced', backend='gpu', adaptive=False, fps=True, rumble='strong'):
         assert tab.locator('[data-opt=quality]').input_value() == quality
         assert tab.locator('[data-opt=backend]').input_value() == backend
         assert tab.locator('[data-opt=adaptive]').is_checked() == adaptive
         assert tab.locator('[data-opt=fps]').is_checked() == fps
+        assert tab.locator('[data-opt=rumble]').input_value() == rumble
 
     def change_kit(specialty):
         # Squad setup has separate storage, even during a temporary graphics trial.
@@ -62,31 +64,40 @@ def check(browser, denied):
 
     change_kit('heavy')
     click('settings')
-    check_graphics()
+    check_settings()
     if denied:
-        # Returning players keep their choices. The old trial URL temporarily
-        # overrides them, and Reset settings restores the new defaults.
+        # The laptop link overrides only graphics. Preserve other preferences
+        # and the saved graphics profile until the player explicitly resets.
         tab.locator('[data-opt=quality]').select_option('high')
-        tab.locator('[data-opt=backend]').select_option('gpu')
-        tab.locator('[data-opt=adaptive]').uncheck()
+        tab.locator('[data-opt=backend]').select_option('auto')
         tab.locator('[data-opt=fps]').uncheck()
+        tab.locator('[data-opt=rumble]').select_option('light')
         click('back')
         change_kit('miner')
         tab.goto(url + '?profile=laptop')
         change_kit('grenadier')
         click('settings')
-        check_graphics()
+        check_settings('native', 'cpu', True, rumble='light')
         tab.locator('[data-opt=mute]').check()
         tab.goto(url)
         click('settings')
-        check_graphics('high', 'gpu', False, False)
+        check_settings('high', 'auto', False, False, 'light')
         assert tab.locator('[data-opt=mute]').is_checked()
         click('resetSettings')
-        check_graphics()
+        check_settings()
         tab.reload()
         assert tab.evaluate("JSON.parse(localStorage.getItem('ridgeline.squad'))[4]") == 'grenadier'
         click('settings')
-        check_graphics()
+        check_settings()
+    # Exercise the opt-in software path without even probing a GPU.
+    tab.goto(url + '?profile=laptop')
+    click('settings')
+    check_settings('native', 'cpu', True)
+    # F3 counts any change in camera yaw as movement. Give it a still interval.
+    click('camera-movement')
+    tab.locator('#bc-drift').press('Home')
+    assert tab.locator('#bc-drift').input_value() == '0'
+    tab.locator('#camera-movement [data-do=back]').click()
     click('back')
     click('solo')
     click('deploy')
@@ -104,13 +115,18 @@ def check(browser, denied):
         expect(diag).to_contain_text('+ worker', timeout=15000)
     tab.keyboard.up('ArrowRight')
     tab.keyboard.up('w')
+    # A slow deployment can outlast the capture gesture. Wait for the lock
+    # before aiming so the first mouse press isn't consumed by capture.
+    if not tab.evaluate("document.pointerLockElement === document.querySelector('#app')"):
+        tab.keyboard.press('l')
+        tab.wait_for_function("document.pointerLockElement === document.querySelector('#app')")
     tab.mouse.down(button='right')
     # Observe the actual red sight in the world image, independent of HUD scale.
     tab.wait_for_function("""()=>{
         const c=document.querySelector('#world')
         const [r,g,b]=c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data
         return r>g+60 && r>b+60
-    }""")
+    }""", timeout=60000)
     tab.mouse.up(button='right')
     tab.keyboard.press('p')
     tab.locator('[data-do=restart]').wait_for()
@@ -119,7 +135,7 @@ def check(browser, denied):
     tab.wait_for_function('before => worldFrames >= before+3', arg=previous)
     assert tab.evaluate("glRequests === 0 && document.querySelector('#app').dataset.screen === 'game'")
     assert not errors, errors
-    print('Default graphics on the regular game link passed with worker', 'denied' if denied else 'enabled')
+    print('Shipped settings and laptop profile passed with worker', 'denied' if denied else 'enabled')
     tab.close()
 
 

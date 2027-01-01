@@ -6,11 +6,12 @@ import {offsetAim} from './aim.js'
 const screen=new Vector3(),forward=new Vector3(0,0,-1)
 // Project the sight into both lenses. The rifle has its own FOV and
 // the software renderer reads the hand camera's inverse matrix.
-export function aimCamera(view,yaw,pitch,input,roll=0){
+export function aimCamera(view,yaw,pitch,input,roll=0,limit=view.settings?.aimDeadzone){
   const {camera,handcam}=view
+  view.aimLimit=limit
   view.aimX=view.aimY=0
   // Magnification can change between the input sample and this draw.
-  if(input.freeYaw||input.freePitch)offsetAim(input,0,0,view.settings.aimDeadzone,camera.fov)
+  if(input.freeYaw||input.freePitch)offsetAim(input,0,0,limit,camera.fov)
   camera.rotation.set(pitch-(input.freePitch||0),-yaw+(input.freeYaw||0),roll,'YXZ')
   camera.updateMatrixWorld()
   if(input.freeYaw||input.freePitch){

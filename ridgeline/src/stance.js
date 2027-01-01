@@ -15,7 +15,7 @@ export function resetStance(p){
 // Sweep from the feet's centre line every tick, including while turning.
 // A narrow window can clear the eye but still block the shoulder or barrel.
 function peek(world,p,wanted){
-  const y=world.height(p.x,p.z)+(p.crouch?1.05:1.62)
+  const y=world.height(p.x,p.z)+(p.lift||0)+(p.crouch?1.05:1.62)
   const end=point(p,p.yaw+Math.sign(wanted)*Math.PI/2,reach)
   let limit=1
   for(const drop of [0,.16,-.08]){
@@ -29,7 +29,7 @@ function peek(world,p,wanted){
 // footprint. This also works on split crate stacks and stepped wall caps.
 export function bipodHeight(world,p){
   if(world.clear(p,point(p,p.yaw,1.09),.12))return 0
-  const base=world.height(p.x,p.z),dx=Math.cos(p.yaw)*.11,dz=Math.sin(p.yaw)*.11
+  const base=world.height(p.x,p.z)+(p.lift||0),dx=Math.cos(p.yaw)*.11,dz=Math.sin(p.yaw)*.11
   const hit={}
   function top(q){
     const t=world.trace(q,q,base+1.81,base+.62,0,false,false,hit)

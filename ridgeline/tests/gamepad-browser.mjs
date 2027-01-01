@@ -16,7 +16,8 @@ try{
   }
   await page.addInitScript(map=>{
     localStorage.setItem('ridgeline.maps',JSON.stringify([map]))
-    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true}))
+    // Classic keeps idle aim fixed so any motion after a menu closes reveals stick input.
+    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true,bodycam:false}))
     const queue=[]
     window.requestAnimationFrame=f=>queue.push(f)
     window.effects=[]

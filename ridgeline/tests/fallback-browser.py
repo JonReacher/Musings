@@ -13,6 +13,8 @@ with sync_playwright() as p:
     tab.on("console",lambda m:errors.append(m.text[:900]) if m.type=="error" else None)
     tab.add_init_script("""
       window.requestAnimationFrame=()=>0
+      // Classic preserves the exact assigned angles across the renderer swap.
+      localStorage.setItem('ridgeline.options',JSON.stringify({bodycam:false}))
       // Some browsers allow WebGL and suppress the renderer string.
       const get=WebGL2RenderingContext.prototype.getExtension
       WebGL2RenderingContext.prototype.getExtension=function(id){

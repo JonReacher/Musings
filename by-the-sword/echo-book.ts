@@ -109,7 +109,8 @@ export function echoBook(options:Options,key?:string,atPost=false,only?:number) 
     if (a==='trade') return travel(2,()=>echoBook(options,current.key,true))
     if (!atPost) return
     if (a==='repair' || a==='restore') {
-      if (!q.canRepair) return
+      if (!q.canRepair || !current.item) return
+      const piece = current.item
       const back=()=>echoBook(options,current.key,false)
       return travel(3,()=>{
         const atWheel=termsFor(state,e)
@@ -118,7 +119,7 @@ export function echoBook(options:Options,key?:string,atPost=false,only?:number) 
         wheel(state.shop!,task,trace=>{
           if (trace.rework && answerEcho(state,q,a,trace.rework)) save()
           back()
-        },back,{section:q.section,settings:repairSettings,passes:[],restoring:true})
+        },back,{piece,section:q.section,settings:repairSettings,passes:[],restoring:true})
       })
     }
     const confirm={

@@ -18,7 +18,9 @@ const size={width:1280,height:720}
     p.on('response',r=>{
       if(r.url().includes('/textures/echoes/')) {
         loaded.push(r.url().split('/').pop())
-        if(!r.ok())errors.push(r.url())
+        // A repaired weapon can reopen the same plate after a reload. A
+        // revalidated image still has to pass the naturalWidth check below.
+        if(!r.ok() && r.status()!==304)errors.push(r.status()+' '+r.url())
       }
     })
     await p.addInitScript(installPad)
@@ -82,7 +84,8 @@ const size={width:1280,height:720}
     }
     await p.setViewportSize(size)
     await click('[data-reply=repair]')
-    await wait('#grind')
+    const returnedAxe = fault.customers.buyers.find(b=>b.id==='matthias').sale
+    await wait('#grind canvas[data-station="wheel"][data-type="1"][data-pattern="'+returnedAxe.parts[0]+'"]')
     await shot('echo-wheel')
     await p.keyboard.press('Escape')
     await plate('mending')

@@ -1,3 +1,4 @@
+import {hasVillage,villageObstacles,villageSurface} from './canal-village.js'
 import {parkedJeep} from './jeep-layout.js'
 import {cleanStudioEffects,trackAttachments} from './studio-cues.js'
 import {cleanBattlefield} from './inferno/config.js'
@@ -6,7 +7,7 @@ import {makeSurfaces,surfaceTrace} from './collision.js'
 import {VEHICLES} from './kits.js'
 import {planInteriors} from './rooms.js'
 import {foundationTerrain,isFoundation} from './foundations.js'
-import {meshGround,placement} from './grounding.js'
+import {meshGround,gridGround,placement} from './grounding.js'
 import {crossingHeight} from './wall-ground.js'
 import {cleanLandform,cleanPaint,generatedTerrain,hasLandform,paintOffsets} from './landform.js'
 import {cleanTheater,coverPlant,isTheaterProp,passable,theaterTypes} from './theater.js'
@@ -391,12 +392,17 @@ export class World {
     this.map=map
     this.terrain=map.terrain??alpine
     this.bound=this.terrain.bound
-    this.height=this.terrain.height
+    this.height=this.terrain.walk??this.terrain.height
+    this.gridGround=gridGround(this.terrain)
     this.meshGround=meshGround(this.terrain)
     this.sight=this.terrain.sight
     // Shells and furniture replace the outer footprint, so a room and its
     // doors are the same navigable space for the player and for A*.
     this.solids=[]
+    if(hasVillage(map)){
+      this.village=villageSurface(map)
+      villageObstacles(this.solids,this.height,map)
+    }
     this.jeepStarts=[]
     for(const o of map.items)if(isSolid(o.k)){
       // The moving hull owns collision. Never bake a permanent obstacle into
@@ -442,13 +448,17 @@ export class World {
   setJeeps(jeeps){
     this.traffic=jeeps.length?[...(this.mobiles??[]),...jeeps]:null
   }
-  blocked(x,z,pad=.36,ignore=null) {
+  blocked(x,z,pad=.36,ignore=null,mesh=false) {
     if(Math.max(Math.abs(x),Math.abs(z))>this.bound-pad)return true
     const bodies=this.traffic??this.mobiles
     if(bodies&&mobileBlocked(bodies,x,z,pad,ignore))return true
     const q=this.cells[this.grid.index(x,z)]
     if(!q)return false
-    for(let i=0;i<q.length;i++){const s=q[i];if(x>s.left-pad&&x<s.right+pad&&z>s.top-pad&&z<s.bottom+pad)return true}
+    for(let i=0;i<q.length;i++){
+      const s=q[i]
+      if(mesh&&s.k==='canalVillage')continue
+      if(x>s.left-pad&&x<s.right+pad&&z>s.top-pad&&z<s.bottom+pad)return true
+    }
     return false
   }
   roomAt(x,z,pad=0){
@@ -523,6 +533,10 @@ export class World {
   }
   clear(a,b,pad=.385){return this.trace(a,b,null,null,pad,false,true)>1}
   vaultPath(a,yaw){
+    if(this.village){
+      const path=this.village.vault(this,a,yaw)
+      if(path)return path
+    }
     // Approach the broad face of one low obstacle. Check the whole
     // swept corridor, including the landing, against every other solid.
     const x=Math.sin(yaw),z=-Math.cos(yaw)

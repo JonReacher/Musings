@@ -30,7 +30,7 @@ def test_commands(p):
     js = tab.evaluate
     js('document.fonts.ready')
     # Exclude WebGL from this set of tests. Exercise both pointer modes using the real event handlers.
-    js("""window.g=testGame;g.settings.mute=true;g.input.unlocked=true;
+    js("""window.g=testGame;g.settings.backend='cpu';g.settings.mute=true;g.input.unlocked=true;
         g.view={backend:g.settings.backend,forced:false,budget:{resetClock(){}},feedback:{reset(){}},load(){},clear(){},remember(){},render(){},event(){}}""")
     keys = tab.keyboard
     mouse = tab.mouse

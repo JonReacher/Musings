@@ -26,7 +26,7 @@ export const schema={
   battlefield:['points','bases','preset','squads','waveSeconds','vehicles','barrages','events','territory'],
   territory:['x','z','radius','ratio','hold','minimum','timeLimit','resolution','sides'],
   sides:['start','reserve','interval','wave','cap','starts','spawns','route','vehicles','replacements'],
-  terrain:['base','seed','relief','wallSmoothing','range'],
+  terrain:['base','seed','relief','wallSmoothing','range','site'],
   environment:Object.keys(environmentDefaults),
   theater:Object.keys(theaterDefaults).filter(k=>k!=='region'),
   regions:['brush','radius','step','at','path','elevation'],
@@ -226,6 +226,7 @@ export function planRecipe(input,forceDefaults){
   const r={...defaults,...input},name=text(r.name,32,'name'),seed=range(r.seed,0,4294967295,'seed',true)
   if(typeof r.description!=='string'||r.description.length>1200)throw Error('description must be at most 1200 characters.')
   fields(r.terrain,schema.terrain,'terrain')
+  if('site' in r.terrain&&r.terrain.site!=='canal-village')throw Error('Unknown terrain.site.')
   const landform=cleanLandform({size:r.size,base:'rolling',seed,relief:100,...r.terrain})
   const limits=r.terrain.range
   if(limits!==undefined&&(!Array.isArray(limits)||limits.length!==2||!limits.every(Number.isFinite)||limits[0]<minGrade/100||limits[1]>maxGrade/100||limits[0]>=limits[1]))

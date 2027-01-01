@@ -485,7 +485,7 @@ function exchange(group,id,dt,animate){
   state.down=down
   return state.key===key
 }
-export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=false,motion=false,lowPower=false,visuals=1,input){
+export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=false,motion=false,lowPower=false,visuals=1,input,kickScale=1){
   const spec=weaponFor(p),id=tool?KITS[p.kit].tool:spec
   const {previous,owner}=group.userData
   const dt=clamp(time-previous,0,.2)
@@ -545,6 +545,7 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=fal
   // sight housing below that point even with the aim trigger held.
   if(tool){
     aim*=.24
+    kickScale=1
     const remaining=p.toolCool||0
     const grenades=KITS.grenadier.charges
     const duration=TOOLS[state.id].cool
@@ -568,7 +569,9 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=fal
   const mx=state.followX*hip,my=state.followY*hip
   // Short rearward impulse with a delayed rise. The return passes just below
   // neutral, then settles. Reloading and sprinting use eased shoulder arcs.
-  const rear=kick*kick, lift=kick*(1.57-.57*kick)-.23*(Math.sqrt(kick)-kick)
+  // Scale motion after the curve. Flash, bolt and slide timings below
+  // depend on the full shot cycle even when the player selects zero kick.
+  const rear=kick*kick*kickScale, lift=(kick*(1.57-.57*kick)-.23*(Math.sqrt(kick)-kick))*kickScale
   const step=Math.sin(t),heel=Math.cos(2*t-.3)
   g.position.set(
     .176*hip+.011*step*pace+.013*sprint+.009*reload+mx*.00012,

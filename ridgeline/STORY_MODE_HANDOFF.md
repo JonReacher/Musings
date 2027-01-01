@@ -1,5 +1,7 @@
 # Ghost Commander Story Mode · Prompt 2
 
+> **Design update (2026-12-31):** Read [The Gazprimov Campaign](GAZPRIMOV_CAMPAIGN.md) before subsequent Story Mode work. The prototype and test history below are unchanged; future campaign selection, narrative and progression should follow the new direction.
+
 ## Cinder Lane · Night Register
 
 [Play the prototype](https://jonragland.com/ridgeline/?mission=cinder-story) in solo or host **Cinder Lane · Night Register · Story** online. Leave **1 · Night Register** selected. Both clients need the same build. Roll to vary the deployment or retry the same seed. See [controls](README.md#story-prototype--night-register). The original Cinder Lane rescue and Inferno territorial mission still have separate links and files.

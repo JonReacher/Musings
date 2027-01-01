@@ -3,16 +3,17 @@ from pathlib import Path
 import os
 from playwright.sync_api import sync_playwright
 
-fixture = Path(__file__).with_name('fixture.html').read_text()
+fixture = Path(__file__).with_name('fixture.html')
 url = 'https://ridgeline.test/'
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                                 headless=True, args=['--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
     tab = browser.new_page(viewport={'width': 640, 'height': 360})
+    tab.set_default_navigation_timeout(120000)
     errors = []
     tab.on('pageerror', lambda e: errors.append(str(e)))
     tab.on('console', lambda m: errors.append(m.text[:300]) if m.type == 'error' else None)
-    tab.route(url, lambda r: r.fulfill(body=fixture, content_type='text/html; charset=utf-8'))
+    tab.route(url, lambda r: r.fulfill(path=fixture, content_type='text/html; charset=utf-8'))
     tab.add_init_script("""
       window.requestAnimationFrame=()=>0
       window.key='ridgeline.webgl-recovery'
@@ -41,7 +42,9 @@ with sync_playwright() as p:
       }
     """)
     tab.goto(url)
-    assert tab.evaluate("!deploy() && !requests && !localStorage.getItem(key)")
+    assert tab.evaluate("deploy() && v.forced && v.quality==='enhanced' && requests===1")
+    # A deliberate switch to Software must release the startup guard and skip GL.
+    assert tab.evaluate("g.settings.backend='cpu'; !deploy() && v.quality==='native' && requests===1 && !localStorage.getItem(key)")
     options = '{"quality":"high","backend":"gpu","adaptive":false,"mute":true}'
     tab.evaluate("saved=>localStorage.setItem('ridgeline.options',saved)", options)
     tab.reload()

@@ -1,28 +1,11 @@
 #anvil {
-  --station:610px; --gutter:clamp(16px,3dvh,30px);
+  --station:800px; --gutter:clamp(16px,3dvh,30px);
   text-align:center; width:min(94vw,var(--station)); padding:var(--gutter);
 }
 #anvil small, #anvil b { color:#f6d499 }
 #anvil h2 { margin:6px 0 }
 #anvil p { font:18px/1.25 'EB Garamond',serif; margin:14px auto }
-#anvil .work {position:relative; height:146px; margin:0 0 8px}
 #anvil .forgeKeys {font-style:normal}
-#anvil .smithHammer {
-  --width:min(118px,21vw); width:var(--width); position:absolute; margin-left:calc(var(--width)*-.15);
-  bottom:23px; transform-origin:80% 50%; transform:rotate(34deg);
-  filter:drop-shadow(1px 4px 3px #130703b8);
-}
-#anvil .impact {
-  position:absolute; bottom:26px; transform:translate(-50%,50%); width:120px; height:64px;
-  background:radial-gradient(ellipse,#fffbe1 4%,#ffd845b5 18%,#fe681f52 40%,transparent 70%);
-  opacity:0; pointer-events:none;
-}
-#anvil .blank {
-  position:absolute; inset:auto 0 0; height:27px;
-  background:linear-gradient(90deg, transparent 33%, #32231a 33% 33.6%, transparent 33.6% 66%, #32231a 66% 66.6%, transparent 66.6%),
-    linear-gradient(#fff4b3,#ffae4e 9%,#be5023 45%,#ffe8a5 50%,#eb7426 59%,#7d2916);
-  clip-path:polygon(0 0,83% 0,100% 50%,83% 100%,0 100%);
-}
 #anvil .zones { display:grid; grid-template-columns:repeat(3,1fr); gap:4px }
 #anvil button { min-height:46px; padding:8px 3px; touch-action:manipulation; border:1px solid #92774c }
 #anvil .zones button { font:clamp(13px,3.6vw,16px) Georgia,serif; letter-spacing:0; color:#fff1d8 }
@@ -43,7 +26,5 @@
   #anvil > button {min-height:39px}
 }
 @media(max-height:620px) {
-  #anvil .work {height:105px}
-  #anvil .smithHammer {--width:82px}
   #anvil p {font-size:16px}
 }

@@ -59,7 +59,7 @@ function checkShrink(map,bound){
 }
 
 export function configureTerrain(draft,settings,clear=false){
-  const {size,base,seed,relief,wallSmoothing}=cleanLandform(settings)
+  const {size,base,seed,relief,wallSmoothing,site}=cleanLandform(settings)
   const from=mapBound(draft),to=size/2
   if(to<from)checkShrink(draft,to)
   let paint,grades
@@ -76,6 +76,7 @@ export function configureTerrain(draft,settings,clear=false){
   }
   upgrade(draft)
   Object.assign(draft.landform,{size,base,seed,relief})
+  if(site)draft.landform.site=site
   if(wallSmoothing===defaultWallSmoothing)delete draft.landform.wallSmoothing
   else if(wallSmoothing)draft.landform.wallSmoothing=wallSmoothing
   if(clear){delete draft.terrainPaint;delete draft.landform.edits}

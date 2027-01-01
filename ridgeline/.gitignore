@@ -3,6 +3,7 @@ node_modules/
 tests/fixture.html
 tests/inspector.html
 Siesta-Village.html
+Ghost-Commander-Bodycam.html
 
 tests/network-runtime/
 tests/*.png

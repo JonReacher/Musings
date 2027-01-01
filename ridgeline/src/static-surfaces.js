@@ -1,3 +1,4 @@
+import {villageLayer} from './canal-village.js'
 // Geometry for static scenery only. Keep the world transform and material
 // calculations in double precision until the final vertex is written.
 import {BufferGeometry,BufferAttribute,Vector3} from 'three'
@@ -98,7 +99,7 @@ export class Village extends Batch{
         const height=(x*e[4]+y*e[5]+z*e[6])/(e[4]**2+e[5]**2+e[6]**2)
         u=uv.getX(t)
         v=k===TAILGATE?uv.getY(t):(height-1.375)/(k===FLAP?1.095:1.125)
-      }else if(k===GLASS||k===LASHING||k===PAINT||k===ILLUMINATED){
+      }else if(k===GLASS||k===LASHING||k===PAINT||k===ILLUMINATED||k>=villageLayer){
         if(dark){cr=.16;cg=.22;cb=.24}
         u=uv.getX(t);v=uv.getY(t)
       }else if(k===LAMP||k===LIT_GLASS){

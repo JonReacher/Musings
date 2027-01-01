@@ -5,7 +5,12 @@ import {slopeMatrix,vehicleGround} from './vehicle-ground.js'
 // Props and projectile sweeps must land on the same triangles, including on
 // unpainted maps where the original walking height is a continuous function.
 const surfaces=new WeakMap()
+// Decks and ramps supply placement heights above the underlying earth.
+// Projectile sweeps test that earth and the actual deck triangles separately.
 export function meshGround(terrain=alpine){
+  return terrain.walk??gridGround(terrain)
+}
+export function gridGround(terrain=alpine){
   if(surfaces.has(terrain))return surfaces.get(terrain)
   const samples=new Map()
   function vertex(x,z){

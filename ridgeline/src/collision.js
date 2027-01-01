@@ -36,16 +36,16 @@ class Surfaces extends Batch {
     this.bounds.union(bounds)
     this.parts.push({bounds,material:this.material})
   }
-  collect(start){
+  collect(start,sheetMetal){
     const bounds=new T.Box3()
     for(let i=start;i<this.indices.length;i++)bounds.expandByPoint(a.fromArray(this.positions,3*this.indices[i]))
     this.bounds.union(bounds)
-    this.parts.push({bounds,material:this.material,start,end:this.indices.length})
+    this.parts.push({bounds,material:this.material,start,end:this.indices.length,sheetMetal})
   }
-  put(...args){
+  put(g,...args){
     const start=this.indices.length
-    super.put(...args)
-    this.collect(start)
+    super.put(g,...args)
+    this.collect(start,g.sheetMetal)
   }
   tri(...args){
     const start=this.indices.length
@@ -104,9 +104,18 @@ class SurfaceGroup {
         if(!ray.intersectTriangle(a,b,c,false,p))continue
         const u=p.sub(ray.origin).dot(ray.direction)*invLength2
         if(u<=limit&&u<nearest){
+          const tin=part.sheetMetal?.[(i-part.start)/3]
+          // Only a live round requests crossings. Keep searching for
+          // the nearest hard stop, even within the same mesh or tick.
+          if(tin&&surface?.sheets){
+            T.Triangle.getNormal(a,b,c,p)
+            if(p.dot(ray.direction)>0)p.negate()
+            surface.sheets.push({t:u,normal:p.toArray()})
+            continue
+          }
           nearest=u
           if(surface){
-            surface.material=part.material
+            surface.material=tin?'metal':part.material
             T.Triangle.getNormal(a,b,c,face)
             if(face.dot(ray.direction)>0)face.negate()
           }
@@ -155,13 +164,14 @@ function edge(x,dx){
 }
 function groundHit(world,x,z,y,dx,dz,dy,limit){
   x*=.5;z*=.5;dx*=.5;dz*=.5
-  let prev=0,h=y-world.meshGround(x*2,z*2)
+  const ground=world.gridGround??world.meshGround
+  let prev=0,h=y-ground(x*2,z*2)
   if(h<=0)return 0
   let tx=edge(x,dx),tz=edge(z,dz),td=edge(x+z,dx+dz)
   const sx=1/Math.abs(dx),sz=1/Math.abs(dz),sd=1/Math.abs(dx+dz)
   while(prev<limit){
     const t=Math.min(tx,tz,td,limit)
-    const next=y+t*dy-world.meshGround(2*(x+dx*t),2*(z+dz*t))
+    const next=y+t*dy-ground(2*(x+dx*t),2*(z+dz*t))
     if(next<=0)return prev+(t-prev)*h/(h-next)
     if(tx===t)tx+=sx
     if(tz===t)tz+=sz
@@ -177,9 +187,10 @@ function groundHit(world,x,z,y,dx,dz,dy,limit){
 function highest(world,col,row,width,size){
   if(!col||!row||col===width-1||row===width-1)return Infinity
   const x=(col-width/2)*size,z=(row-width/2)*size
+  const ground=world.gridGround??world.meshGround
   let top=-Infinity
   for(let i=0;i<=size;i+=2)for(let j=0;j<=size;j+=2)
-    top=Math.max(top,world.meshGround(x+i,z+j))
+    top=Math.max(top,ground(x+i,z+j))
   return top
 }
 
