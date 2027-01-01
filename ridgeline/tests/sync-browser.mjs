@@ -70,7 +70,8 @@ try{
   assert.deepEqual(await js('[g.screen,g.pad,g.group,s.guards.length]'),['game',true,0,4])
   await snapshot('sightlines')
   await js('tick([],undefined,22)')
-  assert(await js('!plan.targets.length && !s.stats.shots'),'Recon sightings must leave numbered IDs free')
+  assert(await js('!plan.targets.length && !s.stats.shots && s.guards.every(u=>!u.tagged&&!u.known)'),
+    'Squadmates cannot tag guards or assign IDs on their own')
   const layouts=[[1,1,1,1],[1,0,0,0],[1,2,0,0],[1,2,3,0]]
   const names=['VEGA','PIKE','SATO','REED']
   for(const [i,expected] of layouts.entries()){
@@ -153,6 +154,7 @@ try{
   assert.deepEqual(await js('[pair.mode,pair.roe,s.teams[0][1].mode]'),['move','hold','follow'])
   await js('tap(8);pins.length=0;tick([],undefined,135)')
   assert.deepEqual(await js('[pair.mode,pair.reconUntil,s.reports.filter(r=>r.kind==="guard").length]'),['recon',0,4])
+  assert(await js('s.guards.every(u=>!u.tagged&&!u.known)'),'Recon reports leave guards unmarked')
   assert.match(await page.locator('.tm-pair').first().innerText(),/Recon · Hold fire/i)
   assert(await js('pins.includes("PRISONER · SEEN") && pins.includes("EXTRACT · SEEN")'))
   await js('plotAt(-2.45,12);tick([],undefined,3)')

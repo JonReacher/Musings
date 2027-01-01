@@ -45,7 +45,7 @@ Your squad starts on **Hold fire**. Moving, stopping and regrouping preserve the
 
 Hold **LT** and click **LS** on a visible guard. A number beside a soldier shows which target they can cover. With one ID, every selected rifle with a clear shot can join you. With several IDs, aim at your own target and check the others have assigned shooters. A full squad can assign up to five IDs solo or three per player in co-op.
 
-Fire with **RT** to take the shot together under either fire rule. Soldiers check their firing lanes again when you shoot. The volley clears the IDs. Recon squadmates automatically share sightings without assigning numbers. Manual binocular tags and spotting scope scans can add IDs while slots are available.
+Fire with **RT** to take the shot together under either fire rule. Soldiers check their firing lanes again when you shoot. The volley clears the IDs. Manual binocular tags and spotting scope scans can add IDs while slots are available. Squadmates report sightings without tagging enemies.
 
 ### Plan a route
 

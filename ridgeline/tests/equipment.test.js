@@ -394,20 +394,22 @@ test('nearby AI use limited supplies for urgent needs, skip active sync marks an
   assert.deepEqual([a.x,b.x],[-1,1])
 })
 
-test('AI Recon specialists share tags without spending charges or reserving rifles',()=>{
+test('an ordered Recon stop reports guards without tagging them or reserving rifles',()=>{
   const s=field(['rifleman','recon','recon'],[item('guard',0,-8)])
   const [a,b]=s.squads[0],g=s.guards[0]
   place(a,0,10);place(b,2,10);place(s.players[0],-4,10)
   a.yaw=b.yaw=0
+  beginRecon(s,0,0)
   ticks(s,30)
-  assert(g.tagged>17&&g.known>17)
-  assert.equal(s.stats.scanTags,1)
+  assert(s.reports.some(r=>r.kind==='guard'&&r.id===g.id))
+  assert.deepEqual([g.tagged,g.known,s.stats.scanTags],[0,0,0])
   assert.equal(a.charges+b.charges,KITS.recon.charges*2)
   assert.equal(s.sync[0].targets.length,0)
   assert.equal(s.events.filter(e=>e.type==='shot').length,0)
   assert(s.order(0,1,'free'))
   ticks(s,40)
   assert(s.events.some(e=>e.type==='shot'&&[a.id,b.id].includes(e.id)))
+  assert.deepEqual([g.tagged,g.known,s.stats.scanTags],[0,0,0])
   assert.equal(tools(s).length,0)
 })
 

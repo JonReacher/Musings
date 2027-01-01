@@ -16,7 +16,7 @@ import {beginSearch,intelInteraction,interruptSearch,objectiveSite,reconArrival,
 import {advanceOperation,beginTask,operationInteraction,operationSlot,operationSquads,operationTarget,startOperation} from './operation.js'
 import {issue} from './commands.js'
 import {createSync,assignedGuard,updateSync,releaseSync,markGuard} from './sync.js'
-import {beginRecon,updateRecon,reconHeading,tagContacts,expireReports} from './recon.js'
+import {beginRecon,updateRecon,reconHeading,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
 import {attachSites,advanceSites,battlefieldSites} from './environment-sites.js'
 import {aimPitch} from './trajectory.js'
@@ -1049,10 +1049,7 @@ export class Mission {
     advanceEquipment(this,dt)
     if(this.thrown.length)advanceGrenades(this,dt)
     this.updateRelease(dt)
-    for(const p of this.players){
-      if(think)tagContacts(this,p.side)
-      updateSync(this,p.side)
-    }
+    for(const p of this.players)updateSync(this,p.side)
     if(this.reports.length)expireReports(this)
     this.firstPatrols=null
     this.pings.forEach((p,i)=>{if(p&&(p.life-=dt)<=0)this.pings[i]=null})

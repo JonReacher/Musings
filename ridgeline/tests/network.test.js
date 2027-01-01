@@ -706,12 +706,11 @@ test('compressed guest trigger taps use the current kit’s cooldown, even acros
     assert.equal(sim.stats.shots,2,kit)
     if(kit!=='recon')continue
     ticks(h,g,period)
-    // Keep the manual scope test independent of automatic Recon sightings.
-    for(const soldier of sim.squads[1])soldier.kit='rifleman'
-    for(const guard of sim.guards)guard.tagged=0
+    assert(sim.guards.every(guard=>!guard.tagged&&!guard.known))
     g.command('tool',[0,0])
     h.step(dt,neutral()) // The tool flushes the latest throttled pose first.
     assert.equal(p.charges,KITS.recon.charges-1)
+    assert(sim.guards.some(guard=>guard.tagged>0))
     // The previous shot has cooled. This new lockout belongs to the scope.
     h.sendState();ticks(h,g,1,shot);ticks(h,g,15)
     assert.equal(sim.stats.shots,2,'A tap during the scan must not fire after it ends')

@@ -83,7 +83,7 @@ For Xbox D-pad commands, lower the sights first. Hold **Q** or **LB** to point a
 - **← Hold fire** is the starting rule. Soldiers defend the squad when fired upon.
 - **→ Weapons free** lets soldiers engage visible enemies within **Settings → Squad orders → Squad skill range**. The range is adjustable from 5 to 150 m. In co-op, the host sets it for both squads.
 
-**Numbered shots** work under either rule. Assign IDs while aiming and check the numbers beside your soldiers. With one ID, everyone assigned who has a clear shot fires with you. With several, aim at your own target and let the assigned soldiers cover the others. Firing clears the IDs. Automatic Recon sightings help you find targets without assigning numbers.
+**Numbered shots** work under either rule. Assign IDs while aiming and check the numbers beside your soldiers. With one ID, everyone assigned who has a clear shot fires with you. With several, aim at your own target and let the assigned soldiers cover the others. Firing clears the IDs.
 
 ### Move here and move route
 
@@ -99,7 +99,7 @@ After contact, followers can leave formation to revive a squadmate within 25 m o
 
 - **Rifleman** carries two field dressings. Each restores up to 30 HP to every wounded, standing friendly within 4 m and in reach, including the user. An AI Rifleman uses a dressing when someone has 45 HP or less and the squad is clear of combat. Everyone in reach can benefit, even with lighter wounds. Downed soldiers need a five-second revive, which any role can perform.
 - **Support** supplies both weapons of every eligible friendly within 5 m, including the user. Each pack adds up to three magazines per firearm, capped at its full reserve. AI Support helps when either weapon has one spare magazine or less. Ammo packs leave equipment charges unchanged.
-- **Recon** squadmates automatically tag visible guards up to 100 m away for both squads. These sightings last 18 seconds and cost no charges. When you control Recon, the spotting scope gives you three manual scans. A manual scan can also assign numbered IDs while slots are available. Terrain and buildings still block sight.
+- **Recon** has three spotting scope scans. Take control of the soldier and scan to tag visible guards up to 100 m away for 18 seconds. Both squads see the tags. A scan can also assign numbered IDs while slots are available. AI squadmates report sightings without tagging guards.
 - **Engineer · Anti-vehicle** gets two M136 AT4 shots with a 5 m blast radius. One direct hit disables an unarmored truck or damages a carrier. A second hit disables the carrier.
 - **Engineer · Anti-armor** carries one M3 MAAWS round with a 6 m blast radius. A direct hit disables either vehicle.
 - **Engineer · Grenadier** carries six M32A1 MGL rounds with a 6 m blast radius. The dotted arc previews the flight. A moving target or ally can still enter the path after you fire.
@@ -121,7 +121,7 @@ Both vehicles are stationary. Only direct AT hits reduce vehicle integrity. Gren
 
 1. Choose **Motor Pool · Kit practice** in Solo mission or as the co-op host. The solo shortcut is `?practice=kit`. Put an anti-vehicle Engineer in Alpha’s lead slot. In solo, add a Recon in Pair 1 and a grenadier and anti-armor Engineer in Pair 2. In co-op, split these roles across the two squads.
 2. Alpha starts facing the truck. Ready the launcher, look for **Disable truck**, clear any friendly warning and fire. Aim to the right at the armored carrier. Compare **Damage armor** with the light launcher and **Disable armor** with the heavy launcher. Fire and check the tactical map.
-3. Leave Recon under AI control and watch for tags as the depot comes into view. In co-op, compare the shared contacts. Switch to Recon to try a manual scan on newly visible guards. Try the grenadier’s arc from cover.
+3. Switch to Recon and use the spotting scope to scan the depot. In co-op, compare the shared tags. Try the grenadier’s arc from cover.
 4. On a replay, assign a mine carrier and approach the patrol behind the barn. Check the marker on both maps. Rescue the prisoner and return to the green zone, or restart to reset the exercise.
 
 ## Design references

@@ -201,7 +201,7 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 
 **Vision.** Press **O** or release **LT** and hold **D-pad down** for half a second. Each press cycles from normal sight to green night vision, white-hot thermal and back to normal. Night vision brings out detail in shade. Thermal shows exposed people through gaps in cover. Friends, guards and the captive all give off heat. Switching vision never marks a target or changes your teammate’s view. The mode stays on when you switch soldiers and resets on deployment.
 
-**Finding guards.** Recon squadmates automatically tag visible enemies with their spotting range. These shared sightings use no equipment charges and leave numbered shots under your control. Binoculars and the manual Recon scope can still tag guards for both squads and add them to your own numbered targets when space is available.
+**Finding guards.** Use binoculars or take control of a Recon soldier and scan with the spotting scope. Both squads see your tags, and guards receive numbered IDs for your squad while slots are available. AI squadmates can report contacts by radio or at a Recon point without marking enemies on your HUD or map.
 
 **Stealth.** Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall, fence, barrier or sandbag row with room to land.
 

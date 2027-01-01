@@ -1,8 +1,6 @@
 import {groupOf,groupName,groupMembers} from './squad.js'
 import {dist2,PI,TAU} from './world.js'
 import {eye,roes} from './sim.js'
-import {spots} from './engagement.js'
-import {SCAN_SECONDS} from './equipment.js'
 import {assisting} from './combat.js'
 import {TOOLS} from './kits.js'
 
@@ -92,20 +90,6 @@ export function reconHeading(s,a){
   if(!post)return a.yaw
   const phase=(s.time-post.start)*TAU/RECON_SECONDS
   return post.heading+(a.slot%2?1:-1)*(s.coop?phase:PI*.5*(1-Math.cos(phase)))
-}
-
-// Recon specialists share sightings at any time. This never spends a
-// scope charge or assigns a numbered target for a coordinated shot.
-export function tagContacts(s,side){
-  for(const a of s.squads[side]){
-    if(a.kit!=='recon'||!available(s,a)||a.transport!=null)continue
-    for(const g of s.guards){
-      if(!spots(s,a,g,TOOLS.scanner.radius))continue
-      if(!g.tagged)s.stats.scanTags++
-      g.tagged=Math.max(g.tagged,SCAN_SECONDS)
-      g.known=Math.max(g.known,g.tagged)
-    }
-  }
 }
 
 export function expireReports(s){

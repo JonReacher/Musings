@@ -156,31 +156,25 @@ test('a visible numbered target beyond rifle range gets attention from its selec
   assert.equal(b.attention,null)
 })
 
-test('only Recon specialists automatically tag sightings, without charges or numbered targets',()=>{
+test('squad sightings never add or renew enemy markers for either commander',()=>{
   for(const kit of ['rifleman','recon']){
-    const s=field(2,'regular',false,8,kit),a=s.squads[0][0],[g,h]=s.guards
+    const s=field(2,'regular',true,8,kit),a=s.squads[0][0],[g,h]=s.guards
     const ammo=a.ammo,charges=a.charges
     s.order(0,0,'hold')
-    h.z=-101
+    h.known=h.tagged=.1
+    assert(s.world.visible(a,g)&&s.world.visible(a,h))
     for(let i=0;i<20;i++)s.step(1/30)
-    assert.deepEqual(guardMarker(s,0,g),kit==='recon'?{number:0}:null)
-    assert(!guardMarker(s,0,h))
-    assert.equal(s.stats.scanTags,kit==='recon'?1:0)
-    assert.equal(s.sync[0].targets.length,0)
+    for(const guard of s.guards){
+      assert.equal(guard.known,0)
+      assert.equal(guard.tagged,0)
+      for(const side of [0,1])assert.equal(guardMarker(s,side,guard),null)
+    }
+    assert.equal(s.stats.scanTags,0)
+    assert(s.sync.every(plan=>!plan.targets.length))
     assert.equal(a.charges,charges)
     assert.equal(a.ammo,ammo)
     s.shoot(0)
     assert.equal(a.ammo,ammo)
-    if(kit==='recon'){
-      s.world.visible=()=>false
-      g.known=g.tagged=.1
-      for(let i=0;i<10;i++)s.step(1/30)
-      assert(!guardMarker(s,0,g))
-      a.hp=0
-      s.world.visible=()=>true
-      for(let i=0;i<10;i++)s.step(1/30)
-      assert(!guardMarker(s,0,g))
-    }
   }
 })
 
