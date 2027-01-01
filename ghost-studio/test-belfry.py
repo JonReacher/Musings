@@ -23,8 +23,7 @@ def exercise(browser, name, east=False):
         find(f'[data-do="{action}"]').first.click()
         assert not errors, errors
 
-    def walk(point):
-        tab.keyboard.down('w')
+    def stop_at(point):
         check = 'p=>testGame.sim.players[0].' + ('x>p' if east else 'z<p')
         tab.wait_for_function(check+' || testGame.sim.status!=="live"', arg=point)
         tab.keyboard.up('w')
@@ -34,6 +33,9 @@ def exercise(browser, name, east=False):
     # This route holds W down without steering. The bodycam's shoulder
     # heading drifts off the centreline before reaching the church door.
     click('settings')
+    if east:
+        # Use the same covering fire as the Cinder Lane walk in test-belfry.mjs.
+        find('[data-opt=squadRange]').fill('100')
     click('camera-movement')
     find('#bc-enabled').uncheck()
     find('#camera-movement [data-do=back]').click()
@@ -58,6 +60,13 @@ def exercise(browser, name, east=False):
         selected = time
         click('deploy')
         tab.wait_for_function('testGame.sim?.time>.2')
+        if east:
+            assert tab.evaluate("testGame.sim.squadRange === 100 && testGame.sim.teams[0].every(o=>o.roe==='hold')")
+            tab.keyboard.press('t')
+            tab.wait_for_function("testGame.sim.teams[0].every(o=>o.roe==='free')")
+        # Start moving before the audio checks. The number of combat ticks
+        # spent waiting for those browser round trips varies by machine.
+        tab.keyboard.down('w')
         assert tab.evaluate('testGame.sim.night') == (time == 'night')
         assert tab.evaluate('!!testGame.view.env.fire') == burning
         if east:
@@ -67,7 +76,8 @@ def exercise(browser, name, east=False):
         assert tab.evaluate('!!testGame.sound.fieldAudio.fire') == burning
         assert tab.evaluate('testGame.sound.fieldAudio.sites.length') == (
             sum(1 for o in mission['items'] if o['k'] == 'blaze') if burning else 0)
-        walk(24.75 if east else -9)
+        stop_at(24.75 if east else -9)
+        assert tab.evaluate("testGame.sim.status === 'live'"), 'Mission ended before reaching the scout'
         tab.wait_for_function("testGame.sim.nextInteraction(0)?.action==='vip'")
         assert tab.evaluate('testGame.sound.shelter') == 2
         revives = tab.evaluate('testGame.sim.stats.revives')
@@ -80,7 +90,8 @@ def exercise(browser, name, east=False):
                 testGame.sim.nextInteraction(0)?.action === 'vip'""", arg=revives)
             tab.keyboard.press('e')
             tab.wait_for_function('testGame.sim.saved')
-        walk(47 if east else -55)
+        tab.keyboard.down('w')
+        stop_at(47 if east else -55)
         tab.wait_for_selector('[data-screen=debrief]')
         assert find('h1').text_content() == 'Extracted'
         assert not errors, errors
