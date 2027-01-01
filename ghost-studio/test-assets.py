@@ -138,7 +138,9 @@ def exercise(browser):
     find('[data-opt=adaptive]').uncheck()
     assert not saved('options')['adaptive'] and saved('options')['assetQuality'] == 'basic'
     click('resetSettings')
-    assert saved('options')['adaptive'] and saved('options')['assetQuality'] == 'high'
+    reset = saved('options')
+    assert reset['backend'] == 'gpu' and reset['quality'] == 'enhanced'
+    assert not reset['adaptive'] and reset['assetQuality'] == 'high'
     assert not errors, errors
     context.close()
 

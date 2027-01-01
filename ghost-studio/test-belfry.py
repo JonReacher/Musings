@@ -31,6 +31,13 @@ def exercise(browser, name, east=False):
 
     example = ROOT/f'ghost-studio/examples/{name}.json'
     mission = json.loads(example.read_text())
+    # This route holds W down without steering. The bodycam's shoulder
+    # heading drifts off the centreline before reaching the church door.
+    click('settings')
+    click('camera-movement')
+    find('#bc-enabled').uncheck()
+    find('#camera-movement [data-do=back]').click()
+    click('back')
     click('editor')
     find('#ed-file').set_input_files(example)
     tab.wait_for_function("n=>document.querySelector('#ed-name').value===n", arg=mission['name'])

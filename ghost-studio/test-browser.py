@@ -120,12 +120,12 @@ def exercise(browser):
     floor = elevation()
     assert floor < -1
     props = tab.locator('.ed-library [data-group=Assets] [data-kind]:not([data-kind=road]):not([data-pack])')
-    assert props.count() == 27
+    assert props.count() == 28 and tab.locator('[data-kind=jeep]').count() == 1
     for i, tool in enumerate(props.all()):
         tool.click()
         x, z = -60 + (i % 7)*20, -60 + (i // 7)*20
         tab.mouse.click(*point(x, z))
-    assert tab.locator('#ed-count').text_content() == '27 assets'
+    assert tab.locator('#ed-count').text_content() == '28 assets'
     assert tab.locator('#ed-check.valid').count() == 1
     click('ed-3d')
     tab.wait_for_selector('.ed-perspective[data-ready=true]')
@@ -148,7 +148,7 @@ def exercise(browser):
         click('ed-export')
     exported = download.value.path().read_bytes()
     saved = json.loads(exported)
-    assert len(saved['items']) == 31
+    assert len(saved['items']) == 32
     assert saved['terrainPaint'] == painted
     assert saved['terrain'] == draft['terrain']
     assert saved['items'][0]['tag'] == 'entrance'
