@@ -373,9 +373,10 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
   // Blend WebGL edges against more distant trees. Software cutouts are
   // opaque and benefit from rejecting the nearest hidden pixels first.
   for(const cards of cover.orders)cards.update(eye,view,blend)
+  if(cover.grass.visible)cover.updateGrass?.(eye,range)
   if(cover.grass.visible)for(const tile of cover.grass.children){
     const dx=Math.max(0,Math.abs(tile.userData.x-eye.x)-tile.userData.half)
     const dz=Math.max(0,Math.abs(tile.userData.z-eye.z)-tile.userData.half)
-    tile.visible=dx*dx+dz*dz<range*range&&view.intersectsBox(tile.geometry.boundingBox)
+    tile.visible=tile.geometry.drawRange?.count!==0&&dx*dx+dz*dz<range*range&&view.intersectsBox(tile.geometry.boundingBox)
   }
 }

@@ -161,7 +161,26 @@ export function previewCosts(view,map){
   if(!view?.env||view.dirty||view.indexed!==map||view.disposed)return null
   const {env,renderer,solidCount}=view
   const {calls,triangles}=renderer.info.render
+  // Use the same visibility and live index ranges as backgroundMeshes.
+  // Shared indices and unused patch capacity still occupy memory. Count
+  // each geometry buffer once, excluding textures and renderer copies.
+  const grass=env.cover?.grass,buffers=new Set()
+  let grassBytes=0,grassTriangles=0,waterTriangles=0
+  for(const mesh of grass?.children??[]){
+    const {index,attributes,drawRange}=mesh.geometry
+    for(const attr of [index,...Object.values(attributes)])buffers.add(attr.array.buffer)
+    if(renderer.tuft&&grass.visible&&mesh.visible)grassTriangles+=Math.min(index.count,drawRange.count)/3
+  }
+  for(const buffer of buffers)grassBytes+=buffer.byteLength
+  if(env.water)for(const mesh of env.scenery){
+    if(!mesh.visible)break
+    if(mesh.userData.water){
+      const {index,drawRange}=mesh.geometry
+      waterTriangles+=Math.min(index.count,drawRange.count)/3
+    }
+  }
   return {calls,triangles,solidCount,width:renderer.w,height:renderer.h,
+    grassBytes,grassTriangles,waterTriangles,
     lights:env.night?.lights.length??0,particles:env.fire?.count??0,
     lightBytes:(env.night?.data.byteLength??0)+(env.fire?.field?.data.byteLength??0)}
 }

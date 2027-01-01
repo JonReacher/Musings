@@ -24,7 +24,7 @@ export function packSettings(){
     ${select('fire','Fire sites',fireNames)}
     <label class="row ed-lamps"><input id="ed-mission-skyline" type="checkbox">Distant fires</label>
     <label class="row ed-lamps"><input id="ed-mission-ambience" type="checkbox">Ambient sound</label>
-    <small class="muted">Decoration is saved with the mission. Asset quality is local to this browser.</small>
+    <small class="muted">The biome sets grass and new plants. To replant existing stands, use Features → Trees → Replace generated trees. Asset quality is local to this browser.</small>
     ${btn('Preview in 3D','ed-mission-view','cube','slim wide')}
     <small class="muted" id="ed-mission-camera">Frame a marker, then zoom in to see the detail.</small>
   </div>`
@@ -67,7 +67,7 @@ export function packPreview(panel,markers){
         ${active&&(sites.length||skyline)?'Choose Play fire in 3D.':''} Fire adds light and sound without causing injury.</p>
     </div>
     ${markers(map,ed.chart.bound,true)}
-    <p class="muted">Apply to keep this look. Use Populate to add scenery. Your objects and grades stay in place.</p>`
+    <p class="muted">Apply to keep this look. Use Features or Populate to add scenery. Your objects and grades stay in place.</p>`
   panel.preview=next
   const roads=ed.chart.map.theater?.roads
   ed.chart.map=next

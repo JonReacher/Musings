@@ -531,6 +531,46 @@ test('batched cutouts preserve UV coverage across a rejected card, a clipped fac
   }
 })
 
+test('meadow cards keep the scalar fade and row split without projecting reserved slots',()=>{
+  // Each plane of the same .5 m tuft at 13.5 m, then longer distances
+  // where a scope should retain detail that the wider view no longer sees.
+  const ranges=[.25,2,8,8,13.5,13.5,17,18,22.125,24.5,25,27.875,28,28.125,31,-3]
+  const active=ranges.length*4,n=active+80,length=active/4*6
+  const plain=[0,1,2,3,4,5,6,7,8,9,10,11,12],wide=[0,1,2,3,4,6],scope=plain.slice(0,10)
+  for(const [mode,focal,visible] of [[0,28,plain],[1,7,wide],[2,7,wide],[1,28,scope],[2,28,scope]])
+  for(const [lo,hi] of [[0,height],[0,3],[3,height]]){
+    const results=kernels.map(({wasm,mem,end,rgb,depth})=>{
+      const mat=new Float32Array(mem,4096,16)
+      mat.fill(0)
+      mat[0]=mat[5]=mat[10]=mat[15]=1
+      const p=new Float32Array(mem,end,n*3),uv=new Float32Array(mem,end+n*12,n*2)
+      const idx=new Uint32Array(mem,end+n*20,length),scratch=end+n*20+length*4
+      const projected=new Int32Array(mem,scratch,n*4)
+      projected.fill(123456)
+      for(const [i,d] of ranges.entries()){
+        const k=4*i
+        p.set([-.5,0,-d, .5,0,-d, .5,.5,-d, -.5,.5,-d],3*k)
+        uv.set([0,.49, .49,.49, .49,0, 0,0],2*k)
+        idx.set([k,k+1,k+2,k,k+2,k+3],6*i)
+      }
+      rgb.fill(blank);depth.fill(0)
+      wasm.rows(lo,hi)
+      try{
+        wasm.terrainSpan(548,false,true,mode)
+        assert.equal(wasm.batch(3,0,end,n,length,scratch,.09,focal,0,0),0)
+        assert.ok(projected.slice(active*4).every(x=>x===123456))
+        // Only the rejection flag is defined on discarded cards.
+        for(const i of ranges.keys())for(let j=0;j<4;j++){
+          assert.equal(projected[16*i+4*j]!==32,visible.includes(i),`field ${mode} focal ${focal} card ${i}`)
+        }
+        return visible.map(i=>projected.slice(16*i,16*i+16))
+      }finally{wasm.rows(0,height);wasm.terrainSpan(196,false,false,0)}
+    })
+    assert.deepEqual(...results)
+    compare()
+  }
+})
+
 test('minified leaves keep covered colour and preserve holes after repeated downsampling',()=>{
   for(const {wasm,mem,rgb,depth,end} of kernels){
     const card=new Uint32Array(mem,tuft,256**2)
@@ -1302,13 +1342,21 @@ test('High filters short trails, wheel tracks, street joints and cover edges acr
     for(const [i,{mask,tile}] of saved.entries()){
       for(let p=0;p<mask.length;p++)mask[p]=Math.imul(p,0x6735981)
       for(let j=0;j<8;j++)mask[(510+j)*1024+512]=((254+(j&1))<<24)|0x5a7181
-      tile.fill(0x699970)
+      for(let p=0;p<tile.length;p++)tile[p]=0x605060|(Math.imul(p,0x679321)&0x3f3f3f)
       const {wasm}=kernels[i]
       wasm.prepare(3,true);wasm.materials(true)
     }
     for(const [span,arid,mode] of [[196,false,0],[708,true,0],[172,false,1],[2036,false,1],[178,false,2]]){
       for(const p of [-span*.5-.25,-.3125,-.125,0,.75,span*.5-.125])
         draw(span,arid,mode,p,p,.875)
+    }
+    // Opposite signs, both ends of the quadratic warp, and signed and
+    // unsigned 16-bit wrap. Keep gradients exact throughout each row.
+    for(const {mask} of saved)mask.fill(0x205c8160)
+    for(const mode of [1,2])for(const x of [-998,-784,-392,-196,0,196,392,784,998]){
+      draw(2036,false,mode,x,-x,4)
+      draw(2036,false,mode,x,x-512/(mode===1?167.18368:80),4)
+      assert.ok(new Set(scalar.rgb).size>12)
     }
   }finally{
     for(const [i,{wasm}] of kernels.entries()){

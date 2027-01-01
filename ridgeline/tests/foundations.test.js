@@ -68,6 +68,26 @@ test('a live building preview far from the origin matches the shared terrace wit
   for(const o of homes)assert.equal(preview,after.height(o.x,o.z))
 })
 
+test('a 2 km field grades only nearby vertices and keeps the full fringe of each terrace',()=>{
+  const homes=[item('casa',6.25,-8.25),item('tent',16,-4.5),item('iglesia',-15,13.5,1)]
+  // A planar height function must remain exact where a triangle touches
+  // the outer coverage mask. A missing neighbour would pull it toward 0.
+  const height=(x,z)=>12+x*.125-z*.03125
+  const local=foundationTerrain({bound:80,height},homes)
+  let reads=0
+  const far=homes.map(o=>({...o,x:o.x+928,z:o.z-928}))
+  const wide=foundationTerrain({bound:1000,height(x,z){reads++;return height(x-928,z+928)}},far)
+  assert.ok(reads<5000,'small sites should not resample the entire landscape')
+  for(let z=-41;z<41;z+=.5)for(let x=-41;x<41;x+=.5){
+    const y=wide.height(x+928,z-928)
+    assert.equal(y,local.height(x,z))
+    if(homes.every(o=>{
+      const {w,d}=size(o)
+      return Math.abs(x-o.x)>w/2+11||Math.abs(z-o.z)>d/2+11
+    }))assert.equal(y,height(x,z))
+  }
+})
+
 test('painting, rotating, moving, undoing and deleting rederive floors from the original paint',()=>{
   const state=new MapEdits(emptyMap())
   state.change(m=>place(m,'bodega',pos(33.2,42.1)))

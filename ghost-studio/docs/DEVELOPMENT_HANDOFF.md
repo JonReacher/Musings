@@ -1,6 +1,15 @@
-# Ghost Studio handoff — Milestone 8, headless production
+# Ghost Studio handoff — Terrain and procedural features
 
 [Studio](../index.html) · [Commander](../../ridgeline/index.html) · [Author guide](../DEVELOPMENT_HANDOFF.md) · [Roadmap](DEVELOPMENT_ROADMAP.md) · [Measurements](PERFORMANCE.md) · [Maintenance prompt](NEXT_SESSION_PROMPT.md)
+
+## Terrain and procedural features
+
+Start with the [author guide](../DEVELOPMENT_HANDOFF.md#shape-a-valley-and-fill-it-with-life) or [Larkspur Pass](../examples/larkspur-pass/README.md). Keep the [shared renderer and file contract](ARCHITECTURE.md#assisted-terrain) in sync across the two standalone releases.
+
+- `ridgeline/src/terrain-noise.js` evaluates Foothills and Mountain valley at fixed world coordinates. The two-metre triangle grid is shared by the editor, movement, projectiles and water. Preserve legacy elevation functions and the order of base, landform paint, basins and manual grades.
+- `ghost-studio/src/terrain.js` owns the swept level brush and grading. `feature-panel.js` shares the cancellable preview and one-step Apply with Populate. `features.js` works against the unchanged draft, protecting authored objects, approaches and patrols. `site-links.js` attempts short road connections. The example generator uses those same placement functions.
+- `ridgeline/src/ecology.js` defines regional tree mixes, spacing, exposure, moisture and grass. `meadow.js` streams visible patches into reusable geometry. Keep scalar, SIMD, JavaScript and worker rendering in sync when changing texture coordinates or draw ranges. The editor can change grass density in place while comparing the original draft.
+- `water.js` clips the surface to the final terrain. `water-surface.js` and `water-reflection.js` supply shallow edges, ripples and optional shore reflections. Creeks are shallow level pools. Water adds no separate collision plane, currents or swimming. Older peers must advertise support for maps with new landforms or basins.
 
 ## Level production
 
@@ -74,9 +83,17 @@ npm run build:qa
 npm test
 node --test ../ghost-studio/test-*.mjs
 node ../ghost-studio/check-regions.mjs
+node ../ghost-studio/check-features.mjs
 node ../ghost-studio/check-operations.mjs
 for test in ../ghost-studio/test-*.py; do python3 "$test" || exit 1; done
 npm run test:browser
+```
+
+With the corresponding Playwright browsers installed, repeat the terrain workflow in other engines. The optional `FIREFOX` and `WEBKIT` variables can point to the matching Playwright executables.
+
+```sh
+python3 ../ghost-studio/test-features.py --browser firefox
+python3 ../ghost-studio/test-features.py --browser webkit
 ```
 
 Use `node build.mjs --studio` for Studio-only iteration. Commit matching release pages with source. Keep QA fixtures and local reports out of Git. For the optional native local WebRTC check, run these commands in `ridgeline/`.
@@ -89,6 +106,20 @@ node tests/network-live.mjs --direct --play
 Pass `--direct` alone for a shorter lobby and replay check. Adding `--play` steers both squads with ordinary commands through each Iron Junction objective. This test uses local peers. It does not measure latency, NAT traversal or a public matchmaking service.
 
 ## Verification record
+
+### Terrain and procedural features
+
+The matching release pages passed 1,003 Commander and 261 Studio model tests. The region sweep covered 639 pack and terrain combinations, 15,975 placements and 63,900 terrain and collision checks. The operations sweep checked 1,586 deployments and 82,562 routes across 102 map and template pairs.
+
+[`check-features.mjs`](../check-features.mjs) applies nine consecutive features in three orders on both new landforms, across all ten biomes and two field sizes. It checks suggested quantities, opens each export again and checks paths, three water bodies, retained object counts and generated scenery clear of the water. These 120 maps cover 1,080 applications and 1,639 relocations. On a different field an exact target can be impossible. Keep the preview's shortfall message and area controls.
+
+The same check changes the pack of an already developed valley ten times. Replacing the three planting layers each time gave 1,936 placements, including 27 along banks. The other 61 objects, roads, height edits and water stayed intact. The [full and lighter versions](../examples/larkspur-pass/README.md) have the same 422 trees and patrols. The full example also passed the complete rescue from both starts on Regular by day and night with all nine enemies present. These are scripted routes with squadmates returning fire. Human difficulty and match balance still require playtesting.
+
+A final 2 km tropical field combines 850 trees, two camps, two towns, 64 basins at the maximum radius and 128 local grass circles. Its export reopened identically. The sweep checks the depth of all 126,326 water triangles against the playable terrain and verifies the limits on both layers. Two Commander profiles also transferred this field over the local ordered channel in 14 chunks, deployed and acknowledged input.
+
+All 25 Studio and 49 Commander browser checks passed. [`test-features.py`](../test-features.py) covers grading, replacing a biome, moving and removing grass circles, water, preview, undo and Commander import. This workflow passed in Chromium 156, Firefox 153 and WebKit 26.5 on Linux. The Cinder Lane keyboard test now repeats an interrupted release only after a confirmed squad revive. Both releases retain the existing difficulty and camera defaults.
+
+[Larkspur Pass](../examples/larkspur-pass/README.md) is a version 4 Studio example. Rebuild it with the supplied generator when its recipe or placement rules change. Both variants passed day and night browser deployment. Two Commander profiles transferred the full map in 12 chunks and Light in 10, confirmed identical mission data and acknowledged player input. The full map also passed native direct WebRTC, including matching ground heights across all three basins and both grass circles and a shared rally point in the lake. Both peers completed the five Iron Junction operations and replayed each seed. Use the [performance checks](PERFORMANCE.md) for desktop motion and frame costs.
 
 ### Shared asset quality
 

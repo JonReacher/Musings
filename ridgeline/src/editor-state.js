@@ -30,7 +30,11 @@ export function editableMap(raw){
     keep(raw.deployment,map.deployment)
   }
   keep(raw,map)
-  if(map.landform)keep(raw.landform,map.landform)
+  if(map.landform){
+    keep(raw.landform,map.landform)
+    if(map.landform.waterBodies)keepOperation(raw.landform.waterBodies,map.landform.waterBodies)
+    if(map.landform.grassZones)keepOperation(raw.landform.grassZones,map.landform.grassZones)
+  }
   if(map.environment)keep(raw.environment,map.environment)
   if(map.theater)keep(raw.theater,map.theater)
   map.items.forEach((o,i)=>{

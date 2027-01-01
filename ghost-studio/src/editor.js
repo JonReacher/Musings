@@ -29,6 +29,7 @@ import priorVillage from '../examples/canal-village/previous.json'
 import originalVillage from '../examples/canal-village/original.json'
 import canalVillage from '../examples/canal-village/canal-village.json'
 import firstLightBasin from '../examples/first-light-basin/first-light-basin.json'
+import larkspurPass from '../examples/larkspur-pass/larkspur-pass.json'
 import junction from '../examples/iron-junction.json'
 import emberSquare from '../examples/inferno/ember-square.json'
 import whiteQuay from '../examples/inferno/white-quay.json'
@@ -55,9 +56,10 @@ import {extendable,extendSpan} from './sites.js'
 import {siteGuides,siteInfo} from './site-guides.js'
 import {populationBatch,removePopulation} from './population.js'
 import {PopulationPanel,populateButton} from './population-panel.js'
+import {FeaturePanel,featureButton} from './feature-panel.js'
 import {enemyList,markerList,missionButton,MissionPanel,missionSummary,objectiveInfo,routeWithMarker} from './mission-panel.js'
-import {sculptBrush} from './terrain.js'
-import {applyTerrain,terrainButton,terrainDialog,terrainInspector} from './terrain-panel.js'
+import {levelBrush,sculptBrush} from './terrain.js'
+import {applyTerrain,flatGuide,terrainButton,terrainDialog,terrainInspector} from './terrain-panel.js'
 
 function stored(key){
   try{return localStorage.getItem('ridgeline.'+key)}catch{return null}
@@ -180,6 +182,8 @@ export class Editor extends MissionEditor{
   reset(){
     this.previewPanel?.close()
     this.lastPopulation=null
+    this.lastFeature=null
+    this.lastLevel=this.lastPad=null
     this.brushMode='place'
     this.brushRadius??=8
     this.brushSpacing??=4
@@ -424,13 +428,16 @@ export class Editor extends MissionEditor{
     if(skip&&pointerOnly)return
     if(this.assetBrush)brushGuides(this)
     else if(this.population)this.population.draw()
+    else if(this.tool==='flat')flatGuide(this)
     else siteGuides(this)
   }
   at(p){
     if(this.operationPanel?.draft.op)return pickOperation(this.operationPanel,p)
     return this.view?p.picked:super.at(p)
   }
-  startBrush(code,r,p){return sculptBrush(this.map,code,r,p,this.gradeStep)}
+  startBrush(code,r,p){
+    return code==='f'?levelBrush(this.map,r,p,this.padSettings):sculptBrush(this.map,code,r,p,this.gradeStep)
+  }
   finish(){
     if(this.drag?.type==='battle')return this.battlePanel.finish()
     if(this.drag?.type==='layer')return this.fxPanel.finish()
@@ -447,8 +454,14 @@ export class Editor extends MissionEditor{
     // On large maps the last grade can be a kilometre from the camera.
     // Move the focus only after committing a stroke. Keep orbit and zoom.
     const focus=this.drag?.cells&&this.cursor&&this.snapPoint(this.cursor)
+    const level=this.drag?.level,pad=this.drag?.pad
     const before=this.map
     super.finish()
+    if(level!=null&&before!==this.map){
+      this.lastLevel=level
+      this.lastPad={...pad,map:this.map,kind:pad.radius>=40?'town':pad.radius>=30?'village':'camp'}
+      this.inspect()
+    }
     if(focus&&before!==this.map)this.strokeFocus=focus
   }
   setView(){
@@ -516,7 +529,7 @@ export class Editor extends MissionEditor{
     panel.insertAdjacentHTML('beforeend',`
       ${terrainButton()}
       ${packButton()}
-      ${populateButton()}
+      <div class="ed-generators">${featureButton()}${populateButton()}</div>
       ${missionButton()}
       ${operationsButton()}
       <div class="fx-tools"><button class="ed-terrain" data-do="ed-effects" aria-label="Effects library">${ico('layers',17)}<b>Effects</b></button>
@@ -772,15 +785,19 @@ export class Editor extends MissionEditor{
           <dt>${h('save','Ctrl + S')}</dt><dd>Save to this browser</dd>
         </dl>
         <p><b>Asset brush</b> works in both views. Pick an asset and choose Paint or Erase in its inspector. Use <kbd>${h('erase','X')}</kbd> to swap modes and <kbd>${h('smaller larger','[ ]')}</kbd> to change radius. Green dots preview additions and red crosses mark matching centres. Erase affects all scales of that type. Release to commit or press Esc to discard the stroke.</p>
-        <p><b>Performance</b> below the view compares local density, shows overlapping placements and frames busy areas. Open it in 3D for measured scenery and particle counts. The review is optional before export.</p>
+        <p><b>Performance</b> below the view compares local density, shows overlapping placements and frames busy areas. Open it in 3D for measured scenery, grass and water triangles, grass buffer size and particle counts. The review is optional before export.</p>
         <p><b>Warn at</b> sets a personal asset count warning. Use 0 to turn it off. It never stops placement.</p>
-        <p><b>Terrain</b> sets the field size, base, seed and relief. In Paint, draw a Cliff or Canyon, then use Smooth to soften the ground or Flat to level a site at the starting height. Teal shows manual grades. Unpaint restores the base.</p>
+        <p><b>Terrain</b> previews the base before paint or buildings. Try Mountain valley for passes or Foothills for more building space. Highlight gentle slopes while comparing seeds. Packs sets the biome for grass and new trees. Terrain adjusts grass density and removes water features.</p>
+        <p><b>Paint → Flat</b> levels the full circle and blends to the dashed ring. Choose the first point, a local average or a fixed elevation. A 24 m camp or 60 m village stamp offers a building preview on that site. Teal shows manual grades. Unpaint restores the underlying terrain.</p>
+        <p><b>Features</b> finds space for plants, rocks, settlements and shallow water. Choose a quantity and check the map or 3D preview. Turn off buildings for empty sites. Move generated cover can relocate unchanged plants and rocks to make room. Apply commits the preview in one undo step.</p>
+        <p><b>Features → Trees or Shrubs</b> uses the biome in Packs. Turn on Habitat to see suitable ground in green. If you change biome, choose Replace generated trees or shrubs to regrow that layer. Hand edits stay in place.</p>
+        <p><b>Features → Grass</b> sets a density relative to the local biome. Set the default with Whole map or drag a Circle on the map. New circles blend over earlier ones. Select a saved circle to adjust or remove it. Zoom in with 3D to check the grass.</p>
         <p><b>Packs</b> sets a region, pack decoration, roads and fire. Preview the same town by day and night. In 3D, use <b>Find fire</b> to cycle through local fires, <b>Play fire</b> to watch the embers and <b>Pause fire</b> to freeze the view. Pick a townhouse, shop, church, brick factory or warehouse on the map to switch damage. Place a Fire site near an exposed room. Use Mission for fog and lights.</p>
         <p><b>Populate</b> previews a biome in a circle or across the whole field. Click the map to move the circle or drag out its radius. Check the result in 3D before Apply. Undo the batch or select an unchanged plant and choose Remove batch. Edited plants stay.</p>
         <p><b>Walk-in buildings</b> show five-metre door approaches. Red marks overlaps or blocked entrances. Amber marks slopes over 25°. Select a fence, wall or roadblock and use Extend to add a matching span.</p>
         <p><b>Mission</b> sets objectives and initial fire orders. Collect intel uses the first three Intel cases. Press ${h('interact','E')} with an ally for a three-second search at each, then reach extraction. Switching back to rescue keeps the cases. Use <b>3D</b> to preview lighting, sky and fog. Frame a marker, then choose Apply to return to editing. Use <kbd>${h('select','V')}</kbd> to find guards and the two ends of each patrol.</p>
         <p><b>Operations</b> adds up to eight missions on the same map. Select a template, then Add. Choose a start, enemy or objective. Drag its marker or choose Place and drag out a radius. Open a stage to edit its tasks. Compare <b>This seed</b> in solo and co-op. Apply sets the selected mission for Playtest. The original mission remains available as Classic.</p>
-        <p><b>Try a mission</b> with Open → Cinder Lane for a burning street, Iron Junction for five operations, Relay Station for intel, Lantern Pass for a night rescue, Pine Hollow for the forest rescue, Rimrock Pass for the 2 km canyon or Switchback for the alpine rescue. Choose Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
+        <p><b>Try a mission</b> with Open → Larkspur Pass for a generated valley, Cinder Lane for a burning street, Iron Junction for five operations, Relay Station for intel, Lantern Pass for a night rescue, Pine Hollow for the forest rescue, Rimrock Pass for the 2 km canyon or Switchback for the alpine rescue. Choose Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
         <p><b>Play in Ghost Commander</b> with Save, then reload Commander on the same site and choose Solo mission. For a different device, Export here, then use Mission editor → Import → Save in Commander.</p>
       </div>`)
   }
@@ -820,6 +837,7 @@ export class Editor extends MissionEditor{
       [quay,'Coastal harbor · Reach the boats on the north shore'],
       [canalVillage,'512 m · Jungle insertion, canal maze and extraction'],
       [firstLightBasin,'1 km · Recover five intel files in three occupied alpine towns'],
+      [larkspurPass,'Terrain features · A lakeside rescue, forest village and hill town'],
       [junction,'Five operations · Search, defend, sabotage, split up or survive'],
       [infernoMap(),'Inferno · Territory, armor, barrages and events'],
       [emberSquare,'Inferno · A burning avenue under heavy combined-arms fire'],
@@ -932,9 +950,13 @@ export class Editor extends MissionEditor{
         if(this.draft||this.drag){toast('Finish the current edit before configuring the mission.');break}
         new MissionPanel(this,id==='ed-packs')
         break
-      case 'ed-populate':
+      case 'ed-build-pad':
+        if(!this.drag&&this.lastPad?.map===this.map)new FeaturePanel(this,this.lastPad)
+        break
+      case 'ed-features':case 'ed-populate':
         if(this.draft||this.drag){toast('Finish the current edit before populating the map.');break}
-        new PopulationPanel(this)
+        if(id==='ed-features')new FeaturePanel(this)
+        else new PopulationPanel(this)
         break
       case 'ed-pop-remove':{
         const batch=populationBatch(this.map,this.sel?.index)

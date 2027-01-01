@@ -15,7 +15,7 @@ const trees=`<svg width="25" height="24" viewBox="0 0 26 24" aria-hidden="true" 
 </svg>`
 export function populateButton(){
   return `<button class="ed-terrain ed-populate" data-do="ed-populate" title="Preview a seeded mix of buildings, cover or vegetation">
-    ${trees}<b>Populate</b><span>Biome scatter</span>${ico('sliders',17)}</button>`
+    ${trees}<b>Populate</b></button>`
 }
 
 function settingsPanel(s){
@@ -44,10 +44,11 @@ function settingsPanel(s){
   </div>`
 }
 
-function previewPanel(s,bound){
+function previewPanel(s,bound,features){
+  const area=features?'Search area':'Scatter area'
   return `<div class="ed-pop-preview">
-    <div class="cap row between">Scatter area ${iconBtn('target','ed-pop-frame','Frame scatter area (F)')}</div>
-    <div class="ed-modes" role="group" aria-label="Scatter area">
+    <div class="cap row between">${area} ${iconBtn('target','ed-pop-frame','Frame '+area.toLowerCase()+' (F)')}</div>
+    <div class="ed-modes" role="group" aria-label="${area}">
       <button data-do="ed-pop-circle">Circle</button><button data-do="ed-pop-whole">Whole map</button>
     </div>
     <div id="ed-pop-area">
@@ -57,18 +58,23 @@ function previewPanel(s,bound){
     </div>
     <p class="muted" id="ed-pop-hint"></p>
     <div class="ed-pop-results" role="status" aria-live="polite">
-      <div class="cap">Preview</div>
+      <div class="row between"><span class="cap" id="ed-pop-state">Preview</span>
+        ${features?'<button data-do="ed-pop-compare" id="ed-pop-compare" hidden>Show original</button>':''}
+      </div>
       <div class="ed-pop-counts">
-        <div><strong id="ed-pop-count"></strong>proposed</div>
+        <div><strong id="ed-pop-count"></strong><span id="ed-pop-unit">${features?'placed':'proposed'}</span></div>
         <div><strong id="ed-pop-total"></strong>assets after</div>
       </div>
       <div id="ed-pop-breakdown"></div>
       <small id="ed-pop-warning" class="orange" hidden></small>
       <p id="ed-pop-status"></p>
+      ${features?`<div id="ed-pop-focus" hidden></div><div id="ed-pop-resize" hidden></div>
+        <button id="ed-pop-growth" data-do="ed-pop-growth" aria-pressed="false" hidden>
+          ${ico('eye',16)} <span></span><small></small></button>`:''}
       <div id="ed-pop-run" hidden>${btn('Generate preview','ed-pop-run','eye','slim wide')}</div>
     </div>
     <div class="ed-pop-actions">
-      <small class="muted">Apply in one undo step. Select an item later to remove its batch.</small>
+      <small class="muted">Apply in one undo step.${features?'':' Select an item later to remove its batch.'}</small>
       <div class="ed-io">${btn('Cancel','ed-pop-cancel','','slim')+btn('Apply','ed-pop-apply','check','primary slim')}</div>
     </div>
   </div>`
@@ -77,13 +83,13 @@ function previewPanel(s,bound){
 // This tool never replaces MapEdits.map until Apply. The regular map and
 // camera controls remain live, including pan and zoom on a 2 km operation.
 export class PopulationPanel{
-  constructor(editor){
+  constructor(editor,features){
     const {bound}=editor.chart,point=editor.selectedPoint()??editor.view?.pose??editor.mapPoint(.5,.5)
     this.editor=editor
     this.original=editor.map
     this.result={items:[]}
-    const s=this.settings={...populationSettings(editor.map),...editor.lastPopulation}
-    if(editor.selectedPoint()||!editor.lastPopulation){
+    const s=this.settings=features?.settings??{...populationSettings(editor.map),...editor.lastPopulation}
+    if(editor.selectedPoint()||!features&&!editor.lastPopulation){
       s.x=round(point.x);s.z=round(point.z)
       s.whole=false
     }
@@ -92,8 +98,8 @@ export class PopulationPanel{
     editor.cursor=null
     this.locked=$$('#screen .bar button:not(:disabled),[data-do=ed-undo]:not(:disabled),[data-do=ed-redo]:not(:disabled)')
     for(const b of this.locked)b.disabled=true
-    $('.ed-palette').insertAdjacentHTML('beforeend',settingsPanel(s))
-    $('.ed-inspector').insertAdjacentHTML('beforeend',previewPanel(s,bound))
+    $('.ed-palette').insertAdjacentHTML('beforeend',features?.html??settingsPanel(s))
+    $('.ed-inspector').insertAdjacentHTML('beforeend',previewPanel(s,bound,features))
     $('.ed-body').classList.add('ed-populating')
     for(const panel of $$('.ed-pop-settings,.ed-pop-preview')){
       panel.parentNode.scrollTop=0
@@ -127,6 +133,9 @@ export class PopulationPanel{
     this.target=s.count??auto
     field('spacing-value').textContent=s.spacing+' m'
     field('slope-value').textContent=s.slope+'°'
+    this.queue(changed)
+  }
+  queue(changed){
     clearTimeout(this.pending)
     if(!changed){this.preview();return}
     this.waiting()
@@ -141,7 +150,7 @@ export class PopulationPanel{
   }
   updateCount(){
     const {assetCount,warnAt}=this.editor
-    const total=assetCount+this.result.items.length
+    const total=assetCount+this.result.items.length-(this.result.replaced??0)
     field('total').textContent=total
     field('warning').hidden=!warnAt||total<warnAt
     field('warning').textContent='Asset warning reached · '+warnAt
@@ -149,12 +158,12 @@ export class PopulationPanel{
   preview(explicit=false){
     // A 2 km map can request hundreds of thousands of plants. Don't
     // rebuild that scene on every slider tick or partially typed number.
-    const manual=!explicit&&this.target>(this.settings.biome==='block'?100:5000)
+    const manual=!explicit&&!this.settings.kind&&this.target>(this.settings.biome==='block'?100:5000)
     field('run').hidden=!manual
     if(manual)return this.showResult({items:[],error:'Target '+this.target+'. Large previews take longer and may exceed browser memory.'})
     // Give the author a chance to cancel or revise a large scatter. Both
     // read() and close() clear the pending slice. No partial map is shown.
-    const work=populationSteps(this.original,{...this.settings})
+    const work=this.compute(this.original,{...this.settings})
     let reportAt=0
     const advance=()=>{
       const end=performance.now()+12
@@ -173,21 +182,23 @@ export class PopulationPanel{
     }
     advance()
   }
+  compute(map,s){return populationSteps(map,s)}
+  get previewMap(){return this.result.map}
   showResult(result){
     this.pendingPreview=false
     this.result=result
-    const {items,target,error,warning}=result
-    field('count').textContent=items.length
+    const {items,target,error,warning,idle}=result
+    field('count').textContent=result.found??items.length
     this.updateCount()
     const counts={}
     for(const o of items)counts[kind(o)]=(counts[kind(o)]??0)+1
     field('breakdown').innerHTML=Object.entries(counts).map(([k,n])=>
       `<div><i class="ed-symbol-${k}" style="background:${colors[k]}"></i>${label(k)}<span>${n}</span></div>`).join('')
     const partial=items.length<target?'Only '+items.length+' of '+target+' fit. ':''
-    const note=error||partial+(warning||'Both squads have clear routes.')
+    const note=error||idle||partial+(warning||'Both squads have clear routes.')
     field('status').textContent=note
-    field('status').className=error||warning?'orange':'sea'
-    $('[data-do=ed-pop-apply]').disabled=!!error
+    field('status').className=error||warning?'orange':idle?'muted':'sea'
+    $('[data-do=ed-pop-apply]').disabled=!!(error||idle)
     this.editor.draw()
   }
   updateArea(){
@@ -199,8 +210,8 @@ export class PopulationPanel{
       this.editor.view?'Orbit or pan to check the scene. Switch to Map to drag a new circle.':
       'Click to move the centre. Drag out to set the radius.'
   }
-  frame(){
-    const ed=this.editor,s=this.settings
+  frame(s=this.settings){
+    const ed=this.editor
     if(!s.whole&&!circleValid(s,ed.chart.bound))return
     if(ed.view){
       const p=s.whole?this.result?.items[0]??{x:0,z:0}:s
@@ -245,18 +256,22 @@ export class PopulationPanel{
       case 'ed-pop-frame':this.frame();break
       case 'ed-pop-cancel':this.close();break
       case 'ed-pop-apply':{
-        if(this.pendingPreview||this.result.error||ed.map!==this.original||ed.drag)return
+        if(this.pendingPreview||this.result.error||this.result.idle||ed.map!==this.original||ed.drag)return
         const {items,map}=this.result
-        ed.lastPopulation={...s}
+        const message=this.applied(s,items)
         if(!s.whole&&!ed.view)ed.strokeFocus={x:s.x,z:s.z}
         this.close()
         if(ed.change(()=>map)){
           if(ed.view?.indexed===map)ed.view.geometryKey=ed.lastTerrain
-          toast(items.length+' objects added. Undo removes the batch.')
+          toast(message)
         }
         break
       }
     }
+  }
+  applied(s,items){
+    this.editor.lastPopulation={...s}
+    return items.length+' objects added. Undo removes the batch.'
   }
   close(){
     const ed=this.editor

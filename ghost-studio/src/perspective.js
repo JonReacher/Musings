@@ -127,7 +127,7 @@ export class Perspective{
     this.element.remove()
   }
   rebuild(){
-    const preview=this.editor.population?.result?.map,operation=this.editor.operationPanel
+    const panel=this.editor.population,preview=panel?.previewMap,operation=this.editor.operationPanel
     const map=preview??operation?.scene??this.editor.missionPanel?.preview??this.editor.map
     const lastTerrain=preview??operation?.geometryKey??this.editor.lastTerrain
     const options=map.version>=3?map.environment:environmentDefaults,night=options.time==='night'
@@ -145,6 +145,15 @@ export class Perspective{
     // Guard movement, selection and renaming only change the overlay.
     const sameScene=this.env&&lastTerrain===this.geometryKey&&map.seed===this.seed&&this.lighting===lighting&&
        this.extract.x===extract.x&&this.extract.z===extract.z
+    // Consecutive grass previews and their Before view share one document.
+    // Keep the room plans, shadows, collision and all other meshes intact.
+    const grassSource=panel?.result.grass&&map.landform?.size?panel.original:null
+    if(grassSource&&this.grassSource===grassSource&&this.env?.assetQuality===assetQuality&&!sameScene){
+      this.env.cover.updateGrass.setCover(map.landform)
+      this.geometryKey=lastTerrain
+      this.renderer.lastCam=''
+      return true
+    }
     if(sameScene&&this.env.assetQuality===assetQuality){
       // A visibility or exposure preview needs only the finished frame.
       // Keep the terrain, light field, foliage and pick meshes intact.
@@ -168,7 +177,8 @@ export class Perspective{
     // the terrain mesh. Leave out all solids to place beneath roofs and to
     // avoid raycasting every terrain triangle on every pointer sample.
     this.surface=new World({items:[],roads:[],terrain:world.terrain})
-    this.env=environment(this.scene,{map:m,world,extract,night},assetQuality)
+    this.grassSource=grassSource
+    this.env=environment(this.scene,{map:m,world,extract,night,previewGrass:!!grassSource},assetQuality)
     this.fireButton.hidden=!this.env.fire
     // Fire sorts its sites back to front at every frame. Keep the tour in
     // author order, starting with any buildings that have burning windows.

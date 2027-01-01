@@ -1,16 +1,38 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Batch} from '../src/mesh.js'
-import {emptyMap,item,roadDist} from '../src/world.js'
+import {emptyMap,item,roadDist,rng} from '../src/world.js'
 import {regionNames,theaterDefaults} from '../src/theater.js'
 import {bakeStreets,disturbedSoil,pavingTile} from '../src/paving.js'
-import {fieldSurface,streetTone} from '../src/field-surface.js'
+import {fieldSurface,meadowGrain,streetTone} from '../src/field-surface.js'
 import {fieldCover,groundTones,regionalFoliage,surfaceFor} from '../src/regions.js'
 import {regionalHorizon,regionalRim} from '../src/horizon.js'
 
 const settings=(region,roads='trail',detail='high')=>({...theaterDefaults,region,roads,detail})
 const map=(region,roads)=>({...emptyMap(),version:4,theater:settings(region,roads)})
 const regions=Object.keys(regionNames).filter(k=>k!=='classic')
+
+test('turf and trail grain avoid repeating along the texture axes and rotated diagonals',()=>{
+  // White noise isolates the UV mapping from the source photograph.
+  // Check both the old mirror periods and the two rotated 512 px lattices.
+  const roll=rng(97),page=Uint32Array.from({length:512**2},()=>
+    Math.floor(256*roll())|(Math.floor(256*roll())<<16))
+  for(const street of [false,true])for(const high of [false,true]){
+    const dx=street?230:460,dz=street?103:205
+    const shifts=[[512,0],[0,512],[1024,0],[0,1024],[2048,0],[dx,dz],[-dz,dx],
+      street?[131,-314]:[261,-628]]
+    for(const [x,z] of shifts)for(const channel of [0,16]){
+      let aa=0,bb=0,ab=0
+      const grain=(u,v)=>((meadowGrain(page,u,v,street,high)>>channel)&255)-127.5
+      for(let u=-1827;u<2000;u+=47)for(let v=-2012;v<2000;v+=41){
+        const a=grain(u,v),b=grain(u+x,v+z)
+        aa+=a*a;bb+=b*b;ab+=a*b
+      }
+      assert.ok(aa>1e7,'Lost fine contrast')
+      assert.ok(Math.abs(ab)/Math.sqrt(aa*bb)<.07,'Repeat at '+x+', '+z)
+    }
+  }
+})
 
 test('street distances agree with the world at turns, crossings, duplicate points and clipped ends',()=>{
   const roads=[

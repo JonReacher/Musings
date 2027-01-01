@@ -6,6 +6,8 @@ import {tint,makeTexture} from './mesh.js'
 import {Village,materials} from './surfaces.js'
 import {populate,ROCK,PLANK,STEEL,LAMP} from './scenery.js'
 import {groundMask,makeTerrain} from './ground.js'
+import {waterSurface} from './water-surface.js'
+import {meadowPatches} from './meadow.js'
 import {fieldCover,sandy,surfaceFor} from './regions.js'
 import {regionalHorizon,regionalRim} from './horizon.js'
 import {sunUniforms} from './sun.js'
@@ -80,7 +82,7 @@ export function preload(map,assetQuality){
     },undefined,done)
     tex.userData.loaded=ready
     if(sky)tex.wrapS=T.MirroredRepeatWrapping
-    if(name==='grass'||name==='desertSoil'){tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;tex.anisotropy=2}
+    if(name==='grass'||name==='desertSoil'){tex.wrapS=tex.wrapT=high&&name==='grass'?T.RepeatWrapping:T.MirroredRepeatWrapping;tex.anisotropy=2}
   }
   return library
 }
@@ -278,9 +280,10 @@ export function environment(scene,sim,assetQuality='basic'){
     tiles.delete(main.key)
   }
   for(const batch of tiles.values())pack(batch)
+  const water=waterSurface(scene,scenery,sim.world.terrain,uniform,sim.map)
   const treeCount=options?.backdrop==='open'?authoredTrees:trees.length
   const cover=foliage(scene,trees,bushes,sim,uniform,random,high,treeCount)
-  return {assetQuality,sky,air,night,fire,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  return {assetQuality,sky,air,night,fire,scenery,water,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
@@ -298,12 +301,11 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
   const street=streetSurface(sim.map)
   const settings=surfaceFor(sim.map),region=settings?.region??'classic'
   const basic=settings?.detail==='basic',soil=uniforms.shadowTex.value.userData.soil
-  // Keep the existing grass budget on large maps without creating one
-  // draw call per tuft. Root coordinates are packed as signed shorts.
-  const patch=generated&&bound>=256?80:20,columns=Math.ceil(2*bound/patch)
+  // Root coordinates are packed as signed shorts.
+  const patch=20,columns=Math.ceil(2*bound/patch)
   const precision=bound>500?32:bound>112?64:256
   const library=high?detailed:files
-  const grassTex=library['tufts-'+region]??=tufts(region,high)
+  const grassTex=library['tufts-'+(arid?'siesta':region)]??=tufts(region,high,high&&!arid)
   const broadleaf=high&&sim.map.version>=4&&!basic&&sim.map.items.some(o=>
     o.k==='hedge'||o.k==='oak'||o.k==='poplar')
   const scrubTex=broadleaf?(library['crown-'+region]??=broadleafMap(region)):
@@ -313,13 +315,15 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
     // mixes transparent black into the small blades and needles.
     map.premultiplyAlpha=true
     const p=[],uv=[],color=[],idx=[]
-    function quad(x,y,z,w,h,r,l,u=1,v=1,bottom=0,u0=0,raised=false){
-      const a=Math.cos(r)*w*.5,b=Math.sin(r)*w*.5
+    function quad(x,y,z,w,h,r,l,u=1,v=1,bottom=0,u0=0,raised=false,lean=0,roll=0){
+      const c=Math.cos(r),s=Math.sin(r),a=c*w*.5,b=s*w*.5
       const k=p.length/3
       const scrub=map===scrubTex&&isMission(sim.map)
       const surface=scrub?sim.world.meshGround:height
-      const slope=!raised&&(grass||scrub)?(surface(x+a,z+b)-surface(x-a,z-b))*.5:0
-      p.push(x-a,y-slope,z-b,x+a,y+slope,z+b,x+a,y+h+slope,z+b,x-a,y+h-slope,z-b)
+      const slope=!raised&&(grass||scrub)?(surface(x+a,z+b)-surface(x-a,z-b))*.5:roll
+      const dx=s*lean*.5,dz=-c*lean*.5
+      p.push(x-a-dx,y-slope,z-b-dz,x+a-dx,y+slope,z+b-dz,
+        x+a+dx,y+h+slope,z+b+dz,x-a+dx,y+h-slope,z-b+dz)
       uv.push(u0,bottom,u,bottom,u,v,u0,v);color.push(l*.62,l*.62,l,l)
       idx.push(k,k+1,k+2,k,k+2,k+3)
     }
@@ -370,12 +374,13 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
             }
             float light=tuft.w*(1./16384.);
             wp.y-=sink;
+            float bend=${high&&!arid?'1.-fract(2.*uv.y)':'1.-uv.y'};
             #ifdef ENHANCED
             // Both cards in a clump bend together, anchored at the roots.
             float breeze=sin(frameClock*1.43+dot(root,vec2(1.11,.63)));
-            wp.xz+=vec2(.034,.013)*breeze*(1.-uv.y);
+            wp.xz+=vec2(.034,.013)*breeze*bend;
             #else
-            wp.x+=sin(frameClock*1.56+wp.z*.86+wp.x*1.93)*.025*(1.-uv.y);
+            wp.x+=sin(frameClock*1.56+wp.z*.86+wp.x*1.93)*.025*bend;
             #endif
           `:''}
           // Keep comparison samplers out of the ANGLE D3D11 vertex program.
@@ -411,7 +416,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
           #ifdef ENHANCED
           // Let the premultiplied mip chain carry partial coverage. Move
           // the discard below the visible knee to avoid popping leaf tips.
-          float tip=${grass||brush?'1.-vuv.y':'vuv.y'};
+          float tip=${grass&&high&&!arid?'1.-fract(2.*vuv.y)':grass||brush?'1.-vuv.y':'vuv.y'};
           float cover=smoothstep(.08,.70,tex.a);
           // Fade the thin edge-on card before it can draw a bright line
           // across the other half of its tuft or crown.
@@ -421,6 +426,12 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
           float aspect=abs(dx.x*dy.y-dx.y*dy.x)/max(dx.x*dx.x+dy.x*dy.x,1e-10);
           ${grass?`
             cover*=smoothstep(.11,.43,tip)*smoothstep(.15,.78,aspect);
+          `:brush&&broadleaf?`
+            // A tilted spray can collapse in either direction. Normalize
+            // by both axes and skip slivers before they write sky depth.
+            float area=abs(dx.x*dy.y-dx.y*dy.x)/max(dot(dx,dx)+dot(dy,dy),1e-10);
+            cover*=smoothstep(.106,.238,area);
+            if(cover<.24)discard;
           `:brush?`
             cover*=facing*smoothstep(.12,.58,aspect);
           `:`
@@ -435,7 +446,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
             if(tex.a<.20)discard;
             float cover=smoothstep(.077,.605,tex.a);
             // Hide the narrow vertical slice from an edge-on scrub card.
-            ${brush?'cover*=facing;if(cover<.04)discard;':''}
+            ${brush?`cover*=facing;if(cover<${broadleaf?'.25':'.04'})discard;`:''}
           `}
           #endif
           // Reject empty texels before sampling the shadow atlas.
@@ -543,8 +554,13 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
     const meadow=meadows.get(key)
     for(let j=0;j<2;j++)meadow.quad(x,y,z,s*1.95,s,r+PI*.5*j,.87+random()*.26,uva+.498,0,1,uva+.002)
   }
-  const [count,scale]=fieldCover[region],budget=arid?32000:basic?Math.round(count*.6):count
-  for(let i=0;i<budget;i++)tuft(random()*2*bound-bound,random()*2*bound-bound,scale)
+  const grass=new T.Group()
+  let updateGrass
+  if(arid){
+    for(let i=0;i<32000;i++)tuft(random()*2*bound-bound,random()*2*bound-bound,fieldCover[region][1])
+  }else{
+    updateGrass=meadowPatches(grass,layer(grassTex,true).add,sim,uniforms.shadowTex.value.userData,high,precision)
+  }
   // Bunchgrass collects in sheltered pockets around the foot of a rock
   // or cactus. Reuse the existing short-range grass batches and culling.
   if(arid)for(const o of sim.map.items){
@@ -556,7 +572,6 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
       for(let i=0;i<4;i++)tuft(x+random()-.5,z+random()-.5,1.57-i*.21)
     }
   }
-  const grass=new T.Group()
   let shared
   for(const [key,tile] of meadows){
     const mesh=staticBounds(tile.add(grass,shared),1)
@@ -567,7 +582,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
   scene.add(grass)
   const forest=pines.add(),brush=scrub.add()
   const orders=[new CardOrder(forest,24,true),new CardOrder(brush,24)]
-  return {pines:forest,scrub:brush,orders,grass,grassTex,scrubTex}
+  return {pines:forest,scrub:brush,orders,grass,grassTex,scrubTex,updateGrass}
 }
 function addDetails(sim,r,tile,poles){
   const spans=[],{height,bound}=sim.world

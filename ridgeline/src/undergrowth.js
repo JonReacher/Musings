@@ -49,22 +49,29 @@ function fronds(c,r,baseX,baseY,leaf,tip){
   }
 }
 
-// Seeded silhouette cards. Two distinct groups on one sheet, a dense dark
-// root mat, arching blades, and a much sparser crown of warm seed heads.
-export function tufts(region='classic',high=false){
-  return makeTexture(512,256,(c,w,h)=>{
+// High fields use four quarters of the same atlas. A meadow, a dry
+// tussock, occasional wildflowers or ferns, and the taller bank sedges.
+export function tufts(region='classic',high=false,meadow=false){
+  return makeTexture(512,meadow?512:256,c=>{
     const r=rng(741)
-    const local=region!=='classic',palette=regionalFoliage(region)
-    for(let col=0;col<2;col++){
-      c.save();c.translate(col*256,0)
-      for(let j=0;j<183;j++){
-        const x=11+232*r(),y=h+2-r()*28,lean=(x-128)*.31+(r()-.5)*74
+    const h=256,local=region!=='classic'
+    for(let col=0;col<(meadow?4:2);col++){
+      const bank=col===3,dry=meadow&&col===1
+      const palette=regionalFoliage(bank&&region!=='snow'?'alpine':region)
+      c.save();c.translate((col%2)*256,col>1?256:0)
+      c.beginPath();c.rect(0,0,256,256);c.clip()
+      for(let j=0;j<(bank?134:dry?145:183);j++){
+        const x=11+232*r(),y=h+2-r()*(meadow?42:28),lean=((x-128)*.31+(r()-.5)*74)*(bank?.63:1)
         const full=Math.pow(Math.sin(x/256*PI),.8)
-        const head=j%13===0
-        const size=(head?155+r()*70:24+r()*(col?118:155))*full+14
+        const head=j%(bank?9:meadow&&!dry?23:13)===0
+        const size=(head?155+r()*70:bank?87+r()*129:24+r()*(col?118:155))*full+14
         const dx=Math.max(3,Math.min(253,x+lean)),dy=Math.max(9,y-size),m=r(),b=.82+r()*1.67
         const g=c.createLinearGradient(0,254,0,dy)
-        if(local){
+        if(dry&&region!=='snow'){
+          g.addColorStop(0,css(palette.shade))
+          g.addColorStop(.57,css(tint(palette.tip,.49+.4*m)))
+          g.addColorStop(1,css(tint(region==='desert'?0xe6bc7e:0xc6ae6f,.76+.3*m)))
+        }else if(local||bank){
           g.addColorStop(0,css(palette.shade))
           g.addColorStop(.54,css(tint(palette.leaf,.78+.46*m)))
           g.addColorStop(1,css(tint(palette.tip,.78+.31*m)))
@@ -77,14 +84,15 @@ export function tufts(region='classic',high=false){
         c.quadraticCurveTo(x+lean*.13-b,dy+size*.28,dx,dy)
         c.quadraticCurveTo(x+lean*.13+b*.84,dy+size*.36,x+b,y);c.fill()
         if(head){
-          c.fillStyle=local?css(tint(palette.tip,1.15)):col?'#ebdca4':'#d2bd80'
+          c.fillStyle=bank?'#927043':local?css(tint(palette.tip,1.15)):col?'#ebdca4':'#d2bd80'
           for(let k=0;k<4;k++){
             c.beginPath();c.ellipse(dx-k*(dx-x)*.033,dy+6*k,1.7,6,(k%2?.47:-.45)+lean*.016,0,TAU);c.fill()
           }
         }
       }
-      if(high&&region!=='snow')wildflowers(c,col)
-      if(region==='tropical'||region==='forest'&&col)fronds(c,r,128,h,palette.leaf,palette.tip)
+      if(high&&region!=='snow'&&(!meadow||col===2))wildflowers(c,col)
+      if((region==='tropical'||region==='forest'&&col)&&(!meadow||col===2||region==='tropical'&&!col))
+        fronds(c,r,128,h,palette.leaf,palette.tip)
       c.restore()
     }
   })

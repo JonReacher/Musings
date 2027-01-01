@@ -154,6 +154,8 @@ def exercise(browser):
     for metric in ('draw calls', 'triangles', 'fire particles', 'collision shapes', 'baked fixtures'):
         assert re.search(r'[1-9][\d,]* '+metric, observed), observed
     assert 'MiB of light maps' in observed
+    assert re.search(r'Includes [\d,]+ grass and 0 water triangles', observed), observed
+    assert 'reserved for grass geometry' in observed
     assert exported('performance-export') == raw
     assert draft() == raw
     click('map')
@@ -175,6 +177,24 @@ def exercise(browser):
     key('Escape')
     assert draft() == blocked
     assert '0 of 3' in find('#ed-check').text_content()
+
+    # Inspect the lakeshore in the shipped example. Reserve capacity for
+    # unvisited patches, but include only submitted triangles in the frame.
+    valley = json.loads((ROOT/'examples/larkspur-pass/larkspur-pass.json').read_text())
+    upload(valley)
+    click('3d')
+    tab.wait_for_selector('.ed-perspective[data-ready=true]')
+    click('fit')
+    for _ in range(6):
+        click('in')
+    overview = find('.ed-overview canvas').bounding_box()
+    tab.mouse.click(overview['x'] + overview['width']*148/320, overview['y'] + overview['height']*210/320)
+    tab.evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))')
+    click('performance')
+    shore = find('[data-measured]').text_content()
+    assert re.search(r'Includes [1-9][\d,]* grass and [1-9][\d,]* water triangles', shore), shore
+    assert 'MiB reserved for grass geometry' in shore
+    assert draft() == valley
     assert not errors, errors
     print('Performance review passed for layout, overlaps, local costs, 3D counters, warning, routes, history and export.')
 

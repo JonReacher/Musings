@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto'
 import {once} from 'node:events'
 import {arch,cpus,release,platform} from 'node:os'
 import assert from 'node:assert/strict'
-import {cases,operations,battlefield,command} from './battlefield-scenarios.mjs'
+import {cases,operations,landscapes,battlefield,command} from './battlefield-scenarios.mjs'
 import {ASSET_QUALITY,defaultAssets} from '../src/asset-quality.js'
 
 const path=name=>fileURLToPath(new URL(name,import.meta.url))
@@ -30,7 +30,7 @@ for(const k of numbers){
 if(opt.frames<12||opt.width*opt.height>1920*1080)throw Error('Use 12 or more frames at up to 1080p')
 if(!backends.every(k=>['worker','cpu','js','gpu'].includes(k)))throw Error('Use worker, cpu, js or gpu')
 if(!Object.hasOwn(ASSET_QUALITY,opt.assets))throw Error('Use --assets basic or --assets high')
-const choices=[...cases,...operations]
+const choices=[...cases,...operations,...landscapes]
 if(!scenes.every(k=>choices.includes(k)))throw Error('Use '+choices.join(', '))
 const pictures=new Set(opt.pictures?opt.pictures.split(',').map(Number):[])
 for(const k of pictures){

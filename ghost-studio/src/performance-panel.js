@@ -30,10 +30,11 @@ function measurements(view,map){
   if(!data)return `<div class="ed-measure"><strong>${ico('cube',18)}3D preview</strong><p>${view?
     'The view is updating. Reopen this review after it settles.':
     'Frame an area in 3D and reopen Performance to see the drawing work for that camera.'}</p></div>`
-  const {width,height,calls,triangles,lights,particles,solidCount,lightBytes}=data
+  const {width,height,calls,triangles,lights,particles,solidCount,lightBytes,grassBytes,grassTriangles,waterTriangles}=data
   return `<div class="ed-measure" data-measured>
     <strong>${ico('cube',18)}Last 3D frame · ${width} × ${height}</strong>
-    <p>${count(calls,'draw call')} · ${number(triangles)} triangles · ${count(particles,'fire particle')}. Includes terrain. Playtest to include moving squads.</p>
+    <p>${count(calls,'draw call')} · ${number(triangles)} triangles · ${count(particles,'fire particle')}. Playtest to include moving squads.</p>
+    <p>Includes ${number(grassTriangles)} grass and ${number(waterTriangles)} water triangles. ${grassBytes?memory(grassBytes)+' reserved for grass geometry.':''}</p>
     <p>Whole map · ${count(solidCount,'collision shape')} · ${count(lights,'baked fixture')}${lightBytes?' · '+memory(lightBytes)+' of light maps':''}</p></div>`
 }
 

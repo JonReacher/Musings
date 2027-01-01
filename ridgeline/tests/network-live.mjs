@@ -153,6 +153,7 @@ async function direct(){
   await infernoFire()
   await village()
   await canyon()
+  await larkspur()
   await lantern()
   await relayStation()
   await belfry(false)
@@ -724,6 +725,29 @@ async function canyon(){
   host.sendState()
   await until(()=>b.pings[1]?.z===860)
   console.log('Rimrock Pass transferred over direct WebRTC at night with identical terrain and a distant Bravo marker.')
+}
+async function larkspur(){
+  const example=new URL('../../ghost-studio/examples/larkspur-pass/larkspur-pass.json',import.meta.url)
+  const map=editableMap(JSON.parse(await readFile(example,'utf8')))
+  const [host,guest]=await connectDirect(map,false)
+  const a=host.app.sim,b=guest.app.sim
+  assert.equal(host.partner.landscape,true)
+  assert.deepEqual(b.map.landform,map.landform)
+  assert.equal(b.map.theater.region,'forest')
+  assert.equal(b.map.items.length,map.items.length)
+  const {waterBodies,grassZones}=b.map.landform
+  assert.equal(waterBodies.length,3)
+  assert.equal(grassZones.length,2)
+  for(const {x,z,radius} of [...waterBodies,...grassZones]){
+    for(let i=-radius;i<=radius;i++)assert.equal(b.world.height(x+i,z),a.world.height(x+i,z))
+  }
+  const {x,z,level}=waterBodies[0]
+  assert(b.world.height(x,z)<level)
+  guest.command('order',[0,'rally',pos(x,z)])
+  await until(()=>a.pings[1]?.x===x)
+  host.sendState()
+  await until(()=>b.pings[1]?.z===z)
+  console.log('Larkspur Pass transferred terrain, water beds, local grass and a rally point in the lake over direct WebRTC.')
 }
 async function village(){
   const [h,g]=await connectDirect(siestaMap())

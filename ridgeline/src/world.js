@@ -452,6 +452,10 @@ export class World {
     if(Math.max(Math.abs(x),Math.abs(z))>this.bound-pad)return true
     const bodies=this.traffic??this.mobiles
     if(bodies&&mobileBlocked(bodies,x,z,pad,ignore))return true
+    return this.staticBlocked(x,z,pad,mesh)
+  }
+  // Cover generated on demand must never depend on a passing vehicle.
+  staticBlocked(x,z,pad,mesh=false){
     const q=this.cells[this.grid.index(x,z)]
     if(!q)return false
     for(let i=0;i<q.length;i++){

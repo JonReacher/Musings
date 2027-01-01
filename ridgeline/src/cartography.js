@@ -1,4 +1,5 @@
 import {hasVillage,villagePlan} from './canal-village.js'
+import {waterTriangles} from './water.js'
 import {heightRows,at,fieldTypes,types,size,PI,TAU,rng,actors,clamp,pos,alpine} from './world.js'
 import {EXFIL,leaders} from './sim.js'
 import {squadRoutes} from './orders.js'
@@ -220,6 +221,18 @@ function landscape({map,X,S,terrain,live},canvas=mapCanvas(),viewport){
   }else c.drawImage(contours(terrain,S),0,0)
   c.lineJoin='round';c.lineCap='round'
   if(hasVillage(map))villagePlan(c,X,map)
+  for(const w of terrain.waters??[]){
+    const bank=new Path2D()
+    c.beginPath()
+    waterTriangles(w,terrain.height,(a,b,d)=>{
+      c.moveTo(X(a.x),X(a.z));c.lineTo(X(b.x),X(b.z));c.lineTo(X(d.x),X(d.z));c.closePath()
+      for(const [p,q] of [[a,b],[b,d],[d,a]])if(!p.depth&&!q.depth){
+        bank.moveTo(X(p.x),X(p.z));bank.lineTo(X(q.x),X(q.z))
+      }
+    })
+    c.fillStyle='#346f80';c.fill()
+    c.strokeStyle='#8bc4c9';c.lineWidth=Math.max(1,S*.44);c.stroke(bank)
+  }
   if(streetSurface(map)){
     for(const r of map.roads)route(c,X,r,'#bfb39f',8*S)
     for(const r of map.roads)route(c,X,r,'#626362',5.6*S)

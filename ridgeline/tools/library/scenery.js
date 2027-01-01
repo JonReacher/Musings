@@ -209,18 +209,19 @@ async function leaves(high,fir,angle,tree){
     await img.decode()
   }
   const p=[],uv=[],ix=[]
-  const card=(x,y,z,w,h,r,rows)=>{
-    const a=Math.cos(r)*w,b=Math.sin(r)*w
+  const card=(x,y,z,w,h,r,rows,lean=0,roll=0)=>{
+    const c=Math.cos(r),s=Math.sin(r),a=c*w,b=s*w
     for(const [v,t,ty=1-v] of rows){
-      const top=y+h*v,k=p.length/3
-      p.push(x-a*t,top,z-b*t,x+a*t,top,z+b*t)
+      const top=y+h*v,k=p.length/3,dx=s*lean*(v-.5),dz=-c*lean*(v-.5)
+      p.push(x-a*t+dx,top-roll,z-b*t+dz,x+a*t+dx,top+roll,z+b*t+dz)
       uv.push(.5-t,ty,.5+t,ty)
       if(v!==rows[0][0])ix.push(k-2,k-1,k+1,k-2,k+1,k)
     }
   }
   if(tree){
     const cards=high?crownCards:packCards
-    cards(tree,()=>0,(x,y,z,w,h,r,light,u,top,bottom)=>card(x,y,z,w,h,r,[[0,.5,bottom],[1,.5,top]]))
+    cards(tree,()=>0,(x,y,z,w,h,r,light,u,top,bottom,u0,raised,lean,roll)=>
+      card(x,y,z,w,h,r,[[0,.5,bottom],[1,.5,top]],lean,roll))
   }else if(fir){
     for(let n=0;n<2;n++)card(0,-.18,0,5.89,12.7,angle+n*Math.PI*.5,[[.123,.4],[.62,.4],[1,.078]])
   }else for(let n=0;n<4;n++)card(Math.sin(2*n)*.45,-.17,Math.cos(2*n)*.42,2.44,1.66+.18*Math.sin(n*2),n*Math.PI*.25,[[0,.5],[1,.5]])

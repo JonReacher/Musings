@@ -132,13 +132,21 @@ test('broadleaf cutouts fit the existing card sorter, even for one rotated hedge
     const tree=item(k,5,4,rotation,1.23),ground=(x,z)=>.03*x-.09*z
     const counts=[]
     for(const draw of [packCards,crownCards]){
-      let cards=0
-      draw(tree,ground,(x,y,z,w,h,yaw,light,u,v,base)=>{
-        assert([x,y,z,w,h,yaw,light,u,v,base].every(Number.isFinite))
+      let cards=0,outward=0,inward=0
+      draw(tree,ground,(x,y,z,w,h,yaw,light,u,v,base,u0,raised,lean=0,roll=0)=>{
+        assert([x,y,z,w,h,yaw,light,u,v,base,lean,roll].every(Number.isFinite))
         assert(w>0&&h>0&&light>0&&u===1&&v<base)
         if(k==='hedge')assert(Math.abs(y-ground(x,z))<.36)
+        if(lean>.3)outward++
+        if(lean<-.3)inward++
+        assert(Math.abs(roll)<h/2)
         cards++
       })
+      if(draw===crownCards){
+        assert.equal(cards,k==='hedge'?20:32)
+        if(k==='hedge')assert.equal(outward+inward,0)
+        else assert(outward>=8&&inward>=8)
+      }
       assert(cards>0&&cards%4===0)
       counts.push(cards)
     }
