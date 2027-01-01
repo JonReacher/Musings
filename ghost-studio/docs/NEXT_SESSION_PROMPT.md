@@ -2,6 +2,8 @@
 
 For level creation start with [AGENTS.md](../AGENTS.md) and the [production examples](../examples/production/README.md). The following instructions cover source maintenance.
 
+For terrain, procedural features or full-quality WebGL performance, start with [Reproducing Larkspur Pass](LARKSPUR_PASS_REPRODUCTION.md). Check the full mission and matching release pages before comparing a new build.
+
 Work in JonReacher/Musings. Check the working tree, repository instructions, current remote main and merge history. Preserve unrelated work. The assigned Ghost Studio milestones 1–8 are complete. Stay within the requested change. Keep Commander and Studio playable and self-contained. Leave Ghost Engine alone.
 
 Read the [handoff](DEVELOPMENT_HANDOFF.md), [architecture](ARCHITECTURE.md), [Commander reference](GHOST_COMMANDER_REFERENCE.md), [performance record](PERFORMANCE.md), [roadmap](DEVELOPMENT_ROADMAP.md) and [author guide](../DEVELOPMENT_HANDOFF.md). Reuse the findings and tests. Build both pages and the QA fixture before editing. Reproduce the issue on a specific map, seed, time and renderer.

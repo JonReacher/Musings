@@ -4,6 +4,8 @@
 
 ## Terrain and procedural features
 
+For the exact Larkspur baseline, use the [reproduction guide](LARKSPUR_PASS_REPRODUCTION.md). It pins both renderer revisions, the generator inputs, original checksums, camera comparisons and measured laptop results.
+
 Start with the [author guide](../DEVELOPMENT_HANDOFF.md#shape-a-valley-and-fill-it-with-life) or [Larkspur Pass](../examples/larkspur-pass/README.md). Keep the [shared renderer and file contract](ARCHITECTURE.md#assisted-terrain) in sync across the two standalone releases.
 
 - `ridgeline/src/terrain-noise.js` evaluates Foothills and Mountain valley at fixed world coordinates. The two-metre triangle grid is shared by the editor, movement, projectiles and water. Preserve legacy elevation functions and the order of base, landform paint, basins and manual grades.

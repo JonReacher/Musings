@@ -1,6 +1,6 @@
 # Ghost Studio
 
-For terrain, choose **Open → Larkspur Pass**. See [the full and lighter maps](examples/larkspur-pass/README.md) or [start a valley from scratch](#shape-a-valley-and-fill-it-with-life).
+For terrain, choose **Open → Larkspur Pass**. [Reproduce the full valley and its performance](docs/LARKSPUR_PASS_REPRODUCTION.md), compare [the full and lighter maps](examples/larkspur-pass/README.md) or [start a valley from scratch](#shape-a-valley-and-fill-it-with-life).
 
 For Project Inferno, choose **Open → Ember Square → Playtest** to enter a burning avenue under shellfire. See the [Effects and Battlefield guide](../ridgeline/PROJECT_INFERNO_PART3.md) and [three playable examples with recipes](examples/inferno/README.md).
 

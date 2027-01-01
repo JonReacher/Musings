@@ -4,6 +4,8 @@ Start with WebGL for the full [Larkspur Pass](../examples/larkspur-pass/README.m
 
 ## Full-quality WebGL playtests
 
+Use the [Larkspur reproduction guide](LARKSPUR_PASS_REPRODUCTION.md) to rebuild either renderer, compare the same ten views or [repeat the recorded laptop trial](LARKSPUR_PASS_REPRODUCTION.md#repeat-the-laptop-trial).
+
 Select **Open → Larkspur Pass → Playtest** in Studio and **Playtest** again in the briefing. Take the squad past the tents and look back toward camp from extraction. Pause with **P → Save stats**. The report covers up to 60 seconds or 3,600 completed frames of active play. For a repeat take the same route in the same window. First Light is a useful second mission to test on the same device. It has a different layout and workload.
 
 For a fixed comparison use **Enhanced**, **WebGL 2**, **High** assets and adaptive resolution off. Check the minimum and maximum internal dimensions and renderer submissions in both reports. Keep browser zoom, loadout and lighting the same. At 50 FPS a frame averages 20 ms. Look at average FPS, the 95th percentile interval and the share of frames over 50 ms. A sustained slowdown and a few isolated stalls can have the same average. The [export field guide](../../ridgeline/PERFORMANCE.md#full-quality-webgl-playtests) explains simulation, HUD, submission and optional GPU timings.

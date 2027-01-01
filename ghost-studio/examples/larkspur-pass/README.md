@@ -37,6 +37,8 @@ To make it yourself, choose **Features → Shrubs → Whole map → Replace gene
 
 ## Reproduce and check
 
+The [complete reproduction guide](../../docs/LARKSPUR_PASS_REPRODUCTION.md) gives every placement seed, resolved location, road grade, build checksum and repeatable view, plus the full-resolution laptop results.
+
 The [generator](generate.mjs) uses the same Features, road grading and terrain functions as the editor. It also lays out the patrols, rescue, extraction and connecting roads. Run from the repository root with Node 24. Use a fresh output file to keep personal edits.
 
 ```sh
