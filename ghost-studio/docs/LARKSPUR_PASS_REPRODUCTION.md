@@ -12,7 +12,7 @@ This is the recipe for the version that averaged **55.62 FPS at a fixed 1920 × 
 | --- | --- | --- |
 | Play or edit the same world | [Open the reference](#open-the-reference) | Two roads, three bodies of water, 856 item records |
 | Recover the exact files | [Rebuild from source](#rebuild-from-source) | Identical mission bytes and release checksums |
-| Recreate the layout or design a new valley | [Follow the recipe](#follow-the-recipe) and [Author a variation](#author-a-variation) | Known sites, clear entrances, traversable rescue route |
+| Recreate the layout or design a new valley | [Follow the recipe](#follow-the-recipe), [Author a variation](#author-a-variation) and [Repeat the terrain studies](#repeat-the-terrain-studies) | Known sites, clear entrances, traversable rescue route |
 | Preserve the look and speed in a port | [How the landscape works](#how-the-landscape-works) and [How the renderer saves work](#how-the-renderer-saves-work) | Matching camera poses and images, lower submission cost |
 | Check a change | [Verify the mission](#verify-the-mission), [Compare the renderers](#compare-the-renderers) and [Repeat the laptop trial](#repeat-the-laptop-trial) | Passing tests, matched scenes and frame intervals from a real device |
 | Diagnose a mismatch | [Troubleshooting](#troubleshooting) | Isolate the first stage that differs |
@@ -565,5 +565,86 @@ The follow-up reported medians of 0.1 ms simulation, 0.7 ms HUD and 1.7 ms submi
 Keep the generator, both editable JSON files, the two matching pages, the source trees, the dependency lock and this document together. The companion archive also contains `SHA256SUMS`, the pre-optimization renderer source, controlled profiles, paired screenshots and a reduced table of playtest windows. Run the manifest check on a fresh extraction. Diagnostics, reports and source archives belong outside the playable web root.
 
 For the next iteration, start from a copy. Save any hand-edited export before rerunning the generator. Record the intentional difference, new seed or coordinates, matching page revisions, validation report, visual comparisons and repeated device measurements. Preserve this baseline even when a later design improves on it.
+
+## Repeat the terrain studies
+
+### Paint the Timberline hillside
+
+These four editable stages isolate the flat brush, site fitting and tree placement. The companion archive keeps them under `reference/studies/`. Its `verify-studies.mjs` reconstructs all four from settings, then checks every byte against the saved JSON. `bash verify.sh` runs it in the temporary build.
+
+1. **Natural ridge** · `stage-base.json`. Start a mission called `Timberline` using Mountain valley at 320 m, seed 443 and **100% relief**. Apply Temperate forest. Use the same theater and environment as Larkspur except visibility 224. Start with no roads, water or grass overrides. Put Alpha at (−9, 56), Bravo at (12, 56), the scout at (2, −14) and extraction at (−27, 45).
+2. **Level ground** · `stage-level.json`. Choose **Paint → Flat → Village** with **First point**. Click once at (86, 72). For exact coordinates call `levelBrush(map, 30, {x:86,z:72}, {mode:'start',blend:14})`. Apply the brush and refresh with `editableMap`. Expect **16.67 m** on the plateau, with 47 runs storing 1,733 edited heights.
+3. **Village** · `stage-village.json`. Use **Preview village here**. Set count 1 and placement seed 443 inside the 30 m circle at (86, 72). Keep buildings enabled. Apply. The 44 m street runs from (64, 72) to (108, 72). Check the chapel, two terraces and barn, ten site items in total. The stored grade stays unchanged.
+4. **Forest** · `stage-forest.json`. Apply Trees over the whole map, quantity 200, seed 443. The new batch adds 137 firs, 44 oaks and 19 poplars. Count the two site poplars separately. There are now 214 item records.
+
+The four Enhanced views use the same camera at (35, 109), 23 m above the local ground, looking at (86, 72), 1 m above its ground. Check the height and road before comparing plant positions.
+
+### Compare ten Lakeside biomes
+
+Start each pack from a fresh copy of full Larkspur. Retain the four final mission markers. Remove all other items and roads. Replace the landform with a 320 m valley, seed 443, relief 87 and only the first saved water body, the lake. Omit edits, local circles and the global density override.
+
+Apply `packPreset(base, key)`, name the map `Lakeside · ` followed by the region name and normalize with `editableMap`. Use a circle at (−12, 50) with radius 74. Make three passes in order, each using the new map's `featureSettings` quantity. Use seed 974 for trees, 482 for shrubs and 150 for rocks. All packs placed 24 rocks.
+
+| Region key | Trees | Shrubs | Records |
+| --- | ---: | ---: | ---: |
+| classic | 96 | 120 | 244 |
+| europe | 47 | 85 | 160 |
+| country | 52 | 142 | 222 |
+| forest | 126 | 154 | 308 |
+| alpine | 79 | 108 | 215 |
+| snow | 42 | 54 | 124 |
+| desert | 28 | 37 | 93 |
+| industry | 36 | 57 | 121 |
+| tropical | 152 | 154 | 334 |
+| coast | 50 | 77 | 155 |
+
+Each `reference/studies/<key>.json` has a matching bank and hill view. The 1280 × 720 Enhanced bank camera is at (−11, 69), height 1.72, looking at (−7, 38), height 1.65. The hill camera is at (19, 80), height 8, looking at (−24, 28), height 1. Heights are offsets above the respective ground positions. Keep the bank and skyline in view when comparing packs.
+
+### Test the ground for repetition
+
+This comparison isolates the earlier surface redesign. Both renderers in the ten-view performance test already include the improved ground. The kit retains the older ground as image references. Compare against the lossless PNGs for measurements and the JPEGs for visual inspection.
+
+Use `emptyMap()` with version 4, default environment plus open backdrop, default theater plus forest and a flat 320 m landform with seed 511 and relief 100. Freeze the simulation. Hide the weapon and grass tufts. Set the viewport to 1152 × 864, vertical field of view 67°, high assets, motion off, adaptive resolution off. Use x 54.91, z 41.71, yaw and roll zero. Take one view straight down from y 10, then one at y 1.72 pitched down 0.56 radians. Repeat for Enhanced, Native and software.
+
+From the extracted kit run `bash verify.sh --render`. The script writes six PNGs under `ground/` in the results directory. The [study commands](#run-the-studies-from-a-checkout) cover the optional measurement and the equivalent steps from source.
+
+**Measurement.** Convert the overhead PNG to 8-bit grayscale with Pillow, then cast to 32-bit float. Subtract a 6 px Gaussian blur from a 0.68 px blur. Compute the full autocorrelation by FFT convolution with the reversed image. Divide each lag by its overlap area times mean squared filtered intensity. Keep distances 40–410 px and nonnegative vertical shifts. Report the maximum and offset.
+
+**Software result.** The older ground peaked at **0.917** with a (0, 400) px repeat. The updated ground peaked at **0.047** at (121, 261) px. This score measures repeating translations on this flat sample. Inspect low-angle shadow bands, seams and steep ground visually. A weak correlation alone cannot rule them out.
+
+### Run the studies from a checkout
+
+Start in the repository root that contains **this guide and its three companion scripts**. They were added after the two game revisions. For a detached checkout of the optimized revision, copy `ghost-studio/docs/larkspur-pass/` into the same relative location first. Follow [Install and build](#install-and-build) in a disposable copy. Confirm the release checksums. The archive's `bash verify.sh --render` runs the map and image steps automatically.
+
+**Recover all 14 maps.** Only Node and the installed project dependencies are needed for this step. Running [verify-studies.mjs](larkspur-pass/verify-studies.mjs) without an argument checks in memory. Pass a new directory to export all the JSON files after every saved checksum matches. The program refuses to reuse an existing directory.
+
+```sh
+set -euo pipefail
+STUDY=ghost-studio/docs/larkspur-pass
+TRIAL="$(mktemp -d)"
+printf 'New study files in %s\n' "$TRIAL"
+node "$STUDY/verify-studies.mjs" "$TRIAL/maps"
+```
+
+Choose **Import** in Studio and select `stage-level.json` to continue from the graded clearing or `forest.json` to inspect the lakeside grove. The stage names refer to Timberline, while the region keys refer to Lakeside. Keep any changes in a separate export.
+
+**Recapture the ground.** Keep the same shell. [capture-ground.mjs](larkspur-pass/capture-ground.mjs) uses the instrumented QA page, the locked JavaScript Playwright package and Chromium with SwiftShader. It checks the actual backend, image size, field of view and hidden grass and weapon. Expect six PNG files. These are visual checks. Use a physical device to measure gameplay speed.
+
+```sh
+export CHROMIUM=/usr/bin/chromium
+node "$STUDY/capture-ground.mjs" "$TRIAL/ground"
+```
+
+**Score a fresh overhead.** [measure-ground.py](larkspur-pass/measure-ground.py) needs Pillow, NumPy and SciPy. The recorded versions were 13.0.0, 2.3.5 and 1.17.0 respectively. For a separate Python environment on Linux, use the following in the same shell with access to the Python package index.
+
+```sh
+python3 -m venv "$TRIAL/venv"
+"$TRIAL/venv/bin/python" -m pip install \
+  Pillow==13.0.0 numpy==2.3.5 scipy==1.17.0
+"$TRIAL/venv/bin/python" "$STUDY/measure-ground.py" \
+  "$TRIAL/ground/cpu-top.png"
+```
+
+In the archive, omit the PNG argument to score both saved software overheads. Keep the originals untouched. If a result differs, first verify the camera, dimensions, backend and source file before investigating the surface shader.
 
 [Author guide](../DEVELOPMENT_HANDOFF.md) · [Example notes](../examples/larkspur-pass/README.md) · [Architecture](ARCHITECTURE.md) · [Studio performance](PERFORMANCE.md) · [Commander performance](../../ridgeline/PERFORMANCE.md) · [Maintenance handoff](DEVELOPMENT_HANDOFF.md)
