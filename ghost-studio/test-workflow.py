@@ -137,6 +137,13 @@ def exercise(browser):
     # Cross the file boundary into a browser with no shared saves or drafts.
     context = browser.new_context(viewport={'width': 1024, 'height': 640})
     tab = open_page(context, GAME, 'ridgeline/tests/fixture.html')
+    # Use straight movement to measure the wall normal to the centimetre.
+    # Bodycam applies a shoulder offset and slides the player along the wall.
+    click('settings')
+    click('camera-movement')
+    tab.locator('#bc-enabled').uncheck()
+    tab.locator('#camera-movement [data-do=back]').click()
+    click('back')
     click('editor')
     load(exported)
     assert draft() == expected
