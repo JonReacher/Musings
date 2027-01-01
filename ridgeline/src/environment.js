@@ -16,10 +16,7 @@ export function cleanEnvironment(raw){
   if(backdrop!=='pines'&&backdrop!=='open')throw Error('Choose pines or open ground beyond the boundary.')
   if(!Number.isInteger(exposure)||exposure<60||exposure>140)
     throw Error('Use a whole exposure percentage from 60 to 140.')
-  const settings={time,fixtures,visibility,sky,backdrop,exposure}
-  // Only recognize this preset. Other author metadata stays on the editable file.
-  if(raw.colorGrade==='larkspur')settings.colorGrade=raw.colorGrade
-  return settings
+  return {time,fixtures,visibility,sky,backdrop,exposure}
 }
 
 // Respect a player's explicit override when revisiting the same briefing.

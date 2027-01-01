@@ -19,7 +19,6 @@ import {NightLights,utilityPoles} from './night.js'
 import {createFire} from './fire.js'
 import {streetSurface} from './theater.js'
 import {skyRadius} from './atmosphere.js'
-import {larkspurDay} from './color-grade.js'
 import {infernoFog,missionAir} from './fog.js'
 import {dressVillage} from './village.js'
 import {paintedAtlas} from './high/atlas.js'
@@ -147,9 +146,6 @@ export function environment(scene,sim,assetQuality='basic',webgl=false){
   const high=assetQuality==='high'
   const random=rng(sim.map.seed),{arid,bound,span}=sim.world.terrain
   const options=sim.map.version>=3?sim.map.environment:null
-  // The comparison link changes only the renderer, leaving Studio drafts intact.
-  const grade=!sim.night&&options?.colorGrade==='larkspur'&&
-    new URLSearchParams(globalThis.location?.search).get('grade')!=='original'?larkspurDay():null
   const panorama=arid||options?.sky==='desert'?library.desertSky:library.sky,thermal={value:false}
   const air=missionAir(sim.map,sim.night)
   // Put the panorama on the sphere before interpolation. Its UVs already
@@ -165,8 +161,8 @@ export function environment(scene,sim,assetQuality='basic',webgl=false){
       void main(){
         float v=st.y;
         vec3 col=texture2D(skyMap,vec2(st.x,clamp(v,.002,.999))).rgb;
-        col=mix(col,vec3(.52,.61,.65),smoothstep(.86,1.48,v)*.52);
-        col=mix(col,vec3(.725,.722,.66),(1.-smoothstep(-.06,.325,v))*.65);
+        col=mix(col,vec3(.51,.62,.8),smoothstep(.86,1.48,v)*.52);
+        col=mix(col,vec3(.548,.626,.75),(1.-smoothstep(-.06,.325,v))*.65);
         // A clear sky is cold even when the visible panorama is bright.
         if(thermal)col=vec3(max(0.,.34-.5*dot(col,vec3(.375,.5,.125))));
         gl_FragColor=vec4(col,1.);
@@ -294,7 +290,7 @@ export function environment(scene,sim,assetQuality='basic',webgl=false){
   const water=waterSurface(scene,scenery,sim.world.terrain,uniform,sim.map)
   const treeCount=options?.backdrop==='open'?authoredTrees:trees.length
   const cover=foliage(scene,trees,bushes,sim,uniform,random,high,treeCount)
-  return {assetQuality,land:rim,sky,air,grade,infernoGlow:infernoFog(sim.map),night,fire,scenery,pages,water,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  return {assetQuality,land:rim,sky,air,infernoGlow:infernoFog(sim.map),night,fire,scenery,pages,water,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
@@ -476,7 +472,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
           ${brush?`
             // A filtered neighbour above the leaf catches the exposed lip.
             float lip=tex.g-textureGrad(map,vuv-vec2(.001,.003),dx,dy).g;
-            leaf*=mix(vec3(.85,.94,1.06),vec3(1.09,1.06,.82),smoothstep(.2,.51,leaf.g));
+            leaf*=mix(vec3(.91,.95,1.02),vec3(1.015,.98,.932),smoothstep(.2,.51,leaf.g));
             leaf*=1.+clamp(lip,-.16,.28);
           `:''}
           float fringe=1.-tex.a;
@@ -484,7 +480,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
           ${grass?`
             float outer=smoothstep(.13,.8,tip);
             vec3 fill=vec3(.47,.60,.70)+vec3(.16,.14,.07)*outer;
-            vec3 beam=vec3(.83,.55,.22)*(.48+.85*outer);
+            vec3 beam=vec3(.55,.4,.35)*(.48+.85*outer);
             float thin=(.26+.74*fringe)*outer;
           `:`
             // Retain cool interior greens. Let light through gaps in the
@@ -492,10 +488,10 @@ function foliage(scene,trees,bushes,sim,uniforms,random,high,treeCount){
             float wing=abs(vuv.x-.5)*2.;
             float outer=clamp(.52*tip+.81*wing+.36*leaf.g,0.,1.);
             vec3 fill=vec3(.42,.54,.72)+vec3(.21,.16,.08)*outer;
-            vec3 beam=vec3(.82,.54,.23)*(.21+.86*outer);
+            vec3 beam=vec3(.635,.411,.321)*(.21+.86*outer);
             float thin=(.19+.78*fringe)*outer;
           `}
-          vec3 transmission=vec3(.49,.27,.061)*thin*(.16+.84*forward)*(.21+.79*key);
+          vec3 transmission=vec3(.32,.259,.172)*thin*(.16+.84*forward)*(.21+.79*key);
           vec3 rgb=leaf*(fill+beam*key)*cardLight.x+transmission*mist.w+mist.rgb;
           #else
           ${grass?`

@@ -243,7 +243,7 @@ function prop(b,k,r,fit){
 // The sloped plates are shared by collision, scenery and the charred
 // overlay. Each horizontal profile runs from the nose (-Z) to the ramp.
 export function carrierHull(b,burnt=false,cupola=true){
-  const plate=burnt?0x282325:0x616e58,trim=burnt?0x342e2b:0x738065
+  const plate=burnt?0x282325:0x596d67,trim=burnt?0x342e2b:0x657e75
   const panel=(a,c,d,e,color)=>{
     b.tri(...a,...c,...d,color)
     b.tri(...a,...d,...e,color)
@@ -263,7 +263,7 @@ export function carrierHull(b,burnt=false,cupola=true){
   if(cupola)carrierCupola(b,burnt)
 }
 export function carrierCupola(b,burnt=false){
-  const plate=burnt?0x282325:0x616e58,trim=burnt?0x342e2b:0x738065
+  const plate=burnt?0x282325:0x596d67,trim=burnt?0x342e2b:0x657e75
   // Low closed cupola, sensor hood and commander's hatch.
   b.tube(0,1.98,-.46,.79,.115,0x353c34,1,12)
   b.tube(0,2.195,-.46,.706,.36,plate,.77,10)
@@ -296,7 +296,7 @@ export function carrier(b,fit,cupola=true){
     for(let i=0;i<4;i++){
       const z=-2.25+i*1.5
       b.box(s*1.577,1.335,z,.09,.265,1.436,0x485245)
-      if(i)b.box(s*1.389,1.714,z-.14,.082,.485,1.33,i===2?0x56624c:0x646e56,0,0,s*.637)
+      if(i)b.box(s*1.389,1.714,z-.14,.082,.485,1.33,i===2?0x49605b:0x576d68,0,0,s*.637)
     }
     for(const z of [-1.13,-.869])b.box(s*1.431,1.745,z,.012,.319,.131,0xccc6a3,0,0,s*.637)
     b.box(s*.594,1.835,-2.34,.89,.073,.395,0x383e37,-.36)

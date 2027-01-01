@@ -371,7 +371,7 @@ function stall(b,o,r,skirt){
   if(b.high)market(b,kind,stripe)
 }
 function tent(b,o){
-  const [roof,cloth]=o.z< -90?[0x928157,0x655c42]:o.z<0?[0x969683,0x60685f]:
+  const [roof,cloth]=o.z< -90?[0x7c8176,0x5f635d]:o.z<0?[0x969683,0x60685f]:
     o.x<0?[0xb49c6d,0x87714f]:[0x9b9e6b,0x687351]
   shell(b,o,cloth)
   for(const s of [-1,1]){
@@ -388,14 +388,14 @@ function tent(b,o){
   b.use(STEEL).box(0,2.9,0,.11,.11,4.21,iron)
   // Stencilled bars face both approaches, above the open canvas flaps.
   for(const s of [-1,1]){
-    b.use(FLAT).box(0,2.379,s*2.018,1.16,.293,.052,0x7c2720)
-    for(const x of [-.235,0,.235])b.box(x,2.379,s*2.053,.103,.214,.036,0xe1bd6b,0,0,-.392)
+    b.use(FLAT).box(0,2.379,s*2.018,1.16,.293,.052,0x673936)
+    for(const x of [-.235,0,.235])b.box(x,2.379,s*2.053,.103,.214,.036,0xbeb587,0,0,-.392)
   }
   if(b.high)fieldTent(b,roof)
 }
 function radio(b,skirt){
-  b.use(STONE).solid(0,.35-skirt/2,0,3.6,1.13+skirt,3.6,0xab9682)
-  const tintAt=j=>j%2?0xffeed4:0xd73d2b
+  b.use(STONE).solid(0,.35-skirt/2,0,3.6,1.13+skirt,3.6,0x909899)
+  const tintAt=j=>j%2?0xd5d5d1:0x90443f
   for(let j=0;j<7;j++){
     const lo=.9+j*2.53,hi=lo+2.53,r=1.39-.137*j,t=r-.137,col=tintAt(j)
     b.use(STEEL)
@@ -411,7 +411,7 @@ function radio(b,skirt){
   }
   for(const [y,s] of [[7,-1],[12.5,1],[16,1]]){
     b.rod(0,y,0,1.76*s,y,0,.115,iron)
-    b.tube(1.68*s,y,.16,.97,.45,0xe4ddcc,1,16,PI*.5,s*.65)
+    b.tube(1.68*s,y,.16,.97,.45,0xc4c6cb,1,16,PI*.5,s*.65)
     b.tube(1.83*s,y,.36,.86,.22,0xaba99f,1,16,PI*.5,s*.65)
   }
   b.rod(0,18.6,0,0,21,0,.073,iron)

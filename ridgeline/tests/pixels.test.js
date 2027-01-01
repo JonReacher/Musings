@@ -11,7 +11,6 @@ import {CombatLights} from '../src/combat-light.js'
 import {combatLight} from '../src/combat-raster.js'
 import {moonlight} from '../src/moonlight.js'
 import {applyAir,cameraAir} from '../src/atmosphere.js'
-import {larkspurDay} from '../src/color-grade.js'
 import {sampleMist} from '../src/mist.js'
 import {Sensor,NIGHT,THERMAL} from '../src/vision.js'
 
@@ -235,34 +234,6 @@ test('fog and exposure match the JS renderer in both Wasm kernels, including sky
       }
     }
     compare()
-  }
-})
-
-test('Larkspur daylight and fog share one pass across JS, scalar and SIMD',()=>{
-  const w=347,h=9,n=w*h,grade=larkspurDay()
-  const input=Uint32Array.from({length:n},(_,i)=>0xff000000|Math.imul(i,0x6d0c13))
-  const depth=Float32Array.from(input,(_,i)=>[0,.08,64,.9,.04,128,0,.002,.2][i%9])
-  const camera=new PerspectiveCamera(60,w/h,.1,420)
-  for(const air of [null,cameraAir({visibility:240},false,null,false),cameraAir({visibility:120},false)]){
-    const grid=sampleMist({air},camera)
-    const rgb=input.slice()
-    applyAir({w,h,rgb,depth},air,grid,grade)
-    for(const {module} of kernels){
-      const fast=new WebAssembly.Instance(module).exports
-      const start=fast.init(w,h),table=start+8*n
-      fast.memory.grow(Math.ceil(grade.atlas.length/65536))
-      const mem=fast.memory.buffer
-      new Uint8Array(mem,table,grade.atlas.length).set(grade.atlas)
-      const frame={w,h,fast,rgb:new Uint32Array(mem,start,n),depth:new Float32Array(mem,start+4*n,n),
-        gradeAddress:()=>table}
-      frame.rgb.set(input)
-      frame.depth.set(depth)
-      applyAir(frame,air,grid,grade)
-      assert.deepEqual(frame.depth,depth)
-      for(let i=0;i<n;i++)for(const shift of [0,8,16,24]){
-        assert(Math.abs((frame.rgb[i]>>>shift&255)-(rgb[i]>>>shift&255))<=1)
-      }
-    }
   }
 })
 

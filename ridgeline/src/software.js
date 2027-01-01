@@ -82,7 +82,7 @@ function poolColor(page,image,x,t,bed,d,up,dx,dz){
   const a=ripple(page,5*x+3.1*t,8.7*t-2*x),b=ripple(page,14*x+6*t,64*t-22*x+4*a)
   const r=(b+.6*ripple(page,37*x-19*t,115*t+44*x+3*b))*Math.min(1,24/d)*clamp(bed*12,0,1)
   const dy=Math.abs(d*up),c=dy/Math.sqrt(dx*dx+dy*dy+dz*dz+.0001),spec=(1-c)**4
-  const body=mix(0xff436477,0xff574e1e,256*clamp(bed/(.27+.36*c)+.042*a,0,1))
+  const body=mix(0xff596875,0xff634d32,256*clamp(bed/(.27+.36*c)+.042*a,0,1))
   const s=.24+Math.atan2(dx,-dz)/(2*PI)+.006*a+.009*r
   const u=Math.round((1-Math.abs(2*(s-Math.floor(s))-1))*2047)
   const v=clamp(Math.round(1813-2190*c+85*a+111*r),0,2047)
@@ -600,7 +600,7 @@ export class Software {
     if(view.gun.visible){
       // Use the separate hand depth range even on the first still frame.
       // Thermal, local lighting and fog need the remaining world depths.
-      if(!early&&(this.night||view.env.fire||view.env.combatLights?.active||view.env.air?.density||view.env.grade||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
+      if(!early&&(this.night||view.env.fire||view.env.combatLights?.active||view.env.air?.density||this.vision===THERMAL)){this.opaqueWeapon(view);early=true}
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
     }
@@ -636,24 +636,11 @@ export class Software {
     }
     this.presentScene(view)
   }
-  // Cache the immutable colour table alongside the scene. A resize that
-  // relocates the mesh arena invalidates both through the same WeakMap.
-  gradeAddress(grade){
-    let address=this.cache.get(grade)
-    if(address)return address
-    address=this.arena
-    this.arena+=grade.atlas.byteLength
-    this.reserve(this.arena)
-    new Uint8Array(this.fast.memory.buffer,address,grade.atlas.byteLength).set(grade.atlas)
-    this.cache.set(grade,address)
-    return address
-  }
   presentScene(view){
     const {air,fire}=view.env
     if(this.vision!==THERMAL){
       if(view.env.combatLights?.active)combatLight(this,view.camera,view.env.combatLights)
-      const grade=!this.vision&&view.env.grade
-      if(air||grade)applyAir(this,air,sampleMist(view.env,view.camera,view.clock,view.sim?.wind),grade)
+      if(air)applyAir(this,air,sampleMist(view.env,view.camera,view.clock,view.sim?.wind))
       if(this.night)lampGlare(this,view.camera,this.night,air)
     }
     this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth,fire)

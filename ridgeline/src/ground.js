@@ -350,7 +350,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         if(amount<.01)return color;
         vec3 mud=textureGrad(uPhoto,vec3(uv*.44,8.),dx,dy).rgb;
         float charred=smoothstep(.45,.95,amount);
-        vec3 soil=mix(mud*vec3(1.61,1.34,1.19)+vec3(.061,.04,.021),mud*.52,charred);
+        vec3 soil=mix(mud*vec3(1.4,1.36,1.34)+vec3(.05,.041,.038),mud*.52,charred);
         return mix(color,soil,smoothstep(.02,.37,amount));
       }
       #endif
@@ -489,7 +489,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
           vec2 px=turn*dx*.34,py=turn*dy*.34;
           vec3 soil=textureGrad(uPhoto,st,px,py).rgb;
           vec3 bump=textureGrad(relief,st,px,py).rgb;
-          soil=soil*mix(vec3(1.27,1.29,1.19),vec3(.76,.89,.82),roots)+vec3(.092,.081,.069);
+          soil=soil*mix(vec3(1.17,1.31,1.31),vec3(.74,.90,.88),roots)+vec3(.088,.083,.079);
           color=mix(color,soil,gravel);
           grit=mix(grit,(bump.xy*2.-1.)*turn,gravel);
           cavity=mix(cavity,.29+.78*bump.b,gravel);
@@ -526,8 +526,8 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         if(aridTerrain)color*=mix(vec3(1.),vec3(1.55,1.37,1.12)*(1.-track),road);
         color*=1.-.37*smoothstep(73.,132.,d);
         vec3 albedo=linearize(cliff(color,mask.a));
-        float sheen=.004+fifth(max(0.,dot(-v,lightDir)))*mix(.021,.055,tread);
-        vec3 light=(albedo+.004)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
+        float sheen=.002+fifth(max(0.,dot(-v,lightDir)))*mix(.021,.055,tread);
+        vec3 light=(albedo+vec3(.026,.016,.008))*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
         #else
         vec2 trail=uv+(aridTerrain?scatter.xy*.07+big.xy*.25:scatter.xy*.35+big.xy*.58);
         vec4 mask=texture2D(shadowTex,trail/groundSpan+.5);

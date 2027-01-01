@@ -2,9 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
-import {applyAir,cameraAir,lampGain,skyRadius} from '../src/atmosphere.js'
+import {applyAir,cameraAir,lampGain,skyHorizon} from '../src/atmosphere.js'
 import {environmentDefaults} from '../src/environment.js'
-import {larkspurDay} from '../src/color-grade.js'
 import {infernoFog,missionAir} from '../src/fog.js'
 import {infernoMap} from '../src/inferno/map.js'
 import {sampleMist,mistWidth,mistHeight} from '../src/mist.js'
@@ -14,28 +13,6 @@ import {sunUniforms} from '../src/sun.js'
 import {NightLights} from '../src/night.js'
 
 const channels=c=>[c&255,c>>>8&255,c>>>16&255]
-
-test('Larkspur rolls bright lime into olive, cools water and preserves weapon colour and depth',()=>{
-  const grade=larkspurDay()
-  const source=[[223,234,57],[74,109,120],[181,181,181],[223,234,57],[83,111,64]]
-  const rgb=Uint32Array.from(source,([r,g,b])=>0xff000000|b<<16|g<<8|r)
-  const depth=Float32Array.of(.05,.1,0,64,.08),original=depth.slice()
-  applyAir({rgb,depth},null,null,grade)
-  const [leaf,lake,sky,weapon,shade]=Array.from(rgb,channels)
-  assert(leaf[1]>leaf[0]+6&&leaf[0]>leaf[2]&&leaf[1]<170)
-  assert(shade[1]>shade[0]+10&&shade[1]<110)
-  // Water is outside the foliage key. Check the 80% mix against the first grade.
-  for(const [i,old] of [81,104,124].entries()){
-    assert(Math.abs(lake[i]-(.2*source[1][i]+.8*old))<=1)
-  }
-  assert(lake[2]>lake[1]&&lake[1]>lake[0])
-  assert(sky[2]>sky[0]+40)
-  assert.deepEqual(weapon,source[3])
-  assert.deepEqual(depth,original)
-  const pass=createResolve(false,null,null,null,false,false,grade)
-  assert(pass.target.depthTexture,'the sky and weapon still need depth with fog off')
-  pass.dispose()
-})
 
 test('authored landscape haze keeps its depth and color without a moving mist pass',()=>{
   const url=new URL('../../ghost-studio/examples/larkspur-pass/larkspur-pass.json',import.meta.url)
@@ -100,7 +77,7 @@ test('the original look and default environment skip the extra filter',()=>{
 test('visibility leaves five percent contrast at the requested camera distance and never changes depth',()=>{
   for(const night of [false,true])for(const visibility of [25,100,500]){
     const air=cameraAir({visibility},night)
-    const depth=Float32Array.from([64,1,4/visibility,1/visibility,1/visibility,0,1/skyRadius])
+    const depth=Float32Array.from([64,1,4/visibility,1/visibility,1/visibility,0,1/skyHorizon])
     const before=depth.slice(),rgb=new Uint32Array(depth.length).fill(0xff101010)
     rgb[4]=0xffd8d8d8
     applyAir({rgb,depth},air)

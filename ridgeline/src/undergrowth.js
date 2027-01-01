@@ -70,7 +70,7 @@ export function tufts(region='classic',high=false,meadow=false){
         if(dry&&region!=='snow'){
           g.addColorStop(0,css(palette.shade))
           g.addColorStop(.57,css(tint(palette.tip,.49+.4*m)))
-          g.addColorStop(1,css(tint(region==='desert'?0xe6bc7e:0xc6ae6f,.76+.3*m)))
+          g.addColorStop(1,css(tint(region==='desert'?0xe6bc7e:0xb3a579,.76+.3*m)))
         }else if(local||bank){
           g.addColorStop(0,css(palette.shade))
           g.addColorStop(.54,css(tint(palette.leaf,.78+.46*m)))
@@ -84,7 +84,7 @@ export function tufts(region='classic',high=false,meadow=false){
         c.quadraticCurveTo(x+lean*.13-b,dy+size*.28,dx,dy)
         c.quadraticCurveTo(x+lean*.13+b*.84,dy+size*.36,x+b,y);c.fill()
         if(head){
-          c.fillStyle=bank?'#927043':local?css(tint(palette.tip,1.15)):col?'#ebdca4':'#d2bd80'
+          c.fillStyle=bank?'#8e7757':local?css(tint(palette.tip,1.06)):col?'#ebdca4':'#d2bd80'
           for(let k=0;k<4;k++){
             c.beginPath();c.ellipse(dx-k*(dx-x)*.033,dy+6*k,1.7,6,(k%2?.47:-.45)+lean*.016,0,TAU);c.fill()
           }

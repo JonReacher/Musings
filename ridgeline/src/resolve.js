@@ -3,8 +3,7 @@ import {optics,rayVertex,lensFragment} from './optics.js'
 import {nightFragment,nightUniforms,glarePoints} from './night-gl.js'
 import {fireFragment,fireUniforms,fireSprites} from './fire-gl.js'
 import {combatFragment,combatUniforms,setCombatUniforms} from './combat-gl.js'
-import {skyRadius,mistHorizon} from './atmosphere.js'
-import {daylightSky,gradeFragment} from './color-grade.js'
+import {skyHorizon,mistHorizon} from './atmosphere.js'
 import {sampleMist,mistWidth,mistHeight,mistScale} from './mist.js'
 import {NORMAL,NIGHT,THERMAL,sensorSeed} from './vision.js'
 
@@ -103,12 +102,10 @@ const edgeResolve=`
           base=mix(base,filtered,clamp((span-threshold)/threshold,0.,1.));
         }`
 
-export function createResolve(enhanced=false,night=null,air=null,fire=null,variableAir=false,combat=false,grade=null){
-  const table=grade?new T.DataTexture(grade.atlas,1024,257):null
-  if(table)table.needsUpdate=true
+export function createResolve(enhanced=false,night=null,air=null,fire=null,variableAir=false,combat=false){
   // Only Enhanced samples between pixels when tracing an edge.
   const filter=enhanced?T.LinearFilter:T.NearestFilter
-  const fog=variableAir||air?.density||grade
+  const fog=variableAir||air?.density
   const mist=variableAir||air?.visibility
   const lens=enhanced||night||fog||fire||combat?optics():null
   const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false,
@@ -122,9 +119,8 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
     uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,...(night?nightUniforms(night):{}),
       ...(fire?.field?fireUniforms(fire):{}),...(lens?combatUniforms():{}),
       mistGrid:{value:null},mistActive:{value:false},
-      daylightTable:{value:table},skyDistance:{value:grade?daylightSky(air?.density,skyRadius):skyRadius},
       airDensity:{value:air?.density??0},airGain:{value:air?.gain??1},
-      airColor:{value:air?new T.Vector3(...air.color).multiplyScalar(1/255):new T.Vector3()},
+      airColor:{value:air?new T.Vector3(...air.color).multiplyScalar(1/255):variableAir?new T.Vector3():null},
       vision:{value:NORMAL},seed:{value:0},gain:{value:1}},
     vertexShader:`varying vec2 st;
       ${lens?rayVertex:''}
@@ -145,7 +141,6 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
       ${sensor}
       ${lens?lensFragment+combatFragment:''}
       ${night||fire?.field?'uniform mat4 cameraWorld;':''}
-      ${grade?gradeFragment:''}
       ${night?nightFragment:''}
       ${fire?.field?fireFragment:''}
       void main(){
@@ -179,11 +174,9 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
         float transmission=1.;
         ${fog?`
         // Reconstruct camera metres from the same split depth as moonlight.
-        // Hands stay clear, sky samples use the panorama radius.
+        // Hands stay clear, sky samples use the haze horizon.
         float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).x;
-        ${grade?`if(vision==${NORMAL})base=daylight(base,z);`:''}
-        float range=z>=1.?${skyRadius}.:z<handLens.x?0.:worldLens.z/(worldLens.x-z+worldLens.y);
-        ${grade?`if(vision==${NORMAL}&&z>=1.)range=skyDistance;`:''}
+        float range=z>=1.?${skyHorizon}.:z<handLens.x?0.:worldLens.z/(worldLens.x-z+worldLens.y);
         vec3 tint=airColor;
         float density=airDensity;
         ${mist?`
@@ -226,7 +219,6 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
         air=env.air
         const u=material.uniforms
         u.airDensity.value=air?.density??0
-        if(grade)u.skyDistance.value=daylightSky(air?.density,skyRadius)
         u.airGain.value=air?.gain??1
         if(air)u.airColor.value.set(...air.color).multiplyScalar(1/255)
       }
@@ -266,6 +258,6 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
       halos?.draw(renderer,sceneCamera,vision)
       flames?.draw(renderer,sceneCamera)
     },
-    dispose(){table?.dispose();texture?.dispose();flames?.dispose();halos?.dispose();target.dispose();geometry.dispose();material.dispose()}
+    dispose(){texture?.dispose();flames?.dispose();halos?.dispose();target.dispose();geometry.dispose();material.dispose()}
   }
 }

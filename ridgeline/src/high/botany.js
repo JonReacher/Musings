@@ -40,8 +40,8 @@ function spray(tone,r){
 export function firCrown(){
   if(fir)return fir
   const r=rng(27941)
-  const sprays=[[18,34,27],[28,47,36],[39,58,40],[57,77,44],
-    [85,103,49],[112,126,55],[153,157,75],[195,185,105]].map(c=>spray(c,r))
+  const sprays=[[34,42,39],[43,55,47],[51,64,51],[61,78,55],
+    [72,93,62],[94,111,74],[126,136,92],[166,162,121]].map(c=>spray(c,r))
   fir=makeTexture(1024,1792,c=>{
     c.fillStyle='#503d2b'
     c.beginPath();c.moveTo(512,7);c.lineTo(534,1420);c.lineTo(490,1420);c.fill()
@@ -102,9 +102,9 @@ export function wildflowers(c,group){
     for(let i=0;i<5;i++){
       const a=i*TAU/5
       c.beginPath();c.ellipse(x+4*Math.sin(a),y-4*Math.cos(a),2.9,4.65,a,0,TAU)
-      c.fillStyle=group?'#faf0db':'#efae43';c.fill()
+      c.fillStyle=group?'#faf0db':'#c8ab75';c.fill()
     }
-    c.fillStyle=group?'#e5a237':'#af5626';c.fillRect(x-2,y-2,5,5)
+    c.fillStyle=group?'#bca16b':'#945e46';c.fillRect(x-2,y-2,5,5)
   }
 }
 

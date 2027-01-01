@@ -28,11 +28,26 @@ for(const light of [false,true]){
 }
 run('ghost-studio/docs/larkspur-pass/verify-studies.mjs')
 
+// The archive records the original artwork and submission counts. Both
+// draw paths must produce the same pixels with the baked material palette.
+const views={
+  'first-chapel':'47aa18320db58c21ab294de194ba8fd645abb7937a475da50633f520ba574683',
+  'first-overlook':'de71e05ef1e3bffe8a2970e4625b74c0799e23cda83429bbb80e99d30ff122d4',
+  'first-road':'ab26557deae891543485f66e427a69083d487a8c353b92d2e446b16eb402b58c',
+  'larkspur-door':'ffa94b280af6796cbfa4c2d1c4e82599cd7beff26800b700f531834208f20f3d',
+  'larkspur-east':'6cbd7af42e24152b8df92f93996509cc50207b1010245f14b3d647ae3a7822d9',
+  'larkspur-extract':'252906b3b5593009d78efb9e77221904f58c8a266cd23b880e52b4a103ba03d1',
+  'larkspur-ridge':'03162c09980011c26cd9eb0f2e1d7e91e2b6414aba8f51b07e30dcdaa5cb4d9f',
+  'larkspur-shore':'2922784b5efa7dadde26e2572c613ec4b88efe6a8c21845f5347c3c18eb7bd64',
+  'larkspur-tent':'0acce36b78e084554507e3ffb91062fd3b5a340fa743e7c107f9be107bd56abb',
+  'larkspur-village':'ef37fc36948990b4198fe21941bb3faebdf7bc2840b5dc4e914bc3bf3d4dd2ca'
+}
+
 // Compare work and images, never elapsed times from different machines.
 // The same camera path must reproduce the entire sequence of submissions.
 for(const indexed of [false,true]){
   const name=indexed?'webgl-indexed':'webgl-after',dir=join(out,name)
-  if(!args.length)run('ridgeline/tests/profile-terrain-webgl.mjs','--reference-lighting','--frames','140',
+  if(!args.length)run('ridgeline/tests/profile-terrain-webgl.mjs','--frames','140',
     ...(indexed?['--no-multi']:['--sweep','12']),'--out',dir)
   const expected=report(join(reference,name)),actual=report(dir)
   if(actual.chromium!==expected.chromium)
@@ -45,23 +60,22 @@ for(const indexed of [false,true]){
       assert.deepEqual(next[key],scene[key],name+' '+map+' '+key+' changed')
     for(const view of Object.keys(scene.views)){
       const file=map+'-'+view+'.png'
-      assert.equal(hash(join(dir,file)),hash(join(reference,'webgl-after',file)),name+' '+file+' changed')
+      assert.equal(hash(join(dir,file)),views[map+'-'+view],name+' '+file+' changed')
     }
   }
-  console.log(name,'matches the reference images, camera and squad poses, and draw counters.')
+  console.log(name,'matches the baked images and original poses and draw counters.')
 }
 
 const ground=join(out,'ground')
 if(!args.length)run('ghost-studio/docs/larkspur-pass/capture-ground.mjs',ground)
-// Lossless captures from the optimized revision. The web viewer also has
-// small JPEGs, which must never be used to measure translation correlation.
+// Lossless surface probes with the same baked palette.
 const surface={
-  'cpu-close':'f984e7a899b80e09de49ae2e880d33d44d304bd9b181af823ec9034259b76875',
-  'cpu-top':'fe11026f4022dc158b1680c291d47258c6aae11a28dc2c1a9c4c25937f8a1037',
-  'enhanced-close':'5850e5b541743b1d0ec9ea2cefbec141bacf33b0959d23f93c29c7dc34e39dda',
-  'enhanced-top':'3f928c42a6d1a357b7fb0d4802d5178eda8e4bd0a5a259d7ae8b90ecbb373be2',
-  'native-close':'d2465a6dd1c72d66965ec8c7a84f656d3fcc40d09071d769acd8dadd7c8ff77f',
-  'native-top':'59fd9979983e5ce257a13df5f1c0511e0390792564edc30f155aa482f9590abc'
+  'cpu-close':'8620b865a854823dd04c291a324591c0b1391cdba06e81f621ded76d0196f3de',
+  'cpu-top':'182837ea3058b5fe727566fc1954d7c3ceed05a88e4d3bf5dbef0ca2a0996dd9',
+  'enhanced-close':'bb81f4dc2b397d064b8cb89245ae61dd32ebf97a68a5a33c07e8c54de360c596',
+  'enhanced-top':'01c3a1f8fb43a6b95b1997440db77ac4122bddf7e5379e582afe0892426a15e3',
+  'native-close':'a444c60bf426ef691e5ca6d6c83913e6b832cbc58de10bee4eeccc45239b46ed',
+  'native-top':'a143bb6e0d788949338270e9d2eda2529c5f4ded0a54be44ea8714cfe711562e'
 }
 for(const [key,digest] of Object.entries(surface))
   assert.equal(hash(join(ground,key+'.png')),digest,key+' ground changed')

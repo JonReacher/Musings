@@ -42,7 +42,7 @@ export function waterSurface(scene,scenery,terrain,uniforms,map){
       const {x,z,depth}=point
       ids.set(point,p.length/3)
       index.push(p.length/3)
-      p.push(x,lake.level,z);normal.push(0,1,0);color.push(.24,.4,.41)
+      p.push(x,lake.level,z);normal.push(0,1,0);color.push(.29,.38,.48)
       shore.push(lake.x,lake.z,innerRadius(lake),(row*3+.5)/rows)
       // Static layer 27 follows the nine village layers (18..26).
       grain.push(depth,z,27)
@@ -96,9 +96,9 @@ function waterMaterial(uniforms,rows){
         float y=slope*travel/radius*.627451;
         float land=1.-smoothstep(h.r-.015,h.r+.015,y);
         float shape=(1.-smoothstep(h.g-.01,h.g+.01,y))*smoothstep(h.b-.01,h.b+.01,y);
-        vec3 leaves=mix(vec3(.012,.024,.015),vec3(.065,.093,.026),sat(h.a*2.65));
-        vec3 tint=mix(leaves,vec3(.125,.101,.083),smoothstep(.6,.95,h.a));
-        vec3 bank=mix(vec3(.052,.065,.033),tint,shape);
+        vec3 leaves=mix(vec3(.022,.028,.038),vec3(.063,.081,.096),sat(h.a*2.65));
+        vec3 tint=mix(leaves,vec3(.11,.098,.091),smoothstep(.6,.95,h.a));
+        vec3 bank=mix(vec3(.049,.062,.076),tint,shape);
         return mix(sky,mix(bank,vec3(.32,.42,.49),haze),max(land,shape)*visible*.91);
       }
       void main(){
@@ -119,10 +119,10 @@ function waterMaterial(uniforms,rows){
         float nv=sat(dot(n,v));
         float fresnel=.055+.8*fifth(1.-nv);
         float deep=smoothstep(0.,.7,depth/max(.45,nv));
-        vec3 bed=mix(vec3(.22,.19,.096),vec3(.026,.088,.092),deep);
+        vec3 bed=mix(vec3(.157,.136,.113),vec3(.036,.072,.105),deep);
         vec3 body=bed*(vec3(.46,.63,.79)+sun*vec3(.66,.51,.33));
         vec3 ray=reflect(-v,n);
-        vec3 env=probe(ray,.16)+vec3(.026,.046,.067);
+        vec3 env=probe(ray,.16)*vec3(2.28,1.01,.40);
         #if defined(ENHANCED) && defined(HIGH_ASSETS)
         float horizontal=max(.0001,length(ray.xz));
         vec2 dir=ray.xz/horizontal;

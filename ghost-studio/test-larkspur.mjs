@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bearing,checkMission,dist,pos,World} from '../ridgeline/src/world.js'
-import {configureMission,editorJSON} from '../ridgeline/src/editor-state.js'
+import {editorJSON} from '../ridgeline/src/editor-state.js'
 import {EXFIL,Mission,neutral} from '../ridgeline/src/sim.js'
 import {larkspurPass} from './examples/larkspur-pass/generate.mjs'
 import {inspectSite} from './src/sites.js'
@@ -12,16 +12,19 @@ import {readMission} from './src/files.js'
 const json=readFileSync(new URL('./examples/larkspur-pass/larkspur-pass.json',import.meta.url),'utf8')
 const light=readFileSync(new URL('./examples/larkspur-pass/larkspur-pass-light.json',import.meta.url),'utf8')
 
-test('the grade follows the mission through renames and lighting edits, independent of its title',()=>{
+test('older Larkspur drafts reopen with the standard environment and keep personal edits',()=>{
   for(const text of [json,light]){
-    const draft=readMission(text)
+    const draft=JSON.parse(text)
     draft.name='My valley'
-    configureMission(draft,{environment:{...draft.environment,exposure:95}})
-    const saved=JSON.parse(editorJSON(draft))
-    assert.equal(checkMission(saved).environment.colorGrade,'larkspur')
-    saved.name='Larkspur Pass'
-    delete saved.environment.colorGrade
-    assert.equal(checkMission(saved).environment.colorGrade,undefined)
+    draft.environment.exposure=95
+    const expected={...draft.environment}
+    draft.environment.colorGrade='larkspur'
+    const restored=readMission(JSON.stringify(draft))
+    // The editor preserves unknown author metadata when exporting a file.
+    // It must have no effect on the environment sent to either renderer.
+    assert.equal(restored.name,draft.name)
+    assert.deepEqual(restored.environment,expected)
+    assert.deepEqual(checkMission(restored).environment,expected)
   }
 })
 

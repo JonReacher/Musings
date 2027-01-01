@@ -76,10 +76,10 @@ function draw(c,width,height){
     for(let k=0;k<12;k++)line(3,'#24313abc',x,232-h+k*h/12,x+(k%2?1:-1)*(k+3),236-h+k*h/12)
   }
   for(const x of [19,40,174])line(x===19?24:7,'#e2eee823',x+93,0,x-27,255)
-  cell(art.amber,gradient(0,0,52,256,'#492716','#db7f37','#ffc165','#ffda79','#7f4726'))
+  cell(art.amber,gradient(0,0,52,256,'#483731','#ae8763','#cda777','#d7c18e','#765643'))
   for(const s of [-1,1])for(let i=0;i<6;i++){
     const a=i*13,b=5+i*6
-    c.fillStyle=i%2?'#f9d49e81':'#7137269f';c.beginPath()
+    c.fillStyle=i%2?'#e3d3b581':'#7353439f';c.beginPath()
     c.moveTo(128+s*(128-a),0);c.quadraticCurveTo(128+s*(132-b),138,128+s*(113-b),256)
     c.lineTo(128+s*(99-b),256);c.quadraticCurveTo(128+s*(124-b),135,128+s*(113-a),0)
     c.fill()
