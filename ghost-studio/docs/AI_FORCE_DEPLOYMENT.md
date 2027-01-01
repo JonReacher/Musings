@@ -45,6 +45,18 @@ Each group has a stable ID, faction, policy, assigned actors/slots and reserve l
 
 Authoring must allow a single map to contain a settlement with reactive garrisons, another settlement with different garrison settings, static guards elsewhere, and a concurrent territorial field battle. A combat event may legitimately affect overlapping groups, but no unlimited cross-group activation chain or duplicate actor ownership is allowed. A garrison does not spend territorial reserves; territorial formations do not silently consume garrison reserves. Use one shared active actor budget plus explicit per-group limits and a fair queue if concurrent arrivals compete for capacity. Deferred requests must not consume reserves prematurely.
 
+### Relationship to the squad AI direction
+
+This initiative complements the existing squad AI work; it does not replace, supersede or contradict it. Before changing runtime behavior, read the current squad AI design/handoff and inspect the latest implementation, including any open or recently merged squad AI work. Reconcile integration points with that direction instead of introducing a parallel combat controller.
+
+- Force deployment decides **when, where and how many** actors or groups activate, and owns finite population accounting, local activation requests and entry validation.
+- Existing squad AI determines **how active squads behave**: organization, coordination, movement, combat and tactical decisions. Individual AI continues to own its existing perception, combat and navigation responsibilities.
+- Assign activated reserves to existing squad/section organization or form new squads using the existing abstractions, as appropriate to authored roles; preserve dedicated sentry and patrol assignments. Newly activated territorial units likewise enter the established squad AI lifecycle. Do not replace squad behavior with an unconditional rush-to-player routine.
+- When a group activates, entry routing and localized alert stimuli should become inputs to existing AI, not permanently override squad orders or grant omniscient target knowledge. The deployment layer must never interfere with player-issued squad commands or change the existing squad AI design's responsibilities.
+- Preserve and extend squad AI regression tests. Test controlled and AI-led squads, including squad composition/ownership after deployment, ordinary tactical behavior on arrival, mixed deployment-policy maps and solo/co-op authority.
+
+If the current squad AI implementation is evolving on another branch, coordinate at explicit integration interfaces and document any discovered conflict before changing that design.
+
 ## 4. Reactive Garrison
 
 ### Encounter design
