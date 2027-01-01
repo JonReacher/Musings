@@ -2,6 +2,10 @@
 
 Work from the **repository root**. Use Level CLI with Node 24. Run `npm --prefix ridgeline ci` once if dependencies are absent. Use the Larkspur workflow below for new maps in every pack. A JSON recipe can specify exact sites, routes and operations. Keep the source, validated editable mission and selected captures together. Use a new output path for each revision.
 
+## AI & Forces design direction
+
+Before planning or implementing changes to AI force deployment, reinforcement behavior, related map authoring or headless feature parity, read [AI & Forces — shared design guide](docs/AI_FORCE_DEPLOYMENT.md). Reactive Garrison and Territorial Warfare must be composable on the same map and independent of objectives. New graphical authoring features require equivalent Level CLI support and shared validation. The owner intends to remake all maps later: prioritize reusable tools and compatibility over a wholesale legacy map retrofit. The guide describes target behavior, not features already implemented.
+
 ## New maps
 
 Follow the [Larkspur reproduction guide](docs/LARKSPUR_PASS_REPRODUCTION.md#author-a-variation) and [working generator](examples/larkspur-pass/generate.mjs). Reuse the method across biomes. Choose the terrain and density for the mission. Existing maps, including Canal Village, inherit the shared art and renderer without rebuilding their layouts.
