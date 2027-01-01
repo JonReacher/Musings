@@ -1,9 +1,6 @@
 # Ghost Commander — Story Mode Design & Development Outline
 
-**Status:** Design direction agreed through discussion, 2026-12-30. Implementation roadmap; not a claim that Story Mode is already implemented.
-
-
-> **Campaign direction update (2026-12-31)** · [The Gazprimov Campaign](GAZPRIMOV_CAMPAIGN.md) sets the premise. [Current campaign rules](CAMPAIGN_INTRO.md) describe the playable branch. [The Second Signature](GAZPRIMOV_STORY_MISSIONS.md) proposes the mission sequence. Keep the shared mechanics below and treat earlier prompts as history. Continue with the [Chapter I build brief](CAMPAIGN_OPENING.md).
+> **Historical design reference.** The encounter, squad, notebook, radio and independent battle mechanics below inform ongoing work. Use [the Gazprimov campaign design](GAZPRIMOV_CAMPAIGN.md) for current direction and [the playable rules](CAMPAIGN_INTRO.md) for the shipped mission roster and progression. Earlier sequences, session prompts and branch instructions below are historical proposals.
 
 ## 1. Vision
 
@@ -152,9 +149,7 @@ Squad observations must be opt-in at authoring time, infrequent, probabilistic w
 
 ## 8. Campaign structure and persistence
 
-Build a connected series of regional sandboxes rather than a seamless world. First Light is a strong candidate for expansion and the introductory region; Inferno is the first vertical slice proving the approach. Evaluate the existing Studio library for other suitable locations before making new maps.
-
-Potential progression (proposed, not a final story): First Light establishes the unit and primary assignment; travel across contested regions exposes the squad to a changing war; Cinder Lane provides a major intelligence recovery and battle; later regions take the Captain further from conventional friendly territory toward an original final assignment. Avoid locking the plot or exact map sequence until the playable slice is tested.
+Connect regional missions through the strategic map. Mexico and Romania are the initial theaters. Players can select any available operation and unlock new theaters by recovering intelligence and extracting. The [current campaign rules](CAMPAIGN_INTRO.md#strategic-world-map) define exactly which missions grant reports. Future regional progress should reflect the resistance’s manpower, equipment, training and ability to hold territory.
 
 One active region runs the full simulation. Inactive regions retain lightweight state and relevant outcomes; do not keep all maps, AI or rendered assets loaded. Use existing map loading and release mechanisms. Persist the campaign seed, current region, objective flags, notebook, event outcomes, elapsed campaign time, surviving squad members, and relevant health/equipment/supplies. Start with safe region-transition saves; adopt mid-region saves only as existing checkpoint compatibility allows.
 
@@ -218,11 +213,11 @@ Final campaign plot, map order, mission duration, exact role/rank of the second 
 
 ---
 
-# Part II — Codex implementation prompts
+# Part II — Archived Codex implementation prompts
 
-Use these prompts in **eight separate Codex Persistent sessions**, in sequence. Each session gets its own narrowly scoped branch and merges a tested increment when ready. Prompts reference Part I of this file rather than duplicating its design requirements in every session.
+These prompts document the original prototype plan. For current work, start with [the campaign design](GAZPRIMOV_CAMPAIGN.md) and the user’s current request. The old execution order and branch names below apply to the prototype only.
 
-## Session operating rules (apply to all eight prompts)
+## Archived operating rules for the original eight prompts
 
 - Repository: `JonReacher/Musings`. Ghost Commander lives in `ridgeline/`; Ghost Studio lives in `ghost-studio/`. Read applicable repository instructions, this outline (especially Part I), and the current implementation handoff before editing.
 - Start from current `main`, check recent commits and relevant open work, and create the specified branch. Respect existing working changes, avoid overlapping branches and do not force-push or reset other work.

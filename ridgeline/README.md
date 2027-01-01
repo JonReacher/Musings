@@ -1,6 +1,6 @@
 # Ghost Commander
 
-Open [Ghost Commander v0.11.0](index.html) in a desktop browser for solo play and mission editing. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. A [hosted version](https://jonragland.com/ridgeline/) is also available.
+Open [Ghost Commander v0.11.0](index.html) in a desktop browser for solo play and mission editing. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline play from this checkout, keep `commander-media.js` beside `index.html`. A [hosted version](https://jonragland.com/ridgeline/) is also available.
 
 [Cinder Lane: Inferno](https://jonragland.com/ridgeline/?mission=cinder-inferno) · [Original Cinder Lane](https://jonragland.com/ridgeline/?mission=cinder-lane) · [City field guide](PROJECT_INFERNO_PART4.md)
 
@@ -13,9 +13,7 @@ Select **Campaign** to watch the intelligence briefing. Press **Space** to pause
 
 Review the orders, configure the squad and select **Deploy Squad**. Each new intelligence report reveals a theater. Recover the evidence and extract to earn the report. Open the Captain’s notebook on the map to review discoveries. Progress saves in this browser. Solo, online co-op and editor sessions are independent.
 
-[Opening script and campaign rules](CAMPAIGN_INTRO.md) · [Story and concept art](GAZPRIMOV_CAMPAIGN.md)
-
-**Next build** · [Chapter I, both opening cases](CAMPAIGN_OPENING.md) · [Session prompt](north-gate/PROMPT.md) · [North Gate site plan](north-gate/README.md) · [All 16 proposed missions and the coda](GAZPRIMOV_STORY_MISSIONS.md)
+For campaign work, start with [the campaign design](GAZPRIMOV_CAMPAIGN.md) and [current progression and verification](CAMPAIGN_INTRO.md#strategic-world-map). The Captain’s aim is to weaken Gazprimov and strengthen local resistance across the known theaters.
 
 ## Story prototype · Night Register
 
@@ -374,7 +372,9 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 
 From the game folder containing `package.json`, use Node 24 and run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
-Use `node build.mjs --commander` to rebuild only the self-contained game. For a static host, run `node build.mjs --commander --site` and deploy the complete `dist/` directory. This keeps the same game, maps, audio, rendering paths and editor while splitting the script and local media into smaller files. Both formats are exercised by the browser suite.
+Use `node build.mjs --commander` to rebuild only the self-contained game. Run `node tools/pack-media.mjs` immediately afterward to reproduce this branch’s two-file distribution for hosts with a 16 MiB file limit. Keep `index.html` and `commander-media.js` together. The companion holds the same image and briefing bytes and works offline.
+
+For a static host, run `node build.mjs --commander --site` and deploy the complete `dist/` directory. This keeps the same game, maps, audio, rendering paths and editor while splitting the script and local media into smaller files. Both formats are exercised by the browser suite.
 
 Run `npm run build -- --siesta` to generate `Siesta-Village.html`, a self-contained copy that opens on the Siesta briefing. Both editions support the same missions and co-op protocol.
 

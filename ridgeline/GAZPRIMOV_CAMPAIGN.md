@@ -1,8 +1,20 @@
 # Ghost Commander — The Gazprimov Campaign
 
-The opening briefing, strategic map and six operations are playable in the game. [Campaign introduction and intelligence map](CAMPAIGN_INTRO.md) describes the implemented rules. The wider regional systems and later story beats below remain design directions. The [Story Mode outline](STORY_MODE_OUTLINE.md) and [implementation handoff](STORY_MODE_HANDOFF.md) preserve the earlier technical history.
+**Campaign direction for future development** · Work on `campaign/gazprimov`. The player leads a US Special Forces team against Yaroslav Maksim’s international paramilitary organization. The campaign follows the team’s decisions about where to deploy, which part of Gazprimov’s network to disrupt and how to help local resistance forces stand on their own.
 
-[The Second Signature](GAZPRIMOV_STORY_MISSIONS.md) lays out the proposed 16 deployments and playable coda. The [next session prompt](north-gate/PROMPT.md) calls for a [playable Chapter I](CAMPAIGN_OPENING.md) from a fresh save. Complete both Mexico and Romania in either order, including Third Step and [End of the Line](north-gate/README.md), then hand the player over to First Light.
+### What works today
+
+[The opening briefing and strategic map](CAMPAIGN_INTRO.md) connect six playable assignments across four countries. Mexico and Romania are open from the start. Completing Siesta Village or Night Register with the intelligence and extracting reveals Bosnia and Herzegovina. Completing the other reveals Bulgaria. The order is up to the player. The other victories count toward completion. The current campaign saves solo results locally. Online co-op has its own mission selection.
+
+### How to evaluate a new operation
+
+1. Identify the regional need or Gazprimov capability at stake. Give the Captain a concrete military objective and a reason to choose it now.
+2. Show the effect in play. For example, freeing prisoners could restore a local squad. Recovering ammunition could let it defend a position later. A captured server could reveal another operation. These examples describe design goals. They are not implemented systems.
+3. Keep every available operation selectable. Let intelligence expose new choices on the map. Use the notebook for earned discoveries. Leave players free to bypass an unrelated fight, intervene or accept the consequences.
+4. Keep the scope of a clue local unless the creator adopts a wider story. A single document, character or side mission should never dictate the international campaign or impose a fixed sequence. Keep exploratory ideas separate from the development handoff.
+5. Preserve existing victories, mission IDs, squad setup and the path from the map into the real game. Reuse existing missions and Ghost Studio assets where they fit. Test any new consequence in the later deployment it affects.
+
+The [Story Mode outline](STORY_MODE_OUTLINE.md) and [prototype notes](STORY_MODE_HANDOFF.md) document reusable mechanics and earlier experiments. This document sets campaign direction. [The playable rules](CAMPAIGN_INTRO.md) describe what the current build actually does.
 
 ## 1. Premise and player identity
 
@@ -57,7 +69,7 @@ A location can be reused with changed conditions and different mission objective
 
 The Captain's notebook remains the intelligence ledger: recovered information is recorded, relevant leads unlock opportunities, and collected evidence can connect one theater to another. The strategic map may show available assignments, but should not automatically expose hidden intelligence or exact in-field discovery locations.
 
-Every mission remains playable solo with AI squadmates or co-operatively with a partner. Preserve existing squad commands, armory, controller support, sandbox missions and the Night Register prototype. Reuse Ghost Studio map and Operations authoring; keep only the deployed map fully active. Treat exact campaign metrics, map geography, progression thresholds and the final mission sequence as decisions to validate in playtests.
+Design future missions for solo play with AI squadmates and cooperative play with a partner. Campaign progression currently belongs to the solo Captain. Preserve existing online mission selection and shared objectives. Reuse Ghost Studio authoring and keep only the deployed map fully active. Validate regional effects and unlock conditions through playtesting.
 
 ## 4. Gazprimov — the opposing organization
 

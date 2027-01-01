@@ -195,6 +195,8 @@ try{
   await brief('cinder-story')
   assert.equal(await page.locator('#op-index').count(),0)
   await deploy('Cinder Lane · Night Register')
+  const recoveredIntel=()=>js(()=>g.sim.notebook.filter(e=>e.kind==='Required intelligence').map(e=>e.text))
+  assert.deepEqual(await recoveredIntel(),[])
   await js(()=>{
     const s=g.sim,goal=s.operation.stages[0].goals[0]
     move(s.players[0],goal)
@@ -202,6 +204,7 @@ try{
     ticks(66)
   })
   assert.ok(await js(()=>g.sim.notebook.some(e=>e.radio==='recovered')&&g.sim.status==='live'))
+  assert.match((await recoveredIntel())[0],/rifles.+ammunition seized from the resistance/i)
   assert.deepEqual(await wins(),previous)
   await extract()
   assert.match(await page.innerText('.gc-result'),/Bulgaria/)

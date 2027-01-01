@@ -1,13 +1,16 @@
 // Exercise an uninstrumented production build. Tap the Web Audio master
 // feeding the actual destination, downstream of narration AND game sound.
-// Use --site for the split bundle, or the self-contained game by default.
+// Use --site for the hosted build. For local builds check the exact files
+// referenced by the offline edition, including the optional media script.
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 import {join,extname} from 'node:path'
 
 const hosted=process.argv.includes('--site')
 const root=fileURLToPath(new URL(hosted?'../dist/':'../',import.meta.url))
+const paired=!hosted&&(await readFile(join(root,'index.html'),'utf8')).includes('src="./commander-media.js?')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',
   args:['--disable-dev-shm-usage','--autoplay-policy=document-user-activation-required']})
 try{
@@ -170,7 +173,7 @@ try{
   if(hosted){
     for(const name of ['commander.js','assets/briefing.mp3','assets/deployment.jpg','assets/origins.jpg'])
       assert.ok(assets.has(name),name+' was not loaded')
-  }else assert.deepEqual([...assets],['index.html'])
+  }else assert.deepEqual([...assets],paired?['index.html','commander-media.js']:['index.html'])
   await press('back')
   await press('mute')
   await start()

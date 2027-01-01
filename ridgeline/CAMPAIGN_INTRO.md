@@ -2,7 +2,7 @@
 
 Choose **Campaign** on the Ghost Commander title screen. The opening leads straight into the world map. From there, choose a confirmed country, an operation and **Squad Setup & Armory** or **Deploy Squad**. See the [campaign design](GAZPRIMOV_CAMPAIGN.md) for the story and visual references.
 
-This page describes the current six-operation game. The [next build](CAMPAIGN_OPENING.md) connects the opening leads into Chapter I while preserving existing saves.
+This page describes the six operations in the current build. Use [the campaign design](GAZPRIMOV_CAMPAIGN.md) for future work. The Captain chooses among currently available operations. The map expands as the team brings back intelligence.
 
 ## Opening cinematic script
 

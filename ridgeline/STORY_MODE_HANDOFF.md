@@ -1,6 +1,6 @@
 # Ghost Commander Story Mode · Prompt 2
 
-> **Historical prototype notes.** The stop point and prompt numbers below refer to the Night Register prototype. The [campaign introduction and map](CAMPAIGN_INTRO.md) have since shipped on the campaign branch. Continue with the [next session prompt](north-gate/PROMPT.md), [Chapter I release criteria](CAMPAIGN_OPENING.md), [North Gate brief](north-gate/README.md) and [proposed story](GAZPRIMOV_STORY_MISSIONS.md).
+> **Historical engineering notes.** This file records how the Night Register prototype was built and tested. Its session numbers and stop points refer to that work. For current campaign development, follow [the Gazprimov campaign design](GAZPRIMOV_CAMPAIGN.md) and [the playable rules](CAMPAIGN_INTRO.md). The recovered register now documents Gazprimov’s seizure of resistance weapons. Recovering it and extracting remains independent of the outcome of the city battle.
 
 ## Cinder Lane · Night Register
 

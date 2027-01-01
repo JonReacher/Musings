@@ -44,7 +44,9 @@ async function start(country,id,name,watch){
     assert.deepEqual((await page.locator('button.gc-country').evaluateAll(buttons=>
       buttons.map(b=>b.dataset.country))).sort(),['MEX','ROU'])
     await page.locator('button.gc-country[data-country="'+country+'"]').click()
-    assert.equal(await page.locator('[data-mission="north-gate"]:enabled,[data-mission="third-step"]:enabled').count(),0)
+    const available=await page.locator('.gc-mission:enabled').evaluateAll(buttons=>
+      buttons.map(b=>b.dataset.mission).sort())
+    assert.deepEqual(available,country==='MEX'?['siesta']:['cinder-inferno','cinder-lane','cinder-story'])
     await page.locator('[data-mission="'+id+'"]').click()
     await screen('brief')
     assert.ok((await page.locator('.brief-panel h2').innerText()).toLowerCase().includes(name.toLowerCase()))

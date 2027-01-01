@@ -21,6 +21,9 @@ async function bundle(path,url){
   return bytes
 }
 const body=await bundle('../index.html',url)
+const companion=body.toString().match(/src="\.\/(commander-media\.js\?v=[a-f0-9]+)"/)?.[1]
+const mediaURL=companion&&new URL(companion,url).href
+const media=mediaURL&&await bundle('../commander-media.js',mediaURL)
 if(live)await bundle('../../ghost-studio/index.html',origin+'/ghost-studio/?build='+revision)
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--disable-dev-shm-usage']})
 try{
@@ -29,6 +32,7 @@ try{
   page.setDefaultTimeout(60000)
   page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  if(media)await page.route(mediaURL,r=>r.fulfill({body:media,contentType:'text/javascript'}))
   await page.route(url,r=>r.fulfill({body,contentType:'text/html'}))
   await page.addInitScript(story=>{
     localStorage['ridgeline.options']=JSON.stringify({backend:'cpu',quality:'low',assetQuality:'basic',radioCaptions:story})
@@ -74,7 +78,7 @@ try{
     await page.evaluate(()=>releaseBank())
     await press('p');await click('notebook');await screen('notebook')
     assert.match(await page.innerText('article'),/yellow terminal/i)
-    assert.doesNotMatch(await page.innerText('article'),/Bus 17|Varga/i)
+    assert.doesNotMatch(await page.innerText('article'),/Seized weapons|84 rifles|reserve armory/i)
     await press('Escape');await press('Escape');await screen('game')
   }
   await press('h')

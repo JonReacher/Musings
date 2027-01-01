@@ -46,8 +46,8 @@ const [first,...alternates]=stations.map(([x,z,r=0])=>{
 })
 op.stages[0].name='Switch stations'
 Object.assign(op.stages[0].goals[0],{name:'Recover night register',seconds:2,at:{...first,alternates},
-  intel:{title:'Night register · Bus 17',source:'Cinder Lane municipal dispatch',
-    text:'01:12 — Bus 17 cleared the north gate with 31 evacuees. 01:19 — Same bus cleared again, empty. A note in the margin reads, “I signed the first pass. That second signature is mine too. I was already on the bus.” — E. Varga, night clerk'}})
+  intel:{title:'Night register · Seized weapons',source:'Gazprimov regional command',
+    text:'01:12 — Cinder Lane reports 84 rifles and six crates of ammunition seized from the resistance. 01:19 — Regional command ordered the stock moved to the reserve armory. The attached radio log identifies the other garrisons on this network.'}})
 Object.assign(op.stages[1].goals[0],{name:'Chapel pickup',at:exit})
 
 // Leave the central grid intact. The orchards and sawmill meet either
