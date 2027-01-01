@@ -4,7 +4,9 @@
 
 A forested valley, a rescue in a tent camp and a second settlement over the ridge. Open **Ghost Studio → Open → Larkspur Pass**, or import the [editable map](larkspur-pass.json) into the matching Studio or Commander.
 
-![View across the lake to the village and surrounding slopes](lake.jpg)
+The 80% daylight palette is baked into shared textures and material colors. Both editions use the original mission data and rendering passes. The archived views below show the earlier artwork. To compare frame rates, use the same camera route and graphics settings in each build.
+
+![Original view across the lake to the village and surrounding slopes](lake.jpg)
 
 ## Explore the valley
 

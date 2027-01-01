@@ -9,6 +9,7 @@ import {bakeStreets,disturbedSoil,pavingTile} from './paving.js'
 import {reshapesGround} from './earthworks.js'
 import {groundTones,sandy,surfaceFor} from './regions.js'
 import {banks,moistureField} from './ecology.js'
+import {registerTiles} from './ridge.js'
 
 // The software renderer samples a single light map. Bake the grazing
 // sunrise into it so the two sides of a ridge no longer light identically.
@@ -214,7 +215,7 @@ export function groundMask(map,poles=[],terrain=map.terrain??alpine,high=false){
 // Large fields are culled as 128 m patches. They share one shader and use
 // world coordinates throughout. Compute shared edge normals from neighbouring
 // heights across the tile boundary, not from only one tile's triangles.
-function terrainTiles(terrain,mat,n,stretch,step=64){
+function terrainTiles(terrain,mat,n,edge,stretch,step=64){
   const heights=new Float32Array((n+1)**2)
   const coord=Float32Array.from({length:n+1},(_,i)=>stretch(2*i-n))
   for(let z=0,k=0;z<=n;z++)for(let x=0;x<=n;x++)
@@ -258,6 +259,7 @@ function terrainTiles(terrain,mat,n,stretch,step=64){
     if(root)root.add(tile)
     else root=tile
   }
+  registerTiles(root,heights,n,edge)
   return root
 }
 
@@ -269,11 +271,11 @@ function terrainMesh(terrain,mat,high){
   // In Siesta, a camera inside a room used to transform all 133,225
   // terrain vertices, including the mountains behind it. Keep the exact
   // two metre lattice and split the upload into immutable 48 m patches.
-  if(terrain.districts)return terrainTiles(terrain,mat,n,stretch,16)
-  if(high&&terrain.arid&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch,24)
-  if(terrain.generated&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch)
+  if(terrain.districts)return terrainTiles(terrain,mat,n,edge,stretch,16)
+  if(high&&terrain.arid&&terrain.bound>=256)return terrainTiles(terrain,mat,n,edge,stretch,24)
+  if(terrain.generated&&terrain.bound>=256)return terrainTiles(terrain,mat,n,edge,stretch)
   const geo=new T.PlaneGeometry(2*n,2*n,n,n)
-  if(terrain.generated&&Number.isInteger(edge))geo.userData.gridEdge=edge
+  if(Number.isInteger(edge))geo.userData.gridEdge=edge
   geo.index.setUsage(T.DynamicDrawUsage)
   geo.rotateX(-Math.PI/2)
   const verts=geo.attributes.position
@@ -350,7 +352,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         if(amount<.01)return color;
         vec3 mud=textureGrad(uPhoto,vec3(uv*.44,8.),dx,dy).rgb;
         float charred=smoothstep(.45,.95,amount);
-        vec3 soil=mix(mud*vec3(1.61,1.34,1.19)+vec3(.061,.04,.021),mud*.52,charred);
+        vec3 soil=mix(mud*vec3(1.4,1.36,1.34)+vec3(.05,.041,.038),mud*.52,charred);
         return mix(color,soil,smoothstep(.02,.37,amount));
       }
       #endif
@@ -370,7 +372,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         float street=smoothstep(134.-span,134.+span,q);
         float tone=mix(.265,tile.g,walk)+.48*curb;
         tone=mix(tone,tile.r,street);
-        vec3 rock=mix(vec3(.97,.99,1.),vec3(1.24,.94,.69),tile.a);
+        vec3 rock=mix(vec3(.97,.99,1.),vec3(1.14,.97,.82),tile.a);
         vec3 stone=textureGrad(uPhoto,vec3(uv*.48,1.),dx*3.072,dy*3.072).rgb;
         color=mix(color,rock*tone*(.76+.4*stone),cover);
         tread=max(tread,cover);
@@ -489,7 +491,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
           vec2 px=turn*dx*.34,py=turn*dy*.34;
           vec3 soil=textureGrad(uPhoto,st,px,py).rgb;
           vec3 bump=textureGrad(relief,st,px,py).rgb;
-          soil=soil*mix(vec3(1.27,1.29,1.19),vec3(.76,.89,.82),roots)+vec3(.092,.081,.069);
+          soil=soil*mix(vec3(1.17,1.31,1.31),vec3(.74,.90,.88),roots)+vec3(.088,.083,.079);
           color=mix(color,soil,gravel);
           grit=mix(grit,(bump.xy*2.-1.)*turn,gravel);
           cavity=mix(cavity,.29+.78*bump.b,gravel);
@@ -526,8 +528,8 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         if(aridTerrain)color*=mix(vec3(1.),vec3(1.55,1.37,1.12)*(1.-track),road);
         color*=1.-.37*smoothstep(73.,132.,d);
         vec3 albedo=linearize(cliff(color,mask.a));
-        float sheen=.004+fifth(max(0.,dot(-v,lightDir)))*mix(.021,.055,tread);
-        vec3 light=(albedo+.004)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
+        float sheen=.002+fifth(max(0.,dot(-v,lightDir)))*mix(.021,.055,tread);
+        vec3 light=(albedo+vec3(.026,.016,.008))*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
         #else
         vec2 trail=uv+(aridTerrain?scatter.xy*.07+big.xy*.25:scatter.xy*.35+big.xy*.58);
         vec4 mask=texture2D(shadowTex,trail/groundSpan+.5);

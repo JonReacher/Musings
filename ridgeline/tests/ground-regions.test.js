@@ -12,6 +12,23 @@ const settings=(region,roads='trail',detail='high')=>({...theaterDefaults,region
 const map=(region,roads)=>({...emptyMap(),version:4,theater:settings(region,roads)})
 const regions=Object.keys(regionNames).filter(k=>k!=='classic')
 
+test('every Studio pack has distinct baked ground and foliage tones, including the original valley',()=>{
+  const brightness=c=>2*(c>>16)+5*(c>>8&255)+(c&255)
+  assert.deepEqual(Object.keys(groundTones).sort(),Object.keys(regionNames).sort())
+  const crowns=new Set()
+  for(const region of Object.keys(regionNames)){
+    const {shade,leaf,tip}=regionalFoliage(region)
+    crowns.add(leaf)
+    assert.ok(brightness(shade)<brightness(leaf)&&brightness(leaf)<brightness(tip),region)
+    const [low,high]=groundTones[region]
+    assert.ok(brightness(low)<brightness(high),region)
+    if(region==='desert'||region==='snow')continue
+    const green=leaf>>8&255
+    assert.ok(green>Math.max(leaf>>16,leaf&255)&&green<150,region)
+  }
+  assert.equal(crowns.size,Object.keys(regionNames).length)
+})
+
 test('turf and trail grain avoid repeating along the texture axes and rotated diagonals',()=>{
   // White noise isolates the UV mapping from the source photograph.
   // Check both the old mirror periods and the two rotated 512 px lattices.

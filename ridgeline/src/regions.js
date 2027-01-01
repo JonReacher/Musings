@@ -1,35 +1,37 @@
 // Palettes are in display space, matching the environmental photographs
 // and the integer colours used by the static scene builder.
+// These are finished material colours for Basic and High. The temperate
+// forest is the Larkspur reference, with cooler evergreens and dry tips.
 const palettes={
-  classic:  [0x405832,0x728341,0xadad64],
-  europe:   [0x484b33,0x77733b,0xada15a],
-  country:  [0x525528,0x8c943a,0xc3b44d],
-  forest:   [0x1d3927,0x48612c,0x809646],
-  alpine:   [0x244a3d,0x526e43,0x93a761],
-  snow:     [0x3e5459,0x94a9aa,0xe7f2f3],
-  desert:   [0x655032,0x978144,0xe3c276],
-  industry: [0x434a34,0x777142,0xb1a065],
-  tropical: [0x153e25,0x338131,0x96c941],
-  coast:    [0x345946,0x668944,0xb8b963]
+  classic:  [0x394c37,0x596b42,0x8d8e5c],
+  europe:   [0x3c493c,0x526844,0x81855c],
+  country:  [0x3f5037,0x5c7445,0x919359],
+  forest:   [0x354c39,0x47643c,0x747848],
+  alpine:   [0x31493e,0x4f6649,0x819065],
+  snow:     [0x435657,0x91a3a5,0xdde6e9],
+  desert:   [0x5c513e,0x857453,0xc1a777],
+  industry: [0x3e473b,0x556644,0x88855e],
+  tropical: [0x294637,0x416f43,0x839956],
+  coast:    [0x3c5648,0x597348,0x9d9d65]
 }
 export function regionalFoliage(region){
   const [shade,leaf,tip]=palettes[region]??palettes.classic
   return {shade,leaf,tip}
 }
 
-// Darker patches, exposed patches and tracks. Preserve the original
-// grass and soil photographs for texture, independently of the panorama.
+// Shade, exposed ground and tracks. All Studio surfaces use the green
+// channel of the grass or sand texture for grain, including classic.
 export const groundTones={
-  classic:  [0x617047,0xa58c51,0xac895e],
-  europe:   [0x716c57,0x9e896f,0x8f715b],
-  country:  [0x738440,0xd6ad50,0xae8352],
-  forest:   [0x304a2a,0x64743b,0x806548],
-  alpine:   [0x446b50,0x899353,0x968671],
-  snow:     [0xb7ccdf,0xf3f4ff,0x807c77],
-  desert:   [0xa8693b,0xf1ae68,0xd39f63],
-  industry: [0x544f4c,0x847d70,0x755e51],
-  tropical: [0x305b2c,0x6a9a36,0x92563a],
-  coast:    [0xac8d65,0xe5bd84,0xae8757]
+  classic:  [0x47583b,0x857950,0x947c61],
+  europe:   [0x5c5c4c,0x877963,0x806c5c],
+  country:  [0x53673d,0xa18c55,0x907554],
+  forest:   [0x30452f,0x5b6843,0x78634a],
+  alpine:   [0x3d5947,0x727c51,0x857b6c],
+  snow:     [0xafc1d0,0xe7e9ef,0x7b7874],
+  desert:   [0x926c4c,0xc6a472,0xb0926e],
+  industry: [0x4f4d4a,0x777368,0x6c5d53],
+  tropical: [0x304e36,0x567749,0x795a47],
+  coast:    [0x937d62,0xc6ad89,0x91795a]
 }
 export const sandy=region=>region==='desert'||region==='coast'
 // Tuft budget per field and height multiplier. Only rendering, never

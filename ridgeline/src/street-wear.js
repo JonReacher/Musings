@@ -5,8 +5,8 @@ import {Ray,Vector3} from 'three'
 import {Batch,tint} from './mesh.js'
 import {rubbleCore} from './street-props.js'
 
-const mortar=0x746053,brick=0x915840,soot=0x39312e
-const fragments=[0x975c47,0x874b33,0x64605b,0x605044,0xaa9780,0x8c796b,0xa99784]
+const mortar=0x746053,brick=0x825b4a,soot=0x39312e
+const fragments=[0x876151,0x79503f,0x64605b,0x605044,0xa19485,0x8c796b,0xa99784]
 
 function exposedEdge(b,f,edge,dir,from,to,random){
   // Stagger the tooth of each course down the exposed end of a wall.

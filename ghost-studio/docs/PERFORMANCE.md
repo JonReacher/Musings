@@ -12,6 +12,12 @@ Select **Open → Larkspur Pass → Playtest** in Studio and **Playtest** again 
 
 For a fixed comparison use **Enhanced**, **WebGL 2**, **High** assets and adaptive resolution off. Check the minimum and maximum internal dimensions and renderer submissions in both reports. Keep browser zoom, loadout and lighting the same. At 50 FPS a frame averages 20 ms. Look at average FPS, the 95th percentile interval and the share of frames over 50 ms. A sustained slowdown and a few isolated stalls can have the same average. The [export field guide](../../ridgeline/PERFORMANCE.md#full-quality-webgl-playtests) explains simulation, HUD, submission and optional GPU timings.
 
+### Current Studio build
+
+All ten packs use baked material colors. Default map visibility uses uniform distance haze. Explicit weather overrides and Inferno scenes can still animate mist.
+
+At the settings below, the current renderer keeps every Larkspur submission count. On First Light, ridge culling skips 2,428 triangles at the fixed overlook and 2,332 or 2,428 on each moving overlook frame. The 36-frame mean falls from 453,831 to 453,038. The fixed overlook also saves five indexed calls when multi-draw is unavailable. Comparing the same palette with and without the new culling produced identical images in all ten fixed views. The [live verifier](larkspur-pass/verify-live.mjs) checks both WebGL draw paths against the baked captures. The following tables retain the historical measurements.
+
 ### Moving squad
 
 The reference is the terrain release at `0b646d5`. Both QA builds used Chromium 156.0.8078.79 with SwiftShader at 1920 × 974, Enhanced, High and fixed resolution. The full 320 m valley kept its 843 scenery assets, three water bodies, nine guards and 115% grass density. Four squadmates moved near the camera. These controlled views measure WebGL work and image differences. They do not predict laptop FPS.

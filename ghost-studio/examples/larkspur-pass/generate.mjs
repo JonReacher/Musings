@@ -4,8 +4,7 @@ import {at,item,emptyMap} from '../../../ridgeline/src/world.js'
 import {theaterDefaults} from '../../../ridgeline/src/theater.js'
 import {environmentDefaults} from '../../../ridgeline/src/environment.js'
 import {editableMap,editorJSON} from '../../../ridgeline/src/editor-state.js'
-import {previewFeatures,featureSettings} from '../../src/features.js'
-import {roadProfile,sculptBrush} from '../../src/terrain.js'
+import {placeFeature,gradeRoad,plantLandscape} from '../../headless/landscape.mjs'
 
 export function larkspurPass({light=false}={}){
   let map=editableMap({...emptyMap(),name:'Larkspur Pass',seed:443,version:4,
@@ -15,9 +14,7 @@ export function larkspurPass({light=false}={}){
     landform:{base:'valley',size:320,seed:443,relief:87,grassDensity:115}})
 
   function add(kind,settings){
-    const s={...featureSettings(map,kind),...settings}
-    const result=previewFeatures(map,s)
-    if(result.error||result.found!==s.count)throw Error(kind+' '+(result.error||result.warning))
+    const result=placeFeature(map,kind,settings)
     map=result.map
     return result.items
   }
@@ -51,26 +48,15 @@ export function larkspurPass({light=false}={}){
   map=editableMap(map)
 
   // Ease two steep bends with a continuous centreline and soft shoulders.
-  function grade(line,cap=70){
-    const y=line.map(({x,z})=>Math.min(cap,map.terrain.height(x,z)))
-    const heights=y.map((h,i)=>i>0&&i<y.length-1?.5*h+.25*(y[i-1]+y[i+1]):h)
-    const brush=sculptBrush(map,'f',9,line[0],1,roadProfile(map,line,heights),.73)
-    for(const p of line.slice(1))brush.stroke(p)
-    brush.apply(map)
-    map=editableMap(map)
-  }
-  grade(main.filter(p=>p.z>8&&p.z<110),5.35)
-  grade(high.filter(p=>p.z>116))
+  map=gradeRoad(map,main.filter(p=>p.z>8&&p.z<110),{cap:5.35})
+  map=gradeRoad(map,high.filter(p=>p.z>116))
 
-  // Keep the tent yard clear and grow a deeper meadow by the lake.
-  add('grass',{whole:false,x:0,z:-106,radius:14,count:0})
-  add('grass',{whole:false,x:-22,z:72,radius:20,count:150})
-
-  // Leave the graded footprints, routes and doors clear. Keep three
-  // editable batches so each layer can be removed independently.
-  add('trees',{seed:974,count:422})
-  add('shrubs',{seed:482,count:290})
-  add('rocks',{seed:150,count:83})
+  // Keep the tent yard clear and the lakeside lush. Plant around roads,
+  // doors and patrols in three independently editable batches.
+  map=plantLandscape(map,{
+    grass:[{whole:false,x:0,z:-106,radius:14,count:0},{whole:false,x:-22,z:72,radius:20,count:150}],
+    trees:{seed:974,count:422},shrubs:{seed:482,count:290},rocks:{seed:150,count:83}
+  })
   if(light){
     // Replace the shrub pass after the rocks so all other placements,
     // including paths and patrols, stay identical to the full example.

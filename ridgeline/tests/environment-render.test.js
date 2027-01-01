@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
-import {applyAir,cameraAir,lampGain,skyRadius} from '../src/atmosphere.js'
+import {applyAir,cameraAir,lampGain,skyHorizon} from '../src/atmosphere.js'
 import {environmentDefaults} from '../src/environment.js'
+import {terrainBases} from '../src/landform.js'
 import {infernoFog,missionAir} from '../src/fog.js'
 import {infernoMap} from '../src/inferno/map.js'
 import {sampleMist,mistWidth,mistHeight} from '../src/mist.js'
@@ -24,8 +25,11 @@ test('authored landscape haze keeps its depth and color without a moving mist pa
     assert.deepEqual(air.color,night?[19,31,49]:[173,187,197])
     assert.equal(missionAir(map,night,120).visibility,120)
     assert.equal(missionAir(map,night,0),null)
-    assert.equal(missionAir({...map,landform:{base:'foothills'}},night).visibility,0)
-    assert.equal(missionAir({...map,landform:{base:'rolling'}},night).visibility,240)
+    for(const landform of [undefined,...terrainBases.map(base=>({base}))]){
+      const variant={...map,landform}
+      assert.deepEqual(missionAir(variant,night),air)
+      assert.equal(missionAir(variant,night,120).visibility,120)
+    }
     assert.equal(missionAir({...map,battlefield:{}},night).visibility,240)
     assert.equal(map.environment.visibility,240)
   }
@@ -77,7 +81,7 @@ test('the original look and default environment skip the extra filter',()=>{
 test('visibility leaves five percent contrast at the requested camera distance and never changes depth',()=>{
   for(const night of [false,true])for(const visibility of [25,100,500]){
     const air=cameraAir({visibility},night)
-    const depth=Float32Array.from([64,1,4/visibility,1/visibility,1/visibility,0,1/skyRadius])
+    const depth=Float32Array.from([64,1,4/visibility,1/visibility,1/visibility,0,1/skyHorizon])
     const before=depth.slice(),rgb=new Uint32Array(depth.length).fill(0xff101010)
     rgb[4]=0xffd8d8d8
     applyAir({rgb,depth},air)

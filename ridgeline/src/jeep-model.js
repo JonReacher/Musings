@@ -3,8 +3,8 @@ import {Batch} from './mesh.js'
 import {diff,lerp} from './world.js'
 import {axle,jeepGround,radius,seats,track} from './jeep-layout.js'
 
-const paint=0x63704b,edge=0x89916a,shade=0x424b35,rail=0x363e32,steel=0x292e2d
-const tire=0x202222,canvas=0x504d37,trim=0xb9b18a,half=Math.PI/2
+const paint=0x566958,edge=0x788875,shade=0x424c41,rail=0x363e32,steel=0x292e2d
+const tire=0x202222,canvas=0x514e3c,trim=0xb1a786,half=Math.PI/2
 
 function buildWheel(b,high){
   b.tube(0,0,0,.386,.317,tire,1,18,0,0,half)
@@ -43,12 +43,12 @@ function buildChassis(b,high){
   for(const s of [-1,1]){
     // Round headlamps, turn signals, hooks, rear lamps and fender lips.
     b.tube(s*.583,.969,-2.03,.144,.069,steel,1,14,half)
-    b.tube(s*.583,.969,-2.073,.107,.031,0xf9edc1,1,14,half)
-    b.tube(s*.591,.759,-2.032,.049,.041,0xe18e3e,1,9,half)
-    b.box(s*.75,.522,-2.141,.099,.142,.097,0x9d7849)
+    b.tube(s*.583,.969,-2.073,.107,.031,0xebe0bd,1,14,half)
+    b.tube(s*.591,.759,-2.032,.049,.041,0xbd8f63,1,9,half)
+    b.box(s*.75,.522,-2.141,.099,.142,.097,0x8f775a)
     b.box(s*.761,.934,1.87,.214,.152,.081,steel)
-    b.box(s*.761,.958,1.923,.17,.072,.025,0xdb452a)
-    b.box(s*.761,.884,1.923,.17,.045,.025,0xe09a45)
+    b.box(s*.761,.958,1.923,.17,.072,.025,0xb4503c)
+    b.box(s*.761,.884,1.923,.17,.045,.025,0xc0996a)
     b.box(s*.878,.756,.226,.078,.276,2.164,paint)
     b.box(s*.887,.906,.106,.097,.039,1.927,edge)
     b.box(s*.874,1.018,1.299,.127,.345,.941,paint)
@@ -87,7 +87,7 @@ function buildChassis(b,high){
   for(const [x,z] of seats){
     b.box(x,.69,z,.543,.175,.49,canvas)
     b.box(x,.999,z+.295,.54,.654,.122,canvas,.126)
-    b.box(x,1.279,z+.353,.55,.105,.133,0x686246,.126)
+    b.box(x,1.279,z+.353,.55,.105,.133,0x67614b,.126)
     b.box(x,.989,z+.356,.418,.424,.061,shade,.126)
   }
   // Steering rim and hub, rear fuel can, strap, antenna and spare carrier.

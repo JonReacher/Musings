@@ -1104,7 +1104,7 @@ class Water{}
   const dx=x-eyeX,dz=t-eyeZ,dy=Mathf.abs(d*up)
   const c=dy/Mathf.sqrt(dx*dx+dy*dy+dz*dz+.0001),f:f32=1.-c,spec=f*f*f*f
   const deep=min<f32>(1.,max<f32>(0.,bed/(.27+.36*c)+.042*a))
-  const body=mix(0xff436477,0xff574e1e,u32(256.*deep))
+  const body=mix(0xff596875,0xff634d32,u32(256.*deep))
   const sky=waterSky(dx,-dz,c,a,r)
   const amount=min<f32>(225.,max<f32>(0.,37.+140.*spec+r*(28.+32.*spec)))
   const lit=mix(body,sky,u32(amount*min<f32>(1.,bed*14.)))
@@ -1144,7 +1144,7 @@ class Water{}
   const r=f32x4.mul(fade,f32x4.add(b,f32x4.mul(float4(.6),b2)))
   const depth=f32x4.div(bed,f32x4.add(float4(.27),f32x4.mul(float4(.36),c)))
   const deep=sat4(f32x4.add(depth,f32x4.mul(float4(.042),a)))
-  const body=mix4(int4(0xff436477),int4(0xff574e1e),round4(f32x4.mul(float4(256),deep)))
+  const body=mix4(int4(0xff596875),int4(0xff634d32),round4(f32x4.mul(float4(256),deep)))
   const sky=waterSky4(dx,north,c,a,r)
   const amount=dot4(spec,r,f32x4.mul(spec,r),140.,28.,32.,37.)
   const strength=f32x4.pmin(float4(225),f32x4.pmax(float4(0),amount))

@@ -30,7 +30,7 @@ function lightMap(mask,region,street,soil,growth){
   const cold=region==='snow'
   const aggregate=region==='industry'||region==='europe'
   const path=street?[154,153,150]:dirt
-  const stone=cold?[125,136,148]:sandy(region)?[165,128,89]:[144,134,124]
+  const stone=cold?[125,136,148]:sandy(region)?[151,126,102]:[144,134,124]
   const broad=patches(5,179),fine=patches(3,283)
   const output=new Uint32Array(1024*1024)
   const mid=low.map((v,i)=>(high[i]+v)*.5)

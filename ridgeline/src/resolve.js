@@ -3,7 +3,7 @@ import {optics,rayVertex,lensFragment} from './optics.js'
 import {nightFragment,nightUniforms,glarePoints} from './night-gl.js'
 import {fireFragment,fireUniforms,fireSprites} from './fire-gl.js'
 import {combatFragment,combatUniforms,setCombatUniforms} from './combat-gl.js'
-import {skyRadius,mistHorizon} from './atmosphere.js'
+import {skyHorizon,mistHorizon} from './atmosphere.js'
 import {sampleMist,mistWidth,mistHeight,mistScale} from './mist.js'
 import {NORMAL,NIGHT,THERMAL,sensorSeed} from './vision.js'
 
@@ -174,9 +174,9 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
         float transmission=1.;
         ${fog?`
         // Reconstruct camera metres from the same split depth as moonlight.
-        // Hands stay clear, sky samples use the panorama radius.
+        // Hands stay clear, sky samples use the haze horizon.
         float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).x;
-        float range=z>=1.?${skyRadius}.:z<handLens.x?0.:worldLens.z/(worldLens.x-z+worldLens.y);
+        float range=z>=1.?${skyHorizon}.:z<handLens.x?0.:worldLens.z/(worldLens.x-z+worldLens.y);
         vec3 tint=airColor;
         float density=airDensity;
         ${mist?`

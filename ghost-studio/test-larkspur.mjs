@@ -12,6 +12,22 @@ import {readMission} from './src/files.js'
 const json=readFileSync(new URL('./examples/larkspur-pass/larkspur-pass.json',import.meta.url),'utf8')
 const light=readFileSync(new URL('./examples/larkspur-pass/larkspur-pass-light.json',import.meta.url),'utf8')
 
+test('older Larkspur drafts reopen with the standard environment and keep personal edits',()=>{
+  for(const text of [json,light]){
+    const draft=JSON.parse(text)
+    draft.name='My valley'
+    draft.environment.exposure=95
+    const expected={...draft.environment}
+    draft.environment.colorGrade='larkspur'
+    const restored=readMission(JSON.stringify(draft))
+    // The editor preserves unknown author metadata when exporting a file.
+    // It must have no effect on the environment sent to either renderer.
+    assert.equal(restored.name,draft.name)
+    assert.deepEqual(restored.environment,expected)
+    assert.deepEqual(checkMission(restored).environment,expected)
+  }
+})
+
 test('Larkspur Pass reproduces exactly with independent batches, walkable doors and valid patrols',()=>{
   assert.equal(editorJSON(larkspurPass()),json.trim())
   const editable=readMission(json),map=checkMission(editable),world=new World(map)

@@ -4,22 +4,22 @@ import {tint} from '../mesh.js'
 import {art,panel} from './paint.js'
 
 const sides=[-1,1],pi=Math.PI,tau=2*pi
-const iron=0x43413d,brass=0xaf8145,line=0xcdb383,red=0x9f4729,chrome=0xa7a99d
+const iron=0x43413d,brass=0x9a805d,line=0xbdad93,red=0x884d39,chrome=0xa7a99d
 
 // Keep the same stem end, turn and height as the local grove. Clusters
 // appear on different sides, including on inclined and rotated terrain.
 export function fruit(b,i,x,y,z){
   const f=b.fine(),a=i*2.4,c=Math.cos(a),s=Math.sin(a)
-  f.use(BARK).rod(x,y-.19,z,x+c*.397,y-.39,z+s*.397,.064,0x687332,.71,5)
+  f.use(BARK).rod(x,y-.19,z,x+c*.397,y-.39,z+s*.397,.064,0x56643a,.71,5)
   const u=x+c*.391,v=z+s*.391
-  f.rod(u,y-.379,v,u,y-.904,v,.047,0x897737,.67,5)
+  f.rod(u,y-.379,v,u,y-.904,v,.047,0x82754a,.67,5)
   for(let j=0;j<9;j++){
     const t=j*2.4,h=y-.412-.041*j
     const a=Math.sin(t),d=Math.cos(t)
-    f.use(FLAT).rod(u,h,v,u+.15*a,h-.096,v+.15*d,.049,j%3?0xc9ac3f:0x879634,.84,5)
-    f.rod(u+.15*a,h-.096,v+.15*d,u+.203*a,h+.016,v+.203*d,.042,0xdbbf4d,.51,4)
+    f.use(FLAT).rod(u,h,v,u+.15*a,h-.096,v+.15*d,.049,j%3?0xb5a468:0x657a3d,.84,5)
+    f.rod(u+.15*a,h-.096,v+.15*d,u+.203*a,h+.016,v+.203*d,.042,0xc6b578,.51,4)
   }
-  f.use(FLAT).oval(u,y-.922,v,.079,.124,.087,0x883836)
+  f.use(FLAT).oval(u,y-.922,v,.079,.124,.087,0x75403e)
 }
 export function cattail(b,x,y,z,h,dx,dz,i){
   const f=b.fine(),a=i*2.399
@@ -28,10 +28,10 @@ export function cattail(b,x,y,z,h,dx,dz,i){
     const mx=x-dz*side,my=y+.58*h,mz=z+dx*side
     const tip=[x-dz*side*2.11,y+h*(side>0?.996:.84),z+dx*side*2.11]
     const p=[mx+u,my,mz+v],q=[mx-u,my,mz-v]
-    f.use(FLAT).tri(x,y,z,...p,...q,0x50683e);f.tri(x,y,z,...q,...p,0x667842)
-    f.tri(...q,...p,...tip,0x9eac54);f.tri(...p,...q,...tip,0x7d9b45)
+    f.use(FLAT).tri(x,y,z,...p,...q,0x496241);f.tri(x,y,z,...q,...p,0x576d45)
+    f.tri(...q,...p,...tip,0x809256);f.tri(...p,...q,...tip,0x678149)
   }
-  f.use(FLAT).rod(x+dx,y+h,z+dz,x+dx*1.22,y+h+.244,z+dz*1.22,.016,0xd0ae67,.42,4)
+  f.use(FLAT).rod(x+dx,y+h,z+dz,x+dx*1.22,y+h+.244,z+dz*1.22,.016,0xbba883,.42,4)
 }
 export function endgrain(b,x,y,z,hay){
   const f=b.fine()
@@ -118,8 +118,8 @@ function cargo(b){
         f.use(STEEL).box(Math.sign(x)*1.061,y,s*3.04,.247,.083,.084,chrome)
         f.box(Math.sign(x)*1.073,y,s*3.087,.071,.159,.052,iron)
       }
-      f.use(STEEL).box(x*.735,1.094,3.119*s,.386,.054,.059,0xc2ba9c,0,0,.151)
-      panel(f,art.iron,x,.572,3.028*s,.961,.728,rot,0xe6b19e)
+      f.use(STEEL).box(x*.735,1.094,3.119*s,.386,.054,.059,0xbaaf93,0,0,.151)
+      panel(f,art.iron,x,.572,3.028*s,.961,.728,rot,0xccb0a6)
       panel(f,art.hazard,x,2.342,3.041*s,.897,.093,rot)
     }
     panel(f,art.freight,-.856*s,1.517,s*3.034,.316,.432,rot)
@@ -137,7 +137,7 @@ function boat(b,decorated){
   const f=b.fine(),q=b.detail()
   for(const s of sides){
     f.use(PLANK).box(s*.972,.492,-.636,.078,.089,3.972,red)
-    f.box(s*.984,.89,-.663,.077,.049,3.931,0xeecfa6)
+    f.box(s*.984,.89,-.663,.077,.049,3.931,0xdccab3)
     panel(f,art.plate,s*.994,.787,.756,.62,.214,s*pi/2)
     for(const z of [-1.59,.291])f.use(STEEL).rod(s*.781,1.12,z,s*1.096,1.12,z,.041,iron,1,6)
     if(decorated)for(const z of [-1.973,.089])
@@ -145,7 +145,7 @@ function boat(b,decorated){
     for(let j=0;j<10;j++)
       q.use(FLAT).box(s*.966,.673,-2.26+j*.339,.036,.032,.031,brass,0,0,0,1)
   }
-  f.use(STEEL).box(0,1.383,-2.729,.473,.346,.439,0xb94832)
+  f.use(STEEL).box(0,1.383,-2.729,.473,.346,.439,0x9b5140)
   panel(f,art.grille,0,1.326,-2.962,.368,.117,pi)
   f.box(0,.429,-2.908,.107,.443,.209,iron)
   for(const s of sides)q.use(STEEL).box(.086*s,.374-.084*s,-3.013,.251,.121,.076,brass,.29,.32,-.694)
@@ -166,7 +166,7 @@ export function regionalFittings(b,k,r,region,ground,decorated){
   const f=b.fine(),q=b.detail()
   if(k==='bollard'){
     f.use(STEEL).tube(0,.048,0,.421,.114,iron,.868,10)
-    panel(f,art.steel,0,.953,0,.546,.546,0,0xdbc59d,-pi/2,0,12)
+    panel(f,art.steel,0,.953,0,.546,.546,0,0xcdbfa8,-pi/2,0,12)
     for(let j=0;j<6;j++){
       const a=j*pi/3,x=.309*Math.cos(a),z=.309*Math.sin(a)
       q.use(STEEL).tube(x,.131,z,.051,.079,brass,1,6)
@@ -179,10 +179,10 @@ export function regionalFittings(b,k,r,region,ground,decorated){
   }else if(k==='hay'){
     for(const x of [-.93,0,.93])for(const s of sides){
       const y=x===0?1.794:.665
-      f.use(PLANK).tube(x,y,s*.527,.811,.026,0xf3ce7d,1,14,pi/2)
+      f.use(PLANK).tube(x,y,s*.527,.811,.026,0xdcc89e,1,14,pi/2)
       for(let j=0;j<12;j++){
         const a=r()*tau,u=x+.746*Math.sin(a),v=y+.746*Math.cos(a)
-        q.use(PLANK).rod(u,v,.792*s,u+.143*r(),v-.21*r(),.952*s,.018,0xc3964d,.23,3,true)
+        q.use(PLANK).rod(u,v,.792*s,u+.143*r(),v-.21*r(),.952*s,.018,0xac946e,.23,3,true)
       }
     }
   }else if(k==='logPile'){
@@ -196,16 +196,16 @@ export function regionalFittings(b,k,r,region,ground,decorated){
       panel(f,art.net,1.222*i,.853,.602*s,1.182,1.696,s<0?pi:0)
       if(i===0)panel(f,art.net,1.826*s,.853,0,1.173,1.696,s*pi/2)
       for(let j=0;j<7;j++)q.use(ROCK).oval(1.222*i+r()-.5,1.794,r()*.482*s,
-        .068+r()*.125,.133,.117,0x94785b)
+        .068+r()*.125,.133,.117,0x8a7764)
     }
   }else if(k==='scree'){
     for(let i=0;i<24;i++){
       const a=i*2.4,x=Math.cos(a)*1.966,z=Math.sin(a)*1.097,y=ground(x,z),s=.153+r()*.263
       f.use(ROCK).oval(x,y+.083,z,s*1.311,s*.78,s*.976,
-        i%3?0x796855:0xb7a07e,false,r()*.421,a,r()*.513)
-      if(i%4===0)q.use(ROCK).oval(x*.78,y+.338,z*.82,.472,.095,.331,0xa68d72,false,.31,a,.12)
+        i%3?0x746959:0xaa9c87,false,r()*.421,a,r()*.513)
+      if(i%4===0)q.use(ROCK).oval(x*.78,y+.338,z*.82,.472,.095,.331,0x9a8b7a,false,.31,a,.12)
     }
     for(let i=0;i<4;i++)f.use(ROCK).oval(-.387,.739+i*.329,.214,1.587-i*.15,.256,1.124-i*.09,
-      i%2?0x856f5a:0xa48b71,false,-.073,-.183,.218)
+      i%2?0x7f6f60:0x998a7a,false,-.073,-.183,.218)
   }
 }

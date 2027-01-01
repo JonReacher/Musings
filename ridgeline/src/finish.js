@@ -63,7 +63,7 @@ function village(b,o,frost){
     for(const s of sides){
       if(!b.high)for(const z of [-1.887,-.613,.613,1.887]){
         b.use(FLAT).box(s*1.29,2.57,z,2.82,.054,.062,0x504c39,0,0,-s*.366)
-        b.box(s*2.49,1.871,z,.118,.427,.062,0x665938)
+        b.box(s*2.49,1.871,z,.118,.427,.062,0x615941)
       }
       for(const z of [-2,2])b.use(STEEL).box(s*2.467,.123,z,.172,.296,.164,iron)
       if(frost)b.use(PLASTER).box(s*1.29,2.61,0,2.79,.116,4.33,snow,0,0,-s*.366)
@@ -74,7 +74,7 @@ function village(b,o,frost){
     for(const s of sides){
       b.use(PLASTER).box(s*3.45,7.965,d/2-.024,1.92,.081,.213,ivory)
       for(let j=0;j<6;j++)b.use(FLAT).box(s*3.45+(j-2.5)*.284,7.795,d/2+.059,.167,.167,.029,
-        j%2?0xb3592e:0x2a737a,0,0,.785,4)
+        j%2?0x985f41:0x3b6b79,0,0,.785,4)
     }
   }
   const flat=k==='posada'||k!=='iglesia'&&variant%3===1
@@ -95,7 +95,7 @@ function village(b,o,frost){
       edge/Math.cos(slope),.095,d+.86,snow,0,0,-s*slope)
   }
   if(k!=='iglesia'&&!b.high){
-    const z=d/2+.077,blue=variant%2?0x2c6671:0x984834
+    const z=d/2+.077,blue=variant%2?0x396170:0x844e41
     for(const s of sides){
       const x=s*(w/2-.286)
       b.use(PLASTER).box(x,.526,z,.36,.688,.116,ivory)
@@ -123,7 +123,7 @@ function wall(b,k,r,profile,frost){
     if(frost)b.use(PLASTER).box(x,y+(adobe?2.688:1.543),0,pitch,.099,adobe?.839:.676,snow)
     if(b.high)continue
     for(const s of sides){
-      const col=adobe?0xa76548:0x685c4f
+      const col=adobe?0x926955:0x685c4f
       if(adobe){
         b.use(PLANK).box(x,y+2.27,s*.329,.134,.147,.157,timber)
         b.use(FLAT).box(x,y+2.102,s*.339,.162,.161,.04,col,0,0,.785,4)
@@ -162,7 +162,7 @@ function vehicle(b,k,fit){
       b.box(s*1.169,1.755,-1.947,.028,.586,.062,iron)
       b.box(s*.499,1.693,-2.545,.032,.469,.04,iron,0,0,s*.77)
       b.box(s*.989,.801,-2.901,.46,.172,.134,iron)
-      b.use(FLAT).box(s*.886,1.127,2.917,.14,.222,.047,0x9c3830)
+      b.use(FLAT).box(s*.886,1.127,2.917,.14,.222,.047,0x84413c)
     }else{
       b.use(STEEL).box(s*.536,1.03,3.22,.256,.055,.063,iron)
       for(let j=0;j<5;j++)b.box(s*.806,.82+.223*j,3.229,.091,.098,.044,steel)
@@ -212,7 +212,7 @@ function plants(b,k,r,profile,frost){
     const x=.278,y=profile(x,0)
     for(let i=0;i<7;i++){
       const a=i*pi*2/7,x1=x+Math.cos(a)*.311,z=Math.sin(a)*.311
-      b.use(FLAT).rod(x,y-.037,0,x1,y+.431+r()*.17,z,.086,i%2?0x4e755c:0x85985c,.036,4,true)
+      b.use(FLAT).rod(x,y-.037,0,x1,y+.431+r()*.17,z,.086,i%2?0x4e755c:0x768a5b,.036,4,true)
     }
   }
 }
@@ -225,9 +225,9 @@ function accessory(b,k){
       break
     case 'kiosk':
       for(const s of sides){
-        b.use(PLANK).box(s*1.593,1.673,.568,.211,.292,.082,0x756042)
+        b.use(PLANK).box(s*1.593,1.673,.568,.211,.292,.082,0x6f604a)
         b.use(FLAT).box(s*1.593,1.678,.617,.153,.248,.041,ivory)
-        b.box(s*1.593,1.678,.647,.098,.098,.023,0xc15931,0,0,.785,4)
+        b.box(s*1.593,1.678,.647,.098,.098,.023,0xa26145,0,0,.785,4)
       }
       b.use(PLANK).box(0,2.118,.679,3.789,.066,.087,timber)
       break
@@ -235,9 +235,9 @@ function accessory(b,k){
       for(let i=0;i<16;i++){
         const a=i*pi/8
         b.use(FLAT).box(1.91*Math.sin(a),.499,1.91*Math.cos(a),.166,.166,.044,
-          i%2?0x287476:ivory,0,a,.785,4)
+          i%2?0x3a6c77:ivory,0,a,.785,4)
       }
-      b.use(STEEL).tube(0,1.792,0,.258,.064,0xbf924a,1,12)
+      b.use(STEEL).tube(0,1.792,0,.258,.064,0xa9906a,1,12)
       break
     case 'mast':
       b.use(STEEL).box(0,1.493,1.047,.837,1.137,.416,0x4e594c)
@@ -252,7 +252,7 @@ function accessory(b,k){
     case 'barrier':
       for(const s of sides)for(const v of sides){
         b.use(FLAT).box(s*1.744,.387,v*.37,.281,.127,.052,iron)
-        b.box(s*1.744,.387,v*.401,.202,.077,.019,0xffddb2,0,0,0,4)
+        b.box(s*1.744,.387,v*.401,.202,.077,.019,0xebd8c0,0,0,0,4)
       }
       break
     case 'sign':

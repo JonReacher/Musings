@@ -1,8 +1,17 @@
 # Create a Ghost Commander level
 
-Work from the **repository root**. Use Level CLI with Node 24. Run `npm --prefix ridgeline ci` once if dependencies are absent. Ordinary missions need only a JSON recipe. Keep the source, validated editable mission and selected captures together. Use a new output path for each revision.
+Work from the **repository root**. Use Level CLI with Node 24. Run `npm --prefix ridgeline ci` once if dependencies are absent. Use the Larkspur workflow below for new maps in every pack. A JSON recipe can specify exact sites, routes and operations. Keep the source, validated editable mission and selected captures together. Use a new output path for each revision.
 
-## Start here
+## New maps
+
+Follow the [Larkspur reproduction guide](docs/LARKSPUR_PASS_REPRODUCTION.md#author-a-variation) and [working generator](examples/larkspur-pass/generate.mjs). Reuse the method across biomes. Choose the terrain and density for the mission. Existing maps, including Canal Village, inherit the shared art and renderer without rebuilding their layouts.
+
+1. Start a fresh editable map. Record the map and terrain seeds, reserve both starts and objectives, apply the pack with High detail and survey gentle ground (≤ 12°). Keep the pack's identity. For the reference valley use 320 m, relief 87%, grass 115%, day, exposure 100% and 240 m visibility.
+2. Use Studio **Features** or [the shared Node helpers](headless/landscape.mjs). Place water and major sites on surveyed ground before planting. Record each search area and seed. Inspect actual placements, entrances and any shortfalls.
+3. Finish streets, approaches, objectives and patrols. Grade steep sections only. Set local grass zones, then plant trees, shrubs and rocks as separate seeded passes. Keep the editable export with its `studioScatter` tags and the generator or recipe.
+4. Validate and walk the mission with Level CLI. Check spawn, streets, water and long sightlines in Chromium at fixed cameras with Enhanced WebGL2 and High assets. Compare draw counts and triangles at the same settings. Use **P → Save stats** on target hardware for FPS.
+
+## Level CLI
 
 ```sh
 ghost_level() { node ghost-studio/level.mjs "$@"; }

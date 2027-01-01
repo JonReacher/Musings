@@ -296,7 +296,12 @@ atlas = Image.new('RGB',(3072,3072))
 for i, tex in enumerate(doc['textures']):
     img = Image.open(io.BytesIO(view(doc['images'][tex['source']]['bufferView']))).convert('RGB')
     atlas.paste(img.resize((1024,1024),Image.Resampling.LANCZOS), (i%3*1024,i//3*1024))
-atlas.save(out/'atlas.webp', quality=90, method=5)
+# Keep 64% of the original chroma around (2R + 5G + B) / 8. The
+# small red and blue offsets match the cooler shadows of the shared kit.
+albedo = (.73, .225, .045, -2,
+          .09, .865, .045,  0,
+          .09, .225, .685,  2)
+atlas.convert('RGB', albedo).save(out/'atlas.webp', quality=91, method=6)
 
 from settlement import build
 build(out, pieces)

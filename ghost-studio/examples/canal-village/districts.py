@@ -28,6 +28,16 @@ saffron, coral, jade, azure = 0xffb338, 0xe56942, 0x68c688, 0x60bbef
 rng = random.Random(8234)
 pick = rng.choice
 batches = defaultdict(list)
+# The plan keeps the original chart colours for overhead navigation.
+# Export the muted material tints once, preserving all geometry indices.
+material_tints = {
+    0xffedc2:0xf1e4c5, 0x71999e:0x7293a2, 0xe56942:0xbd7258, 0x60bbef:0x72b1de,
+    0x68c688:0x71b9a2, 0xffb338:0xdbaf6b, 0xff5741:0xcd6455, 0x589399:0x608c9c,
+    0x47739d:0x4d7093, 0x86b8cb:0x89b0c9, 0x4fbaaa:0x66abaf, 0xdf9965:0xc19a7c,
+    0xffd582:0xe8cfa0, 0xb37b72:0xa07e77, 0xdf7953:0xbb7f67, 0xe5af59:0xcbab7c,
+    0xe58561:0xc18b75, 0xa7bd6a:0x92a567, 0x57a392:0x64989a, 0xa6bc58:0x8a9f59,
+    0x8daa50:0x789152, 0x599455:0x578252, 0x4a7c60:0x4b7870,
+}
 palette = [white]
 walls, plan = [], []
 
@@ -541,7 +551,7 @@ def build(out,source):
         data+=np.rint(v*1000).astype('<i4').tobytes()+np.rint(np.asarray(st)*4096).astype('<i4').tobytes()
         data+=np.rint(n*32767).astype('<i2').tobytes()+f.astype('<u2').tobytes()+bytes(-(len(v)*26+f.size*2)%4)
         count+=len(f)
-    result=dict(palette=palette,plan=plan,walls=np.round(walls,3).tolist(),triangles=count,
+    result=dict(palette=[material_tints.get(c,c) for c in palette],plan=plan,walls=np.round(walls,3).tolist(),triangles=count,
                 geometry=base64.b64encode(zlib.compress(data,9)).decode())
     (out/'districts.json').write_text(json.dumps(result,separators=(',',':'))+'\n')
     print(len(batches),'district parts,',count,'faces,',len(walls),'navigation rectangles')

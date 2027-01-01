@@ -11,13 +11,13 @@ import {palmTrunk,pinnae,frond,cardonBloom,waxedStem,waxedLeaf,nopalSpines,bloss
 import {tentcloth,facadeTrim,houseTrim,missionTrim,fieldTent} from './high/village.js'
 import {market,relay,chimney,fountainTrim,cutPaper,campFlag} from './high/landmarks.js'
 
-const cream=0xffe1ac,iron=0x342f30,cedar=0x754331,clay=0xd2643b
+const cream=0xe9dac1,iron=0x342f30,cedar=0x68493e,clay=0xa76d54
 // Limewash, lower protective coat and painted joinery.
 const homes=[
-  [0xf1ac45,0xa44d31,0x206569],[0x65c1b2,0x25646b,0x743738],
-  [0xf69473,0xb44642,0x275965],[0xffe6b5,0xa33930,0x39525b],
-  [0x85b5cc,0x385f89,0x7d4131],[0xf2bd88,0xd16a3c,0x257379],
-  [0xe27759,0x992f3b,0x385b54],[0xf2d977,0xac5737,0x294b69]
+  [0xc7a97b,0x8a5441,0x345e69],[0x7bb0ba,0x365e6a,0x643e40],
+  [0xc59a89,0x94514c,0x355664],[0xecdfc6,0x84443f,0x3f515e],
+  [0x88acc9,0x435d7e,0x6d483d],[0xd2baa2,0xa77159,0x3b6a78],
+  [0xb27f70,0x7c3b42,0x3f585d],[0xddcf9e,0x925e49,0x344c62]
 ]
 // Simple stroke lettering on painted boards. Keep signs legible on both
 // software and WebGL without texture swaps or a dependency on system fonts.
@@ -102,7 +102,7 @@ function facade(b,o,face,color,base,trim){
   // continues around the room inside.
   for(const s of [-1,1]){
     const x=s*(w/2+gap/4),d=w-gap/2
-    b.use(STONE).box(x,.013,z+.012,d,.39,.082,0xb29270)
+    b.use(STONE).box(x,.013,z+.012,d,.39,.082,0xa0907f)
     b.use(PLASTER).box(x,.51,mid,d,.846,t+.038,base)
     b.box(x,.94,mid,d,.079,t+.076,cream)
   }
@@ -119,12 +119,12 @@ function facade(b,o,face,color,base,trim){
         b.box(dx,top/2,z+.164,leaf,top-.07,.105,trim)
         for(const y of [.26,.74])b.box(dx,y*top,z+.22,leaf-.154,top*.398,.048,tint(trim,1.3))
         for(const y of [.19,.79])b.use(STEEL).box(dx-s*.165,top*y,z+.262,leaf*.56,.056,.052,iron)
-        b.fine().oval(dx+s*leaf*.31,1.15,z+.277,.048,.057,.059,0xeaba63)
+        b.fine().oval(dx+s*leaf*.31,1.15,z+.277,.048,.057,.059,0xcab48e)
       }
     }
     arch(b,0,top,z+.095,gap/2+.071,.259,.225,cream,14)
     arch(b,0,top,z-t-.03,gap/2+.058,.143,.108,trim,14)
-    b.use(ROCK).box(0,.022,z+.096,gap+.32,.12,.53,0xe4bd87)
+    b.use(ROCK).box(0,.022,z+.096,gap+.32,.12,.53,0xcbb8a0)
   }
   for(const {x,w,bottom:lo,top:hi} of windows){
     const y=(lo+hi)/2
@@ -137,11 +137,11 @@ function facade(b,o,face,color,base,trim){
       }
     }
     b.use(PLASTER).box(x,hi+.049,mid,w+.27,.125,t+.196,cream)
-    b.use(ROCK).box(x,lo-.042,mid+.014,w+.371,.143,t+.302,0xe3bd8e)
+    b.use(ROCK).box(x,lo-.042,mid+.014,w+.371,.143,t+.302,0xcab8a3)
     if(church){
       b.use(STEEL).box(x,y,mid,.05,hi-lo,.06,iron)
       b.box(x,y+.33,mid,w,.062,.065,iron)
-      for(const s of [-1,1])b.use(GLASS).box(x+s*w*.4,y,mid,w*.19,hi-lo,.079,0x1f7a9c)
+      for(const s of [-1,1])b.use(GLASS).box(x+s*w*.4,y,mid,w*.19,hi-lo,.079,0x3b708e)
     }else if(r%2===0||lo>1.72)grille(b,x,y,z+.1,w,hi-lo,Math.ceil(w/.3))
   }
   if(b.high)facadeTrim(b,o,face,top,base,trim)
@@ -164,15 +164,15 @@ function roof(b,w,d,h,col){
     b.use(PLANK).box(s*edge,h-.2,0,.11,.18,d+.91,cedar)
     // Segmented convex ridge and fascia at the eaves.
     b.use(TILE).box(s*edge/2,peak-edge*.5*Math.tan(slope),s*(d/2+.424),edge/Math.cos(slope),.23,.1,
-      0xe27b42,0,0,-s*slope)
+      0xb28265,0,0,-s*slope)
   }
-  b.use(TILE).tube(0,peak+.072,0,.145,d+.98,0xe68048,1,8,PI/2)
+  b.use(TILE).tube(0,peak+.072,0,.145,d+.98,0xb4876d,1,8,PI/2)
 }
 function building(b,o){
   const {w,d,h,variant,site}=o.plan,shop=o.k==='posada',shed=o.k==='bodega'
-  const [color,base,trim]=site==='A'?[0xe59451,0x893228,0x095753]:
-    site==='B'?[0x56c0ba,0x16576c,0x93432c]:site==='C'?[0xe5dfbd,0x5b6768,0x394253]:
-    shed?[0xf3c994,0x994234,0x775132]:homes[variant]
+  const [color,base,trim]=site==='A'?[0xba9678,0x713b37,0x245055]:
+    site==='B'?[0x71adbb,0x2c5366,0x7b4a3d]:site==='C'?[0xd9cdad,0x5b6768,0x394253]:
+    shed?[0xd7c4ac,0x804a42,0x6b5440]:homes[variant]
   const flat=shop||site==='C'||!shed&&variant%3===1
   shell(b,o,color,base,trim)
   if(flat){
@@ -190,9 +190,9 @@ function building(b,o){
   if(o.plan.address){
     // Glazed number tile and a wrought-iron lantern flank the main arch.
     const f=b.fine()
-    f.use(FLAT).box(1.49,2.51,z+.027,.487,.343,.064,0x214786)
-    f.box(1.49,2.51,z+.062,.424,.283,.028,0xffefc8)
-    paint(f,String(o.plan.address),1.49,2.51,z+.089,.182,0x1a387a)
+    f.use(FLAT).box(1.49,2.51,z+.027,.487,.343,.064,0x314970)
+    f.box(1.49,2.51,z+.062,.424,.283,.028,0xefe4ca)
+    paint(f,String(o.plan.address),1.49,2.51,z+.089,.182,0x273d63)
     f.use(STEEL).box(-1.49,2.8,z+.166,.047,.047,.338,iron)
     f.tube(-1.49,2.71,z+.271,.137,.152,iron,.39,6)
     b.night?.add(b,'lantern',-1.49,2.54,z+.271)
@@ -218,13 +218,13 @@ function building(b,o){
     for(const s of [-1,1]){
       b.use(PLASTER).box(s*4.99,2.11,z+.15,.487,4.52,.471,color)
       for(const y of [.51,4.36])b.box(s*4.99,y,z+.131,.684,.39,.629,cream)
-      b.use(STEEL).oval(s*4.99,4.8,z+.181,.219,.26,.219,0xd49c55)
+      b.use(STEEL).oval(s*4.99,4.8,z+.181,.219,.26,.219,0xb39a7a)
     }
     b.use(PLASTER).tube(0,5.19,z+.47,.492,.128,cream,1,16,PI/2)
     for(let i=-2;i<=2;i++)b.use(FLAT).box(i*.089,5.14,z+.56,.093,.481,.028,trim,0,0,-i*.573)
   }else if(site==='B'){
     for(let i=-9;i<=9;i++){
-      const c=i%2?0xc83830:0xffebba
+      const c=i%2?0x9e4740:0xefe3c9
       b.use(PLASTER).box(i*.57,3.169,z+.97,.573,.098,2.089,c,.233)
       b.box(i*.57,2.799,z+1.979,.57,.326,.079,c)
     }
@@ -244,8 +244,8 @@ function building(b,o){
   if(sign){
     const y=shop?4.095:site==='A'?4.129:3.792,board=sign.length>7?5.71:4.79
     const front=z+(site==='A'?.33:0)
-    b.use(PLANK).box(0,y,front+.24,board,.77,.15,site==='B'?0x982e27:0x204e51)
-    for(const dy of [-.355,.355])b.box(0,y+dy,front+.316,board,.042,.034,0xffb75a)
+    b.use(PLANK).box(0,y,front+.24,board,.77,.15,site==='B'?0x7b3935:0x2f4c54)
+    for(const dy of [-.355,.355])b.box(0,y+dy,front+.316,board,.042,.034,0xd4b38a)
     paint(b,sign,0,y,front+.33,.46,cream)
   }
   if(b.high)houseTrim(b,o,flat,sign,trim)
@@ -257,8 +257,8 @@ function cross(b,x,y,z,scale){
 }
 function church(b,o){
   // A stepped, limewashed mission facade with twin open bell chambers.
-  const gold=0xffbe4c,white=0xffedc6,blue=0x267d88
-  shell(b,o,gold,0xc98a47,0x713922)
+  const gold=0xd6b888,white=0xeee2c8,blue=0x3e7285
+  shell(b,o,gold,0xa78a69,0x624032)
   roof(b,8.68,13.69,5.49,gold)
   const z=7
   b.use(PLASTER).box(0,5.88,6.72,8.9,.89,.56,gold)
@@ -272,7 +272,7 @@ function church(b,o){
   for(const s of [-1,1]){
     b.use(PLASTER).tube(s*1.49,1.2,z+.142,.161,2.48,white,1,10)
     b.box(s*1.49,2.42,z+.15,.49,.2,.46,white)
-    b.box(s*1.49,.42,z+.15,.47,.82,.46,0xdaa475)
+    b.box(s*1.49,.42,z+.15,.47,.82,.46,0xbba28d)
     const x=s*3.45,t=5.73
     b.solid(x,6.984,t,2.17,3.16,2.34,gold)
     for(const dx of [-1,1])b.box(x+.92*dx,4.22,t+1.16,.24,8.38,.16,white)
@@ -287,8 +287,8 @@ function church(b,o){
     for(const face of [-1,1])arch(b,x,10.28,t+face*.93,.83,.39,.49,white)
     b.use(PLANK).box(x,10.71,t,1.88,.15,.21,cedar)
     b.use(STEEL).tube(x,10.41,t,.092,.66,iron)
-    b.tube(x,9.78,t,.49,.86,0xba7d33,.6,12)
-    b.tube(x,9.36,t,.58,.175,0xe2a848,.88,12)
+    b.tube(x,9.78,t,.49,.86,0x9c7e56,.6,12)
+    b.tube(x,9.36,t,.58,.175,0xbda479,.88,12)
     b.oval(x,9.16,t,.104,.182,.104,iron)
     b.use(PLASTER).tube(x,11.96,t,1.09,.57,blue,.86,12)
     b.use(TILE).oval(x,12.19,t,.99,1.27,.99,clay,true)
@@ -303,29 +303,29 @@ function church(b,o){
   for(let i=0;i<4;i++)b.box(0,4.92,z+.29,.052,1.05,.063,cream,0,0,i*PI/4)
   b.use(PLASTER).tube(0,6.68,-2.44,2.72,2.35,white,1,16)
   b.tube(0,7.7,-2.44,2.84,.32,blue,1,16)
-  b.use(TILE).oval(0,8.065,-2.44,2.71,2.345,2.71,0xf27c34,true)
+  b.use(TILE).oval(0,8.065,-2.44,2.71,2.345,2.71,0xb98462,true)
   cross(b,0,10.74,-2.44,1.16)
   if(b.high)missionTrim(b)
 }
 function fountain(b,skirt){
-  for(const [r,y,h,color] of [[2,.1-skirt/2,.48+skirt,0xae9271],[1.91,.42,.41,0xc39b71],[1.98,.65,.17,0xf0d3a0],
-    [.6,.96,.81,0xd9be89],[.86,1.39,.15,cream],[.24,1.66,.54,0xc9b082],[.51,1.97,.12,cream]])
+  for(const [r,y,h,color] of [[2,.1-skirt/2,.48+skirt,0x9e8f7e],[1.91,.42,.41,0xab9986],[1.98,.65,.17,0xdcccb5],
+    [.6,.96,.81,0xc5b79e],[.86,1.39,.15,cream],[.24,1.66,.54,0xb8aa92],[.51,1.97,.12,cream]])
     b.use(ROCK).tube(0,y,0,r,h,color,1,16)
-  b.use(GLASS).tube(0,.74,0,1.77,.025,0x378f95,1,16)
-  b.oval(0,2.13,0,.115,.19,.115,0x64d7d6)
+  b.use(GLASS).tube(0,.74,0,1.77,.025,0x4c8294,1,16)
+  b.oval(0,2.13,0,.115,.19,.115,0x80c3d6)
   if(b.high)return fountainTrim(b)
   for(let i=0;i<8;i++){
     const a=TAU*i/8,x=Math.cos(a),z=Math.sin(a)
-    b.rod(x*.81,1.44,z*.81,x*1.12,.73,z*1.12,.024,0x9ed6be,1,4)
+    b.rod(x*.81,1.44,z*.81,x*1.12,.73,z*1.12,.024,0x9ecbce,1,4)
   }
 }
 // Open-sided puestos have an accessible vendor aisle behind the counter.
 function stall(b,o,r,skirt){
   const kind=Math.abs(Math.round(o.x)+Math.round(o.z))%4
-  const stripe=[0xe34e3a,0x128e83,0xeeb039,0x3376a5][Math.abs(Math.round(o.x)*7+Math.round(o.z))%4]
-  const light=0xedd098
-  b.use(PLANK).solid(0,.356-skirt/2,0,3.4,.976+skirt,1.06,0x905337)
-  b.box(0,.85,0,3.58,.152,1.154,0xb98248)
+  const stripe=[0xb05d4f,0x3d7b82,0xc6aa77,0x457095][Math.abs(Math.round(o.x)*7+Math.round(o.z))%4]
+  const light=0xd9c9ae
+  b.use(PLANK).solid(0,.356-skirt/2,0,3.4,.976+skirt,1.06,0x7f5845)
+  b.box(0,.85,0,3.58,.152,1.154,0x9e8266)
   for(const x of [-1.61,1.61]){
     for(const z of [-.49,.49])b.box(x,1.33-skirt/2,z,.096,2.78+skirt,.096,cedar)
     b.box(x,2.508,-.46,.098,.123,2.369,cedar)
@@ -348,10 +348,10 @@ function stall(b,o,r,skirt){
     b.box(-.86,.53,.593,.935,.836,.031,stripe)
     for(const y of [.26,.32,.804])b.box(-.86,y,.616,.93,.046,.023,light)
     b.box(-.86,.57,.616,.25,.25,.026,cream,0,0,.785)
-    b.box(-.86,.57,.631,.135,.135,.026,0xd86337,0,0,.785)
+    b.box(-.86,.57,.631,.135,.135,.026,0xac6c53,0,0,.785)
   }else if(kind===2){
     for(let i=0;i<6;i++){
-      const x=(i-2.5)*.52,z=(i%2-.5)*.43,col=[0x235589,0xd86f41,0x21827b][i%3],h=1.13+i%2*.063
+      const x=(i-2.5)*.52,z=(i%2-.5)*.43,col=[0x335476,0xad775f,0x3f737d][i%3],h=1.13+i%2*.063
       b.use(PLASTER).tube(x,h-.09,z,.159,(h-.926)*1.19,col,1.55,10)
       b.tube(x,h+.092,z,.246,.163,col,.55,10)
       b.tube(x,h+.199,z,.132,.076,cream,1.08,10)
@@ -361,7 +361,7 @@ function stall(b,o,r,skirt){
   }else for(let i=0;i<4;i++){
     const x=(i-1.5)*.771
     b.use(PLANK).box(x,.994,0,.743,.158,1.021,light)
-    const col=[0xf99e2f,0x9da638,0xec4d32,0x69a856][i]
+    const col=[0xc69d6d,0x727d42,0xb45c4a,0x5e8552][i]
     for(let j=-1;j<=1;j++)for(const s of [-1,1]){
       const dx=s*.166+r()*.04-.02
       b.use(FLAT).oval(x+dx,1.16+r()*.036,j*.296,.162,.143,.156,tint(col,.95+r()*.18),b.high)
@@ -371,8 +371,8 @@ function stall(b,o,r,skirt){
   if(b.high)market(b,kind,stripe)
 }
 function tent(b,o){
-  const [roof,cloth]=o.z< -90?[0x928157,0x655c42]:o.z<0?[0x969683,0x60685f]:
-    o.x<0?[0xb49c6d,0x87714f]:[0x9b9e6b,0x687351]
+  const [roof,cloth]=o.z< -90?[0x7c8176,0x5f635d]:o.z<0?[0x969683,0x60685f]:
+    o.x<0?[0xaa9b7e,0x80745d]:[0x898e73,0x5a6b55]
   shell(b,o,cloth)
   for(const s of [-1,1]){
     b.use(FLAT).tri(-s*2.5,2.05,s*2,s*2.5,2.05,s*2,0,3.02,s*2,cloth)
@@ -388,14 +388,14 @@ function tent(b,o){
   b.use(STEEL).box(0,2.9,0,.11,.11,4.21,iron)
   // Stencilled bars face both approaches, above the open canvas flaps.
   for(const s of [-1,1]){
-    b.use(FLAT).box(0,2.379,s*2.018,1.16,.293,.052,0x7c2720)
-    for(const x of [-.235,0,.235])b.box(x,2.379,s*2.053,.103,.214,.036,0xe1bd6b,0,0,-.392)
+    b.use(FLAT).box(0,2.379,s*2.018,1.16,.293,.052,0x673936)
+    for(const x of [-.235,0,.235])b.box(x,2.379,s*2.053,.103,.214,.036,0xbeb587,0,0,-.392)
   }
   if(b.high)fieldTent(b,roof)
 }
 function radio(b,skirt){
-  b.use(STONE).solid(0,.35-skirt/2,0,3.6,1.13+skirt,3.6,0xab9682)
-  const tintAt=j=>j%2?0xffeed4:0xd73d2b
+  b.use(STONE).solid(0,.35-skirt/2,0,3.6,1.13+skirt,3.6,0x909899)
+  const tintAt=j=>j%2?0xd5d5d1:0x90443f
   for(let j=0;j<7;j++){
     const lo=.9+j*2.53,hi=lo+2.53,r=1.39-.137*j,t=r-.137,col=tintAt(j)
     b.use(STEEL)
@@ -411,7 +411,7 @@ function radio(b,skirt){
   }
   for(const [y,s] of [[7,-1],[12.5,1],[16,1]]){
     b.rod(0,y,0,1.76*s,y,0,.115,iron)
-    b.tube(1.68*s,y,.16,.97,.45,0xe4ddcc,1,16,PI*.5,s*.65)
+    b.tube(1.68*s,y,.16,.97,.45,0xc4c6cb,1,16,PI*.5,s*.65)
     b.tube(1.83*s,y,.36,.86,.22,0xaba99f,1,16,PI*.5,s*.65)
   }
   b.rod(0,18.6,0,0,21,0,.073,iron)
@@ -421,8 +421,8 @@ function radio(b,skirt){
 
 function checkpoint(b){
   b.night?.checkpoint(b)
-  b.use(PLASTER).solid(0,.26,0,4,.79,.72,0xc4b396)
-  b.box(0,.83,0,4,.5,.41,0xeec045)
+  b.use(PLASTER).solid(0,.26,0,4,.79,.72,0xb9ac9d)
+  b.box(0,.83,0,4,.5,.41,0xccb781)
   if(b.high)checkpointTrim(b)
   else for(const z of [-.21,.21])for(let i=-3;i<=3;i++)
     b.use(FLAT).box(i*.52,.835,z,.265,.438,.043,iron,0,0,-.59)
@@ -444,35 +444,37 @@ function sign(b,text){
 }
 function desk(b,code){
   // A high-contrast amber flight case, binders and site-specific contents.
-  b.use(PLANK).solid(0,.36,0,1.98,.94,1.05,0x654f37)
-  b.box(0,.86,0,2.06,.143,1.14,0xad8253)
+  b.use(PLANK).solid(0,.36,0,1.98,.94,1.05,0x5f5142)
+  b.box(0,.86,0,2.06,.143,1.14,0x988168)
   for(const x of [-.88,-.53,.53,.88])b.use(STEEL).box(x,.476,0,.075,.894,1.102,iron)
   b.box(.18,.996,.091,.98,.17,.664,0xffb029)
   b.box(.18,1.341,-.21,.98,.632,.099,0xffb029,-.17)
   b.box(.18,1.351,-.157,.84,.499,.058,iron,-.17)
   // Status bars and matching site letter on the rugged terminal.
-  const screen=code==='A'?0x1b4744:code==='B'?0x214367:0x282f38
+  const screen=code==='A'?0x2a454b:code==='B'?0x2e445c:0x282f38
   b.use(FLAT).box(.18,1.357,-.123,.69,.347,.045,screen,-.17)
   paint(b,code,-.015,1.36,-.063,.178,0xffb320)
   for(let i=0;i<4;i++)b.use(LAMP).box(.314-i*.013,1.454-i*.061,-.082+i*.011,.303-i*.028,.022,.014,0x90eaa9,-.17)
   for(const z of [-.016,.045,.106,.167])b.use(FLAT).box(.179,1.112,z,.666,.018,.031,0x53595c)
   b.use(STEEL).box(.18,1.087,.103,.83,.038,.51,0x353533)
   for(const x of [-.17,.53])b.box(x,1.018,.43,.095,.143,.042,iron)
-  b.use(FLAT).box(-.485,.963,.13,.36,.058,.54,0xf9e6b7,0,.27)
+  b.use(FLAT).box(-.485,.963,.13,.36,.058,.54,0xe9dec4,0,.27)
   b.box(-.49,1.002,.131,.289,.028,.448,cream,0,.11)
   if(code==='C'){
     b.use(STEEL).box(-.79,1.187,-.04,.229,.54,.271,iron)
     b.tube(-.85,1.62,-.074,.017,.389,iron)
-  }else b.box(-.782,1.035,-.267,.3,.181,.46,code==='A'?0x973725:0x326578,0,-.13)
+  }else b.box(-.782,1.035,-.267,.3,.181,.46,code==='A'?0x7b4137:0x3f6175,0,-.13)
   if(b.high)terminal(b,code)
 }
+const cardonColors=[[0x577853,0xc7e5c6],[0x6d7d4e,0xebdfb7],[0x56806e,0xb6d3e6],[0x5e754a,0xd6cb9e]]
 function cactus(b,r){
-  const green=[0x568556,0x859349,0x548863,0x728745][Math.floor(r()*4)]
+  // Pair the solid colour with the dye for the textured stem.
+  const [green,dye]=cardonColors[Math.floor(r()*cardonColors.length)]
   const h=3.8+r()*1.67
   if(b.high)cardonBloom(b,h)
   const far=b.high&&b.distant?.()
   const stem=(ribs,path,yaw=0)=>{
-    if(b.high)waxedStem(b,ribs,path,green,yaw)
+    if(b.high)waxedStem(b,ribs,path,dye,yaw)
     else b.use(PLASTER,1,CARDON).put(cardon(ribs,path),0,0,0,1,1,1,green,0,yaw)
     if(far){
       const rings=ribs===12?[0,2,4,7]:[0,2,4,5,8]
@@ -494,31 +496,32 @@ function cactus(b,r){
       for(let i=0;i<3;i++){
         const t=yaw+i*2.4
         f.oval(x*Math.cos(yaw)+.084*Math.sin(t),y+.139,-x*Math.sin(yaw)+.084*Math.cos(t),
-          .043,.075,.044,i===1?0xffde95:0xc54b32)
+          .043,.075,.044,i===1?0xe6d7b5:0x9f5646)
       }
     }
   }
 }
 function palm(b,r){
-  b.use(BARK).tube(0,3.38,0,.32,7.36,0xaf8565,.61,8)
-  b.tube(0,6.63,0,.39,1.15,0x875133,1.32,8)
-  b.use(FLAT).oval(0,7.18,0,.64,.81,.64,0x69702a)
+  b.use(BARK).tube(0,3.38,0,.32,7.36,0x9a8675,.61,8)
+  b.tube(0,6.63,0,.39,1.15,0x765542,1.32,8)
+  b.use(FLAT).oval(0,7.18,0,.64,.81,.64,0x4f5c34)
   if(b.high)palmTrunk(b)
   const far=b.high&&b.distant?.()
   if(far){
-    far.use(BARK).tube(0,3.38,0,.32,7.36,0xaf8565,.61,6)
-    far.use(FLAT).oval(0,7.05,0,.61,.91,.61,0x6b5f2b)
+    far.use(BARK).tube(0,3.38,0,.32,7.36,0x9a8675,.61,6)
+    far.use(FLAT).oval(0,7.05,0,.61,.91,.61,0x615a3b)
   }
   // Crown built as curved, ribbed leaves, including hanging dry fronds.
   for(let i=0;i<19;i++){
     const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a),h=i<6?-.81:i<12?.87:2.15
-    const length=2.72+r()*.81,green=tint(i<6?0x98702d:i<12?0x57752b:0x749331,.86+r()*.31)
+    const length=2.72+r()*.81,light=.86+r()*.31
+    const green=tint(i<6?0x877048:i<12?0x405d33:0x55713b,light)
     const path=(t,q=0,len=length,c=dx,s=dz)=>{
       const w=.55*Math.sin(PI*t)*q,l=len*t
       return [c*l-w*s,7.09+h*t+1.34*Math.sin(PI*t)-.71*t*t-Math.abs(w)*.7,s*l+w*c]
     }
     if(b.high){
-      pinnae(b,path,i,green,length,a)
+      pinnae(b,path,i,green,length,a,light)
       if(far)frond(far,path,green)
       continue
     }
@@ -547,17 +550,17 @@ export function villageProp(b,o,r,fit,skirt=0){
     case 'palm':palm(b,r);break
     case 'cactus':cactus(b,r);break
     case 'kiln':
-      b.use(STONE).solid(0,1.29-skirt/2,0,2.74,3.51+skirt,2.74,0x9e5842)
-      b.use(STONE,.6).tube(0,7.66,0,1.23,10,0xc66b46,.49,14)
-      for(const h of [3.05,7.7,12.52,12.91])b.tube(0,h,0,1.515-.063*h,.25,0xb24b2f,1,14)
+      b.use(STONE).solid(0,1.29-skirt/2,0,2.74,3.51+skirt,2.74,0x875e4e)
+      b.use(STONE,.6).tube(0,7.66,0,1.23,10,0xa2725c,.49,14)
+      for(const h of [3.05,7.7,12.52,12.91])b.tube(0,h,0,1.515-.063*h,.25,0x935341,1,14)
       if(b.high)chimney(b)
       break
     case 'adobe':
       for(const {left,right,y,drop} of masonry(fit,true).runs){
         const x=(left+right)/2,w=right-left
-        b.use(PLASTER).solid(x,y+.886-drop/2,0,w,3.18+drop,.616,0xedb070)
-        b.box(x,y+.245-drop/2,0,w,.56+drop,.71,0xbe5840)
-        b.use(TILE).box(x,y+2.54,0,w+.05,.18,.78,0xd66238)
+        b.use(PLASTER).solid(x,y+.886-drop/2,0,w,3.18+drop,.616,0xc9ae91)
+        b.box(x,y+.245-drop/2,0,w,.56+drop,.71,0x9a6151)
+        b.use(TILE).box(x,y+2.54,0,w+.05,.18,.78,0xa96b54)
         if(b.high)courtyard(b,x,y,w)
       }
       break
@@ -572,7 +575,7 @@ function agave(b,r){
   b.use(FLAT)
   const far=b.high&&b.distant?.()
   for(let i=0;i<13;i++){
-    const h=.31+i*.061+r()*.19,c=tint(i<7?0x609986:0x82b8ab,.76+r()*.37)
+    const h=.31+i*.061+r()*.19,c=tint(i<7?0x658f94:0x86adb6,.76+r()*.37)
     const blade=blades[i<4?0:i<8?1:2]
     b.put(b.high?waxedLeaf(blade):blade,0,-.07,0,.136-i*.003,h,.94-i*.05,c,0,i*2.4)
     if(far){
@@ -585,7 +588,7 @@ function agave(b,r){
     }
   }
 }
-const papers=[0xf85751,0xffbd2c,0x08a6a5,0xf2518c,0x82bd3e,0xffebbe,0x417ed7]
+const papers=[0xbc6864,0xd3b677,0x38909e,0xb86681,0x638945,0xefe3cb,0x517ab4]
 function garland(b,x0,z0,y0,x1,z1,y1){
   const dx=x1-x0,dz=z1-z0,n=Math.floor(Math.hypot(dx,dz)/.92)
   for(let i=0;i<n;i++){
@@ -597,13 +600,13 @@ function garland(b,x0,z0,y0,x1,z1,y1){
     if(b.high){cutPaper(b,swing,col);continue}
     b.box(0,-.265,-.25*swing,.71,.54,.018,col,swing)
     for(const a of [-.224,0,.224])b.box(a,-.54,-.53*swing,.17,.13,.024,col,swing,0,.73)
-    b.box(0,-.27,-.27*swing,.156,.156,.029,0xffe7a5,swing,0,.78)
+    b.box(0,-.27,-.27*swing,.156,.156,.029,0xebdfbe,swing,0,.78)
   }
 }
 // Low nopal pads, a few ripe tunas and a blue-green bloom at the crown.
 function nopal(b,r){
   b.use(FLAT)
-  const color=r()>.5?0x658049:0x59705a
+  const color=r()>.5?0x59724b:0x59705a
   b.oval(0,.184,0,.28,.49,.131,color)
   if(b.high)nopalSpines(b)
   for(const s of [-1,1]){
@@ -611,19 +614,19 @@ function nopal(b,r){
     b.oval(x,y,0,.222,.394,.109,tint(color,1.13),false,0,s*.357,-s*.64)
     b.oval(x+s*.171,y+.405,0,.175,.306,.116,tint(color,1.27),false,0,s*.414,-s*.229)
     if(r()<.65)for(const side of [-1,1])
-      b.oval(x+s*.236+side*.077,y+.694,0,.047,.074,.058,side>0?0xb9374d:0xe85652)
+      b.oval(x+s*.236+side*.077,y+.694,0,.047,.074,.058,side>0?0x954553:0xb46561)
     b.oval(x+s*.217,y+.095,s*.126,.169,.292,.103,tint(color,.92),false,s*.84,s*.93,-s*.86)
   }
 }
 function flowers(b,o,r){
   const {w,d,h,variant}=o.plan,x=w/2-.23,z=d/2+.12
-  const side=variant%2?1:-1,col=variant%3?0xe13779:0xff6831
-  b.use(BARK).rod(x*side,.02,z,(x-.33)*side,h-.25,z,.045,0x755038,.46)
+  const side=variant%2?1:-1,col=variant%3?0xaf4c71:0xbd7558
+  b.use(BARK).rod(x*side,.02,z,(x-.33)*side,h-.25,z,.045,0x6a5343,.46)
   // Trailing bougainvillea along a lintel, clear of the actual shutters.
   for(let i=0;i<17;i++){
     const dx=i<6?.14*r():(i-6)*.219,y=i<6?.58+.451*i:h-.46+Math.sin(i*.863)*.14
     const a=(x-dx)*side,c=z+r()*.18
-    b.use(FLAT).oval(a,y,c,.32,.319,.238,tint(0x54732b,.65+r()*.52))
+    b.use(FLAT).oval(a,y,c,.32,.319,.238,tint(0x415e35,.65+r()*.52))
     const f=b.fine()
     for(let j=0;j<3;j++){
       const u=a+(r()-.51)*.49,v=y+(r()-.39)*.514
@@ -636,12 +639,12 @@ function pennant(b){
   // A repeated painted jackal emblem links the canvas camps, roadblocks
   // and radio relay, even from the opposite rim of the valley.
   b.use(STEEL).tube(0,1.915,0,.048,4.03,iron,1,6)
-  b.use(FLAT).box(.857,3.31,0,1.732,1.071,.057,0x852927)
+  b.use(FLAT).box(.857,3.31,0,1.732,1.071,.057,0x6c3433)
   if(b.high)campFlag(b)
   for(const y of [2.84,3.798])b.box(.852,y,0,1.72,.066,.075,0x312527)
   for(const s of [-1,1]){
     const z=s*.042
-    b.tri(.851+s*.461,3.612,z,.851-s*.461,3.612,z,.851,2.887,z,0xe3a83e)
+    b.tri(.851+s*.461,3.612,z,.851-s*.461,3.612,z,.851,2.887,z,0xbea474)
     for(const q of [-1,1]){
       b.box(.851+q*.262,3.556,z,.162,.326,.029,iron,0,0,q*.502)
       b.box(.851+q*.147,3.332,z,.207,.076,.031,iron,0,0,q*.388)
@@ -655,7 +658,7 @@ export function dressVillage(sim,tile){
   const stone=tile(7,-2).at(0,0,0).use(STONE)
   for(let x=-1;x<15;x++)for(let z=-9;z<7;z++){
     const p=(a,b)=>[x+a,height(x+a,z+b)+.03,z+b]
-    const col=tint((x===0||x===13||z===-8||z===5)?0xad694d:0xceac81,.85+r()*.21)
+    const col=tint((x===0||x===13||z===-8||z===5)?0x946e5d:0xb8a793,.85+r()*.21)
     stone.tri(...p(0,0),...p(0,1),...p(1,0),col)
     stone.tri(...p(0,1),...p(1,1),...p(1,0),col)
   }

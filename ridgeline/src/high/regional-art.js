@@ -14,12 +14,12 @@ export function regionalArt(c,{cell,rect,vertical,frame,radial,ring,disc,line,te
     }
   }
   cell(art.brick,vertical('#685b50','#92816c','#615147'))
-  const clay=['#895039','#98543c','#824635','#af6343','#ac7151','#974733']
+  const clay=['#795444','#865949','#724b40','#976853','#977360','#824e40']
   for(let row=0;row<7;row++)for(let i=0;i<4;i++){
     const x=(i-(row%2)*.5)*85,y=row*38
     rect(x,y,82,35,'#57372e')
     rect(x+1,y+1,80,30,clay[Math.floor(r()*6)])
-    line(2.5,'#fac89989',x+3,y+2,x+78,y+2)
+    line(2.5,'#dfc5ad89',x+3,y+2,x+78,y+2)
     for(let j=0;j<5;j++)rect(x+r()*64,y+2+r()*23,4+r()*10,2,j%2?'#2b221e55':'#dcbe9355')
   }
   wear(72,'#55372685')
@@ -39,15 +39,15 @@ export function regionalArt(c,{cell,rect,vertical,frame,radial,ring,disc,line,te
   line(2,'#f9f3d999',232,167,217,157,202,134,185,123)
   wear(200,'#b5986966')
 
-  cell(art.poster,vertical('#d9bf8f','#fbebbc','#c29967'))
-  rect(13,16,230,223,'#354847');frame(23,25,210,205,4,'#d2bf8a')
+  cell(art.poster,vertical('#c9b99f','#ebe0c1','#ac977d'))
+  rect(13,16,230,223,'#354847');frame(23,25,210,205,4,'#c4b89a')
   text('VALMONT',128,69,38,cream,186)
-  disc(128,136,54,'#d17549')
-  line(14,'#e6d3a8',31,170,89,122,113,139,155,101,223,166)
-  for(const j of [178,185])rect(40,j,176,3,'#f1c788')
+  disc(128,136,54,'#ad7b61')
+  line(14,'#d9ccb4',31,170,89,122,113,139,155,101,223,166)
+  for(const j of [178,185])rect(40,j,176,3,'#d9c2a3')
   text('EXPRESS',128,216,28,cream)
-  wear(238,'#ffe8b89f')
-  for(let j=0;j<28;j++)rect(j*10,-3,10,15+r()*23,'#bfad85aa')
+  wear(238,'#efe1c59f')
+  for(let j=0;j<28;j++)rect(j*10,-3,10,15+r()*23,'#b2a68caa')
 
   cell(art.gauge,iron)
   disc(128,128,126,'#767568');disc(128,128,117,'#202224')
@@ -63,19 +63,19 @@ export function regionalArt(c,{cell,rect,vertical,frame,radial,ring,disc,line,te
   disc(128,128,16,ink);disc(128,128,7,'#cea854')
   line(7,'#ffffff85',49,91,65,69,86,55)
 
-  cell(art.net,vertical('#88714f','#c8ad75','#ad8555','#765835'))
+  cell(art.net,vertical('#817159','#b7a789','#9b8469','#6c5941'))
   wear(820,'#5a3f2769')
   for(let j=-8;j<=8;j++){
     const x=j*32
     for(const side of [-1,1]){
       line(4,'#2f2c23c3',x,0,x+side*256,256)
-      line(2,'#eddab2d9',x+2,0,x+side*256+2,256)
+      line(2,'#e0d3bcd9',x+2,0,x+side*256+2,256)
     }
   }
   frame(7,7,242,242,6,'#493e31')
 
-  cell(art.rings,'#56351f')
-  disc(128,128,123,'#70462c');disc(128,128,113,'#deaf72')
+  cell(art.rings,'#4e392c')
+  disc(128,128,123,'#664a39');disc(128,128,113,'#c3ab8d')
   for(let i=0;i<21;i++){
     c.beginPath()
     const rad=4+i*5
@@ -83,10 +83,10 @@ export function regionalArt(c,{cell,rect,vertical,frame,radial,ring,disc,line,te
       const a=TAU*j/48,l=rad*(1+.041*Math.sin(5*a)+.023*Math.sin(9*a))+.74*r()
       c.lineTo(115+i*.63+Math.cos(a)*l,119+i*.48+Math.sin(a)*l*.98)
     }
-    c.strokeStyle=i%4?'#8e59368f':'#6f442dbb';c.lineWidth=i%4?2:4;c.stroke()
+    c.strokeStyle=i%4?'#7e5d448f':'#634839bb';c.lineWidth=i%4?2:4;c.stroke()
   }
   for(const x of [43,222])line(3,'#422518',x,x,x*.7+36,x*.83+11,x*.59+51,x*.59+49)
-  disc(115,119,9,'#693d28')
+  disc(115,119,9,'#5e4135')
 
   cell(art.straw,'#986d39')
   for(let j=1;j<21;j++)ring(128,128,j*6,4,j%2?'#b88744':'#e2b455')
@@ -116,7 +116,7 @@ export function regionalArt(c,{cell,rect,vertical,frame,radial,ring,disc,line,te
   text('GCRU 543281',128,59,33,cream)
   rect(17,76,222,4,cream)
   text('22G1',73,125,40,cream,90)
-  rect(139,95,88,38,'#e5a449')
+  rect(139,95,88,38,'#c2a174')
   text('CAUTION',184,120,17,ink,84)
   for(const [i,s] of ['MAX   30 480 KG','TARE   2 340 KG','NET   28 140 KG'].entries())
     text(s,128,168+27*i,19,cream,205)
@@ -134,17 +134,17 @@ export function regionalArt(c,{cell,rect,vertical,frame,radial,ring,disc,line,te
   for(let j=0;j<12;j++)rect(0,j*21,6+r()*26,22,'#67371f51')
 
   cell(art.medallion,'#213333')
-  disc(128,128,121,'#9e6331');disc(128,128,105,'#263b42')
+  disc(128,128,121,'#8b6646');disc(128,128,105,'#263b42')
   radial(12,i=>{
     c.beginPath();c.moveTo(-17,-61);c.quadraticCurveTo(-17,-93,0,-99)
     c.quadraticCurveTo(17,-93,17,-61);c.lineTo(0,-31);c.closePath()
-    c.fillStyle=i%2?'#cc6134':'#4c99b1';c.fill()
-    line(3,'#fac469',0,-95,0,-45)
-    disc(0,-73,7,'#f8dda5')
+    c.fillStyle=i%2?'#a7684c':'#5c8faa';c.fill()
+    line(3,'#dabf92',0,-95,0,-45)
+    disc(0,-73,7,'#e6d6b8')
   })
-  ring(128,128,102,5,'#efc56c');ring(128,128,37,6,'#cda250')
-  disc(128,128,25,'#f8d390')
-  radial(16,()=>disc(0,-113,4,'#ffe3a1'))
+  ring(128,128,102,5,'#d4be93');ring(128,128,37,6,'#b49e75')
+  disc(128,128,25,'#e1ccab')
+  radial(16,()=>disc(0,-113,4,'#ecdcb9'))
 
   cell(art.leaves,'#51574b')
   for(let i=0;i<95;i++){

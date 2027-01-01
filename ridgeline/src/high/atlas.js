@@ -76,10 +76,10 @@ function draw(c,width,height){
     for(let k=0;k<12;k++)line(3,'#24313abc',x,232-h+k*h/12,x+(k%2?1:-1)*(k+3),236-h+k*h/12)
   }
   for(const x of [19,40,174])line(x===19?24:7,'#e2eee823',x+93,0,x-27,255)
-  cell(art.amber,gradient(0,0,52,256,'#492716','#db7f37','#ffc165','#ffda79','#7f4726'))
+  cell(art.amber,gradient(0,0,52,256,'#483731','#ae8763','#cda777','#d7c18e','#765643'))
   for(const s of [-1,1])for(let i=0;i<6;i++){
     const a=i*13,b=5+i*6
-    c.fillStyle=i%2?'#f9d49e81':'#7137269f';c.beginPath()
+    c.fillStyle=i%2?'#e3d3b581':'#7353439f';c.beginPath()
     c.moveTo(128+s*(128-a),0);c.quadraticCurveTo(128+s*(132-b),138,128+s*(113-b),256)
     c.lineTo(128+s*(99-b),256);c.quadraticCurveTo(128+s*(124-b),135,128+s*(113-a),0)
     c.fill()
@@ -154,10 +154,10 @@ function draw(c,width,height){
     for(const y of [18,158])stud(x,y,4)
   }
   for(const x of [13,202]){
-    rect(x,191,41,42,'#151b19');rect(x+3,196,21,31,'#a33223');rect(x+25,196,12,31,'#e6a63e')
+    rect(x,191,41,42,'#151b19');rect(x+3,196,21,31,'#873d32');rect(x+25,196,12,31,'#c5a36d')
     for(let y=201;y<225;y+=6)rect(x+4,y,33,2,'#ffffff4b')
   }
-  rect(84,181,88,46,'#202422');text('GC  614',128,213,24,'#dacfaa',76)
+  rect(84,181,88,46,'#202422');text('GC  614',128,213,24,'#d0c3a5',76)
 
   cell(art.stencil,'#2b3028')
   frame(12,12,232,232,4,'#d0ba80')
@@ -204,16 +204,16 @@ function draw(c,width,height){
   for(let j=0;j<6;j++)rect(187+j*9,19-j*2,6,4+j*2,'#74ffbd')
   frame(9,9,238,238,3,'#8dd5cc')
 
-  cell(art.tile,'#f5d899')
-  frame(12,12,232,232,12,'#1b4861');frame(19,19,218,218,5,'#459895')
+  cell(art.tile,'#e3d2ae')
+  frame(12,12,232,232,12,'#28475b');frame(19,19,218,218,5,'#558d98')
   radial(4,()=>{
     for(const s of [-1,1]){
-      line(12,'#164d72',0,-22,s*42,-66,s*86,-81,s*67,-36,s*26,-4)
-      disc(s*50,-52,14,'#ba5928')
+      line(12,'#274c66',0,-22,s*42,-66,s*86,-81,s*67,-36,s*26,-4)
+      disc(s*50,-52,14,'#9d5f3f')
     }
-    disc(0,-87,13,'#d88231');disc(0,-87,7,'#174860')
+    disc(0,-87,13,'#b48458');disc(0,-87,7,'#25475a')
   })
-  disc(128,128,47,'#124b75');ring(128,128,32,13,'#328886');disc(128,128,16,'#f9cb73')
+  disc(128,128,47,'#254a68');ring(128,128,32,13,'#447e87');disc(128,128,16,'#dec597')
 
   cell(art.rose,'#191d26')
   radial(12,i=>{
@@ -226,16 +226,16 @@ function draw(c,width,height){
   })
   ring(128,128,114,5,'#d69543');disc(128,128,24,'#d9773d');disc(128,128,14,'#f1cc7c')
 
-  cell(art.rug,'#82311f')
-  for(let j=0;j<6;j++)frame(9+j*5,9+j*5,238-j*10,238-j*10,4,['#873b2f','#e7ae55','#0b393e'][j%3])
+  cell(art.rug,'#6e392d')
+  for(let j=0;j<6;j++)frame(9+j*5,9+j*5,238-j*10,238-j*10,4,['#75433a','#c9ab7c','#1a3941'][j%3])
   for(let i=0;i<15;i++)for(const s of [20,236]){
-    disc(23+i*15,s,4,'#f1c279');disc(s,23+i*15,4,'#f1c279')
+    disc(23+i*15,s,4,'#d7bd97');disc(s,23+i*15,4,'#d7bd97')
   }
   for(let i=0;i<3;i++)for(let j=0;j<3;j++){
     c.save();c.translate(68+60*i,68+60*j);c.rotate(TAU/8)
     for(let k=0;k<4;k++){
       const s=21-k*5
-      rect(-s,-s,2*s,2*s,['#253e3b','#d58c4a','#f2cc85','#852c23'][k])
+      rect(-s,-s,2*s,2*s,['#253e3b','#b48d6a','#dbc6a0','#70352e'][k])
     }
     c.restore()
   }
@@ -247,7 +247,7 @@ function draw(c,width,height){
     stud(s,33+38*i,5)
     if(i>0&&i<5)stud(33+38*i,s,5)
   }
-  text('4',125,182,155,'#e0d7b5');rect(53,194,148,7,'#c4b491')
+  text('4',125,182,155,'#e0d7b5');rect(53,194,148,7,'#b9ac94')
   for(let i=0;i<160;i++)rect(rand()*256,rand()*256,1+rand()*14,rand()*3,'#25271a8a')
 
   cell(art.stop,vertical('#f65336','#d12a19','#a32418'))
@@ -293,7 +293,7 @@ function draw(c,width,height){
   const spec=rng(16531)
   cell(art.cardon,'#42664b')
   for(let x=8;x<=248;x+=60){
-    rect(x-30,0,60,256,gradient(x-30,0,x+30,0,'#2d5135','#6a9d6c','#97b878','#518057','#2d5135'))
+    rect(x-30,0,60,256,gradient(x-30,0,x+30,0,'#2d5135','#6c916d','#8ba470','#518057','#2d5135'))
     for(let j=0;j<29;j++){
       const a=x+(spec()-.5)*48,y=spec()*256
       line(.8+spec()*2,spec()>.5?'#b4c78457':'#12473547',a,y,a+1,y+8+spec()*45)
@@ -301,24 +301,24 @@ function draw(c,width,height){
     for(let j=0;j<8;j++){
       const y=23+j*30+(spec()-.5)*5
       disc(x,y+1,6,'#24432bcc')
-      disc(x,y,4.4,'#9c6942')
+      disc(x,y,4.4,'#8b6b50')
       for(let k=0;k<6;k++){
         const a=k*TAU/6+.4
-        line(1.5,'#fdd893',x,y,x+10*Math.cos(a),y+8*Math.sin(a))
+        line(1.5,'#e7d2ad',x,y,x+10*Math.cos(a),y+8*Math.sin(a))
       }
-      disc(x,y-1,3,'#fbe5ab')
+      disc(x,y-1,3,'#ecdeba')
     }
   }
   // A pinna is much longer than it is wide. Stripes converge along its
   // central vein, with progressively drier yellow margins at the tip.
-  cell(art.pinna,vertical('#eef59a','#bed078','#9aba57','#4b723a'))
+  cell(art.pinna,vertical('#cacd85','#a1b270','#7f9a57','#44653e'))
   for(let i=0;i<110;i++){
     const x=spec()*256,d=spec()*60
     line(1+spec()*7,i%2?'#e1f08a38':'#294f3636',x,d,128+(x-128)*.73,255-d*.33)
   }
   line(13,'#40712b66',123,0,120,256)
-  line(6,'#d9df8cbb',129,2,128,256)
-  for(const x of [10,244])line(9,'#c2ae5caa',x,0,x,256)
+  line(6,'#bebf7ebb',129,2,128,256)
+  for(const x of [10,244])line(9,'#b4a777aa',x,0,x,256)
 
   // Interlocking rolled armour with edge wear, recessed bolts and a
   // narrow anti-slip tread. Repeat at panel scale on the cab and hull.

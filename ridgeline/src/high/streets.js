@@ -43,18 +43,18 @@ function automobile(b,decorated){
       q.use(STEEL).box(s*.869,.805,z,.31,.033,.876,0x9b8d72)
     }
     panel(f,art.iron,s*.827,.64,-.86,.961,.387,yaw,0xb1ac8d)
-    panel(f,art.iron,s*.827,.64,.156,.948,.387,yaw,0xc8bc97)
+    panel(f,art.iron,s*.827,.64,.156,.948,.387,yaw,0xbeb294)
     f.use(STEEL).box(s*.829,.574,-.318,.027,.031,1.963,chrome)
     f.box(s*.462,.498,-2.065,.352,.203,.098,rust,0,.059*s)
-    q.use(GLASS).box(s*.474,.507,-2.124,.288,.135,.039,0xae4733)
+    q.use(GLASS).box(s*.474,.507,-2.124,.288,.135,.039,0x964e40)
     f.use(STEEL).tube(s*.691,.833,2.093,.137,.021,chrome,1,12,pi/2)
     f.use(GLASS).tube(s*.691,.833,2.112,.112,.034,s>0?0x696351:0xd0c7a4,.916,12,pi/2)
     q.use(STEEL).rod(s*.602,.968,.642,s*.199,1.162,.538,.014,iron,1,4)
-    f.use(PLANK).box(s*.344,.901,-.311,.541,.354,.196,0x73543f,-.216)
-    f.box(s*.344,1.123,-.374,.366,.167,.161,0x654735,-.216)
+    f.use(PLANK).box(s*.344,.901,-.311,.541,.354,.196,0x6b5746,-.216)
+    f.box(s*.344,1.123,-.374,.366,.167,.161,0x5f4a3e,-.216)
   }
-  panel(f,art.iron,0,1.031,1.298,1.31,1.484,0,0xb08369,-pi/2-.066)
-  panel(f,art.grille,0,.741,2.083,.81,.552,0,0xe7d9b9)
+  panel(f,art.iron,0,1.031,1.298,1.31,1.484,0,0xa08474,-pi/2-.066)
+  panel(f,art.grille,0,.741,2.083,.81,.552,0,0xdcceb2)
   circle(f,art.medallion,0,.883,2.109,.112)
   panel(f,art.plate,0,.476,2.103,.411,.109)
   panel(f,art.plate,0,.507,-2.105,.398,.111,pi)
@@ -83,7 +83,7 @@ function pole(b,broken,decorated){
     }
     for(let i=0;i<4;i++){
       const a=i*pi/2
-      q.use(PLANK).rod(.101,2.73,0,.13+.22*Math.cos(a),3.384-.141*i,.18*Math.sin(a),.073,0xbd8c51,.11,4)
+      q.use(PLANK).rod(.101,2.73,0,.13+.22*Math.cos(a),3.384-.141*i,.18*Math.sin(a),.073,0xa78b69,.11,4)
     }
   }else{
     for(const y of [.537,3.818,4.096,4.486]){
@@ -120,19 +120,19 @@ export function streetFittings(b,k,r,ground,decorated){
     }
   }else if(k==='hedgehog'){
     for(const s of sides){
-      panel(f,art.iron,0,.66,s*.207,.443,.443,s<0?pi:0,0xd19e79,0,.17*s)
+      panel(f,art.iron,0,.66,s*.207,.443,.443,s<0?pi:0,0xba9d88,0,.17*s)
       circle(q,art.steel,0,.66,.234*s,.127,s*pi/2-pi/2)
       f.use(STEEL).box(0,.671,s*.94,.255,.186,.056,rust)
       panel(f,art.hazard,0,.671,s*.978,.238,.166,s<0?pi:0,0xded4b9)
-      for(const i of sides)q.use(STEEL).box(s*.654,.66+i*.654,.046,.202,.069,.21,0x89634a,0,0,-i*s*pi/4)
+      for(const i of sides)q.use(STEEL).box(s*.654,.66+i*.654,.046,.202,.069,.21,0x7f6553,0,0,-i*s*pi/4)
     }
   }else if(k==='rubble'){
     for(let i=0;i<12;i++){
       const a=i*2.399,l=.81+.77*r(),x=l*Math.sin(a),z=l*.642*Math.cos(a)
       const y=.827-.272*l*l+.024*r()
-      f.use(STONE).box(x,y,z,.42,.22,.27,0x814630,0,a)
+      f.use(STONE).box(x,y,z,.42,.22,.27,0x734a3c,0,a)
       panel(f,art.brick,x+.14*Math.sin(a),y,z+.14*Math.cos(a),.415,.214,a)
-      q.use(FLAT).box(x,y+.119,z,.372,.016,.237,0xcdaf8d,0,a,0,2)
+      q.use(FLAT).box(x,y+.119,z,.372,.016,.237,0xbeac98,0,a,0,2)
     }
     f.use(STEEL).rod(-.71,.431,.572,.43,1.111,.357,.032,rust,1,5)
     f.rod(.43,1.111,.357,.71,1.181,.041,.032,rust,1,5)
@@ -143,12 +143,12 @@ export function streetFittings(b,k,r,ground,decorated){
     for(let i=0;i<9;i++){
       const a=i*2.4,x=.65*Math.sin(a),z=.47*Math.cos(a)
       f.use(PLANK).rod(x,.061,z,x*.261,.354,z*.261,.104,0x32261c,.7,6)
-      q.use(FLAT).rod(x,.149,z,x*.3,.422,z*.3,.031,i%2?0x716457:0x90755c,.64,4)
+      q.use(FLAT).rod(x,.149,z,x*.3,.422,z*.3,.031,i%2?0x716457:0x877563,.64,4)
     }
     for(let i=0;i<16;i++){
       const a=i*pi/8
       f.use(ROCK).oval(.933*Math.sin(a),.072,.714*Math.cos(a),.178,.092+r()*.104,.132,
-        i%3?0x5a5144:0x9a8465,false,r()*.312,a,r()*.24)
+        i%3?0x5a5144:0x91826d,false,r()*.312,a,r()*.24)
     }
   }else if(k==='redoubt'||k==='crater'){
     const raised=k==='redoubt'
@@ -161,8 +161,8 @@ export function streetFittings(b,k,r,ground,decorated){
       const at=(x,z,lift)=>[x,(ground?.(x,z)??0)+lift,z]
       const u=at(x-dz*w,z+dx*w,.069),v=at(x+dz*w,z-dx*w,.066)
       const p=at(x+dx*w,z+dz*w,.051),t=at(x-dx*w,z-dz*w,.077+r()*.153)
-      f.use(ROCK).tri(...v,...u,...t,i%2?0x8f7256:0x63482f)
-      f.tri(...u,...v,...p,i%3?0xaa8c63:0x655343)
+      f.use(ROCK).tri(...v,...u,...t,i%2?0x85725f:0x5c4b39)
+      f.tri(...u,...v,...p,i%3?0x9c8a70:0x655343)
       if(i%4===1)q.use(STONE).oval(x,at(x,z,.068)[1],z,w*.71,w*.45,w*.467,0x89785d,false,.143,a,.376)
     }
   }

@@ -5,7 +5,7 @@ import {PI,rng} from '../world.js'
 import {PLANK,ROCK,STONE,STEEL,FLAT,PLASTER,TILE} from '../scenery.js'
 import {art,panel} from './paint.js'
 
-const both=[-1,1],steel=0x53544b,brass=0xbb965d,iron=0x323430
+const both=[-1,1],steel=0x53544b,brass=0xa99474,iron=0x323430
 
 export function rails(b,levels){
   const f=b.fine(),d=b.detail()
@@ -20,7 +20,7 @@ export function rails(b,levels){
     if(!i)continue
     const dy=y-levels[i-1]+(i%2?.61:-.61)
     f.use(PLANK).box(x-.75,(y+levels[i-1])/2+.66,.025,Math.hypot(1.5,dy)-.084,
-      .12,.078,i%2?0x8a6c4b:0x715539,0,0,Math.atan2(dy,1.5))
+      .12,.078,i%2?0x806c54:0x6a5743,0,0,Math.atan2(dy,1.5))
   }
 }
 
@@ -76,13 +76,13 @@ export function stonework(b,runs){
 
 export function courtyard(b,x,y,w){
   const f=b.fine(),d=b.detail()
-  f.use(PLASTER).box(x,y+.535,0,w,.085,.754,0x894536,0,0,0,6)
-  f.box(x,y+2.347,0,w,.149,.658,0xffd49b)
-  f.box(x,y+2.269,0,w,.048,.639,0xa55339,0,0,0,4)
+  f.use(PLASTER).box(x,y+.535,0,w,.085,.754,0x7a4b40,0,0,0,6)
+  f.box(x,y+2.347,0,w,.149,.658,0xe8d0b0)
+  f.box(x,y+2.269,0,w,.048,.639,0x915846,0,0,0,4)
   const n=Math.max(1,Math.round(w/.369))
   for(let i=0;i<n;i++){
     const u=x+((i+.5)/n-.5)*w
-    d.use(TILE).rod(u,y+2.597,-.404,u,y+2.597,.404,.093,i%3?0xd07447:0xb95229,1,6)
+    d.use(TILE).rod(u,y+2.597,-.404,u,y+2.597,.404,.093,i%3?0xaf795d:0x9e593c,1,6)
   }
   for(const s of both){
     for(let i=0;i<w;i+=2){
@@ -192,7 +192,7 @@ export function terminal(b,code){
     panel(d,art.grille,.18+.457*s,1.085,.079,.041,.281,0,0xffffff,-PI/2)
   }
   for(let i=0;i<3;i++)d.use(FLAT).box(.553,1.109,.21+i*.034,.041,.009,.018,
-    i===2?0xe2b753:0x71b891,0,0,0,2)
+    i===2?0xc9b07a:0x73afa5,0,0,0,2)
   // The small adjacent display and the paperwork leave the objective
   // letter and status bars legible from the approach to each site.
   panel(f,art.chart,.311,1.332,-.09,.369,.301,0,0xffffff,-.17)
@@ -201,7 +201,7 @@ export function terminal(b,code){
     d.use(FLAT).box(-.128+.055*i,1.121,.071,.006,.009,.226,iron,0,0,0,2)
   }
   d.use(STEEL).box(.183,1.109,.299,.241,.012,.104,0x777462)
-  f.use(STEEL).box(.18,1.348,-.274,.704,.41,.051,0x5f4829,-.17)
+  f.use(STEEL).box(.18,1.348,-.274,.704,.41,.051,0x584a34,-.17)
   panel(f,art.stencil,.18,1.348,-.306,.503,.303,PI,0xffffff,-.17)
   if(code==='C')panel(f,art.grille,-.79,1.207,.103,.192,.293)
   else panel(f,art.stencil,-.782,1.129,-.267,.231,.18,0,0xffffff,-PI/2,-.13)

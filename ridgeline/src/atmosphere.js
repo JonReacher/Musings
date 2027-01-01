@@ -5,6 +5,9 @@ import {mistWidth,mistHeight,mistScale} from './mist.js'
 // the nominal visibility distance.
 // Thermal optics and simulation queries use the original scene.
 export const skyRadius=290
+// Haze on the painted panorama ends at the edge of the valley air layer.
+// The physical sky dome and all world-space depths stay at their old distances.
+export const skyHorizon=73
 // The panorama is further away than the illuminated layer of fog. Stop
 // accumulating at its far edge to retain cloud detail above the valley.
 export const mistHorizon=155
@@ -41,7 +44,7 @@ export const lampGain=(air,d)=>air?air.gain/(1+air.density*d*d)**2:1
 // reciprocal-depth expression in the SIMD and scalar kernels.
 export function applyAir({rgb,depth,fast,w,h},air,grid=null){
   const {density,gain,color:[r,g,b]}=air
-  const sky=1/(grid?mistHorizon:skyRadius)
+  const sky=1/(grid?mistHorizon:skyHorizon)
   if(grid){
     if(fast){
       new Uint8Array(fast.memory.buffer,fast.mistAddress(),grid.length).set(grid)

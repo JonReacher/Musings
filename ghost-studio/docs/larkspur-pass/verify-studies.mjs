@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {strict as assert} from 'node:assert'
 import {editorJSON, editableMap} from '../../../ridgeline/src/editor-state.js'
-import {featureSettings, previewFeatures} from '../../src/features.js'
+import {placeFeature, plantLandscape} from '../../headless/landscape.mjs'
 import {levelBrush} from '../../src/terrain.js'
 import {packPreset} from '../../src/packs.js'
 import {regionNames} from '../../../ridgeline/src/theater.js'
@@ -43,14 +43,6 @@ function check(name, map) {
   const edits = map.landform.edits?.reduce((n, row) => n + row.length - 1, 0) ?? 0
   console.log(name, map.items.length, 'records,', edits, 'heights,', hash.slice(0,12))
 }
-function pass(map, kind, settings) {
-  const options = {...featureSettings(map, kind), ...settings}
-  const result = previewFeatures(map, options)
-  assert.ok(!result.error, result.error)
-  assert.equal(result.found, options.count)
-  return result.map
-}
-
 const start = editableMap({
   version: 4, name: 'Timberline', seed: 443,
   items: [['alpha',-9,56],['bravo',12,56],['prisoner',2,-14],['extract',-27,45]]
@@ -66,9 +58,9 @@ assert.equal(brush.level,16.67)
 brush.apply(start)
 const level = editableMap(start)
 check('stage-level', level)
-const village = pass(level, 'village', {whole:false,x:86,z:72,radius:30,count:1,seed:443})
+const village = placeFeature(level, 'village', {whole:false,x:86,z:72,radius:30,count:1,seed:443}).map
 check('stage-village', village)
-const planted = pass(village, 'trees', {whole:true,count:200,seed:443})
+const planted = placeFeature(village, 'trees', {whole:true,count:200,seed:443}).map
 check('stage-forest', planted)
 
 const full = JSON.parse(read('../../examples/larkspur-pass/larkspur-pass.json'))
@@ -78,11 +70,9 @@ const base = {
   landform: {size:320,base:'valley',seed:443,relief:87,waterBodies:[full.landform.waterBodies[0]]}
 }
 for (const [key,name] of Object.entries(regionNames)) {
-  let map = editableMap({...base,...packPreset(base,key),name:'Lakeside · '+name})
-  for (const [kind,seed] of [['trees',974],['shrubs',482],['rocks',150]]) {
-    map = pass(map,kind,{whole:false,x:-12,z:50,radius:74,seed})
-  }
-  check(key,map)
+  const map = editableMap({...base,...packPreset(base,key),name:'Lakeside · '+name})
+  const bank = {whole:false,x:-12,z:50,radius:74}
+  check(key,plantLandscape(map,{trees:bank,shrubs:bank,rocks:bank}))
 }
 assert.deepEqual([...checked.keys()].sort(), Object.keys(expected).sort())
 if (output) {

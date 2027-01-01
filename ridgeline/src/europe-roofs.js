@@ -67,9 +67,9 @@ function pitched(b,plan,colors,high){
 function dormers(b,plan,{trim,roof,snow},high){
   const {family,damage,w,d}=plan,y=family==='terrace'?9.2:8.6
   const x=-w*.36
-  b.use(STONE,.47).box(x,y-1.39,-.92,.76,2.37,.67,0x965741)
-  b.box(x,y-.29,-.92,.91,.19,.82,0x6c453a)
-  for(const s of both)b.use(PLASTER).tube(x+s*.17,y-.138,-.92,.125,.276,0x694339,1.16,7)
+  b.use(STONE,.47).box(x,y-1.39,-.92,.76,2.37,.67,0x875a4b)
+  b.box(x,y-.29,-.92,.91,.19,.82,0x644840)
+  for(const s of both)b.use(PLASTER).tube(x+s*.17,y-.138,-.92,.125,.276,0x624740,1.16,7)
   // A double casement above the shop, paired attic windows on the
   // houses, or a single survivor against a broken roof.
   const single=!damage&&(family==='shop'||plan.variant%3===0)
@@ -106,16 +106,16 @@ function sawtooth(b,plan,{wall,snow,roof},high){
 }
 function chimney(b,plan,high){
   const {damage}=plan,y=[13,10,6.8][damage],{x,z}=plan.parts.find(p=>p.kind==='stack')
-  b.use(STONE,.56).tube(x,(y+2.46)/2,z,.94,y-2.46,0xa05440,.658,12)
+  b.use(STONE,.56).tube(x,(y+2.46)/2,z,.94,y-2.46,0x8e594a,.658,12)
   for(const h of [2.64,4.01,y-1.28,y-.31,y-.095]){
     const r=.98-.313*(h-2.5)/(y-2.5)
-    b.tube(x,h,z,r+.07,.162,0x733f30,1,12)
+    b.tube(x,h,z,r+.07,.162,0x68433a,1,12)
   }
   b.use(FLAT).tube(x,y+.006,z,.496,.018,0x292328,1,12)
   if(high){
     for(let h=3;h<y-.15;h+=.38){
       const r=.951-.319*(h-2.5)/(y-2.5)
-      b.use(STONE).tube(x,h,z,r,.043,0xb87259,1,12)
+      b.use(STONE).tube(x,h,z,r,.043,0xa27664,1,12)
     }
   }
 }
@@ -138,14 +138,14 @@ function industrialFront(b,plan,{trim},high){
   for(const s of both){
     if(damage&&s>0)continue
     const x=s*(w/2-.388)
-    b.use(STONE,.53).box(x,h/2,z+.079,.577,h,.277,0x8e543e)
-    for(const y of [.53,h-.31])b.box(x,y,z+.119,.693,.26,.322,0xcbad85)
+    b.use(STONE,.53).box(x,h/2,z+.079,.577,h,.277,0x805846)
+    for(const y of [.53,h-.31])b.box(x,y,z+.119,.693,.26,.322,0xbca991)
   }
 }
 function dial(b,y,z,lit,high,broken){
   b.use(STONE).tube(0,y,z,1.134,.174,cream,1,20,pi/2)
   b.use(STEEL).tube(0,y,z+.083,1.04,.13,iron,1,20,pi/2)
-  b.use(lit&&b.night?LIT_GLASS:FLAT).tube(0,y,z+.158,.939,.067,0xffecc0,1,20,pi/2)
+  b.use(lit&&b.night?LIT_GLASS:FLAT).tube(0,y,z+.158,.939,.067,0xf1e3c3,1,20,pi/2)
   if(lit)b.night?.add(b,'window',0,y,z+.228,0,1)
   const f=b.fine().use(FLAT)
   // The face replaces the hands, so it must stay with the tower when
@@ -188,21 +188,21 @@ function church(b,plan,{snow,wall},high){
   b.location.copy(origin)
   if(!damage){
     b.use(PLANK).box(x,h+1.592,z,2.681,.27,.387,beam)
-    b.use(STEEL).tube(x,h+.94,z,.62,1.098,0xa97f45,.478,12)
-    b.tube(x,h+.344,z,.671,.182,0xcba24f,.829,12)
+    b.use(STEEL).tube(x,h+.94,z,.62,1.098,0x9a7e59,.478,12)
+    b.tube(x,h+.344,z,.671,.182,0xb79e6d,.829,12)
     if(high)b.oval(x,h+.197,z,.126,.223,.126,iron)
     b.use(STONE).box(x,h+1.821,z,3.56,.239,3.56,cream)
     b.use(SLATE).tube(x,15.123,z,2.69,3.086,snow?0xcddada:copper,.084,4,0,pi/4)
-    b.use(STEEL).tube(x,16.69,z,.179,.31,0xbb9048,.41,8)
+    b.use(STEEL).tube(x,16.69,z,.179,.31,0xa78e63,.41,8)
     b.box(x,17.02,z,.097,.96,.114,iron)
     b.box(x,17.163,z,.644,.091,.114,iron)
   }
   if(!ruin){
     const z=d/2+.063,y=5.11
     b.use(STONE).tube(0,y,z,.947,.184,cream,1,16,pi/2)
-    b.use(b.night?LIT_GLASS:GLASS).tube(0,y,z+.095,.751,.114,b.night?0x5b97ba:0x235064,1,16,pi/2)
+    b.use(b.night?LIT_GLASS:GLASS).tube(0,y,z+.095,.751,.114,b.night?0x6391b2:0x2d4f61,1,16,pi/2)
     for(let i=0;i<6;i++)b.use(PLASTER).box(0,y,z+.178,.064,1.524,.056,cream,0,0,i*pi/6)
-    b.use(FLAT).tube(0,y,z+.219,.235,.066,0xb4804d,1,8,pi/2)
+    b.use(FLAT).tube(0,y,z+.219,.235,.066,0xa18160,1,8,pi/2)
     const top=plan.faces[0].top,rise=4.102-top
     for(const s of both){
       b.use(STONE).box(s*.845,top+rise/2,z+.181,Math.hypot(1.69,rise),.144,.281,cream,0,0,-s*Math.atan(rise/1.69))
@@ -244,7 +244,7 @@ function collapse(b,plan,high){
     // The last three courses of tiles still cling to a fallen batten.
     for(let i=0;i<3;i++){
       const x=w*.303+i*.13
-      b.use(hall?STEEL:TILE).box(x,.783+i*.137,d*.316,.81,.084,.407,hall?iron:0x77483b,.22,.514,.913)
+      b.use(hall?STEEL:TILE).box(x,.783+i*.137,d*.316,.81,.084,.407,hall?iron:0x6d4c42,.22,.514,.913)
     }
   }
 }

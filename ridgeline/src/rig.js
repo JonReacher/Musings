@@ -158,7 +158,7 @@ export function skin(source,palette,out,normal){
 export const markers=[0x62d6a9,0x59b9ff,0xee503a]
 const thread=[0x89cfaa,0x7ebbde,0xcc7355,0xbdb49c]
 const palettes=[
-  {},
+  {camo:[1.10,1.012,1.11],trousers:[1.10,1.012,1.11],rig:[1.11,1,1.14],strap:[1.09,1,1.12],harness:[1.08,1,1.14]},
   {rig:[.84,.98,1.12],strap:[.84,.93,1.04],harness:[.83,.96,1.08],pad:[.82,.94,1.07],rim:[.83,1,1.08]},
   {rig:[.82,.77,.89],strap:[.89,.8,.92],harness:[.76,.71,.81],pad:[.9,.84,.96],rim:[.9,.75,.78]},
   {}

@@ -5,7 +5,7 @@ import {tint} from './mesh.js'
 import {sandbag} from './high/streets.js'
 
 const pi=Math.PI,tau=pi*2
-const brick=[0x884631,0x966550,0xb1866a,0x8e8171,0xafa28e,0x615c51]
+const brick=[0x794b3c,0x886859,0xa08675,0x8c8171,0xa99e8b,0x615c51]
 const soot=0x272421,iron=0x423f38
 const mix=(a,b,q)=>a+(b-a)*q
 
@@ -43,11 +43,11 @@ function rubble(b,rnd,high){
     const size=i<9?.45+rnd()*.41:.22+rnd()*.29
     b.box(x,h,z,size,size*(.31+rnd()*.25),size*.62,brick[i%brick.length],rnd()-.55,rnd()*pi,rnd()*1.5-.8)
   }
-  b.use(PLANK).box(-.52,.82,-.12,2.6,.15,.18,0x523d2c,0,.49,.34)
-  b.box(.35,.71,.34,2.1,.22,.21,0x805d43,.05,-.38,-.48)
+  b.use(PLANK).box(-.52,.82,-.12,2.6,.15,.18,0x4e4035,0,.49,.34)
+  b.box(.35,.71,.34,2.1,.22,.21,0x775e4c,.05,-.38,-.48)
   if(high){
     const fine=b.fine().use(STEEL)
-    for(let i=0;i<4;i++)fine.rod(.8+i*.21,.37,.27,1.2+i*.18,1.09-i*.07,.12,.022,0x593c31)
+    for(let i=0;i<4;i++)fine.rod(.8+i*.21,.37,.27,1.2+i*.18,1.09-i*.07,.12,.022,0x534038)
   }
 }
 function hedgeTrap(b,high){
@@ -60,7 +60,7 @@ function hedgeTrap(b,high){
   b.box(0,.66,0,.17,.063,1.91,iron)
   b.box(.06,.71,0,.054,.16,1.91,tint(iron,1.1))
   for(const s of [-1,1]){
-    b.box(0,.66,.179*s,.45,.45,.038,0x583e2d,0,0,.17)
+    b.box(0,.66,.179*s,.45,.45,.038,0x534136,0,0,.17)
     if(high)for(const x of [-.13,.13])for(const y of [-.13,.13])
       b.fine().tube(x,.66+y,s*.22,.041,.052,0x827b6d,1,6,pi/2)
   }
@@ -68,7 +68,7 @@ function hedgeTrap(b,high){
 function saloon(b,high){
   // Abandoned period car. Windows are open and the chassis stays below
   // the roof line. The engine, boot and doors still stop projectiles.
-  const paint=0x4e5149,rust=0x764b34,chrome=0x9f9b87,rubber=0x262724
+  const paint=0x4e5149,rust=0x6c4e3f,chrome=0x9f9b87,rubber=0x262724
   b.use(STEEL)
   b.box(0,.425,0,1.68,.46,4.1,0x403b32)
   b.box(0,.674,1.26,1.38,.6,1.49,paint)
@@ -78,7 +78,7 @@ function saloon(b,high){
   for(const s of [-1,1]){
     for(const z of [-1.37,1.37]){
       b.use(FLAT).tube(.835*s,.333,z,.368,.295,rubber,1,12,0,0,pi/2)
-      b.use(STEEL).tube(.986*s,.333,z,.212,.022,0x704b34,1,10,0,0,pi/2)
+      b.use(STEEL).tube(.986*s,.333,z,.212,.022,0x684d3f,1,10,0,0,pi/2)
       b.tube(1.008*s,.333,z,.078,.048,0x303129,1,7,0,0,pi/2)
       b.box(s*.821,.741,z,.39,.112,1.01,paint)
       if(high)for(const q of [-1,1])b.box(s*.821,.612,z+q*.52,.38,.118,.394,tint(paint,.8),q*.87)
@@ -89,9 +89,9 @@ function saloon(b,high){
     b.rod(s*.74,.91,-1.54,s*.682,1.466,-1.28,.071,paint)
     b.rod(s*.76,.91,-.38,s*.714,1.47,-.38,.047,rust)
     b.tube(s*.692,.83,1.967,.148,.18,0x383428,1,10,pi/2)
-    b.use(GLASS).tube(s*.692,.83,2.073,.11,.04,s>0?0x75644d:0xb9ab88,1,9,pi/2)
+    b.use(GLASS).tube(s*.692,.83,2.073,.11,.04,s>0?0x716552:0xb1a58d,1,9,pi/2)
     b.use(STEEL).box(0,.32,s*2.111,1.93,.12,.14,chrome,0,s*.045,.07)
-    b.use(PLANK).box(0,.912,s*.497-.36,1.26,.455,.165,0x50372d,-.16)
+    b.use(PLANK).box(0,.912,s*.497-.36,1.26,.455,.165,0x4d3b35,-.16)
     if(high){
       const f=b.fine().use(STEEL)
       for(const z of [-.54,.39])f.box(.835*s,.83,z,.049,.045,.154,chrome)
@@ -151,7 +151,7 @@ function embers(b,rnd,high){
 // Lay loose stones on the actual reshaped surface. Use short triangular
 // pieces so there is no rigid disc spanning a hollow or a raised bank.
 function earth(b,rnd,high,ground,raised){
-  const soil=raised?0x8b704e:0x4e4333,n=high?32:18
+  const soil=raised?0x827158:0x4e4333,n=high?32:18
   ground??=()=>0
   b.use(ROCK)
   function edge(i,t){
