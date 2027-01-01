@@ -104,12 +104,8 @@ const edgeResolve=`
         }`
 
 export function createResolve(enhanced=false,night=null,air=null,fire=null,variableAir=false,combat=false,grade=null){
-  const cube=grade?new T.Data3DTexture(grade.cube,64,64,64):null
-  const sky=grade?new T.DataTexture(grade.sky,256,1):null
-  if(grade){
-    cube.minFilter=cube.magFilter=T.LinearFilter
-    cube.needsUpdate=sky.needsUpdate=true
-  }
+  const table=grade?new T.DataTexture(grade.atlas,1024,257):null
+  if(table)table.needsUpdate=true
   // Only Enhanced samples between pixels when tracing an edge.
   const filter=enhanced?T.LinearFilter:T.NearestFilter
   const fog=variableAir||air?.density||grade
@@ -126,7 +122,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
     uniforms:{frame:{value:target.texture},pixel:{value:step},...lens?.uniforms,...(night?nightUniforms(night):{}),
       ...(fire?.field?fireUniforms(fire):{}),...(lens?combatUniforms():{}),
       mistGrid:{value:null},mistActive:{value:false},
-      colorCube:{value:cube},skyRamp:{value:sky},
+      daylightTable:{value:table},skyDistance:{value:grade?daylightSky(air?.density,skyRadius):skyRadius},
       airDensity:{value:air?.density??0},airGain:{value:air?.gain??1},
       airColor:{value:air?new T.Vector3(...air.color).multiplyScalar(1/255):new T.Vector3()},
       vision:{value:NORMAL},seed:{value:0},gain:{value:1}},
@@ -187,7 +183,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
         float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).x;
         ${grade?`if(vision==${NORMAL})base=daylight(base,z);`:''}
         float range=z>=1.?${skyRadius}.:z<handLens.x?0.:worldLens.z/(worldLens.x-z+worldLens.y);
-        ${grade?`if(vision==${NORMAL}&&z>=1.)range=${daylightSky}.;`:''}
+        ${grade?`if(vision==${NORMAL}&&z>=1.)range=skyDistance;`:''}
         vec3 tint=airColor;
         float density=airDensity;
         ${mist?`
@@ -230,6 +226,7 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
         air=env.air
         const u=material.uniforms
         u.airDensity.value=air?.density??0
+        if(grade)u.skyDistance.value=daylightSky(air?.density,skyRadius)
         u.airGain.value=air?.gain??1
         if(air)u.airColor.value.set(...air.color).multiplyScalar(1/255)
       }
@@ -269,6 +266,6 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
       halos?.draw(renderer,sceneCamera,vision)
       flames?.draw(renderer,sceneCamera)
     },
-    dispose(){cube?.dispose();sky?.dispose();texture?.dispose();flames?.dispose();halos?.dispose();target.dispose();geometry.dispose();material.dispose()}
+    dispose(){table?.dispose();texture?.dispose();flames?.dispose();halos?.dispose();target.dispose();geometry.dispose();material.dispose()}
   }
 }

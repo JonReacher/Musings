@@ -147,7 +147,9 @@ export function environment(scene,sim,assetQuality='basic',webgl=false){
   const high=assetQuality==='high'
   const random=rng(sim.map.seed),{arid,bound,span}=sim.world.terrain
   const options=sim.map.version>=3?sim.map.environment:null
-  const grade=!sim.night&&options?.colorGrade==='larkspur'?larkspurDay():null
+  // The comparison link changes only the renderer, leaving Studio drafts intact.
+  const grade=!sim.night&&options?.colorGrade==='larkspur'&&
+    new URLSearchParams(globalThis.location?.search).get('grade')!=='original'?larkspurDay():null
   const panorama=arid||options?.sky==='desert'?library.desertSky:library.sky,thermal={value:false}
   const air=missionAir(sim.map,sim.night)
   // Put the panorama on the sphere before interpolation. Its UVs already

@@ -20,7 +20,6 @@ import {scopeRadius} from './kits.js'
 import {moonlight,lampGlare} from './moonlight.js'
 import {fireLight,fireParticles} from './fire-raster.js'
 import {applyAir} from './atmosphere.js'
-import {daylightSky,gradeFrame} from './color-grade.js'
 import {sampleMist} from './mist.js'
 import {combatLight} from './combat-raster.js'
 import {Sensor,NIGHT,THERMAL,nightGain} from './vision.js'
@@ -637,13 +636,24 @@ export class Software {
     }
     this.presentScene(view)
   }
+  // Cache the immutable colour table alongside the scene. A resize that
+  // relocates the mesh arena invalidates both through the same WeakMap.
+  gradeAddress(grade){
+    let address=this.cache.get(grade)
+    if(address)return address
+    address=this.arena
+    this.arena+=grade.atlas.byteLength
+    this.reserve(this.arena)
+    new Uint8Array(this.fast.memory.buffer,address,grade.atlas.byteLength).set(grade.atlas)
+    this.cache.set(grade,address)
+    return address
+  }
   presentScene(view){
     const {air,fire}=view.env
     if(this.vision!==THERMAL){
       if(view.env.combatLights?.active)combatLight(this,view.camera,view.env.combatLights)
       const grade=!this.vision&&view.env.grade
-      if(grade)gradeFrame(this,grade)
-      if(air)applyAir(this,air,sampleMist(view.env,view.camera,view.clock,view.sim?.wind),grade?daylightSky:undefined)
+      if(air||grade)applyAir(this,air,sampleMist(view.env,view.camera,view.clock,view.sim?.wind),grade)
       if(this.night)lampGlare(this,view.camera,this.night,air)
     }
     this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth,fire)

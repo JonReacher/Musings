@@ -2179,6 +2179,25 @@ export function moonlight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,torc
   }
 }
 
+// Same 64³ table, sky row and low-bit luminance as color-grade.js.
+// Fold into the existing atmosphere read, including mixed hand/sky edges.
+@inline function gradePixel(c:u32,depth:f32,table:i32):u32{
+  if(depth>=64.)return c
+  if(depth==0.){
+    const y=(2*(c&255)+5*(c>>8&255)+(c>>16&255)+4)>>3
+    return load<u32>(table+1048576+(y<<2))
+  }
+  const offset=(c&252)|(c>>2&0x3f00)|(c>>4&0xfc000)
+  const delta=(i32(2*(c&3)+5*(c>>8&3)+(c>>16&3))-8)>>3
+  return load<u32>(table+offset)+delta*0x010101
+}
+@inline function grade4(c:v128,depth:v128,table:i32):v128{
+  return i32x4(gradePixel(i32x4.extract_lane(c,0),f32x4.extract_lane(depth,0),table),
+    gradePixel(i32x4.extract_lane(c,1),f32x4.extract_lane(depth,1),table),
+    gradePixel(i32x4.extract_lane(c,2),f32x4.extract_lane(depth,2),table),
+    gradePixel(i32x4.extract_lane(c,3),f32x4.extract_lane(depth,3),table))
+}
+
 // Match atmosphere.js after the complete frame has been assembled. An
 // inverse depth of zero is the panorama. Values of 64 and above reserve
 // the hand range and yield effectively unit transmission at all settings.
@@ -2187,7 +2206,7 @@ export function moonlight(base:i32,w:i32,h:i32,x0:f32,z0:f32,cell:f32,f:f32,torc
   const out=f32x4.add(f32x4.mul(value,source),f32x4.mul(float4(color),mist))
   return i32x4.min_u(int4(255),round4(out))
 }
-export function atmosphere(density:f32,gain:f32,sky:f32,r:f32,g:f32,b:f32):void{
+export function atmosphere(density:f32,gain:f32,sky:f32,r:f32,g:f32,b:f32,table:i32):void{
   let i=0
   const end=4*width*height
   if(ASC_FEATURE_SIMD)for(;i+16<=end;i+=16){
@@ -2195,14 +2214,14 @@ export function atmosphere(density:f32,gain:f32,sky:f32,r:f32,g:f32,b:f32):void{
     const q=v128.bitselect(float4(sky),depth,f32x4.eq(depth,float4(0.)))
     const qq=f32x4.mul(q,q),k=f32x4.div(qq,f32x4.add(qq,float4(density)))
     const source=f32x4.mul(float4(gain),f32x4.mul(k,k)),mist=f32x4.sub(float4(gain),source)
-    const c=v128.load(RGB+i)
+    const raw=v128.load(RGB+i),c=table?grade4(raw,depth,table):raw
     const red=airChannel(c,source,mist,r)
     const green=airChannel(i32x4.shr_u(c,8),source,mist,g)
     const blue=airChannel(i32x4.shr_u(c,16),source,mist,b)
     store<v128>(RGB+i,v128.or(v128.or(int4(0xff000000),red),v128.or(i32x4.shl(green,8),i32x4.shl(blue,16))))
   }
   for(;i<end;i+=4){
-    const c=load<u32>(RGB+i),depth=load<f32>(DEPTH+i)
+    const raw=load<u32>(RGB+i),depth=load<f32>(DEPTH+i),c=table?gradePixel(raw,depth,table):raw
     const q=depth==0?sky:depth,qq=q*q,k=qq/(qq+density),source=gain*(k*k),mist=gain-source
     store<u32>(RGB+i,exposed(f32(c&255)*source+r*mist,
       f32((c>>8)&255)*source+g*mist,f32((c>>16)&255)*source+b*mist))
@@ -2220,7 +2239,7 @@ export function mistAddress():i32{return TILES}
   const color=f32x4.add(float4(left),f32x4.mul(u,float4(delta)))
   return f32x4.add(f32x4.mul(unpackChannel4(c),a),f32x4.mul(color,b))
 }
-export function mist(density:f32,gain:f32,sky:f32,w:i32,h:i32):void{
+export function mist(density:f32,gain:f32,sky:f32,w:i32,h:i32,table:i32):void{
   const stride=w*4,sx=f32(w-1)/f32(width),sy=f32(h-1)/f32(height)
   // Interpolate the two edges once per span. Four adjacent pixels still
   // have independent world depths, including across actors and foliage.
@@ -2241,12 +2260,13 @@ export function mist(density:f32,gain:f32,sky:f32,w:i32,h:i32):void{
         const qq=f32x4.mul(q,q),rho=f32x4.add(float4(d),f32x4.mul(u,float4(dd-d)))
         const k=f32x4.div(qq,f32x4.add(qq,rho))
         const a=f32x4.mul(float4(gain),f32x4.mul(k,k)),t=f32x4.sub(float4(gain),a)
-        const c=v128.load(RGB+i)
+        const raw=v128.load(RGB+i),c=table?grade4(raw,depth,table):raw
         store<v128>(RGB+i,exposed4(mistChannel(c,a,t,r,rr-r,u),
           mistChannel(i32x4.shr_u(c,8),a,t,g,gg-g,u),mistChannel(i32x4.shr_u(c,16),a,t,b,bb-b,u)))
       }
       for(;col<end;col++,i+=4){
-        const u=(f32(col)+.5)*sx-f32(cell),c=load<u32>(RGB+i),depth=load<f32>(DEPTH+i)
+        const u=(f32(col)+.5)*sx-f32(cell),depth=load<f32>(DEPTH+i)
+        const raw=load<u32>(RGB+i),c=table?gradePixel(raw,depth,table):raw
         const q=depth==0?sky:depth,qq=q*q,k=qq/(qq+d+(dd-d)*u),a=gain*k*k,t=gain-a
         store<u32>(RGB+i,exposed(f32(c&255)*a+(r+(rr-r)*u)*t,
           f32((c>>8)&255)*a+(g+(gg-g)*u)*t,f32((c>>16)&255)*a+(b+(bb-b)*u)*t))

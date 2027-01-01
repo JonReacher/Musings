@@ -1,3 +1,4 @@
+import {daylightSky,gradePixel} from './color-grade.js'
 import {mistWidth,mistHeight,mistScale} from './mist.js'
 
 // An optional layer over the game's existing haze. For forward distance d,
@@ -39,13 +40,16 @@ export const lampGain=(air,d)=>air?air.gain/(1+air.density*d*d)**2:1
 // Apply once to the complete image, after the worker merge and moonlight.
 // Keep the cached backdrop and depth untouched. pixels.ts uses this same
 // reciprocal-depth expression in the SIMD and scalar kernels.
-export function applyAir({rgb,depth,fast,w,h},air,grid=null,skyDistance=skyRadius){
-  const {density,gain,color:[r,g,b]}=air
-  const sky=1/(grid?mistHorizon:skyDistance)
+const clear={density:0,gain:1,color:[0,0,0]}
+export function applyAir(frame,air,grid=null,grade=null){
+  const table=grade&&frame.fast?frame.gradeAddress(grade):0
+  const {rgb,depth,fast,w,h}=frame
+  const {density,gain,color:[r,g,b]}=air??clear
+  const sky=1/(grid?mistHorizon:grade?daylightSky(density,skyRadius):skyRadius)
   if(grid){
     if(fast){
       new Uint8Array(fast.memory.buffer,fast.mistAddress(),grid.length).set(grid)
-      return fast.mist(density/mistScale,gain,sky,mistWidth,mistHeight)
+      return fast.mist(density/mistScale,gain,sky,mistWidth,mistHeight,table)
     }
     // Bilinear filtering at pixel centres, as in the WebGL texture lookup.
     const stride=4*mistWidth,sx=(mistWidth-1)/w,sy=(mistHeight-1)/h
@@ -54,7 +58,7 @@ export function applyAir({rgb,depth,fast,w,h},air,grid=null,skyDistance=skyRadiu
       for(let col=0;col<w;col++,i++){
         const x=(col+.5)*sx,u=x-(x|0),p=(y|0)*stride+4*(x|0)
         const scale=sample(grid,stride,p+3,u,v)/mistScale
-        const c=rgb[i],q=depth[i]||sky,qq=q*q,k=qq/(qq+density*scale),through=gain*k*k,t=gain-through
+        const c=grade?gradePixel(rgb[i],depth[i],grade.colors):rgb[i],q=depth[i]||sky,qq=q*q,k=qq/(qq+density*scale),through=gain*k*k,t=gain-through
         rgb[i]=0xff000000|Math.min(255,(c&255)*through+sample(grid,stride,p,u,v)*t+.5)|
           Math.min(255,(c>>8&255)*through+sample(grid,stride,p+1,u,v)*t+.5)<<8|
           Math.min(255,(c>>16&255)*through+sample(grid,stride,p+2,u,v)*t+.5)<<16
@@ -62,9 +66,9 @@ export function applyAir({rgb,depth,fast,w,h},air,grid=null,skyDistance=skyRadiu
     }
     return
   }
-  if(fast)return fast.atmosphere(density,gain,sky,r,g,b)
+  if(fast)return fast.atmosphere(density,gain,sky,r,g,b,table)
   for(let i=0;i<rgb.length;i++){
-    const c=rgb[i],q=depth[i]||sky,qq=q*q
+    const c=grade?gradePixel(rgb[i],depth[i],grade.colors):rgb[i],q=depth[i]||sky,qq=q*q
     const k=qq/(qq+density),through=gain*k*k,mist=gain-through
     rgb[i]=0xff000000|Math.min(255,(c&255)*through+r*mist+.5)|
       Math.min(255,(c>>8&255)*through+g*mist+.5)<<8|

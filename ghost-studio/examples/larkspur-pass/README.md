@@ -4,7 +4,7 @@
 
 A forested valley, a rescue in a tent camp and a second settlement over the ridge. Open **Ghost Studio → Open → Larkspur Pass**, or import the [editable map](larkspur-pass.json) into the matching Studio or Commander.
 
-The full and Light editions use an Arma-inspired daylight palette with olive foliage, dry grass and blue-grey water. The preset travels with the exported mission as `environment.colorGrade`. Remove the `"colorGrade":"larkspur"` entry from a copy to compare it with the original lighting. The tactical map, night lighting and sensor modes keep their original colors.
+The full and Light editions blend 80% of the Arma-inspired daylight grade with 20% of the original colors. A selective green adjustment keeps the foliage olive in sun and shade. The preset travels with the exported mission as `environment.colorGrade`. Append `&grade=original` to the launch link to compare the same draft and graphics settings with the grade disabled. The tactical map, night lighting and sensor modes keep their original colors.
 
 ![Original lighting across the lake toward the village and surrounding slopes](lake.jpg)
 
