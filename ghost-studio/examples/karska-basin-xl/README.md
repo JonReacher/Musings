@@ -6,9 +6,9 @@ Six drivers drew pay. Only five trucks crossed the scales. Trace the missing dri
 
 ## Deploy
 
-In this branch's Ghost Studio, choose **Open → Environment packs → Karska Basin XL** or import the [editable mission](karska-basin-xl.json). The standalone HTML opens directly on Lazovo and keeps its draft and settings separate from First Light and regular Studio.
+[Play Karska Basin XL in Ghost Commander](https://jonragland.com/ridgeline/?mission=karska-basin-xl) or choose **Karska Basin XL · Campaign** in **Solo mission**. In **Online co-op**, the host selects the mission for both leaders.
 
-Select **Playtest**. Choose a scenario in the briefing, then **Playtest** to command the squad yourself or **Co-op** to invite a second leader. Both players need this build for the extended reserve and checkpoint rules.
+[Open XL in Ghost Studio](https://jonragland.com/ghost-studio/?mission=karska-basin-xl) to start above Lazovo. This link keeps its own autosave. Use the same link to resume an edit. For a fresh copy, choose **Open → Environment packs → Karska Basin XL** or import the [editable mission](karska-basin-xl.json). Select **Playtest**, choose a scenario, then select **Playtest** or **Co-op**.
 
 - **1 · The Sixth Driver** starts on Veteran at dawn with objective pins. The [field map](field-map.jpg) shows the whole route, including the two positions where you need to split the squad.
 - **2 · The Sixth Driver · Story** replaces those pins with field notes. Use **P → Captain’s notebook** to read orders and recovered documents. Look for the amber checkpoint boards and twin lamps.
@@ -52,7 +52,8 @@ do
   node ghost-studio/level.mjs walk "$mission" --operation "$scenario"
   node ghost-studio/level.mjs walk "$mission" --operation "$scenario" --coop
 done
-npm --prefix ridgeline run build -- --studio
+npm --prefix ridgeline run build
+python3 ghost-studio/test-karska-basin-xl.py
 node "$site/standalone.mjs" Karska-Basin-XL.html
 npm --prefix ridgeline run build:qa
 python3 ghost-studio/headless/browser.py "$mission" --coop --interact

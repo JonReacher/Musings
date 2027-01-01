@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {bearing,dist,point,pos} from '../ridgeline/src/world.js'
+import {isDeepStrictEqual} from 'node:util'
+import {bearing,checkMission,dist,point,pos} from '../ridgeline/src/world.js'
 import {Mission,movePlayer,neutral} from '../ridgeline/src/sim.js'
 import {driveJeep} from '../ridgeline/src/jeeps.js'
 import {parkedJeep} from '../ridgeline/src/jeep-layout.js'
 import {transferLimit} from '../ridgeline/src/network.js'
+import {missionChoice,roster,rosterOptions,selectedMap} from '../ridgeline/src/roster.js'
 import {assetGroups} from './src/editing.js'
 import {readMission} from './src/files.js'
 
@@ -15,6 +17,17 @@ const recipe=JSON.parse(file('recipe'))
 const centers=['drevna','ravna','karska','lazovo','veznik'].map(k=>pos(...recipe.landmarks[k]))
 const counts=points=>centers.map(c=>points.filter(p=>dist(c,p)<110).length)
 const classic=new Mission(source,{selection:{...source.deployment,index:0},coop:true})
+
+test('Commander ships the same two XL scenarios as Studio and selects them independently of saved maps',()=>{
+  const runtime=JSON.parse(readFileSync(new URL('../ridgeline/missions/karska-basin-xl.json',import.meta.url),'utf8'))
+  assert.ok(isDeepStrictEqual(runtime,JSON.parse(JSON.stringify(checkMission(source)))),'Commander mission is out of sync with Studio')
+  assert.equal(runtime.operations.length,2)
+  assert.ok(JSON.stringify(runtime).length<=transferLimit(runtime))
+  const app={roster:roster([runtime]),choice:missionChoice('roster0'),library:[]}
+  assert.match(rosterOptions(app,true),/Karska Basin XL · Campaign/)
+  assert.equal(selectedMap(app).name,source.name)
+  assert.equal(selectedMap(app).operations[selectedMap(app).deployment.index-1].name,'The Sixth Driver')
+})
 
 test('XL preserves all three classic cases and adds two different village layouts',()=>{
   assert.equal(classic.world.bound,500)
