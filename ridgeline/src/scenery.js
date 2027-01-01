@@ -132,7 +132,7 @@ function outcrop(seed){
 }
 function boulder(b,r,terrain,fit){
   const arid=terrain?.arid
-  const palette=arid?[0xb27550,0xa87458,0xc99469,0x9f6249]:[0x9c9689,0x7e8074,0x7d817e,0xa49c8f]
+  const palette=arid?[0x9e785f,0x977664,0xb2937b,0x8e6653]:[0x9c9689,0x7e8074,0x7d817e,0xa39986]
   const col=palette[Math.floor(r()*4)]
   b.use(ROCK)
   const far=b.high&&b.distant?.()
@@ -180,22 +180,22 @@ function prop(b,k,r,fit){
     for(let x=-3;x<=3;x+=1.5){
       const y=postLevel(fit,x)
       levels.push(y)
-      b.box(x,y+.4,0,.13,1.62,.16,0x64523e)
+      b.box(x,y+.4,0,.13,1.62,.16,0x615344)
     }
     if(levels.every(y=>y===0)){
-      for(const h of [.44,.88])b.box(0,h,-.08,6.08,.205,.085,0x795c42)
+      for(const h of [.44,.88])b.box(0,h,-.08,6.08,.205,.085,0x715d49)
     }else for(let i=0;i<4;i++){
       const a=levels[i],dy=levels[i+1]-a,len=Math.hypot(1.5,dy)
       for(const h of [.44,.88])b.box((i-1.5)*1.5,a+dy/2+h,-.08,
-        len+.08,.205*1.5/len,.085,0x795c42,0,0,Math.atan2(dy,1.5))
+        len+.08,.205*1.5/len,.085,0x715d49,0,0,Math.atan2(dy,1.5))
     }
     if(b.high)rails(b,levels)
   }else if(k==='wall'){
     b.use(STONE)
     const {runs,caps}=masonry(fit)
     for(const {left,right,y,drop} of runs)
-      b.solid((left+right)/2,y+.426-drop/2,0,right-left,1.876+drop,.564,0x928775)
-    for(const {x,y} of caps)b.use(ROCK).box(x,y+1.429,0,.854,.154,.661,tint(0x9b9182,.9+r()*.17))
+      b.solid((left+right)/2,y+.426-drop/2,0,right-left,1.876+drop,.564,0x908675)
+    for(const {x,y} of caps)b.use(ROCK).box(x,y+1.429,0,.854,.154,.661,tint(0x998f7d,.9+r()*.17))
     if(b.high)stonework(b,runs)
   }else if(k==='crate'){
     b.use(PLANK)
@@ -211,20 +211,20 @@ function prop(b,k,r,fit){
     }
   }else if(k==='truck'){
     b.box(0,.64,0,2.12,.49,5.74,0x2a3030)
-    b.box(0,1.49,-1.65,2.28,1.31,1.68,0x4e593d)
+    b.box(0,1.49,-1.65,2.28,1.31,1.68,0x48584a)
     b.use(GLASS).box(0,1.68,-1.65,2.33,.64,1.75,0x26353a)
     b.use(STEEL)
-    b.box(0,2.09,-1.65,2.36,.11,1.82,0x596145)
-    b.box(0,1.25,-2.47,2.29,.52,.85,0x565c3b)
+    b.box(0,2.09,-1.65,2.36,.11,1.82,0x516057)
+    b.box(0,1.25,-2.47,2.29,.52,.85,0x48594e)
     b.use(STEEL,1,CARGO).box(0,1.59,1,2.31,1.82,3.6,0x515448)
     b.box(0,2.46,1,1.98,.32,3.59,0x5b6050)
     b.use(STEEL,1,FLAP).box(0,1.75,2.818,1.9,1.44,.065,0x282e2b)
-    b.use(STEEL,1,TAILGATE).box(0,1.03,2.85,2.3,.69,.087,0x50543d)
+    b.use(STEEL,1,TAILGATE).box(0,1.03,2.85,2.3,.69,.087,0x48554a)
     b.use(STEEL)
     const {track,axles,radius,width}=wheelSpecs.truck
     let wheel=0
     for(const s of [-1,1]){
-      b.box(s*.77,1.23,-2.91,.33,.183,.06,0xcebc8a)
+      b.box(s*.77,1.23,-2.91,.33,.183,.06,0xc1b491)
       for(const z of axles){
         const h=fit?.wheels[wheel++]??.52
         if(h<.36)b.rod(s*.86,.62,z,s*track,h,z,.095,0x292e2e)

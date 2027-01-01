@@ -4,7 +4,7 @@ import {theaterDefaults} from '../../ridgeline/src/theater.js'
 // A look changes no geometry. Author the terrain and objects separately or
 // mix any of the related Populate recipes into the same mission.
 export const packs={
-  classic:['trail',0,'alpine','pines','Original grass and pines. Mix any assets into the valley.'],
+  classic:['trail',0,'alpine','pines','Olive meadows and pine woods. Mix any assets into the valley.'],
   europe:['broken',0,'alpine','open','Townhouses, shops and a church with a clock tower. Choose damage in the inspector. Set fire sites in open rooms or behind rubble.'],
   country:['trail',435,'alpine','pines','Plant rows of poplars and hedges. Link farmyards with dirt trails and use hay for cover.'],
   forest:['trail',224,'alpine','pines','Use pines for height, oaks for a broad canopy and thickets for concealment. Break up paths with log stacks.'],

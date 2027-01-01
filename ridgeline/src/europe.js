@@ -11,25 +11,25 @@ import {streetFace,townFront} from './high/europe.js'
 import {art,panel as enamel} from './high/paint.js'
 import {facade,timbers} from './street-wear.js'
 
-const sides=[-1,1],char=0x403837,iron=0x292e32,cream=0xe7d8b7,stone=0xc5b29b
+const sides=[-1,1],char=0x403837,iron=0x292e32,cream=0xdbcdaf,stone=0xb9ad9e
 // Limewash, painted joinery, hung tiles. Keep the regional materials on
 // the architecture even when an editor places it outside a preset map.
 const colors=[
-  [0xc9c3ab,0x3d6065,0x596573],[0xdabb86,0x4c6657,0x945244],
-  [0xacae99,0x643d36,0x685453],[0xca967a,0x3c515a,0x4c5663],
-  [0xc3b397,0x434940,0x755046],[0xafbeb9,0x4d4954,0x8a4936],
-  [0xc69667,0x3c5050,0x506471],[0xe0d2b2,0x883f35,0xad603b]
+  [0xc9c3ab,0x435d68,0x596573],[0xc7b599,0x4c6657,0x84574c],
+  [0xacae99,0x5c413c,0x685453],[0xb39786,0x3c515a,0x4c5663],
+  [0xb9ad98,0x434940,0x6c534b],[0xafbeb9,0x4d4954,0x7a4f40],
+  [0xaf957c,0x3c5050,0x506471],[0xd6cab1,0x78463f,0x96654a]
 ]
 function palette(plan,region){
   const {family,variant,home}=plan
   let [wall,trim,roof]=colors[variant]
-  if(family==='factory')[wall,trim,roof]=[0x9b5342,0x453e3b,0x606963]
-  if(family==='warehouse')[wall,trim,roof]=[0xa5745a,0x465c57,0x60656a]
+  if(family==='factory')[wall,trim,roof]=[0x88594c,0x453e3b,0x606963]
+  if(family==='warehouse')[wall,trim,roof]=[0x937564,0x465c57,0x60656a]
   if(family==='church')[wall,trim,roof]=[0xb6a997,0x72645c,0x485865]
   if(home){
-    if(region==='country')[wall,trim,roof]=[variant%2?0xe2c596:0xbdaf94,0x47563f,0xa85a43]
-    if(region==='coast'||region==='tropical')[wall,trim,roof]=[0xdce2cb,0x27606c,0x9d5848]
-    if(region==='desert')[wall,trim,roof]=[0xe7c78e,0x8c4932,0xbf8052]
+    if(region==='country')[wall,trim,roof]=[variant%2?0xd1c0a5:0xb5a995,0x47563f,0x93604e]
+    if(region==='coast'||region==='tropical')[wall,trim,roof]=[0xdce2cb,0x345c6b,0x8a5e52]
+    if(region==='desert')[wall,trim,roof]=[0xd4c1a2,0x7b4e3d,0xa58367]
     if(region==='alpine'||region==='forest'||region==='snow')[wall,trim,roof]=[0xd9cfac,0x754332,0x4d4a47]
   }
   return {wall,trim,roof,snow:region==='snow'}
@@ -37,7 +37,7 @@ function palette(plan,region){
 
 function plasterScar(b,x,y,z,w,h,reverse){
   // A fan of torn render around an exposed patch of the brick substrate.
-  const color=0x885143,dx=reverse?-w:w
+  const color=0x7b564b,dx=reverse?-w:w
   const p=[[0,0],[.27,.09],[.35,.31],[.72,.42],[.66,.61],[1,.78],[.38,.84],[.21,1],[0,.91]]
   b.use(PLASTER)
   for(let i=1;i<p.length-1;i++){
@@ -47,7 +47,7 @@ function plasterScar(b,x,y,z,w,h,reverse){
   const flat=b.fine().use(FLAT)
   for(let i=0;i<4;i++){
     const span=[.28,.49,.57,.43][i]
-    flat.box(x+dx*span*.5,y+h*(.26+i*.17),z+.01,w*span,.022,.016,0xc19171,0,0,0,4)
+    flat.box(x+dx*span*.5,y+h*(.26+i*.17),z+.01,w*span,.022,.016,0xac927f,0,0,0,4)
   }
 }
 function brokenFrame(b,x,lo,hi,mid,w,depth,high){
@@ -60,7 +60,7 @@ function brokenFrame(b,x,lo,hi,mid,w,depth,high){
   b.box(x,lo+.014,mid,w+.31,.118,depth+.23,0x6e5547)
   b.box(x-.206,lo+h*.177,mid+.048,.082,h*.52,.114,char,0,0,.61)
   if(high){
-    b.box(x+w*.337,hi-.237,mid-.24,.168,.654,.187,0x704a32,0,.1,.42)
+    b.box(x+w*.337,hi-.237,mid-.24,.168,.654,.187,0x684d3c,0,.1,.42)
     b.use(STEEL).box(x-w*.34,hi-.147,mid-.243,.263,.053,.037,iron)
   }
 }
@@ -99,9 +99,9 @@ function panel(b,plan,f,colors,high){
     if(broken){
       const c=(a+end)/2
       b.use(STONE,.38).box(c,height-.04,mid,end-a,.16,depth+.048,0x694b43)
-      b.use(STONE,.4).box(c-.06,height+.064,mid,.59*(end-a),.16,depth*.88,0x98624c,.08,.16,.19)
+      b.use(STONE,.4).box(c-.06,height+.064,mid,.59*(end-a),.16,depth*.88,0x896556,.08,.16,.19)
       if(high){
-        b.box(c+.097,height+.033,mid+.07,.41*(end-a),.137,.22,0xb0866b,-.19,-.16,-.38)
+        b.box(c+.097,height+.033,mid+.07,.41*(end-a),.137,.22,0x9f8675,-.19,-.16,-.38)
         if(height>1.5)plasterScar(b,a,height-1.28,z+.011,(end-a)*.94,.95,false)
       }
       continue
@@ -111,10 +111,10 @@ function panel(b,plan,f,colors,high){
       course(a,end,.605,.084,.104,work?trim:stone)
     }
     if(height<h){
-      course(a,end,height-.07,.15,.05,0x77564d)
+      course(a,end,height-.07,.15,.05,0x6f5952)
       for(let i=0;i<4;i++){
         const size=(end-a)*.247
-        b.use(STONE).box(a+size*(i+.5),height+.088*i,mid,size,.16+.18*i,depth,0x815143)
+        b.use(STONE).box(a+size*(i+.5),height+.088*i,mid,size,.16+.18*i,depth,0x75554a)
       }
     }
     if(damage===2&&height===h){
@@ -122,7 +122,7 @@ function panel(b,plan,f,colors,high){
       for(let i=0;i<n;i++){
         const x=a+(i+.5)*length,u=.08+.238*Math.abs(Math.sin(i*5+r))
         b.use(STONE).box(x,h+u*.438,mid,length,u,depth,0x68534c)
-        if(high)b.box(x+.049,h+u,mid,length*.46,.169,depth*.86,0x955b43,0,.117,i*.04)
+        if(high)b.box(x+.049,h+u,mid,length*.46,.169,depth*.86,0x865e4d,0,.117,i*.04)
       }
       if(high)plasterScar(b,end-.04,h-1.863,z+.009,.59,1.834,true)
     }
@@ -186,21 +186,21 @@ function casement(b,plan,f,win,trim,high){
   const t=hi-lo,y=(hi+lo)/2,mid=z-depth/2,frame=hall?iron:home?trim:0x84786b
   b.use(hall?STEEL:PLANK)
   for(const s of sides)b.box(x+s*(w/2+.006),y,mid,.097,t,depth+.103,frame)
-  b.use(STONE).box(x,lo-.045,mid,w+.34,.135,depth+.289,hall?0x66453b:stone)
-  b.box(x,hi+.067,mid,w+.29,.142,depth+.157,hall?0x6f4d46:cream)
+  b.use(STONE).box(x,lo-.045,mid,w+.34,.135,depth+.289,hall?0x5e4841:stone)
+  b.box(x,hi+.067,mid,w+.29,.142,depth+.157,hall?0x67504b:cream)
   // The clear lower opening is deliberately wider than a rifle barrel.
   // Only the upper transom has glass. Sashes do not cross the eye line.
   const cut=Math.max(1.83/plan.scale,hi-(church?1.97:hall?1.04:.37))
   if(hi-cut>.11){
     const n=church?3:hall?4:2
     const led=(r===0||r===1)&&hall&&x<0&&!plan.damage
-    const color=church?0x407b89:led&&b.night?0xffc776:0x42525a
+    const color=church?0x4c7588:led&&b.night?0xe1c398:0x42525a
     b.use(led&&b.night?LIT_GLASS:GLASS).box(x,(hi+cut)/2,mid,w-.09,hi-cut,.067,color)
     if(led)b.night?.add(b,'window',x,(hi+cut)/2,z+.052,0,1)
     b.use(STEEL).box(x,cut,mid,w,.068,.124,frame)
     for(let i=1;i<n;i++)b.box(x+w*(i/n-.5),(hi+cut)/2,mid,.053,hi-cut,.114,frame)
     if(church){
-      b.use(GLASS).box(x,(hi+cut)/2,mid,w*.269,hi-cut,.082,0xb76739)
+      b.use(GLASS).box(x,(hi+cut)/2,mid,w*.269,hi-cut,.082,0x9d6b4d)
       for(let i=1;i<4;i++)b.use(STEEL).box(x,cut+(hi-cut)*i/4,mid,w,.052,.131,iron)
     }
     if(high&&hall)b.use(STEEL).box(x,(hi+cut)/2,mid,w,.053,.124,frame)
@@ -229,7 +229,7 @@ function upperWindows(b,plan,f,trim,high){
     const burning=b.night?.burning?.has(pane)
     b.use(STONE).box(x,y,z+.049,1.51,t+.28,.129,cream)
     b.use(PLANK).box(x,y,z+.126,1.295,t+.106,.073,trim)
-    const glass=burning?0x632412:lit&&b.night?0xffc874:0x394956
+    const glass=burning?0x552c21:lit&&b.night?0xe1c397:0x394956
     b.use(burning||lit&&b.night?LIT_GLASS:GLASS).box(x,y,z+.169,1.127,t,.052,glass)
     if(lit)b.night?.add(b,'window',x,y,z+.21,0,1)
     if(b.high&&!burning)enamel(b.fine(),lit&&b.night?art.amber:art.window,x,y,z+.201,1.117,t-.012)
@@ -258,7 +258,7 @@ function shopfront(b,plan,trim,high){
   paint(b.fine(),['HOTEL','CAFE','POSTE','MARCHE'][variant%4],x,upper-.07,z+.34,.352,cream)
   for(const s of sides){
     if(s>0&&damage)continue
-    const x=s*(w/2+1.24)/2,red=variant%2?0x993f35:0x32615c
+    const x=s*(w/2+1.24)/2,red=variant%2?0x844740:0x3c5d63
     const y=Math.max(2.54,1.95/scale)
     for(let i=-3;i<=3;i++){
       const col=i%2?red:cream

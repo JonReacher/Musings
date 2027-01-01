@@ -5,7 +5,7 @@ import {FLAT,PLANK,STEEL,STONE} from '../scenery.js'
 import {tint} from '../mesh.js'
 import {art,panel} from './paint.js'
 
-const sides=[-1,1],pi=Math.PI,iron=0x363738,brass=0xc29554,ivory=0xe2cda8
+const sides=[-1,1],pi=Math.PI,iron=0x363738,brass=0xac936f,ivory=0xd5c8b0
 const circle=(b,id,x,y,z,d,c=0xffffff)=>panel(b,id,x,y,z,d,d,0,c,0,0,20)
 const floor=(b,id,x,y,z,w,h,c)=>panel(b,id,x,y,z,w,h,0,c,-pi/2)
 
@@ -85,14 +85,14 @@ export function streetFace(b,plan,face,colors,decorated,worn){
     const length=end-a
     if(broken&&length>.27){
       const x=(a+end)/2
-      panel(f,art.brick,x,height*.53,z+.031,length*.93,Math.min(1.22,height*.59),0,0xc3a88f)
+      panel(f,art.brick,x,height*.53,z+.031,length*.93,Math.min(1.22,height*.59),0,0xb5a594)
       for(let j=-1;j<2;j++)
         q.use(STONE).box(x+j*length*.214,height+.1,z-.086,.193,.132,.228,
-          j?0xa47052:0x674434,.26,j*.22,.17+j*.36)
+          j?0x93735d:0x674434,.26,j*.22,.17+j*.36)
     }else if(hall&&length>1.202){
       const n=Math.ceil(length/1.78)
       for(let j=0;j<n;j++)panel(f,art.brick,a+length*(j+.5)/n,.471,z+.023,length/n,.426,
-        0,family==='factory'?0xe4cbac:0xffe3c6)
+        0,family==='factory'?0xd6c6b3:0xefdecd)
     }
   }
 }
@@ -107,7 +107,7 @@ export function townFront(b,plan,colors){
       if(damage&&s>0)continue
       const x=s*(w/2+1.24)/2
       for(let j=-3;j<=3;j++){
-        const col=j%2?(variant%2?0xc15b46:0x539a96):0xfff0dd
+        const col=j%2?(variant%2?0xa46253:0x5e919a):0xfff0dd
         panel(f,art.canvas,x+j*.45,y+.127,z+.681,.451,1.406,0,col,.28-pi/2)
         panel(f,art.canvas,x+j*.45,y-.216,z+1.374,.444,.226,0,col)
         q.use(PLANK).tube(x+j*.45,y-.307,z+1.332,.218,.079,tint(col,.87),1,8,pi/2)
@@ -141,7 +141,7 @@ export function townFront(b,plan,colors){
     }
     if(family==='warehouse'){
       panel(f,art.hazard,0,h-.442,z+.578,1.79,.111)
-      q.use(STEEL).tube(0,4.001,z+1.344,.151,.164,0xaf8443,1,8)
+      q.use(STEEL).tube(0,4.001,z+1.344,.151,.164,0x9c835b,1,8)
     }else{
       const x=damage?-2.8:0
       for(const s of sides)circle(f,art.gauge,x+s*2.021,h-.426,z+.236,.414)
@@ -160,11 +160,11 @@ export function europeanRoom(b,plan){
     }
   }else if(hall){
     for(const sign of sides)for(const y of [-1,1])
-      floor(f,art.hazard,sign*2.22,.022,y*(d/2-1.523),.156,2.33,0xd4b78d)
+      floor(f,art.hazard,sign*2.22,.022,y*(d/2-1.523),.156,2.33,0xc5b29b)
   }else if(home){
     floor(f,art.rug,0,.016,0,2.02,2.83)
     if(damage===1)for(let j=0;j<4;j++)
-      panel(f,art.tile,-w/2+.942+j*.981,upper+.391,.396-d/2,.982,.734,0xba9f71)
+      panel(f,art.tile,-w/2+.942+j*.981,upper+.391,.396-d/2,.982,.734,0xac9b80)
   }
 }
 

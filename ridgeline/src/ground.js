@@ -9,6 +9,7 @@ import {bakeStreets,disturbedSoil,pavingTile} from './paving.js'
 import {reshapesGround} from './earthworks.js'
 import {groundTones,sandy,surfaceFor} from './regions.js'
 import {banks,moistureField} from './ecology.js'
+import {registerTiles} from './ridge.js'
 
 // The software renderer samples a single light map. Bake the grazing
 // sunrise into it so the two sides of a ridge no longer light identically.
@@ -214,7 +215,7 @@ export function groundMask(map,poles=[],terrain=map.terrain??alpine,high=false){
 // Large fields are culled as 128 m patches. They share one shader and use
 // world coordinates throughout. Compute shared edge normals from neighbouring
 // heights across the tile boundary, not from only one tile's triangles.
-function terrainTiles(terrain,mat,n,stretch,step=64){
+function terrainTiles(terrain,mat,n,edge,stretch,step=64){
   const heights=new Float32Array((n+1)**2)
   const coord=Float32Array.from({length:n+1},(_,i)=>stretch(2*i-n))
   for(let z=0,k=0;z<=n;z++)for(let x=0;x<=n;x++)
@@ -258,6 +259,7 @@ function terrainTiles(terrain,mat,n,stretch,step=64){
     if(root)root.add(tile)
     else root=tile
   }
+  registerTiles(root,heights,n,edge)
   return root
 }
 
@@ -269,11 +271,11 @@ function terrainMesh(terrain,mat,high){
   // In Siesta, a camera inside a room used to transform all 133,225
   // terrain vertices, including the mountains behind it. Keep the exact
   // two metre lattice and split the upload into immutable 48 m patches.
-  if(terrain.districts)return terrainTiles(terrain,mat,n,stretch,16)
-  if(high&&terrain.arid&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch,24)
-  if(terrain.generated&&terrain.bound>=256)return terrainTiles(terrain,mat,n,stretch)
+  if(terrain.districts)return terrainTiles(terrain,mat,n,edge,stretch,16)
+  if(high&&terrain.arid&&terrain.bound>=256)return terrainTiles(terrain,mat,n,edge,stretch,24)
+  if(terrain.generated&&terrain.bound>=256)return terrainTiles(terrain,mat,n,edge,stretch)
   const geo=new T.PlaneGeometry(2*n,2*n,n,n)
-  if(terrain.generated&&Number.isInteger(edge))geo.userData.gridEdge=edge
+  if(Number.isInteger(edge))geo.userData.gridEdge=edge
   geo.index.setUsage(T.DynamicDrawUsage)
   geo.rotateX(-Math.PI/2)
   const verts=geo.attributes.position
@@ -370,7 +372,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine,settings=null){
         float street=smoothstep(134.-span,134.+span,q);
         float tone=mix(.265,tile.g,walk)+.48*curb;
         tone=mix(tone,tile.r,street);
-        vec3 rock=mix(vec3(.97,.99,1.),vec3(1.24,.94,.69),tile.a);
+        vec3 rock=mix(vec3(.97,.99,1.),vec3(1.14,.97,.82),tile.a);
         vec3 stone=textureGrad(uPhoto,vec3(uv*.48,1.),dx*3.072,dy*3.072).rgb;
         color=mix(color,rock*tone*(.76+.4*stone),cover);
         tread=max(tread,cover);

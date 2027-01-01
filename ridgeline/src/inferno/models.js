@@ -11,8 +11,8 @@ class Hull extends Batch{
 const sides=[-1,1],half=Math.PI/2
 const steel=0x343938,rubber=0x232526,glass=0x20303b
 const colours=[
-  {plate:0x586a53,edge:0x839075,band:0x45dbc5},
-  {plate:0x785f48,edge:0xa18865,band:0xff633b}
+  {plate:0x556958,edge:0x78897b,band:0x45dbc5},
+  {plate:0x72604f,edge:0x97866e,band:0xff633b}
 ]
 
 // Join chamfered cross sections for the glacis, turret cheeks and bustle.
@@ -51,8 +51,8 @@ function tank(b,{plate,edge,band},high){
       if(high)b.box(s*1.756,1.269,z,.055,.081,.31,edge)
     }
     b.box(s*1.5,1.389,0,.5,.089,6.54,edge)
-    b.box(s*1.21,1.263,-3.314,.39,.112,.048,0xe7dfb4)
-    b.box(s*1.26,1.214,3.314,.28,.141,.03,0xcc4224)
+    b.box(s*1.21,1.263,-3.314,.39,.112,.048,0xdcd0aa)
+    b.box(s*1.26,1.214,3.314,.28,.141,.03,0xad4b36)
     b.box(s*.89,1.542,-2.45,.33,.047,1.19,band,-.286)
   }
   for(let i=0;i<7;i++)b.box(0,1.659,2+i*.139,1.75,.045,.079,steel)
@@ -157,7 +157,7 @@ function rotor(b){
     b.at(0,0,0,yaw)
     b.rod(0,0,0,0,0,-1,.085,steel)
     b.box(0,0,-3.69,.282,.056,5.917,rubber,.008,0,.08)
-    b.box(0,.024,-6.669,.28,.057,.228,0xd8bb79)
+    b.box(0,.024,-6.669,.28,.057,.228,0xc8b58f)
   }
 }
 function tail(b){

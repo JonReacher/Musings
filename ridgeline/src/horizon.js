@@ -45,8 +45,8 @@ function coast(tile,terrain,random,high){
   // Distinct ribbons of backwash, foam, shallows and deep water. Keep
   // neighbouring sections on the exact same vertices at the batch seams.
   const widths=[-2,2.64,3.1,4,7,10,16,24,37,53,85,135,225]
-  const colors=[0x73b9ad,0xd2e5ce,0x79b6ac,0x469598,0x33838c,0x247a8a,0x18697e,
-    0x215d76,0x235770,0x2c5770,0x37617a,0x426780]
+  const colors=[0x7eacb5,0xd2e5ce,0x81aab6,0x568a99,0x45798b,0x3b7085,0x2f6276,
+    0x32596f,0x32546a,0x38556b,0x405f76,0x49647c]
   const reach=(x,z)=>north-z-(beach(x)-8)*.33-.45*Math.sin(x*.211+.123*z)
   for(let x=-extent;x<extent;x+=step){
     const b=tile(x,north).at(0,level,0).use(FLAT)
@@ -62,11 +62,11 @@ function coast(tile,terrain,random,high){
         const v=(a+(e-a)*t)*.48+(f+(g-f)*t)*.52
         const width=.711+1.56*t
         b.tri(p,.048,v,p+width,.046,v+.047,p+.321,.07,v-.121,
-          j<5?0xb9d9c3:t<.26?0x79a4b6:0x468b9b)
+          j<5?0xb7cbb1:t<.26?0x7b9db5:0x538298)
       }
       if(!high||d<3||d>85||random()<.5)continue
       const h=x+random()*step,z=f+random()*(a-f),w=.6+random()*5
-      b.tri(h,.034,z,h+w,.035,z+.11,h+w*.64,.054,z-.19,random()<.24?0xb8d1c5:0x65a4a6)
+      b.tri(h,.034,z,h+w,.035,z+.11,h+w*.64,.054,z-.19,random()<.24?0xb8d1c5:0x6e9aa9)
     }
   }
   // The painted bands, gallery and lantern room provide a bearing without
@@ -75,12 +75,12 @@ function coast(tile,terrain,random,high){
   for(let x=-gap;x>=-bound;x-=286){
     const b=tile(x,north-49).at(x,level,north-49)
     b.use(ROCK).oval(0,-1.2,0,10.3,4,7.3,0x73675e,true)
-    b.use(FLAT).tube(0,10,0,2.34,16.2,0xe7dfcd,.67,12)
-    for(const j of [6,12])b.tube(0,j,0,j===6?2.28:1.98,2.58,0xb03c31,.945,12)
+    b.use(FLAT).tube(0,10,0,2.34,16.2,0xddd2bb,.67,12)
+    for(const j of [6,12])b.tube(0,j,0,j===6?2.28:1.98,2.58,0x92473e,.945,12)
     b.tube(0,18,0,2.28,.56,0x373e40,1,12)
-    b.tube(0,19.3,0,1.42,2,0x284552,1,10)
-    b.tube(0,20.93,0,2.03,1.5,0xb54b40,.03,10)
-    if(high)for(let i=0;i<10;i++)b.tube(Math.sin(i*TAU/10)*1.4,19.18,Math.cos(i*TAU/10)*1.4,.071,2.3,0xcfb79a)
+    b.tube(0,19.3,0,1.42,2,0x304552,1,10)
+    b.tube(0,20.93,0,2.03,1.5,0x99544d,.03,10)
+    if(high)for(let i=0;i<10;i++)b.tube(Math.sin(i*TAU/10)*1.4,19.18,Math.cos(i*TAU/10)*1.4,.071,2.3,0xbfb1a1)
     b.tube(0,22.3,0,.082,2.7,0x3e4244)
     if(b.high){
       for(let i=0;i<12;i++){
@@ -95,21 +95,21 @@ function coast(tile,terrain,random,high){
   for(let x=-gap+27;x<bound;x+=high?41+random()*43:119){
     const z=north-61-random()*92
     const b=tile(x,z).at(x,level,z,.12+random()*.85,.55+random()*.72).use(FLAT)
-    b.oval(0,.21,0,5.1,.95,1.41,0x573f33)
-    b.tube(0,5.7,0,.091,11.2,0x6f6045)
-    b.tri(.13,1.11,.1,3.8,1.41,.1,.13,10.76,.1,0xe9dfc6)
-    b.tri(-.14,8.79,.03,-3.8,1.23,.03,-.14,1.6,.03,random()<.56?0xa96747:0x989b95)
+    b.oval(0,.21,0,5.1,.95,1.41,0x53433c)
+    b.tube(0,5.7,0,.091,11.2,0x69604b)
+    b.tri(.13,1.11,.1,3.8,1.41,.1,.13,10.76,.1,0xdfd4bc)
+    b.tri(-.14,8.79,.03,-3.8,1.23,.03,-.14,1.6,.03,random()<.56?0x946b56:0x989b95)
     if(b.high){
-      b.box(0,.827,0,8.46,.233,1.274,0xe4dec0)
+      b.box(0,.827,0,8.46,.233,1.274,0xdacfb0)
       b.rod(-3.8,1.23,0,0,9.32,0,.046,0x4a4443,1,4,true)
-      b.rod(0,10.89,0,4.02,1.19,0,.049,0x6a5840,1,4,true)
-      b.tri(0,11.14,.12,0,10.491,.12,-1.328,10.94,.12,0xdc492b)
+      b.rod(0,10.89,0,4.02,1.19,0,.049,0x655948,1,4,true)
+      b.tri(0,11.14,.12,0,10.491,.12,-1.328,10.94,.12,0xb15640)
     }
   }
 }
 
 function village(b,r,high,spire){
-  const h=6+r()*6,roof=r()>.4?0x8d5241:0x454852,wall=tint(0xc4b295,.8+r()*.34)
+  const h=6+r()*6,roof=r()>.4?0x7d564b:0x454852,wall=tint(0xb9ac9b,.8+r()*.34)
   b.use(PLASTER).box(0,h*.5-2,0,14,h+4,9,wall)
   for(const s of [-1,1]){
     b.tri(7*s,h,4.5*s,7*s,h,-4.5*s,7*s,h+2.83,0,wall)
@@ -117,11 +117,11 @@ function village(b,r,high,spire){
     b.use(PLASTER)
   }
   if(spire){
-    b.box(-2,h+3.26,0,4,8,4,0xcfbfa2)
+    b.box(-2,h+3.26,0,4,8,4,0xc3b7a2)
     b.use(FLAT).box(-2,h+5.44,2,1.14,2.38,.12,0x343635)
     b.tube(-2,h+11.8,0,3.21,10,0x3b474b,.02,4)
     b.rod(-2,h+16,0,-2,h+18.1,0,.09,0x3a3931)
-  }else b.box(4,h+2.7,1,.87,4,.94,0x614b40)
+  }else b.box(4,h+2.7,1,.87,4,.94,0x5d4e47)
   b.use(FLAT)
   for(let y=h-1.91;y>1.1;y-=3.16){
     for(let j=-2;j<=2;j++){
@@ -130,11 +130,11 @@ function village(b,r,high,spire){
         j*2.4,y,4.69,1.086,1.734)
     }
     if(!high)break
-    b.box(0,y-1.1,4.62,14.3,.15,.39,0xb8ae94)
+    b.box(0,y-1.1,4.62,14.3,.15,.39,0xb1a790)
   }
 }
 function works(b,r,high){
-  b.use(STONE).box(0,1.5,0,17,13,10,0x875d4a)
+  b.use(STONE).box(0,1.5,0,17,13,10,0x7a5f51)
   for(let j=-1;j<=1;j++){
     b.use(FLAT).box(j*5.7,8.66,0,6.17,.64,11,0x495559,0,0,.34)
     b.box(2.6+j*5.7,8.78,0,.46,1.83,10.6,0x748d8c)
@@ -144,9 +144,9 @@ function works(b,r,high){
   const count=1+Math.floor(2*r())
   for(let j=0;j<count;j++){
     const x=-6+j*4,h=15+13*r(),z=-3
-    b.use(STONE).tube(x,h*.5,z,1.26,h,0x804b3b,.67,8)
+    b.use(STONE).tube(x,h*.5,z,1.26,h,0x734f45,.67,8)
     b.use(FLAT)
-    for(let k=0;k<3;k++)b.tube(x,h-1.3-2.83*k,z,.91+.064*k,1.24,0xd8c9b1,1,8)
+    for(let k=0;k<3;k++)b.tube(x,h-1.3-2.83*k,z,.91+.064*k,1.24,0xcdc1ad,1,8)
     b.tube(x,h,z,.94,.77,0x443f39,1,8)
   }
   if(high){
@@ -156,14 +156,14 @@ function works(b,r,high){
   }
 }
 function mill(b,high){
-  b.use(PLASTER).tube(0,4,0,3.2,16,0xcebb93,.56,9)
-  b.use(FLAT).tube(0,13,0,2.56,3.3,0x6e4838,.05,8)
+  b.use(PLASTER).tube(0,4,0,3.2,16,0xc1b49d,.56,9)
+  b.use(FLAT).tube(0,13,0,2.56,3.3,0x644c42,.05,8)
   for(let j=0;j<4;j++){
     const a=.54+j*TAU/4,x=Math.sin(a),y=Math.cos(a)
-    b.rod(0,11,2.35,8*x,11+8*y,2.35,.15,0x523627)
-    b.box(5*x,11+5*y,2.36,1.03,5.62,.19,0xede0bc,0,0,-a)
-    if(b.high)panel(b,art.canvas,5*x,11+5*y,2.471,1.024,5.605,0,0xe4c993,0,-a)
-    if(high)for(let k=3;k<=7;k++)b.box(x*k,11+y*k,2.48,1.29,.086,.1,0x755240,0,0,-a)
+    b.rod(0,11,2.35,8*x,11+8*y,2.35,.15,0x4c3a32)
+    b.box(5*x,11+5*y,2.36,1.03,5.62,.19,0xdfd3b5,0,0,-a)
+    if(b.high)panel(b,art.canvas,5*x,11+5*y,2.471,1.024,5.605,0,0xd3c3a6,0,-a)
+    if(high)for(let k=3;k<=7;k++)b.box(x*k,11+y*k,2.48,1.29,.086,.1,0x6c5549,0,0,-a)
   }
 }
 
@@ -174,10 +174,10 @@ function hills(b,r,region,high){
   const desert=region==='desert',jungle=region==='tropical',winter=region==='snow',woods=region==='forest'
   const n=high?32:16,width=51+r()*13
   const summit=woods?9+r()*6:desert?16+r()*13:jungle?14+r()*12:19+r()*17
-  const colors=desert?[0xa8754e,0xd7975c,0x965038,0xd18a53]:
+  const colors=desert?[0x94765e,0xb7977a,0x835545,0xb08b6e]:
     woods?[0x41523a,0x425942,0x344835,0x3f583a]:
-    jungle?[0x3b5931,0x516450,0x415338,0x386138]:
-    winter?[0x7c8a98,0x6d7783,0xc0ced8,0xf2f4fd]:[0x586156,0x585954,0x808581,0xd3dad8]
+    jungle?[0x375538,0x516450,0x44553e,0x395a3c]:
+    winter?[0x7a8797,0x6d7783,0xc0ced8,0xf2f4fd]:[0x586156,0x585954,0x808581,0xd3dad8]
   const offset=r()*TAU
   let last
   for(let i=0;i<=n;i++){

@@ -3,11 +3,11 @@ import {tint} from './mesh.js'
 
 // Local metres, +Z toward the room. Cases and frames stay in the main
 // batch. The close-up batch carries hardware, embroidery and small wares.
-const timber=[0x8f4f31,0x744331,0xa06438,0x85402a]
-const enamel=[0x447f7a,0xc47435,0x396c92,0x9c4134,0x6c8760,0xe1b96b,0x297386,0x914337]
-const cloth=[0xb54134,0x256c78,0xce8634,0x87405a,0x355889,0x537354,0xbd5b31,0x94453b]
-const cotton=0xffedce,indigo=0x245387,ochre=0xf0b349,clay=0xc65a32,teal=0x228c89
-const dark=0x362822,iron=0x373436,brass=0xd4a254,chrome=0xbfc7c2,china=0xf1eee0
+const timber=[0x7c5441,0x68483d,0x8b674c,0x724738]
+const enamel=[0x507680,0xa27854,0x456886,0x834a40,0x6c8760,0xc6b38e,0x3d6b80,0x7d4a42]
+const cloth=[0x944b42,0x386576,0xab865d,0x754958,0x3e597b,0x537354,0x9d6248,0x804d44]
+const cotton=0xffedce,indigo=0x345275,ochre=0xccae7d,clay=0xa26349,teal=0x3e7d89
+const dark=0x362822,iron=0x373436,brass=0xb79e7a,chrome=0xbfc7c2,china=0xf1eee0
 const sides=[-1,1],diagonal=Math.PI/4
 
 function feet(b,x,z,h,w,col){
@@ -27,7 +27,7 @@ function paintFront(f,x,y,z,w,h,col,angle=0){
 }
 
 function bed(b,v,wood){
-  const spread=[0xe2bd7c,0xaec5c4,0xd8d7b2,0xe1a98b][v%4]
+  const spread=[0xcab899,0xaec5c4,0xd8d7b2,0xc3a999][v%4]
   b.use(PLANK,.62)
   b.box(0,.255,.02,1.55,.19,2,wood)
   b.box(0,.609,-.995,1.43,.55,.105,wood)
@@ -74,7 +74,7 @@ function nightstand(b,v,wood){
   // Worn paperbacks tucked into the open shelf.
   for(let j=0;j<3;j++){
     f.use(FLAT).box(-.096+.015*j,.16+.046*j,.064,.178,.045,.257,[cloth[v],indigo,ochre][j],0,.04*j)
-    f.box(-.096+.015*j,.16+.046*j,.193,.156,.03,.014,0xe6cd9e)
+    f.box(-.096+.015*j,.16+.046*j,.193,.156,.03,.014,0xd5c7ad)
   }
   const x=v%2?.067:-.067,z=-.065
   b.use(STEEL).tube(x,.58,z,.092,.038,brass,.9,8)
@@ -82,12 +82,12 @@ function nightstand(b,v,wood){
   band(f,x,.657,z,.079,.032,cotton,.87)
   f.use(STEEL).box(x,.782,z,.032,.101,.032,brass)
   b.use(LAMP).tube(x,.892,z,.152,.19,0xffcb78,.655,10)
-  band(f,x,.807,z,.156,.02,0xc58140,.96,10)
-  f.tube(x,.984,z,.106,.021,0xe4ab65,1,10)
+  band(f,x,.807,z,.156,.02,0xa58360,.96,10)
+  f.tube(x,.984,z,.106,.021,0xc4a887,1,10)
   // A small alarm clock in front of the lamp.
   f.box(-x*2,.613,.147,.15,.104,.068,iron)
   f.use(GLASS).box(-x*2,.613,.184,.126,.075,.013,0x263338)
-  for(const dx of [-.036,-.012,.02,.044])f.use(FLAT).box(-x*2+dx,.613,.194,.012,.032,.006,0xfa9661)
+  for(const dx of [-.036,-.012,.02,.044])f.use(FLAT).box(-x*2+dx,.613,.194,.012,.032,.006,0xc99a81)
 }
 
 function wardrobe(b,v,wood){
@@ -127,7 +127,7 @@ function tap(f,x,y,z){
   f.use(STEEL).box(x,y+.11,z,.036,.22,.037,chrome)
   f.box(x,y+.214,z+.069,.038,.033,.169,chrome)
   f.box(x,y+.189,z+.136,.038,.064,.038,chrome)
-  for(const s of sides)f.box(x+s*.102,y+.025,z,.05,.05,.056,s===1?0x68859a:0xb06e59)
+  for(const s of sides)f.box(x+s*.102,y+.025,z,.05,.05,.056,s===1?0x678099:0x987365)
 }
 function kitchen(b,v,wood){
   const door=v%2?enamel[v]:wood
@@ -141,7 +141,7 @@ function kitchen(b,v,wood){
     f.box(x,.474,.322,.49,.575,.023,tint(door,1.19))
     f.use(STEEL).box(x+(i===1?-.241:.241),.735,.342,.046,.041,.033,brass)
   }
-  b.use(PLASTER,.58).box(0,.865,0,2.7,.077,.72,0xe7d2ac)
+  b.use(PLASTER,.58).box(0,.865,0,2.7,.077,.72,0xd8ccb6)
   // The hutch backs onto both masonry and window bays. A tiled panel
   // carries its shelf and cupboards without relying on the room wall.
   b.box(0,1.419,-.332,2.685,1.036,.052,cotton)
@@ -150,8 +150,8 @@ function kitchen(b,v,wood){
   const f=b.fine().use(FLAT)
   for(const y of [.948,1.2])paintFront(f,0,y,-.302,2.67,.04,indigo)
   for(let j=-4;j<=4;j++)paintFront(f,j*.296,1.072,-.302,.119,.119,j%2?teal:indigo,diagonal)
-  for(const y of [1.412,1.623])paintFront(f,-.457,y,-.303,1.632,.011,0xbda589)
-  for(let j=0;j<6;j++)paintFront(f,-1.035+j*.232,1.528,-.303,.011,.611,0xbda589)
+  for(const y of [1.412,1.623])paintFront(f,-.457,y,-.303,1.632,.011,0xafa192)
+  for(let j=0;j<6;j++)paintFront(f,-1.035+j*.232,1.528,-.303,.011,.611,0xafa192)
   f.use(STEEL).box(-.797,.909,.037,.74,.026,.462,chrome)
   f.box(-.797,.921,.037,.637,.019,.367,0x444e4c)
   tap(f,-.797,.903,-.23)
@@ -164,7 +164,7 @@ function kitchen(b,v,wood){
   for(let i=-1;i<=1;i++)f.box(x+i*.23,.771,.322,.081,.081,.052,iron)
   f.tube(x+.176,.946,0,.145,.022,0x171d20,1,8)
   f.use(FLAT).tube(x-.176,1.035,0,.117,.157,clay,1.22,8)
-  f.tube(x-.176,1.123,0,.151,.031,0x974528,.79,8)
+  f.tube(x-.176,1.123,0,.151,.031,0x804c3a,.79,8)
   f.box(x-.176,1.15,0,.064,.045,.063,dark)
   // A crockery shelf with a rail for the cook's pans.
   b.use(PLANK,.6).box(-.453,1.865,-.18,1.761,.065,.358,wood)
@@ -185,7 +185,7 @@ function kitchen(b,v,wood){
 }
 
 function fridge(b,v){
-  const color=[0xeee7cb,0x81b2a4,0xd8dccf,0xe7c582][v%4]
+  const color=[0xeee7cb,0x81b2a4,0xd8dccf,0xd0be9d][v%4]
   b.use(STEEL)
   b.box(0,.06,-.015,.723,.12,.641,iron)
   b.box(0,.968,-.062,.78,1.797,.592,tint(color,.91))
@@ -205,8 +205,8 @@ function fridge(b,v){
   for(let j=0;j<4;j++)paintFront(f,.119,1.17-j*.035,.329,.111-.011*(j%2),.009,0x827357,-.067)
   f.box(.095,1.238,.337,.05,.041,.024,cloth[v],0,0,.193)
   f.box(-.037,1.572,.32,.22,.17,.012,cotton,0,0,.045)
-  paintFront(f,-.037,1.579,.329,.182,.118,0x75b5c5)
-  paintFront(f,-.037,1.541,.332,.18,.036,0x879554)
+  paintFront(f,-.037,1.579,.329,.182,.118,0x7eabc3)
+  paintFront(f,-.037,1.541,.332,.18,.036,0x728556)
   paintFront(f,.02,1.605,.333,.044,.044,ochre,.52)
   f.box(-.102,1.641,.341,.047,.04,.018,teal,0,0,-.125)
 }
@@ -224,7 +224,7 @@ function dining(b,v,wood){
       b.box(x+k*.207,.216,s*.364,.053,.432,.054,paint)
       b.box(x+k*.207,.513,s*.735,.053,1.026,.054,paint)
     }
-    b.box(x,.446,s*.533,.468,.066,.464,0xcc9854)
+    b.box(x,.446,s*.533,.468,.066,.464,0xaf9676)
     for(const y of [.851,.994])b.box(x,y,s*.737,.407,.111,.048,paint)
     b.fine().box(x,.994,s*.738,.071,.071,.072,ochre,0,0,diagonal)
   }
@@ -240,13 +240,13 @@ function dining(b,v,wood){
     f.tube(cup,.873,s*.206,.054,.12,clay,.94,6)
     f.tube(cup,.934,s*.206,.043,.008,dark,1,6)
   }
-  f.tube(x,.874,0,.122,.098,0xe78e3f,1.44,8)
+  f.tube(x,.874,0,.122,.098,0xba916b,1.44,8)
   for(let i=0;i<5;i++)f.oval(x+.092*Math.sin(i*2.4),.939+.048*(i===4),.09*Math.cos(i*2.4),
-    .066,.064,.066,i%2?0xb0c636:0xff9827)
+    .066,.064,.066,i%2?0x7e9343:0xc99a65)
 }
 
 function sofa(b,v,wood){
-  const color=[0x618881,0xb57c4e,0x915243,0x57738e,0x98854d,0xc4a97d,0x696e4f,0x86493f][v]
+  const color=[0x618881,0x9c7e64,0x80574c,0x59708a,0x8e8160,0xb2a48d,0x696e4f,0x764f47][v]
   feet(b,.922,.322,.15,.101,wood)
   b.box(0,.16,0,2.028,.115,.794,tint(wood,.71))
   b.use(FLAT)
@@ -292,17 +292,17 @@ function consoleTable(b,v,wood){
   const f=b.fine().use(FLAT)
   for(let j=0;j<4;j++)f.box(-.173,.192+j*.03,.08,.273,.029,.268,[ochre,indigo,teal,cotton][j])
   f.use(STEEL).box(0,.399,.042,.523,.107,.329,iron)
-  f.use(GLASS).box(-.057,.401,.211,.249,.042,.018,0x427478)
+  f.use(GLASS).box(-.057,.401,.211,.249,.042,.018,0x4b6e7c)
   f.use(STEEL).box(.161,.401,.215,.062,.066,.031,chrome)
   // The set is off. A tinted pane and a tiny standby lamp catch the light.
   b.use(STEEL).box(0,.608,-.044,.55,.047,.238,iron)
   b.box(0,.673,-.044,.199,.131,.097,iron)
   b.box(0,1.066,-.044,1.277,.748,.083,0x1d2120)
   b.use(GLASS).box(0,1.07,0,1.219,.681,.018,0x22363f)
-  f.use(FLAT).box(.552,.71,.004,.018,.009,.01,0xfe5343)
+  f.use(FLAT).box(.552,.71,.004,.018,.009,.01,0xc26459)
   f.box(0,.711,.004,.077,.008,.01,chrome)
   f.box(.461,.604,.136,.199,.04,.065,iron,0,.229)
-  for(let i=0;i<4;i++)f.box(.4+.038*i,.627,.149-.009*i,.018,.008,.035,i?0x78807d:0xbd3f3f,0,.229)
+  for(let i=0;i<4;i++)f.box(.4+.038*i,.627,.149-.009*i,.018,.008,.035,i?0x78807d:0x9b4b4a,0,.229)
 }
 
 function counter(b,v,wood){
@@ -312,7 +312,7 @@ function counter(b,v,wood){
   b.box(0,.484,.281,2.584,.752,.117,wood)
   for(const s of sides)b.box(s*1.221,.459,-.045,.141,.797,.567,wood)
   b.box(0,.454,-.032,2.431,.063,.634,wood)
-  b.box(0,.875,0,2.68,.107,.76,0xb57a4f)
+  b.box(0,.875,0,2.68,.107,.76,0x9c7c63)
   for(let j=-1;j<=1;j++){
     const x=j*.826
     b.box(x,.481,.344,.731,.571,.033,paint)
@@ -328,15 +328,15 @@ function counter(b,v,wood){
   b.box(x,1.092,.067,.396,.133,.189,0xc2c4ba)
   const f=b.fine().use(STEEL)
   f.use(GLASS).box(x,1.099,.166,.25,.069,.014,0x1a4142)
-  f.use(FLAT).box(x+.051,1.097,.175,.091,.021,.006,0x7dd7a3)
+  f.use(FLAT).box(x+.051,1.097,.175,.091,.021,.006,0x85c7be)
   f.box(x-.135,1.137,-.041,.088,.039,.035,china,-.12)
-  for(let j=0;j<3;j++)f.box(x,1.05+.017*j,-.157+.041*j,.338,.026,.033,j===2?0xb3966c:chrome,-.29)
+  for(let j=0;j<3;j++)f.box(x,1.05+.017*j,-.157+.041*j,.338,.026,.033,j===2?0xa3947e:chrome,-.29)
   // A woven basket of bolillos.
-  f.use(PLANK,.27).box(-x,.975,.042,.552,.095,.351,0xbe7c34)
-  f.box(-x,1.03,.042,.578,.045,.372,0xe6b46c)
-  for(let j=-1;j<=1;j++)f.oval(-x+.16*j,1.07,.046,.083,.08,.159,0xe8a75b,false,.154,-.147*j)
-  f.oval(-x+.014,1.108,.047,.193,.05,.069,0xf4c27a,false,0,.177)
-  f.use(PLANK,.5).box(-x,.631,-.041,.622,.295,.441,0xb78055)
+  f.use(PLANK,.27).box(-x,.975,.042,.552,.095,.351,0xa07d56)
+  f.box(-x,1.03,.042,.578,.045,.372,0xc8af8e)
+  for(let j=-1;j<=1;j++)f.oval(-x+.16*j,1.07,.046,.083,.08,.159,0xc4a581,false,.154,-.147*j)
+  f.oval(-x+.014,1.108,.047,.193,.05,.069,0xd6bd9c,false,0,.177)
+  f.use(PLANK,.5).box(-x,.631,-.041,.622,.295,.441,0x9c8169)
   f.use(FLAT).box(-x,.636,-.27,.267,.111,.024,cotton)
   for(let i=0;i<3;i++)f.box(x,.512+i*.054,-.064,.424,.054,.369,i===1?paint:cotton)
 }
@@ -362,14 +362,14 @@ function stock(b,v,wood){
   // Cardboard cartons, rows of tin cans and returnable glass bottles.
   for(let j=0;j<2;j++)for(let i=0;i<4;i++){
     const x=.529*(i-1.5),h=.337-.071*((i+j)%2),y=.108+.508*j+h/2
-    f.use(PLANK,.29).box(x,y,.021,.482,h,.422,j?0xbf8547:0xb19263)
+    f.use(PLANK,.29).box(x,y,.021,.482,h,.422,j?0xa38665:0xa08f77)
     f.use(FLAT).box(x,y,.234,.277,.145,.017,j?cloth[(v+i)%8]:cotton)
   }
   for(let i=0;i<4;i++){
     const x=i*.262-.89
     f.use(STEEL).tube(x,1.252,.096,.092,.258,chrome,1,6)
     band(f,x,1.252,.096,.095,.216,i<2?cloth[v]:ochre,1,6)
-    f.use(GLASS).tube(x,1.762,.114,.071,.26,i<2?0x425d37:0x743d28,.92,6)
+    f.use(GLASS).tube(x,1.762,.114,.071,.26,i<2?0x425d37:0x654236,.92,6)
     f.tube(x,1.933,.114,.036,.098,0x3b4534,.71,6)
     f.use(FLAT).box(x,1.766,.181,.099,.103,.022,i<2?cotton:cloth[v])
   }
@@ -440,7 +440,7 @@ function plant(b,v){
   for(let j=0;j<14;j++){
     const angle=j*2.4+.81*v,x=Math.sin(angle),z=Math.cos(angle)
     const reach=.317-.016*j,h=.746+.029*j
-    const color=tint(v%2?0x60843d:0x568665,.82+.134*(j%4))
+    const color=tint(v%2?0x506e41:0x568665,.82+.134*(j%4))
     const foot=[.089*x,.402,.089*z],tip=[reach*x,h,reach*z]
     const fold=[reach*x*.61,.414+.47*(h-.414),reach*z*.61]
     for(const s of sides){

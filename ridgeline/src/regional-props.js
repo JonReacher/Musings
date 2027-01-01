@@ -99,16 +99,16 @@ function grove(b,rnd,high,region,reed,ground){
     const z=reed?(rnd()-.5)*1.95:Math.cos(i*2.095)*.9
     const y=ground(x,z),h=(.61+rnd()*.4)*(reed?1.6:3.17)
     const a=i*2.4,dx=Math.sin(a)*.2,dz=Math.cos(a)*.2
-    b.rod(x,y-.175,z,x+dx,y+h,z+dz,reed?.041:.19,reed?0x9b924f:0x756242,.41,5,true)
+    b.rod(x,y-.175,z,x+dx,y+h,z+dz,reed?.041:.19,reed?0x8d8559:0x6f614b,.41,5,true)
     if(reed){
-      if(high||i%2)b.oval(x+dx,y+h,z+dz,.043,.181,.043,0x765034)
+      if(high||i%2)b.oval(x+dx,y+h,z+dz,.043,.181,.043,0x6c533f)
       b.tri(x-.04,y,z-.066,x+.058,y,z+.06,x+dx*3,y+h*.87,z+dz*3,leaf)
       if(b.high&&i%2===0)cattail(b,x,y,z,h,dx,dz,i)
       if(far)rush(far,x,y,z,h,dx,dz,i%3?leaf:tip,high||i%2)
       continue
     }
     if(b.high)fruit(b,i,x+dx,y+h,z+dz)
-    if(far)far.use(BARK).rod(x,y-.175,z,x+dx,y+h,z+dz,.19,0x756242,.41,4,true)
+    if(far)far.use(BARK).rod(x,y-.175,z,x+dx,y+h,z+dz,.19,0x6f614b,.41,4,true)
     for(let j=0;j<(high?14:8);j++){
       const ang=j*2.4+i,reach=1.27+rnd()*.663,hue=[shade,leaf,tip][j%3]
       const u=x+dx,v=z+dz,top=y+h-((j%3===0)?.399:0)
@@ -158,8 +158,8 @@ function stack(b,rnd,high,hay,snow){
     for(let j=0;j<3;j++)for(let i=0;i<4-j;i++){
       const z=(i-(3-j)*.5)*.414,y=.153+j*.366
       const length=3.45+rnd()*.32
-      b.use(BARK).rod(-length/2,y,z,length/2,y,z,.219,tint(0x63422e,.9+rnd()*.24),1,high?10:6)
-      if(high)for(const s of [-1,1])b.use(PLANK).tube(s*length*.5,y,z,.176,.019,0xbc946a,1,8,0,0,pi*.5)
+      b.use(BARK).rod(-length/2,y,z,length/2,y,z,.219,tint(0x5b4639,.9+rnd()*.24),1,high?10:6)
+      if(high)for(const s of [-1,1])b.use(PLANK).tube(s*length*.5,y,z,.176,.019,0xa8937c,1,8,0,0,pi*.5)
       if(b.high)endgrain(b,length*.5+.015,y,z,false)
     }
     for(const s of [-1,1])b.use(PLANK).box(s*1.13,.526,.887,.15,1.41,.12,cone)
@@ -179,14 +179,14 @@ function outcrop(b,rnd,high,snow){
 function gabion(b,rnd,high){
   for(let i=-1;i<=1;i++){
     const x=i*1.222
-    b.use(PLANK).box(x,.827,0,1.194,1.798,1.194,0xaa956d)
-    b.use(ROCK).oval(x,1.712,0,.59,.17,.61,0xc7a775)
+    b.use(PLANK).box(x,.827,0,1.194,1.798,1.194,0xa09279)
+    b.use(ROCK).oval(x,1.712,0,.59,.17,.61,0xb5a388)
     b.use(STEEL)
     for(const y of [.12,1.624])b.box(x,y,0,1.22,.049,1.22,0x6a6555)
     if(high)for(let j=-3;j<=3;j++){
       const f=b.fine().use(STEEL)
-      f.box(x+j*.181,.808,0,.016,1.791,1.21,0x76694d)
-      f.box(x,.819+j*.218,0,1.212,.018,1.212,0x76694d)
+      f.box(x+j*.181,.808,0,.016,1.791,1.21,0x726853)
+      f.box(x,.819+j*.218,0,1.212,.018,1.212,0x726853)
     }
   }
 }
@@ -196,7 +196,7 @@ function tank(b,high){
   b.tube(0,5.142,0,2.288,.461,0x5a6058,.25,count)
   b.tube(0,5.42,0,.62,.14,iron,1,count)
   for(const y of [.224,1.59,3.27,4.837])b.tube(0,y,0,2.27,.091,0x565a51,1,count)
-  b.tube(0,3.971,0,2.255,.36,0x9a4d31,1,count)
+  b.tube(0,3.971,0,2.255,.36,0x86533f,1,count)
   for(const x of [-.251,.251])b.rod(x,.092,2.3,x,5.408,2.3,.037,iron)
   for(let i=0;i<15;i++)b.rod(-.25,i*.343+.326,2.3,.25,i*.343+.326,2.3,.025,iron)
   if(high)for(let i=0;i<18;i++){
@@ -218,7 +218,7 @@ function container(b,high,col){
   }
 }
 function skiff(b,high){
-  const red=0x8a392b,blue=0x345c64,cream=0xd8cea6
+  const red=0x764137,blue=0x3c5a67,cream=0xcec2a2
   b.use(PLANK).box(0,.273,-.34,1.58,.484,4.494,red)
   b.box(0,.482,-2.587,1.919,.934,.167,blue)
   for(const s of [-1,1]){
@@ -228,10 +228,10 @@ function skiff(b,high){
     b.box(s*.506,1.184,1.928,.123,.109,1.947,cream,-.137,-s*.534)
     b.box(s*.242,.334,2.108,.469,.425,1.245,red,-.225,-s*.34)
   }
-  for(const z of [-1.95,-.626,.707])b.box(0,1.01,z,1.823,.104,.315,0x956d42)
+  for(const z of [-1.95,-.626,.707])b.box(0,1.01,z,1.823,.104,.315,0x886e51)
   b.use(STEEL).box(0,.974,-2.696,.411,1.239,.303,0x333a36)
   if(high){
-    b.use(PLANK).rod(-.826,1.05,-1.89,.82,1.25,1.49,.041,0x997147)
+    b.use(PLANK).rod(-.826,1.05,-1.89,.82,1.25,1.49,.041,0x8b7255)
     for(const s of [-1,1])for(const z of [-1.973,.089]){
       b.use(FLAT).tube(s*1.03,.711,z,.253,.136,0x313130,1,12,0,0,pi/2)
       b.use(PLANK).rod(s*.924,1.132,z+.192,s*1.056,.916,z,.02,cream)
@@ -249,12 +249,12 @@ export function regionalProp(b,o,rnd,high,region,ground){
     case 'scree':outcrop(b,rnd,high,snow);break
     case 'gabion':gabion(b,rnd,high);break
     case 'tank':tank(b,high);break
-    case 'cargo':container(b,high,[0x8e4e38,0x3c626c,0x63715b][Math.floor(rnd()*3)]);break
+    case 'cargo':container(b,high,[0x7d5244,0x435f6e,0x63715b][Math.floor(rnd()*3)]);break
     case 'boat':skiff(b,high);break
     case 'bollard':
       b.use(STEEL).tube(0,.347,0,.194,1.04,iron,1,high?12:7)
       b.tube(0,.89,0,.301,.112,iron,1,high?12:7)
-      if(high)for(let j=0;j<3;j++)b.use(PLANK).tube(0,.518+j*.102,0,.231,.096,0xb2a383,1,12)
+      if(high)for(let j=0;j<3;j++)b.use(PLANK).tube(0,.518+j*.102,0,.231,.096,0xa99d87,1,12)
       break
     default:return false
   }

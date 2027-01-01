@@ -91,10 +91,10 @@ galleries = [
 
 # Centre, paint for cloth and metal, local slang on the field map.
 quarters = [
-    ((-21,23),0xffb770,'Ropewalk'), ((2,30),0xc0ebe5,'South Steps'),
-    ((22,25),0xf29675,'Kilns'), ((25,1),0xeac478,'Tin Row'),
-    ((-26,-2),0x88b8ed,'Blue Bend'), ((-21,-25),0xc4e688,'The Yards'),
-    ((0,-26),0xf59186,'Red Cut'), ((22,-25),0x90d5cd,'Dry Docks'),
+    ((-21,23),0xdeb58e,'Ropewalk'), ((2,30),0xc2e1e6,'South Steps'),
+    ((22,25),0xce9a86,'Kilns'), ((25,1),0xd4be94,'Tin Row'),
+    ((-26,-2),0x8cb2e0,'Blue Bend'), ((-21,-25),0xadc47c,'The Yards'),
+    ((0,-26),0xd09790,'Red Cut'), ((22,-25),0x99c9d1,'Dry Docks'),
 ]
 
 
@@ -331,7 +331,7 @@ def plots(kit, g, rng):
             for p in area:
                 g[p] = 'H'
             a,b = world(x+(w-1)/2,z+(h-1)/2)
-            color = rng.choice([WHITE,0xffe8cd,0xc5d3de,nearest((x,z))[1]])
+            color = rng.choice([WHITE,0xf2e4d1,0xc5d3de,nearest((x,z))[1]])
             kit.put(355,a,b,turn=d,scale=(.876,1,.921),tint=color)
             kit.put(356,a,b,3.41,turn=d,scale=(.876,1,.921),fine=True,nav=False)
             for side in (-1,1):
@@ -352,7 +352,7 @@ def plots(kit, g, rng):
                 continue
             g[p] = g[q] = 'T'
             a,b = world((p[0]+q[0])/2,(p[1]+q[1])/2)
-            color = rng.choice([WHITE,WHITE,0xdce4c6,0xfddec6,nearest(p)[1]])
+            color = rng.choice([WHITE,WHITE,0xdce4c6,0xeddacc,nearest(p)[1]])
             width = rng.choice([.77,.91,.95])
             height = rng.choice([.96,1.,1.17,1.31])
             doors = ((0,-2.52,-2.55,1.13,2.39), (0,2.52,2.6,1.13,2.39),
@@ -373,7 +373,7 @@ def plots(kit, g, rng):
             return sum(g.get(add(p,a)) in ('.','G','-','|',' ') for a in (d+2,d+3))
         d = max(rng.sample(range(4),4),key=frontage)
         a,b = world(*p)
-        color = rng.choice([WHITE,WHITE,0xfde6cc,0xd5e8ef,nearest(p)[1]])
+        color = rng.choice([WHITE,WHITE,0xf0e2d1,0xd5e8ef,nearest(p)[1]])
         if rng.random() < .19:
             g[p] = 'S'
             kit.put(52,a,b,turn=d,scale=(.96,1,.98))

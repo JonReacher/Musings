@@ -118,7 +118,7 @@ export function fissures(original,seed,arid,main){
 // only where a straight section is too long for one run of the artwork.
 // Fold a strip of four ribs at its ends, keeping each spine cluster on
 // the crest. Adjacent faces use the same indices even at the folds.
-export function waxedStem(b,ribs,path,green,yaw){
+export function waxedStem(b,ribs,path,dye,yaw){
   const rings=[path[0]],v=[0]
   let phase=0,step=1
   for(let j=1;j<path.length;j++){
@@ -140,19 +140,17 @@ export function waxedStem(b,ribs,path,green,yaw){
     uv.setXY(i,(x+4+(w-8)*u)/1024,(y+4+(w-8)*v[j])/1024)
     shade.setX(i,.39+.63*shade.getX(i))
   }
-  // Retain the four seeded variants in the new green and ochre skin.
-  const dye=green===0x859349?0xffefaa:green===0x728745?0xe9df97:green===0x548863?0xb5deeb:0xc7e5c6
   b.use(PAINT).put(g,0,0,0,1,1,1,dye,0,yaw)
 }
 
 export function cardonBloom(b,h){
   const f=b.fine().use(FLAT),d=b.detail().use(FLAT)
-  const hue=h>4.77?0xffbb68:0xf46838
+  const hue=h>4.77?0xd7b894:0xb9745b
   for(let i=0;i<5;i++){
     const a=i*2.4,x=Math.sin(a)*.145,z=Math.cos(a)*.145
     const y=h+.179+.045*Math.sin(a)
     f.tube(x,y,z,.044,.145,hue,1.59,6,.26*Math.cos(a),0,-.26*Math.sin(a))
-    d.oval(x*1.152,y+.089,z*1.152,.054,.051,.056,0xffdfa2)
+    d.oval(x*1.152,y+.089,z*1.152,.054,.051,.056,0xe7d8bb)
   }
   // A few broken lines of actual thorns catch light on the silhouette.
   for(let i=0;i<12;i++){
@@ -160,22 +158,22 @@ export function cardonBloom(b,h){
     for(let j=0;j<6;j++){
       const y=.43+j*.478+.129*Math.cos(a),r=.273-.016*y
       d.tri(x*r-.013*z,y-.016,z*r+.013*x,x*r+.013*z,y+.016,z*r-.013*x,
-        x*(r+.078),y+.059,z*(r+.078),0xffda97)
+        x*(r+.078),y+.059,z*(r+.078),0xe5d3b5)
     }
   }
 }
 
 export function palmTrunk(b){
   const f=b.fine().use(BARK),d=b.detail().use(BARK)
-  f.rod(0,-.17,0,0,.71,0,.417,0x866042,.684,9,true)
+  f.rod(0,-.17,0,0,.71,0,.417,0x79624d,.684,9,true)
   for(let j=0;j<16;j++){
     const y=.649+j*.346,r=.368-.018*y
-    d.rod(0,y,0,0,y+.106,0,r,0x97704e,.846,8,true)
+    d.rod(0,y,0,0,y+.106,0,r,0x87725c,.846,8,true)
   }
   for(let j=0;j<10;j++){
     const x=Math.sin(j*2.4),z=Math.cos(j*2.4)
-    f.rod(.23*x,6.321,.23*z,.61*x,6.925,.61*z,.18,0x775035,.58,5,true)
-    if(j%3===0)f.oval(.583*x,6.719,.583*z,.176,.267,.185,0x997327)
+    f.rod(.23*x,6.321,.23*z,.61*x,6.925,.61*z,.18,0x6a5341,.58,5,true)
+    if(j%3===0)f.oval(.583*x,6.719,.583*z,.176,.267,.185,0x897145)
   }
 }
 
@@ -236,10 +234,10 @@ function fan(index,curve){
   g.computeVertexNormals()
   return g
 }
-export function pinnae(b,path,index,green,length,angle){
+export function pinnae(b,path,index,green,length,angle,light){
   const g=leaflets[index]??=fan(index,path)
-  const base=index<6?0xfe9d6a:index<12?0x88bc77:0xabdc79
-  const hue=tint(base,(green&255)/(index<6?45:index<12?43:49))
+  const base=index<6?0xcca18a:index<12?0x81a06c:0x92af6e
+  const hue=tint(base,light)
   b.use(PAINT).put(g,0,0,0,length,1,1,hue,0,-angle)
   b.use(FLAT)
   const d=b.detail().use(FLAT)

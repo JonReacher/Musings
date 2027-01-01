@@ -21,9 +21,9 @@ export function snowPine(pine){
       const canopy=y<15?0:(p[k+3-w*12]+p[k+3-w*32]+p[k+3-w*60])/765
       const light=Math.max(0,Math.min(1,(p[k+1]-28)/78))
       const snow=Math.min(1,.77*(1-canopy)+.82*light)
-      p[k]=31+212*snow
-      p[k+1]=50+198*snow
-      p[k+2]=55+200*snow
+      p[k]=43+190*snow
+      p[k+1]=57+182*snow
+      p[k+2]=57+186*snow
     }
     c.putImageData(pixels,0,0)
     texture.image=canvas;texture.needsUpdate=true
@@ -54,7 +54,7 @@ function fronds(c,r,baseX,baseY,leaf,tip){
 export function tufts(region='classic',high=false,meadow=false){
   return makeTexture(512,meadow?512:256,c=>{
     const r=rng(741)
-    const h=256,local=region!=='classic'
+    const h=256
     for(let col=0;col<(meadow?4:2);col++){
       const bank=col===3,dry=meadow&&col===1
       const palette=regionalFoliage(bank&&region!=='snow'?'alpine':region)
@@ -70,21 +70,17 @@ export function tufts(region='classic',high=false,meadow=false){
         if(dry&&region!=='snow'){
           g.addColorStop(0,css(palette.shade))
           g.addColorStop(.57,css(tint(palette.tip,.49+.4*m)))
-          g.addColorStop(1,css(tint(region==='desert'?0xe6bc7e:0xb3a579,.76+.3*m)))
-        }else if(local||bank){
+          g.addColorStop(1,css(tint(region==='desert'?0xc5a77e:0xb3a579,.76+.3*m)))
+        }else{
           g.addColorStop(0,css(palette.shade))
           g.addColorStop(.54,css(tint(palette.leaf,.78+.46*m)))
           g.addColorStop(1,css(tint(palette.tip,.78+.31*m)))
-        }else{
-          g.addColorStop(0,'#485530')
-          g.addColorStop(.54,col?(m>.63?'#7b8045':'#5d6d39'):(m>.69?'#aa914a':'#73783e'))
-          g.addColorStop(1,head?'#c4ac6d':(col?'#a6ad68':m>.48?'#c9aa5d':'#a2a154'))
         }
         c.fillStyle=g;c.beginPath();c.moveTo(x-b,y)
         c.quadraticCurveTo(x+lean*.13-b,dy+size*.28,dx,dy)
         c.quadraticCurveTo(x+lean*.13+b*.84,dy+size*.36,x+b,y);c.fill()
         if(head){
-          c.fillStyle=bank?'#8e7757':local?css(tint(palette.tip,1.06)):col?'#ebdca4':'#d2bd80'
+          c.fillStyle=bank?'#8e7757':css(tint(palette.tip,1.06))
           for(let k=0;k<4;k++){
             c.beginPath();c.ellipse(dx-k*(dx-x)*.033,dy+6*k,1.7,6,(k%2?.47:-.45)+lean*.016,0,TAU);c.fill()
           }
@@ -122,14 +118,14 @@ export function scrubMap(region='classic',high=false){
             const l=(5+r()*10)*(broad?1.54:1)
             const u2=x2+Math.sin(a)*l*.8,v2=y2-Math.cos(a)*l*.69
             const lum=Math.floor(19+r()*15+14*(1-y2/510)+4*(layer===0?1:-1))
-            const hue=Math.floor(62+r()*28)
+            r() // Preserve the seeded branch layout after retiring the separate hue roll.
             const base=y2>354?palette.shade:y2<228&&lum>35?palette.tip:palette.leaf
             if(high){
               const berries=k===5&&z%3===0&&j%3===0&&region!=='desert'
-              leaf(c,u2,v2,a,l,lum,hue+9,berries,region==='classic'?null:base)
+              leaf(c,u2,v2,a,l,lum,berries,base)
             }else{
               c.beginPath();c.ellipse(u2,v2,l*.45,l,a,0,TAU)
-              c.fillStyle=region==='classic'?'hsl('+hue+' 32% '+lum+'%)':css(tint(base,.58+lum/90))
+              c.fillStyle=css(tint(base,.58+lum/90))
               c.fill()
             }
           }

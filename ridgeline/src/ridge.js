@@ -2,21 +2,44 @@
 // cover every eye in this cube, including the depth to the tested slice.
 const travel=.125
 
+// The tile builder already sampled the whole mesh, including all canal
+// cuts and foundations. Keep its regular interior for WebGL without
+// cloning the grid or attaching a large typed array to Three's userData.
+const tiles=new WeakMap()
+export function registerTiles(root,heights,n,edge){
+  if(!Number.isInteger(edge))return
+  const offset=(n-edge)/2
+  for(let row=0;row<=edge;row++){
+    const start=(row+offset)*(n+1)+offset
+    heights.copyWithin(row*(edge+1),start,start+edge+1)
+  }
+  tiles.set(root,new RidgeView({edge,heights:heights.subarray(0,(edge+1)**2)}))
+}
+export const tileRidges=root=>tiles.get(root)
+
+function planeGrid(geometry){
+  const edge=geometry.userData.gridEdge
+  const n=geometry.parameters.widthSegments,offset=(n-edge)/2
+  const p=geometry.attributes.position,heights=new Float32Array((edge+1)**2)
+  for(let z=0,k=0;z<=edge;z++)for(let x=0;x<=edge;x++)
+    heights[k++]=p.getY((offset+z)*(n+1)+offset+x)
+  return {edge,heights}
+}
+
 // A complete row or column of the rendered heightfield can hide an
 // entire scenery tile. Only use the regular 2 m interior. Every segment
 // along a grid line is an actual edge of the triangle mesh, including
 // the lips of water basins, graded sites and hand-sculpted ridges.
 export class RidgeView {
-  constructor(geometry){
-    const edge=this.edge=geometry.userData.gridEdge
-    const n=geometry.parameters.widthSegments,offset=(n-edge)/2
-    const p=geometry.attributes.position
-    this.heights=new Float32Array((edge+1)**2)
+  constructor(source){
+    const {edge,heights}=source.isBufferGeometry?planeGrid(source):source
+    this.edge=edge
+    this.heights=heights
+    this.peak=-Infinity
+    for(let i=0;i<heights.length;i++)if(heights[i]>this.peak)this.peak=heights[i]
     this.cache=new WeakMap()
     this.eye={x:Infinity,y:Infinity,z:Infinity}
     this.version=0
-    for(let z=0,k=0;z<=edge;z++)for(let x=0;x<=edge;x++)
-      this.heights[k++]=p.getY((offset+z)*(n+1)+offset+x)
   }
   prepare(camera,diagonal){
     // The entire near plane must be above the ground. Otherwise the only
@@ -37,6 +60,8 @@ export class RidgeView {
   }
   // Only immutable terrain and prop boxes are submitted to this cache.
   hidden(box){
+    // Flat districts have no ridge above the sight line to most props.
+    if(this.peak<=Math.min(this.eye.y,box.max.y))return false
     let memo=this.cache.get(box)
     if(!memo)this.cache.set(box,memo={})
     if(memo.version!==this.version){

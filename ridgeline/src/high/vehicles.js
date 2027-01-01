@@ -4,7 +4,7 @@ import {wheelSpecs} from '../vehicle-ground.js'
 import {STEEL,FLAT,GLASS,PLANK} from '../scenery.js'
 import {art,panel} from './paint.js'
 
-const sides=[-1,1],rubber=0x282927,metal=0x41483e,olive=0x626e4f,edge=0x888a70,brass=0xb29a66
+const sides=[-1,1],rubber=0x282927,metal=0x41483e,olive=0x596b5e,edge=0x7c897f,brass=0xb29a66
 
 function wheels(f,near,kind,fit){
   const armored=kind==='armor'
@@ -40,8 +40,8 @@ export function logisticsTruck(b,fit){
   panel(f,art.gate,0,1.029,2.908,2.288,.682)
   panel(f,art.canvas,0,2.003,2.866,1.869,1.205,0,0x535848)
   panel(f,art.canvas,0,2.382,-.819,1.956,.464,PI,0x858b73)
-  panel(f,art.deck,0,2.154,-1.65,2.316,1.782,0,0xc4c8ac,-PI/2)
-  panel(f,art.deck,0,1.596,-2.69,2.149,.374,0,0xdedfc5,-PI/2+.033)
+  panel(f,art.deck,0,2.154,-1.65,2.316,1.782,0,0xbeba91,-PI/2)
+  panel(f,art.deck,0,1.596,-2.69,2.149,.374,0,0xd5cea9,-PI/2+.033)
   for(let i=0;i<3;i++){
     panel(f,art.canvas,0,2.631,-.184+1.186*i,1.956,1.183,0,0x747867,-PI/2)
   }
@@ -56,7 +56,7 @@ export function logisticsTruck(b,fit){
     // use the same reflected skyline.
     near.use(STEEL).rod(s*.875,1.605,-2.596,s*.481,1.752,-2.603,.013,rubber,.72,4,true)
     near.rod(s*.602,1.635,-2.611,s*.399,1.892,-2.611,.017,rubber,1,4,true)
-    panel(f,art.scuffed,s*.771,1.222,-2.906,.69,.469,PI,0xede2b4)
+    panel(f,art.scuffed,s*.771,1.222,-2.906,.69,.469,PI,0xe0d4b1)
     panel(f,art.scuffed,s*1.193,2.101,-1.65,1.793,.079,a,0xc3c5b9)
     // Distinct door surround, step and fuel tank in the space between axles.
     for(const z of [-2.396,-.881])f.use(STEEL).box(s*1.169,1.515,z,.083,1.133,.106,olive)
@@ -76,8 +76,8 @@ export function logisticsTruck(b,fit){
     near.box(s*1.315,.849,-1.21,.062,.024,.625,edge)
     // Round headlamps with deep bezels, indicator and tow lugs.
     f.use(STEEL).tube(s*.771,1.228,-2.951,.182,.105,rubber,1,12,PI/2)
-    f.tube(s*.771,1.228,-3.013,.14,.036,0xf0d69a,1,12,PI/2)
-    f.box(s*1.021,1.263,-2.928,.13,.103,.071,0xda7a2c)
+    f.tube(s*.771,1.228,-3.013,.14,.036,0xdfcfad,1,12,PI/2)
+    f.box(s*1.021,1.263,-2.928,.13,.103,.071,0xb47d51)
     near.use(STEEL).box(s*.783,.786,-3.036,.131,.126,.186,brass)
     for(let j=-1;j<=1;j++)near.box(s*.771+j*.075,1.228,-3.042,.014,.241,.018,metal)
     // Brackets for the offset wing mirrors.

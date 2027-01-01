@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {batchScenery,syncScenery,unbatchScenery} from '../src/scenery-gl.js'
-import {cullEnvironment,fullTerrain,Occluders} from '../src/visibility.js'
-import {RidgeView} from '../src/ridge.js'
+import {cullEnvironment,fullTerrain,Occluders,staticBounds} from '../src/visibility.js'
+import {makeTerrain} from '../src/ground.js'
+import {RidgeView,tileRidges} from '../src/ridge.js'
 import {glassBounds,binocularRadius,binocularOffset} from '../src/optic.js'
 import {scopeRadius} from '../src/kits.js'
 
@@ -107,6 +108,48 @@ test('cached ridge rejection stays behind the actual triangles throughout a smal
     }
   }
   assert.ok(hidden>20)
+})
+
+test('large fields and canal districts hide only whole tiles behind the rendered ridge',()=>{
+  for(const districts of [true,false]){
+    const height=(x,z)=>z===-14?9:Math.max(0,x-180)*.01
+    const terrain=makeTerrain({},null,{bound:256,span:548,generated:true,height,districts})
+    const tiles=[terrain,...terrain.children],{edge,heights}=tileRidges(terrain)
+    assert.equal(edge,280)
+    for(const tile of tiles){
+      const p=tile.geometry.attributes.position
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),z=p.getZ(i)
+        if(Math.max(Math.abs(x),Math.abs(z))<=edge)
+          assert.equal(heights[(z+edge)/2*(edge+1)+(x+edge)/2],p.getY(i))
+      }
+    }
+    const prop=staticBounds(new T.Mesh(new T.BoxGeometry(2,3,2).translate(0,1.5,-45)))
+    const cam=view(),f=new T.Frustum()
+    const env={terrain,blockers:new Occluders(),cover:{orders:[],grass:new T.Group()},scenery:[prop]}
+    const draw=(y,gpu=true)=>{
+      cam.position.y=y
+      cam.updateMatrixWorld()
+      f.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+      cullEnvironment(env,cam,f,46,974,gpu)
+    }
+    const behind=tiles.find(t=>t.geometry.boundingBox.containsPoint(new T.Vector3(0,0,-195)))
+    const source=behind.geometry.index.array
+    draw(1.6)
+    assert.ok(f.intersectsBox(behind.geometry.boundingBox))
+    assert.equal(behind.layers.isEnabled(0),false)
+    assert.equal(prop.visible,false)
+    draw(1.6,false)
+    assert.equal(prop.visible,true)
+    draw(25)
+    assert.equal(behind.layers.isEnabled(0),true)
+    assert.equal(prop.visible,true)
+    draw(.1)
+    assert.equal(behind.layers.isEnabled(0),true)
+    assert.equal(prop.visible,true)
+    assert.equal(behind.geometry.index.array,source)
+    assert.equal(behind.geometry.drawRange.count,Infinity)
+  }
 })
 
 test('the WebGL terrain index reuses a stable view and restores the full sun and software source',()=>{

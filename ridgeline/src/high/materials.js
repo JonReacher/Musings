@@ -29,7 +29,7 @@ export function landscapeImage(image,sky,desert,{alpha=false,horizon=false}={}){
     // Air over the distant foothills should be at least as hazy as the
     // last terrain row. Leave the sun and the high summits unobscured.
     const air=ctx.createLinearGradient(0,h*(desert?.72:.806),0,h)
-    const dust=desert?'225,185,144':'160,168,184'
+    const dust=desert?'193,179,160':'160,168,184'
     air.addColorStop(0,'rgba('+dust+',0)')
     air.addColorStop(.6,'rgba('+dust+','+(desert?.39:.145)+')')
     air.addColorStop(1,'rgba('+dust+','+(desert?.63:.43)+')')

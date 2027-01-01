@@ -1,6 +1,6 @@
 import {Box3,Vector3,DynamicDrawUsage} from 'three'
 import {syncScenery} from './scenery-gl.js'
-import {RidgeView} from './ridge.js'
+import {RidgeView,tileRidges} from './ridge.js'
 
 // Static positions are already in world space. AABB tests are especially
 // useful for wide, flat patches that almost always pass a sphere test.
@@ -371,8 +371,9 @@ export class Occluders {
   }
 }
 
-function terrainLayer(tile,frustum){
-  if(frustum.intersectsBox(tile.geometry.boundingBox))tile.layers.enable(0)
+function terrainLayer(tile,frustum,ridges){
+  const box=tile.geometry.boundingBox
+  if(frustum.intersectsBox(box)&&!ridges?.hidden(box))tile.layers.enable(0)
   else tile.layers.disable(0)
 }
 
@@ -398,8 +399,9 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
   // tile is also their parent. Sun bakes use separate meshes with all tiles.
   let ridges
   if(blend&&env.terrain?.children.length){
-    terrainLayer(env.terrain,frustum)
-    for(const tile of env.terrain.children)terrainLayer(tile,frustum)
+    ridges=tileRidges(env.terrain)?.prepare(camera,diagonal)
+    terrainLayer(env.terrain,frustum,ridges)
+    for(const tile of env.terrain.children)terrainLayer(tile,frustum,ridges)
   }else if(blend)ridges=visibleTerrain(env.terrain,frustum,m[10]>0,camera,diagonal)
   else fullTerrain(env.terrain)
   visitAreas(solids,view,meshBox,(group,inside)=>{

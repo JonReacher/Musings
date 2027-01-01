@@ -6,7 +6,7 @@ import {FLAT,PLANK,ROCK,PLASTER,STEEL,TILE} from '../scenery.js'
 import {tint} from '../mesh.js'
 import {art,panel} from './paint.js'
 
-const sides=[-1,1],cream=0xffe5af,ochre=0xd19b61,brick=0xb4492f,cedar=0x633b28,iron=0x38322d
+const sides=[-1,1],cream=0xecdec0,ochre=0xb4997e,brick=0x96523f,cedar=0x594035,iron=0x38322d
 
 export function tentcloth(b,x,y,z,w,h,color){
   if(w<.15||h<.42)return
@@ -35,7 +35,7 @@ export function facadeTrim(b,o,face,top,base,trim){
     for(let j=-4;j<=4;j++){
       const a=j*.304,stone=j===0
       f.use(PLASTER).box(Math.sin(a)*radius,top+Math.cos(a)*radius,z+.203,.28*radius,
-        stone?.342:.223,stone?.177:.108,stone?ochre:j%2?0xf5ce96:cream,0,0,-a)
+        stone?.342:.223,stone?.177:.108,stone?ochre:j%2?0xdcc9ad:cream,0,0,-a)
     }
     panel(f,art.tile,0,top+radius,z+.301,.218,.218)
     for(const s of sides){
@@ -70,11 +70,11 @@ export function facadeTrim(b,o,face,top,base,trim){
     if(house&&r%2===0&&bottom<1.6){
       // Terracotta boxes below the sill, on the street side of the grille.
       f.use(PLASTER).box(x,bottom-.18,z+.186,w*.92,.219,.26,brick)
-      f.box(x,bottom-.077,z+.192,w*.965,.068,.294,0xe68c50)
+      f.box(x,bottom-.077,z+.192,w*.965,.068,.294,0xba9073)
       for(let j=-2;j<=2;j++){
         const u=x+j*w*.155
-        d.use(FLAT).oval(u,bottom-.026,z+.256,.133,.121,.096,0x475d2b)
-        d.oval(u+.032,bottom+.04,z+.317,.07,.081,.072,j%2?0xf8b739:0xca4128)
+        d.use(FLAT).oval(u,bottom-.026,z+.256,.133,.121,.096,0x395433)
+        d.oval(u+.032,bottom+.04,z+.317,.07,.081,.072,j%2?0xd0b177:0xa34d3c)
       }
     }else if(!church&&(!r||shop)){
       for(let j=-1;j<=1;j++)panel(d,art.tile,x+j*.243,bottom-.254,z+.04,.206,.206)
@@ -88,11 +88,11 @@ export function houseTrim(b,o,flat,sign,trim){
   if(flat){
     // Shallow roof parapet and a drain spout at the rear.
     for(const s of sides){
-      f.use(PLASTER).box(s*(w/2-.061),h+.557,0,.18,.143,d+.156,0xc7603b)
-      f.box(0,h+.557,s*(z-.037),w-.224,.142,.217,0xc7603b)
+      f.use(PLASTER).box(s*(w/2-.061),h+.557,0,.18,.143,d+.156,0xa26950)
+      f.box(0,h+.557,s*(z-.037),w-.224,.142,.217,0xa26950)
     }
-    f.use(STEEL).rod(w*.417,.323,-z-.109,w*.417,h+.416,-z-.109,.075,0x826951,1,6)
-    f.rod(w*.417,h+.412,-z-.174,w*.417,h+.412,-z+.222,.073,0x826951,1,6)
+    f.use(STEEL).rod(w*.417,.323,-z-.109,w*.417,h+.416,-z-.109,.075,0x796a5a,1,6)
+    f.rod(w*.417,h+.412,-z-.174,w*.417,h+.412,-z+.222,.073,0x796a5a,1,6)
     if(!site&&(shop||variant===4)){
       const x=-w*.23,v=-d*.23
       f.use(STEEL).tube(x,h+1.655,v,.612,.089,iron,.604,12)
@@ -112,7 +112,7 @@ export function houseTrim(b,o,flat,sign,trim){
       for(let i=0;i<count;i++){
         const u=(d+.84)*((i+.5)/count-.5)
         near.use(TILE).rod(s*(edge-.334),h+.069,u,s*(edge+.033),h-.027,u,.092,
-          i%3?0xd97046:0xe48953,.81,6)
+          i%3?0xae7760:0xb88e74,.81,6)
       }
     }
   }
@@ -134,12 +134,12 @@ export function houseTrim(b,o,flat,sign,trim){
   }
   if(site==='B'){
     for(let i=-9;i<=9;i++)panel(near,art.canvas,i*.57,2.799,z+2.024,.557,.318,
-      0,i%2?0xef4a38:0xffebba)
+      0,i%2?0xb95a4e:0xefe3c8)
   }
 }
 
 export function missionTrim(b){
-  const f=b.fine(),d=b.detail(),blue=0x236f7d,gold=0xcb8837
+  const f=b.fine(),d=b.detail(),blue=0x386779,gold=0xa9885f
   panel(b,art.rose,0,4.92,7.336,1.18,1.18,0,0xffffff,0,0,24)
   for(const s of sides){
     const x=s*3.45

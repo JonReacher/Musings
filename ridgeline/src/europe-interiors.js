@@ -3,7 +3,7 @@
 import {PLASTER,STONE,PLANK,STEEL,GLASS,FLAT,LAMP} from './scenery.js'
 import {tint} from './mesh.js'
 
-const timber=0x644737,iron=0x383b3d,brass=0xc29952,ivory=0xe2d2ad
+const timber=0x644737,iron=0x383b3d,brass=0xaa9673,ivory=0xd4c8af
 const sides=[-1,1]
 function pendant(b,x,y,z,factory){
   if(factory){
@@ -29,19 +29,19 @@ function exposedRoom(b,{w,d,upper,damage,variant},high){
   b.use(PLASTER).box(0,upper+.393,z,w-.727,.784,.067,variant%2?0x807459:0x63574c)
   b.use(PLANK).box(0,upper+.803,z,w-.687,.128,.129,timber)
   b.box(x,upper+.826,z+.041,1.359,1.708,.124,0x3e3027)
-  for(const y of [.088,.453,.846,1.242,1.66])b.box(x,upper+y,z+.221,1.412,.081,.412,0x795336)
+  for(const y of [.088,.453,.846,1.242,1.66])b.box(x,upper+y,z+.221,1.412,.081,.412,0x6f5542)
   for(const s of sides)b.box(x+s*.67,upper+.846,z+.207,.096,1.637,.394,0x5c4030)
   if(!high)return
   for(let i=0;i<18;i++){
     const j=i%7,a=j*.137-.47
-    const col=[0x546664,0x8d5036,0xb19d71,0x725945][(i+variant)%4]
+    const col=[0x546664,0x7c5542,0xa5987f,0x725945][(i+variant)%4]
     b.use(FLAT).box(x+a,upper+.247+.387*Math.floor(i/7),z+.319,.127,.271+i%3*.041,.204,col,0,0,j===6?-.28:0)
   }
   // One curtain still hangs beside the open sash.
   for(let i=0;i<4;i++){
     const h=1.19+.267*Math.sin(i*1.7)
     b.use(PLASTER).box(w*.407-i*.096,upper+1.614-h/2,z+.117+i%2*.054,.135,h,.069,
-      i%2?0x806354:0x9f8168,0,0,.091)
+      i%2?0x806354:0x928071,0,0,.091)
   }
 }
 function ash(b,{w,d,variant},high){
@@ -51,7 +51,7 @@ function ash(b,{w,d,variant},high){
   for(let i=0;i<n;i++){
     const a=i*2.39+variant*.73
     const x=w*(.329+.131*Math.sin(a)),z=d*(.304+.121*Math.cos(a))
-    const col=[0x734630,0x675348,0x3b322f,0x8b7361][i%4]
+    const col=[0x674b3d,0x675348,0x3b322f,0x8b7361][i%4]
     b.use(STONE).box(x,.027,z,.226+.109*Math.sin(a*.7),.066,.154,col,.038,a,.093)
   }
 }
@@ -59,18 +59,18 @@ export function europeanFinishes(b,plan,high){
   const {home,hall,damage,family,w,d,h,upper,scale}=plan
   const church=family==='church',shop=family==='shop'
   b.use(home&&!shop?PLANK:STONE,home?.68:1.16).box(0,-.067,0,w-.16,.134,d-.16,
-    hall?0xa29a8d:church?0xc5bca8:shop?0xd0be98:0xb68353)
+    hall?0xa29a8d:church?0xc5bca8:shop?0xc3b7a2:0x9e8369)
   if(damage)ash(b,plan,high)
   if(church||shop){
     const wide=church?2.43:1.87
-    b.use(FLAT).box(0,.007,0,wide,.016,d-.752,church?0x8a342c:0x545650)
+    b.use(FLAT).box(0,.007,0,wide,.016,d-.752,church?0x733d38:0x545650)
     for(const s of sides)b.box(s*(wide/2-.131),.018,0,.07,.011,d-.849,ivory)
-    if(high&&church)for(let i=-4;i<=4;i++)b.fine().box(0,.016,i*1.34,.52,.017,.52,0xb77243,0,Math.PI/4,0,2)
+    if(high&&church)for(let i=-4;i<=4;i++)b.fine().box(0,.016,i*1.34,.52,.017,.52,0x9c7559,0,Math.PI/4,0,2)
   }
   if(high&&hall){
-    for(const s of sides)b.use(FLAT).box(s*2.222,.007,0,.102,.017,d-.54,0xc29849)
+    for(const s of sides)b.use(FLAT).box(s*2.222,.007,0,.102,.017,d-.54,0xa9946d)
     for(let i=-2;i<=2;i++)for(const s of sides)
-      b.box(s*1.964,.008,i*(d-2.4)*.217,.377,.017,.118,0xc29849,0,s*.51)
+      b.box(s*1.964,.008,i*(d-2.4)*.217,.377,.017,.118,0xa9946d,0,s*.51)
   }
   const y=home?upper-.107:h-.14
   if(home){
@@ -120,7 +120,7 @@ function debris(b,{w,d,h,variant},high){
     const a=i*2.4+variant
     const x=Math.cos(a)*w*.272,z=Math.sin(a)*d*.27
     b.use(STONE,.42).box(x,h*(.325+.27*(i%3)/2),z,w*.344,h*.41,d*.37,
-      [0x804639,0xada28f,0x826956][i%3],.42*Math.sin(i),a,.47)
+      [0x724b43,0xada28f,0x826956][i%3],.42*Math.sin(i),a,.47)
   }
   b.use(PLANK).box(0,h*.74,0,w*.93,.152,.21,0x47372f,0,.28,.17)
   b.box(.11*w,h*.664,0,.197,.164,d*.992,timber,.76,.46)
@@ -129,7 +129,7 @@ function debris(b,{w,d,h,variant},high){
     const a=i*2.417+variant,j=i%3
     const x=w*.313*Math.cos(a),z=d*.31*Math.sin(a)
     b.use(STONE,.34).box(x,h*(.58+.102*j),z,.289,.123,.152,
-      [0x8c4e35,0xba7f62,0x48382e][j],i*.23,a,a*.11)
+      [0x7b5343,0xa18171,0x48382e][j],i*.23,a,a*.11)
   }
   for(const s of sides)b.use(STEEL).rod(s*.18*w,h*.6,0,s*.24*w,h*1.06,.117*d,.025,iron,1,5)
 }
@@ -145,7 +145,7 @@ function press(b,high){
   b.tube(0,1.63,0,.351,.481,0x8d8f83,1,10)
   b.box(0,1.386,0,1.311,.161,.921,iron)
   if(high){
-    for(let i=-4;i<=4;i++)b.use(FLAT).box(i*.236,.782,.597,.113,.31,.021,0xecac45,0,0,-.44)
+    for(let i=-4;i<=4;i++)b.use(FLAT).box(i*.236,.782,.597,.113,.31,.021,0xc8a877,0,0,-.44)
     b.use(STEEL).tube(.647,2.19,.684,.222,.116,iron,1,12,Math.PI/2)
     b.use(FLAT).tube(.647,2.19,.751,.175,.037,ivory,1,12,Math.PI/2)
     b.box(.616,2.216,.776,.034,.171,.016,iron,0,0,.647)
@@ -156,7 +156,7 @@ export function europeanPiece(b,p,high){
   switch(p.kind){
     case 'wreck':debris(b,p,high);break
     case 'stack':
-      b.use(STONE,.53).solid(0,1.29,0,p.w,2.62,p.d,0x8a4e3d)
+      b.use(STONE,.53).solid(0,1.29,0,p.w,2.62,p.d,0x795348)
       b.use(STEEL).box(0,.928,1.03,1.513,1.59,.089,iron)
       for(let i=-3;i<=3;i++)b.box(i*.176,1.25,1.106,.071,.523,.08,0x292021)
       break

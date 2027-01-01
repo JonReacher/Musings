@@ -108,11 +108,11 @@ export function wildflowers(c,group){
   }
 }
 
-export function leaf(c,x,y,a,length,lum,tone,berry,regional){
+export function leaf(c,x,y,a,length,lum,berry,base){
   c.save();c.translate(x,y);c.rotate(a)
-  c.fillStyle=regional?'#'+tint(regional,.39+lum/90).toString(16).padStart(6,'0'):'hsl('+tone+' 36% '+(lum-4)+'%)'
+  c.fillStyle='#'+tint(base,.39+lum/90).toString(16).padStart(6,'0')
   c.beginPath();c.moveTo(0,-length);c.quadraticCurveTo(-length*.96,-.21*length,0,length);c.fill()
-  c.fillStyle=regional?'#'+tint(regional,.73+lum/90).toString(16).padStart(6,'0'):'hsl('+(tone+5)+' 40% '+(lum+9)+'%)'
+  c.fillStyle='#'+tint(base,.73+lum/90).toString(16).padStart(6,'0')
   c.beginPath();c.moveTo(0,-length);c.quadraticCurveTo(length*.93,-.15*length,0,length);c.fill()
   if(berry)for(let j=0;j<3;j++){
     const x=(j-1)*4,y=j%2*5

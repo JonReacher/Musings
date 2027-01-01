@@ -91,7 +91,13 @@ Use `update --set effects.1.height=1.2` on the example recipe or `edit --set stu
 
 ### Locations, relief and connections
 
-To find suitable elevations and add native trees, start with **Features** in Studio. The [Larkspur Pass generator](../examples/larkspur-pass/generate.mjs) also uses these placement rules from Node. An ordinary CLI recipe records exact basin coordinates and levels. Check the site after changing relief or the seed. For example, this field has one pond and a clearing just beyond its east bank.
+For new maps, follow the [Larkspur workflow](LARKSPUR_PASS_REPRODUCTION.md#author-a-variation) in Studio **Features** or adapt the [generator](../examples/larkspur-pass/generate.mjs). Its [Node helpers](../headless/landscape.mjs) work with editable maps across every pack.
+
+- Use `placeFeature(map, kind, settings)` for each basin or major site. Inspect the returned items and keep the returned map. A partial fit stops the build so you can adjust the search area, seed or target.
+- After laying out roads and patrols, use `map = gradeRoad(map, points)` on a steep section. Check the approaches again after grading.
+- Finish with `map = plantLandscape(map, {grass, trees, shrubs, rocks})`. Supply an ordered array of grass settings and separate Features settings for the other passes. Defaults use the current biome's quantities with seeds 974, 482 and 150. Use `false` to omit an unsuitable layer. Save with `editorJSON`, then validate, walk and playtest. Keep the generator for rebuilds.
+
+An ordinary CLI recipe records exact basin coordinates and levels. Check the site after changing relief or the seed. For example, this field has one pond and a clearing just beyond its east bank.
 
 ```json
 {

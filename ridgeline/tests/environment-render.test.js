@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
 import {applyAir,cameraAir,lampGain,skyHorizon} from '../src/atmosphere.js'
 import {environmentDefaults} from '../src/environment.js'
+import {terrainBases} from '../src/landform.js'
 import {infernoFog,missionAir} from '../src/fog.js'
 import {infernoMap} from '../src/inferno/map.js'
 import {sampleMist,mistWidth,mistHeight} from '../src/mist.js'
@@ -24,8 +25,11 @@ test('authored landscape haze keeps its depth and color without a moving mist pa
     assert.deepEqual(air.color,night?[19,31,49]:[173,187,197])
     assert.equal(missionAir(map,night,120).visibility,120)
     assert.equal(missionAir(map,night,0),null)
-    assert.equal(missionAir({...map,landform:{base:'foothills'}},night).visibility,0)
-    assert.equal(missionAir({...map,landform:{base:'rolling'}},night).visibility,240)
+    for(const landform of [undefined,...terrainBases.map(base=>({base}))]){
+      const variant={...map,landform}
+      assert.deepEqual(missionAir(variant,night),air)
+      assert.equal(missionAir(variant,night,120).visibility,120)
+    }
     assert.equal(missionAir({...map,battlefield:{}},night).visibility,240)
     assert.equal(map.environment.visibility,240)
   }
