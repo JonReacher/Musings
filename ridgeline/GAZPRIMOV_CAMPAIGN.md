@@ -14,6 +14,8 @@
 4. Keep the scope of a clue local unless the creator adopts a wider story. A single document, character or side mission should never dictate the international campaign or impose a fixed sequence. Keep exploratory ideas separate from the development handoff.
 5. Preserve existing victories, mission IDs, squad setup and the path from the map into the real game. Reuse existing missions and Ghost Studio assets where they fit. Test any new consequence in the later deployment it affects.
 
+The [terrain, operations and extraction expansion](GAZPRIMOV_MAP_OPERATIONS.md) develops seven proposed map families from the creator's real-world terrain references, connects them to Gazprimov's concessions and regional resistance needs, and defines the corresponding Ghost Studio authoring direction. It is a design slate, not an addition to the current playable roster.
+
 The [Story Mode outline](STORY_MODE_OUTLINE.md) and [prototype notes](STORY_MODE_HANDOFF.md) document reusable mechanics and earlier experiments. This document sets campaign direction. [The playable rules](CAMPAIGN_INTRO.md) describe what the current build actually does.
 
 ## 1. Premise and player identity
@@ -127,3 +129,11 @@ The campaign's distinctive promise is that the player participates in a larger e
 ## 8. Opening cinematic and strategic map
 
 Choose **Campaign** from the title screen to hear the officer’s briefing and open the map. Campaign progress follows the Captain’s deployments with AI squadmates. **Solo Mission** and **Online Co-op** retain their independent mission selection. See [Campaign introduction and intelligence map](CAMPAIGN_INTRO.md) for the approved narration, artwork, country assignments and saved progression.
+
+## 9. Terrain-led campaign expansion
+
+The organization controls real economic and geographic connections within the fictional world: river crossings, maritime ports, administrative corridors, hydroelectric infrastructure and remote industrial concessions. Use the terrain itself to tell that story. A river crossing should feel consequential because local forces need access to the other side; a dam operation should restore legitimate local control and power; a coastal or mountain journey should have a reason beyond terrain variety.
+
+See [the terrain, operations and extraction expansion](GAZPRIMOV_MAP_OPERATIONS.md) for the proposed defended river bridge, lighthouse island, twin-lake isthmus city, branching jungle waterways, interconnected alpine ravines, desert concession and hydroelectric dam. These are original fictional map designs inspired by broad natural geometry. Introduce them as optional evidence-led operations with meaningful regional effects, not a prescribed travel sequence. Boat, fixed-wing aircraft, helicopter and ground extraction are gameplay design goals, not current capabilities presumed by the roster.
+
+Keep permanent geography stable across seeds and vary credible conditions, ownership, vegetation, activity and encounters. Each map should provide several natural gameplay environments rather than one repeated engagement. Reuse compatible Ghost Studio tools and assets with GUI/headless authoring parity; only add new playable assignments when the relevant features and mission flow have been verified.
