@@ -1,5 +1,6 @@
 import {bearing,dist2,eye,point} from '../world.js'
 import {surfaceTrace} from '../collision.js'
+import {supportFrame} from '../vehicle-ground.js'
 
 // Preserve the shipped city's six rays. A narrow door can expose a
 // shoulder while hiding both the centre and the edges. Probe between
@@ -10,11 +11,48 @@ const columns=[0,-1,1,-.5,.5,-.25,.25,-.75,.75]
 // The collision screen insets static solids by more than half a
 // 12 x 20 cm infantry sample. An edge hit alone never hides the sample.
 const levels=[.85,.55,.95,.15,.35,.75,.65,.45,.25,.05]
-export function exposed(sim,q,clearance=24,profile='legacy'){
+
+// Model bounds in metres, including barrel, antenna and rotor tips.
+// The radius also bounds the tilted model. The vertical span follows
+// the same chassis slope as the renderer, even at a ridge.
+const support={tank:[6.6,4],apc:[4.5,3.75],mg:[2,1.8],heli:[8.5,24.8]}
+function supportVisible(w,from,y,q,kind,yaw){
+  const [radius,height]=support[kind],d=Math.sqrt(dist2(from,q))
+  if(d<=radius)return true
+  let lo=20,hi=height
+  if(kind!=='heli'){
+    const e=supportFrame(w.height,q.x,q.z,yaw,kind).elements
+    const tilt=radius*Math.hypot(e[1],e[9])
+    lo=-tilt
+    hi=Math.min(radius,height*e[5]+tilt)
+  }
+  // Project the bounding cylinder onto its near plane. Cover behind the
+  // muzzle must never hide it. Keep the same sample spacing as infantry
+  // instead of spreading nine rays over an entire vehicle.
+  const ratio=(d-radius)/(d+radius),half=radius*Math.sqrt(ratio)
+  const delta=w.height(q.x,q.z)-y
+  const top=y+Math.max(delta+hi,(delta+hi)*ratio)
+  const bottom=y+Math.min(delta+lo,(delta+lo)*ratio)
+  const axis=bearing(from,q),near=point(q,axis,-radius)
+  const n=Math.ceil(half/.06),m=Math.ceil((top-bottom)/.2)
+  const column={low:0},step=(top-bottom)/m
+  for(let i=0;i<n;i++){
+    const offset=(2*i+1-n)*half/n
+    const to=point(near,axis+Math.PI/2,offset)
+    for(let j=0;j<m;j++){
+      const h=top-(j+.5)*step
+      column.low=h
+      const hit=surfaceTrace(w,from,to,y,h,true,null,column)
+      if(hit>1)return true
+      if(hit<1)break // Terrain also screens the rest of this column.
+      j=Math.max(j,Math.floor((top-column.low)/step-.5))
+    }
+  }
+  return false
+}
+export function exposed(sim,q,clearance=24,profile='legacy',yaw=0){
   const w=sim.world,legacy=profile==='legacy',vehicle=profile!=='infantry'&&!legacy
-  const width=vehicle?profile==='mg'?1:profile==='heli'?7:4.5:.48
-  const top=profile==='heli'?24.5:vehicle&&profile!=='mg'?3.3:2
-  const floor=profile==='heli'?20:0
+  const width=.48
   for(const p of sim.players){
     if(p.dead)continue
     const d=dist2(p,q)
@@ -30,11 +68,16 @@ export function exposed(sim,q,clearance=24,profile='legacy'){
     }
     w.prepareSurfaces()
     const from=p.leanX||p.leanZ?{x:p.x+(p.leanX||0),z:p.z+(p.leanZ||0)}:p
-    const y=w.height(p.x,p.z)+h,base=w.height(q.x,q.z)+floor
+    const y=w.height(p.x,p.z)+h
+    if(vehicle){
+      if(supportVisible(w,from,y,q,profile,yaw))return true
+      continue
+    }
+    const base=w.height(q.x,q.z)
     for(const side of columns){
       const to=side?point(q,across,side*width):q
       for(const height of levels)
-        if(surfaceTrace(w,from,to,y,base+height*(top-floor),true,null,true)>1)return true
+        if(surfaceTrace(w,from,to,y,base+height*2,true,null,true)>1)return true
     }
   }
   return false
@@ -58,4 +101,3 @@ export function accessible(world,routes,gate,goal){
   routes.set(gate,{goal,path})
   return true
 }
-

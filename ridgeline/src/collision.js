@@ -79,14 +79,20 @@ class SurfaceGroup {
   // Deployment needs solid cover over a small patch, not a hit on a
   // single point. Use only the opaque interior of actual boxes. A leaf,
   // trim, pane or triangle can stop a round without hiding the patch.
-  screens(){
+  screens(column){
     if(enter(this.bounds)>1)return false
     for(const part of this.parts){
       if(part.start!=null||part.material==='glass'||enter(part.bounds)>1)continue
       cover.copy(part.bounds)
       cover.min.add(inset)
       cover.max.sub(inset)
-      if(!cover.isEmpty()&&enter(cover)<=1)return true
+      if(cover.isEmpty())continue
+      const t=enter(cover)
+      if(t>1)continue
+      // At this depth every lower ray down to the inset bottom face
+      // crosses the same opaque part. Skip those vehicle samples.
+      if(column!==true)column.low=t?ray.origin.y+(cover.min.y-ray.origin.y)/t:-Infinity
+      return true
     }
     return false
   }
@@ -235,7 +241,7 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface,screen=false){
       if(obj.stamp===stamp)continue
       obj.stamp=stamp
       if(screen){
-        if(obj.screens())return 1
+        if(obj.screens(screen))return 1
         continue
       }
       const f=obj.trace(Math.min(nearest,1),anyHit,surface)

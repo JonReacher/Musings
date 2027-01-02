@@ -4,6 +4,9 @@ import ashbrook from '../../ghost-studio/examples/forces/ashbrook.json' with {ty
 import {bearing,eye,point,pos,rng} from '../src/world.js'
 import {Mission} from '../src/sim.js'
 import {exposed} from '../src/forces/access.js'
+import slate from '../../ghost-studio/examples/forces/slate-junction.json' with {type:'json'}
+import {supportProblem} from '../src/forces/deployment.js'
+import {advanceMotor} from '../src/inferno/motor.js'
 import {surfaceTrace} from '../src/collision.js'
 
 // Independent, off-grid samples at the actual heights of feet, torso and
@@ -54,4 +57,37 @@ test('sampled entrances retain both concealed and exposed approaches on the mixe
     assert(!visiblePixel(w,p,q),'Exposed bay '+JSON.stringify(q)+' on sample '+i)
   }
   assert(hidden>100&&seen>100)
+})
+
+// From here, the hills obscure the hulls but leave the top of each
+// antenna visible through binoculars. The points come from the rendered
+// turret meshes at each sloped entry, independent of the admission test.
+test('a visible antenna delays support and the next screened attempt costs one credit',()=>{
+  for(const [index,obs,tip,safe] of [
+    [0,pos(29.15334,170.70006),{x:-46.44968,z:144.75259,y:15.83901},pos(78.36684,65.11222)],
+    [1,pos(-54.36248,-85.82875),{x:46.64767,z:-135.42087,y:15.85516},pos(-92.05354,-169.81534)]
+  ]){
+    const sim=new Mission(slate,{coop:true}),w=sim.world,v=sim.battlefield.vehicles[index]
+    const p=sim.players[index]
+    sim.players[1-index].dead=true
+    Object.assign(p,obs)
+    w.prepareSurfaces()
+    const y=w.height(p.x,p.z)+eye(p)
+    assert(surfaceTrace(w,p,v.from,y,v.y+2,true)<=1)
+    assert(surfaceTrace(w,p,tip,y,tip.y,true)>1)
+    sim.battlefield.hitVehicle(v,2)
+    sim.time=v.ready
+    const before=v.pool.replacements
+    assert.equal(supportProblem(sim,v,1),'observable')
+    advanceMotor(sim,1/30)
+    assert.equal(v.hp,0)
+    assert.equal(v.pool.replacements,before)
+    Object.assign(p,safe)
+    sim.time=v.ready
+    advanceMotor(sim,1/30)
+    assert.equal(v.hp,2)
+    assert.equal(v.pool.replacements,before-1)
+    advanceMotor(sim,1/30)
+    assert.equal(v.pool.replacements,before-1)
+  }
 })

@@ -22,6 +22,14 @@ export function slopeMatrix(o,dx,dz){
     .scale(new Vector3(o.s,o.s,o.s)).setPosition(o.x,0,o.z)
 }
 
+// Mobile support uses the same two ground samples at deployment and draw.
+export function supportFrame(ground,x,z,yaw,kind){
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  const slope=(dx,dz,d)=>(ground(x+dx*d,z+dz*d)-ground(x-dx*d,z-dz*d))/(2*d)
+  const dx=slope(c,s,kind==='mg'?.55:1.34),dz=slope(-s,c,kind==='mg'?.55:2.35)
+  return slopeMatrix({x,z,r:yaw/(Math.PI/2),s:1},dx,dz)
+}
+
 export function vehicleGround(o,ground){
   const spec=wheelSpecs[o.k]
   if(!spec)return null

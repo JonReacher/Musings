@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {editorJSON} from '../ridgeline/src/editor-state.js'
 import {Mission} from '../ridgeline/src/sim.js'
 import {Replica,snapshot} from '../ridgeline/src/network.js'
-import {cleanMap,checkMission,dist} from '../ridgeline/src/world.js'
+import {at,cleanMap,checkMission,dist} from '../ridgeline/src/world.js'
 import {catalog} from './headless/catalog.mjs'
 import {applyActions} from './headless/actions.mjs'
 import {combat} from './headless/combat.mjs'
@@ -176,4 +176,19 @@ test('stage-specific sentries screen delayed arrivals against Bravo and never sp
   assert(u.hp&&!u.waiting)
   assert(dist(u,destination)<1)
   assert.deepEqual(host.forces.fields.map(p=>p.remaining),stock)
+})
+
+test('combat diagnoses a delayed support route visible only to Bravo',()=>{
+  const map=example('slate-junction')
+  for(const v of map.battlefield.vehicles)v.delay=1
+  Object.assign(at(map,'alpha'),{x:78.37,z:65.11})
+  for(const [x,z,seen] of [[-54.36,-85.83,true],[-92.05,-169.82,false]]){
+    Object.assign(at(map,'bravo'),{x,z})
+    checkMission(map)
+    const run=combat(map,{seconds:3,coop:true})
+    assert(run.ok)
+    assert.equal(run.deferred.north?.['vehicle observable']??0,seen?1:0)
+    assert.equal(run.events.some(e=>e.group==='north'&&e.reason==='vehicle start'),!seen)
+    assert.deepEqual(run.groups.map(g=>g.replacements),[2,2])
+  }
 })

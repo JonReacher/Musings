@@ -1,4 +1,4 @@
-import {dist2,rng} from '../world.js'
+import {bearing,dist2,rng} from '../world.js'
 import {accessible,entryProblem,exposed} from './access.js'
 import {inside} from './format.js'
 
@@ -176,7 +176,7 @@ export function supportProblem(sim,v,cost){
   const g=pool.spec,q=v.from
   if(sim.time>0){
     if(dist2(q,g.area)<(g.area.radius+g.setback)**2)return 'setback'
-    if(exposed(sim,q,g.clearance,v.kind))return 'observable'
+    if(exposed(sim,q,g.clearance,v.kind,bearing(q,v.to)))return 'observable'
   }
   if(v.kind==='heli'){
     if(sim.battlefield.vehicles.some(o=>o!==v&&o.active&&o.kind==='heli'&&dist2(o,q)<14**2))return 'occupied'
