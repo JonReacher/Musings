@@ -6,6 +6,8 @@ This is a working campaign and Ghost Studio map-design brief derived from the cr
 
 These seven maps are required parts of the corrected twelve-map target campaign, alongside Alder Green, Canal Village, Cinder Lane: Inferno, Karska Basin XL and the heavily upgraded renamed Siesta Village (working title San Cordal). See [the campaign story and branching implementation plan](GAZPRIMOV_CAMPAIGN_STORY.md) for the complete roster, authoritative mission stories, primary outcomes and precise availability graph. This brief defines their terrain and spatial gameplay; it is not a deferred expansion or permission to invent extra campaign maps.
 
+For actual existing asset keys and reusable modules, unique settlement patterns, shared infrastructure/water gaps and efficient authoring, use [the campaign asset economy and map-authoring plan](GAZPRIMOV_ASSET_PLAN.md). Do not repeat the same site recipe on each map or assume the current bounded shallow water/boat scenery supports the proposed large waterways and extraction.
+
 ## 1. The story that connects the landscapes
 
 Gazprimov did not gain influence by occupying towns alone. Its contracts gave it control of mines, power generation, shipping, transport corridors and communications. Local governments and communities became dependent on the company's services. Now Gazprimov's security forces are using that dependency to retain influence even as local resistance grows.

@@ -6,6 +6,8 @@ This is the single campaign story and progression plan for the twelve maps reque
 
 No other maps are in the planned campaign. The older standalone maps and scenarios remain available outside Campaign, and the [current playable rules](CAMPAIGN_INTRO.md) document the existing build only. This change is a design and implementation handoff, not a change to the running game.
 
+The [asset economy and distinctive map-authoring plan](GAZPRIMOV_ASSET_PLAN.md) inventories the existing Commander/Studio building and scenery families, specifies architectural and layout palettes for all twelve maps, and identifies shared asset/capability gaps. Read this before creating or sourcing new assets. It does not change the roster, stories or graph.
+
 ## 1. The Price of Independence
 
 Yaroslav Maksim's Gazprimov was founded to protect mining, industrial and energy interests. Over the years, its contracts gave it ownership of manufacturing facilities, transportation routes, energy infrastructure, distribution systems and intelligence networks. In several regions it now has greater effective power than the governments that originally employed it. Its clients have become dependent on the services and resources that Gazprimov controls.
