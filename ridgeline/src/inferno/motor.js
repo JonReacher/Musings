@@ -229,7 +229,7 @@ function shoot(s,v,o){
   const lane=!o.kind&&assessExposure(s.world,v,o,{from:start,origin:start,source:v})
   if(lane&&!lane.mark){v.target=null;return}
   const mark=lane?lane.mark:o
-  if(s.forces)localEvent(s,v,'shot')
+  s.soundAt(v,v.kind==='tank'?46:30,'shot')
   const b=s.battlefield,cannon=v.kind==='tank'
   incomingFire(s,v,o)
   const range=dist(v,o),chance=lane?aimChance(s,v,o,lane.confidence):proficiency(s,v.f===1)
@@ -262,7 +262,7 @@ function impact(s,{v,start,end:aim,cannon}){
     hitVehicle(s,hull,1,v)
     if(cannon&&!hull.hp)return // vehicle.loss already carries this blast
   }
-  const attacker={battle:true,side:v.f?2:4,x:v.x,z:v.z}
+  const attacker={battle:true,side:v.f?2:4,x:start.x,z:start.z}
   if(!cannon){
     const hit=surface.hit,damage=Math.round(17*surface.retained)
     if(hit&&damage)s.damage(attacker,hit,damage,false,'shot')
@@ -277,9 +277,9 @@ function impact(s,{v,start,end:aim,cannon}){
     if(!u.hp||faction(u)===v.f)continue
     const d=dist(u,end)
     if(d>6||s.world.trace(end,u,end.y,up(u)-.3,0,false,false,null,v)<=1)continue
-    blastStress(u,pos(v.x,v.z),1.4)
+    blastStress(u,pos(end.x,end.z),1.4)
     const damage=Math.ceil(55*(1-d/6))
-    if(damage)s.damage(attacker,u,damage,false,'blast')
+    if(damage)s.damage({...attacker,x:end.x,z:end.z},u,damage,false,'blast')
   }
 }
 export function advanceMotor(s,dt){

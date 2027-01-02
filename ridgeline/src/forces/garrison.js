@@ -1,4 +1,4 @@
-import {heardShot,recentLoss} from '../investigation.js'
+import {locateShot,recentLoss} from '../investigation.js'
 import {bearing,diff,dist2,eye,point,pos} from '../world.js'
 import {issuePatrol} from '../patrol.js'
 import {ENEMY_RANGE,sightLimit} from '../engagement.js'
@@ -50,23 +50,20 @@ export function localEvent(sim,origin,kind,noise=0){
   if(!sim.forces||sim.status!=='live')return
   const {time}=sim
   for(const pool of sim.forces.locals){
-    const g=pool.spec,quiet=kind==='disturbance'
+    const g=pool.spec,quiet=kind==='disturbance'||kind==='quietShot'
     const reach=quiet?Math.min(noise,g.response):g.response
     if(dist2(origin,g.area)>(g.area.radius+reach)**2)continue
     // A defender's own gun and a witnessed casualty can raise the alarm,
     // but neither should overwrite a recent bearing to incoming fire.
     const shot=kind==='shot'&&origin.side!==2&&origin.f!==1
-    if(shot)for(const u of pool.units){
-      if(!u.battle||!u.hp||dist2(u,origin)>reach**2||time-u.reported<1.5)continue
-      u.watch=heardShot(sim,u,origin);u.reported=time;u.searchUntil=time+g.alertFor
-    }
     let heard=false
     for(const s of pool.sources){
       if(!s.remaining||dist2(origin,s.at)>reach**2)continue
       heard=true
       if(quiet)continue
-      if(!s.alert||time-s.reported>.75&&(shot||time>s.bearingUntil)){
-        s.alert=shot?heardShot(sim,s.at,origin):pos(origin.x,origin.z)
+      if(shot||!s.alert||time-s.reported>.75&&time>s.bearingUntil){
+        if(shot)s.fix=locateShot(sim,s.at,origin,s.fix)
+        s.alert=shot?s.fix.point:pos(origin.x,origin.z)
         s.reported=time
         s.bearingUntil=shot?time+10:time
       }
@@ -92,9 +89,29 @@ export function localEvent(sim,origin,kind,noise=0){
       const u=pool.units[i]
       if(!u.hp||u.phase==='engage'||dist2(u,origin)>reach**2)continue
       u.alert=Math.max(u.alert,.32)
-      if(!u.patrol)u.interest=bearing(u,origin)
+      if(!shot&&!u.patrol)u.interest=bearing(u,origin)
     }
   }
+}
+
+// Reinforce only the caller's already alerted shelters. A radio call can
+// refresh their search assignment but cannot extend the response radius,
+// skip the initial delay, spend a wave or wake another sector.
+export function requestAssistance(sim,u,mark){
+  const pool=u.force,t=sim.time
+  if(pool?.spec.policy!=='garrison'||!pool.remaining||t>pool.until||t<pool.nextCall)return
+  let answered=false
+  for(const s of pool.sources){
+    if(!s.remaining||t>s.until)continue
+    s.alert=pos(mark.x,mark.z);s.reported=t;s.bearingUntil=t+5
+    s.until=t+pool.spec.alertFor
+    answered=true
+  }
+  if(!answered)return
+  pool.nextCall=t+pool.spec.interval
+  pool.until=t+pool.spec.alertFor
+  diagnostics(sim,pool,'support requested',u,u)
+  advanceGarrison(sim,pool)
 }
 
 export function advanceGarrison(sim,pool){

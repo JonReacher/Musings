@@ -9,6 +9,8 @@ export const fireFields={
   ramp:['Time to settle (s)',5,1,20],
   opening:['Opening precision (%)',1,0,5],
   recovery:['Suppression fade (s)',1.45,.25,5],
+  silenceSeconds:["Reassess silence (s)",5,3,9],
+  suppressSeconds:["Area fire (s)",3.5,1,6],
   bleedSeconds:['Serious wound (s)',30,10,90],
   bandageSeconds:['Bandage time (s)',3,1,8],
   seriousHit:['Serious hit (damage)',35,20,45],

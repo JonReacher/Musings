@@ -26,3 +26,18 @@ export function heardShot(sim,listener,source){
   const d=Math.sqrt(dist2(listener,source))
   return point(listener,bearing(listener,source)+(random()-.5)*.38,d*(.76+random()*.44))
 }
+
+// Compare noisy fixes, never shooter identities. Nearby reports can describe
+// the same patch of ground. Another bearing or a long gap starts a new track.
+// The localization error shrinks with each corroborating report.
+// Even a long burst leaves an error floor. Only the sensor sees the origin.
+export function locateShot(sim,listener,source,previous){
+  const sample=heardShot(sim,listener,source),random=sim.hearing
+  const d=Math.sqrt(dist2(listener,sample))
+  const same=previous&&sim.time-previous.time<sim.firefight.silenceSeconds&&
+    dist2(previous.point,sample)<(3+d*.46)**2
+  const count=same?previous.count+1:1
+  const angle=random()*Math.PI*2
+  const radius=Math.max(1.15,(1.8+Math.sqrt(dist2(listener,source))*.21)/Math.sqrt(count))
+  return {point:point(source,angle,radius),time:sim.time,count}
+}
