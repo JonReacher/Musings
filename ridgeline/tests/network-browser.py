@@ -306,7 +306,7 @@ def check(browser):
     a.evaluate("""()=>{
       const s=testGame.sim,casualty=s.players[1]
       s.damage(s.guards[0],casualty,60,false,'blast')
-      casualty.down=19.97
+      casualty.down=59.97
     }""")
     sync_frames()
     for page in (a, b):

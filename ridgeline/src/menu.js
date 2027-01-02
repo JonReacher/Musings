@@ -16,6 +16,7 @@ import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast,timeField,fogFie
 import {siestaName} from './siesta.js'
 import {intelCount} from './intel.js'
 import {LEVELS} from './sim.js'
+import {BLEED_OUT,REVIVE_TIME} from './combat.js'
 import {MIN_SQUAD_RANGE,MAX_SQUAD_RANGE,DEFAULT_SQUAD_RANGE} from './engagement.js'
 import {at,mapBound,rng} from './world.js'
 import {gridName} from './editor-state.js'
@@ -325,7 +326,7 @@ export function settings(app,tab='settings'){
       <p><b>Plan a route.</b> Open the map with ${keyHint(s,'map','Tab','View')}. Choose who to send and add up to six stops with ${keyHint(s,'mapRoute','X','X')}. Select <b>Recon point</b> to scan for six seconds or keep watch at the final stop. Close the map and issue <b>Move route</b> with ${key(buttonLabel(s,'quick'),aimedLabel(s,'quick',true))}.</p>
       <p><b>Formation.</b> Crouch to tighten the wedge. Soldiers face their path and keep their heading at rest. The wedge shifts after about three seconds. Moving forward shortens the wait.</p>
       <p>Switch to a standing squadmate with ${keyHint(s,'switch','Z without aim','Double tap Y')}. Your previous soldier takes their place and follows their orders.</p>
-      <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. Hold ${keyHint(s,'interact','E','A')} nearby for 5 seconds to revive within 20 seconds. Another bullet kills a downed soldier immediately. On death you take over a surviving squadmate.</p>
+      <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. You have up to ${BLEED_OUT} seconds to revive a downed soldier. Active bleeding can shorten this time. Hold ${keyHint(s,'interact','E','A')} nearby for ${REVIVE_TIME} seconds to revive. Another bullet kills a downed soldier immediately. On death you take over a surviving squadmate.</p>
       <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${keyHint(s,'knife','V','RS')} to use the knife. Use ${keyHint(s,'binos','B','Hold ↑')} for binoculars and ${keyHint(s,'binTag','Click','RT')} to tag a guard. ${zone?'Cover the approaches as your squad moves in.':mission?.intel?'Mark sentries before sending soldiers to a case.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>
       <p class="keyboard-key">Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use ${key(promptFor(s,'lookLeft lookRight lookUp lookDown',false,'the arrow keys'))} and ${key(promptFor(s,'fire',false,'Enter'))}. Press ${key(buttonLabel(s,'lock'))} to retry capture.</p>

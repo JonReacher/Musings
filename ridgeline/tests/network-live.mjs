@@ -23,7 +23,7 @@ import {Online} from '../src/network.js'
 import {KITS,seat} from '../src/kits.js'
 import {configure} from '../src/arsenal.js'
 import {EXFIL,Mission,neutral,movePlayer,focusShot} from '../src/sim.js'
-import {clearShot,up} from '../src/combat.js'
+import {BLEED_OUT,clearShot,up} from '../src/combat.js'
 import {bearing,checkMission,defaultMap,emptyMap,dist,at,item,pos} from '../src/world.js'
 import {editableMap,editorJSON,MapEdits,move} from '../src/editor-state.js'
 import {siestaMap} from '../src/siesta.js'
@@ -947,7 +947,7 @@ async function handoff(h,g){
   await until(()=>guest.players[1].name==='Vale')
   const casualty=host.players[1]
   host.damage(host.guards[0],casualty,60,false,'blast')
-  casualty.down=19.97
+  casualty.down=BLEED_OUT-.03
   h.step(1/30,neutral());h.step(1/30,neutral())
   await until(()=>guest.players[1].name==='Knox')
   assert.equal(guest.units[casualty.id].dead,true)
