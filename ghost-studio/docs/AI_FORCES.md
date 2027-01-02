@@ -14,6 +14,17 @@ A sector's cap includes its dedicated sentries and patrols. An eligible alarm qu
 
 Reserves estimate the direction and range of incoming fire. They leave through available doors, spread out and walk between search points up to 36 m from the estimated position, within their sector. After the alert expires they patrol the area. They avoid stopping within 6 m of recent squad kills for 35 seconds. A casualty at an entrance also delays use of that entrance for nine seconds. Sentries and patrols keep their assignments. Normal play hides the reserve total.
 
+### Enemy response
+
+Under **Mission → Firefight tuning**, **Reassess silence** controls when listeners review a quiet lane after the last shot. **Area fire** limits how long a designated soldier may suppress a report. The defaults are 5 and 3.5 seconds. These settings apply to enemy posts, patrols and sections. The existing garrison timing, response distance, cap and concealment checks still govern entry. A local call can update an active shelter’s search bearing. A quiet shot alone leaves reserves dormant.
+
+Use the same fields in a recipe or edit an existing layout with Level CLI. See [Enemy response](../../ridgeline/ENEMY_RESPONSE.md) for the test scenarios.
+
+```sh
+node ghost-studio/level.mjs catalog firefight
+node ghost-studio/level.mjs edit ghost-studio/examples/forces/ashbrook.json --set firefight.silenceSeconds=4 --set firefight.suppressSeconds=3 -o ashbrook-response.json
+```
+
 ## Territorial Warfare
 
 1. Choose **+ Formation**. The first suggested formation is friendly and the second hostile. Pick a faction, stable ID and name. The fighting area encloses the destinations. The outer gold ring marks the minimum setback for rear gates. A white ring shows the separate control objective, if present.

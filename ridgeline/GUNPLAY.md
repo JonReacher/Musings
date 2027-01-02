@@ -71,6 +71,12 @@ A guard starts tracking once the rifle turns onto a visible opponent. The initia
 
 Followers crawl with a prone leader. Wounded squadmates under pressure and heavily suppressed patrols can also drop on their own. Independent infantry in Project Inferno can go prone under intense suppression. The engine checks space for shoulders, hips and boots around solid obstacles. In Canal Village the crawl profile clears low openings down to 0.62 m, and the soldier stays low until there is room to rise.
 
+### Enemy fire and movement
+
+Unseen shots make defenders get low and face an estimated position. A burst narrows that estimate. Moving under concealment leaves them looking at old ground until they hear another shot or make visual contact. Nearby soldiers can share a report, cover a short bound or check a different angle after a pause. Suppressive rounds can still hit anyone who crosses their path.
+
+See [Enemy response](ENEMY_RESPONSE.md) for timing, role selection, reinforcement limits and repeatable checks.
+
 ### Wounds and treatment
 
 Alpha and Bravo track impact trauma (60 HP) and blood (100%) separately. The [engine](src/injury.js) uses damage after range, cover and hit zone adjustments to classify each wound. For hostile gunfire up to 25 damage, the full amount comes off HP. Above that, add 16% of the excess to 25, rounded to the nearest point, up to 35 HP total. Body hits of 120 or more, friendly fire and blasts retain full trauma. Surviving a friendly round or blast can also start bleeding. By default 5% of hostile head hits kill outright. Patrols and independent battlefield infantry retain direct damage and existing stealth lethality, without running additional treatment logic for every combatant.
@@ -99,6 +105,8 @@ Open **Ghost Studio → Mission → Firefight tuning**. Blank fields inherit [th
 | `opening` | 1 percent | 0–5 |
 | `ramp` | 5 seconds | 1–20 |
 | `recovery` | 1.45 seconds | 0.25–5 |
+| `silenceSeconds` | 5 seconds | 3–9 |
+| `suppressSeconds` | 3.5 seconds | 1–6 |
 | `bleedSeconds` | 30 seconds | 10–90 |
 | `bandageSeconds` | 3 seconds | 1–8 |
 | `seriousHit` | 35 damage | 20–45 |

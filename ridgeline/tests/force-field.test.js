@@ -276,3 +276,26 @@ test('a Director lull pauses only participating arrivals and a rally cannot inve
   assert.deepEqual([south,north].map(p=>[p.waves,p.remaining,p.next]),[[1,4,10],[1,4,10]])
   assert.equal(activated(s).length,4)
 })
+
+test('section orders distinguish hidden occupation from reports and a recycled seat forgets the fight',()=>{
+  const s=start(layout({...field(1),start:3,cap:3,reserve:2}))
+  const [pool]=s.forces.fields,[u]=pool.units,p=s.players[0],sector=pool.front.points[0]
+  s.fogOverride=10
+  Object.assign(p,pos(sector.x,sector.z))
+  s.order(0,0,'hold')
+  step(s,.3)
+  assert(sector.count[0]>0)
+  assert.equal(sector.contacts[1],0)
+  for(let i=0;i<3;i++)s.soundAt(p,80,'shot')
+  step(s,1.2)
+  assert(u.crouch&&u.report&&!u.report.visual&&u.target==null)
+  assert.equal(sector.contacts[1],0)
+  assert.equal(pool.remaining,2)
+  const life=u.life
+  s.damage(p,u,100,true)
+  step(s,7)
+  assert.equal(u.life,life+1)
+  assert.equal(pool.remaining,1)
+  assert(u.approach.length>0)
+  assert(!u.report&&!u.suspected&&!u.lastSeen&&!u.areaFire&&!u.bound)
+})
