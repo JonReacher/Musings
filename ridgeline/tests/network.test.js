@@ -9,6 +9,7 @@ import {configureOperations,editableMap,environmentDefaults} from '../src/editor
 import {createOperation,createGoal,createPost,createStage,zone} from '../src/operation-plan.js'
 import {theaterDefaults} from '../src/theater.js'
 import {Mission,neutral,up} from '../src/sim.js'
+import {BLEED_OUT,secondsLeft} from '../src/combat.js'
 import {setSuppression,suppressPasses} from '../src/suppression.js'
 import {sightAngles} from '../src/handling.js'
 import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS,LEGACY_ITEMS} from '../src/world.js'
@@ -1589,12 +1590,15 @@ test('host and guest switch only within their own squad and old inputs cannot mo
     assert.equal(stats.shots,0)
   }
   s.damage(alpha,vale,60)
-  vale.down=19.95
+  vale.down=45
+  h.sendState()
+  assert.equal(secondsLeft(g.app.sim.units[vale.id]),15)
+  vale.down=BLEED_OUT-.05
   ticks(h,g,2)
   for(const n of [h,g]){
     assert.equal(n.app.sim.players[1].name,'Knox')
     assert.equal(n.app.sim.units[vale.id].dead,true)
-    assert.equal(n.app.sim.units[vale.id].down,20)
+    assert.equal(n.app.sim.units[vale.id].down,BLEED_OUT)
   }
   g.destroy()
   const back=join(t,h)

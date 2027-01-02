@@ -6,7 +6,7 @@ import {weaponDamage} from './trajectory.js'
 
 // Difficulty changes guard awareness and accuracy. Damage depends on the
 // weapon carried by the soldier, even after a change of commander.
-export const MAX_HP=60, BLEED_OUT=20, REVIVE_TIME=5, RELOAD=WEAPONS.carbine.reload
+export const MAX_HP=60, BLEED_OUT=60, REVIVE_TIME=5, RELOAD=WEAPONS.carbine.reload
 export const OPTICS=[3,6,9], TAG_TIME=25, KNIFE_TIME=.72, VAULT_TIME=.7
 export {weaponDamage}
 export const rifleDamage=range=>weaponDamage(WEAPONS.carbine,range)

@@ -125,6 +125,17 @@ test('a human revival needs 150 continuous fixed ticks on the same patient, in r
   ticks(s,12);assert.equal(s.stats.revives,1)
 })
 
+test('a teammate can still revive a casualty in the last ten seconds of the rescue window',()=>{
+  const s=field(),p=s.players[0],u=place(s.squads[0][0],p.x,p.z-1)
+  for(const a of s.squads[0].slice(1))place(a,60-a.slot,-60)
+  s.damage(p,u,60)
+  ticks(s,50*30)
+  assert.ok(downed(u));assert.equal(secondsLeft(u),10)
+  s.inputs[0].revive=u.id
+  ticks(s,5*30)
+  assert.equal(u.hp,MAX_HP);assert.equal(u.down,0);assert.equal(s.stats.revives,1)
+})
+
 test('co-op treatment cannot stack or transfer between revivers and walls block treatment',()=>{
   const s=field([item('wall',-9,55)],{coop:true}),p=s.players[0],q=place(s.players[1],-8,56)
   const u=place(s.squads[1][0],-9,54)
@@ -270,11 +281,21 @@ test('changing either participant during a team release cancels it and allows a 
   }
 })
 
-test('bleed-out occurs at exactly 20 seconds before reassignment, and death is permanent',()=>{
+test('a distant medic can reach the leader after the original 20-second deadline',()=>{
   const s=field(),p=s.players[0]
   for(const a of s.squads[0])place(a,60-a.slot,-60)
   s.damage(p,p,60)
-  ticks(s,599);assert.equal(s.players[0],p);assert.equal(secondsLeft(p),1);assert.ok(downed(p))
+  ticks(s,20*30);assert.ok(downed(p))
+  ticks(s,40*30);assert.equal(p.hp,MAX_HP);assert.equal(s.stats.revives,1)
+})
+
+test('bleed-out occurs at exactly 60 seconds before reassignment, and death is permanent',()=>{
+  const s=field(),p=s.players[0]
+  s.world.nav.reachable=()=>false // No route for an automatic rescue.
+  s.damage(p,p,60)
+  assert.equal(secondsLeft(p),60)
+  ticks(s,20*30);assert.ok(downed(p));assert.equal(secondsLeft(p),40)
+  ticks(s,40*30-1);assert.equal(s.players[0],p);assert.equal(secondsLeft(p),1);assert.ok(downed(p))
   ticks(s,1);assert.equal(p.dead,true);assert.ok(!downed(p));assert.equal(secondsLeft(p),0)
   const a=s.players[0];assert.equal(a.name,'Vega');assert.equal(s.status,'live')
   place(p,a.x,a.z-1);assert.equal(s.nextInteraction(0),null)
