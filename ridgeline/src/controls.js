@@ -299,6 +299,7 @@ export class Controls{
       if(!e.repeat)this.app.back()
       return
     }
+    if(this.app.film?.key(e))return
     if(e.target.matches?.('input,textarea,select,[contenteditable]')&&this.app.screen!=='game'){
       if(e.code==='Enter'&&e.target.dataset.enter){e.preventDefault();this.app.action(e.target.dataset.enter)}
       else if(e.target.matches('input[type=range],input[type=checkbox],select')&&e.target.classList.contains('nav')){
@@ -503,6 +504,7 @@ export class Controls{
     const list=this.navButtons(),b=list.find(b=>b.classList.contains('nav'))||list.find(b=>b.classList.contains('active'))||list.find(b=>b===document.activeElement)||list.find(b=>b.classList.contains('primary'))||list[0]
     if(!b)return
     if(b.tagName==='SELECT'){this.adjust(b,1);return}
+    if(b.type==='range'&&this.app.film)return this.app.film.action('gc-play')
     if(b.type==='text'){b.focus();return}
     b.click()
   }
@@ -511,11 +513,14 @@ export class Controls{
       el.selectedIndex=(el.selectedIndex+dir+el.options.length)%el.options.length
       el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))
     }else if(el.type==='range'){
+      const film=this.app.film
+      if(el===film?.seek)return film.jump(film.track.time+dir*5)
       if(dir>0)el.stepUp();else el.stepDown();el.dispatchEvent(new Event('input'))
     }else el.click()
   }
   nav(dir){
     const app=this.app
+    app.film?.reveal()
     if(app.radial?.active)return
     const list=this.navButtons()
     if(!list.length)return
@@ -610,7 +615,7 @@ export class Controls{
     }
     if(app.bindingEditor?.capturePad(raw,last))return
     // A gamepad button alone may not count as a browser audio gesture.
-    if(app.pad&&!this.audioHint&&app.sound.ctx?.state==='suspended'&&!app.settings.mute&&app.settings.volume){
+    if(app.pad&&!app.film&&!this.audioHint&&app.sound.ctx?.state==='suspended'&&!app.settings.mute&&app.settings.volume){
       this.silentTime=(this.silentTime||0)+dt
       if(this.silentTime>1){
         this.audioHint=true

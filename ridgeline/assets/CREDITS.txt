@@ -55,3 +55,9 @@ Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 Adapted for Ghost Studio with rescaled and repaired geometry, cut doorways,
 new canal quarters assembled from source meshes, repacked textures, walkable
 ramps and raised streets, collision, navigation and map outlines.
+
+Gazprimov campaign introduction
+“Intervention” by Scott Buckley – www.scottbuckley.com.au
+https://www.scottbuckley.com.au/library/intervention/
+Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Excerpt trimmed, equalized, faded and mixed with the briefing narration.

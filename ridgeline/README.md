@@ -7,7 +7,11 @@ Open [Ghost Commander v0.11.0](index.html) in a desktop browser for solo play an
 
 [Armory and weapon roster](ARMORY.md) · [Gunplay and suppression](GUNPLAY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
-**Campaign development:** [The Gazprimov Campaign — story, enemy, mission motivation and concept art](GAZPRIMOV_CAMPAIGN.md).
+Select **Campaign preview** on the main menu to watch the 2:31 Gazprimov introduction. **Space** pauses playback, **M** toggles sound and **Left / Right** seek five seconds. **Esc**, controller **B** or **Main menu** exits early. The film returns to the menu without starting a mission or changing progress.
+
+Music from [“Intervention” by Scott Buckley](https://www.scottbuckley.com.au/library/intervention/) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The excerpt was trimmed, equalized, faded and mixed with narration.
+
+**Campaign development** · [The Gazprimov Campaign — story, enemy, mission motivation and concept art](GAZPRIMOV_CAMPAIGN.md).
 
 ## Canal Village
 

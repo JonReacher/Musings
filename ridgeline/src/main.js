@@ -1,4 +1,5 @@
 import {playWorld} from './approach.js'
+import {Cinematic} from './cinematic.js'
 import {CuePlayer} from './cue-player.js'
 import {presentBattle,syncOutage} from './inferno/presentation.js'
 import {roster,selectedMap} from './roster.js'
@@ -108,7 +109,7 @@ class GhostCommander {
     this.radial=new Radial(this);this.mapUI=new MapUI(this)
     $('#screen').addEventListener('click',e=>{
       const b=e.target.closest('[data-do]');if(!b||b.disabled)return
-      this.sound.start();this.sound.tick(true)
+      if(!this.film){this.sound.start();this.sound.tick(true)}
       this.action(b.dataset.do,b)
     })
     $('#screen').addEventListener('pointermove',e=>{
@@ -130,7 +131,10 @@ class GhostCommander {
     }
     window.addEventListener('pointerdown',startAudio)
     window.addEventListener('keydown',startAudio)
-    document.addEventListener('visibilitychange',()=>{this.last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{
+      this.last=performance.now()
+      if(document.hidden)this.film?.track.pause()
+    })
     window.addEventListener('pagehide',()=>{
       this.input.stopRumble();this.weapons.reset();this.net?.destroy()
     })
@@ -224,6 +228,7 @@ class GhostCommander {
     this.sound.scene(this.sim,intel)
   }
   show(screen){
+    if(this.film){this.film.close();this.film=null}
     if(this.bindingEditor.active)this.bindingEditor.close()
     if(screen!=='game'){
       this.sound.pressure(0)
@@ -241,6 +246,7 @@ class GhostCommander {
     if(this.radial.active)this.radial.close()
     if(screen!=='game'){this.input.unlock();this.tapFire=false}
     switch(screen){
+      case 'intro':if(__CAMPAIGN_PREVIEW__)this.film=new Cinematic(this);break
       case 'menu':this.view?.clear();this.history=[];this.playtest=false;this.practice=null;this.side=0;layer.innerHTML=home(this);break
       case 'brief':
         // Switching maps picks up the author's default. Returning from
@@ -280,6 +286,8 @@ class GhostCommander {
   }
   visit(screen){if(screen!==this.screen)this.history.push(this.screen);this.show(screen)}
   action(id,b){
+    if(this.film)return this.film.action(id)
+    if(__CAMPAIGN_PREVIEW__&&id==='campaign-preview'&&this.screen==='menu')return this.show('intro')
     if(id.startsWith('gpu-'))return this.gpu.action(id)
     if(id.startsWith('bench-'))return this.bench.action(id)
     if(id.startsWith('ed-'))return this.editor.action(id,b)
@@ -588,6 +596,7 @@ class GhostCommander {
     const dt=Math.max(.001,(t-this.last)/1000)
     this.last=t
     this.input.poll(Math.min(.15,dt))
+    this.film?.frame()
     const job=this.bench.frame(t)||(this.sim&&this.update(Math.min(.25,dt),dt))
     // Request the next tick immediately, but advance the camera only when
     // the previous job has released the scene. During parallel rendering

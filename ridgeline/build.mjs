@@ -74,11 +74,14 @@ async function campaigns(){
   }))
 }
 async function bundle(filename,studio=false){
+  const preview=!studio&&!inspector&&!bodycam
+  define.__CAMPAIGN_PREVIEW__=String(preview)
   define.__CAMPAIGN_IDS__='[]'
   define.__CAMPAIGNS__=JSON.stringify(studio||inspector?[]:await campaigns())
   const js=await esbuild.build({entryPoints:[inspector?'tools/operator/inspect.js':'src/main.js'],define,plugins:[pixelsPlugin,uniforms,...(studio?[studioEditor]:[])],
-    nodePaths:studio?[resolve('node_modules')]:[],format:'iife',platform:'browser',target:'es2020',bundle:true,minify:true,write:false,legalComments:'inline',loader:{'.webp':'dataurl','.mp3':'dataurl'}})
+    nodePaths:studio?[resolve('node_modules')]:[],format:'iife',platform:'browser',target:'es2020',bundle:true,minify:true,write:false,legalComments:'inline',loader:{'.webp':'dataurl','.jpg':'dataurl','.mp3':'dataurl'}})
   let html=page,style=css.outputFiles[0].text
+  if(preview)style+=(await esbuild.transform(await readFile('src/cinematic.css','utf8'),{loader:'css',minify:true})).code
   if(studio){
     html=html.replace('<html lang="en">','<html lang="en" data-studio>')
       .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Ghost Studio · Ghost Commander</title>')

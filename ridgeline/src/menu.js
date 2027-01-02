@@ -40,7 +40,9 @@ export function padStatus(app){
   if(app.padConnected)return app.pad?'Xbox controls active':'Controller connected'
   return 'Xbox · Press a button'
 }
-const items=[['cross','Solo mission','solo'],['group','Online co-op','online'],['shield','Squad &amp; armory','setup'],['editor','Mission editor','editor'],['settings','Settings','settings']]
+const items=[['cross','Solo mission','solo'],['group','Online co-op','online'],
+  ...(__CAMPAIGN_PREVIEW__?[['play','Campaign preview','campaign-preview']]:[]),
+  ['shield','Squad &amp; armory','setup'],['editor','Mission editor','editor'],['settings','Settings','settings']]
 function distressed(){
   const c=document.createElement('canvas')
   c.width=670;c.height=164
