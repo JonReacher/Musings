@@ -76,7 +76,7 @@ export function discharge(sim,p){
   sim.stats.shots++;sim.noise=1
   const spread=shotSpread(p,w)
   const {yaw,pitch}=sightAngles(p)
-  launch(sim,p,yaw+(sim.random()-.5)*spread*2,pitch+(sim.random()-.5)*spread*2)
+  launch(sim,p,yaw+(sim.random()-.5)*spread*2,pitch+(sim.random()-.5)*spread*2,false,yaw,pitch)
   recoil(p,w,p.ammo,recoilStrength(sim,p))
   return w
 }

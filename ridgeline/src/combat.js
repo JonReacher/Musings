@@ -1,3 +1,4 @@
+import {aimDrop} from './exposure.js'
 import {groupOf} from './squad.js'
 import {bearing,clamp,diff,dist,dist2,eye,eyes,base,up,lerp} from './world.js'
 import {WEAPONS} from './kits.js'
@@ -59,7 +60,7 @@ export function interruptVault(p){
 
 // AI can see and aim at the exposed part of a peek. Height above the
 // terrain at the head can differ from height above the planted feet.
-export const aimDrop=u=>u.mountHeight?.14:.32
+export {aimDrop}
 export function seesTarget(world,a,u,drop=aimDrop(u)){
   const from=a.lean?eyes(a):a,target=u.lean?eyes(u):u
   const h=a.lean?from.y-world.height(from.x,from.z):eye(a)

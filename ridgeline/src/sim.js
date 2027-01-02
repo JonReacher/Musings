@@ -1,3 +1,4 @@
+import {targetConfidence,assessExposure,sighting} from './exposure.js'
 import {formationPoint,offset,startHeading,startSlot} from './approach.js'
 import {heardShot,recordLoss,recentLoss} from './investigation.js'
 import {localEvent,witnessLoss} from './forces/garrison.js'
@@ -33,7 +34,7 @@ import {issueEquipment,advanceEquipment,clearMine,aidTeam,useTool} from './equip
 import {advanceGrenades,fullBelt} from './grenades.js'
 import {avoidCrossfire,coverSpot,peekSpot} from './tactics.js'
 import {autoRescues,MAX_HP,BLEED_OUT,REVIVE_TIME,RELOAD,KNIFE_TIME,OPTICS,TAG_TIME,downed,
-  takedownTarget,canTreat,advanceVault,interruptVault,clearShot,seesTarget,aimDrop,searchFor} from './combat.js'
+  takedownTarget,canTreat,advanceVault,interruptVault,clearShot,seesTarget,searchFor} from './combat.js'
 export {eye,base,up,RELOAD}
 export const leaders=['Alpha','Bravo']
 export const names=[['Vega','Pike','Sato','Reed'],['Vale','Knox','Moss','Dunn']]
@@ -506,7 +507,7 @@ export class Mission {
     }
     u.hp=Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
     let estimate
-    if(u.side===2&&u.hp>0&&from.side<2&&cause==='shot'&&(!inRange(this,u,from)||!seesTarget(this.world,u,from))){
+    if(u.side===2&&u.hp>0&&from.side<2&&cause==='shot'&&(!inRange(this,u,from)||targetConfidence(this.world,u,from)<.5)){
       estimate=heardShot(this,u,from)
       if(!u.battle&&u.phase!=='engage'){
         u.phase='search';u.last=estimate;u.look=7;u.routeTime=0;u.heardUntil=this.time+5
@@ -565,14 +566,14 @@ export class Mission {
     this.soundAt(p,w.noise,w.suppressed?'disturbance':'shot')
     if(p.ammo===0&&p.reserve>0)this.reload(side)
   }
-  alarm(g,u){
+  alarm(g,u,confidence=1){
     if(g.hp<=0)return
     if(this.alertUntil<=this.time){this.stats.alarms++;this.emit('alarm',{x:g.x,z:g.z})}
     this.seen=true
     this.alertUntil=this.time+9
     const fresh=g.phase!=='engage'
     if(fresh)g.cool=Math.max(g.cool,.58/this.dials[1])
-    g.phase='engage';g.target=u.id;g.alert=1;g.look=5.8;g.last=pos(u.x,u.z)
+    g.phase='engage';g.target=u.id;g.alert=1;g.look=5.8;g.last=sighting(u,confidence)
     // A callout reports a last sighting. Nearby patrols investigate. Sentries
     // cover their assigned posts instead of chasing a live position through walls.
     if(!fresh)return
@@ -594,13 +595,15 @@ export class Mission {
       return false
     }
     if(syncAim?dist2(u,v)>sightLimit(this)**2:!inRange(this,u,v||pointTarget))return false
-    const mark=pointTarget||(v.lean?eyes(v):v)
-    const targetHeight=v?up(v)-(syncAim==='head'?0:aimDrop(v)):this.world.height(mark.x,mark.z)+1.1
-    if(!guard&&!clearShot(this,u,mark,targetHeight))return false
-    const d=dist(u,mark)
-    const error=v?aimError(this,u,w,d,syncAim,braced(w,u)*loads[loadFor(u)].spread):
+    const lane=v&&assessExposure(this.world,u,v,{aim:syncAim})
+    const mark=v?lane.mark:pointTarget
+    if(!mark){u.settle=.18;return false}
+    const targetHeight=v?mark.y:this.world.height(mark.x,mark.z)+1.1
+    if(!guard&&!clearShot(this,u,mark,targetHeight)){u.settle=.12;return false}
+    const origin=eyes(u),d=dist(origin,mark)
+    const error=v?aimError(this,u,w,d,syncAim,braced(w,u)*loads[loadFor(u)].spread,lane.confidence):
       {yaw:(this.random()*2-1)*Math.atan2(1.8,d),pitch:(this.random()*2-1)*Math.atan2(1.33,d)}
-    const yaw=bearing(u,mark)+error.yaw
+    const yaw=bearing(origin,mark)+error.yaw
     const pitch=aimPitch(w,d,targetHeight-up(u))+error.pitch
     u.cool=guard?Math.max(w.cool,(.45+this.random()*.48)*w.aiCool/(.49*this.dials[1])):Math.max(w.cool,w.aiCool*(1+this.random()*6/7))
     if(u.battle)u.cool=(w.belt?.22:.46)+this.random()*.34
@@ -671,7 +674,7 @@ export class Mission {
   }
   // Sight is directional and slower to acquire on a crouched or concealed squad.
   perceive(g,dt){
-    let who=null,best=-1
+    let who=null,best=-1,confidence=0
     const known=g.phase==='engage'||g.phase==='search'
     const acuity=g.lookout?2.25:g.kit==='recon'?1.55:1
     for(const u of this.battlefield?.targets[1]??this.friendlies){
@@ -686,15 +689,16 @@ export class Mission {
       const cone=known?1.42:u.crouch&&d>20*this.dials[0]?PI/12:.91
       if(!reply&&d>radius)continue
       if(!reply&&(d>3.4||u.crouch&&!known)&&Math.abs(diff(bearing(g,u),g.yaw))>cone)continue
-      if(!seesTarget(this.world,g,u))continue
-      const rating=reply?2:(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)*Math.sqrt(acuity)+(g.target===u.id?.23:0)
-      if(rating>best){best=rating;who=u}
+      const contrast=targetConfidence(this.world,g,u)
+      if(!contrast)continue
+      const rating=contrast*(reply?2:(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)*Math.sqrt(acuity)+(g.target===u.id?.23:0))
+      if(rating>best){best=rating;who=u;confidence=contrast}
     }
-    g.sighted=!!who
+    g.sighted=!!who;g.confidence=confidence
     if(who){
       g.alert=clamp(g.alert+dt*best*this.dials[0]*(g.injuryTime>0||g.blastTime>0?.55:1-.45*g.suppression),0,1)
       g.noticed=.23
-      if(g.alert>=1||dist2(g,who)<2.8**2||g.phase==='engage')this.alarm(g,who)
+      if(g.alert>=1||dist2(g,who)<2.8**2||g.phase==='engage')this.alarm(g,who,confidence)
       // Don't let an idle scan sweep past a clear target during recognition.
       else if(!who.hidden||g.alert>.4)g.interest=bearing(g,who)
     }else{
@@ -707,7 +711,8 @@ export class Mission {
   // independent. Changing targets or breaking sight costs a fresh aim.
   engage(u,v,dt,prepared=false,mark=null,order=null){
     const target=v?.lean?eyes(v):v||mark
-    if(!target||!inRange(this,u,v||mark)||v&&(!v.hp||!seesTarget(this.world,u,v))||
+    const confidence=v&&v.hp&&inRange(this,u,v)?targetConfidence(this.world,u,v):0
+    if(!target||(v?!confidence:!inRange(this,u,mark))||
       order&&(order.preSync!=null||order.roe==='hold'&&!answering(this,u,v))){
       lowerRifle(u)
       return false
@@ -729,7 +734,7 @@ export class Mission {
       }
     }
     const steady=u.injuryTime>0||u.blastTime>0?(u.side===2&&!(this.forces?fieldSoldier(this,u):this.territory)?.63:.84):1
-    u.settle=Math.max(0,u.settle-dt*Math.min(steady,1-.42*u.suppression))
+    u.settle=Math.max(0,u.settle-dt*(v?Math.sqrt(confidence):1)*Math.min(steady,1-.42*u.suppression))
     if(!u.settle&&!u.cool&&!this.fireAI(u,v,mark))u.burst=0
     return true
   }
@@ -800,7 +805,7 @@ export class Mission {
     const target=this.units[g.target]
     if(g.phase==='engage'&&g.sighted&&target?.hp>0&&g.noticed>0){
       if(this.engage(g,target,dt))return
-      g.phase='search';g.target=null;g.routeTime=0
+      g.phase='search';g.target=null;g.routeTime=0;g.sighted=false;g.confidence=0
     }
     lowerRifle(g)
     if(g.sighted&&g.interest!=null){
@@ -1078,7 +1083,7 @@ export class Mission {
     }
     for(const p of this.players)this.squadAI(p.side,dt,think)
     for(const u of this.friendlies)if(u.reviver!=null&&u.treatedAt!==this.time)this.stopTreatment(u)
-    if(think)for(const u of this.friendlies)u.hidden=u.transport==null&&this.world.brush(u)
+    if(think)for(const u of this.friendlies)u.hidden=u.transport==null&&this.world.concealed(u)
     this.danger=0
     for(const g of this.guards){
       if(g.hp<=0||g.battle)continue

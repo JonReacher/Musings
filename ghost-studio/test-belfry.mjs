@@ -8,10 +8,10 @@ import {readMission} from './src/files.js'
 import {createFire,firesEnabled} from '../ridgeline/src/fire.js'
 
 const towns=[
-  {file:'belfry-crossing',building:'church',path:pos(0,50),rescue:pos(0,-9.5),always:false},
-  {file:'cinder-lane',building:'warehouseHit',path:pos(-46,0),rescue:pos(24.75,0),always:true}
+  {file:'belfry-crossing',building:'church',path:pos(0,50),rescue:pos(0,-9.5),regroup:60,always:false},
+  {file:'cinder-lane',building:'warehouseHit',path:pos(-46,0),rescue:pos(24.75,0),regroup:30,always:true}
 ]
-for(const {file,building,path,rescue,always} of towns){
+for(const {file,building,path,rescue,regroup,always} of towns){
   const raw=readMission(readFileSync(new URL('./examples/'+file+'.json',import.meta.url),'utf8'))
 
   test(raw.name+' has an open centre lane, staggered cover and no blocked room approaches',()=>{
@@ -58,6 +58,7 @@ for(const {file,building,path,rescue,always} of towns){
         assert.ok(approach.length)
         for(const waypoint of approach)walk(waypoint)
         assert.ok(dist(p,path)<=.13)
+        tick(regroup) // Let Bravo regroup after the jeep detour.
       }
       walk(rescue)
       tick(60)

@@ -6,7 +6,8 @@ import {slots as forceSlots} from '../forces/format.js'
 import {ENEMY_RANGE,inRange} from '../engagement.js'
 import {muster,advanceEntries,marchGoal} from './entry.js'
 import {bearing,clamp,dist2,edgeDist,pos,rng} from '../world.js'
-import {seesTarget,MAX_HP} from '../combat.js'
+import {targetConfidence,sighting} from '../exposure.js'
+import {MAX_HP} from '../combat.js'
 import {ARMORY} from '../arsenal.js'
 import {WEAPONS,equipGuard} from '../kits.js'
 import {coverSpot} from '../tactics.js'
@@ -366,7 +367,7 @@ function choose(sim,u){
   const near=sim.players.some(p=>dist2(p,u)<80**2)
   u.thinkAt=time+(near?.26:.8)+b.random()*.2
   const center=cell(u.x,u.z)
-  let best=Infinity,target
+  let best=Infinity,target,confidence=0
   for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
     const list=b.cells.get(center+i+256*j)
     if(!list)continue
@@ -378,19 +379,21 @@ function choose(sim,u){
       const range=v.battle&&(!u.force||u.force.spec.director)&&b.director?.phase==='lull'?11:v.hidden?14:ENEMY_RANGE
       if(d>range*range||!inRange(sim,u,v,d))continue
       const score=d*(v.id===u.target?.6:v.id===g.contact?.8:1)
-      if(score>=best||!seesTarget(world,u,v))continue
-      best=score;target=v
+      if(score>=best)continue
+      const contrast=targetConfidence(world,u,v)
+      if(!contrast||score/contrast>=best)continue
+      best=score/contrast;target=v;confidence=contrast
     }
   }
-  u.target=target?.id??null
+  u.target=target?.id??null;u.confidence=confidence
   if(target){
-    g.contact=target.id;g.last=pos(target.x,target.z);g.until=time+1.8
+    g.contact=target.id;g.last=sighting(target,confidence);g.until=time+1.8
     u.phase='engage'
   }else u.phase='advance'
   if(u.side===2&&u.shelter&&recentLoss(sim,u.shelter.peek??u.shelter.spot)){
     u.shelter=null;u.routeTime=0
   }
-  if(u.force?.spec.policy==='garrison')searchSector(sim,u,target)
+  if(u.force?.spec.policy==='garrison')searchSector(sim,u,target&&g.last)
   else if(u.side===2&&recentLoss(sim,u.goal)){
     const p=(u.force?.front??b).points[g.point]
     u.goal=sim.territory||u.force?post(sim,u,p):position(sim,p,u.rank,g.f,b.random)

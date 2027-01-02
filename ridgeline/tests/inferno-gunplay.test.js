@@ -44,12 +44,17 @@ test('mounted rounds respect the two distance bands, soldier allegiance and sepa
 test('direct hits and blasts keep their own reactions when near misses are disabled',()=>{
   const s=new Mission(infernoMap(),{battleSeed:3})
   const p=s.players[0],ally=s.battlefield.teams[0].find(u=>u.hp)
-  Object.assign(ally,{x:p.x,z:p.z})
-  salvo(s,p,.25,0)
+  // A swept round stops at the first body. Exercise both direct hits
+  // separately rather than damaging two coincident endpoints at once.
+  Object.assign(ally,{x:p.x+3,z:p.z,crouch:false})
+  salvo(s,p,.1,0)
   assert.equal(p.hp,43)
+  assert.equal(ally.injuryTime,0)
+  salvo(s,ally,.1,0)
   assert.equal(p.suppression+ally.suppression,0)
   assert(ally.injuryTime>0)
   salvo(s,p,.55)
+  salvo(s,ally,.55)
   assert(ally.suppression>0)
   blastStress(ally,p,1.8)
   setSuppression(s,'off','off')
@@ -85,4 +90,14 @@ test('the guest receives mounted suppression and sight recovery alongside the ac
   for(let i=0;i<60;i++)host.step(1/30)
   assert(replica.accept(snapshot(host,1)))
   assert.equal(guest.players[1].suppression,0)
+})
+
+test('a mounted round stops at the first soldier even when the second is at its endpoint',()=>{
+  const s=new Mission(infernoMap(),{battleSeed:3}),p=s.players[0]
+  const ally=s.battlefield.teams[0].find(u=>u.hp)
+  Object.assign(ally,{x:p.x,z:p.z+1,crouch:false})
+  const before=ally.hp
+  salvo(s,p,0,0)
+  assert.equal(ally.hp,before-17)
+  assert.equal(p.hp,60)
 })

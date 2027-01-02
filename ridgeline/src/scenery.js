@@ -45,7 +45,7 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[],showJeeps=
     const fit=ground?placement(o,ground):null
     const y=fit?.y??(terrain?.height??height)(x,z)
     const profile=ground&&localGround(o,y,ground)
-    const batch=tile(x,z,k).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
+    const batch=tile(x,z,k,o,y).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
     if(fit?.matrix)batch.location.copy(fit.matrix)
     if(k==='jeep'){
       if(showJeeps&&!batch.collision)previewJeep(batch.use(STEEL),fit)

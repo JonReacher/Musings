@@ -28,7 +28,11 @@ test('local brush, trail and visibility queries agree with full distance and nea
     assert.equal(w.brush(a),w.bushes.some(o=>dist2(a,o)<(1.55*o.s)**2))
     assert.equal(w.roadDistance(a.x,a.z),Math.min(5,roadDist(map.roads,a.x,a.z)))
     assert.equal(w.clear(a,b),w.trace(a,b,null,null,.385)>1)
-    assert.equal(w.visible(a,b),w.trace(a,b,height(a.x,a.z)+1.55,height(b.x,b.z)+1.31,0,true)>1)
+    // A clear ballistic lane can still cross dense brush. Compare the
+    // early-out sight query with a full optical traversal instead.
+    const sight={contrast:1}
+    const t=w.trace(a,b,height(a.x,a.z)+1.55,height(b.x,b.z)+1.31,0,true,false,sight)
+    assert.equal(w.visible(a,b),t>1&&sight.contrast>.15)
   }
 })
 

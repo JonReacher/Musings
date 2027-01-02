@@ -1,6 +1,7 @@
+import {materialOptions} from '../../ridgeline/src/combat-materials.js'
 import {featureFields} from './landscape-actions.mjs'
 import {featureTypes,featureSettings} from '../src/features.js'
-import {emptyMap,actors,singles,MAX_GUARDS} from '../../ridgeline/src/world.js'
+import {emptyMap,actors,isSolid,singles,MAX_GUARDS} from '../../ridgeline/src/world.js'
 import {editableMap} from '../../ridgeline/src/editor-state.js'
 import {createRequire} from 'node:module'
 import {labels} from '../src/trigger-options.js'
@@ -66,6 +67,8 @@ export function catalog(topic,key){
     const [name,width,depth,height]=fieldTypes[k]
     if(key&&!toolKeywords(k,name,group).includes(normalize(key)))return []
     const asset={k,name,width,depth,height,group}
+    const options=materialOptions(k,isSolid(k))
+    if(options.length)asset.combatMaterials=options
     if(k==='jeep')Object.assign(asset,{drivable:true,scale:1,limit:MAX_JEEPS,replacesAutoParking:true})
     return [asset]
   }))
