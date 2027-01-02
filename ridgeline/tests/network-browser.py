@@ -92,7 +92,7 @@ def check(browser):
     }""")
     assert typed == "P7NTJ9M8"
     pair(a, b)
-    assert b.evaluate("outbox.map(p=>JSON.parse(p)).find(p=>p.t==='ask').v") == 17
+    assert b.evaluate("outbox.map(p=>JSON.parse(p)).find(p=>p.t==='ask').v") == 18
     flush(a, b)
     assert a.evaluate("testGame.net.pending===endpoint")
     assert b.evaluate("testGame.net.stage==='requested'")
@@ -176,6 +176,7 @@ def check(browser):
     for page in (a, b):
         assert page.evaluate("testGame.sim.teams[1][0].draft.length===3 && testGame.sim.teams[1][0].mode==='hold'")
     b.keyboard.press("f")
+    b.evaluate("testGame.input.poll(.25)")
     flush(a, b)
     for page in (a, b):
         page.evaluate("advance()")
@@ -252,7 +253,7 @@ def check(browser):
     flush(a, b)
     for page in (a, b):
         assert page.evaluate("testGame.sim.players[1].name==='Vale' && testGame.sim.teams[1][1].draft.length===2")
-    b.evaluate("advance();samplePad([6]);samplePad([6,11]);samplePad()")
+    b.evaluate("advance();samplePad([6]);samplePad([6,11]);samplePad([],undefined,.25)")
     flush(a, b)
     a.evaluate("advance()")
     flush(a, b)

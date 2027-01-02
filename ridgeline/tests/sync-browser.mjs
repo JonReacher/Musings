@@ -155,7 +155,7 @@ try{
   await snapshot('route-draft')
   await js('tap(1);tick([6])')
   assert(await js('paint.some(t=>t.text==="MOVE ROUTE")'))
-  await js('tick([6,11]);tick();window.pair=s.teams[0][0]')
+  await js('tick([6,11]);tick([],undefined,8);window.pair=s.teams[0][0]')
   assert.deepEqual(await js('[pair.mode,pair.roe,s.teams[0][1].mode]'),['move','hold','follow'])
   await js('tap(8);pins.length=0;tick([],undefined,135)')
   assert.deepEqual(await js('[pair.mode,pair.reconUntil,s.reports.filter(r=>r.kind==="guard").length]'),['recon',0,4])

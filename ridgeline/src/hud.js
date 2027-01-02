@@ -22,6 +22,7 @@ import {currentStage,available,atGoal,goalStatus,goalTask,operationClock,reserve
 import {squadRoutes} from './orders.js'
 import {padLayout,aimedLabel,buttonLabel,codeName,promptFor} from './bindings.js'
 import {holdOrder,livePairs} from './commands.js'
+import {compassPoints as wind,compassPoint} from './awareness.js'
 import {liveMask,guardMarker} from './sync.js'
 import {clockText} from './menu.js'
 import {visionNames,NIGHT,THERMAL} from './vision.js'
@@ -544,7 +545,7 @@ function toolSight(c,app,p,mx,my,h,scale,levels){
 function stroke(c,x,y,r){
   c.lineWidth=1.2;c.strokeStyle=white;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke()
 }
-const wind=['N','NE','E','SE','S','SW','W','NW']
+
 function compass(c,x,y,yaw,width){
   const deg=yaw*180/PI,spacing=3.8
   const max=width/2
@@ -612,6 +613,7 @@ function squadCard(c,x,y,j,o,members,focused,accent,compact,time,shortcut,assign
     if(u.revive>0)rect(c,xx,y+52,(cols-12)*u.revive/REVIVE_TIME,2,mint)
   }
   text(c,x+w-10,y+13,lbl,focused?white:light,14,'right')
+  if(!aboard&&o.watch!=null)text(c,x+w-10,y+25,'COVER '+compassPoint(o.watch),accent,11,'right',true)
   text(c,x+w-10,y+37,state,o.preSync!=null?redID:state==='WEAPONS FREE'?GOLD:light,compact?11.5:13,'right')
 }
 
@@ -636,7 +638,7 @@ function drawGuardIDs(c,s,side,project,w,h,vision,simple){
       continue
     }
     if(!id.number){
-      c.globalAlpha=clamp(u.known,.25,1);diamond(c,v.x,v.y,5,FOE,false);c.globalAlpha=1
+      c.globalAlpha=u.known?clamp(u.known,.25,1):1;diamond(c,v.x,v.y,5,FOE,false);c.globalAlpha=1
       if(danger)tag(c,v.x,v.y-23,'STOP GUARD',FOE)
       continue
     }
@@ -707,7 +709,10 @@ function orderHints(c,app,mx,h,accent,simple){
   const identified=id!=null&&idHint(c,mx,h-50,key('identify'),app,id)
   if(!identified&&!simple){
     const armed=sim.sync[side].targets.some(t=>t.mask&(group||3))
-    fieldHints(c,mx,h,[armed?[key('clear'),'Clear IDs']:[key('identify'),'Assign ID']])
+    const pairs=livePairs(sim,side,group)
+    const hints=[armed?[key('clear'),'Clear IDs']:[key('identify'),'Assign ID']]
+    if(pairs.length)hints.push([key('quick')+' ×2',pairs.every(o=>o.watch!=null)?'Swivel':'Cover '+compassPoint(input.yaw)])
+    fieldHints(c,mx,h,hints)
   }
   const order=input.quick(),quickKey=key('quick')
   if(simple&&order.reason)return
@@ -1240,7 +1245,8 @@ export class HUD {
         for(let j=0;j<2;j++){
           const members=groupMembers(s,side,j),down=members.find(u=>!u.hp&&!u.dead)
           if(!this.orderTime&&!down)continue
-          const cmd=(modes[orders[j].mode]+' · '+activeRule(orders[j])).toUpperCase()
+          const o=orders[j],watch=o.watch==null?'':' · '+compassPoint(o.watch)
+          const cmd=(modes[o.mode]+' · '+activeRule(o)+watch).toUpperCase()
           const label=down?'+ '+secondsLeft(down)+'s':cmd
           const y=h-67+24*j,accent=down?FOE:group&&group!==j+1?light:col
           text(c,left,y,s.coop?members[0].name.toUpperCase():'0'+(j+1),accent,13,'left',true,true)

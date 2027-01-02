@@ -19,6 +19,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {setTimeout as wait} from 'node:timers/promises'
+import {guardMarker} from '../src/sync.js'
 import {Online} from '../src/network.js'
 import {KITS,seat} from '../src/kits.js'
 import {configure} from '../src/arsenal.js'
@@ -770,6 +771,9 @@ async function relayStation(){
     await until(()=>other.done)
     assert.equal(b.saved,i===2)
   }
+  // A wounded leader may fall behind. Regroup outside the extraction
+  // radius so the faster commander cannot finish the mission alone.
+  await walk(pos(-.6,-30),pos(.6,-30))
   await walk(pos(-.6,-36),pos(.6,-36))
   for(let i=0;i<60&&a.status==='live';i++)await tick()
   await until(()=>b.status==='won')
@@ -888,6 +892,18 @@ async function directOrders(h,g){
   g.command('order',[2,'silent'])
   await until(()=>h.app.sim.teams[1][1].roe==='hold')
   console.log('Manual offer, answer, approval, deployment, Hold/Regroup and independent fire rules passed.')
+  const host=h.app.sim,guest=g.app.sim
+  g.command('awareness',[1,1.25])
+  g.command('awareness',[2,-1.25])
+  await until(()=>host.teams[1][1].watch===-1.25)
+  h.sendState()
+  await until(()=>guest.teams[1][1].watch===-1.25)
+  for(const sim of [host,guest]){
+    assert.equal(sim.teams[1][0].watch,1.25)
+    assert(sim.teams[0].every(o=>o.watch==null))
+  }
+  g.command('awareness',[0,0])
+  await until(()=>host.teams[1].every(o=>o.watch==null))
   await planAndSync(h,g)
   await handoff(h,g)
 }
@@ -919,6 +935,11 @@ async function planAndSync(h,g){
     h.sendState()
     await until(()=>guest.sync[1].targets.length===i+1)
     assert.deepEqual(guest.sync[1],s.sync[1])
+    for(const sim of [s,guest]){
+      assert.deepEqual(guardMarker(sim,0,sim.units[id]),{number:0})
+      assert.equal(guardMarker(sim,1,sim.units[id]).number,i+1)
+      assert.equal(sim.sync[0].targets.length,0)
+    }
     const ids=guest.sync[1].assignments.filter(Boolean)
     assert.equal(ids.length,i||2)
     if(i)assert.equal(new Set(ids).size,i)

@@ -22,8 +22,9 @@ import {World, deploymentWorld, BOUND, at, actors, clamp, eyes, lerp, pos, round
 import {beginSearch,intelInteraction,interruptSearch,objectiveSite,reconArrival,updateIntel} from './intel.js'
 
 import {advanceOperation,beginTask,operationInteraction,operationSlot,operationSquads,operationTarget,startOperation} from './operation.js'
+import {attentionCost,settleScale,scanHeading,watchHeading} from './awareness.js'
 import {issue} from './commands.js'
-import {createSync,assignedGuard,updateSync,releaseSync,markGuard} from './sync.js'
+import {createSync,assignedGuard,updateSync,releaseSync,markGuard,markContact,ageMarks} from './sync.js'
 import {beginRecon,updateRecon,reconHeading,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
 import {attachSites,advanceSites,battlefieldSites} from './environment-sites.js'
@@ -469,12 +470,11 @@ export class Mission {
   ping(side,p,kind='mark',tagged=false){
     const loc=sanitizePoint(p,this.world.bound),leader=this.players[side]
     if(!loc||!leader||leader.hp<=0)return
-    let g=this.units[p.id]
+    const g=Number.isSafeInteger(p.id)&&this.units[p.id]
     const valid=g&&g.role==='guard'&&g.hp>0&&dist2(g,p)<9&&(tagged||seesGuard(this.world,leader,g))
     if(valid){
+      markContact(g,side,tagged?TAG_TIME:14,tagged)
       if(kind==='mark')markGuard(this,side,g)
-      if(tagged)g.tagged=TAG_TIME
-      g.known=Math.max(g.known,tagged?TAG_TIME:14)
     }
     this.pings[side]={...loc,kind,life:12,id:valid?g.id:null}
     this.emit('ping',{side,enemy:!!valid});this.message(leaders[side]+(kind==='danger'?' marked danger':kind==='rally'?' set a rally point':valid?' marked a guard':' marked a position'))
@@ -545,6 +545,10 @@ export class Mission {
     }
     if(cause!=='blood')this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head,cause,angle:u.hurtAngle})
     if(u.hp===0){
+      if(u.role==='guard'){
+        u.known=u.tagged=0;u.marks=null
+        for(const ping of this.pings)if(ping?.id===u.id)ping.id=null
+      }
       if(u.side===2&&from.side<2)recordLoss(this,u)
       if(this.forces&&u.side===2&&from.side<2)witnessLoss(this,u)
       if(u.transport!=null)exitJeep(this,this.jeeps[u.transport],true)
@@ -759,6 +763,7 @@ export class Mission {
       u.aimTarget=id;u.aim=true;u.burst=0
       u.settle=u.battle?.33+this.random()*.27:u.side===2?(.55+this.random()*.35)/this.dials[1]:
         (prepared||v?.firedUntil>this.time) ? .14+this.random()*.09 : .24+this.random()*.13
+      if(order?.watch!=null)u.settle*=settleScale(order.watch,dir)
       if(u.side===2||fieldSoldier(this,u)){
         if(u.kit==='recon')u.settle*=1.32
         if(u.kit==='engineer'&&dist2(u,target)<14**2)u.settle*=.72
@@ -894,11 +899,12 @@ export class Mission {
     for(const g of this.guards){
       if(g.hp<=0)continue
       const d=dist2(a,g),reply=answering(this,a,g),near=d<=this.squadRange**2
-      const tagged=g.known>0||g.tagged>0||o.preSync!=null&&
+      const tagged=(this.coop?g.marks?.[a.side]>0:g.known>0||g.tagged>0)||o.preSync!=null&&
         this.sync[a.side].targets.some(t=>t.id===g.id&&t.mask & (1<<groupOf(a)))
       if(d>sightLimit(this)**2||!near&&!reply&&!tagged)continue
       if(!seesTarget(this.world,a,g))continue
-      const priority=d*(reply?.18:tagged?.55:1)
+      const focus=o.watch==null?1:attentionCost(o.watch,bearing(a,g))
+      const priority=d*focus*(reply?.18:tagged?.55:1)
       if(priority<nearest){nearest=priority;a.attention=g.id}
       if(o.preSync!=null||!reply&&(o.roe!=='free'||!near))continue
       if(!near&&d>orderedRange(this.world,a)**2)continue
@@ -1021,6 +1027,8 @@ export class Mission {
             if(!this.steer(a,dest,speed,dt,.55,false))arrived=false
           }
         }
+        // Let the eyes settle on the last step or contact before sweeping.
+        if(a.moving>.1||combat||this.units[a.attention]?.hp>0)a.scanAfter=this.time+1
         if(assigned){
           const dir=bearing(a,assigned)
           turn(a,dir,dt)
@@ -1029,12 +1037,13 @@ export class Mission {
         else{
           lowerRifle(a)
           const contact=this.units[a.attention]
-          // Face the actual step after collision and crossfire avoidance.
-          // Animation eases the pivot. At rest, leave the last heading alone.
-          if(a.moving>.1&&a.previous&&!a.shelter)a.yaw=bearing(a.previous,a)
+          // Travel, cover and live fire take precedence over idle observation.
+          if(a.moving>.1&&a.previous&&!a.shelter)a.heading=a.yaw=bearing(a.previous,a)
+          else if(a.shelter)turn(a,bearing(a,a.shelter.danger),dt)
+          else if(o.watch!=null)turn(a,watchHeading(a,o.watch,this.time,contact?.hp>0?bearing(a,contact):null),dt)
           else if(contact?.hp>0)turn(a,bearing(a,contact),dt)
           else if(o.mode==='recon')turn(a,reconHeading(this,a),dt)
-          else if(a.shelter)turn(a,bearing(a,a.shelter.danger),dt)
+          else if(this.time>(a.scanAfter??1))turn(a,scanHeading(a,this.time),dt,1.6)
         }
       }
       if(live&&arrived&&o.mode==='move'&&!o.paused){
@@ -1113,8 +1122,7 @@ export class Mission {
       if(u.injuryTime>0)u.injuryTime=Math.max(0,u.injuryTime-dt)
       if(u.blastTime>0)u.blastTime=Math.max(0,u.blastTime-dt)
       if(u.suppression||u.pinTime)recoverPressure(this,u,dt)
-      if(u.known>0)u.known=Math.max(0,u.known-dt)
-      if(u.tagged>0)u.tagged=Math.max(0,u.tagged-dt)
+      if(u.known>0||u.tagged>0)ageMarks(u,dt)
       if(u.routeTime>0)u.routeTime=Math.max(0,u.routeTime-dt)
       if(u.melee>0)u.melee=Math.max(0,u.melee-dt)
       if(u.reload>0)advanceReload(this,u,dt)

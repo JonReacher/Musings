@@ -41,7 +41,7 @@ Standard issue includes an M17 sidearm and an OKC-3S knife for every squad membe
 
 Changes take effect immediately. The last lineup stays on this browser and device if local storage is available. If the screen says **Session only**, you can still play. Existing saved roles receive their issued primary and M17. Loadouts belong to the squad, so sharing a mission file leaves the recipient’s lineup intact.
 
-Use matching builds with co-op protocol 17. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
+Use matching builds with co-op protocol 18. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
 
 A confirmed mission locks both lineups. A returning guest resumes the existing Bravo soldiers with their current health, weapons and supplies. Restarting the mission restores the deployed loadouts and clears placed mines and vehicle damage. Leaving the mission makes setup available again.
 
@@ -70,6 +70,7 @@ The table shows chest damage against a 60 HP soldier at two distances. Damage ch
 | Select the first or second soldier in co-op, or pair in solo | 2 or 3 | D-pad left or right |
 | Select everyone you command | 1 | Repeat the selected direction |
 | Move here or start a planned route | F or middle click | Hold LT and click RS |
+| Cover direction / Head on a swivel | Double-tap F or double-click middle mouse | Hold LT and double-click RS |
 | Hold position or regroup | H | Tap D-pad down |
 | Toggle the fire rule | T | Tap D-pad up |
 | Assign or remove a numbered ID | Aim with right mouse and press Z | Hold LT and click LS |
@@ -82,6 +83,8 @@ For Xbox D-pad commands, lower the sights first. Hold **Q** or **LB** to point a
 - **↑ Hold position** stops the selection. **↓ Regroup** brings them back into formation.
 - **← Hold fire** is the starting rule. Soldiers defend the squad when fired upon.
 - **→ Weapons free** lets soldiers engage visible enemies within **Settings → Squad orders → Squad skill range**. The range is adjustable from 5 to 150 m. In co-op, the host sets it for both squads.
+
+**[Cover direction](README.md#cover-direction-and-head-on-a-swivel)** records your bearing on the second press. Repeat on a focused selection to resume scanning. Movement, cover, fire rules and numbered assignments continue.
 
 **Numbered shots** work under either rule. Assign IDs while aiming and check the numbers beside your soldiers. With one ID, everyone assigned who has a clear shot fires with you. With several, aim at your own target and let the assigned soldiers cover the others. Firing clears the IDs.
 
@@ -99,7 +102,7 @@ After contact, followers can leave formation to revive a squadmate within 25 m o
 
 - **Rifleman** carries two field dressings. Each charge restores up to 30 HP and 30 percentage points of blood to every stabilized, conscious friendly in reach within 4 m, including the user. AI Riflemen treat when someone has 45 HP or less or 70% blood or less and combat has cleared. They wait at least four seconds after a leader stabilizes. Anyone can [bandage themselves](GUNPLAY.md#wounds-and-treatment) without a charge. Downed soldiers need a five-second revive, which any role can perform.
 - **Support** supplies both weapons of every eligible friendly within 5 m, including the user. Each pack adds up to three magazines per firearm, capped at its full reserve. AI Support helps when either weapon has one spare magazine or less. Ammo packs leave equipment charges unchanged.
-- **Recon** has three spotting scope scans. Take control of the soldier and scan to tag visible guards up to 100 m away for 18 seconds. Both squads see the tags. A scan can also assign numbered IDs while slots are available. AI squadmates report sightings without tagging guards.
+- **Recon** has three spotting scope scans. Take control of the soldier and scan to tag visible guards up to 100 m away for 18 seconds. Both human players see the tags. A scan can also assign numbered IDs to your squad while slots are available. AI squadmates report sightings without tagging guards.
 - **Engineer · Anti-vehicle** gets two M136 AT4 shots with a 5 m blast radius. One direct hit disables an unarmored truck or damages a carrier. A second hit disables the carrier.
 - **Engineer · Anti-armor** carries one M3 MAAWS round with a 6 m blast radius. A direct hit disables either vehicle.
 - **Engineer · Grenadier** carries six M32A1 MGL rounds with a 6 m blast radius. The dotted arc previews the flight. A moving target or ally can still enter the path after you fire.

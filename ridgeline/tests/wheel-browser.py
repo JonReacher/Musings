@@ -153,7 +153,17 @@ def test_commands(p):
     assert js('[...document.querySelectorAll("[data-do=map-order]")].map(s=>s.dataset.cmd)') == ['route','recon','clearDraft','undoPoint']
     assert 'Move route' in tab.locator('.tm-plan').text_content()
     keys.press('Tab')
+    js('g.input.yaw=0')
     keys.press('f')
+    js('g.input.yaw=1.2')
+    keys.press('f')
+    assert js('g.sim.teams[0].map(o=>o.watch??null)') == [1.2, None]
+    js('g.input.unlocked=true')
+    mouse.dblclick(*center('#world'), button='middle')
+    assert js('g.sim.teams[0][0].watch==null && g.sim.teams[0][0].draft.length===3')
+    keys.press('f')
+    for _ in range(7):
+        poll()
     assert js('g.sim.teams[0].map(o=>[o.points.length,o.draft.length,o.roe])') == [[3,0,'hold'],[0,0,'hold']]
     assert js('g.sim.teams[0][0].points[2].recon')
     keys.press('Tab')
@@ -184,7 +194,8 @@ def test_commands(p):
     pad(1)
     poll([6])
     poll([6,11])
-    poll()
+    for _ in range(7):
+        poll()
     assert js('g.sim.teams[0][1].points[0].recon')
     assert js('g.sim.teams[0][1].mode') == 'move'
     # Controller views have no spare scrolling stick. Keep the chart, route

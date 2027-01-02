@@ -155,6 +155,7 @@ export function triggerAction(input,entry,down){
     return
   }
   if(!down)return
+  if(['all','pair1','pair2','roe','hold'].includes(id))input.router.commitMove()
   if(dial[id])return input.adjustScope(dial[id])
   if(wheelSlot[id]!=null)return app.radial.hover(wheelSlot[id])
   if(mapSlot[id]!=null)return app.mapUI.select(mapSlot[id])
@@ -192,11 +193,7 @@ export function triggerAction(input,entry,down){
     case 'vision':return input.cycleVision()
     case 'hold':return app.hold()
     case 'roe':return app.order('roe')
-    case 'quick':{
-      const order=input.quick()
-      if(order.reason)return app.feedback(order.reason)
-      return app.command('quick',app.group,order.id,order.point)
-    }
+    case 'quick':return input.router.quick(entry)
     case 'binos':case 'binStow':return input.optics(id==='binos')
     case 'binTag':return app.shotTap()
     case 'binZoom':return input.magnify()

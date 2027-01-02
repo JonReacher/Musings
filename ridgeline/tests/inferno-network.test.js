@@ -72,13 +72,13 @@ test('Ash Crossing negotiates its key, while same-name custom maps still transfe
   assert.match(g.lastError,/invalid mission/i)
 })
 
-test('protocol 17 guests with older battlefield support can play classic maps only',t=>{
+test('protocol 18 guests with older battlefield support can play classic maps only',t=>{
   for(const active of [false,true])for(const inferno of [undefined,1,2,3,4]){
     const net=client(t),channel=new EventEmitter(),packets=[]
     if(!active)net.map=emptyMap()
     Object.assign(channel,{open:true,send:text=>packets.push(JSON.parse(text)),close(){this.open=false}})
     net.bind(channel)
-    net.receive(channel,{t:'ask',v:17,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1,inferno})
+    net.receive(channel,{t:'ask',v:18,ticket:'0123',landform:2,population:1,environment:1,theater:1,operations:1,inferno})
     net.accept()
     if(active)assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
     else assert.equal(packets[0].t,'manifest')
@@ -245,7 +245,7 @@ test('a full territorial roster fits the relay and a new Bravo gets the live res
   for(const u of s.units)Object.assign(u,{moving:2.9,alert:1,hit:.3,known:19,target:28,flash:.18,reload:1.2})
   const route=()=>Array.from({length:MAX_STOPS},(_,j)=>({x:-Math.PI/(j+1),z:-Math.E*(j+1),recon:true}))
   for(const o of s.teams.flat())Object.assign(o,{
-    mode:'recon',roe:'hold',preSync:'hold',reconUntil:s.time+6,
+    mode:'recon',roe:'hold',preSync:'hold',watch:-Math.PI/3,reconUntil:s.time+6,
     points:route(),draft:route()
   })
   s.sync=s.players.map((_,side)=>({
@@ -647,7 +647,7 @@ test('full battlefield, 18 mines, guard reports and 48 route pins still fit the 
   s.battlefield.incident={point:1,until:13466.55,kind:'contested'}
   for(let i=0;i<12;i++)s.battlefield.craters.push({x:-400+i,z:-405+i,radius:12,until:s.time+20})
   for(const o of s.teams.flat())Object.assign(o,{
-    mode:'recon',roe:'hold',preSync:'hold',reconUntil:s.time+6,
+    mode:'recon',roe:'hold',preSync:'hold',watch:-Math.PI/3,reconUntil:s.time+6,
     points:route(),draft:route()
   })
   s.reports=[...s.guards,...s.intel,{id:-1}].map(({id})=>({
@@ -664,7 +664,7 @@ test('full battlefield, 18 mines, guard reports and 48 route pins still fit the 
   }
   for(const [kind,count] of [['smoke',6],['structure',4],['wreck',4],['flare',1]])
     for(let i=0;i<count;i++)placeSite(s.environmentFx,'environment.'+kind,{x:-410+i*8,z:400,y:1})
-  for(const u of s.guards)Object.assign(u,{crouch:true,aim:true,flash:.17,tagged:15,reload:1.75})
+  for(const u of s.guards)Object.assign(u,{crouch:true,aim:true,flash:.17,marks:[19,15],tagged:15,reload:1.75})
   assert(JSON.stringify(snapshot(s,43512)).length>15900)
   h.sendState()
   const packet=h.partner.packets.at(-1)

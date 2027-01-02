@@ -85,7 +85,7 @@ test('a distant tag changes the direction of attention without granting fire per
   a.yaw=-1
   s.inputs[0].yaw=-Math.PI/2
   ticks(s,30)
-  assert.equal(a.yaw,-1)
+  assert.equal(a.attention,null)
   g.tagged=g.known=3
   ticks(s,36)
   assert(Math.abs(diff(a.yaw,bearing(a,g)))<.05)
@@ -97,22 +97,24 @@ test('a distant tag changes the direction of attention without granting fire per
   assert.equal(shots(s).length,0)
 })
 
-test('idle followers keep their own heading until the wedge moves after three steady seconds',()=>{
+test('idle followers scan independently until the wedge moves after three steady seconds',()=>{
   const s=field(),a=s.squads[0][0],input=s.inputs[0],start=pos(a.x,a.z),initial=a.yaw
   input.yaw=Math.PI/2
   ticks(s,75)
   assert.equal(dist(a,start),0)
-  assert.equal(a.yaw,initial)
+  assert.equal(a.heading,initial)
+  assert.notEqual(a.yaw,initial)
   input.yaw=-Math.PI/2
   ticks(s,89)
   assert.equal(dist(a,start),0)
-  assert.equal(a.yaw,initial)
+  assert.equal(a.heading,initial)
+  assert.notEqual(a.yaw,initial)
   ticks(s,20)
   assert(dist(a,start)>1)
   assert(Math.abs(diff(a.yaw,bearing(a.previous,a)))<.01)
 })
 
-test('solo and co-op soldiers face their own steps on orders and regroup, then stay facing that way',()=>{
+test('solo and co-op soldiers face their own steps on orders and regroup, then scan around that heading',()=>{
   for(const coop of [false,true]){
     const s=new Mission(emptyMap(),{coop})
     const soldiers=s.squads.flat()
@@ -133,10 +135,11 @@ test('solo and co-op soldiers face their own steps on orders and regroup, then s
       }
       ticks(s,150)
       assert(soldiers.every(a=>!a.moving))
-      const headings=soldiers.map(a=>a.yaw)
+      const headings=soldiers.map(a=>a.heading)
       for(const p of s.players)s.inputs[p.side].yaw+=p.side?-1.5:1.5
       ticks(s,cmd==='move'?120:45)
-      assert.deepEqual(soldiers.map(a=>a.yaw),headings)
+      assert.deepEqual(soldiers.map(a=>a.heading),headings)
+      assert(soldiers.some((a,j)=>Math.abs(diff(a.yaw,headings[j]))>.4))
     }
   }
 })

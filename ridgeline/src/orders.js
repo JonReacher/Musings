@@ -5,6 +5,8 @@ export const actions={
   follow:['Regroup','group','Return to formation and follow me.','movement'],
   silent:['Hold fire','quiet','Fire only in response to an attacker or a numbered sync shot.','contact'],
   roe:['Fire rule','switch','Switch between Hold fire and Weapons free.','contact'],
+  cover:['Cover direction','eye','Watch the compass heading you face.','contact'],
+  swivel:['Head on a swivel','eye','Scan all around.','contact'],
   move:['Move here','move','Move to the point in your sights.','movement'],
   moveRoute:['Move route','march','Follow the planned stops under the current fire rule.','movement'],
   route:['Add waypoint','route','Plan a stop without moving.','movement'],

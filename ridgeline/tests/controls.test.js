@@ -214,6 +214,7 @@ test('move and route shortcuts send the actual selection, and arrow keys point a
   input.mode='ads'
   input.app.group=1
   tap('Pad11')
+  r.advance(.25)
   assert.deepEqual(events.splice(0),[
     ['quick',2,'move',point],['quick',2,'move',point],['quick',1,'moveRoute',null]
   ])
@@ -221,5 +222,25 @@ test('move and route shortcuts send the actual selection, and arrow keys point a
     input.mode=mode
     for(const direction of ['Up','Right','Down','Left'])tap('Arrow'+direction)
     assert.deepEqual(events.splice(0),[0,1,2,3].map(slot=>[mode,slot]))
+  }
+})
+
+test('Move double taps capture the second heading, never an intervening move or route',()=>{
+  for(const [key,mode] of [['KeyF','field'],['Mouse1','ads'],['Pad11','scope'],['Pad11','variable'],['KeyR','field']]){
+    const {input,r}=inputTest(key==='KeyR'?{'quick.0':bind('KeyR'),'reload.0':null}:{})
+    const calls=[]
+    input.mode=mode
+    input.trigger=(e,down)=>triggerAction(input,e,down)
+    input.quick=()=>input.yaw===0?{reason:'Aim at terrain'}:{id:'moveRoute',point:null}
+    Object.assign(input.app,{group:1,command:(...args)=>calls.push(args),feedback:msg=>calls.push(msg)})
+    const press=()=>{r.press(key,[]);r.release(key)}
+    input.yaw=0;press();r.advance(.12);input.yaw=1;press()
+    input.app.group=2;press();r.advance(.08);input.yaw=-2;press()
+    r.advance(.4)
+    assert.deepEqual(calls,[['awareness',1,1],['awareness',2,-2]])
+    press();r.advance(.15);r.cancelPending();r.advance(.2)
+    assert.equal(calls.length,2)
+    press();input.mode='field';input.yaw=0;r.advance(.26)
+    assert.deepEqual(calls[2],['quick',2,'moveRoute',null])
   }
 })

@@ -74,9 +74,9 @@ try{
   await js('tap(1);tick([0],undefined,3)')
   assert.equal(await js('g.screen'),'brief') // Holding A must not deploy too.
   assert.match(await page.locator('.brief-hint').innerText(),/LB/)
-  // One step up from Deploy changes time. Then move past difficulty to
+  // Step past Fog from Deploy to change time. Then move past difficulty to
   // Mission and choose the saved rescue without leaving the controller.
-  await js('tick();tap(12);tap(15)')
+  await js('tick();tap(12);tap(12);tap(15)')
   assert.equal(await js('g.night'),true)
   assert.match(await page.locator('.brief-hint').innerText(),/THERMAL/i)
   await js('tap(14);tap(12);tap(12);tap(15);tap(0)')
@@ -141,15 +141,17 @@ try{
   await page.keyboard.press('Escape')
   assert.match(await page.locator('#pad-state').innerText(),/unavailable/i)
   await fieldChecks(js)
+  await awarenessChecks(js)
   await squadChecks(js)
   assert.deepEqual(errors,[])
   console.log('Xbox sprint, IDs, switching, optics, knife, LS wheel, recon routes, aimed movement, reconnect and rescue passed.')
 }finally{await browser.close()}
 
 async function fieldChecks(js){
+  // Practice preserves the authored short sightlines instead of moving spawns to safety.
   const encounter=emptyMap()
   encounter.items.push(item('guard',-9,54.2))
-  await js(`window.denyPads=false;tick();g.start(${JSON.stringify(encounter)})
+  await js(`window.denyPads=false;tick();g.practice=true;g.start(${JSON.stringify(encounter)})
     window.lead=g.sim.players[0];window.nextSoldier=g.sim.squads[0][0];window.enemy=g.sim.guards[0]
     g.input.yaw=0;g.input.pitch=-.12;poll();poll([10],forward)`)
   assert(await js('g.input.sample(.02).sprint && !g.sim.sync[0].targets.length'))
@@ -165,8 +167,28 @@ async function fieldChecks(js){
   assert(await js('g.sim.players[0]===nextSoldier && g.input.actor===nextSoldier.id'))
 }
 
+async function awarenessChecks(js){
+  const field=emptyMap()
+  field.items.push(item('guard',-12,34),item('guard',10,34))
+  await js(`g.start(${JSON.stringify(field)},0,true)
+    window.i=g.input;window.team=g.sim.teams[0];poll()
+    g.order('hold');g.order('free')
+    // Keep RT held while choosing a soldier and raising the sights.
+    window.cover=(button,yaw)=>{
+      poll([7,button]);poll([7]);poll([7,6,11]);poll([7,6])
+      i.yaw=yaw;poll([7,6,11]);poll([7])
+    }
+    tick([7],undefined,7);cover(14,1.4);tick([7],undefined,3);cover(15,-1.3);tick([7],undefined,5)`)
+  assert.deepEqual(await js('team.map(o=>[o.watch,o.mode,o.roe])'),[[1.4,'hold','free'],[-1.3,'hold','free']])
+  assert(await js('g.sim.stats.shots>4&&g.sim.stats.commands===4&&g.sim.teams[1].every(o=>o.watch==null)'))
+  assert(await js('g.hud.log.some(m=>m.text.includes("Pike  /  Cover W 286°"))'))
+  await js('poll([7,6,11]);poll([7,6]);poll([7,6,11]);poll();tick()')
+  assert.deepEqual(await js('team.map(o=>o.watch??null)'),[1.4,null])
+  assert(await js('g.hud.log.some(m=>m.text.includes("Head on a swivel"))'))
+}
+
 async function squadChecks(js){
-  await js(`g.start(g.library[1])
+  await js(`g.practice=false;g.start(g.library[1])
     window.i=g.input;window.r=g.radial;window.team=g.sim.teams[0];window.commander=g.sim.players[0]
     window.orders=()=>g.sim.stats.commands
     window.north=[0,-1,0,0];window.south=[0,1,0,0];window.west=[-1,0,0,0];window.east=[1,0,0,0]
@@ -192,7 +214,7 @@ async function squadChecks(js){
   // the same sample should be enough, even with the stick held down.
   await js('g.settings.cyclePairs=false;push(14);push(11);push(5)')
   assert.equal(await js('orders()'),0)
-  await js('window.aimed=i.quick().point;poll([6,11]);poll([6,11]);poll()')
+  await js('window.aimed=i.quick().point;poll([6,11]);poll([6,11]);poll();poll([],undefined,.25)')
   assert.equal(await js('orders()'),1)
   assert.deepEqual(await js('[team[0].points[0],team[1].mode]'),[await js('aimed'),'follow'])
   await js('tick()')
@@ -263,7 +285,7 @@ async function squadChecks(js){
     poll([6,7,10],[0,-1,1,0]);window.exit=i.sample(.1)`)
   assert.deepEqual(await js('[g.screen,team[1].mode,team[1].draft.length,exit.z,exit.sprint,exit.fire,exit.aim,i.yaw]'),
     ['game','hold',3,0,false,false,false,0])
-  await js('poll();poll([6]);poll([6,11]);poll()')
+  await js('poll();poll([6]);poll([6,11]);poll();poll([],undefined,.25)')
   assert.deepEqual(await js('[team[0].mode,pair.mode,pair.roe,pair.points.map(p=>!!p.recon),pair.draft.length]'),
     ['hold','move','hold',[false,true,false],0])
   await js('poll([6,7],[0,-1,0,0])')

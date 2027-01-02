@@ -111,7 +111,7 @@ Open **Squad & armory** on the title screen or **Squad setup** in a briefing, ed
 | --- | --- | --- |
 | Rifleman | M4A1 | Field dressings for yourself and nearby allies |
 | Support | M249 Para | Ammo packs for both squads’ primaries and sidearms |
-| Recon | Mk 13 Mod 7 | Spotting scope to tag visible guards for both squads |
+| Recon | Mk 13 Mod 7 | Spotting scope to tag visible guards for both players |
 | Engineer | HK MP7A2 | M136 AT4, M3 MAAWS, M32A1 MGL or M86 PDM, depending on specialty |
 
 **Open the Armory** with **W** or Xbox **RT**. Try a Rifleman’s **M4A1 → Presets → Field patrol**. Preview with ↑ ↓, then click the item or press **Enter** or Xbox **A** to equip it. Use **F** or Xbox **X** to inspect the model. Press **N** or **D-pad up** to flip its magnifier. **Q / E** or **LB / RB** moves between Primary, Sidearm, Gear and Enemy intel. In **Presets**, save a favorite with **S** or a left-stick click. See the [weapon roster, attachment guide and presets](ARMORY.md).
@@ -164,7 +164,7 @@ Each commander leads **two AI soldiers**. Alpha starts with **Vega** and **Pike*
 
 Co-op uses your lead and the first two squadmate loadouts. Your last two loadouts stay saved for solo missions, where you still command two pairs.
 
-1. Both leaders should load the same build. This update uses co-op protocol 17. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
+1. Both leaders should load the same build. This update uses co-op protocol 18. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
@@ -223,7 +223,7 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 
 **Fire discipline.** Both squads start on **Hold fire**. Soldiers defend themselves and their squad when fired upon. **Weapons free** lets them engage visible enemies within the **Squad skill range** set under **Settings → Squad orders**. The default is 100 ft (about 30 m). The host sets the range for both co-op squads. Soldiers can return fire at more distant attackers. Numbered shots work under either rule.
 
-**Following.** Crouch to tighten the wedge. Stand to spread it out again. Soldiers face their direction of travel and keep their last heading when they stop. They can still turn to watch nearby threats or tagged enemies. The wedge waits about three seconds before repositioning around a new heading. Moving forward shortens that wait to about 0.4 seconds.
+**Following.** Crouch to tighten the wedge. Stand to spread it out again. Soldiers face their direction of travel. Once stationary, they check around their last bearing or return to their assigned sector. The wedge waits about three seconds before repositioning around a new heading. Moving forward shortens that wait to about 0.4 seconds.
 
 **Enemy sight.** On every difficulty, enemies can engage exposed soldiers out to **250 ft (76.2 m)**. Crouching makes you harder to spot at the edge of a patrol’s view. Use brush, smoke or solid cover to break contact. Newly engaged enemies begin with wide fire for 6 seconds on Scout, 4 on Regular or 3 on Veteran. Their aim then tightens over about five seconds in the open. Take cover, go prone or pin the shooter before that happens. A lucky early hit can still kill. See [firefight tuning](GUNPLAY.md#firefight-tuning).
 
@@ -243,7 +243,7 @@ A downed soldier has **at most 60 seconds** for rescue. Active blood loss can le
 
 **Vision.** Press **O** or release **LT** and hold **D-pad down** for half a second. Each press cycles from normal sight to green night vision, white-hot thermal and back to normal. Night vision brings out detail in shade. Thermal shows exposed people through gaps in cover. Friends, guards and the captive all give off heat. Switching vision never marks a target or changes your teammate’s view. The mode stays on when you switch soldiers and resets on deployment.
 
-**Finding guards.** Use binoculars or take control of a Recon soldier and scan with the spotting scope. Both squads see your tags, and guards receive numbered IDs for your squad while slots are available. AI squadmates can report contacts by radio or at a Recon point without marking enemies on your HUD or map.
+**Finding guards.** Use binoculars or take control of a Recon soldier and scan with the spotting scope. Both human players see your marks. Guards receive numbered IDs for your squad while slots are available. AI squadmates can report contacts by radio or at a Recon point without marking enemies on your HUD or map.
 
 **Stealth.** Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall, fence, barrier or sandbag row with room to land.
 
@@ -280,6 +280,7 @@ These are the defaults. Use **Settings → Bindings** to customize them.
 | Choose a grenade | Scroll or press N | D-pad left or right |
 | Throw or cancel | Release U to throw, right click or Esc to cancel | Release B to throw, X to cancel |
 | Move here or move route | F or middle click | Hold LT and click RS |
+| Cover direction / Head on a swivel | Double-tap F or double-click middle mouse | Hold LT and double-click RS |
 | Revive nearby casualty | Hold E for 5 s | Hold A for 5 s |
 | Switch soldier | Z without aiming, 4–5 in co-op or 4–7 solo | Double-tap Y |
 | Vault a low wall, fence, barrier or sandbags | Space | A near cover |
@@ -309,6 +310,16 @@ Hold **LB** or **Q**, point with **LS** or the mouse and release. You can also t
 
 Use **D-pad left/right** or **2/3** to choose a pair in solo or a named soldier in co-op. Repeat the direction or press **1** for everyone. When opening the wheel mid-stride, center LS first.
 
+### Cover direction and Head on a swivel
+
+Select a pair or soldier, face a sector and double-tap **F**, double-click **middle mouse**, or hold **LT** and double-click **RS**. The second press captures your compass heading, even if you’re looking above the horizon. The order receipt gives the bearing in degrees. The squad card keeps the compass direction visible as you turn away.
+
+Try covering two approaches under fire. Press **2**, face the road and double-tap **F**. Press **3**, face the alley and double-tap **F**. Double-tap again on a focused selection to restore **Head on a swivel**, the default. If only part of a selection is focused, the double tap puts everyone on the current bearing.
+
+The two presses must start within 250 ms. A single press waits that long and uses the original destination and recipients. A double tap leaves your active movement, planned stops, cover, fire rules and numbered shots in place. Soldiers face their steps in transit and resume watch when stationary. Switching soldiers keeps the sector with the command slot.
+
+A focused rifle favors visible threats near the assigned heading and settles faster there. The delay increases smoothly toward the rear, on top of the time needed to turn. Soldiers can still respond in any direction. Visibility, engagement range and damage stay the same.
+
 ### Tactical map
 
 1. Open the map with **View** or **Tab** and select the recipients. Move the cursor with **RS** or the mouse. Hold **LT** for fine movement. Use **RT** or **Z** to zoom.
@@ -319,6 +330,10 @@ Use **D-pad left/right** or **2/3** to choose a pair in solo or a named soldier 
 At a **Recon point**, soldiers scan for six seconds before resuming travel. At a final Recon point they stay on watch and report sightings. Sending two soldiers to a case with a final Recon point lets them copy intel.
 
 ### Numbered sync shots
+
+In co-op, both human players see tags in the field and on the map. Your own IDs take priority. A partner’s visible ID appears as an unnumbered contact. It uses no rifle or ID slot on your team and gives your AI no extra sighting or targeting priority. You can independently ID the same guard.
+
+Binocular tags last 25 seconds and Recon scans last 18 seconds. Each leader’s timer expires separately, along with any ID created automatically by that tag. A manual ID stays assigned until cleared, fired or lost. Removing the final assignment on a guard retracts your mark. A volley releases your rifles while optical tags run out normally.
 
 Hold **LT** to aim down sights and click **LS** on a visible guard. On keyboard and mouse, hold **right click** and press **Z**. This assigns a red ID for the selected soldiers. You can mark one target per standing squad member, including yourself, up to three in co-op or five solo.
 

@@ -1,4 +1,5 @@
 import {COOP_ROSTER_SIZE,groupOf} from './squad.js'
+import {validHeading} from './awareness.js'
 import {capacity} from './sync.js'
 import {driveJeep,placeCrew,topSpeed,reverseSpeed} from './jeeps.js'
 import {packSites,readSites,validSites} from './environment-sites.js'
@@ -46,8 +47,8 @@ import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-// Both peers must agree on movement intent, sync IDs and the two fire rules.
-const VERSION=17
+// Both peers must agree on watch orders and the ownership of shared marks.
+const VERSION=18
 // The first terrain build sent boolean true. Its one-cell rock faces have
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
@@ -235,10 +236,24 @@ function readMedical(u,row){
   u.blood=blood;u.bleeding=bleeding;u.bandage=bandage;u.woundTime=clock/1000
   u.drop=x==null?null:{x,z,y,ammo,reserve}
 }
+// Three decisecond clocks fit in the existing numeric contact slot.
+// Round live marks up so a replica never drops one before the host.
+function packMarks(u){
+  if(!u.marks||!u.hp)return 0
+  return Math.ceil(u.marks[0]*10)+256*Math.ceil(u.marks[1]*10)+65536*Math.ceil(u.tagged*10)
+}
+function readMarks(u,value){
+  if(u.role!=='guard')return
+  const ticks=n=>Math.min(n&255,TAG_TIME*10)/10
+  const live=u.hp>0&&Number.isSafeInteger(value)&&value>0&&value<=0xffffff
+  u.marks=live?[ticks(value),ticks(value>>8)]:null
+  u.known=live?Math.max(...u.marks):0
+  u.tagged=live?Math.min(u.known,ticks(value>>16)):0
+}
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
-    (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.tagged?32:0)|(u.waiting?64:0)|(u.prone?128:0),
-    quant(u.moving,10),quant(u.known,10),quant(u.alert),quant(u.flash),quant(u.hit),
+    (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.waiting?64:0)|(u.prone?128:0),
+    quant(u.moving,10),packMarks(u),quant(u.alert),quant(u.flash),quant(u.hit),
     u.target??-1,u.rescue??-1,
     ...(u.side<2?[quant(u.pitch,1000),u.ammo,u.reserve,quant(u.reload,1000),quant(u.cool,1000),quant(u.hurtAngle,1000),
       quant(u.revive),quant(u.down),u.slot,u.reviver??-1,u.zoom,quant(u.melee),quant(u.lift),
@@ -647,7 +662,8 @@ function readSync(sim,side,raw){
     const g=sim.units[t.id]
     if(g?.role!=='guard'||g.hp<=0||!Number.isInteger(t.number)||t.number<1||t.number>size||
       ![1,2,3].includes(t.mask)||targets.some(v=>v.id===t.id||v.number===t.number))continue
-    targets.push({id:t.id,number:t.number,mask:t.mask})
+    if(t.timed===true&&!g.marks?.[side])continue
+    targets.push({id:t.id,number:t.number,mask:t.mask,...(t.timed===true?{timed:true}:{})})
   }
   const limit=capacity(sim,side)
   if(targets.length>limit)targets.length=limit
@@ -675,6 +691,7 @@ const readStops=(v,world)=>Array.isArray(v)?v.slice(0,MAX_STOPS).map(p=>{
 function readOrders(raw,world){
   const o=orders()
   if(!raw)return o
+  if(validHeading(raw.watch))o.watch=raw.watch
   o.mode=oneOf(raw.mode,modes,'hold')
   o.roe=oneOf(raw.roe,roes,o.roe)
   if(oneOf(raw.preSync,roes,null))o.preSync=o.roe
@@ -872,7 +889,7 @@ export class Replica {
     sim.teams=sim.teams.map((side,n)=>side.map((_,j)=>readOrders(data.teams?.[n]?.[j],sim.world)))
     sim.pings=[0,1].map(j=>{
       const ping=data.pings?.[j],loc=sanitizePoint(ping,sim.world.bound)
-      if(!loc)return null
+      if(!loc||!Number.isFinite(ping.life)||ping.life<=0)return null
       return {...loc,kind:['danger','mark','rally'].includes(ping.kind)?ping.kind:'mark',
         life:num(ping.life,0,12),id:Number.isSafeInteger(ping.id)?ping.id:null}
     })
@@ -889,8 +906,8 @@ export class Replica {
       if(sim.operation||u.battle)u.waiting=!!(b&64)
       u.dead=!!(b&16);u.hp=u.dead?0:num(hp,0,MAX_HP)
       u.prone=!!(b&128);u.crouch=!!(b&1);u.sprinting=!!(b&2);u.aim=!!(b&4);u.hidden=!!(b&8)
-      u.moving=num(moving,0,90)/10;u.known=num(known,0,TAG_TIME*10)/10;u.alert=num(alert,0,100)/100
-      u.tagged=b&32?u.known:0
+      u.moving=num(moving,0,90)/10;u.alert=num(alert,0,100)/100
+      readMarks(u,known)
       u.flash=num(flash,0,20)/100;u.hit=num(hit,0,55)/100
       u.target=sim.units[target]?.id??null;u.rescue=sim.units[rescue]?.id??null
       const wasVaulting=!!u.vault
@@ -961,6 +978,10 @@ export class Replica {
       }
     }
     // Validate IDs and soldier slots against this snapshot's health values.
+    for(const ping of sim.pings)if(ping){
+      const g=sim.units[ping.id]
+      if(g?.role!=='guard'||!g.hp)ping.id=null
+    }
     sim.sync=sim.squads.map((_,side)=>readSync(sim,side,data.sync?.[side]))
     sim.reports=readReports(sim,data.reports)
     sim.mines=readEquipment(sim,data.mines,true)
@@ -1441,7 +1462,7 @@ export class Online {
         // A handoff cancels the previous soldier's buffered input immediately.
         // A tool needs the exact preceding movement and stance. Don't use
         // an older pose if overload forced that sample out of the queue.
-        const equipment=p.name==='tool'||p.name==='throw'
+        const equipment=p.name==='tool'||p.name==='throw'||p.name==='tag'
         if(equipment&&this.droppedInput)return
         const prior=p.name==='switch'?null:equipment?this.queue.at(-1):this.queue.findLast(i=>i.fire||i.after)
         if(!prior)applyCommand(sim,1,p.name,p.args)
@@ -1783,7 +1804,7 @@ export class Online {
   command(type,args){
     if(!this.connected||!this.streaming||this.role!=='guest'||!commandTypes.includes(type))return
     // Movement can be throttled, but never skip the pose a tool was aimed from.
-    if(type==='tool'||type==='throw'){
+    if(type==='tool'||type==='throw'||type==='tag'){
       const i=this.replica.pending.at(-1)?.input
       if(i&&i.seq>this.lastSeq&&!this.sendInput(inputPacket(i,i.seq,i.actor)))return
     }
