@@ -222,6 +222,7 @@ function reinforcements(sim){
         const p=operationSlot(sim.world,op.rally,op.rally,sim.units)
         if(sim.forces&&(entryProblem(sim,p,6)||!sim.world.nav.reachable(p,sim.players[u.side])))continue
         join(u,p)
+        if(sim.territory?.limits&&!sim.territory.reason)sim.territory.deployed[0]++
         u.heading=u.yaw=bearing(p,sim.players[u.side])
       }
       if(sim.friendlies.some(u=>u.waiting))return
@@ -249,6 +250,7 @@ function reinforcements(sim){
       continue
     }
     join(g,post.at)
+    if(sim.territory?.limits&&!sim.territory.reason)sim.territory.deployed[1]++
     op.nextArrival=t+op.interval
     if(!op.story&&t-op.lastNotice>=7){
       sim.message('Enemy reinforcements arriving')

@@ -1,0 +1,45 @@
+{
+  "name":"Slate Junction","seed":719,"pack":"europe","size":512,
+  "terrain":{"base":"rolling","seed":719,"relief":95,"grassDensity":112,
+    "waterBodies":[{"kind":"lake","x":-124,"z":62,"radius":28,"level":10.1,"seed":2271335963}],
+    "grassZones":[{"x":0,"z":0,"radius":65,"density":33},{"x":-112,"z":70,"radius":49,"density":146}]},
+  "environment":{"time":"day","exposure":100,"visibility":300},
+  "theater":{"detail":"high","roads":"broken"},
+  "landmarks":{"station":[0,0],"west":[-41,0],"east":[41,0],"bend":[-30,95],"cross":[18,-130]},
+  "roads":{
+    "avenue":[[-116,250],[-53,196],"bend",[-18,34],"station",[10,-41],"cross",[42,-212],[67,-253]],
+    "highway":[[-254,-25],[-185,-7],[-92,0],"west","station","east",[99,0],[167,13],[254,-21]],
+    "depot":[[-88,150],[-19,127],[32,112],[72,138],[101,202],[71,254]],
+    "loop":[[-68,-252],[-72,-177],[-40,-145],"cross",[76,-147],[132,-186],[150,-250]],
+    "mill":[[-71,-30],[-40,-54],[-7,-45],[58,-54],[63,0],[76,47],[20,43],[-19,46],[-64,43],[-71,-30]]},
+  "sites":{
+    "junction":{"at":"station","type":"ruins","width":166,"depth":95,"density":0.39,"buildings":["chapel","terrace","shop","terrace","shop"],"damage":0.45,"slope":12,"seed":338},
+    "depot":{"at":[42,127],"type":"industry","width":108,"depth":78,"density":0.46,"slope":12,"seed":99},
+    "mill":{"at":[-81,-88],"type":"farm","width":113,"depth":78,"density":1.9,"slope":12,"seed":965}},
+  "scatter":{
+    "pines":{"biome":"pine","whole":true,"count":680,"seed":617},
+    "orchard":{"biome":"forest","at":[-108,-28],"radius":51,"count":72,"seed":478},
+    "verge":{"biome":"low","whole":true,"count":360,"spacing":2.5,"seed":83},
+    "shore":{"biome":"scrub","at":[-123,52],"radius":57,"count":85,"seed":90}},
+  "mission":{"alpha":[-31,91],"bravo":[-35,96],"prisoner":"east","extract":[14,-146],"initialRoe":"return"},
+  "operations":[{"template":"raid","name":"Depot search","time":"map","cap":3,"support":0,"posts":[],
+    "stages":[{"name":"Junction","goals":[{"name":"Check the station","kind":"search","at":"station"}]},
+      {"name":"North","goals":[{"name":"Regroup","kind":"extract"}]}]}],
+  "battlefield":{"points":[{"x":-41,"z":0,"name":"Old mill","radius":13},{"x":0,"z":0,"name":"Junction","radius":15},{"x":41,"z":0,"name":"Shops","radius":14}],
+    "bases":[{"x":-20,"z":78},{"x":15,"z":-84}],"squads":3,"waveSeconds":18,"preset":"frontline",
+    "territory":{"x":0,"z":0,"radius":61,"ratio":2,"hold":90,"minimum":4,"timeLimit":420,"resolution":"majority"},
+    "vehicles":[{"kind":"tank","force":"south","f":0,"delay":0,"respawn":82,"from":{"x":-47,"z":143},"to":{"x":-47,"z":19}},
+      {"kind":"tank","force":"north","f":1,"delay":0,"respawn":82,"from":{"x":48,"z":-134},"to":{"x":48,"z":-19}}]},
+  "forces":{"version":1,"cap":56,"groups":[
+    {"id":"south","name":"South column","policy":"territorial","faction":"friendly","seed":270,"director":true,
+      "start":18,"reserve":70,"cap":26,"interval":15,"wave":4,"replacements":2,"clearance":32,"setback":65,
+      "area":{"at":"station","radius":68},"starts":[[-37,67],[23,70]],"gates":[{"at":[-108,235],"radius":8},{"at":[76,243],"radius":8}],
+      "route":[[-14,128],[-18,61]],"destinations":[{"at":"west","radius":13},{"at":"station","radius":15},{"at":"east","radius":14}]},
+    {"id":"north","name":"North column","policy":"territorial","faction":"enemy","seed":219,"director":true,
+      "start":19,"reserve":74,"cap":26,"interval":16,"wave":4,"replacements":2,"clearance":32,"setback":65,
+      "area":{"at":"station","radius":68},"starts":[[-29,-71],[32,-74]],"gates":[{"at":[-68,-236],"radius":8},{"at":[66,-245],"radius":8}],
+      "route":["cross",[11,-55]],"destinations":[{"at":"station","radius":15},{"at":"east","radius":14},{"at":"west","radius":13}]}
+  ]},
+  "deployment":{"index":0},
+  "budget":{"assets":1550,"coop":true}
+}

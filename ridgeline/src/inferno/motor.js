@@ -1,3 +1,6 @@
+import {diagnostics,supportArrival,supportProblem} from '../forces/deployment.js'
+import {supportOwner} from '../forces/territorial.js'
+import {localEvent} from '../forces/garrison.js'
 import {ENEMY_RANGE,inRange,incomingFire,proficiency} from '../engagement.js'
 import {hullContains} from './hulls.js'
 import {smokeBlocks} from '../environment-smoke.js'
@@ -16,7 +19,9 @@ export function startMotor(s){
   const b=s.battlefield
   b.vehicles=(b.config.vehicles||[]).map((entry,index)=>{
     const {kind,from,to}=entry,yaw=bearing(from,to)
-    return {...entry,index,kit:'support',k:kind==='mg'?'truck':'armor',...from,
+    const owner=s.forces&&supportOwner(s.map.forces,entry)
+    const pool=owner&&s.forces.fields.find(p=>p.spec.id===owner.id)
+    return {...entry,...(pool?{pool}:{}),index,kit:'support',k:kind==='mg'?'truck':'armor',...from,
       y:s.world.height(from.x,from.z)+(kind==='heli'?22:0),yaw,turret:yaw,hp:0,integrity:0,
       active:false,crashed:false,ready:entry.delay}
   })
@@ -31,8 +36,15 @@ export function startMotor(s){
 // Initial deployment is part of the authored roster. Every subsequent
 // sortie, whether returning from a patrol or replacing a wreck, costs one.
 function cost(v){return +(v.arrived!==undefined&&(!v.active||!v.hp))}
+const armor=(s,v)=>s.forces&&!v.pool?.spec.director?1:s.battlefield.director?.armor??1
 function canArrive(s,v){
-  if(s.territory&&(s.territory.reason||!s.battlefield.config.territory.sides[v.f].vehicles||
+  if(s.forces){
+    const reason=supportProblem(s,v,cost(v))
+    if(reason){
+      if(v.pool&&reason!=='no support'&&reason!=='cooldown')diagnostics(s,v.pool,'vehicle '+reason,v.from)
+      return false
+    }
+  }else if(s.territory&&(s.territory.reason||!s.battlefield.config.territory.sides[v.f].vehicles||
     s.territory.replacements[v.f]<cost(v)))return false
   const p=v.from
   return v.kind==='heli'||!s.jeeps?.some(o=>dist2(o,p)<36)&&!s.units.some(u=>u.hp&&dist2(u,p)<18)&&
@@ -45,7 +57,8 @@ function arrive(s,v){
     v.ready=s.time+2
     return
   }
-  if(s.territory)s.territory.replacements[v.f]-=cost(v)
+  if(s.forces)supportArrival(s,v,cost(v))
+  else if(s.territory)s.territory.replacements[v.f]-=cost(v)
   const yaw=bearing(from,to)
   Object.assign(v,from,{hp,integrity:hp,active:true,crashed:false,progress:0,returning:false,delivered:false,to,convoy:null,
     y:s.world.height(from.x,from.z)+(kind==='heli'?22:0),yaw,turret:yaw,burst:0,target:null,
@@ -61,7 +74,8 @@ function hitVehicle(s,v,amount,by){
   s.battlefield.stats.vehicles.kills++
   if(s.territory&&v.kind!=='mg')s.territory.report.vehicles[v.f]++
   v.lost=s.time
-  v.ready=s.time+v.respawn/(s.battlefield.director?.armor||1)
+  if(s.forces)localEvent(s,v,'blast')
+  v.ready=s.time+v.respawn/(s.forces?1:s.battlefield.director?.armor||1)
   v.speed=0;v.target=null
   report(s,v,'loss',position(v),{silent:by?.side<2})
   if(v.kind==='heli')v.fall=0
@@ -109,7 +123,9 @@ export function dispatchMotor(s,kind,point){
   const available=b.vehicles.filter(v=>(v.kind==='tank'||v.kind==='apc')&&ready(v))
   for(const apc of available)if(apc.kind==='apc'){
     const tank=available.find(v=>v.kind==='tank'&&(!apc.active||!apc.hp||!v.active||!v.hp)&&dist2(v.from,apc.from)>=49)
-    if(!tank||s.territory&&cost(tank)+cost(apc)>s.territory.replacements[0])continue
+    if(!tank)continue
+    const required=cost(tank)+cost(apc)
+    if(s.forces?tank.pool===apc.pool&&required>tank.pool.replacements:s.territory&&required>s.territory.replacements[0])continue
     for(const v of [tank,apc]){
       if(!v.active||!v.hp)arrive(s,v)
       v.convoy=point
@@ -129,7 +145,7 @@ function drive(s,v,dt){
       // Standard APCs generate a section at the end of their lane. In
       // territorial play they provide fire support only. The timetable
       // owns every arrival and no phantom passenger can enter the ring.
-      if(carrier&&!s.territory){
+      if(carrier&&!s.territory&&!s.forces){
         const p=pos(v.x-5*Math.sin(v.yaw),v.z+5*Math.cos(v.yaw))
         const n=reinforce(s,v.f,p,v.convoy??undefined)
         b.stats.vehicles.delivered+=n
@@ -198,6 +214,7 @@ function contact(s,v,start,aim,surface){
   return {x:lerp(start.x,aim.x,t),y:lerp(start.y,aim.y,t),z:lerp(start.z,aim.z,t)}
 }
 function shoot(s,v,o){
+  if(s.forces)localEvent(s,v,'shot')
   const b=s.battlefield,cannon=v.kind==='tank'
   incomingFire(s,v,o)
   const range=dist(v,o),chance=proficiency(s,v.f===1)
@@ -212,10 +229,10 @@ function shoot(s,v,o){
   b.salvos.push(shell)
   b.stats.vehicles[v.kind]++
   report(s,v,'fire',start,{end})
-  if(cannon)v.fire=s.time+(4+b.random()*3)/(b.director?.armor||1)
+  if(cannon)v.fire=s.time+(4+b.random()*3)/(armor(s,v)||1)
   else{
     v.burst=(v.burst+1)%4
-    v.fire=s.time+(v.burst?.135:(1.7+b.random()*1.4)/(b.director?.armor||1))
+    v.fire=s.time+(v.burst?.135:(1.7+b.random()*1.4)/(armor(s,v)||1))
   }
 }
 function impact(s,{v,start,end:aim,cannon}){
@@ -226,6 +243,7 @@ function impact(s,{v,start,end:aim,cannon}){
     hitVehicle(s,hull,1,v)
     if(cannon&&!hull.hp)return // vehicle.loss already carries this blast
   }
+  if(cannon&&s.forces)localEvent(s,end,'blast')
   if(cannon)report(s,v,'hit',end,source)
   let hit=false,victims
   if(!hull)for(const u of s.combatants){
@@ -264,11 +282,11 @@ export function advanceMotor(s,dt){
           }
           report(s,v,'hit',position(v),{sourceMobile:v.index})
         }
-      }else if(s.time>=v.ready&&b.director?.armor!==0)arrive(s,v)
+      }else if(s.time>=v.ready&&armor(s,v)!==0)arrive(s,v)
       continue
     }
     drive(s,v,dt)
-    if(!v.active||b.director?.armor===0)continue
+    if(!v.active||armor(s,v)===0)continue
     if(s.time>=v.scan)acquire(s,v)
     const target=v.target
     if(!target?.hp||target.active===false||!inRange(s,v,target))continue

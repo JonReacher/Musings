@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {chromium} from 'playwright'
 import {checkMission} from '../src/world.js'
+import {fieldReserves} from '../src/forces/strength.js'
 import {transferLimit} from '../src/network.js'
 import {lobbyPeers} from './lobby-peers.mjs'
 
@@ -70,7 +71,7 @@ async function inspect(file){
     }else if(map.battlefield?.territory){
       const zone=map.battlefield.territory
       assert.deepEqual(start.goals,[['territory',zone.x,zone.z,zone.radius,zone.ratio,zone.hold,zone.minimum]])
-      assert.deepEqual(start.territory.reserves,zone.sides.map(side=>side.reserve))
+      assert.deepEqual(start.territory.reserves,fieldReserves(map))
       assert.deepEqual(start.territory.starting,start.territory.deployed)
     }else{
       assert.equal(start.operation,null)

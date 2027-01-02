@@ -25,6 +25,7 @@ export function forceIssues(map,checkGroup){
     buildings.set(o.forceId,o)
   }
   const groups=map.forces.groups
+  let squadOwner=false
   for(const [i,g] of groups.entries()){
     const path='forces.groups.'+i
     const issue=(code,key,cause,fix,p,severity)=>add(code,path+(key?'.'+key:''),g.name+' · '+cause,fix,p,severity)
@@ -55,6 +56,12 @@ export function forceIssues(map,checkGroup){
         Math.hypot(other.area.x-g.area.x,other.area.z-g.area.z)<other.area.radius+g.area.radius))
         issue('overlap','area','Garrison boundaries overlap.','Check which shelters can hear the same event.',g.area,'warning')
     }else{
+      if(g.includeSquads){
+        if(g.faction!=='friendly'||squadOwner||g.start<6)
+          issue('owner','includeSquads','Only one friendly formation may include the player squads, with at least six starting seats.',
+            'Count player squads once, or set strengths for autonomous soldiers alone.')
+        squadOwner=true
+      }
       for(const key of ['starts','gates','destinations'])if(!g[key].length)
         issue('missing',key,'No '+key+' assigned.','Place at least one point on the map.')
       for(const [j,p] of g.destinations.entries())if(!inside(p,g.area))

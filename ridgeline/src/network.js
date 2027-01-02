@@ -39,6 +39,7 @@ import {packReport,readReport} from './inferno/report.js'
 import {presets} from './inferno/director.js'
 import {barrageKinds,incidentKinds,taskKinds} from './inferno/config.js'
 import {Chart} from './cartography.js'
+import {fieldReserves} from './forces/strength.js'
 import {FORCE_VERSION} from './forces/format.js'
 import {Relay,hasRelay} from './relay.js'
 
@@ -323,16 +324,18 @@ function readTerritory(sim,{territory:row,time,state},initial){
     active:row.slice(6,8),starting:row.slice(8,10),deployed:row.slice(10,12),
     replacements:row.slice(12,14),reason:territoryReasons[row[14]]}
   for(let f=0;f<2;f++){
-    const side=zone.sides[f]
-    const minimum=initial?(f?0:sim.friendlies.length):sim.territory.starting[f]
+    const side=(sim.territory.limits??zone.sides)[f]
+    const minimum=initial?side.initial??(f?0:sim.friendlies.length):sim.territory.starting[f]
+    const regular=t.starting[f]+side.reserve-t.reserves[f]
     if(t.counts[f]<0||t.counts[f]>t.active[f]||t.active[f]>side.cap||t.active[f]>t.deployed[f]||
       t.starting[f]<minimum||t.starting[f]>side.start||t.reserves[f]<0||t.reserves[f]>sim.territory.reserves[f]||
-      t.deployed[f]!==t.starting[f]+side.reserve-t.reserves[f]||
+      t.deployed[f]<regular||t.deployed[f]>regular+(side.extra??0)||
+      !initial&&t.deployed[f]<sim.territory.deployed[f]||
       t.replacements[f]<0||t.replacements[f]>sim.territory.replacements[f])return null
   }
   if(t.held<0||row[3]>time||t.held>zone.hold||t.leader===-1&&t.held!==0||
     (time||t.leader!==-1)&&t.leader!==superior(t.counts,zone))return null
-  const end=time?territoryOutcome(t,zone,time/100):null
+  const end=time?territoryOutcome(t,zone,time/100,sim.territory.limits):null
   if(sim.operation){
     if(state==='draw'||sim.territory.outcome&&sim.territory.outcome!==end?.status)return null
     if(end)t.outcome=end.status
@@ -2096,7 +2099,7 @@ export class Online {
     const time=this.night?'Night':'Day'
     const visibility=openingVisibility(resolved,this.fogOverride)
     const first=op?.stages[0].goals.find(g=>!g.optional&&!g.after)
-    const reserves=zone?.sides?.map(s=>s.reserve)
+    const reserves=zone&&fieldReserves(resolved)
     const stock=reserves?`<span class="net-op-hint">Opening reserves · Friendly ${reserves[0]} · Enemy ${reserves[1]}</span>`:''
     const tip=op?.story?operationBrief(resolved,true)+'<span class="net-op-hint">Field menu · Captain’s notebook. Either leader can search. Gather at extraction.</span>':zone?territoryBrief(zone)+stock:op?operationBrief(resolved,true)+'<span class="net-op-hint">'+objectiveHint(first,true)+'</span>':intel?
       `Copy all three cases with a teammate (${key('E','A')}) or send both soldiers to a final Recon point at a case. Cover them, then ${this.map.collectIntel?'reach the green zone':'extract north'}.`:

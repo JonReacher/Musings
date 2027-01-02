@@ -12,7 +12,7 @@ Source paths refer to [`ridgeline/src/`](../../ridgeline/src/). The standalone b
 
 ## AI & Forces
 
-The optional [force layer](AI_FORCES.md) is independent of the objective. Pass `{forceDebug:true}` to `Mission` for an in-memory trace. `forces/deployment.js` owns the admission queue and per-group ledgers. `forces/garrison.js` schedules local defenders. Dedicated posts use the guard and patrol loop, while mobilized soldiers occupy fixed sections in `inferno/front.js`. Only the authoritative simulation advances the queues. The versioned capability is required for both clients on a force map. No actor is created for each undeployed reserve.
+The optional [force layer](AI_FORCES.md) is independent of the objective. Pass `{forceDebug:true}` to `Mission` for an in-memory trace. `forces/deployment.js` owns the admission queue and per-group ledgers. `forces/garrison.js` schedules local defenders. `forces/territorial.js` supplies opening positions, rear gates and ordered approaches to the existing section planner. Independent `forces/strength.js` totals keep field reserves separate from concealed budgets. Dedicated posts use the guard and patrol loop, while mobilized soldiers occupy fixed sections in `inferno/front.js`. Only the authoritative simulation advances the queues. The versioned capability is required for both clients on a force map. No actor is created for each undeployed reserve.
 
 ## Portable JSON contract
 
@@ -34,7 +34,7 @@ Use `editableMap()` for editing, `exportMission()` for portable files, `editorJS
 
 The optional [`studioEffects` layer](../../ridgeline/PROJECT_INFERNO_PART3.md) works on versions 1–5. Its own version is 1. Each mission can hold up to 96 cues. Validate through [`cleanStudioEffects`](../../ridgeline/src/studio-cues.js). A cue's `item` references the scenery index before deployment filtering. Use `MapEdits` for moves and deletions so attached origins follow their props. [`CuePlayer`](../../ridgeline/src/cue-player.js) handles presentation and timing locally. Its transient state stays out of exports.
 
-The optional [`battlefield` object](../../ridgeline/PROJECT_INFERNO_PART2.md) requires a version 4 mission. It controls host-side forces, territory, barrages, incidents and pacing. Check ground routes with `checkMission()` after applying a layout. A version 5 operation cannot also run a battlefield.
+The optional [`battlefield` object](../../ridgeline/PROJECT_INFERNO_PART2.md) supports version 4, Story and version 5 staged missions with an explicit `forces` layer. It controls the classic territorial rule, barrages, incidents and pacing. A Story operation can retain its secondary city outcome. Ordinary stages retain their own goals. With `forces`, each formation supplies its own starting strength, wave schedule, gates and support budget. Check ground routes with `checkMission()` after applying a layout.
 
 ### Version 5 operations
 

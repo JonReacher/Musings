@@ -1,4 +1,6 @@
 import {cleanForces,DEFAULT_CAP,forceId,forceBudget,groupFields,policies} from '../../ridgeline/src/forces/format.js'
+import {staging,supportOwner} from '../../ridgeline/src/forces/territorial.js'
+import {deploymentIssues} from '../../ridgeline/src/forces/geometry.js'
 import {editableMap} from '../../ridgeline/src/editor-state.js'
 import {forceScene,candidates,suggest,populatePosts,presetCounts} from '../src/force-draft.js'
 
@@ -16,7 +18,7 @@ export function resolveForces(r,point,fields,digest,groups){
   fields(v,recipeFields.forces,'forces')
   if(v.version!==undefined&&v.version!==1||!Array.isArray(v.groups))throw Error('Use forces version 1 with a groups array.')
   const pin=(p,allowed=[])=>{
-    if(p?.at!==undefined){
+    if(p&&Object.hasOwn(p,'at')){
       fields(p,['at',...allowed],'force pin')
       const {at,...attrs}=p
       return {...point(at),...attrs}
@@ -54,7 +56,7 @@ export function resolveForces(r,point,fields,digest,groups){
         return q
       })
     }else for(const k of ['starts','gates','route','destinations']){
-      if(g[k]!==undefined)g[k]=g[k].map(p=>pin(p,k==='gates'?['radius']:[]))
+      if(g[k]!==undefined)g[k]=g[k].map(p=>pin(p,k==='gates'||k==='destinations'?['radius']:[]))
     }
     const spec=cleanForces({version:1,groups:[g]},r.size/2).groups[0]
     groups[key]={spec,visible,patrols,auto,site}
@@ -108,7 +110,11 @@ export function inspectForces(map){
   const scene=forceScene(map)
   const rooms=scene.rooms.map(({index,o,gs})=>({index,building:o.forceId,owner:gs,k:o.k,x:o.x,z:o.z}))
   if(!map.forces)return {rooms}
-  return {layer:map.forces,budget:forceBudget(map),rooms,
+  const field=map.forces.groups.filter(g=>g.policy==='territorial')
+  const positions=(g,opening)=>staging(scene.world,g,opening).map(({gate,points})=>({...gate,positions:points.length}))
+  return {layer:map.forces,budget:forceBudget(map),rooms,issues:deploymentIssues(scene.world),
+    formations:field.map(g=>({id:g.id,assembly:positions(g,true),gates:positions(g,false),
+      support:(map.battlefield?.vehicles??[]).flatMap((v,i)=>supportOwner(map.forces,v)===g?[i]:[])})),
     sectors:map.forces.groups.filter(g=>g.policy==='garrison').map(g=>({id:g.id,
       shelters:candidates(scene,map.forces,g).map(({index,id,capacity,exits,used})=>({index,id,capacity,exits,used}))}))}
 }

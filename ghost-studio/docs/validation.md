@@ -15,6 +15,8 @@ The CLI checks a generated mission against its embedded recipe budget. An explic
 
 `node ghost-studio/level.mjs inspect ghost-studio/examples/forces/alder-green.json --forces` lists the same doors, allocations, capacities and AI budgets as the panel. Errors include unknown IDs, duplicate assignments, conflicting posts, unwalkable routes and shortfalls. A warning on combined peak demand means a wave may need to queue. Disabled groups do not claim actors. See [authoring](AI_FORCES.md) for revision and repair examples.
 
+For formations, `inspect --forces` lists standing positions for each assembly and gate and the indices of support routes. Validation checks destinations against the fighting area, complete staging disks against the setback, every marker against the walking grid, opening seats, faction and support ownership. A `force.queue` warning means potential demand exceeds the shared cap, as in [Ashbrook](../examples/forces/ashbrook.json). An opening roster above the cap is an error. A gate visible from a commander start or an exposed support replacement can be delayed in play.
+
 Static checks cannot predict a moving vehicle or a commander watching a doorway. Use `node ghost-studio/level.mjs combat ghost-studio/examples/forces/alder-green.json --coop --fire loud --seconds 12` for live host checks. Compare the automatically recorded admissions with `--fire quiet` or `--fire suppressed`. A successful run can have zero admissions if all candidates are visible. Inspect `deferred`, `groups`, `events` and the mission status.
 
 ## Reading the report

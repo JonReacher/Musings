@@ -293,7 +293,7 @@ export function planRecipe(input,forceDefaults){
   const studioEffects=resolveEffects(r,point,landform)
   let battlefield
   if(r.battlefield!==undefined){
-    if(operations.some(op=>!op.story))throw Error('Battlefields require a classic mission or Story operations.')
+    if(!r.forces&&operations.some(op=>!op.story))throw Error('Battlefields require a classic mission or Story operations.')
     fields(r.battlefield,schema.battlefield,'battlefield')
     const zone=r.battlefield.territory
     if(zone!==undefined){

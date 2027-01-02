@@ -12,6 +12,20 @@ Open **AI & Forces** in the Studio palette. Each group controls where and when i
 
 A sector's cap includes its dedicated sentries and patrols. An eligible alarm queues only available defenders. Simulated shots, witnessed losses and explosions can mobilize a group. Quiet movements and suppressed shots can draw attention, and a real detection can lead to an alarm. Cosmetic events never deploy anyone. A living commander watching a door or occupying a room can force a delay. The host checks both commanders and the current approach before charging an entry. No fallback places a soldier in the street. Active sections investigate the report and use ordinary navigation, cover, contact and combat. Normal play hides the reserve total.
 
+## Territorial Warfare
+
+1. Choose **New formation**. The first suggested formation is friendly and the second hostile. Pick a faction, stable ID and name. The fighting area encloses the destinations. The outer gold ring marks the minimum setback for rear gates. A white ring shows the separate control objective, if present.
+2. In **Timing**, set starting soldiers, active cap, additional reserve, wave size and seconds between waves. A fresh formation starts with 8 soldiers, a cap of 12 and 24 more in the ledger, 3 per 18 seconds. **Mirror balance** copies the selected formation's counts, pacing, distances and vehicle budget into the current one. It keeps both sets of pins and ownership separate. Only one friendly formation may count the player squads in its strength and cap. Use that option when recreating a city roster.
+3. In **Routes**, place assembly points (A), rear gates (G), optional ordered waypoints (W) and destinations (D). Select or drag a marker to refine it. Use **Earlier** and **Later** to reorder waypoints. Drag the radius handle on a gate or destination. Place at least one assembly, gate and destination per formation, even when an initial or reserve count is zero. The camera can see beyond the fighting area. A long covered approach keeps arrivals reliable.
+4. In **Support**, allow vehicles, set replacement credits and associate routes with this group. Add the routes in **Battlefield → Support**. A route has one owner of the same faction. Supply an explicit ID if that faction has multiple formations. Each route has one first sortie. All later sorties, including returning carriers, cost one replacement. Setback and concealment apply to every arrival after time zero. A visible flight path can remain unavailable for the whole round. A forward machine gun can be an opening-only position.
+5. For a control objective, choose **Battlefield → Territorial Supremacy**. Set ratio, hold, minimum, timeout and resolution there. **Use mission goals** returns to rescue or intel with the groups intact. Staged missions use their own goals. A Story mission can still use its existing secondary territorial outcome. A Director preset is optional. Participating formations may wait through a lull. Rallies and carriers cannot buy extra infantry.
+
+Starting actors may be visible. Later infantry use validated exterior gates, even when an opening seat was occupied by someone else. Both commanders must be clear of the entry and unable to see it, including when looking away. A blocked gate, route, destination or full cap delays arrival. Soldiers walk from their gate through the waypoints. Existing sections pick tactical positions and use ordinary cover, contact and navigation logic. The map cap applies to active AI across groups and authored guards. Fixed squad and civilian seats are separate.
+
+### Existing battlefields
+
+Maps without `forces` retain their stored settings and legacy deployment paths. **Import both sides** copies the current territorial sides into explicit formations, preserving all counts, schedules, support budgets, assembly positions, entry centres and routes. It derives a separate fighting area from the battlefield points, links vehicles and keeps the original control rule. Inspect the new gate radii and setback warnings before play. The new safety checks can delay arrivals that a legacy battle would allow. The original sides remain in the file for compatibility. Only the explicit groups authorize replacements while the layer is present. A layer with no groups permits static opposition only.
+
 ## Level CLI
 
 Use Node 24 from the repository root. Install dependencies once with `npm --prefix ridgeline ci`. Choose unused output names.
@@ -39,3 +53,28 @@ Use `forces.version` 1 and an ordered `groups` array. Each recipe group has a st
 Use `update` for recipe edits and `edit` for direct changes to a generated result. Each group is tracked independently. Replacing a site with assigned buildings requires deliberate repair or a simultaneous `--regen forces.green` for an automatically populated group. Retained features such as trees can change the available placements. Keep the editable file with its recipe and tags. Use `--draft` to save spatial validation failures for repair. Runtime export removes author metadata and retains assignments.
 
 See the [design](AI_FORCE_DEPLOYMENT.md), [implementation handoff](AI_FORCES_HANDOFF.md), [production guide](production.md) and [browser checks](browser.md).
+
+### Field and mixed examples
+
+```sh
+node ghost-studio/level.mjs catalog forces territorial
+node ghost-studio/level.mjs catalog actions
+node ghost-studio/level.mjs build ghost-studio/examples/forces/recipes/slate-junction.json -o junction.json
+node ghost-studio/level.mjs apply junction.json --actions '[{"op":"force.mirror","id":"south","target":"north"},{"op":"battlefield.control","enabled":false}]' -o rescue.json
+node ghost-studio/level.mjs apply ridgeline/missions/cinder-inferno.json --actions '[{"op":"force.import"}]' -o converted.json
+node ghost-studio/level.mjs build ghost-studio/examples/forces/recipes/ashbrook.json -o brook.json
+node ghost-studio/level.mjs verify brook.json
+node ghost-studio/level.mjs inspect brook.json --forces
+node ghost-studio/level.mjs update brook.json --set forces.groups.2.reserve=21 -o shorter.json
+node ghost-studio/level.mjs apply shorter.json --actions '[{"op":"force.edit","id":"farm","changes":{"interval":7}}]' -o revised.json
+node ghost-studio/level.mjs combat brook.json --coop --seconds 15 --fire quiet
+node ghost-studio/level.mjs combat brook.json --coop --seconds 15 --fire loud
+node ghost-studio/level.mjs walk brook.json --operation 1 --coop
+node ghost-studio/level.mjs export revised.json --runtime -o field.json
+```
+
+[Slate Junction](../examples/forces/slate-junction.json) ([recipe](../examples/forces/recipes/slate-junction.json), [street](../examples/forces/slate-junction.jpg)) has two formations with separate schedules and two tank routes. The field radius is 68 m, the control radius 61 m. The classic goal requires at least four occupying soldiers and a two-to-one advantage for 90 s. Operation 1 keeps the same formations and Director during a staged search.
+
+[Ashbrook](../examples/forces/ashbrook.json) ([recipe](../examples/forces/recipes/ashbrook.json), [village](../examples/forces/ashbrook.jpg)) starts as a rescue. The west road passes two independent garrisons and static guards. In the east, timed formations contest a fortified crossing without a Director. By 15 s in co-op at seed 923, quiet and suppressed probes preserve 12 village and 6 orchard reserves. A loud shot alerts the village. Both columns still have 21 and 24 remaining. The shared cap of 44 intentionally falls below the possible demand of 49. A queue warning is expected.
+
+The recipes record terrain, site extents, slope limits and seeds for separate planting passes. Water sites came from Studio Features on the unplanted roads and terrain. Slate used a 40 m search around (−116, 62) with seed 352 and radius 28. Ashbrook used 40 m around (−92, 92) and (−33, −30) with seeds 771 and 772 and radii 14 and 30. The recipes store the resolved positions, water levels and basin seeds directly.

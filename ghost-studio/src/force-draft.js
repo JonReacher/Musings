@@ -19,10 +19,13 @@ export function forceScene(map){
   }
   return {world,rooms,ids}
 }
-export function forceMap(source,layer,ids){
+export function forceMap(source,layer,ids,links){
   if(!source.forces&&Object.hasOwn(editorFields('',source),'forces'))
     throw Error('Rename custom forces metadata in a copy before adding AI groups.')
+  if(source.version===5&&!source.battlefield&&Object.hasOwn(editorFields('',source),'battlefield'))
+    throw Error('Rename custom battlefield metadata in a copy before adding AI groups.')
   const draft=editableMap(source)
+  setSupportLinks(draft,links)
   draft.forces=cleanForces(layer,mapBound(source))
   for(const [i,id] of Object.entries(ids)){
     const o=draft.items[i]
@@ -108,4 +111,13 @@ export function populatePosts(scene,layer,g,count,patrols=Math.floor(count/2)){
   }
   if(posts.length!==count)throw Error(g.name+' · Only '+posts.length+' of '+count+' posts fit. Enlarge the sector or reduce patrols.')
   g.posts=posts
+}
+
+export function supportLinks(map){return (map.battlefield?.vehicles??[]).map(v=>v.force??'')}
+export function setSupportLinks(map,links){
+  if(!links)return
+  for(const [i,v] of (map.battlefield?.vehicles??[]).entries()){
+    if(links[i])v.force=links[i]
+    else delete v.force
+  }
 }

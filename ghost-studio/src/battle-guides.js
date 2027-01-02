@@ -35,7 +35,7 @@ function handles(panel,project){
   }
   const zone=battle.territory
   if(zone){
-    for(const [f,side] of zone.sides.entries()){
+    if(!editor.map?.forces)for(const [f,side] of zone.sides.entries()){
       const section=factions[f],active=panel.section===section
       for(const [index,pin] of sidePins(side).entries()){
         const {p,key,n,label}=pin
@@ -126,7 +126,7 @@ export function battleGuides(panel,view){
   if(zone){
     ring(zone,zone.radius,GOLD,true,[])
     if(panel.section==='zone')line([project(zone),project({x:zone.x+zone.radius,z:zone.z})],GOLD,1,[3,5])
-    for(const [f,{route,spawns}] of zone.sides.entries()){
+    if(!panel.editor.map?.forces)for(const [f,{route,spawns}] of zone.sides.entries()){
       const active=panel.section===factions[f],color=f?FOE:ALPHA
       c.globalAlpha=active?.95:.48
       // This is the authored order of waypoints. The host computes a

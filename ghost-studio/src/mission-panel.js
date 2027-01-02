@@ -139,10 +139,11 @@ function briefing(map,bound,status){
     <div class="ed-orders"><div class="cap">Victory conditions</div>
       <p>Maintain ${zone.ratio} to 1 inside the ${zone.radius} m circle for ${zone.hold} s. At least ${zone.minimum} infantry must occupy it.</p>
       <p>${zone.timeLimit?'Limit of '+zone.timeLimit+' s · '+(zone.resolution==='draw'?'draw':'majority in the zone'):'No round time limit'}</p>
-      <p>Opening forces · ${zone.sides.map(s=>s.start).join(' / ')}<br>Extra reserves · ${zone.sides.map(s=>s.reserve).join(' / ')}</p>
+      ${map.forces?'<p>All active infantry count. Edit deployments in AI &amp; Forces.</p>':`<p>Opening forces · ${zone.sides.map(s=>s.start).join(' / ')}<br>Extra reserves · ${zone.sides.map(s=>s.reserve).join(' / ')}</p>`}
     </div>
     ${markerList(map,bound,true)}
-    <p>Classic guards, cases, rescue and extraction stay in the file and are inactive. Use Battlefield for the zone, forces, support routes and pacing.</p>
+    ${map.forces?'<p>Use Battlefield → Use mission goals to return to rescue or intel. Staged operations keep their own objectives.</p>'+enemyList(map,bound,true):
+      '<p>Classic guards, cases, rescue and extraction stay in the file and are inactive. Use Battlefield for the zone, forces, support routes and pacing.</p>'}
     ${btn('Apply & edit battlefield','ed-mission-battle','pin','slim wide')}`
   const intel=map.collectIntel
   const task=intel?'The first three Intel cases become A, B and C. Leave 1.5 m clear in front. Press E with an ally to search each for '+SEARCH_SECONDS+' s.':

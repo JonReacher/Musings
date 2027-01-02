@@ -1,4 +1,5 @@
 import {dist2,pos} from '../world.js'
+import {diagnostics} from '../forces/deployment.js'
 import {accessible,exposed} from '../forces/access.js'
 
 // Rotate between authored entrances. Each group must be able to walk back
@@ -110,7 +111,22 @@ export function marchGoal(sim,u){
     u.lastAdvance=time
   }
   if(!stop){
-    if(u.force)return u.goal
+    if(u.force){
+      // The entry was valid when reserved. Approach the next reachable
+      // point from this soldier's actual position if a hull now blocks it.
+      if(time-u.lastAdvance>6&&(u.failed||dist2(u,u.goal)>2**2)){
+        const points=u.force.front?.points??[u.base]
+        for(let i=1;i<=points.length;i++){
+          const p=points[(u.group.point+u.rank+i)%points.length]
+          if(sim.world.blocked(p.x,p.z,.42)||!sim.world.nav.reachable(u,p))continue
+          u.goal=p;u.routeTime=0
+          diagnostics(sim,u.force,'replanned',p,u)
+          break
+        }
+        u.lastAdvance=time
+      }
+      return u.goal
+    }
     const zone=b.config.territory
     if(time-u.lastAdvance>9&&dist2(u,zone)>zone.radius**2){
       const lane=(b.sectors.indexOf(u.group.point)+1+u.rank)%b.sectors.length

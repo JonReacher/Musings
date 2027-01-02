@@ -108,7 +108,7 @@ export function configureOperations(draft,operations,deployment){
     }
     return
   }
-  if(draft.battlefield&&!operations.every(op=>op.story))throw Error('Use Story operations or remove the battlefield.')
+  if(draft.battlefield&&!draft.forces&&!operations.every(op=>op.story))throw Error('Use Story operations or remove the battlefield.')
   if(!draft.battlefield&&operations.some(op=>op.story)&&Object.hasOwn(editorFields('',draft),'battlefield'))
     throw Error('Rename custom “battlefield” data before enabling Story operations.')
   if(draft.version<5){

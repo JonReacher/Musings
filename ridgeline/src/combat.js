@@ -72,7 +72,7 @@ export function seesTarget(world,a,u,drop=aimDrop(u)){
 export function clearShot(sim,a,mark,aimHeight){
   const dx=mark.x-a.x,dz=mark.z-a.z,d=dx*dx+dz*dz
   if(d<.01)return false
-  const y=up(a),hostile=!!sim.territory&&a.side===2
+  const y=up(a),hostile=a.side===2&&(!!sim.territory||!!a.force)
   for(const u of sim.units){
     if(u===a||(u.side===2)!==hostile||u.dead)continue
     const x=u.x+(u.leanX||0)*.5,z=u.z+(u.leanZ||0)*.5

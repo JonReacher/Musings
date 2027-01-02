@@ -7,14 +7,16 @@ import {surfaceTrace} from '../collision.js'
 const body=[1.62,1.8,1.1,.4],edges=[1.3,1.7,.65,.18]
 export function exposed(sim,q,clearance=24,profile='legacy'){
   const w=sim.world,legacy=profile==='legacy',vehicle=profile!=='infantry'&&!legacy
-  const width=vehicle?profile==='mg'?1:3.7:.4
-  const top=profile==='heli'?24:vehicle&&profile!=='mg'?3:1.8
+  const width=vehicle?profile==='mg'?1:profile==='heli'?7:4.5:.44
+  const top=profile==='heli'?24.5:vehicle&&profile!=='mg'?3.3:1.88
   const floor=profile==='heli'?20:0
   for(const p of sim.players){
     if(p.dead)continue
     const d=dist2(p,q)
-    if(p.transport!=null&&d<(w.sight+7+(legacy?0:width))**2||d<clearance**2)return true
-    if(d>(w.sight+(legacy?0:width+2))**2)continue
+    // Infantry is culled by distance in poseActors. Vehicles have no
+    // corresponding radial cutoff, including aircraft and long scope views.
+    if(p.transport!=null&&(vehicle||d<(w.sight+7+(legacy?0:width))**2)||d<clearance**2)return true
+    if(!vehicle&&d>(w.sight+(legacy?0:width+2))**2)continue
     const h=eye(p),across=bearing(p,q)+Math.PI/2
     if(legacy){
       for(const y of body)if(w.visible(p,q,h,y))return true
@@ -24,7 +26,7 @@ export function exposed(sim,q,clearance=24,profile='legacy'){
     w.prepareSurfaces()
     const from=p.leanX||p.leanZ?{x:p.x+(p.leanX||0),z:p.z+(p.leanZ||0)}:p
     const y=w.height(p.x,p.z)+h,base=w.height(q.x,q.z)+floor
-    for(const side of [0,-1,1]){
+    for(const side of vehicle?[0,-1,1,-.5,.5]:[0,-1,1]){
       const to=side?point(q,across,side*width):q
       for(const height of side?edges:body)
         if(surfaceTrace(w,from,to,y,base+height*(top-floor)/1.8,true)>1)return true

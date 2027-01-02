@@ -282,9 +282,9 @@ function readMap(raw,guardLimit){
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
   const xy=(o,max=bound-1)=>pos(number(o?.x,max),number(o?.z,max))
   // Legacy v5 files may use 'battlefield' for opaque author metadata.
-  if((m.version===4||m.operations?.some(op=>op.story))&&Object.hasOwn(raw,'battlefield')){
-    m.battlefield=cleanBattlefield(raw.battlefield,xy)
-    for(const op of m.operations??[]){
+  if((m.version===4||m.version===5&&m.forces||m.operations?.some(op=>op.story))&&Object.hasOwn(raw,'battlefield')){
+    m.battlefield=cleanBattlefield(raw.battlefield,xy,!!m.forces)
+    if(!m.forces)for(const op of m.operations??[]){
       if(!op.story)throw Error('Use Story operations for a shared battlefield.')
       if(m.battlefield.territory&&(op.posts.length||op.support!==1||op.vehicles!=='all'))
         throw Error('Territorial operations use both pairs, all vehicles and no additional enemy posts.')
@@ -864,6 +864,9 @@ export function deploymentWorld(map,selection=map?.deployment,coop=false){
   m.version=4
   if(!resolved)return w
   const {items,environment,operation,rebuild}=resolved
+  // Ordinary staged orders replace the classic victory rule. Story can
+  // explicitly track a side battle for its notebook, as in earlier files.
+  if(m.forces&&m.battlefield?.territory&&!operation.story)delete m.battlefield.territory
   trackAttachments(m)?.(items)
   // Only a checked operation can allocate additional, inactive reserve slots.
   const game=readMap({...m,items,environment,collectIntel:false,teamRescue:false},operation.posts.length)
@@ -896,7 +899,7 @@ function checkedWorld(map){
   }
   const zone=m.battlefield?.territory
   for(const o of m.items){
-    if(zone&&o.k!=='alpha'&&o.k!=='bravo')continue
+    if(zone&&o.k!=='alpha'&&o.k!=='bravo'&&!(m.forces&&actors.includes(o.k)))continue
     if(!singles.includes(o.k)&&!actors.includes(o.k))continue
     if(m.collectIntel&&o.k==='prisoner')continue
     const blocked=w.blocked(o.x,o.z,.4)
@@ -940,7 +943,7 @@ function checkedWorld(map){
         throw Error('Keep the entire territorial radius on the map.')
       if(!points.some(p=>dist(p,zone)<zone.radius))
         throw Error('Place a reachable battlefield position inside the control zone.')
-      for(const [f,side] of zone.sides.entries()){
+      if(!m.forces)for(const [f,side] of zone.sides.entries()){
         const label=f?'Enemy':'Friendly'
         for(const q of side.spawns)if(dist(q,zone)<=zone.radius)
           throw Object.assign(Error(label+' reinforcement spawn must be outside the control zone.'),{point:q})

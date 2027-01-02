@@ -92,8 +92,9 @@ export function validate(level,{budget={},limit=12}={}){
   Object.assign(metrics,{assets,triangles,boxes,rooms,lamps,fires,sheetBytes:sheetBytes+highSheetBytes+siteBytes})
   if(map.battlefield?.territory){
     const {sides,radius}=map.battlefield.territory
-    metrics.territory={radius,starting:sides.map(s=>s.start),reserves:sides.map(s=>s.reserve),caps:sides.map(s=>s.cap)}
-    for(const issue of territoryWarnings(map.battlefield))warn('territory',{field:'battlefield.territory'},
+    metrics.territory={radius,...(map.forces?{deployment:'forces'}:{
+      starting:sides.map(s=>s.start),reserves:sides.map(s=>s.reserve),caps:sides.map(s=>s.cap)})}
+    for(const issue of territoryWarnings(map.battlefield,map.forces))warn('territory',{field:'battlefield.territory'},
       issue,'Review force settings, support schedules and victory conditions in Battlefield.')
   }
   const load=effectLoad(map)
@@ -231,7 +232,7 @@ function inspectMarkers(map,world,warn){
       'Move the marker onto gentler ground or grade a small pad.')
   }
   for(const [index,o] of map.items.entries()){
-    if(map.battlefield?.territory&&!['alpha','bravo'].includes(o.k))continue
+    if(map.battlefield?.territory&&!['alpha','bravo'].includes(o.k)&&!(map.forces&&actors.includes(o.k)))continue
     if(!singles.includes(o.k)&&!actors.includes(o.k)||map.collectIntel&&o.k==='prisoner')continue
     const where=itemAt(index,o)
     check(o,where)
@@ -243,7 +244,14 @@ function inspectMarkers(map,world,warn){
       warn('isolated',where,'Guard is isolated from Alpha.','Open an approach or confirm this is a deliberate lookout.')
   }
   const zone=map.battlefield?.territory
-  if(zone){
+  for(const [i,g] of (map.forces?.groups??[]).entries())if(g.enabled){
+    for(const key of ['starts','gates','route','destinations','posts'])for(const [index,p] of (g[key]??[]).entries()){
+      const field='forces.groups.'+i+'.'+key+'.'+index
+      check(p,{field})
+      if(p.to)check(p.to,{field:field+'.to'})
+    }
+  }
+  if(zone&&!map.forces){
     for(const [side,team] of zone.sides.entries()){
       for(const key of ['starts','spawns','route'])for(const [index,p] of team[key].entries())
         check(p,{field:'battlefield.territory.sides.'+side+'.'+key+'.'+index})
@@ -267,7 +275,14 @@ function inspectDeployment(map,world,metrics,warn){
     const side=coop?'coop':'solo',live=sim.combatants.filter(u=>u.hp>0)
     metrics[side+'Spawn']=sim.territory?{friendlies:sim.territory.starting[0],enemies:sim.territory.starting[1]}:{friendlies:sim.friendlies.filter(u=>u.hp>0).length,
       enemies:sim.guards.filter(u=>u.hp>0).length}
-    if(sim.territory)for(const [f,side] of map.battlefield.territory.sides.entries()){
+    if(sim.forces){
+      metrics[side+'Spawn'].friendlies=live.filter(u=>u.side!==2).length
+      if(sim.territory)metrics.territory[side]={starting:sim.territory.starting,reserves:sim.territory.reserves,
+        replacements:sim.territory.replacements}
+      for(const p of sim.forces.fields)if(p.opening)warn('force.deferred',{mode:side,group:p.spec.id},
+        'An assembly is occupied. Missing opening soldiers must enter later through screened gates.',
+        'Move assembly points away from the player squads or other formations.')
+    }else if(sim.territory)for(const [f,side] of map.battlefield.territory.sides.entries()){
       if(sim.territory.starting[f]<side.start)warn('deployment-space',{mode:coop?'coop':'solo',side:f},
         'Some opening troops must wait for a clear deployment.',
         'Add another deployment point or move the existing one into a wider area.')

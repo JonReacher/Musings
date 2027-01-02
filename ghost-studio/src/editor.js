@@ -963,7 +963,7 @@ export class Editor extends MissionEditor{
         new ForcePanel(this)
         break
       case 'ed-battlefield':
-        if(this.map.version===5&&!this.map.operations.every(op=>op.story)){toast('Battlefields use classic missions or Story operations. Keep your operations and open a classic layout.');break}
+        if(this.map.version===5&&!this.map.forces&&!this.map.operations.every(op=>op.story)){toast('Add AI & Forces first, or use a classic layout or Story operation.');break}
         if(this.drag||this.draft){toast('Finish the current edit before configuring a battlefield.');break}
         new BattlePanel(this)
         break

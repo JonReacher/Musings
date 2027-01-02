@@ -1,3 +1,4 @@
+import {fieldOwners} from './force-field.js'
 import {esc} from '../../ridgeline/src/ui.js'
 import {factions,sidePins} from './territory-draft.js'
 import {mapBound} from '../../ridgeline/src/world.js'
@@ -64,11 +65,11 @@ function readout(preset,territorial){
   return html
 }
 
-function director(b){
+function director(b,forces){
   const capacity=8*b.squads
   return `<h3>Forces and pacing</h3>
     ${select('preset','Pacing',b.preset,[['','Manual timing'],...options(Object.keys(presets))],false,true)}
-    ${b.territory?`<small>Set strength and wave timing in Friendly and Enemy. Pacing shapes combat, armor, ambience and support. It cannot add troops or override the reserve limits.</small>`:`
+    ${forces?'<small>AI &amp; Forces sets deployments and timing. Only participating groups wait for Director lulls. No rally or incident adds soldiers.</small>':b.territory?`<small>Set strength and wave timing in Friendly and Enemy. Pacing shapes combat, armor, ambience and support. It cannot add troops or override the reserve limits.</small>`:`
     ${number('squads','Squads per side',b.squads,1,8)}
     ${number('waveSeconds','Wave interval (s)',b.waveSeconds,6,180)}
     <small>Up to ${capacity} independent soldiers across both sides, including reserves. Wave timing varies by ±25%.</small>`}
@@ -77,7 +78,7 @@ function director(b){
 }
 
 export function battleFields(battle,section,index,map){
-  if(section==='director')return director(battle)
+  if(section==='director')return director(battle,map.forces)
   const edge=mapBound(map)-1
   const xy=(p,prefix='')=>number(prefix+'x','East X (m)',p.x,-edge,edge,.01)+number(prefix+'z','South Z (m)',p.z,-edge,edge,.01)
   const zone=battle.territory
@@ -116,12 +117,16 @@ export function battleFields(battle,section,index,map){
     ${xy(entry)}${number('radius','Radius (m)',entry.radius,4,30)}
     <small>Numerical advantage shifts control. Keep the center reachable from Alpha.</small>`
   if(section==='bases')return `<h3>${index?'Hostile':'Ranger'} reinforcement base</h3>${xy(entry)}
-    <small>${zone?'Assembly and regrouping point. Place opening forces and reinforcement gates independently in Friendly and Enemy.':'Allow space for arriving squads. Keep clear of player starts and objectives.'}</small>`
+    <small>${map.forces?'Director reference point. Edit deployment markers in AI &amp; Forces.':zone?'Assembly and regrouping point. Place opening forces and reinforcement gates independently in Friendly and Enemy.':'Allow space for arriving squads. Keep clear of player starts and objectives.'}</small>`
   if(section==='vehicles'){
     const mg=entry.kind==='mg'
+    const owners=map.forces?fieldOwners(map.forces,entry):[]
+    const choices=[['',owners.length===1?'Auto · '+owners[0].name:'Choose a formation'],...owners.map(g=>[g.id,g.name])]
+    if(entry.force&&!owners.some(g=>g.id===entry.force))choices.push([entry.force,'Missing · '+entry.force])
     return `<h3>Support</h3>
       ${select('kind','Unit',entry.kind,[['tank','Tank'],['apc','APC'],['heli','Helicopter'],['mg','Machine gun']])}
       ${select('f','Side',entry.f,[[0,'Rangers'],[1,'Hostile']],true)}
+      ${map.forces?select('force','Owner',entry.force,choices,false,true):''}
       ${number('delay','Delay (s)',entry.delay,0,600)}${number('respawn','Replace (s)',entry.respawn,12,600)}
       <h3>${mg?'Gun position':'Start'}</h3>${xy(entry.from,'from.')}
       <h3>${mg?'Aim toward':'Destination'}</h3>${xy(entry.to,'to.')}

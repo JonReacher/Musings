@@ -2,6 +2,7 @@ import {at,dist2,pos,round,size} from '../world.js'
 import {centers} from '../operation-layout.js'
 import {inside} from './format.js'
 import {forceIssues} from './validate.js'
+import {supportOwner,validateField} from './territorial.js'
 
 const offset=(p,d)=>pos(round(p.x+p.dx*d),round(p.z+p.dz*d))
 const edge=(w,p)=>Math.max(Math.abs(p.x),Math.abs(p.z))>w.bound-1
@@ -45,6 +46,8 @@ export function deploymentIssues(world){
   const alpha=at(map,'alpha'),bravo=at(map,'bravo')
   const starts=(map.operations??[]).flatMap(op=>[...centers(op.alpha),...centers(op.bravo)])
   const opening=(map.operations??[]).flatMap(op=>op.posts.filter(p=>!p.stage).flatMap(p=>centers(p.at)))
+  const taken=map.items.filter(o=>['alpha','bravo','guard','patrol'].includes(o.k))
+  for(const g of map.forces.groups)if(g.enabled&&g.posts)taken.push(...g.posts)
   const issues=forceIssues(map,(g,issue,buildings)=>{
     const area=g.area
     if(Math.max(Math.abs(area.x),Math.abs(area.z))+area.radius>world.bound)
@@ -75,11 +78,20 @@ export function deploymentIssues(world){
         else if(s.count>plan.capacity)issue('capacity','shelters.'+i,s.building+' fits '+plan.capacity+' of '+s.count+' assigned.',
           'Reduce this allocation or distribute it across more buildings.',room)
       }
-    }else issue('policy','policy','This build does not support field formations.','Use a matching Commander build.')
+    }else validateField(world,g,issue,reachable,taken)
   })
-  if(map.battlefield?.territory||map.battlefield?.vehicles?.length)issues.push({severity:'error',code:'force.support',
-    location:{field:'battlefield'},cause:'Territorial objectives and mobile support require field formations.',
-    fix:'Use a build with territorial formation support.'})
+  for(const [i,v] of (map.battlefield?.vehicles??[]).entries()){
+    const owner=supportOwner(map.forces,v)
+    const location={field:'battlefield.vehicles.'+i+'.force',x:v.from.x,z:v.from.z}
+    if(!owner)issues.push({severity:'error',code:'force.support',location,
+      cause:'Support route '+(i+1)+' needs a single field formation of its faction.',
+      fix:'Assign its force ID, or create a matching formation in AI & Forces.'})
+    else if(owner.enabled&&owner.vehicles&&(v.delay||owner.replacements)&&
+      dist2(v.from,owner.area)<(owner.area.radius+owner.setback)**2)
+      issues.push({severity:v.delay?'error':'warning',code:'force.staging',location,
+        cause:'Support route '+(i+1)+' starts inside the setback. It cannot receive later arrivals.',
+        fix:'Move the start away from the fighting area or use an opening-only emplacement.'})
+  }
   return issues
 }
 

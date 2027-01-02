@@ -33,13 +33,14 @@ export function territoryBrief({ratio,hold,minimum,timeLimit,resolution}){
   const clock=timeLimit?' After '+timeLimit+' s, '+(resolution==='majority'?'the larger force inside wins. A tie is a draw.':'the battle ends in a draw.'):''
   return 'Keep a '+ratio+':1 infantry advantage inside the ring for '+hold+' s. Either side can win.'+floor+clock
 }
-export function territoryForces({sides}){
+export function territoryForces({sides},forces){
+  if(forces)sides=forces.groups.filter(g=>g.enabled&&g.policy==='territorial')
   if(!sides)return ''
-  return sides.map(({start,reserve,cap,wave,interval},i)=>{
-    const title=i?'Enemy':'Friendly'
+  return sides.map(({start,reserve,cap,wave,interval,faction,includeSquads},i)=>{
+    const enemy=faction?faction==='enemy':i,title=enemy?'Enemy':'Friendly'
     const arrival=reserve?'Up to '+Math.min(reserve,wave)+' every '+interval+' s':'No reinforcement waves'
-    return '<div class="row"><div><strong class="'+(i?'red':'sea')+'">'+title+' · '+start+' starting + '+reserve+
-      ' reserves</strong><p>'+arrival+' · '+cap+' active at most</p></div></div>'
+    return '<div class="row"><div><strong class="'+(enemy?'red':'sea')+'">'+title+' · '+start+' starting + '+reserve+
+      ' reserves</strong><p>'+arrival+' · '+cap+' active at most'+(includeSquads?' including your squads':'')+'</p></div></div>'
   }).join('')
 }
 export function territoryStatus(sim){
@@ -63,7 +64,7 @@ function territoryStrip(sim,node){
   write(forces.firstChild,'Friendly '+ours)
   write(forces.lastChild,theirs+' Enemy')
   bar.style.background=total?'linear-gradient(to right,var(--sea) '+100*ours/total+'%,var(--red) 0)':'#81918970'
-  write(stock,'Reserves  '+reserves[0]+'  /  '+reserves[1])
+  write(stock,(sim.forces?'Field reserves  ':'Reserves  ')+reserves[0]+'  /  '+reserves[1])
   const {timeLimit}=sim.map.battlefield.territory
   const remaining=Math.max(0,Math.ceil(timeLimit-sim.time))
   const clock=timeLimit?'Limit '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0'):''
