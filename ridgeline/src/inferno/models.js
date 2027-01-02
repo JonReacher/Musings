@@ -1,7 +1,7 @@
 import {Matrix4,Uint8BufferAttribute} from 'three'
 import {Batch} from '../mesh.js'
 import {carrier,carrierCupola} from '../scenery.js'
-import {slopeMatrix} from '../vehicle-ground.js'
+import {supportFrame} from '../vehicle-ground.js'
 
 // Mobile geometry has the same colours in both renderers. The carrier's
 // static material selectors are unnecessary on the mobile shader.
@@ -192,10 +192,7 @@ function frame(v,ground){
   }
   if(pose.x!==x||pose.z!==z||pose.yaw!==yaw){
     pose.x=x;pose.z=z;pose.yaw=yaw
-    const c=Math.cos(yaw),s=Math.sin(yaw)
-    const slope=(dx,dz,d)=>(ground(x+dx*d,z+dz*d)-ground(x-dx*d,z-dz*d))/(2*d)
-    const dx=slope(c,s,v.kind==='mg'?.55:1.34),dz=slope(-s,c,v.kind==='mg'?.55:2.35)
-    m.copy(slopeMatrix({x,z,r:yaw/half,s:1},dx,dz))
+    m.copy(supportFrame(ground,x,z,yaw,v.kind))
   }
   return m.setPosition(x,y,z)
 }

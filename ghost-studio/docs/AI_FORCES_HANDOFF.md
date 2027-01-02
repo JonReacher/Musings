@@ -48,7 +48,7 @@ Both standalone pages and the ignored QA fixture rebuilt. The full Node runs pas
 
 ## 5. Regression and release verification
 
-[#150](https://github.com/JonReacher/Musings/pull/150), branch `codex/forces-05-verification` from `f3b1eb1`. See [repeatable checks, measurements and caveats](AI_FORCES_VERIFICATION.md). The standalone Commander and Studio pages and QA fixture were rebuilt from the same source. No roster changes. All 1,049 Commander and 299 Studio Node tests and all 28 Studio browser scripts passed. Ran the graphical workflow headless and in a Chromium window on a virtual display. Tested all three templates in solo and co-op, the third-profile handoff, a visible-to-Bravo gate, direct local WebRTC at 100 active AI, Story retry and extraction, Cinder, multiple staged missions, editor revisions and both authoring guides.
+Merged [#150](https://github.com/JonReacher/Musings/pull/150) at `903dab1`. Branch `codex/forces-05-verification` from `f3b1eb1`. See [repeatable checks, measurements and caveats](AI_FORCES_VERIFICATION.md). The standalone Commander and Studio pages and QA fixture were rebuilt from the same source. No roster changes. All 1,049 Commander and 299 Studio Node tests and all 28 Studio browser scripts passed. Ran the graphical workflow headless and in a Chromium window on a virtual display. Tested all three templates in solo and co-op, the third-profile handoff, a visible-to-Bravo gate, direct local WebRTC at 100 active AI, Story retry and extraction, Cinder, multiple staged missions, editor revisions and both authoring guides.
 
 Verification led to five refinements.
 
@@ -60,10 +60,16 @@ Verification led to five refinements.
 
 Use covered gates and generous routes. A watched gate, exposed landing point or blocked door can wait indefinitely. Ashbrook's demand of 49 against a cap of 44 intentionally exercises the queue. The benchmarks cover Cloud Chromium and SwiftShader. Hardware FPS, internet latency and the complete range of author-created maps remain device or level-specific.
 
+### Support visibility follow-up
+
+[#151](https://github.com/JonReacher/Musings/pull/151) on `codex/forces-support-sightlines` from `903dab1`. Both public downloads matched #150 and the published Cinder and mixed authoring checks passed. A wider visibility sweep found a tank antenna could show over a ridge while the hull was hidden. Reproduced that at 8× in WebGL on both Slate Junction routes. Use the model's ground tilt and the near side of the whole vehicle for support checks. Reuse each solid wall's covered vertical span to contain the added cost. Timing, credits, model geometry, quality settings, terrain and the legacy rules stay the same.
+
+The two rejected and two accepted support views and the four infantry views passed on the rebuilt QA fixture. A delayed first sortie and a destroyed tank's replacement now have separate tests. Ran 1,050 Commander and 300 Studio Node tests. Repeated the 36 short live probes, both longer Slate runs, Ashbrook's loud result, direct WebRTC for Ashbrook and Cinder, and the third-profile lobby test. The Cinder digest, selected CLI files and vehicle credit accounting matched. The two-profile Slate deployment, Studio export and Commander playtest passed. All ten fixed WebGL captures matched the pre-change images byte for byte. See [visibility and co-op](AI_FORCES_VERIFICATION.md#visibility-and-co-op).
+
 ### Release check and continuation
 
 1. After merging, fetch `origin/main`, check the Pages build for the merge SHA and run `REVISION=$(git rev-parse origin/main) node ridgeline/tests/cinder-browser.mjs --live`. This checks the exact bytes served for both releases and plays Cinder. On a stale response verify which commit Pages has published before changing either build.
 2. For a new map start at [AI & Forces](AI_FORCES.md) and [Studio parity](STUDIO_PARITY.md). The three examples remain editable in Studio and reproducible via the CLI. No map conversion is required.
 3. If a follow-up session is needed, use the prompt below.
 
-> Continue AI & Forces on JonReacher/Musings from current main. Read the applicable AGENTS.md files, ghost-studio/docs/AI_FORCE_DEPLOYMENT.md, this handoff and AI_FORCES_VERIFICATION.md. Check the merged milestones and live release first. Reuse the existing five increments, the squad AI and the documented test fixtures. Investigate only outstanding release failures or newly reported issues. Preserve the shipped roster. Rebuild both standalone pages and the QA fixture together after runtime or Studio source changes. Repeat focused tests, affected browser checks and the published byte comparison.
+> Continue AI & Forces on JonReacher/Musings from current main. Read the applicable AGENTS.md files, ghost-studio/docs/AI_FORCE_DEPLOYMENT.md, this handoff and AI_FORCES_VERIFICATION.md. Check the merged milestones and live release first. Reuse the five increments, the support visibility fix, the squad AI and the documented test fixtures. Investigate only outstanding release failures or newly reported issues. Preserve the shipped roster. Rebuild both standalone pages and the QA fixture together after runtime or Studio source changes. Repeat focused tests, affected browser checks and the published byte comparison.
