@@ -9,6 +9,12 @@ Open [Ghost Commander v0.11.0](index.html) in a desktop browser for solo play an
 
 **Campaign development:** [The Gazprimov Campaign — story, enemy, mission motivation and concept art](GAZPRIMOV_CAMPAIGN.md).
 
+## Canal Village
+
+[Play Canal Village](https://jonragland.com/ridgeline/?mission=canal-village) or choose **Canal Village · Campaign** in **Solo mission** or as the **Online co-op** host. **Paper Trail** starts in the south woods. Follow the dirt path to South Steps to find the ledger. Choose **East Bank Blackout**, **West Bank Sweep** or **Classic** for a different route through the village.
+
+[Field map and scenario guide](../ghost-studio/examples/canal-village/README.md)
+
 ## Alder Green
 
 [Play Alder Green](https://jonragland.com/ridgeline/?mission=alder-green) or select **Alder Green · Campaign** in **Solo mission** or as the **Online co-op** host. In **Search the green**, approach the village from the south, search the centre and leave by the north road. Four camps guard the side tracks. The east pasture has long, open sightlines. Choose **Classic** to rescue a prisoner on the same map.
