@@ -1,3 +1,4 @@
+import {defensive,fireMark,boundGoal} from '../response.js'
 import {bearing,clamp,diff,dist2} from '../world.js'
 import {coverSpot,peekSpot} from '../tactics.js'
 import {marchGoal} from './entry.js'
@@ -10,7 +11,7 @@ export const CONTACT_RANGE=48
 // the other works forward with rifles up. Break ranks for close contact.
 function covering(sim,u,target){
   const g=u.group
-  if(u.stress||dist2(u,target)<12**2||dist2(u,u.goal)<2**2)return true
+  if(u.stress||dist2(u,u.last??target)<12**2||dist2(u,u.goal)<2**2)return true
   const urgent=g.order==='contest'&&sim.territory.held>=sim.battlefield.config.territory.hold/2
   const pair=Math.floor(sim.time/2.8+g.index*.73+g.f)%2
   return pair===(u.rank>>1)&&(!urgent||u.rank%2)
@@ -21,8 +22,9 @@ function covering(sim,u,target){
 export function seekCover(sim,u,target){
   const {time,battlefield:b}=sim
   if(!b.coverBudget||u.shelter||time<u.coverAfter||u.returning)return
-  const danger=u.stress&&u.threat||target
-  if(!danger||!u.stress&&!covering(sim,u,target))return
+  const low=defensive(sim,u)
+  const danger=(u.stress||low)&&u.threat||target
+  if(!danger||u.bound||!low&&!u.stress&&!covering(sim,u,target))return
   b.coverBudget--
   const taken=[]
   for(const ally of b.teams[u.group.f]){
@@ -74,14 +76,16 @@ function shelterGoal(sim,u){
 export function advanceSection(sim,u,dt){
   const {time,battlefield:b}=sim,g=u.group,target=sim.units[u.target]
   const base=u.base??b.config.bases[g.f],cover=shelterGoal(sim,u)
-  const goal=cover||(u.returning?base:marchGoal(sim,u))
+  const move=boundGoal(sim,u)
+  const goal=cover||move||(u.returning?base:marchGoal(sim,u))
   const d=dist2(u,goal),tolerance=cover?REACHED:.85,hold=d<tolerance**2
   const duck=u.shelter?.phase==='duck',peek=u.shelter?.phase==='peek'
   const dash=cover&&!peek&&!duck&&d>2.4**2
   const ready=!u.returning&&!duck&&!dash
   const fire=ready&&target?.hp&&(!!cover||hold||covering(sim,u,target))
-  const suppress=ready&&!target&&u.rank===3&&g.until>time&&dist2(u,g.last)<CONTACT_RANGE**2
-  u.crouch=!!(hold||!u.returning&&!dash&&(cover||fire||suppress||u.stress))
+  const mark=fireMark(sim,u)??(u.rank===3&&g.until>time&&!(time<u.planUntil)?g.last:null)
+  const suppress=ready&&!target&&mark&&dist2(u,mark)<CONTACT_RANGE**2
+  u.crouch=!!(hold||!u.returning&&!dash&&(cover||fire||suppress||u.stress||defensive(sim,u)))
   u.sprinting=false
 
   // Steer first so the shot uses the new crouched muzzle, the actual
@@ -97,10 +101,10 @@ export function advanceSection(sim,u,dt){
     }
   }
   if(fire&&sim.engage(u,target,dt,true))return
-  if(suppress&&sim.world.visible(u,g.last,1.05,1.1)&&sim.engage(u,null,dt,true,g.last))return
+  if(suppress&&sim.engage(u,null,dt,true,mark))return
   u.aim=false;u.aimTarget=null;u.burst=0
   if(hold||peek){
-    const watch=u.shelter?.danger??u.watch??b.config.bases[1-g.f]
+    const watch=u.shelter?.danger??(defensive(sim,u)?u.threat:null)??u.watch??b.config.bases[1-g.f]
     u.yaw+=clamp(diff(bearing(u,watch),u.yaw),-2*dt,2*dt)
     if(hold&&u.force)u.phase=target?'engage':'search'
     else if(hold&&b.points[g.point].owner===g.f)u.phase='defend'

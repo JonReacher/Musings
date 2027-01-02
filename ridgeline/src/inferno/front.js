@@ -1,3 +1,4 @@
+import {observe,reassess,defensive,fireMark,boundGoal} from '../response.js'
 import {recentLoss,unsafeEntry} from '../investigation.js'
 import {createDeployment,service} from '../forces/deployment.js'
 import {assemble,advanceField,prepareField} from '../forces/territorial.js'
@@ -167,6 +168,7 @@ function activate(sim,u,q,source,opening){
   Object.assign(u,q,{hp:MAX_HP,dead:false,waiting:false,yaw,heading:yaw,home:q,previous:null,
     moving:0,stress:0,injuryTime:0,blastTime:0,pinTime:0,suppression:0,pressureHold:0,pressureTime:0,
     hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,
+    suspected:null,heardUntil:0,lastSeen:null,report:null,planUntil:0,areaFire:null,bound:null,
     alert:0,known:0,tagged:0,firedUntil:0,phase:'advance',path:[],routeTime:0,coverAfter:0,
     shelter:null,prone:false,crouch:false,sprinting:false,failed:false,returning:false,settle:0,
     reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
@@ -193,7 +195,7 @@ export function reinforce(sim,f,start,preferred){
   for(const g of b.groups[f]){
     const n=g.units.filter(u=>!u.hp&&sim.time>=u.returnAt).length
     if(!n)continue
-    const p=b.points[g.point],priority=n+p.count[1-f]+(g.point===preferred?8:0)+b.random()
+    const p=b.points[g.point],priority=n+(p.contacts?.[f]??0)+(g.point===preferred?8:0)+b.random()
     if(priority>score){score=priority;best=g}
   }
   if(!best)return 0
@@ -253,7 +255,7 @@ function cityOrders(sim,g,living){
   g.change=time+(guard?12:contest?4:7)+b.random()*4
   let best=-Infinity,point=g.point
   for(const i of sectors){
-    const p=points[i],friendly=p.count[f],enemy=p.count[1-f]
+    const p=points[i],friendly=p.count[f],enemy=p.contacts[f]
     const assigned=sections.filter(o=>o!==g&&o.point===i&&o.units.some(u=>u.hp)).length
     const need=regroup&&assigned?3:0
     const contact=enemy?Math.min(4,2+enemy-friendly*.5):0
@@ -288,7 +290,7 @@ function orders(sim,g){
   if(!living.length)return
   if(g.force||sim.territory)return cityOrders(sim,g,living)
   const stressed=living.filter(u=>u.stress>0).length
-  if(living.length===1&&here.count[1-f]>1||stressed>=3){
+  if(living.length===1&&here.contacts[f]>1||stressed>=3){
     for(const u of living)if(time>=u.retreat+8){
       u.retreat=time+3+b.random()*2
       u.routeTime=0
@@ -301,7 +303,7 @@ function orders(sim,g){
     // Prefer a contested point, leave a defending element behind and
     // penalize piling every group onto the same approach.
     const assigned=b.groups[f].filter(o=>o!==g&&o.point===i).length
-    const need=(p.count[1-f]?3:0)+(p.owner===f?0:2)+Math.min(2,p.count[1-f]-p.count[f])+
+    const need=(p.contacts[f]?3:0)+(p.owner===f?0:2)+Math.min(2,p.contacts[f]-p.count[f])+
       (i===g.point?2:0)-assigned*3+b.random()*2
     if(need>score){score=need;point=i}
   }
@@ -314,6 +316,16 @@ function orders(sim,g){
 
 function survey(sim,points,notify=false){
   for(const [i,p] of points.entries()){
+    // Occupation decides ownership. Section orders use the number of
+    // distinct, recent visual reports in a sector, never its hidden roster.
+    const contacts=p.contacts??=[0,0]
+    for(const f of [0,1]){
+      const seen=new Set()
+      for(const g of sim.battlefield.groups[f]){
+        if(g.until>sim.time&&dist2(g.last,p)<=p.radius**2)seen.add(g.contact)
+      }
+      contacts[f]=seen.size
+    }
     p.count.fill(0)
     for(const u of sim.combatants)if(u.hp&&dist2(u,p)<=p.radius**2)p.count[faction(u)]++
     p.pressure=clamp(p.pressure+clamp(p.count[0]-p.count[1],-3,3)*.06,-1,1)
@@ -390,6 +402,8 @@ function choose(sim,u){
   if(target){
     g.contact=target.id;g.last=sighting(target,confidence);g.until=time+1.8
     u.phase='engage'
+    if(u.side===2)observe(sim,u,g.last)
+    else u.last=g.last
   }else u.phase='advance'
   if(u.side===2&&u.shelter&&recentLoss(sim,u.shelter.peek??u.shelter.spot)){
     u.shelter=null;u.routeTime=0
@@ -400,12 +414,13 @@ function choose(sim,u){
     u.goal=sim.territory||u.force?post(sim,u,p):position(sim,p,u.rank,g.f,b.random)
     u.routeTime=0
   }
+  if(u.side===2)reassess(sim,u)
   if(b.longApproach)seekCover(sim,u,target)
-  else if(u.stress&&u.threat&&time>=u.coverAfter&&b.coverBudget){
+  else if(!u.shelter&&(u.stress||defensive(sim,u))&&u.threat&&time>=u.coverAfter&&b.coverBudget){
     b.coverBudget--
     u.coverAfter=time+4
-    const spot=coverSpot(sim,u,u.threat,6)
-    if(spot){u.shelter={spot,until:time+2.7};u.routeTime=0}
+    const spot=coverSpot(sim,u,u.threat,6,[],true)
+    if(spot){u.shelter={spot,danger:u.threat,until:time+2.7};u.routeTime=0}
   }
 }
 
@@ -429,14 +444,16 @@ function advance(sim,u,dt){
     return
   }
   if(b.longApproach)return advanceSection(sim,u,dt)
-  const goal=retreat?b.config.bases[g.f]:u.shelter?.spot||(sim.territory?marchGoal(sim,u):u.goal)
+  const move=!retreat&&boundGoal(sim,u)
+  const goal=retreat?b.config.bases[g.f]:u.shelter?.spot||move||(sim.territory?marchGoal(sim,u):u.goal)
   const hold=dist2(u,goal)<1.6
   const urgent=g.order==='contest'&&sim.territory.held>=b.config.territory.hold/2
   const pairCover=Math.floor(time/3+g.index)%2===(u.rank>>1)
-  const covering=target?.hp&&(hold||dist2(u,target)<11**2||(urgent?pairCover&&u.rank%2:u.stress||pairCover))
-  u.crouch=!!(hold||u.stress&&!retreat)
-  if(!retreat&&!u.shelter&&covering&&sim.engage(u,target,dt,true))return
-  if(!target&&!retreat&&!u.shelter&&g.until>time&&u.rank===3&&sim.engage(u,null,dt,true,g.last))return
+  const covering=target?.hp&&(hold||dist2(u,u.last??g.last)<11**2||(urgent?pairCover&&u.rank%2:u.stress||pairCover))
+  u.crouch=!!(hold||!retreat&&(u.stress||defensive(sim,u)))
+  if(!retreat&&!move&&!u.shelter&&covering&&sim.engage(u,target,dt,true))return
+  const mark=fireMark(sim,u)??(g.until>time&&u.rank===3&&!(time<u.planUntil)?g.last:null)
+  if(!target&&!retreat&&!u.shelter&&mark&&sim.engage(u,null,dt,true,mark))return
   u.aim=false;u.aimTarget=null
   if(!hold){
     if(sim.territory&&u.failed&&u.routeTime>0)return
@@ -467,7 +484,7 @@ export function advanceBattle(sim,dt){
     const u=b.units[b.cursor++%b.units.length]
     if(!u.hp)continue
     if(budget&&time>=u.thinkAt){choose(sim,u);budget--}
-    u.prone=!!(u.suppression>=.9&&u.crouch&&u.target!=null&&u.retreat<=time&&!u.sprinting&&!u.shelter&&sim.world.crawlClear(u.x,u.z,u.yaw))
+    u.prone=!!(u.suppression>=.9&&u.crouch&&(u.target!=null||defensive(sim,u))&&u.retreat<=time&&!u.sprinting&&!u.shelter&&sim.world.crawlClear(u.x,u.z,u.yaw))
     advance(sim,u,dt)
     if(!u.crouch||u.sprinting)u.prone=false
   }

@@ -271,3 +271,22 @@ test('a casualty covering all entry points defers the room without spending its 
   assert.equal(source.remaining,0)
   assert(pool.units.filter(u=>u.hp&&u.source===source.building).every(u=>dist2(u.goal,loss)>=6**2))
 })
+
+test('village call for support refreshes a local bearing without bypassing entry delay or spending a seat',()=>{
+  const s=game(),[green,hill]=s.forces.groups
+  s.fogOverride=15
+  const p=s.players[0],post=green.units[0]
+  for(let i=0;i<3;i++)s.soundAt(p,40,'shot')
+  step(s,.3)
+  assert.equal(post.suspected.count,3)
+  assert.equal(s.forces.trace.filter(r=>r.reason==='support requested').length,1)
+  assert.deepEqual(green.sources[0].alert,post.report.point)
+  assert(dist2(green.sources[0].alert,p)>1)
+  assert.equal(green.remaining,6)
+  assert.equal(green.pending,0)
+  assert.equal(hill.awareness,'unaware')
+  step(s,4)
+  assert(green.remaining<6)
+  assert.equal(green.remaining+green.deployed-green.starting,6)
+  assert.equal(hill.remaining,2)
+})

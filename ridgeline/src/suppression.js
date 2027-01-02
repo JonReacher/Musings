@@ -1,6 +1,6 @@
 import {incomingFire} from './engagement.js'
 import {eye,up} from './combat.js'
-import {bearing,dist,lerp} from './world.js'
+import {bearing,dist,lerp,point} from './world.js'
 import {loads} from './ammunition.js'
 
 // Distances are measured from the moving face, in metres, on the actual
@@ -95,7 +95,8 @@ function addPressure(sim,u,shot,weight){
   // Damage has a separate reaction and doesn't amplify near-miss error.
   u.pinTime=Math.max(u.pinTime||0,(weight===1?1.4:1.1)*amount)
   u.stress=Math.max(u.stress||0,u.pinTime)
-  u.threat=shot.start
+  // A near pass indicates a direction, not the range to a concealed gun.
+  u.threat=u.side===2?point(u,u.pressureYaw,24):shot.start
 }
 
 // Project a broad patch in camera space. Looking away restores clarity

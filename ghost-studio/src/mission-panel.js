@@ -132,7 +132,7 @@ function settings(staged){
     ${btn('Preview in 3D','ed-mission-view','cube','slim wide')}
     <small class="muted" id="ed-mission-camera">Zoom in or frame a marker to see through thick fog.</small>
     <details class="ed-enemies"><summary>Firefight tuning</summary>
-      <small>Enemy precision sets the share of carefully aimed shots in the open. Cover and movement reduce it. Wound thresholds use incoming damage before trauma limits. Bandaging stops loss at the current blood level. Blank fields use the defaults shown.</small>
+      <small>Enemy precision sets the share of carefully aimed shots in the open. Cover and movement reduce it. Reassess silence sets the delay after the last shot. Area fire limits a covering burst at a reported position. Wound thresholds use incoming damage before trauma limits. Bandaging stops loss at the current blood level. Blank fields use the defaults shown.</small>
       ${Object.entries(fireFields).map(([k,[label,value,min,max]])=>
         `<label class="field">${label}<input id="ed-mission-${k}" type="number" min="${min}" max="${max}" step="any" placeholder="${value}"></label>`).join('')}
     </details>

@@ -34,6 +34,19 @@ export function avoidCrossfire(sim,u,x,z){
   return false
 }
 
+// Reuse the world's static walking index. A building can span many cells.
+// Shortlist the nearest obstacles before doing any precise ballistic tests.
+function candidates(w,u,range){
+  const {width,cell}=w.grid,near=new Set()
+  for(let z=cell(u.z-range);z<=cell(u.z+range);z++){
+    for(let x=cell(u.x-range);x<=cell(u.x+range);x++){
+      const list=w.cells[x+width*z]
+      if(list)for(const s of list)if(s.h>=1.08&&s.k!=='fence')near.add(s)
+    }
+  }
+  return [...near].sort((a,b)=>dist2(a,u)-dist2(b,u)).slice(0,16)
+}
+
 // A crouching soldier must actually disappear from the threat's view.
 // Prefer short paths, usable firing positions and room for the second soldier.
 export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
@@ -46,7 +59,15 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
     if(q)taken.push(q)
   }
   const sourceHeight=eye(danger)
-  for(const s of w.solids){
+  const height=w.height(danger.x,danger.z)+sourceHeight
+  // Keep a working position if protection is local. A distant wall near
+  // the report alone does not make the middle of a street good cover.
+  if(unit.side===2&&(!unit.battle&&!unit.arrival||!recentLoss(sim,unit))){
+    const here=pos(unit.x,unit.z),y=w.height(unit.x,unit.z)+1.05
+    if(w.protected(danger,here,height,y)&&w.blocked(here.x,here.z,1.45)&&
+      !taken.some(q=>dist2(q,here)<1.25**2))return here
+  }
+  for(const s of unit.side===2?candidates(w,unit,range):w.solids){
     if(s.h<1.08||s.k==='fence'||dist2(s,unit)>(range+Math.max(s.w,s.d)*.5)**2)continue
     const yaw=bearing(danger,s)
     for(const turn of [0,-.65,.65,-1.12,1.12]){
@@ -56,8 +77,13 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
       const d=dist(unit,p)
       if(d>range||d>score||dist2(p,danger)<2.5**2||w.blocked(p.x,p.z,.42))continue
       if(unit.side===2&&(unit.battle||unit.arrival)&&recentLoss(sim,p))continue
-      if(taken.some(q=>dist2(q,p)<1.25**2)||!w.protected(danger,p,w.height(danger.x,danger.z)+sourceHeight,w.height(p.x,p.z)+1.05))continue
+      if(taken.some(q=>dist2(q,p)<1.25**2)||!w.protected(danger,p,height,w.height(p.x,p.z)+1.05))continue
       let cost=d+(w.visible(danger,p,sourceHeight,1.54)?0:1.6)
+      if(unit.side===2){
+        // Avoid a thin edge that leaves both shoulders out in the lane.
+        const yaw=bearing(p,danger),y=w.height(p.x,p.z)+.86
+        for(const side of [-.27,.27])if(!w.protected(danger,point(p,yaw+PI/2,side),height,y))cost+=1.1
+      }
       if(!w.clear(unit,p,.36)){
         if(direct||cost+1.2>=score)continue
         const path=w.nav.path(unit,p)
