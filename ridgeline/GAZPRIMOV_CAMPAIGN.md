@@ -8,6 +8,10 @@ The creator's requested campaign consists of a heavily upgraded and renamed Sies
 
 [The campaign story and branching implementation plan](GAZPRIMOV_CAMPAIGN_STORY.md) is authoritative for the twelve-map roster, missions, story and unlock graph. The current prototype and [playable rules](CAMPAIGN_INTRO.md) document the old six-assignment implementation only; use its approved cinematic, tactical and technical work but do not carry unrelated campaign entries into the new roster. Standalone scenarios remain available. No new maps or gameplay changes have been implemented by this documentation edit.
 
+### Implementation sessions
+
+Use the [Gazprimov Codex implementation prompts](GAZPRIMOV_CODEX_PROMPTS.md) for the sequenced complete campaign implementation. They reference the current story, terrain and asset plans, require real acceptance checks and preserve the exact twelve-map roster. The prompt sequence is a handoff, not evidence that milestones have been implemented.
+
 ### Asset economy and distinct settlements
 
 Use [the campaign asset economy and map-authoring plan](GAZPRIMOV_ASSET_PLAN.md) for the verified reusable asset inventory, twelve-map palettes, layout distinctions, shared feature gaps and efficient Studio production workflow. Reuse models, material and tools, not whole repeated settlement plans. A map should be recognizable by its terrain and spatial organization even before color grading or unique landmark art.

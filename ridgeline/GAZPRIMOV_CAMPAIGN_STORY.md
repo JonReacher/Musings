@@ -225,6 +225,8 @@ The campaign's resolution is Gazprimov losing its practical authority as local f
 
 ## 6. Implementation sequence and acceptance criteria
 
+The detailed [Codex implementation prompt sequence](GAZPRIMOV_CODEX_PROMPTS.md) divides this plan into fourteen tested milestones, building shared water, crossings and transport before dependent maps and finishing regional consequences, co-op and release verification. Use the actual committed implementation status as the source of progress, not prompt completion by itself.
+
 ### Reconcile the branches first
 
 The campaign branch contains the approved opening and strategic campaign. At the earlier review it was 7 commits ahead of and 77 behind main, which contains the newer Alder Green, Canal Village and Karska Basin XL maps, their assets and runtime features. Re-check current refs, reconcile deliberately and preserve both the working campaign intro and newer main gameplay before editing mission logic. Do not copy the new maps' JSON files alone and assume newer terrain, assets, garrison, scenario and authoring features are supported.

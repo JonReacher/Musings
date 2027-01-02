@@ -8,6 +8,8 @@ For expanded campaign work, read the [campaign story and branching implementatio
 
 For level and asset work, use [the campaign asset economy and distinctive map-authoring plan](GAZPRIMOV_ASSET_PLAN.md). Inventory the current reconciled catalog, use the map-specific palettes and terrain/settlement identities, block out and review before acquiring assets, and extend shared modules only for demonstrated gaps. Reused asset families must not become repetitive cloned settlement layouts; keep the existing Studio GUI/headless workflow and validation.
 
+For implementation, use [the sequenced Gazprimov Codex prompts](GAZPRIMOV_CODEX_PROMPTS.md). Complete only the creator-requested milestone, follow its dependencies and acceptance checks, and update `GAZPRIMOV_IMPLEMENTATION_STATUS.md`; do not assume another session's incomplete work has passed. Do not merge into main or publish without creator approval.
+
 Treat older Story Mode prompts as historical engineering notes. An individual clue, level sketch or generated prompt does not establish a new campaign plot or authorize implementation. Keep proposals separate from agreed direction and keep unbuilt assignments off the playable map.
 
 When changing campaign behavior, verify both starting countries, the briefing and deployment path, intelligence recovery and extraction, saved progress, and return to the map. Keep Solo, co-op and editor behavior independent. See [verification](CAMPAIGN_INTRO.md#verification) for the relevant checks.
