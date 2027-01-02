@@ -15,7 +15,7 @@ const notes={
   grenadeCancel:'Escape also cancels the throw.',
   swap:'Tap to draw the other firearm. Double tap switches soldier by default.',
   power:'On Xbox, press while aiming with a variable optic.',
-  quick:'Aim first on Xbox. Planned waypoints take priority over the crosshair.',
+  quick:'Aim first on Xbox. Press once for Move or a planned route. Double tap to cover your heading or resume scanning.',
   identify:'While aiming at a guard.',
   clear:'Hold off target while aiming on Xbox.',
   dialUp:'While aiming with a scope.',dialDown:'While aiming with a scope.',

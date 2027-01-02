@@ -11,7 +11,24 @@ import {focusShot,seesGuard} from './sim.js'
 export const createSync=(count=4)=>({targets:[],player:0,assignments:Array(count).fill(0)})
 const selected=group=>group===0?3:group
 const feedback=(sim,side,text)=>sim.emit('msg',{text,side,topic:'sync'})
-const liveGuard=g=>g?.role==='guard'&&g.hp>0
+const liveGuard=g=>g?.role==='guard'&&g.hp>0&&!g.dead&&!g.waiting
+
+// Both HUDs see the longest remaining mark. Only the originating squad
+// can use its own clock for attention, even after a simultaneous tag.
+export function markContact(g,side,seconds,tagged){
+  const marks=g.marks??=[0,0]
+  marks[side]=Math.max(marks[side],seconds)
+  g.known=Math.max(...marks)
+  if(tagged)g.tagged=Math.max(g.tagged,seconds)
+}
+export function ageMarks(g,dt){
+  g.known=Math.max(0,g.known-dt)
+  g.tagged=Math.max(0,g.tagged-dt)
+  if(!g.known)g.marks=null
+  else if(g.marks){
+    for(let side=0;side<2;side++)g.marks[side]=Math.max(0,g.marks[side]-dt)
+  }
+}
 export function liveMask(sim,side,group=0){
   let mask=0
   if(!sim.players[side]?.hp||sim.players[side].transport!=null)return 0
@@ -39,8 +56,12 @@ export function visibleID(sim,side,g){
 
 // The field and map share the same sight checks for both kinds of ID.
 export function guardMarker(sim,side,g){
-  if(!liveGuard(g))return null
-  return visibleID(sim,side,g)??(g.known>0?{number:0}:null)
+  if(!liveGuard(g)||sim.units[g.id]!==g)return null
+  const local=visibleID(sim,side,g)
+  if(local)return local
+  // A partner's ID is a plain contact, never a local number or a ready rifle.
+  if(g.known>0||sim.coop&&visibleID(sim,1-side,g))return {number:0}
+  return null
 }
 
 function sightLine(sim,a,g){
@@ -136,7 +157,7 @@ export function markGuard(sim,side,g){
   const tag=plan.targets.find(t=>t.id===g.id)
   if(!tag){
     if(plan.targets.length>=capacity(sim,side))return
-    addID(plan,g.id,mask)
+    addID(plan,g.id,mask).timed=true
   }
   updateSync(sim,side)
 }
@@ -154,7 +175,10 @@ export function updateSync(sim,side,angles){
   if(!plan.targets.length)return
   const available=liveMask(sim,side)
   const limit=capacity(sim,side)
-  for(const t of plan.targets)t.mask&=liveGuard(sim.units[t.id])?available:0
+  for(const t of plan.targets){
+    const g=sim.units[t.id]
+    t.mask&=liveGuard(g)&&(!t.timed||g.marks?.[side]>0)?available:0
+  }
   plan.targets=plan.targets.filter(t=>t.mask)
   if(plan.targets.length>limit)plan.targets.length=limit
   // A volley reserves rifles without changing their normal fire rule,
@@ -209,7 +233,7 @@ export function identify(sim,side,group,point){
     return true
   }
   const first=!plan.targets.length
-  if(tag)tag.mask|=mask
+  if(tag){tag.mask|=mask;delete tag.timed}
   else{
     if(plan.targets.length>=capacity(sim,side))return fail('All IDs in use. Remove a mark to free a slot.')
     tag=addID(plan,g.id,mask)

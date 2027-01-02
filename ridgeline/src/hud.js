@@ -22,6 +22,7 @@ import {currentStage,available,atGoal,goalStatus,goalTask,operationClock,reserve
 import {squadRoutes} from './orders.js'
 import {padLayout,aimedLabel,buttonLabel,codeName,promptFor} from './bindings.js'
 import {holdOrder,livePairs} from './commands.js'
+import {compassPoints as wind,compassPoint} from './awareness.js'
 import {liveMask,guardMarker} from './sync.js'
 import {clockText} from './menu.js'
 import {visionNames,NIGHT,THERMAL} from './vision.js'
@@ -544,7 +545,7 @@ function toolSight(c,app,p,mx,my,h,scale,levels){
 function stroke(c,x,y,r){
   c.lineWidth=1.2;c.strokeStyle=white;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke()
 }
-const wind=['N','NE','E','SE','S','SW','W','NW']
+
 function compass(c,x,y,yaw,width){
   const deg=yaw*180/PI,spacing=3.8
   const max=width/2
@@ -612,6 +613,7 @@ function squadCard(c,x,y,j,o,members,focused,accent,compact,time,shortcut,assign
     if(u.revive>0)rect(c,xx,y+52,(cols-12)*u.revive/REVIVE_TIME,2,mint)
   }
   text(c,x+w-10,y+13,lbl,focused?white:light,14,'right')
+  if(!aboard&&o.watch!=null)text(c,x+w-10,y+25,'COVER '+compassPoint(o.watch),accent,11,'right',true)
   text(c,x+w-10,y+37,state,o.preSync!=null?redID:state==='WEAPONS FREE'?GOLD:light,compact?11.5:13,'right')
 }
 

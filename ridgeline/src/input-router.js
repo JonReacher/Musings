@@ -8,7 +8,7 @@ export class InputRouter{
     this.down=new Map()
   }
   reset(){
-    this.down.clear();this.firstTap=null
+    this.down.clear();this.firstTap=this.moveTap=null
   }
   rebuild(s){
     this.bindings=s.bindings
@@ -124,11 +124,36 @@ export class InputRouter{
     }
     return !!entry
   }
+  // Resolve Move on press so a held RS cannot repeat, and releasing LT
+  // before the timeout still sends the original point. Keep Y independent.
+  quick(entry){
+    const {input,moveTap}=this,{app}=input
+    const {group}=app,code=entry.active.code
+    if(moveTap&&moveTap.code===code&&moveTap.group===group&&moveTap.actor===input.actor){
+      this.moveTap=null
+      return app.command('awareness',group,input.yaw%(2*Math.PI))
+    }
+    this.commitMove()
+    this.moveTap={code,group,actor:input.actor,order:input.quick(),remaining:.25}
+    if(entry.active.trigger==='hold')this.commitMove()
+  }
+  commitMove(){
+    const tap=this.moveTap
+    this.moveTap=null
+    if(!tap||tap.actor!==this.input.actor)return
+    const {group,order}=tap,{app}=this.input
+    if(order.reason)app.feedback(order.reason)
+    else app.command('quick',group,order.id,order.point)
+  }
   cancelPending(){
-    this.firstTap=null
+    this.firstTap=this.moveTap=null
     for(const [key,entry] of this.down)if(!entry.active)this.down.delete(key)
   }
   advance(dt,buttons,rising){
+    if(this.moveTap){
+      if(this.input.app.waiting||!['field','ads','scope','variable'].includes(this.input.context()))this.moveTap=null
+      else if((this.moveTap.remaining-=dt)<=1e-8)this.commitMove()
+    }
     const first=this.firstTap
     if(first){
       const {entry,binding}=first

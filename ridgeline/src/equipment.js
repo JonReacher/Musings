@@ -4,7 +4,7 @@ import {base,eye,up,MAX_HP,assisting} from './combat.js'
 import {contact,GRAVITY} from './ballistics.js'
 import {KITS,TOOLS,VEHICLES,normalizeSquad,loadout,weaponFor} from './kits.js'
 
-import {markGuard} from './sync.js'
+import {markGuard,markContact} from './sync.js'
 import {issuePatrol} from './patrol.js'
 import {hullContains,hullAim,hullFace,mobileLabel} from './inferno/hulls.js'
 
@@ -200,7 +200,7 @@ function planTool(sim,u,yaw,pitch,draw=false){
       if(draw)p.recipients=list.map(v=>v===u?'You':v.name)
     }
   }else if(kind==='scanner'){
-    const list=plan.targets=sim.guards.filter(g=>g.hp>0&&g.tagged<SCAN_SECONDS-1&&dist2(g,u)<=radius**2&&
+    const list=plan.targets=sim.guards.filter(g=>g.hp>0&&(g.marks?.[u.side]??0)<SCAN_SECONDS-1&&dist2(g,u)<=radius**2&&
       Math.abs(diff(bearing(u,g),yaw))<=1.01&&sim.world.visible(u,g,eye(u),eye(g)-.1))
     p.range=radius
     if(!list.length)p.reason='No new guards in sight'
@@ -265,7 +265,7 @@ function commit(sim,u,{kind,targets,preview:p,shot}){
     label=(kind==='medkit'?'Treated ':'Resupplied ')+who
   }else if(kind==='scanner'){
     for(const g of targets){
-      g.known=g.tagged=Math.max(SCAN_SECONDS,g.known,g.tagged)
+      markContact(g,u.side,SCAN_SECONDS,true)
       markGuard(sim,u.side,g)
     }
     sim.stats.scanTags+=targets.length

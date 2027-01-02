@@ -1,3 +1,4 @@
+import {coverLabel,validHeading} from './awareness.js'
 import {groupName} from './squad.js'
 import {actions,targeted,draftEdits,MAX_STOPS,canChangeStop} from './orders.js'
 import {nearCase} from './intel.js'
@@ -48,7 +49,7 @@ function editDraft(w,o,actors,cmd,loc){
 
 // Resolve intent in the authoritative simulation. A guest can press Down
 // twice or change fire rules before the first state update arrives.
-export const commandTypes=['reload','ammo','interact','order','quick','toggleHold','identify','clearSync',
+export const commandTypes=['reload','ammo','interact','order','quick','awareness','toggleHold','identify','clearSync',
   'swap','switch','vault','takedown','tag','tool','throw']
 export function applyCommand(sim,side,type,args){
   const lead=sim.players[side]
@@ -79,6 +80,11 @@ export function applyCommand(sim,side,type,args){
   }
   const [group,id,p]=args
   if(![0,1,2].includes(group))return
+  if(type==='awareness'){
+    if(args.length!==2||!validHeading(id))return false
+    const focused=livePairs(sim,side,group).every(o=>o.watch!=null)
+    return sim.order(side,group,focused?'swivel':'cover',id)
+  }
   if(type==='toggleHold')return sim.order(side,group,holdOrder(sim,side,group))
   if(type==='clearSync')return clearSync(sim,side,group)
   const point=sanitizePoint(p,sim.world.bound)
@@ -97,6 +103,7 @@ export function applyCommand(sim,side,type,args){
 export function issue(sim,side,group,cmd,p=null){
   const lead=sim.players[side],loc=sanitizePoint(p,sim.world.bound)
   if(!lead||![0,1,2].includes(group)||typeof cmd!=='string'||!Object.hasOwn(actions,cmd))return false
+  if(cmd==='cover'&&!validHeading(p))return false
   if(lead.hp<=0){sim.message('Wait for a revive to issue orders',side);return false}
   const alive=liveSoldiers(sim,side,group),teams=sim.teams[side]
   // Resolve against the latest host state, even if the guest is one frame behind.
@@ -112,7 +119,12 @@ export function issue(sim,side,group,cmd,p=null){
     let label=actions[cmd][0]
     const reject=reason=>results.push({k,label:reason})
     if(!actors.length){reject('No soldier available');continue}
-    if(draftEdits.includes(cmd)){
+    if(cmd==='cover'||cmd==='swivel'){
+      if(cmd==='cover'){
+        o.watch=p%(2*PI)
+        label=coverLabel(o.watch)
+      }else delete o.watch
+    }else if(draftEdits.includes(cmd)){
       const pin=cmd==='recon'?nearCase(sim,loc,4)??loc:loc
       const error=editDraft(sim.world,o,actors,cmd,pin)
       if(error){reject(error);continue}

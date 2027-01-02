@@ -62,6 +62,7 @@ def check(browser):
     }""")
     page.keyboard.press("Tab")
     page.keyboard.press("f")
+    js("g.input.poll(.25)")
     assert js("g.sim.teams[0][0].points.some(p=>p.recon)")
     # Fix positions on either side of each case to test E and HUD timing
     # independently of the simulation's longer combat and navigation checks.

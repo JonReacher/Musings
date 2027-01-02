@@ -164,7 +164,7 @@ Each commander leads **two AI soldiers**. Alpha starts with **Vega** and **Pike*
 
 Co-op uses your lead and the first two squadmate loadouts. Your last two loadouts stay saved for solo missions, where you still command two pairs.
 
-1. Both leaders should load the same build. This update uses co-op protocol 17. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
+1. Both leaders should load the same build. This update uses co-op protocol 18. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.

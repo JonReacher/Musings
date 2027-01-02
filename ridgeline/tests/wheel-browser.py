@@ -154,6 +154,8 @@ def test_commands(p):
     assert 'Move route' in tab.locator('.tm-plan').text_content()
     keys.press('Tab')
     keys.press('f')
+    for _ in range(7):
+        poll()
     assert js('g.sim.teams[0].map(o=>[o.points.length,o.draft.length,o.roe])') == [[3,0,'hold'],[0,0,'hold']]
     assert js('g.sim.teams[0][0].points[2].recon')
     keys.press('Tab')
@@ -184,7 +186,8 @@ def test_commands(p):
     pad(1)
     poll([6])
     poll([6,11])
-    poll()
+    for _ in range(7):
+        poll()
     assert js('g.sim.teams[0][1].points[0].recon')
     assert js('g.sim.teams[0][1].mode') == 'move'
     # Controller views have no spare scrolling stick. Keep the chart, route

@@ -1,3 +1,4 @@
+import {guardMarker,identify,clearSync,updateSync,ageMarks} from '../src/sync.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
@@ -351,7 +352,7 @@ test('scenery beyond 640 requires a capable guest and travels in normal mission 
 
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
-  for(const v of [3,4,5,6,7,8,9,10,11,12,13,14,15,16]){
+  for(const v of [3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]){
     const previous=new EventEmitter(),packets=[]
     Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
     h.bind(previous)
@@ -1138,7 +1139,7 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,17)
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,18)
   const plans=[[1,1],[1,0],[1,2],[1,2]] // A fourth ID exceeds the three-person roster.
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
@@ -2443,4 +2444,122 @@ test('Bravo can bandage from a prone crawl and reconnect with the same detached 
   assert.notEqual(guest.players[1].id,q.id)
   assert.equal(q.blood,p.blood)
   assert.deepEqual(q.drop,p.drop)
+})
+
+test('rapid Bravo sector changes are authoritative before a snapshot and reject invalid headings',t=>{
+  const [h,g]=deploy(t,emptyMap()),s=h.app.sim
+  g.command('order',[1,'route',pos(12,42)])
+  g.command('awareness',[1,0])
+  g.command('awareness',[2,-Math.PI/2])
+  for(const args of [[1],[1,null],[1,'0'],[1,7],[-1,1],[3,0],[1,1,2]])g.command('awareness',args)
+  h.sendState()
+  for(const sim of [s,g.app.sim]){
+    assert.deepEqual(sim.teams[1].map(o=>o.watch),[0,-Math.PI/2])
+    assert.deepEqual(sim.teams[1][0].draft,[pos(12,42)])
+    assert(sim.teams[0].every(o=>o.watch==null))
+  }
+  g.command('awareness',[2,2])
+  g.command('awareness',[2,.9])
+  h.sendState()
+  assert.equal(g.app.sim.teams[1][1].watch,.9)
+  const data=structuredClone(snapshot(s,0))
+  data.teams[1][0].watch='0'
+  data.teams[1][1].watch=99
+  assert(new Replica(g.app.sim).accept(data))
+  assert(g.app.sim.teams[1].every(o=>o.watch==null))
+})
+
+test('both leaders see each other’s IDs without sharing assignments, removal or targeting',t=>{
+  const [h,g]=deploy(t,sightLines()),s=h.app.sim,copy=g.app.sim
+  const [one,two]=s.guards
+  Object.assign(s.players[0],pos(-1,12))
+  assert(identify(s,0,1,one))
+  g.command('identify',[2,'identify',{id:two.id,x:two.x,z:two.z}])
+  h.sendState()
+  for(const sim of [s,copy])for(const side of [0,1]){
+    const own=sim.guards[side],partner=sim.guards[1-side]
+    assert.equal(guardMarker(sim,side,own).number,1)
+    assert.deepEqual(guardMarker(sim,side,partner),{number:0})
+    assert.deepEqual(sim.sync[side].targets.map(t=>t.id),[own.id])
+    assert.equal(guardMarker(sim,side,{...partner}),null)
+  }
+  assert(identify(s,0,1,two))
+  g.command('clearSync',[0])
+  h.sendState()
+  assert.equal(guardMarker(copy,0,copy.guards[1]).number,2)
+  assert.deepEqual(guardMarker(copy,1,copy.guards[1]),{number:0})
+  assert(clearSync(s,0))
+  h.sendState()
+  for(const sim of [s,copy])for(const side of [0,1]){
+    assert(sim.guards.every(u=>!guardMarker(sim,side,u)))
+    assert(sim.sync[side].assignments.every(n=>!n))
+  }
+})
+
+test('overlapping optical tags expire per owner, including on rejoin and guard death',()=>{
+  const s=new Mission(sightLines(),{coop:true,squadRange:5})
+  const guard=s.guards[1],a=s.squads[0][0],b=s.squads[1][0]
+  const attention=u=>{
+    s.squadTarget(u,s.teams[u.side][0])
+    return u.attention
+  }
+  function verify(first,second){
+    const copy=new Mission(sightLines(),{coop:true})
+    assert(new Replica(copy).accept(JSON.parse(JSON.stringify(snapshot(s,0)))))
+    for(const sim of [s,copy]){
+      const target=sim.units[guard.id]
+      assert.deepEqual(sim.sync.map(p=>p.targets.length),[+first,+second])
+      for(const side of [0,1]){
+        const marker=guardMarker(sim,side,target)
+        if(first||second)assert.equal(marker.number,Number(side?second:first))
+        else assert.equal(marker,null)
+      }
+    }
+  }
+  function elapse(seconds){
+    ageMarks(guard,seconds)
+    for(const side of [0,1])updateSync(s,side)
+  }
+  s.ping(0,guard,'mark',true)
+  verify(true,false)
+  assert.equal(attention(a),guard.id)
+  assert.equal(attention(b),null)
+  elapse(10)
+  s.ping(1,guard,'mark',true)
+  verify(true,true)
+  elapse(15)
+  verify(false,true)
+  assert.equal(attention(a),null)
+  assert.equal(attention(b),guard.id)
+  elapse(10)
+  verify(false,false)
+  s.ping(0,guard,'mark',true)
+  s.damage(s.players[0],guard,1000)
+  updateSync(s,0)
+  verify(false,false)
+  assert.equal(s.pings[0].id,null)
+  assert.equal(guard.marks,null)
+  const data=snapshot(s,0)
+  data.pings[0].id=s.players[0].id
+  const copy=new Mission(sightLines(),{coop:true})
+  assert(new Replica(copy).accept(data))
+  assert.equal(copy.pings[0].id,null)
+})
+
+test('partner optics never bias a clear local shot, even when the owner has no ID slots',()=>{
+  const s=new Mission(sightLines(),{coop:true})
+  const a=s.squads[1][0],[near,far]=s.guards
+  Object.assign(a,pos(0,10))
+  Object.assign(near,pos(-4,0))
+  Object.assign(far,pos(4,-2))
+  s.order(1,0,'free')
+  const pick=()=>s.squadTarget(a,s.teams[1][0])
+  assert.equal(pick(),near)
+  for(const g of [near,...s.guards.slice(2)])s.ping(0,g,'mark',true)
+  assert.equal(s.sync[0].targets.length,3)
+  s.ping(0,far,'mark',true)
+  assert.deepEqual(guardMarker(s,1,far),{number:0})
+  assert.equal(pick(),near)
+  assert.equal(a.attention,near.id)
+  assert.equal(s.sync[1].targets.length,0)
 })
