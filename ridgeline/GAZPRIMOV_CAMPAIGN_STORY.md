@@ -1,252 +1,257 @@
-# Ghost Commander — Gazprimov: campaign story and branching implementation plan
+# Ghost Commander — The Gazprimov campaign story and implementation plan
 
-**Story proposal for creator review · 2027-01-02 · `campaign/gazprimov`.** This is the implementation-ready narrative and progression plan requested for the existing maps, including Alder Green, Canal Village, Cinder Lane: Inferno and Karska Basin XL. It implements the intent of [the established campaign design](GAZPRIMOV_CAMPAIGN.md); it does not replace the approved introduction or establish a separate storyline. See [current playable campaign rules](CAMPAIGN_INTRO.md) and [future terrain concepts](GAZPRIMOV_MAP_OPERATIONS.md).
+**Corrected target campaign roster · 2027-01-02 · `campaign/gazprimov`.**
 
-The operation names, new geographic assignments, outcome links and future story text in this document are proposals for review. No new operations, runtime features, assets or regional effects have been implemented by this documentation change.
+This is the single campaign story and progression plan for the twelve maps requested by the creator. It follows [the approved Gazprimov campaign direction](GAZPRIMOV_CAMPAIGN.md) and incorporates all seven of the [terrain-reference maps](GAZPRIMOV_MAP_OPERATIONS.md), the four specifically requested existing maps and a substantially rebuilt and renamed Siesta Village. They are all part of the same target campaign, not a legacy campaign followed by a hypothetical expansion. Their implementation may be staged, but the story and unlock graph cover all twelve now.
 
-## 1. The story: the price of independence
+No other maps are in the planned campaign. The older standalone maps and scenarios remain available outside Campaign, and the [current playable rules](CAMPAIGN_INTRO.md) document the existing build only. This change is a design and implementation handoff, not a change to the running game.
 
-For years, Yaroslav Maksim's Gazprimov expanded from overseas security work into mining, energy, manufacturing, intelligence and international logistics. Its clients traded concessions for security. Where governments had little capacity to resist, Gazprimov gradually became the authority. Its commanders now have independent military and economic power, and the people who initially welcomed its protection are increasingly unable to reclaim control.
+## 1. The Price of Independence
 
-The international picture is incomplete. The intelligence officer in the approved introductory cinematic gives the Captain discretion to choose independent assignments. Initial resistance contacts in Mexico and Romania provide several opportunities; we do not yet know how extensive the network is.
+Yaroslav Maksim's Gazprimov was founded to protect mining, industrial and energy interests. Over the years, its contracts gave it ownership of manufacturing facilities, transportation routes, energy infrastructure, distribution systems and intelligence networks. In several regions it now has greater effective power than the governments that originally employed it. Its clients have become dependent on the services and resources that Gazprimov controls.
 
-The first deployments reveal the actual human and material cost of Gazprimov's power: people detained for opposing the organization, local fighters stripped of the equipment that would allow them to defend their communities, supplies controlled by local concessions, and communications restricted. One region may be on the brink of revolution, while another merely has a compromised industrial concession; not every country is fighting a conventional war. The Captain is neither a lone savior nor a commander of the whole war.
+Local resistance movements are beginning to organize. Some are fighting openly; others are confined to isolated communities, unable to communicate, acquire arms or move supplies. The United States has deployed a small Special Forces team into affected regions, rather than commit to conventional international war. The Captain's orders are the ones established in the approved opening briefing: gather intelligence, disrupt Gazprimov's operations and help local forces become capable of defending and sustaining themselves.
 
-The Captain's role is to help local forces regain practical independence:
+**The campaign is about enabling a revolution, not personally winning an international war.** No single clue, convoy, prisoner, secret weapon, assassination or boss fight defines the overarching story. The Captain decides which opportunities to pursue and which consequences matter most. Gazprimov loses influence because local groups regain weapons, transport, industry, communications, people and access to the places that sustain them, not because the Captain alone eliminates everyone.
 
-- Find out where and how Gazprimov operates, then enable further assignments through credible recovered intelligence.
-- Recover detained personnel and help local allies regain manpower and skills.
-- Help them obtain the equipment, ammunition, vehicles and industrial capacity required to sustain themselves.
-- Assist them in defending settlements, restoring communications and taking responsibility for critical infrastructure.
-- Disrupt Gazprimov's military, industrial, intelligence and logistics divisions as opportunities emerge.
+The dramatic arc is discovery, assistance, escalation and a reversal of dependence. These developments overlap. In one playthrough the Captain might intervene in a conventional battle on the first day; in another, they investigate a rural settlement, recover supplies and reveal a coastal intelligence facility before ever seeing an urban battlefield. The approved officer's introduction, the world map, independent engagements, notebook, natural radio traffic and freedom to miss optional events remain integral.
 
-The emotional arc is **uncertainty → discovery → local relationships and assistance → resistance able to act → visible reversal of Gazprimov's influence**. These are overlapping developments, not ordered chapters. The player can see a conventional struggle very early, then return to a quieter intelligence assignment. Local forces act even when the Captain chooses another operation. The Captain's story is the journey through these places and how their decisions change the situation, not a hunt for a single missing driver, convoy, bus, mysterious artifact or a forced confrontation with Maksim.
+## 2. Complete campaign roster — exactly twelve maps
 
-Maksim appears in the established briefing, reports and credible evidence of corporate decisions. His organization's response becomes more visible as the resistance gains strength. There is no requirement to personally kill or capture him to prove the campaign succeeded.
+The names are working titles where applicable. **San Cordal** is a provisional replacement name for Siesta Village. Geographic placement for new theaters is fictional and subject to creator review; the original Mexico/Romania starting points are useful existing anchors. The actual supplied satellite reference locations are inspiration for original terrain geometry only.
 
-## 2. What is already available and what must be integrated
+| Map | Design source | Primary purpose in the campaign | Signature extraction |
+| --- | --- | --- | --- |
+| **San Cordal** | Heavily upgraded, renamed Siesta Village | Establish initial resistance contact, recover seized weapons/ammunition and intelligence about local supplies | Allied vehicle |
+| **Canal Village** | Existing map | Investigate regional supply diversions and intelligence links | North-jungle clearing initially; boat when authored |
+| **Cinder Lane: Inferno** | Existing map | Assist local resistance forces in reclaiming a contested urban district | Territorial victory and friendly handover |
+| **Bend in the River** | New river-bend and defended-bridge map | Open the crossing and enable resistance access to supplies and equipment | Ground convoy or riverboat |
+| **Alder Green** | Existing map | Identify and recover seized resistance equipment; regain rural supply access | Ground rendezvous |
+| **Beacon Point** | New lighthouse island | Recover the maritime contact and evidence connecting Gazprimov's international concessions | Boat |
+| **The Green Channels** | New branching river delta | Recover supplies and assets withheld from local forces and restore local river access | Boat |
+| **Karska Basin XL** | Existing map | Investigate the regional network across five occupied villages; expose resources and communications links | Existing north-gate extraction |
+| **Between the Lakes** | New twin-lake isthmus city | Recover detained resistance personnel and evidence of Gazprimov's regional administration | Fixed-wing transport |
+| **White Divide** | New interconnected alpine ravines | Recover isolated engineering/support personnel and restore valley access | Helicopter or mountain road |
+| **The Silent Concession** | New desert valley | Secure the fictional industrial concession for local operators and expose how Gazprimov finances its expansion | Light fixed-wing aircraft |
+| **Waterline** | New hydroelectric dam | Return reliable power to local operators and communities, making independent industry and communications possible | Reservoir boat or service vehicle |
 
-Verified against the campaign branch at `05e0cccd10acaa08ac2a7d82134414467226019c` and the main branch at `1aeb5f5f6e1ca53ba22c3d0bee8cbc462ba93910`:
+Each map offers a distinct major experience. Optional encounters, scenario variants and later revisits can happen on these same twelve maps; they are not authorization to add other map names or standalone scenarios to the campaign roster.
 
-| Map / scenario | Verified current state | Campaign treatment |
-| --- | --- | --- |
-| Siesta Village | Existing campaign assignment, Mexico, three files plus extraction | Keep existing ID and objective; recovered records support the regional intelligence branch |
-| Night Register | Existing campaign assignment, Romania; Cinder Lane story variant, recover a register about seized resistance weapons, then extract; independent city battle is optional | Keep assignment and existing story; its seized-weapons report is a strong foundation for a local resistance support arc |
-| Cinder Lane | Existing campaign personnel recovery | Keep separate from Night Register and Inferno |
-| Cinder Lane: Inferno | Already selectable in the campaign; territorial control, day/night battlefield variant as authored | Keep existing ID and independent army simulation; give victory a narrative purpose and regional consequence |
-| First Light | Existing campaign personnel recovery, Bosnia and Herzegovina | Keep the first-report unlock; liberated people establish a contact for regional assistance |
-| Ash Crossing | Existing campaign intelligence collection, Bulgaria | Retain the existing two-report route to Bulgaria and current mission verification, while proposing an additional direct regional evidence route via Alder Green |
-| Alder Green | On main: `ridgeline/missions/alder-green.json`; 1 km rolling European countryside, village and four side camps, authored Search the green raid with search and extraction | Add as a distinct campaign assignment using the authored village search; optional future personnel/supply missions can reuse the map |
-| Canal Village | On main: `ridgeline/missions/canal-village.json`; 512 m tropical canal settlement with three authored operations: Paper Trail, East Bank Blackout and West Bank Sweep | Add Paper Trail first; optionally open its two other scenarios as separate assignments using stable IDs and distinct objectives |
-| Karska Basin XL | On main: `ridgeline/missions/karska-basin-xl.json`; 1 km alpine landscape, five villages, eight search goals, checkpoint activities, defence and extraction; two existing Sixth Driver variants | Create a campaign-specific scenario reusing the map and validated objective geometry, with Gazprimov-specific briefing, intelligence and story context; retain standalone variants |
+## 3. The twelve assignments and their stories
 
-Cinder Lane: Inferno needs no duplicate map entry. Conversely, the three newer map JSONs are not yet present on the campaign branch. Canal Village uses dedicated assets and runtime geometry, Alder Green uses the newer garrison/force system and Karska has authored route, objective and Studio support. Do not copy just three JSONs into an older branch and assume they are playable.
+### San Cordal — the rebuilt Siesta Village
 
-## 3. Story assignments on the strategic map
+**Opening opportunity · Mexico-inspired rural settlement.** Gazprimov's contracted security groups have disarmed local volunteers and captured the supplies that would allow them to defend their communities. An allied contact has identified the settlement and asks the Captain to confirm the seizures, recover designated equipment for local forces and determine which concession is controlling regional distribution.
 
-The following describes the Captain's actual commission. Draft radio lines are short enough for the existing briefing architecture. Keep existing approved recordings, objectives and radio-specific behavior unless a future implementation deliberately updates them to match a new authored variant. Do not have a briefing claim an unimplemented supply, rescue or transport objective.
+This is not simply Siesta Village with a new label. Rebuild it into a substantial, coherent rural map around a larger original village, surrounding fields, farm roads, wooded and open approaches, workshops, residential courtyards, a supply yard and outlying compounds. Use existing assets where appropriate, but deliberately upgrade layout, route variety, landmarks, cover, concealment, scenery, encounter diversity, organic seed variants and visual fidelity. Preserve the original rural identity while providing a journey beyond the tiny legacy intelligence mission. Keep the connected spaces meaningful for exploration and budget them for browser hardware. Validate new objectives rather than assuming the old three-file mission is sufficient.
 
-### Initial operations — four real choices
+The primary assignment should combine **real equipment recovery/handover** and recovered local intelligence, using a verified game objective rather than granting imaginary rifles simply for finding a note. Preserve opportunities for quiet approaches, tense rural movement and open engagements. Genuine supply recovery can visibly improve a subsequent local allied deployment.
 
-The campaign opens with the approved officer briefing. Mexico and Romania are known. Available assignments are not numbered; the player chooses whether to investigate, recover personnel, or intervene in a developing battle.
+**Draft briefing:** “Captain, a local group has identified equipment seized by Gazprimov's contractors. Recover what you can for the resistance and bring back the distribution records. We need to understand who controls supplies in the region.”
 
-| Assignment | Why now / Captain's orders | Evidence or verified outcome |
-| --- | --- | --- |
-| **Siesta Village — Mexico** | Local resistance reports Gazprimov activity among regional armed proxies. Recover the three existing files and extract: determine which units and facilities the organization supports. | Existing ledger, manifest and codes establish additional contacts and leads. A confirmed local intelligence lead opens Canal Village. |
-| **Night Register — Romania** | A town is contested. Command wants the dispatch register, not a victory in the battle. Its contents document resistance weapons confiscated and transferred to a reserve armory. | Existing recovered register opens regional assistance leads; extraction verifies recovery. The Captain may intervene in the independent battle but has no obligation to do so. |
-| **Cinder Lane — Romania** | Skilled resistance personnel are missing. Locate, recover and extract the existing prisoner. | A recovered person can return to the local movement. Keep the actual existing rescue requirement. |
-| **Cinder Lane: Inferno — Romania** | Local resistance has mobilized but Gazprimov intends to keep the district under its control. The Captain joins allied forces already fighting, supporting their independent efforts. | A verified territorial victory gives the region a defensible foothold; the district can be referenced as secured, contested or lost according to actual outcome in later authored deployments. |
+**Result:** Local forces recover designated equipment; the corroborated distribution report identifies riverborne supply activity in **The Green Channels**. Canal Village is independently known from another local contact and remains selectable. Ground extraction after the actual handover/recovered objective.
 
-**Inferno radio draft:** “Captain, the local forces are committed. They need help holding Cinder Lane. You're not leading the entire front, but your squad could make the difference. Coordinate with them and keep us informed.”
+### Canal Village — Paper Trail
 
-Inferno is an optional choice from the start, not a scripted climax everyone must play. Preserve its current hold/territorial win rule and squad participation. Do not replace it with intelligence collection or a generic eliminate-all-enemies mission. A future return to the industrial district can involve local troops, equipment recovery or defence; a win does not imply that every other Gazprimov facility in Romania has fallen.
+**Opening opportunity · tropical lowland.** Local communities report restrictions on river commerce and diversion of supplies. Their intelligence contact identifies this settlement as a place where Gazprimov's contracted operators administer supplies and monitor dissent. The Captain investigates the settlement and obtains the evidence needed to identify what is being withheld and where the organization connects to other regional concessions.
 
-### First Light — a resistance contact, not a plot prerequisite
+Use the existing Canal Village geography: winding canals, bridges, plank decks, tiered lanes, small tin and timber buildings, docks and jungle approaches. Reuse the primary Paper Trail operation with its courier ledger, long hall search, radio codes and extraction. If the existing East Bank Blackout and West Bank Sweep variants are reused, they remain optional variants on this map rather than extra campaign locations. Rework their briefing and evidence only where it supports the campaign, not an unrelated standalone storyline.
 
-The first verified initial intelligence report exposes a regional connection in Bosnia and Herzegovina, as it does in the current build. The resistance has identified someone worth recovering. The Captain can choose the existing First Light personnel-recovery assignment or pursue other available assignments.
+**Draft briefing:** “Captain, our contacts report supplies being diverted through the settlement. Find the ledger and the communications records. We need evidence that identifies the organization behind the contractors.”
 
-**Radio draft:** “Captain, we've established contact with a local resistance cell. One of their people is being held. Get them out. If we can restore contact with their group, they'll be in a position to tell us more.”
+**Result:** The recovered evidence exposes the maritime concession at **Beacon Point** and the inland distribution network at **The Green Channels**. This is intelligence gathering, not an automatic equipment handover. Use the existing clearing extraction until boat boarding and departure are properly authored.
 
-A successful extraction establishes a local liaison. Preserve the existing rescue objective; the allied manpower effect should be limited to a concrete verified consequence such as that liaison or a later authored friendly unit, not an unimplemented numerical force bonus.
+### Cinder Lane: Inferno — the resistance offensive
 
-### Alder Green — Search the Green
+**Opening opportunity · Romania-inspired urban conflict.** The resistance has mobilized and engaged Gazprimov's local forces. Cinder Lane's industrial district is vital to its position; the Captain can reinforce an already developing battle instead of undertaking an intelligence raid.
 
-**Proposed theater:** Bosnia and Herzegovina, near the resistance contact exposed by First Light.
+Use the existing Inferno independent armies, finite reinforcements, armored support, territorial hold objective and combat simulation. The player-controlled squad matters, but does not command every friendly soldier or have to eliminate every enemy. The battle is a genuine choice from the initial board.
 
-The local movement in the countryside has been disarmed and broken into small isolated groups. Gazprimov has converted village compounds and satellite camps into a regional security network. It confiscates equipment, records which settlements are supplied, and keeps local people from organizing openly. The initial contact or Night Register's regional intelligence identifies Alder Green as an opportunity to learn what happened to the missing equipment.
+**Draft briefing:** “Captain, the local fighters are committed to taking Cinder Lane. They need help holding the district. Your squad could make the difference. Coordinate with the allied forces and report the outcome.”
 
-**Primary assignment:** Search the existing village objective and extract along the existing road. The area contains four satellite camps; they are independent encounters, not four mandatory enemy-clear objectives. Use the existing Search the green route and garrison behavior. The woods, pond, rolling hills, fields and pasture are part of the journey, with opportunities to remain quiet or become embroiled in a firefight.
+**Result:** A verified territorial victory creates an allied foothold and establishes a countryside liaison reporting confiscated resistance equipment at **Alder Green**. The battle's outcome is not evidence that every Gazprimov installation has fallen. An authored return may show local ownership, friendly units or equipment availability; actual manufacturing capability requires a later verified recovery or restoration objective.
 
-**Radio draft:** “Captain, our contacts have traced locally seized equipment to the Alder Green district. There's a record of the seizures somewhere in the village. Recover it and get out. We need to know what remains in Gazprimov's hands before we can get it back to the resistance.”
+### Bend in the River — the crossing
 
-**New notebook entry upon verified recovery:** “Alder Green district return — Garrison records confirm seized equipment is being held on behalf of regional command. Several transfers point to the Karska Basin distribution and communications sites.”
+**Opening opportunity · regional countryside.** Gazprimov controls a river crossing connecting communities and industrial facilities. Local resistance is cut off from vital supplies and needs assistance opening the crossing. This map must present the bridge as an actual meaningful engagement: barriers, enemy positions, credible cover and a contested crossing, not an incidental prop.
 
-**Consequence:** The Captain discovers the extent of Gazprimov's confiscation and identifies potential regional recovery assignments. This win is intelligence recovery; do not claim that weapons or ammunition have already been captured. A follow-on Alder Green re-use could be equipment recovery or training assistance if the appropriate objectives and visible friendly state are authored. An independently achieved personnel or territory win can alter its later context without blocking the initial raid.
+Use the winding river, eroded banks, wooded peninsulas, open fields, bridge, hamlet and riverfront compound detailed in the terrain brief. Respect permanent river geography; the Captain can observe the area and choose how to approach, but reaching the other bank and completing the crossing objective actually matters.
 
-**Extraction:** Existing ground regroup point. No new aircraft behavior is required for this version.
+**Draft briefing:** “Captain, our allies cannot move supplies across this river. Help them secure the crossing and confirm the concession's distribution records. The road needs to remain usable when we leave.”
 
-### Canal Village — Paper Trail and optional alternate operations
+**Result:** Secure the crossing for allied passage and recover the relevant records. That provides a route for local vehicles and equipment, reveals an inland seizure network at **Alder Green**, and confirms maritime links to **Beacon Point**. Extraction by convoy or boat as authored. The bridge is preserved; changing ownership and normal traffic can make a subsequent visit feel different.
 
-**Proposed theater:** Mexico, as a fictional tropical inland concession reached from the original Siesta contacts.
+### Alder Green — recover the confiscated equipment
 
-The arms and logistics contracts in Siesta's recovered material point to a lowland canal settlement. Local commerce is now subject to Gazprimov's contractors; supplies needed by communities and the resistance are being diverted. Armed proxy groups and guarded sites are suppressing independent local activity.
+**Regional opportunity · European countryside.** Following reports from Cinder Lane's resistance liaison or the records recovered at the river bridge, the Captain learns that rural garrisons are holding weapons, ammunition and equipment taken from local groups. The problem is regional: communities have been disarmed and can no longer support their own defence.
 
-The settlement's existing geography is the centerpiece: narrow waterways, bridges, plank decks, dense tropical vegetation, layered lanes, tin and timber structures and jungle clearings. Make the campaign scenario a real intelligence assignment through the built map rather than redesigning it into a large open battlefield.
+Use the existing broad rolling terrain, village, pond, fields and satellite camps. Reuse the authored Search the green route as an intelligence stage and add an explicitly authored asset recovery or secure-and-handover objective to make the resistance's gain real. If the existing map's opening search alone is shipped first, it is credited as intelligence only and must not be represented as completed equipment recovery. The satellite camps are natural independent encounters.
 
-**Paper Trail:** Recover the courier's ledger, the relevant record in the long hall and the radio codes, then reach the north-jungle clearing. The new story frames these existing searches as evidence detailing diverted supplies, concession ownership and the regional communications network.
+**Draft briefing:** “Captain, our contact has traced seized equipment to Alder Green. Confirm the records, recover the designated supplies for the local group and get back to the rendezvous.”
 
-**Radio draft:** “Captain, the Siesta files identify a settlement linked to Gazprimov's regional supply operation. We believe its records and communications codes can help the local resistance locate equipment being withheld from them. Find the evidence, then return to the rendezvous.”
+**Result:** Once physical recovery is verified, the resistance receives actual designated equipment. A recovered district return identifies the occupied concession and communications offices in **Karska Basin XL**. Extraction by the existing ground route. A later defense or training scenario may use this same map, with visible local improvements.
 
-**Notebook evidence:** Ledger lists supplies administered by Gazprimov-contracted operators; records establish the connection to the regional distribution network; radio codes allow the allied contact to identify another site. No automatic receipt of actual equipment is implied.
+### Beacon Point — lighthouse island
 
-**After Paper Trail**, two existing optional variants become selectable rather than forcing the player back into the same settlement:
+**Maritime opportunity · Mediterranean-inspired island.** Reports from the canal settlement or river crossing identify a fictional island where a lighthouse and harbor concession support Gazprimov's communications and maritime contracts. Local maritime workers have been pressured to cooperate, and one contact has information needed by the allied movement.
 
-| Assignment | Purpose in story | Preserve existing mechanics |
-| --- | --- | --- |
-| **East Bank Blackout** | Recover information about Gazprimov's surveillance of local organizers and relay it to allies; investigate the dock office | Night variant, watch list search, transmission hold, dock search, extraction. The transmission is evidence delivery; do not claim that an entire communications network has physically shut down. |
-| **West Bank Sweep** | Establish which shipments and supply assets are being held by its contractors; gain the account records needed for a future recovery operation | Boat register search, hall secure objective, manifests search, extraction. Securing the hall is local, not victory over the whole village. |
+Use the double-lobed island, narrow inhabited neck, agricultural ridge, harbor village, stone walls, lighthouse and rocky coves from the reference. Make the lighthouse a recurring navigational landmark with a credible physical purpose. Contrast exposed coastal views with enclosed streets and interiors.
 
-These are optional ways to learn more, not three mandatory visits. Either can yield actionable regional leads after finishing the primary operation. A later recovery/defence assignment can show local forces using the settlement's restored supply network when implementation actually supports it.
+**Draft briefing:** “Captain, a harbor contact has information about Gazprimov's maritime concessions. Recover the contact and their records. A friendly boat will take you off the island.”
 
-**Extraction:** The existing north-jungle clearing is the first campaign endpoint. A scenario-specific riverboat or helicopter pickup can be authored later, when transport and boarding are verified.
+**Result:** A verified recovery returns the contact to safety and identifies **Between the Lakes**, the regional administrative center, as well as a recorded concession link to **Karska Basin XL**. A visible boat pickup and departure completes the journey. Do not destroy the lighthouse or recreate a real maritime installation.
 
-### Ash Crossing — understand the regional network
+### The Green Channels — reclaim the river supplies
 
-The second initial intelligence report reveals Bulgaria, as in the existing campaign. In the expansion, Alder Green's verified district return can independently confirm Gazprimov's Bulgarian facilities and reveal the same country and Ash Crossing without the Captain having to travel back to an unrelated opening operation. The available Ash Crossing assignment is a three-case intelligence mission. The gathered evidence helps corroborate the connection between the active garrisons in the region, the distribution of equipment and Gazprimov's regional communications facilities. This may provide an alternate lead to Karska instead of requiring Alder Green.
+**Supply opportunity · tropical/subtropical delta.** The recovered records from San Cordal or Canal Village point to inland contractors diverting essential supplies. Local communities and fighters cannot reliably obtain equipment, fuel or basic service goods while the route is controlled.
 
-**Radio draft:** “Captain, we have a confirmed link to another sector. Identify the facilities supporting Gazprimov's regional forces. Recover what you can and get clear.”
+Use an original branching delta of broad navigation channels, dense forest islands, riverbank villages, docks and remote compounds. Boat travel, occasional land exploration and quiet stretches give this map a different tempo from the canal settlement.
 
-Preserve the actual authored extraction and all three cases. Any new notebook content must match the items actually recovered.
+**Draft briefing:** “Captain, the distribution records identify supplies being withheld from the local movement. Assist our contacts in recovering the designated shipment and bringing it to safety.”
 
-### Karska Basin XL — The Basin Network
+**Result:** Complete a verified supply recovery, safe delivery or handover to the local group. This gives them a concrete logistical gain, potentially including designated transport or equipment when actually supported by the mission. Records can contextualize maritime operations already on the map, but this is not a mandatory lead to another map. Boat extraction and departure along the river. Leave the channel network permanent across variants.
 
-**Proposed theater:** Bulgaria, in the fictional alpine Karska Basin. The Captain has established through Alder Green or Ash Crossing that Gazprimov uses its rural outposts, concession offices and communications stations to exercise control over an entire district. Citizens and local units cannot organize reliably because their supply, service and communications access is controlled separately in each village.
+### Karska Basin XL — the basin network
 
-The assignment is to reconstruct Gazprimov's control of this district, document equipment held on its behalf and obtain evidence that will let local resistance regain access to the resources and communications it needs.
+**Regional intelligence opportunity · alpine basin.** The Alder Green seizure record or Beacon Point concession records identify several Gazprimov sites spread throughout a mountain district. The organization's power rests on a network of local offices, industrial contracts, confiscation records, transport restrictions and communications facilities, not just one centrally guarded compound.
 
-Karska is the campaign's substantial multi-location journey. Use the existing five-village alpine map, road and detour network, checkpoints, eight evidence objects, supported squad holds, hold/defence events and final north-gate extraction. Its standalone Sixth Driver story is not Gazprimov canon: neither the missing driver nor the passengers are the central plot. Preserve that standalone content and create a separate Gazprimov-specific version with revised brief and notebook text. The same physical assets can tell an entirely different story.
+Reuse Karska Basin XL's existing five villages, eight evidence objectives, road network, checkpoint/hold mechanics, fictional communications objective, defense and extraction. Create a campaign-authored scenario with the same validated geometry and appropriate Gazprimov-specific brief, goal text, notebook and radio context. Retain the original Sixth Driver scenario only as a standalone selection; no hidden-driver or passenger story becomes Gazprimov's campaign plot.
 
-**Radio draft:** “Captain, Gazprimov controls several sites across the Karska Basin. We need a clear account of what the organization is holding and which facilities it depends on. Our contacts have identified records in five villages. Gather the evidence, then reach the northern rendezvous. You'll be operating well beyond reliable local support.”
+**Draft briefing:** “Captain, we have evidence of a coordinated Gazprimov network throughout the Karska Basin. Our contacts have identified records in five villages. We need to understand which facilities control their equipment, services and communications. Recover the records, then reach the northern rendezvous.”
 
-| Existing village / implemented objective family | Campaign evidence and narrative purpose |
+| Existing village | Information recovered in the campaign scenario |
 | --- | --- |
-| **Drevna — sawmill ledger** | Gazprimov diverted industrial capacity and equipment from the village. The record identifies a district concession and points to another local office. |
-| **Ravna — triage roll** | Identify local personnel affected by repression and the medical/service resources under the concession. Preserve the authored checkpoint/hold and search mechanics; no fictional person is claimed rescued by reading a list. |
-| **Karska — parish register and freight notes** | Establish the affected community and who owns or administers the seized supplies. Two separate sources corroborate the same regional problem. |
-| **Lazovo — weigh book and fictional communications objective** | Identify the scale of materials withheld and resolve the existing authored disable objective. That limited success allows a local contact to communicate; no larger network shutdown is presumed. |
-| **Lazovo — customs yard / existing freight seal** | Document which concession offices administer the seized equipment and verify a local control point. Preserve the existing staged secure-and-search interaction. |
-| **Veznik — dispatch ticket and radio log** | Identify the regional command's distribution instructions and communications links. This provides credible leads for a later equipment, manufacturing or energy operation in the region. |
-| **North gate — defence and extraction** | Get the Captain and recovered intelligence out. Defend the authored rendezvous and complete the extraction. |
+| Drevna | Sawmill records identify diverted equipment and industrial control. |
+| Ravna | Local service records document affected personnel and withheld resources; complete the existing secure/search stage. |
+| Karska | Two sources corroborate concession ownership and supply records. |
+| Lazovo | The weigh book and local communications objective document resource restrictions; use the existing authored disable interaction. |
+| Lazovo customs yard | Inspection records establish regional equipment distribution and control. |
+| Veznik | Two dispatch and communications records reveal further connected facilities. |
+| North gate | Defend the authored rendezvous and extract with the evidence. |
 
-**Consequence:** Completing the existing eight-record chain and extraction provides strong regional intelligence, including communications, equipment and industrial leads. A new later deployment can give the resistance actual equipment or support; those benefits require verified in-field actions rather than automatically awarding capacity after intel alone. This is a major regional investigation, not a mandatory world-campaign ending.
+**Result:** Corroborated network intelligence reveals three distinct opportunities: **Between the Lakes**, **White Divide** and **The Silent Concession**. The player can choose which to pursue. No manpower or equipment is automatically awarded for reading a list. Preserve the eight-record chain and existing validated north-gate extraction.
 
-**Extraction:** Preserve the existing authored north-gate boarding/extraction sequence. No new transport system is required. A later alpine ravine map may give the Captain a helicopter extraction, but Karska itself should work with the existing grounded scenario.
+### Between the Lakes — the concession office
 
-## 4. Concrete first-expansion availability rules
+**Intelligence/personnel opportunity · city on a narrow isthmus.** Evidence from Beacon Point or Karska identifies the regional center coordinating Gazprimov's concession contracts and political intelligence. Several local organizers or specialists are detained, and their records can establish the wider ownership and control network.
 
-Use these proposed conditions to create a coherent, choice-driven implementation. **Every eligible, verified playable assignment remains selectable; one win never removes unrelated unfinished assignments.** Completed operations remain replayable. The previous six campaign IDs, save credit and starting countries are retained.
+Use a city between two permanent lakes: a tight land corridor, neighborhoods, waterfronts, rail or road approaches, industrial outskirts and a fictional airfield. The urban route should build toward the airfield as a genuinely distinct environment.
 
-Preserve the existing initial and legacy country routes: completing either initial intelligence assignment (Siesta or Night Register) unlocks Bosnia and Herzegovina and First Light; completing both still unlocks Bulgaria and Ash Crossing. Add a direct, evidence-led alternative: a successfully extracted Alder Green district return also confirms Bulgaria, reveals Ash Crossing and qualifies the Captain for Karska. That is an intentional proposed extension to current rules, so the player need not complete an unrelated opening assignment just to unlock the next regional opportunity. New operation unlocks use specific verified mission completion, not the number of completed missions or an arbitrary XP bar.
+**Draft briefing:** “Captain, our contacts have identified the regional office administering much of Gazprimov's concession network. Recover the detained personnel and the designated records. A transport has been arranged at the airfield.”
 
-| Campaign assignment ID (new IDs proposed) | Map and scenario | Availability |
-| --- | --- | --- |
-| `siesta` | Siesta Village | Initially |
-| `cinder-story` | Night Register | Initially |
-| `cinder-lane` | Cinder Lane rescue | Initially |
-| `cinder-inferno` | Cinder Lane: Inferno | Initially |
-| `first-light` | First Light | Siesta **or** Night Register |
-| `inferno` | Ash Crossing | Bulgaria confirmed: (Siesta **and** Night Register) **or** Alder Green |
-| `canal-village-paper-trail` | Canal Village / Paper Trail | Siesta |
-| `alder-green` | Alder Green / Search the green | Bosnia confirmed **and** (Night Register **or** First Light) |
-| `canal-village-east-bank` | Canal Village / East Bank Blackout | Paper Trail |
-| `canal-village-west-bank` | Canal Village / West Bank Sweep | Paper Trail |
-| `karska-basin-xl` | Karska Basin XL / new Gazprimov scenario | Bulgaria confirmed **and** (Alder Green **or** Ash Crossing) |
+**Result:** Actual rescued people strengthen a local movement; concession evidence independently reveals **White Divide**, **The Silent Concession** and **Waterline**. The Captain can choose the most urgently needed regional opportunity. Fixed-wing extraction means physically reaching and boarding an aircraft, with a visible authored departure, not only stepping into a circle.
 
-This means the board starts with four assignments, expands in a useful direction immediately after either opener, and gives Karska two intelligence paths. Alder Green's report can open Bulgaria directly, with both Ash Crossing and Karska becoming available at once. The later two Canal Village variants are optional, independently selectable; they can be authored and verified together or separately and are not prerequisites for a subsequent map. The main expansion has nine assignments if we initially ship only Paper Trail, Alder Green and Karska; it has eleven if the two Canal variants also become campaign assignments. Keep unready operations invisible, not placeholders displayed as playable.
+### White Divide — the isolated valleys
 
-### Examples of legitimate playthroughs
+**Personnel and access opportunity · interconnected Swiss-style ravines.** Gazprimov has isolated mountain communities by controlling local work sites and valley access. A group of engineers and local support personnel cannot reach the communities that depend on them. The resistance asks the Captain to recover them, re-establish access and investigate the concession.
 
-- **A resistance-focused route:** Cinder Lane personnel recovery → Inferno territorial victory → Night Register → Alder Green → First Light → Karska or Ash Crossing. The player helped an allied community before uncovering most of the network. Siesta and the other Bulgarian opportunity remain available.
-- **An intelligence-first route:** Siesta → Paper Trail → First Light → Alder Green → Karska. Night Register, Ash Crossing and Inferno remain available; the player did not have to clear either Night Register or Ash Crossing to reach Karska.
-- **An eastern investigation via the legacy two-report route:** Night Register → Siesta → Ash Crossing → Karska. The player can bypass Alder Green initially and choose to return later.
-- **A canal-region route:** Siesta → Paper Trail → West Bank Sweep or East Bank Blackout, then choose a different theater or remain in Mexico. No repeated canal visit is forced.
+Use deep branching alpine ravines, dramatic elevation separation, distant snow-covered summits, forested valley floors, winding roads, settlements and ravine bridges. The mountains themselves explain movement and variety. The assignment is a journey between valleys, with meaningful quiet stretches and optional contacts, not a straight corridor through identical fights. Respect the stable terrain and use conditions, ownership and weather for variants.
 
-All these paths use actual unlock rules and leave opportunities behind. A failure, departure without the required evidence/rescued person/extraction, or replay of an already credited operation must not grant new permanent unlocks. A player who already completed the two initial intel missions in an existing save should immediately retain the original countries and see only newly eligible, fully implemented assignments. The alternate Alder Green reveal is additive, not a replacement of the existing route.
+**Draft briefing:** “Captain, we've established contact with an isolated mountain community. Their engineering crew is trapped inside the concession area. Get the people out and recover any evidence concerning the power contract.”
 
-### How story communication should work
+**Result:** Recovered specialists provide a concrete future capability where linked to authored tasks; securing the required local route can enable access for friendly forces. The recovered power-concession evidence reveals **Waterline** if not already known. Extract by helicopter or mountain road as appropriate; verify squad boarding and the departure.
 
-The strategic map states the **regional need, known intelligence, assignment type and intended outcome**. It should make it obvious why someone might choose this mission over another without spoiling exact in-world discoveries. The briefing and notebook supply short actionable context. On return, a concise authenticated report says what the team actually achieved and any newly confirmed opportunity. Use the established officer, local radio contact and existing squad observations; do not introduce a quest-giver dialogue tree, mandatory cutscene after each win, objective arrows or a forced selection.
+### The Silent Concession — reclaim industrial capacity
 
-## 5. Regional resistance progress and a satisfying campaign arc
+**Industrial opportunity · pale desert valleys.** Records from Karska Basin or Between the Lakes identify a fictional mineral-processing concession traded to Gazprimov in return for security. This is part of the financial foundation of its international power. Local operators must regain access to the resources and equipment that allow their region to function.
 
-The player's decisions contribute to separate regional needs, rather than filling a universal experience bar. A possible model uses durable evidence and outcomes attached to a region and verified actions:
+Use branching dry gullies, pale ridges, scattered fictional excavated work sites, quarry benches, industrial compounds, workshops and a modest landing strip. The supplied desert geometry is inspiration only; no real tombs, historic sites or layouts are reproduced. Contrasting open terrain and confined industrial spaces creates distinct engagements.
 
-| Regional capability | What makes real progress | Early evidence / assignment |
-| --- | --- | --- |
-| Intelligence | Recovered, extracted and corroborated evidence | Siesta, Night Register, Alder Green, Paper Trail, Ash Crossing, Karska |
-| Personnel | Actual verified recovery or training of local forces | Cinder Lane, First Light |
-| Equipment / ammunition / vehicles | Actual acquisition or successful delivery of designated assets | Future recovery follow-ons identified by seized-weapons and supply records |
-| Local territorial security | Legitimate local units successfully defend or secure the relevant area | Cinder Lane: Inferno |
-| Communications | The operation successfully restores a specific local channel or delivers intelligence needed for a verified follow-on | Canal transmission and Karska's authored local communications objective; future recovery of fictional networks |
-| Industry / infrastructure | Legitimate local operators take control of a useful facility | Future energy, manufacturing or infrastructure assignments, including Waterline |
+**Draft briefing:** “Captain, this concession is one of the sources of Gazprimov's industrial revenue. Help legitimate local operators recover the designated facility and records. We need to keep it functioning, not destroy it.”
 
-Do not write speculative manpower counts, create fictional inventory rewards or inflate a map's state simply because a player gathered intel. Initial implementation can display only verified regional achievements and leads. Later, extend regional state to drive authored friendly composition, equipment availability, radio messages, ownership and optional encounters. Keep effects bounded to the relevant region or connected institution unless a genuine authored link explains a wider effect.
+**Result:** A successful secure-and-handover objective restores local control of specific facilities. Later authored scenes may show workshop activity, recovered equipment, local manufacturing support or supplies. Do not imply a working factory, weapons production or vehicle fleet simply because the zone was secured. Aircraft extraction from the fictional light airstrip. The industrial victory helps achieve the campaign's larger purpose without necessarily revealing a new map.
 
-The first expansion's narrative high points are helping local forces at Inferno, discovering what has been seized, progressing across the Karska villages and establishing credible future recovery opportunities. After these assignments the player should see a tangible change in the intelligence assessment and appreciation for what the resistance needs; the campaign returns to the board rather than forcing an ending. A meaningful final campaign resolution should come when local forces in one or more key regions can sustain their own defence, supplies and infrastructure, and Gazprimov has lost the practical power to dictate their future. Build that resolution out of **verified alternative mission outcomes**, not an arbitrary quota of cleared maps. A future ending should support more than one viable combination of operation types and can leave optional theaters undiscovered.
+### Waterline — the hydroelectric concession
 
-## 6. Connect the seven future terrain concepts to the same campaign
+**Infrastructure opportunity · dam, reservoir and steep gorge.** Evidence recovered in Between the Lakes or White Divide establishes that Gazprimov controls a hydroelectric concession. Local power is unreliable or unavailable to people who refuse to cooperate. Workshops, hospitals and communications cannot function independently. Local operators request assistance recovering the fictional facility and its staff.
 
-These remain design concepts, not part of the first integration or known playable roster. They represent the next phase of the resistance assistance effort as meaningful new settings become playable. The details are in [the map operations brief](GAZPRIMOV_MAP_OPERATIONS.md).
+Create the imposing dam wall, substantial permanent upstream reservoir, downstream gorge, playable deck crossing, service yards and fictional interior spaces defined by the terrain brief. A defended crossing on the top of the dam is a major distinctive experience; the scale of the structure and descent into the valley matter. This must be an original fictional layout, not an actual dam.
 
-| Operation | Suggested evidence or regional request enabling it | Reason the Captain deploys |
-| --- | --- | --- |
-| **Bend in the River** | Alder Green's records, a Karska report or local force request after Inferno | Return a transport crossing to local control and enable supplies/equipment recovery |
-| **Beacon Point** | Canal's Paper Trail / West Bank records or a corroborating shipping report | Recover maritime personnel, communications or concession evidence; boat departure |
-| **The Green Channels** | Canal's Paper Trail / East Bank transmission or a regional maritime contact | Recover missing supplies/personnel and expose regional distribution; boat extraction |
-| **Between the Lakes** | Karska's concession reports or verified Beacon Point records | Expose administrative control and recover records/personnel; airfield departure |
-| **White Divide** | Karska's industrial/communications evidence or verified mountain-region contact | Help isolated valley communities, recover personnel, restore access; helicopter or road extraction |
-| **The Silent Concession** | Verified Between the Lakes or Karska financing/industrial records, or a regional concession contact | Recover industrial records/personnel and support local capacity; light aircraft extraction |
-| **Waterline** | Verified Between the Lakes or White Divide reports, or an authored regional power-assistance request | Protect legitimate hydroelectric operations, recover technicians and restore local control; boat or road extraction |
+**Draft briefing:** “Captain, our contacts have identified a power station essential to the region. Secure the designated facility and recover the operators so they can resume legitimate control. We need this installation intact.”
 
-These are suggested alternative lead relationships; detailed unlock conditions are set only when their gameplay and regional consequences are implemented. Waterline is protection/recovery, never the destruction of the dam. The bridge, lighthouse, ravines, lakes, waterways and desert retain the stable fictional geography and organically changing variants specified in the map brief.
+**Result:** The verified personnel recovery and handover allow local operators to restore power. This can visibly support local communications, workshop activity and other later operations in the same region. Protect the infrastructure; no sabotage, destruction, reservoir drainage or detailed technical system simulation. Reservoir-side boat or service-vehicle extraction. Waterline can be a significant late achievement, but is not a compulsory last map.
 
-A player who wants to prioritize rescuing people, securing territory or recovering resources should have credible choices. Some of these future assignments will become available in parallel. No single map or intelligence document is the sole thread the whole campaign depends on.
+## 4. Strategic-map choices and exact unlock graph
 
-## 7. Implementation handoff — first playable expansion, after design approval
+The initial board presents **four genuine assignments** in two known theaters: San Cordal and Canal Village (Mexico-inspired), Cinder Lane: Inferno and Bend in the River (Romania-inspired). This preserves the approved introductory premise and initial known regions without retaining the unwanted legacy roster. The Captain can begin with a recovery, intelligence raid, open urban battle or contested crossing. Initial country/location placement is a proposed design choice; new named country pins require review before implementation.
 
-### Integrate current work before adding the roster
+The following availability graph is the target for the entire twelve-map campaign. An OR condition means any one qualified outcome unlocks the map. Each new lead is associated with the relevant extracted evidence or verified local allied report; a win in an unrelated standalone mode cannot satisfy it. The named maps below are the **entire intended strategic campaign roster**, not a list of unverified menu items.
 
-The campaign branch was 7 commits ahead of and 77 behind main at the time of this review. The campaign intro, ledger and UI live on the campaign branch; the recent map assets, garrison logic and mission definitions are on main. Reconcile the branch with current main deliberately, using the latest commit state at implementation time. Preserve the approved opening, working campaign flow and all newer Commander/Studio features. Do not revert main's newer gameplay or copy map JSON without its asset/runtime dependencies. Inspect conflicts, build and run baseline checks before changing campaign logic. Keep the implementation on the designated campaign branch unless the creator directs otherwise.
+| Map (proposed stable assignment ID) | Availability |
+| --- | --- |
+| San Cordal (`san-cordal`) | Initially available |
+| Canal Village (`canal-village`) | Initially available |
+| Cinder Lane: Inferno (`cinder-inferno`) | Initially available |
+| Bend in the River (`bend-in-the-river`) | Initially available |
+| Alder Green (`alder-green`) | Cinder Lane: Inferno **OR** Bend in the River |
+| Beacon Point (`beacon-point`) | Canal Village **OR** Bend in the River |
+| The Green Channels (`green-channels`) | San Cordal **OR** Canal Village |
+| Karska Basin XL (`karska-basin-xl`) | Alder Green **OR** Beacon Point |
+| Between the Lakes (`between-the-lakes`) | Beacon Point **OR** Karska Basin XL |
+| White Divide (`white-divide`) | Karska Basin XL **OR** Between the Lakes |
+| The Silent Concession (`silent-concession`) | Karska Basin XL **OR** Between the Lakes |
+| Waterline (`waterline`) | Between the Lakes **OR** White Divide |
 
-### Separate strategic assignments from map files and scenario choices
+This graph ensures the seven new landscapes are part of the core story, including the first four choices and multiple independently reachable later branches. No required ordered trip around the world. Completion of an operation reveals only the new leads that its actual qualified objective/report supports, leaves all other eligible assignments open, and permits replay of completed operations without duplicate permanent benefits. A failed or abandoned operation does not unlock unearned leads.
 
-A campaign assignment should reference a stable campaign ID, stable map ID and explicit operation/scenario selection. The same Canal Village map supports distinct operations. The same Karska map must keep its standalone Sixth Driver selections alongside a new Gazprimov scenario. Do not store roster-array slot indices or mutable scenario display names in saved progress. Resolve the actual operation identity in the current runtime; assign a stable ID if necessary through compatible shared schema. An invalid map/operation combination must fail clearly and not award a win.
+### Example paths
 
-Use a campaign-only authored variant of Karska, with the eight search goals, authored holds and required exit verified in solo with AI. Retain the original standalone narrative and variants. Add new story text as authored operation metadata, preserve existing goal geometry and walkability, and validate Studio export/headless parity. Add sufficient narrative metadata to Alder Green's search and Canal's operations to identify what each required recovered object means. The prose in this document is a brief; do not make up extra objectives to match it or automatically display secretly located objects.
+- **Territory and mountain support:** Cinder Lane: Inferno → Alder Green → Karska Basin XL → White Divide → Waterline. The Captain helps the local movement win ground, recover equipment, discover its network, recover specialists and restore power, while other opportunities remain open.
+- **Maritime and administration:** Canal Village → Beacon Point → Between the Lakes → The Silent Concession or Waterline. The Captain follows verified concession relationships; Karska and White Divide are alternate available assignments.
+- **Rural logistics:** San Cordal → The Green Channels; or start with Bend in the River and then choose Alder Green or Beacon Point. The Captain can move between regional supply assistance and evidence work.
+- **Mixed:** Start at Bend in the River, choose Beacon Point, visit Karska Basin XL, then choose any of Between the Lakes, White Divide or the desert concession. Return to the initially available missions at any time.
 
-### Expand the ledger and map eligibility safely
+Missions visible on the board must be playable and implemented. During staged delivery the approved target graph remains, but hide any unbuilt assignment and avoid dangling unlocks or credit for promised objectives. Do not compensate by restoring unrelated old maps to the campaign menu. If a staged slice has fewer viable choices, author and verify the required initial or branch missions before releasing that slice.
 
-Replace the assumption that report count alone determines all future availability with explicit per-assignment eligibility over the existing validated ledger, retaining the original country-reveal paths for old progress and adding the explicit Alder Green alternative. Use the table in section 4. Keep old storage entries and wins valid; migrate any richer optional outcome data deterministically if needed. Apply enough validation to avoid accepting unknown, duplicate or locked results or giving credit from standalone, co-op/editor deployments. Use existing authority and mode isolation. If co-op campaign persistence is developed later, it must use shared verified objectives and its own approved save model; preserve current standalone co-op.
+## 5. The resistance grows through meaningful outcomes
 
-Verify that eligibility never depends on an unimplemented mission. Ensure the map can show multiple operations in a country (including multiple distinct variants of Canal Village), new actionable reports, and completed/replayable status without losing controller navigation, setup/armory, deployment and debrief behavior.
+Regional needs determine the kinds of assignment available. Do not treat intelligence, rescued people and physical resources as interchangeable XP. Track qualified outcomes in the appropriate region; communicating between regions can expose the network, but equipment does not appear on another continent without an authored link or delivery.
 
-### Mission victory checks
+| Capability | Maps that directly contribute when their authored outcomes are verified |
+| --- | --- |
+| Weapons/ammunition and equipment | San Cordal, Alder Green, The Green Channels |
+| Local transport and resource access | Bend in the River, The Green Channels, White Divide |
+| People and skills | Beacon Point, Between the Lakes, White Divide, Waterline |
+| Intelligence | San Cordal, Canal Village, Alder Green, Beacon Point, Karska Basin XL, Between the Lakes, White Divide, The Silent Concession |
+| Territorial security | Cinder Lane: Inferno, Bend in the River and appropriate verified facility handovers |
+| Industrial and economic independence | The Silent Concession, Waterline, later authored handovers of existing industrial sections on the twelve maps |
+| Reliable communications | Local transmission and verified communications assignments; later authored outcomes involving Waterline and relevant concession facilities |
 
-- Retain the six legacy victory checks (including independent city victory not counting for Night Register).
-- Alder Green: require successful completion of its actual designated search goal(s) and extraction in the selected scenario.
-- Canal Village: require the selected scenario's required goals (searches, hold or secure as applicable) and verified extraction. The wrong scenario cannot earn credit for another.
-- Karska: require the new Gazprimov-specific operation, all required authored evidence and objective stages, including successful north-gate extraction; a classic or standalone Sixth Driver deployment cannot grant campaign credit.
-- Inferno: use existing territorial victory; do not require all enemies eliminated or a new narrative objective. Give the player credit only for the actual result.
-- Record evidence in the notebook at discovery and persist only the qualified report/outcome as campaign progress according to existing save rules. Failure, choice of a different mode, retries and duplicate victories are not new unlocks.
+Add support for actual recovered arms/ammo, vehicles/armor, training and production through real authored mechanics as available. Example: a recovered cache can equip a local unit; a guarded crossing that has been liberated can allow a later visible allied supply movement; technicians recovered in the mountains can help local operators after the dam handover. Each such consequence needs an actual verified in-field outcome and connected region. Initial implementation can reflect qualified outcomes via reports and identifiable local allies, then later add persistent authored state, equipment and ownership through the shared mission framework.
 
-### Acceptance tests
+The campaign's resolution is Gazprimov losing its practical authority as local forces demonstrate they can defend their communities, obtain resources and sustain key services. Hold or liberate a district, re-establish river transport, recover people, or restore industrial power: these different achievements should be felt in later deployments. No arbitrary count of cleared maps or single final boss. A meaningful regional conclusion should emerge from connected, verified assistance and a local-led handover or defense on a map already in this roster; multiple paths can contribute and the Captain can continue supporting other regions. The final campaign-resolution conditions and visible state should be approved and implemented as actual outcomes, not a scripted claim that every region is now independent.
 
-1. Fresh game: four existing initial assignments across two countries are selectable and deploy into the right real missions. Confirm intro and map controls.
-2. Siesta-first and Night Register-first paths: check exact initial reveals, First Light, Alder Green and Canal eligibility as applicable, then test the two-report Bulgaria unlock and the alternative Alder Green report independently. Ensure Cinder Lane and Inferno remain available.
-3. Test both Karska paths independently; test both Canal optional branches and choosing neither. Confirm no mandatory unrelated mission and no placeholder entries.
-4. Deploy each integrated assignment through the campaign briefing and verify its actual selected scenario. Validate objectives, evidence text, AI squad behavior, full extraction/end-state, failure/abandonment and return to map. Run current map-specific Studio/Commander tests, including Canal geometry and Karska multi-village route/hold validation.
-5. Replay a completed mission, reload an old six-operation campaign save, reload new progress, and retry failed missions; preserve valid credit and map choice. Test solo/editor/co-op isolation and standalone scenario availability.
-6. Run the campaign/browser checks in [the playable rules](CAMPAIGN_INTRO.md#verification) and current main build/test guidance, then measure representative deployments. Test on practical browser hardware; fix blocker regressions, do not disable gameplay features to pretend performance success.
-7. Only after a real playable implementation is verified, update the current roster/player documentation and report which operations and regional effects actually work. Keep future terrain maps and unimplemented transport systems off the playable board.
+## 6. Implementation sequence and acceptance criteria
 
-This plan honors the existing Gazprimov campaign, gives the Captain varied choices tied to the resistance's concrete needs, and turns the current maps into different pieces of one evolving conflict.
+### Reconcile the branches first
+
+The campaign branch contains the approved opening and strategic campaign. At the earlier review it was 7 commits ahead of and 77 behind main, which contains the newer Alder Green, Canal Village and Karska Basin XL maps, their assets and runtime features. Re-check current refs, reconcile deliberately and preserve both the working campaign intro and newer main gameplay before editing mission logic. Do not copy the new maps' JSON files alone and assume newer terrain, assets, garrison, scenario and authoring features are supported.
+
+Cinder Lane: Inferno already exists in the current playable campaign. The rebuilt Siesta successor needs significant new level/mission authoring, and the seven terrain-derived maps must be built and validated. Reuse the shared Ghost Studio GUI/headless workflow and existing assets; extend missing transport, terrain, AI and mission support only as needed. All seven new maps belong to this target campaign; staging engineering work does not mean dropping or postponing their role in the story.
+
+### Separate current playable state from the target roster
+
+Current campaign routines and six-map docs describe a pre-existing prototype. The corrected target roster supersedes its legacy world map. Do not use that prototype as a requirement to carry over its unrelated assignments. In particular, Night Register, original Cinder Lane rescue, First Light and Ash Crossing are **excluded from the planned campaign**, but their underlying standalone missions, assets and useful objective mechanics need not be deleted or disabled. No duplicate Inferno map. Preserve the approved introduction, tactical autonomy, independent solo/co-op/editor modes, game controls and existing useful tests.
+
+For saves, maintain a versioned migration and do not mislabel historic wins as achievement in the replacement campaign. Preserve old save data where feasible; only carry a verified Inferno result if its actual meaning is unchanged and the migration is authorized. Existing Siesta completion cannot prove that the substantially rebuilt San Cordal supply-recovery mission was completed. Inform the player about the new campaign rather than silently crediting legacy victories or exposing obsolete maps. Implementation must review migration behavior with the creator before changing live progress.
+
+### Data and authored content
+
+- Use stable campaign assignment IDs and explicit verified map/scenario IDs, independent of array indices or display names. San Cordal is a working title for a rebuilt map, not simply a rename in the existing generated build. Keep the current standalone map until its replacement decision is confirmed.
+- Build the twelve map/mission definitions above. Selected operations show a short mission purpose, regional need and expected outcome; use the approved radio style, discoveries in the notebook, and brief reports after returning. Keep in-field discovery organic without new mandatory cutscenes or secret markers.
+- Track map availability using verified campaign operation outcomes and the explicit OR graph in section 4. Maintain replayability, concurrent choices and non-duplicated durable credit. Implement actual required recovery, search, secure, defense, transport and handover objectives before awarding their stated benefit.
+- Keep one campaign map entry per requested physical map. Authored return scenarios and seed variants can support optional content if they use the same map and approved story, not a separate roster of unrelated entries.
+- For Karska, preserve standalone scenarios and add a distinct Gazprimov scenario. For Canal Village, select the authored Paper Trail scenario as primary, keeping existing optional scenario variants independent. Use the existing Inferno territorial win condition. Preserve grounded extraction until a proposed boat/plane/helicopter feature is actually playable and validated.
+- Verify the realistic resource effects discussed above; record a qualified intelligence result rather than pretending physical recovery has already happened. Validate GUI/headless authoring parity and practical browser performance for all original/new terrain, crossings, waterways, facilities and transport.
+
+### Acceptance tests before calling the campaign implemented
+
+1. The intended map list contains exactly the twelve named maps. No unrelated prototype assignments are visible. All seven terrain maps appear in the approved target data and story; every selectable assignment resolves to a working authored map and mission.
+2. Four distinct starting choices are available; new operations reveal according to the exact graph. Test each alternative route to Alder Green, Beacon Point, Green Channels, Karska, Between the Lakes, White Divide, Silent Concession and Waterline. Confirm every map is reachable and no unrelated prerequisite or forced sequence is introduced.
+3. Verify opening, tactical setup, campaign deployment, required objective completion, correct scenario, extraction or territorial/handover result, debrief and return to map. Do not award credit for an incomplete objective, failed extraction, abandonment, old standalone scenario, replay or unrelated game mode.
+4. Confirm the rebuilt San Cordal has meaningful new map scale/geometry, supply objective, route variety and improved environment rather than being only a display-name change. Test all seven new maps against the terrain brief: defended crossings, lighthouse and coastline, lake isthmus, branching river travel, deep alpine valleys, desert work compounds and preserved dam.
+5. Validate local maps, mission variants, actual physical and material collision, AI paths, squad/vehicle access, authored outcomes and relevant support for quiet/loud encounters using current Commander and Studio's tests. Test boat/aircraft/helicopter extraction only where implemented; verify arrival, pickup/boarding, squad handling and departure or appropriate fallback.
+6. Verify save migration and exact new roster, old standalone availability, no unintended effect on Solo/Online Co-op/editor, and controller navigation. Test representative alternate playthroughs and reload.
+7. Run current build, campaign checks and map-specific Studio/Commander tests; profile browser performance. Update playable campaign docs only after features are verified, noting remaining limitations. Do not merge implementation or invent new campaign locations without review.
+
+**Scope rule:** any future change to the twelve-map roster, working names, major regional assignments or story direction requires the creator's review. The goal is to implement this campaign and its existing intent, not substitute other maps or an unrelated plot.

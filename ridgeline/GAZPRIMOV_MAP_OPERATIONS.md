@@ -4,7 +4,7 @@
 
 This is a working campaign and Ghost Studio map-design brief derived from the creator's six satellite-image references and requests for defended bridges, a lighthouse, a hydroelectric dam, interconnected Swiss-style mountain ravines and aircraft/boat extractions. It expands [the Gazprimov campaign direction](GAZPRIMOV_CAMPAIGN.md), not the [current playable roster](CAMPAIGN_INTRO.md). The locations, operation names, fictional facilities and proposed consequences below are working concepts, not shipped content or locked canon.
 
-For the existing-map story, explicit initial campaign unlock graph and implementation handoff, see [the campaign story and branching implementation plan](GAZPRIMOV_CAMPAIGN_STORY.md). The concepts in this terrain brief are later candidate operations connected through the leads defined there, not replacements for the existing-map integration.
+These seven maps are required parts of the corrected twelve-map target campaign, alongside Alder Green, Canal Village, Cinder Lane: Inferno, Karska Basin XL and the heavily upgraded renamed Siesta Village (working title San Cordal). See [the campaign story and branching implementation plan](GAZPRIMOV_CAMPAIGN_STORY.md) for the complete roster, authoritative mission stories, primary outcomes and precise availability graph. This brief defines their terrain and spatial gameplay; it is not a deferred expansion or permission to invent extra campaign maps.
 
 ## 1. The story that connects the landscapes
 
@@ -18,7 +18,7 @@ The Captain's team gradually discovers the physical network behind Maksim's publ
 - **Communications and records:** its network connects otherwise separate regional deployments.
 - **Remote facilities:** isolated industrial sites conceal records, equipment and personnel far from populated areas.
 
-The existing opening intelligence missions in Siesta Village and Night Register remain the initial discovery of the organization. First Light, Cinder Lane, Cinder Lane: Inferno and Ash Crossing retain their existing purpose and progression. In a future expansion, recovered material from those assignments or new regional contacts could point toward a transport corridor, an energy concession or a coastal depot. No change to existing mission IDs, reports, unlocks, intro narration or saves is authorized by this design document.
+The target campaign opens with San Cordal, Canal Village, Cinder Lane: Inferno and Bend in the River. The Captain chooses between distinct beginning assignments and reveals new locations through evidence and regional reports. The seven new landscapes are all included in that same campaign: Bend is initially available; Beacon Point and The Green Channels are early branches; Between the Lakes, White Divide, The Silent Concession and Waterline are unlocked through the specific relationships in the campaign story. The approved introduction remains. No gameplay, save or live roster change is made by this design edit.
 
 A regional campaign is about local forces gaining the means to sustain themselves. An operation that opens a road may enable them to receive supplies; an operation that recovers power infrastructure may restore communications and workshops; recovered personnel may strengthen their own units; records may expose another part of Gazprimov's organization. This is one connected conflict, not a single mandatory chain of clues or a requirement to travel through every country in order.
 
@@ -46,7 +46,7 @@ The seven layouts are distinct region-sized playable maps, not seven variants of
 
 **Deployment:** Reach the local contact or observe the river from an authored starting area on one bank. The Captain may take the initiative or participate in a resistance advance. Beneath the same mission family, different deployments can be intelligence recovery, opening the road for local forces or recovering a supply asset. Do not require every enemy on the map to be eliminated.
 
-**Connection:** A recovered manifest can reveal port or delta facilities. Securing the crossing provides a future opportunity for allied transport and reinforcement. A later return could show the bridge under friendly control or a convoy moving through the area instead of resetting it to the original encounter.
+**Connection:** Recovered records reveal the rural seizure network at Alder Green and the maritime concession at Beacon Point. Securing the crossing provides a future opportunity for allied transport and reinforcement. A later return could show the bridge under friendly control or a convoy moving through the area instead of resetting it to the original encounter.
 
 **Extraction:** A friendly vehicle at the far-bank rendezvous is a natural ending; a separate riverboat pickup can be available in a different authored scenario. Seasonal vegetation, riverbank appearance, parked traffic and local control may vary; the river and bridge remain permanent.
 
@@ -58,7 +58,7 @@ The seven layouts are distinct region-sized playable maps, not seven variants of
 
 **Deployment:** Approach from a road, remote landing or local safe location. The Captain can investigate the lighthouse outbuilding, port offices and local evidence without being directed to every object by HUD markers. A separate visit could involve recovering personnel or assisting local maritime authorities in regaining the fictional facility.
 
-**Connection:** The harbor records expose contracts with an inland distribution site or a lake-city office. Recovering the contact gives the resistance a maritime connection. The lighthouse itself is not destroyed; the object is to recover information and restore local control.
+**Connection:** The harbor records expose the Karska Basin concession network and the Between the Lakes administrative office. Recovering the contact gives the resistance a maritime connection. The lighthouse itself is not destroyed; the object is to recover information and restore local control.
 
 **Extraction:** Physically reach a harbor, jetty or sheltered cove and board a friendly boat. The departure from the island should be visible and feel like a real end to the journey. Another seed may change the harbor's activity, weather or the available boat pickup, without rearranging the island or eliminating the surrounding sea.
 
@@ -70,7 +70,7 @@ The seven layouts are distinct region-sized playable maps, not seven variants of
 
 **Deployment:** Begin on the outskirts, progress through appropriate urban environments toward the primary objective and then onward to the evacuation area. The airfield is a distinct final space, not a menu button. A territorial-control or resistance-assistance return visit may use the same city with different conditions.
 
-**Connection:** Recovered concession records reveal the importance of a hydroelectric project or desert industrial site. Returning an accountant, technician or local leader may unlock regional assistance. Success should affect what friendly forces can do later, not merely the count of enemy casualties.
+**Connection:** Recovered concession records reveal White Divide's isolated work sites, the desert industrial concession and the Waterline hydroelectric project. Returning an accountant, technician or local leader may unlock regional assistance. Success should affect what friendly forces can do later, not merely the count of enemy casualties.
 
 **Extraction:** Rendezvous at a fictional airfield and board a friendly fixed-wing transport. Aircraft arrival, squad boarding and takeoff provide a climactic but controllable sequence; a simple authored departure is sufficient initially, rather than demanding a flight simulator. If an authored scenario includes an unavailable aircraft, supply a credible alternative and communicate it through the radio before the player is stranded.
 
@@ -82,7 +82,7 @@ The seven layouts are distinct region-sized playable maps, not seven variants of
 
 **Deployment:** Start by land or aboard a friendly craft. Some assignments emphasize the journey upriver; others use an inland village and a short boat transfer. Let players disembark and explore meaningful POIs where supported. Contacts, radio reports, and occasional quiet stretches create a sense of an inhabited network.
 
-**Connection:** Recovering supplies aids regional resistance; recovering the distribution ledger gives leads on the harbor and remote industrial sites. Returning to the map could show local craft moving freely or a former depot in allied use.
+**Connection:** A verified supply recovery or handover aids regional resistance; the distribution ledger corroborates the broader supply network without imposing a mandatory new map unlock. Returning to the map could show local craft moving freely or a former depot in allied use.
 
 **Extraction:** Board a boat from a riverside rendezvous; water travel can carry the squad outside the encounter area. Provide a dry-land rendezvous in suitable alternate missions if the necessary boat simulation or AI boarding is not yet ready. Rain, haze, dock activity, water level within a narrow believable range, and vegetation can vary; channels do not arbitrarily disappear.
 
@@ -94,7 +94,7 @@ The seven layouts are distinct region-sized playable maps, not seven variants of
 
 **Deployment:** The Captain travels between valleys toward a known work site, discovers relevant evidence or personnel in a region of interest and chooses how to respond to independent developments. A defended ravine bridge can be a memorable crossing encounter. A route through another valley may lead to different encounters or an alternate objective; avoid forcing every seed down an identical corridor. Quiet sections and immense vistas make the journey itself part of the story.
 
-**Connection:** Recovered personnel and records can expose the Waterline concession or another industrial location. Restoring contact allows later resistance deployments to use the mountain region as a connected place, with friendly sites or reachable supplies.
+**Connection:** Recovered personnel and records expose the Waterline concession if it is not already known. Restoring contact allows later resistance deployments to use the mountain region as a connected place, with friendly sites or reachable supplies.
 
 **Extraction:** A friendly helicopter at a suitable valley clearing or upland landing site, or a road convoy through a secured connection in a separate scenario. Weather and snow coverage, traffic and road closures can naturally change over time; the mountain network stays recognizable.
 
@@ -106,7 +106,7 @@ The seven layouts are distinct region-sized playable maps, not seven variants of
 
 **Deployment:** Enter the valley from a friendly rendezvous, investigate the operation's main site, and recover the requested material or people. Several plausible locations for evidence within the same region allow natural searches. Not every excavated building needs to be accessible or contain an enemy.
 
-**Connection:** Records show how the concession finances other Gazprimov divisions and can support evidence-led regional operations. Recovered technicians may enable local industry or repairs elsewhere.
+**Connection:** Records show how the concession finances other Gazprimov divisions; a verified facility handover contributes industrial independence without requiring a further map. Recovered technicians may enable local industry or repairs elsewhere.
 
 **Extraction:** Reach a small fictional airstrip and board a light transport aircraft. Different conditions can favor a vehicle pickup without changing the surrounding terrain. Dust, sun angle, construction activity and temporary equipment can vary organically.
 
@@ -118,27 +118,27 @@ The seven layouts are distinct region-sized playable maps, not seven variants of
 
 **Deployment:** The Captain approaches the fictional concession, helps recover plant staff or relevant ownership records and secures designated areas as required by the current scenario. Local operators take responsibility for normal plant operations. No technical sabotage sequence, plant engineering simulation, or real-world control-system detail is needed.
 
-**Connection:** A successful operation gives regional resistance and nearby communities dependable infrastructure. Later maps can reflect the consequence through restored workshop activity, illuminated settlements and more reliable local communications. Records may establish connections to the lake-city office or mountain work sites. A later assignment can defend the recovered facility rather than assault it again.
+**Connection:** A successful operation gives regional resistance and nearby communities dependable infrastructure. Later maps can reflect the consequence through restored workshop activity, illuminated settlements and more reliable local communications. Records corroborate connections to the lake-city office and mountain work sites; a successful handover is an important regional outcome, not a mandatory final map. A later assignment can defend the recovered facility rather than assault it again.
 
 **Extraction:** A reservoir-side boat landing or friendly service vehicle on the liberated road. In a subsequent defensive mission the extraction may be a friendly handover, followed by a helicopter or road pickup if authored. Never drain the reservoir or erase the dam to create a different gameplay seed.
 
 ## 3. Connect operations through evidence and consequences, not a rigid route
 
-The following is a proposed set of relationships, not a new save format or an approved linear plot.
+All seven terrain maps participate in the [corrected campaign story's exact unlock graph](GAZPRIMOV_CAMPAIGN_STORY.md#4-strategic-map-choices-and-exact-unlock-graph). The table below summarizes their relationship to the other requested maps; the campaign story is authoritative if more detailed mission or outcome requirements differ.
 
-| Lead or outcome | Natural future opportunity | Example visible consequence |
+| Terrain map | Availability in the target campaign | New leads / visible consequence |
 | --- | --- | --- |
-| Existing opening intelligence / regional contact | Bend in the River, Beacon Point or Between the Lakes, as supported by the authored evidence | Wider understanding of Gazprimov's influence |
-| Bend in the River manifest | Beacon Point or The Green Channels | A bridge and transport access return to local control |
-| Beacon Point maritime records or Green Channels ledger | Lake-city office, inland concession or a regional supply operation | Better local logistics, boats or equipment |
-| Between the Lakes concession records | Waterline, White Divide or The Silent Concession | More intelligence and regional assistance |
-| White Divide facility evidence or rescued technicians | Waterline or a mountain-region recovery objective | Local access, personnel and communications |
-| Silent Concession records | Evidence about industrial financing and future regional opportunities | Industrial assistance or resources |
-| Waterline handover | Defense of recovered infrastructure or a regional support mission | Power, communications and workshop activity |
+| Bend in the River | Initial choice | Alder Green and Beacon Point; restore local river-crossing access |
+| Beacon Point | Canal Village **or** Bend in the River | Karska Basin XL and Between the Lakes; recover the maritime contact and records |
+| The Green Channels | Rebuilt Siesta (San Cordal) **or** Canal Village | Recover supplies and restore regional logistics |
+| Between the Lakes | Beacon Point **or** Karska Basin XL | White Divide, The Silent Concession and Waterline; recover personnel and concession evidence |
+| White Divide | Karska Basin XL **or** Between the Lakes | Waterline; reconnect isolated communities and recover skilled personnel |
+| The Silent Concession | Karska Basin XL **or** Between the Lakes | Legitimate operators regain an industrial facility; verify actual control and future capability |
+| Waterline | Between the Lakes **or** White Divide | Legitimate operators regain the power facility; restored regional power and infrastructure support |
 
-Evidence and regional needs can make multiple assignments simultaneously available. A player may pursue a newly discovered lead, return to a region they have already helped, or select another available theater. Allow alternative leads to establish important links so missing a nonessential clue does not halt progress. Do not make every operation require intel retrieval, a scripted battle and extraction in the same order. Some deployments are liberation, escort, defense or recovery operations in their own right. The resistance's agency should be visible between deployments.
+Evidence and regional needs may make multiple assignments simultaneously available. A player may pursue a newly discovered lead, return to a region they have already helped, or choose another available theater. No mandatory ordered itinerary; no unrelated legacy missions or new map additions.
 
-A good first expansion could introduce the river crossing and lighthouse island as two distinct early leads; the lake city, delta, alpine network, dam and desert concession can then expand the player's understanding of the organization. The names, ordering, geography, unlock rules and outcomes require review and playtesting before implementation.
+The Captain can begin with the river crossing itself and reveal the lighthouse island early, or choose other initial maps and discover the same network. The other terrain maps are integral narrative opportunities, not a speculative second campaign. Staged implementation must retain the complete target roster in the design while only exposing actually verified missions in the running game.
 
 ## 4. Insertion and extraction are gameplay, not only map transitions
 
@@ -181,7 +181,7 @@ Build original, compressed game geography that feels like a real place before po
 
 ## 6. Definition of a successful future map
 
-Before a new operation is proposed for the playable campaign roster, confirm:
+Before any of these twelve approved map concepts is exposed in the playable campaign roster, confirm:
 
 - Its stable terrain is recognizable, the layout is original and the map feels like a coherent place; there are multiple distinct engagement environments and credible route choices.
 - The objective contributes to a concrete Gazprimov capability or regional resistance need. The briefing, notebook, optional encounters and outcomes agree with the campaign direction.
