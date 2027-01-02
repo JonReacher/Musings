@@ -4,6 +4,8 @@
 
 This is a working campaign and Ghost Studio map-design brief derived from the creator's six satellite-image references and requests for defended bridges, a lighthouse, a hydroelectric dam, interconnected Swiss-style mountain ravines and aircraft/boat extractions. It expands [the Gazprimov campaign direction](GAZPRIMOV_CAMPAIGN.md), not the [current playable roster](CAMPAIGN_INTRO.md). The locations, operation names, fictional facilities and proposed consequences below are working concepts, not shipped content or locked canon.
 
+For the existing-map story, explicit initial campaign unlock graph and implementation handoff, see [the campaign story and branching implementation plan](GAZPRIMOV_CAMPAIGN_STORY.md). The concepts in this terrain brief are later candidate operations connected through the leads defined there, not replacements for the existing-map integration.
+
 ## 1. The story that connects the landscapes
 
 Gazprimov did not gain influence by occupying towns alone. Its contracts gave it control of mines, power generation, shipping, transport corridors and communications. Local governments and communities became dependent on the company's services. Now Gazprimov's security forces are using that dependency to retain influence even as local resistance grows.

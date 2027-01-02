@@ -14,6 +14,8 @@
 4. Keep the scope of a clue local unless the creator adopts a wider story. A single document, character or side mission should never dictate the international campaign or impose a fixed sequence. Keep exploratory ideas separate from the development handoff.
 5. Preserve existing victories, mission IDs, squad setup and the path from the map into the real game. Reuse existing missions and Ghost Studio assets where they fit. Test any new consequence in the later deployment it affects.
 
+The [campaign story and branching implementation plan](GAZPRIMOV_CAMPAIGN_STORY.md) develops the existing premise into concrete assignments and an explicit, non-linear availability graph. It incorporates Alder Green, Canal Village, Cinder Lane: Inferno and Karska Basin XL while preserving the current six operations, approved introduction and resistance-focused intent. Review it before implementing the playable expansion.
+
 The [terrain, operations and extraction expansion](GAZPRIMOV_MAP_OPERATIONS.md) develops seven proposed map families from the creator's real-world terrain references, connects them to Gazprimov's concessions and regional resistance needs, and defines the corresponding Ghost Studio authoring direction. It is a design slate, not an addition to the current playable roster.
 
 The [Story Mode outline](STORY_MODE_OUTLINE.md) and [prototype notes](STORY_MODE_HANDOFF.md) document reusable mechanics and earlier experiments. This document sets campaign direction. [The playable rules](CAMPAIGN_INTRO.md) describe what the current build actually does.
