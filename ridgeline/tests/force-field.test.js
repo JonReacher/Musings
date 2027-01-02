@@ -119,8 +119,10 @@ test('every gate visible only to Bravo defers an entire wave even when Bravo tur
 test('the global queue is fair across a hot garrison and two busy field formations',()=>{
   const g=(id,x)=>({id,policy:'garrison',area:{x,z:15,radius:15},response:55,reserve:3,
     shelters:[{building:id,count:3}],delay:2,interval:2,wave:2})
-  const m=layout(g('west',-167),g('east',176),{...field(),start:0,interval:2},{...field(1),start:0,interval:2})
-  for(const [forceId,x] of [['west',-167],['east',176]])m.items.push({...item('casa',x,15),forceId})
+  // Approach the west house from behind its solid wall. Looking down
+  // the doorway would make the garrison wait independently of capacity.
+  const m=layout(g('west',-150),g('east',176),{...field(),start:0,interval:2},{...field(1),start:0,interval:2})
+  for(const [forceId,x] of [['west',-150],['east',176]])m.items.push({...item('casa',x,15),forceId})
   m.items.push(item('guard',130,55,2))
   m.forces.cap=4
   const s=start(m),[a,b,c,d]=s.forces.groups
@@ -255,4 +257,22 @@ test('a gate full of actual soldiers defers until clear, with no fallback to a d
   assert.equal(e.x,30)
   assert.equal(e.z,-160)
   assert.equal(p.remaining,0)
+})
+
+test('a Director lull pauses only participating arrivals and a rally cannot invent a wave',()=>{
+  const m=layout({...field(),start:0,interval:5,director:true},{...field(1),start:0,interval:5})
+  m.battlefield={...battle(),preset:'frontline'}
+  const s=start(m),[south,north]=s.forces.fields,d=s.battlefield.director
+  d.until=2
+  step(s,7)
+  assert.equal(d.phase,'lull')
+  assert.equal(south.pending,2)
+  assert.equal(south.deployed,0)
+  assert.equal(north.deployed,2)
+  d.until=s.time
+  step(s,1)
+  assert.equal(d.phase,'rally')
+  assert.equal(south.deployed,2)
+  assert.deepEqual([south,north].map(p=>[p.waves,p.remaining,p.next]),[[1,4,10],[1,4,10]])
+  assert.equal(activated(s).length,4)
 })

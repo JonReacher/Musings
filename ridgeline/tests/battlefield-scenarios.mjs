@@ -1,7 +1,9 @@
 // Profiling fixtures. These are ordinary portable maps and player inputs.
 // No variant removes an object, freezes AI, or changes renderer quality.
 import {readFileSync} from 'node:fs'
-import {checkMission,emptyMap,item,pos,rng} from '../src/world.js'
+import {at,checkMission,emptyMap,item,pos,rng} from '../src/world.js'
+import {DEFAULT_SQUAD} from '../src/kits.js'
+import {pressureTrial} from './force-pressure.mjs'
 import {environmentDefaults} from '../src/environment.js'
 import {theaterDefaults} from '../src/theater.js'
 
@@ -12,9 +14,19 @@ export const cases=['forest','town','fire','battle']
 export const operations=['ledger','blackout']
 // Opt-in routes for builds with procedural terrain. Leave the original
 // defaults intact for comparisons to clients without the new map format.
+export const mixed=['ashbrook','pressure','crossing']
 export const landscapes=['larkspur','nightfall','larkspur-light','nightfall-light']
 
 export function battlefield(id){
+  if(mixed.includes(id)){
+    const {map,kits}=pressureTrial(id!=='ashbrook')
+    // A separate camera workload. Bravo stays on the village approach
+    // and fires the test shot. Alpha watches the crowded field battle.
+    const crossing=id==='crossing'
+    if(crossing)Object.assign(at(map,'alpha'),pos(102,42))
+    checkMission(map)
+    return {id,map,night:false,coop:true,squads:crossing?[DEFAULT_SQUAD,kits]:[kits,DEFAULT_SQUAD]}
+  }
   if(landscapes.includes(id)){
     const map=read('larkspur-pass/larkspur-pass'+(id.endsWith('-light')?'-light':''))
     checkMission(map)
@@ -65,6 +77,11 @@ function battle(){
 // At 30 simulation steps per second the 240-frame reference route covers
 // eight seconds. Face the flanks while moving along the same central lane.
 export function command(id,frame,side=0){
+  if(mixed.includes(id)){
+    const crossing=id==='crossing',fire=side===+crossing&&frame===6
+    const yaw=side?0:.23*Math.sin(frame/46)
+    return {x:0,z:0,yaw,pitch:fire?.65:crossing?-.03:-.1,aim:false,zoom:0,sprint:false,fire,crouch:false,revive:null}
+  }
   if(landscapes.includes(id)){
     // Walk north beside the lake, looking across water and back at the
     // approach to the village. Cross several streamed grass boundaries.

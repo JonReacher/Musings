@@ -40,14 +40,28 @@ The release pair and ignored QA fixture were rebuilt. Node passed 1,039 Commande
 
 ## 4. Authoring and parity
 
-Branch `codex/forces-04-authoring` from `071d1ce`. The [parity audit and crosswalk](STUDIO_PARITY.md) maps each panel to its reusable command. Added an in-memory preview and editor transactions for seeded Features and Populate passes, cleanup, brushes, survey and cost checks, operation structure and roll inspection, attached and grouped effects, support, placements and presets. Reused the Open library for `template`, including the three new examples. Kept the example maps out of the Commander roster.
+Merged [#149](https://github.com/JonReacher/Musings/pull/149) at `f3b1eb1`. Branch `codex/forces-04-authoring` from `071d1ce`. The [parity audit and crosswalk](STUDIO_PARITY.md) maps each panel to its reusable command. Added an in-memory preview and editor transactions for seeded Features and Populate passes, cleanup, brushes, survey and cost checks, operation structure and roll inspection, attached and grouped effects, support, placements and presets. Reused the Open library for `template`, including the three new examples. Kept the example maps out of the Commander roster.
 
 Mixed-map verification exposed three issues. A rule on the Mission dropdown still assumed every staged layout excluded a control objective. Host wave cues used legacy events while guests used actual slot transitions. At small sizes unselected marker labels obscured the active group. Explicit forces now use the same slot transitions for both listeners and permit the classic control objective alongside staged mission goals. The map draws detailed labels on the active tab, gives the selected group priority and links validation warnings to the relevant controls. A duplicate formation retains the old route owner. An unrelated recipe edit leaves missing shelter references available for deliberate repair.
 
 Both standalone pages and the ignored QA fixture rebuilt. The full Node runs passed 1,040 Commander and 299 Studio tests. In Chromium, an Ashbrook recipe rebuilt from scratch matched the template byte for byte. An edit to the orchard interval survived undo, redo, named save, reload, export, Commander import and solo deployment. The entire editable file and the 15-second co-op host simulations matched the corresponding CLI revision for quiet and loud runs at seed 923. A separate graphical build added both field formations and a garrison before CLI inspection and editing. Commands from both authoring guides ran in clean directories. Release-page checks passed for forces, effects, effect placement, effect runtime, Battlefield, territory, Mission, Studio, Operations and storage.
 
-## Next steps
+## 5. Regression and release verification
 
-1. Exercise live two-profile suspension, fresh guest and restart under active deployment. Check the visibility and packet ceilings, operation and Story combinations, alternate arrivals, map pressure and actor continuity.
-2. Compare fixed-seed host and browser costs with the pre-change QA fixture. Follow [performance notes](PERFORMANCE.md), including Enhanced WebGL 2 and High models. Document evidence and limits.
-3. Run the final regressions, rebuild both pages and the QA fixture if game or Studio code changed, and compare the public build with merged main.
+Branch `codex/forces-05-verification` from `f3b1eb1`. See [repeatable checks, measurements and caveats](AI_FORCES_VERIFICATION.md). The standalone Commander and Studio pages and QA fixture were rebuilt from the same source. No roster changes. All 1,049 Commander and 299 Studio Node tests passed. Ran the graphical workflow headless and in a Chromium window on a virtual display. Tested all three templates in solo and co-op, the third-profile handoff, a visible-to-Bravo gate, direct local WebRTC at 100 active AI, Story retry and extraction, Cinder, multiple staged missions, editor revisions and both authoring guides.
+
+Verification led to three refinements.
+
+1. A door slit exposed part of a soldier between the original sight samples. Require a margin inside static cover for explicit layers. Thin material and moving hulls cannot justify admission. The current tests cover the failing angles, additional seeded probes and a WebGL pixel comparison. The legacy city keeps its existing geometry rules and reproduced the pre-change trajectory digest.
+2. A watched second-pair rally held up unrelated operation guards. Require a real route to the leader and give delayed guards their independent turn. The Story browser check still expected a target label that predates the merged quick orders wheel. Reproduced it on `5f52fc6`, then updated the test to verify the current order and absence of unrevealed goals.
+3. The browser camera pan had advanced the game before the combat probe. Redeploy at tick zero for each probe. The CLI and both browser renderers now agree on group totals and all 11 mixed-map arrivals at 15 seconds, independently of the length of the pan.
+
+Use covered gates and generous routes. A watched gate, exposed landing point or blocked door can wait indefinitely. Ashbrook's demand of 49 against a cap of 44 intentionally exercises the queue. The benchmarks cover Cloud Chromium and SwiftShader. Hardware FPS, internet latency and the complete range of author-created maps remain device or level-specific.
+
+### Release check and continuation
+
+1. After merging, fetch `origin/main`, check the Pages build for the merge SHA and run `REVISION=$(git rev-parse origin/main) node ridgeline/tests/cinder-browser.mjs --live`. This checks the exact bytes served for both releases and plays Cinder. On a stale response verify which commit Pages has published before changing either build.
+2. For a new map start at [AI & Forces](AI_FORCES.md) and [Studio parity](STUDIO_PARITY.md). The three examples remain editable in Studio and reproducible via the CLI. No map conversion is required.
+3. If a follow-up session is needed, use the prompt below.
+
+> Continue AI & Forces on JonReacher/Musings from current main. Read the applicable AGENTS.md files, ghost-studio/docs/AI_FORCE_DEPLOYMENT.md, this handoff and AI_FORCES_VERIFICATION.md. Check the merged milestones and live release first. Reuse the existing five increments, the squad AI and the documented test fixtures. Investigate only outstanding release failures or newly reported issues. Preserve the shipped roster. Rebuild both standalone pages and the QA fixture together after runtime or Studio source changes. Repeat focused tests, affected browser checks and the published byte comparison.

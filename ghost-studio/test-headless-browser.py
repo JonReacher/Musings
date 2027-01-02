@@ -33,6 +33,25 @@ def check():
         combat = run_data['runs'][0]['combat']
         assert combat['groups'][0]['remaining'] == remaining
         assert len([e for e in combat['trace'] if e['reason'] == 'activated']) == 13 - remaining
+    # Deliberately use a different pan duration. Render timings must never
+    # affect the shared host simulation or which building answers first.
+    opts = ['--coop', '--fire', 'loud', '--seconds', '15']
+    data = run('forces/ashbrook', '--game-only', '--frames', '11', *opts)
+    host = data['runs'][0]['combat']
+    sim = json.loads(subprocess.check_output(['node', ROOT / 'level.mjs', 'combat',
+                                             ROOT / 'examples/forces/ashbrook.json', *opts]))
+    assert (host['peak'], host['status'], host['elapsed']) == (sim['peak'], sim['status'], sim['seconds'])
+    keys = ('id', 'remaining', 'deployed', 'awareness')
+    assert len(host['groups']) == len(sim['groups']) == 4
+    for a, b in zip(host['groups'], sim['groups']):
+        assert all(a[k] == b[k] for k in keys) and a['active'] == len(b['active']), (a, b)
+
+    def entries(events):
+        return [(e['group'], e['slot'], round(e['time'], 2), round(e['x'], 3), round(e['z'], 3))
+                for e in events if e['reason'] == 'activated']
+    assert len(entries(host['trace'])) == 11
+    assert entries(host['trace']) == entries(sim['admissions'])
+
     with TemporaryDirectory() as folder:
         result = run('iron-junction', '--coop', '--game-only', '--operation', '1', '--seed', '42',
                      '--frames', '3', '--interact', '--out', folder, '--time', 'both',

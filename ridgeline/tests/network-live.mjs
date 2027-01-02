@@ -4,6 +4,7 @@
  *
  *   npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0 ws@8 https-proxy-agent@9
  *   node tests/network-live.mjs --direct
+ *   node tests/network-live.mjs --direct --forces
  *   node tests/network-live.mjs --direct --story
  *   node tests/network-live.mjs --direct --cinder
  *   node tests/network-live.mjs --direct --play   (also walk all five Iron Junction operations)
@@ -161,7 +162,7 @@ async function direct(){
   await splitOperation()
   await ironJunction()
 }
-async function connectDirect(map,night,selection){
+async function connectDirect(map,night,selection,edit=false){
   const h=client('Birch',map),g=client('Ash')
   for(const [n,role] of [[h,'host'],[g,'guest']]){
     Object.assign(n,{role,stage:'exchange',direct:true,localName:n.app.settings.callsign,ticket:'0218',
@@ -172,7 +173,7 @@ async function connectDirect(map,night,selection){
   if(night!==undefined)h.night=night
   await g.acceptExchange(h.invite)
   await h.acceptExchange(g.invite)
-  await deploy(h,g,false,selection)
+  await deploy(h,g,edit,selection)
   return [h,g]
 }
 // Exercise the actual manual offer and answer, including on machines where
@@ -357,6 +358,61 @@ async function cinderOperation(){
   console.log('Cinder Lane over direct WebRTC, seed',a.operation.seed,a.jeeps.map(v=>Math.round(v.travel)),
     'metres driven. Bravo recovered and both extracted without entering the control zone in',a.time.toFixed(2),'game seconds.')
 }
+async function answer(h,name,ticket){
+  await h.reinvite()
+  const guest=client(name)
+  Object.assign(guest,{role:'guest',stage:'exchange',direct:true,localName:name,ticket})
+  await guest.createDirect(false,{iceServers:[]},guest.generation)
+  await guest.acceptExchange(h.invite)
+  await h.acceptExchange(guest.invite)
+  await until(()=>h.pending)
+  return guest
+}
+
+async function forceOperation(){
+  const {pressureTrial}=await import('./force-pressure.mjs')
+  const {capacity}=await import('../src/forces/deployment.js')
+  const {map}=pressureTrial(true)
+  const [h,g]=await connectDirect(map,false,undefined,true)
+  const host=h.app.sim
+  const ledger=s=>s.forces.groups.map(p=>[p.deployed,p.remaining,p.pending,p.waves])
+  const roster=s=>s.units.map(u=>[u.id,u.force?.spec.id,Math.round(u.hp),!!u.dead,!!u.waiting])
+  const before=ledger(host)
+  let peak=0
+  async function run(guest,count,fire=false){
+    const tick=stepTogether(h,guest)
+    for(let i=0;i<count;i++){
+      await tick({...neutral(),pitch:.65,fire:fire&&i===6})
+      const used=host.forces.cap-capacity(host)
+      assert(used<=host.forces.cap)
+      peak=Math.max(used,peak)
+    }
+    h.sendState()
+    await until(()=>guest.app.sim.time===Math.round(host.time*100)/100)
+    assert.deepEqual(roster(guest.app.sim),roster(host))
+    assert.deepEqual(ledger(guest.app.sim),before)
+  }
+  await run(g,72,true)
+  const spent=ledger(host)
+  assert(host.forces.locals[0].remaining<before[0][1])
+  assert(host.forces.fields.every(p=>p.pending>0))
+  g.destroy()
+  await until(()=>h.suspended)
+  const fresh=await answer(h,'Cedar','0567')
+  await deploy(h,fresh)
+  assert.equal(h.app.sim,host)
+  assert.deepEqual(ledger(host),spent)
+  assert.deepEqual(roster(fresh.app.sim),roster(host))
+  await run(fresh,288)
+  assert.equal(peak,100)
+  for(const p of host.forces.groups)assert.equal(p.deployed-p.starting,p.spec.reserve-p.remaining)
+  h.restart()
+  await until(()=>h.streaming&&fresh.streaming&&h.app.sim!==host&&fresh.app.sim.time===0)
+  assert.deepEqual(ledger(h.app.sim),before)
+  assert.deepEqual(roster(fresh.app.sim),roster(h.app.sim))
+  console.log('Ashbrook passed direct WebRTC at 100 active AI, with both field waves pending on rejoin and a fresh restart.')
+}
+
 async function splitOperation(){
   const selection={index:1,seed:195},map=cooperativeMap()
   const [h,g]=await connectDirect(map,undefined,selection)
@@ -403,22 +459,12 @@ async function splitOperation(){
   assert(h.invite&&h.stage==='exchange')
   h.back()
   assert(h.suspended&&!h.invite&&!h.pc&&h.app.sim===a)
-  async function answer(name,ticket){
-    await h.reinvite()
-    const guest=client(name)
-    Object.assign(guest,{role:'guest',stage:'exchange',direct:true,localName:name,ticket})
-    await guest.createDirect(false,{iceServers:[]},guest.generation)
-    await guest.acceptExchange(h.invite)
-    await h.acceptExchange(guest.invite)
-    await until(()=>h.pending)
-    return guest
-  }
-  const declined=await answer('Elm','0987')
+  const declined=await answer(h,'Elm','0987')
   h.reject()
   await until(()=>!h.pc&&h.suspended&&declined.lastError)
   assert.match(declined.lastError,/declined/)
   assert.equal(h.app.sim,a)
-  const fresh=await answer('Cedar','0567')
+  const fresh=await answer(h,'Cedar','0567')
   await deploy(h,fresh)
   const restored=fresh.app.sim
   assert.equal(h.app.sim,a)
@@ -945,7 +991,8 @@ async function broker(){
 }
 let status=0
 try{
-  if(mode==='--direct'&&process.argv.includes('--story'))await storyOperation()
+  if(mode==='--direct'&&process.argv.includes('--forces'))await forceOperation()
+  else if(mode==='--direct'&&process.argv.includes('--story'))await storyOperation()
   else if(mode==='--direct'&&process.argv.includes('--cinder'))await cinderOperation()
   else if(mode==='--direct')await direct()
   else await broker()

@@ -76,6 +76,20 @@ class SurfaceGroup {
       this.indices=new Index(batch.indices)
     }
   }
+  // Deployment needs solid cover over a small patch, not a hit on a
+  // single point. Use only the opaque interior of actual boxes. A leaf,
+  // trim, pane or triangle can stop a round without hiding the patch.
+  screens(){
+    if(enter(this.bounds)>1)return false
+    for(const part of this.parts){
+      if(part.start!=null||part.material==='glass'||enter(part.bounds)>1)continue
+      cover.copy(part.bounds)
+      cover.min.add(inset)
+      cover.max.sub(inset)
+      if(!cover.isEmpty()&&enter(cover)<=1)return true
+    }
+    return false
+  }
   trace(limit,anyHit,surface){
     if(enter(this.bounds)>limit)return 2
     let nearest=2
@@ -130,6 +144,7 @@ class SurfaceGroup {
 
 const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),p=new T.Vector3(),ray=new T.Ray()
 const face=new T.Vector3()
+const cover=new T.Box3(),inset=new T.Vector3(.065,.105,.065)
 let invLength2,x0,x1,y0,y1,z0,z1
 function enter(box){
   // Densely furnished rooms have hundreds of parts. Reject boxes outside
@@ -194,7 +209,7 @@ function highest(world,col,row,width,size){
   return top
 }
 
-export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
+export function surfaceTrace(world,from,to,y,endY,anyHit,surface,screen=false){
   const dx=to.x-from.x,dz=to.z-from.z,dy=endY-y
   ray.origin.set(from.x,y,from.z)
   ray.direction.set(dx,dy,dz)
@@ -219,6 +234,10 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
     if(group)for(const obj of group){
       if(obj.stamp===stamp)continue
       obj.stamp=stamp
+      if(screen){
+        if(obj.screens())return 1
+        continue
+      }
       const f=obj.trace(Math.min(nearest,1),anyHit,surface)
       if(f<nearest){
         if(surface)surface.vehicle=obj.vehicle??null
@@ -231,7 +250,7 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
     if(tz===next)tz+=sz
     t=next
   }
-  const terrain=low?groundHit(world,from.x,from.z,y,dx,dz,dy,Math.min(nearest,1)):2
+  const terrain=low?groundHit(world,from.x,from.z,y,dx,dz,screen?dy+.2:dy,Math.min(nearest,1)):2
   if(surface&&terrain<nearest){surface.vehicle=null;surface.material='dirt'}
   if(surface)surface.normal=nearest<=1&&nearest<=terrain?face.toArray():null
   return Math.min(nearest,terrain)
