@@ -2,8 +2,9 @@ import {effectCost,effectLoad} from './effect-cost.js'
 import {EffectGroups,groupControls} from './effect-groups.js'
 import {triggerFields,editTrigger} from './effect-triggers.js'
 import {$,btn,esc,toast} from '../../ridgeline/src/ui.js'
-import {hit,configureEffects,editorFields} from '../../ridgeline/src/editor-state.js'
-import {actors,singles,dist,pos,round,clamp} from '../../ridgeline/src/world.js'
+import {copyCue as copy,duplicateCues,translateCue,placeCue,singleSource as single} from './effect-draft.js'
+import {hit,configureEffects} from '../../ridgeline/src/editor-state.js'
+import {actors,singles,dist,pos,clamp} from '../../ridgeline/src/world.js'
 import {effects,effectById} from '../../ridgeline/src/studio-effects.js'
 import {cueModes,defaultCue,MAX_CUES} from '../../ridgeline/src/studio-cues.js'
 import {pickEffect} from './effect-guides.js'
@@ -14,15 +15,7 @@ const button=(label,key,icon='',style='',attr='')=>btn(label,'ed-layer-'+key,ico
 const field=(cue,key,label,min,max,step=1)=>`<label>${label}<input data-fx-field="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${cue[key]}" required></label>`
 const modes={point:'Point',area:'Area',direction:'Directional',path:'Path',global:'Global · listener',attached:'Attach to prop'}
 const hint={point:'Click on the map to place a source.',area:'Drag from the centre to set the spread.',direction:'Drag from the source to aim.',path:'Drag a line between the first and last source.',global:'The effect follows the local player.',attached:'Click a building, vehicle or other prop.'}
-// The mixer throttles simultaneous copies of one sound, and the
-// illumination pool has only one slot. Use a single sampled position.
-const single=c=>c.id==='environment.flare'||c.id.startsWith('audio.')
 const usesHeight=c=>!['environment.power','audio.flyover','audio.tracks'].includes(c.id)
-const copy=c=>({...editorFields('',c),...(c.to?{to:{...editorFields('',c.to)}}:{})})
-
-function translate(q,dx,dz){
-  for(const p of q.to?[q,q.to]:[q]){p.x=round(p.x+dx);p.z=round(p.z+dz)}
-}
 
 export class EffectPanel{
   constructor(editor,record){
@@ -181,9 +174,7 @@ export class EffectPanel{
     const layer=this.stored.map(copy)
     let index,end=false
     if(this.placing){
-      const a=ed.snapPoint(p),c={...this.source,...a,mode:this.mode}
-      if(c.mode==='area'){c.spread=8;c.count=single(c)?1:3}
-      if(c.mode==='path'){c.to={x:a.x+(a.x>0?-10:10),z:a.z};c.count=single(c)?1:3}
+      const c=placeCue({...this.source,...ed.snapPoint(p),mode:this.mode})
       if(c.mode==='attached'){
         const i=hit(ed.map,p)?.index,o=ed.map.items[i]
         if(!o||actors.includes(o.k)||singles.includes(o.k)){toast('Choose a scenery object.');return true}
@@ -220,7 +211,7 @@ export class EffectPanel{
       for(const i of this.selected){
         if(['global','attached'].includes(layer[i].mode))continue
         layer[i]=copy(this.stored[i])
-        translate(layer[i],q.x-origin.x,q.z-origin.z)
+        translateCue(layer[i],q.x-origin.x,q.z-origin.z)
       }
     }
     ed.requestDraw()
@@ -281,12 +272,7 @@ export class EffectPanel{
       case 'duplicate':{
         const indices=[...this.selected]
         return this.change(a=>{
-          this.selected.clear()
-          for(const i of indices){
-            const c=copy(a[i])
-            if(!['attached','global'].includes(c.mode))translate(c,c.x>0?-2:2,0)
-            this.selected.add(a.push(c)-1)
-          }
+          this.selected=new Set(duplicateCues(a,indices))
         })
       }
     }

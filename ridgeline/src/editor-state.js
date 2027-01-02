@@ -191,6 +191,7 @@ export function gridName(p,bound=BOUND){
   const tile=n=>clamp(Math.floor((n+bound)*4/bound),0,7)
   return String.fromCharCode(65+tile(p.x))+(tile(p.z)+1)
 }
+export const maxRadius=bound=>bound>112?96:32
 export function cursorAt(p,snap=true,bound=BOUND){
   const n=v=>clamp(snap?Math.round(v):round(v),1-bound,bound-1)
   return pos(n(p.x),n(p.z))

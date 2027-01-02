@@ -57,6 +57,27 @@ export function candidates(scene,layer,g,site){
   }
   return out
 }
+export function hearingShelters(rooms,g,p){
+  return rooms.filter(r=>r.id&&g.shelters.some(s=>s.building===r.id)&&dist2(r.o,p)<=g.response**2)
+}
+export function assignShelter(scene,layer,g,room,count){
+  if(!room)throw Error('Choose a walk-in building in the selected sector.')
+  if(!Number.isInteger(count)||count<0||count>50)throw Error('Choose 0–50 reserves for this building.')
+  if(!count&&!room.id)return
+  const building=buildingId(scene,layer,room)
+  const current=g.shelters.find(s=>s.building===building)
+  if(current)current.count=count
+  else if(count)g.shelters.push({building,count})
+  if(!count)g.shelters=g.shelters.filter(s=>s.count)
+  return building
+}
+export function generateGarrison(scene,layer,g,preset){
+  const {visible,reserve}=presetCounts(preset,g.seed)
+  g.cap=Math.max(12,visible+4);g.reserve=reserve
+  const missing=suggest(scene,layer,g)
+  populatePosts(scene,layer,g,visible)
+  return {visible,patrols:Math.floor(visible/2),missing}
+}
 export function suggest(scene,layer,g,site){
   const random=rng(g.seed^0x20376)
   const rooms=candidates(scene,layer,g,site).filter(r=>r.capacity&&!r.used)

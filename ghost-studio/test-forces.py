@@ -167,9 +167,10 @@ with tempfile.TemporaryDirectory() as scratch, sync_playwright() as pw:
     steps = [{'op':'force.add','policy':'territorial','id':'south'},
              {'op':'force.edit','id':'south','changes':{'wave':5,'interval':10}},
              {'op':'force.add','policy':'territorial','id':'north'},
-             {'op':'force.mirror','id':'south','target':'north'},
-             {'op':'force.edit','id':'north','changes':{'replacements':2,
-               'gates':[{**draft()['forces']['groups'][2]['gates'][0],'radius':4}]}}]
+             {'op':'force.mirror','id':'south','target':'north'}]
+    preview = level('apply',edited,'--preview','--actions',json.dumps(steps))
+    gate = preview['forces']['layer']['groups'][2]['gates'][0]
+    steps.append({'op':'force.edit','id':'north','changes':{'replacements':2,'gates':[{**gate,'radius':4}]}})
     level('apply',edited,'--actions',json.dumps(steps),'-o',tmp/'cli.json')
     assert draft()['forces'] == json.loads((tmp/'cli.json').read_bytes())['forces']
     for fire in ['quiet','loud']:
@@ -185,6 +186,78 @@ with tempfile.TemporaryDirectory() as scratch, sync_playwright() as pw:
     click('ed-battle-apply')
     assert 'territory' not in draft()['battlefield']
     assert draft()['forces'] == json.loads(mixed.read_bytes())['forces']
+    tab.close()
+    # Start from the actual recipe, verify its independently generated
+    # template, then edit just one of its four groups in graphical Studio.
+    built = tmp/'ashbrook.json'
+    level('build',ROOT/'ghost-studio/examples/forces/recipes/ashbrook.json','-o',built)
+    assert built.read_bytes() == (ROOT/'ghost-studio/examples/forces/ashbrook.json').read_bytes()
+    tab = page()
+    tab.set_viewport_size({'width':1280, 'height':720})
+    load(built)
+    old = json.loads(built.read_bytes())
+    assert draft() == old
+    click('ed-forces')
+    assert tab.locator('#force-groups button').count() == 4
+    tab.locator('[data-do=ed-force-group][data-index="1"]').click()
+    panel('shelters')
+    shot('ashbrook-farm')
+    # Spatial errors in the left column lead back to their own group.
+    field('reserve',7)
+    assert '6 of 7' in tab.locator('#force-total').inner_text()
+    tab.locator('[data-do=ed-force-group][data-index="3"]').click()
+    panel('routes')
+    shot('ashbrook-routes')
+    tab.locator('#force-issues button.red').first.click()
+    assert tab.locator('[data-force=reserve]').input_value() == '7'
+    click('ed-undo')
+    assert tab.locator('[data-force=reserve]').input_value() == '6'
+    panel('pacing')
+    field('interval',11)
+    click('ed-undo')
+    assert tab.locator('[data-force=interval]').input_value() == '4'
+    click('ed-redo')
+    click('ed-force-apply')
+    expected = json.loads(built.read_bytes())
+    expected['forces']['groups'][1]['interval'] = 11
+    assert draft() == expected
+    click('ed-undo')
+    assert draft() == old
+    click('ed-redo')
+    click('ed-mission')
+    tab.locator('#ed-mission-release').select_option('territory')
+    tab.locator('.ed-mission-summary .ed-enemies').wait_for()
+    click('ed-mission-apply')
+    assert draft()['battlefield']['territory'] and draft()['forces'] == expected['forces']
+    assert draft()['operations'] == expected['operations']
+    click('ed-undo')
+    assert draft() == expected
+    click('ed-save')
+    tab.reload(wait_until='domcontentloaded',timeout=60000)
+    tab.wait_for_selector('#ed-map')
+    assert draft() == expected
+    click('ed-open')
+    tab.locator('[data-do=ed-template]',has_text='Alder Green').click()
+    assert draft()['forces']['groups'][0]['policy'] == 'garrison'
+    click('ed-open')
+    tab.locator('[data-do=ed-load]',has_text='Ashbrook').click()
+    assert draft() == expected
+    roundtrip = tmp/'farm-edited.json'
+    export(roundtrip)
+    normalized = tmp/'ash-cli.json'
+    level('apply',built,'--actions','[{"op":"force.edit","id":"farm","changes":{"interval":11}}]','-o',normalized)
+    assert json.loads(roundtrip.read_bytes()) == json.loads(normalized.read_bytes())
+    for fire in ['quiet','loud']:
+        args = ['--fire',fire,'--seconds','15','--coop','--seed','923']
+        assert level('combat',roundtrip,*args) == level('combat',normalized,*args)
+    deploy()
+    assert draft() == expected
+    tab.close()
+    tab = page('ridgeline')
+    click('editor')
+    load(roundtrip)
+    assert draft() == expected
+    deploy()
     tab.close()
     tab = page()
     load(ROOT/'ridgeline/missions/cinder-inferno.json')

@@ -18,6 +18,13 @@ export function pins(g){
   }
   return result
 }
+// Keep neighbouring routes in context without stacking labels over the
+// selected group. The active tab determines which handles can be dragged.
+function handle(panel,g,key){
+  if(g!==panel.group)return false
+  if(key==='area')return panel.tab==='setup'
+  return panel.tab==='routes'&&panel.path===key
+}
 export function pickForce(panel,p){
   const {view}=panel.editor
   if(!p||view?.markers===false)return
@@ -35,7 +42,7 @@ export function pickForce(panel,p){
   // Prefer the selected formation when their handles coincide.
   const groups=panel.layer.groups.map((g,index)=>({g,index})).sort((a,b)=>+(b.g===panel.group)-+(a.g===panel.group))
   for(const {g,index} of groups)for(const {p,path} of pins(g)){
-    if(g===panel.group&&p.radius)test(pos(p.x+p.radius,p.z),{index,path,resize:true})
+    if(p.radius&&handle(panel,g,path))test(pos(p.x+p.radius,p.z),{index,path,resize:true})
     if(path==='area'&&g===panel.group&&panel.tab==='routes')continue
     test(p,{index,path})
   }
@@ -62,6 +69,13 @@ export function forceGuides(panel,view){
     c.setLineDash([])
   }
   const ring=(p,r,color,fill=false)=>path(Array.from({length:97},(_,i)=>point(p,TAU*i/96,r)),color,fill?2:1.25,fill?[]:[5,5],fill)
+  function dot(p,color){
+    const a=project(p)
+    if(!a)return
+    c.beginPath();c.arc(a.x,a.y,3.5,0,TAU)
+    c.fillStyle=color;c.fill()
+    c.strokeStyle=ink;c.lineWidth=1.5;c.stroke()
+  }
   function label(p,text,color,active=false){
     const a=project(p)
     if(!a)return
@@ -81,13 +95,18 @@ export function forceGuides(panel,view){
   if(panel.group)ordered.push(panel.group)
   for(const g of ordered){
     const active=g===panel.group,color=!g.enabled?'#99a9a7':g.faction==='friendly'?ALPHA:FOE
+    c.globalAlpha=active?1:.65
     ring(g.area,g.area.radius,color,active)
     if(g.policy==='territorial'){
       if(active)ring(g.area,g.area.radius+g.setback,GOLD)
       for(const q of g.gates){
         ring(q,q.radius,color,true)
-        path([q,...g.route],color,2)
-        for(const p of g.destinations)path([g.route.at(-1)??q,p],color,1.5,[5,4])
+        if(g.route.length)path([q,g.route[0]],color,2)
+        else for(const p of g.destinations)path([q,p],color,1.5,[5,4])
+      }
+      if(g.route.length){
+        path(g.route,color,2)
+        for(const p of g.destinations)path([g.route.at(-1),p],color,1.5,[5,4])
       }
       for(const q of g.destinations)ring(q,q.radius,color)
       if(active&&panel.tab==='support'){
@@ -112,11 +131,14 @@ export function forceGuides(panel,view){
     }
     for(const p of g.posts??[])path([p,p.to??point(p,p.r*Math.PI/2,3.5)],color,2,p.to?[4,3]:[])
     const markers=pins(g)
-    if(active&&panel.tab!=='routes')markers.push(markers.shift())
+    if(active)markers.sort((a,b)=>+(a.path===panel.path)-+(b.path===panel.path))
     for(const {path:key,p,symbol} of markers){
-      if(active&&p.radius)label(pos(p.x+p.radius,p.z),'↔',color,panel.path===key)
-      label(p,key==='area'?g.name.slice(0,18):symbol,color,active&&panel.path===key)
+      if(p.radius&&handle(panel,g,key))label(pos(p.x+p.radius,p.z),'↔',color,true)
+      const show=key==='area'?panel.tab==='setup':['posts','routes'].includes(panel.tab)
+      if(active&&show)label(p,key==='area'?g.name.slice(0,18):symbol,color,panel.path===key)
+      else if(!active||panel.tab!=='shelters')dot(p,color)
     }
+    c.globalAlpha=1
   }
   if(panel.problem)label(panel.problem,'!',GOLD,true)
   c.restore()

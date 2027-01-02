@@ -2,8 +2,8 @@ import {$,$$,esc,toast} from '../../ridgeline/src/ui.js'
 import {clamp,dist,mapBound,pos} from '../../ridgeline/src/world.js'
 import {cleanForces,forceBudget,forceLimits} from '../../ridgeline/src/forces/format.js'
 import {deploymentIssues} from '../../ridgeline/src/forces/geometry.js'
-import {createGroup,copyGroup,fieldPins,importFormations,mirrorField} from './force-field.js'
-import {setSupportLinks,supportLinks,buildingId,candidates,emptyForces,forceMap,forceScene,populatePosts,presetCounts,suggest} from './force-draft.js'
+import {createGroup,copyGroup,fieldPins,importFormations,mirrorField,retainOwners} from './force-field.js'
+import {setSupportLinks,supportLinks,assignShelter,generateGarrison,hearingShelters,candidates,emptyForces,forceMap,forceScene,populatePosts,presetCounts,suggest} from './force-draft.js'
 import {button,forceFields,groupList} from './force-controls.js'
 import {pickForce,pins} from './force-guides.js'
 
@@ -30,9 +30,8 @@ export class ForcePanel{
     editor.forcePanel=this
     $('.ed-body').classList.add('ed-operating')
     $('.ed-palette').insertAdjacentHTML('beforeend',`<div class="ed-op-settings force-list">
-      <h2>AI &amp; Forces</h2>
-      ${button('New garrison','new','','primary wide')}
-      ${button('New formation','field','','wide')}
+      <h2>AI &amp; Forces <small id="force-count"></small></h2>
+      <div class="ed-io">${button('+ Garrison','new','','primary')}${button('+ Formation','field')}</div>
       ${editor.map.battlefield?.territory?button('Import both sides','import','','wide'):''}
       <div class="fx-list" id="force-groups"></div>
       <div class="ed-io">${button('Duplicate','copy')}${button('Delete','delete','','danger')}</div>
@@ -95,8 +94,22 @@ export class ForcePanel{
     }catch(e){this.error=e.message;this.invalid=true}
     const budget=forceBudget({items:world.map.items,operations:world.map.operations,forces:this.layer})
     $('#force-budget').textContent=budget.initial+' starting seats · '+budget.peak+' peak demand · '+budget.slots+' fixed slots'
-    $('#force-issues').innerHTML=issues.slice(0,8).map(v=>`<p class="${v.severity==='error'?'red':'orange'}">${esc(v.cause)} ${esc(v.fix)}</p>`).join('')
-    $('#force-groups').innerHTML=groupList(this)
+    this.issues=issues
+    $('#force-issues').innerHTML=issues.map((v,i)=>{
+      const text=esc(v.cause)+' '+esc(v.fix),type=v.severity==='error'?'red':'orange'
+      return /^forces\.groups\.\d+/.test(v.location.field)||v.location.x!=null?
+        `<button class="${type}" data-do="ed-force-issue" data-index="${i}">${text}</button>`:`<p class="${type}">${text}</p>`
+    }).join('')
+    const n=this.layer.groups.length
+    $('#force-count').textContent=n+' group'+(n===1?'':'s')
+    const list=$('#force-groups')
+    list.innerHTML=groupList(this)
+    const selected=list.querySelector('button[aria-pressed=true]')
+    if(selected){
+      if(selected.offsetTop<list.scrollTop)list.scrollTop=selected.offsetTop
+      else if(selected.offsetTop+selected.offsetHeight>list.scrollTop+list.clientHeight)
+        list.scrollTop=selected.offsetTop+selected.offsetHeight-list.clientHeight
+    }
     $('#force-cap').value=this.layer.cap
     for(const action of ['copy','delete'])$('[data-do=ed-force-'+action+']').disabled=!this.group
     const load=$('[data-do=ed-force-import]')
@@ -104,7 +117,8 @@ export class ForcePanel{
     $('[data-do=ed-force-apply]').disabled=this.invalid
     $('[data-do=ed-undo]').disabled=!this.past.length
     $('[data-do=ed-redo]').disabled=!this.future.length
-    this.status(this.error??'Deployment checks passed',!!this.error)
+    const notes=issues.filter(i=>i.severity==='warning').length
+    this.status(this.error??('Deployment checks passed'+(notes?' · '+notes+' warning'+(notes>1?'s':''):'')),!!(this.error||notes))
     this.editor.draw()
   }
   status(message,warning=false){
@@ -137,22 +151,20 @@ export class ForcePanel{
       else if(d.support!=null)this.links[+d.support]=el.value
       else if(d.room!=null){
         const room=this.rooms.find(r=>r.index===+d.room)
-        const building=buildingId(this.scene,this.layer,room)
-        const current=g.shelters.find(s=>s.building===building)
-        if(current)current.count=+el.value
-        else g.shelters.push({building,count:+el.value})
-        g.shelters=g.shelters.filter(s=>s.count)
+        assignShelter(this.scene,this.layer,g,room,+el.value)
         this.room=room.index
       }else if(d.force){
         const value=el.type==='checkbox'?el.checked:el.type==='number'||el.hasAttribute('data-number')?+el.value:el.value.trim()
+        if(d.force==='faction'&&value!==g.faction)retainOwners(this.editor.map,this.layer,this.links,value)
         if(d.force==='id')this.links=this.links.map(id=>id===g.id?value:id)
         set(g,d.force,value)
         cleanForces(this.layer,this.bound)
       }else return
       this.record(before)
-      if(d.room!=null||el.type==='checkbox'||d.force==='name'||d.support!=null||d.force==='faction')this.render(true)
+      if(d.room!=null||el.type==='checkbox'||d.force==='name'||d.support!=null||d.force==='faction'||
+        d.force==='reserve'&&this.tab==='shelters')this.render(true)
       else{
-        if(g?.posts)this.rooms=candidates(this.scene,this.layer,g)
+        if(g?.posts&&d.force?.startsWith('area.'))this.rooms=candidates(this.scene,this.layer,g)
         this.range();this.check()
       }
     }catch(e){this.restore(before);toast(e.message)}
@@ -172,7 +184,7 @@ export class ForcePanel{
     this.placing=null
     if(mode==='probe'){
       this.probe=ed.snapPoint(p)
-      const n=this.rooms.filter(r=>r.id&&this.group.shelters.some(s=>s.building===r.id)&&dist(r.o,p)<=this.group.response).length
+      const n=hearingShelters(this.rooms,this.group,this.probe).length
       this.status(n+' assigned shelters in range · visibility checked during play')
       ed.draw()
       return true
@@ -261,10 +273,26 @@ export class ForcePanel{
           if(groups.length>=forceLimits.groups)throw Error('Group limit reached.')
           if(action==='copy')copyGroup(layer,g)
           else createGroup(this.scene,layer,action==='field'?'territorial':'garrison')
+          const added=groups.at(-1)
+          if(added.policy==='territorial')retainOwners(ed.map,before.layer,this.links,added.faction)
           this.select(groups.length-1)
           break
         }
         case 'group':this.select(+b.dataset.index);this.render();return
+        case 'issue':{
+          const p=this.issues[+b.dataset.index].location
+          const [,index,key,n]=/^forces\.groups\.(\d+)\.(\w+)\.?(\d*)/.exec(p.field)??[]
+          if(index!=null){
+            this.select(+index)
+            if(key==='shelters'||key==='posts')this.tab=key
+            else if(Object.hasOwn(fieldPins,key))this.tab='routes'
+            else if(['start','cap','reserve'].includes(key))this.tab=this.group.posts?'pacing':'schedule'
+            if(n&&['routes','posts'].includes(this.tab))this.path=key+'.'+n
+            this.render()
+          }
+          if(p.x!=null)this.frame(p)
+          return
+        }
         case 'delete':
           if(!this.confirm(action,'Remove '+g.name+' and all its assignments?'))return
           groups.splice(this.index,1);this.select(Math.max(0,this.index-1));break
@@ -299,12 +327,9 @@ export class ForcePanel{
         case 'generate':case 'populate':
           if((g.posts.length||action==='generate'&&g.shelters.length)&&!this.confirm(action,'Replace existing placements?'))return
           if(action==='generate'){
-            const {visible,reserve}=presetCounts(this.preset,g.seed)
-            this.visible=visible;this.patrols=Math.floor(visible/2)
-            g.cap=Math.max(12,visible+4);g.reserve=reserve
-            suggest(this.scene,layer,g)
-          }
-          populatePosts(this.scene,layer,g,this.visible,this.patrols)
+            const {visible,patrols}=generateGarrison(this.scene,layer,g,this.preset)
+            this.visible=visible;this.patrols=patrols
+          }else populatePosts(this.scene,layer,g,this.visible,this.patrols)
           this.path=this.tab==='posts'&&g.posts.length?'posts.0':'area'
           break
         case 'allocate':suggest(this.scene,layer,g);break

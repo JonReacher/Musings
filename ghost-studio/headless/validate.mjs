@@ -1,6 +1,7 @@
 import {deploymentIssues} from '../../ridgeline/src/forces/geometry.js'
 import {forceBudget,strength} from '../../ridgeline/src/forces/format.js'
 import {territoryWarnings} from '../src/territory-draft.js'
+import {available} from '../src/trigger-options.js'
 import {effectLoad} from '../src/effect-cost.js'
 // Static production checks. Use the real import, walking grid, deployment,
 // model sampler and collision boxes. Never step a simulation or edit input.
@@ -87,6 +88,9 @@ export function validate(level,{budget={},limit=12}={}){
       faction:g.faction,enabled:g.enabled,start:strength(g),cap:g.cap,reserve:g.reserve}))}
     for(const {severity,code,location,cause,fix} of deploymentIssues(world))add(severity,code,location,cause,fix)
   }
+  for(const [i,c] of (map.studioEffects?.cues??[]).entries())if(c.trigger&&!c.disabled&&!available(map,[c])[c.trigger.kind])
+    warn('effect.trigger',{field:'studioEffects.cues.'+i+'.trigger',...coord(c)},
+      'The '+c.trigger.kind+' trigger has no active source.','Choose a supported trigger or enable the source in the mission.')
   const {all,areas,siteBytes,copies,overlaps:duplicates}=performanceReview(map,at(map,'alpha'),'high')
   const {count:assets,triangles,boxes,rooms,lamps,fires}=all
   Object.assign(metrics,{assets,triangles,boxes,rooms,lamps,fires,sheetBytes:sheetBytes+highSheetBytes+siteBytes})

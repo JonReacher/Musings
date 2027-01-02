@@ -821,7 +821,12 @@
 .force-review h2,.force-list button,.force-room,.force-list small,#force-status{overflow-wrap:anywhere;min-width:0}
 .force-review .ed-op-footer small,.force-list>small,.force-room span{font:400 .92rem/1.35 var(--body)}
 #force-issues:empty{display:none}
-#force-issues p{padding:5px 0;border-top:1px solid var(--line)}
+#force-count{float:right;font:400 .9rem/1.8 var(--body);color:#bad1c9;text-transform:none}
+#force-issues{max-height:118px;overflow:auto;scrollbar-width:thin}
+#force-issues :is(p,button){display:block;width:100%;text-align:left;padding:5px 0;border-top:1px solid var(--line)}
+#force-issues button:hover{background:#244139}
+#force-groups button{padding:5px 6px;gap:0}
+#force-groups small{font-size:.86rem;line-height:1.18}
 #force-groups{min-height:125px}
 .force-room{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:6px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
 .force-room>button{font:600 1rem var(--cond);text-align:left;padding:4px;overflow-wrap:anywhere}

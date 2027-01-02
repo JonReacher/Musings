@@ -58,8 +58,8 @@ function origin(sim,side,cue,i,random){
 }
 
 // Coalesce simultaneous notifications into one activation per cue. Only
-// the host has infantry and territory events. Bravo watches the same
-// transitions in replicated unit slots and point ownership instead.
+// the legacy host emits infantry and territory events. Explicit groups
+// activate progressively, so both peers observe the same slot changes.
 function signals(state,sim,side,events){
   const b=sim.battlefield,level=b?.director?.artillery??0
   const initial=!state.seen,opening=initial&&sim.time<=.5
@@ -77,7 +77,7 @@ function signals(state,sim,side,events){
     if(e.event==='infantry.wave')s.wave=true
     if(e.event==='position.taken')territory(e.point,e.f,e.previous)
   }
-  if(side===1&&b){
+  if(b&&(side===1||sim.map?.forces)){
     for(const [i,p] of b.points.entries()){
       if(!initial)territory(i,p.owner,state.owners[i])
       state.owners[i]=p.owner

@@ -7,7 +7,7 @@ import {isTheaterProp,streetTypes,regionalTypes,theaterTypes} from './theater.js
 import {EXFIL} from './sim.js'
 import {isFoundation} from './foundations.js'
 import {meshGround,placement,footprintRange,hasSkirt} from './grounding.js'
-import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,exportMission,fileWarning,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from './editor-state.js'
+import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,exportMission,fileWarning,gridName,hit,importMap,insertBend,mapStatus,maxRadius,move,objectAt,place,remove,terrainBrush,uniqueName} from './editor-state.js'
 
 const categories=[
   ['Mission',singles],
@@ -115,7 +115,7 @@ function glyph(k,px=20){
   return `<svg aria-hidden="true" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="ed-svg ed-${k}">${shape}</svg>`
 }
 const toolButton=k=>`<button class="ed-tool" data-do="ed-tool" data-kind="${k}" aria-pressed="false" title="${esc(tips[k])}">${glyph(k)}<span>${toolName(k)}</span></button>`
-export const maxRadius=bound=>bound>112?96:32
+export {maxRadius}
 const maxScale=(k,bound)=>features[k]?maxRadius(bound)/8:2
 const scalable=k=>k!=='jeep'&&(!!features[k]||!!fieldTypes[k]?.[3])
 const rotatable=k=>k==='guard'||k==='jeep'||scalable(k)&&!brush(k)

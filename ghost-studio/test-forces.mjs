@@ -134,3 +134,17 @@ test('fixed input runs keep the operation grid and classic interiors usable in s
     }
   }
 })
+
+test('updating an unrelated recipe group cannot silently recreate a manually removed shelter ID',()=>{
+  const source=JSON.parse(editorJSON(produce(manual).map))
+  delete source.items.find(item=>item.forceId==='inn').forceId
+  const r=patch(manual,{},['forces.groups.1.seed=7'])
+  const {map}=produce(r,{source:JSON.stringify(source)})
+  assert(!map.items.some(o=>o.forceId==='inn'))
+  assert(validate(map).issues.some(i=>i.code==='force.missing'))
+  const repaired=produce(r,{source:map,regenerate:['forces.first']}).map
+  assert(repaired.items.some(o=>o.forceId==='inn'))
+  const edited=edit(editorJSON(repaired),{},['forces.groups.0.delay=14'])
+  assert.throws(()=>produce(r,{source:edited,regenerate:['forces']}),/Manual edit in forces.first/)
+  assert.throws(()=>produce(patch(manual,{},['forces.groups.0.posts={}'])),/posts must be a list/)
+})

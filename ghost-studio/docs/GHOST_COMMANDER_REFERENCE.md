@@ -14,6 +14,8 @@ Source paths refer to [`ridgeline/src/`](../../ridgeline/src/). The standalone b
 
 The optional [force layer](AI_FORCES.md) is independent of the objective. Pass `{forceDebug:true}` to `Mission` for an in-memory trace. `forces/deployment.js` owns the admission queue and per-group ledgers. `forces/garrison.js` schedules local defenders. `forces/territorial.js` supplies opening positions, rear gates and ordered approaches to the existing section planner. Independent `forces/strength.js` totals keep field reserves separate from concealed budgets. Dedicated posts use the guard and patrol loop, while mobilized soldiers occupy fixed sections in `inferno/front.js`. Only the authoritative simulation advances the queues. The versioned capability is required for both clients on a force map. No actor is created for each undeployed reserve.
 
+For [graphical and headless editing](STUDIO_PARITY.md), use `editorJSON` to retain recipe ownership and custom fields. UI and CLI revisions run through the same editor reader. `MapEdits` reconciles attached cues by identity after scenery changes. On explicit-force maps both clients derive wave cue transitions from actual infantry slots. Inactive slots never trigger a wave. The cue system cannot request an admission or raise an alarm.
+
 ## Portable JSON contract
 
 [`world.js`](../../ridgeline/src/world.js) defines `emptyMap()`, `defaultMap()`, `cleanMap()` and `checkMission()`. Both editors export complete maps. `editor-state.js: fileWarning` is 512 KiB in UTF-8. Larger local files prompt before reading and use compact JSON on export. Co-op has a separate allowance below.

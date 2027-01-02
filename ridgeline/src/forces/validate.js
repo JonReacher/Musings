@@ -29,7 +29,11 @@ export function forceIssues(map,checkGroup){
   for(const [i,g] of groups.entries()){
     const path='forces.groups.'+i
     const issue=(code,key,cause,fix,p,severity)=>add(code,path+(key?'.'+key:''),g.name+' · '+cause,fix,p,severity)
-    if(!g.enabled)continue
+    if(!g.enabled){
+      for(const [j,s] of (g.shelters??[]).entries())if(!buildings.has(s.building))
+        issue('missing','shelters.'+j,'Missing building '+s.building+'.','Repair this allocation before enabling the group.',null,'warning')
+      continue
+    }
     if(strength(g)>g.cap)issue('cap','cap','Starting strength exceeds this group’s cap.','Raise the cap or reduce starting strength.')
     if(!strength(g)&&!g.reserve)issue('empty','reserve','This group has no soldiers.','Add soldiers or disable the group.')
     if(g.policy==='garrison'){

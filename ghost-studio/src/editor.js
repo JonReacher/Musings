@@ -6,42 +6,15 @@ import {europeanForm} from '../../ridgeline/src/europe-types.js'
 import {isTheaterProp} from '../../ridgeline/src/theater.js'
 import {packButton} from './pack-controls.js'
 import {isFoundation} from '../../ridgeline/src/foundations.js'
-import {depotMap,practiceMap} from '../../ridgeline/src/practice.js'
-import demo from '../examples/switchback.json'
-import hillside from '../examples/hillside-check.json'
-import rimrock from '../examples/rimrock-pass.json'
-import hollow from '../examples/pine-hollow.json'
-import lantern from '../examples/lantern-pass.json'
-import fallow from '../examples/fallow-mill.json'
-import ashDistrict from '../examples/ash-crossing-district/jeeps/ash-crossing-district-jeeps.json'
-import timber from '../examples/timber-line.json'
-import divide from '../examples/high-divide.json'
-import tram from '../examples/last-tram.json'
-import salt from '../examples/salt-yard.json'
-import foundry from '../examples/foundry-row.json'
-import hollowGrove from '../examples/green-hollow.json'
-import quay from '../examples/north-quay.json'
-import belfry from '../examples/belfry-crossing.json'
-import cinder from '../examples/cinder-lane.json'
-import cinderInferno from '../../ridgeline/missions/cinder-inferno.json' with {type:'json'}
-import relay from '../examples/relay-station.json'
 import priorVillage from '../examples/canal-village/previous.json'
 import originalVillage from '../examples/canal-village/original.json'
-import canalVillage from '../examples/canal-village/canal-village.json'
-import firstLightBasin from '../examples/first-light-basin/first-light-basin.json'
-import karskaXL from '../examples/karska-basin-xl/karska-basin-xl.json'
-import larkspurPass from '../examples/larkspur-pass/larkspur-pass.json'
-import junction from '../examples/iron-junction.json'
-import emberSquare from '../examples/inferno/ember-square.json'
-import whiteQuay from '../examples/inferno/white-quay.json'
-import lastBell from '../examples/inferno/last-bell.json'
+import {studioTemplates,canalVillage,firstLightBasin,karskaXL,larkspurPass,junction,alderGreen} from './templates.js'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
 import {protectedLibrary,readMission,sharingNotice} from './files.js'
 import {ForcePanel} from './force-panel.js'
 import {forceGuides} from './force-guides.js'
 import {BattlePanel} from './battle-panel.js'
 import {battleGuides} from './battle-guides.js'
-import {infernoMap} from '../../ridgeline/src/inferno/map.js'
 import {EffectPanel} from './effect-panel.js'
 import {effectGuides} from './effect-guides.js'
 import {EffectLibrary} from './effect-library.js'
@@ -825,6 +798,8 @@ export class Editor extends MissionEditor{
         <p><b>Populate</b> previews a biome in a circle or across the whole field. Click the map to move the circle or drag out its radius. Check the result in 3D before Apply. Undo the batch or select an unchanged plant and choose Remove batch. Edited plants stay.</p>
         <p><b>Walk-in buildings</b> show five-metre door approaches. Red marks overlaps or blocked entrances. Amber marks slopes over 25°. Select a fence, wall or roadblock and use Extend to add a matching span.</p>
         <p><b>Mission</b> sets objectives. Both squads start on Hold fire. Select Weapons free during play to let them engage. Collect intel uses the first three Intel cases. Press ${h('interact','E')} with an ally for a three-second search at each, then reach extraction. Switching back to rescue keeps the cases. Use <kbd>${h('select','V')}</kbd> to find guards and the two ends of each patrol.</p>
+        <p><b>AI &amp; Forces</b> adds local garrisons and opposing field formations. Check building exits, place distant gates and review warnings before applying. Each group owns its soldiers. Mission and Operations set goals independently. Open Ashbrook to try both policies together.</p>
+        <p><b>Battlefield</b> sets the Director, support, events and control objective. For new maps create the groups in AI &amp; Forces first. A battlefield without explicit groups keeps its legacy reinforcements. Use Import both sides to convert a territorial layout in a copy.</p>
         <p><b>Mission → Environment → Fog</b> lets you choose a preset or type a visibility distance. Shorter distances give thicker fog. All maps use steady haze by default. Explicit weather overrides and Inferno scenes can use moving mist. On maps with moving mist, choose <b>Play fog</b> in <b>3D</b> or <b>Play effects</b> to animate mist and fire together. Choose Apply to keep your changes.</p>
         <p><b>Operations</b> adds up to eight missions on the same map. Select a template, then Add. Choose a start, enemy or objective. Drag its marker or choose Place and drag out a radius. Open a stage to edit its tasks. Compare <b>This seed</b> in solo and co-op. Apply sets the selected mission for Playtest. The original mission remains available as Classic.</p>
         <p><b>Try a mission</b> with Open → Larkspur Pass for a generated valley, Cinder Lane for a burning street, Iron Junction for five operations, Relay Station for intel, Lantern Pass for a night rescue, Pine Hollow for the forest rescue, Rimrock Pass for the 2 km canyon or Switchback for the alpine rescue. Choose Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
@@ -843,38 +818,7 @@ export class Editor extends MissionEditor{
         b.querySelector('.muted').textContent='Protected · download the original list'
       }
     }
-    const original=this.app.original
-    this.templates=[
-      [hollow,'Population demo · Forest trail and tent rescue'],
-      [rimrock,'Terrain demo · 2 km canyon, camp and hill town'],
-      [demo,'Studio demo · Rescue below the radio tower'],
-      [hillside,'Grounding demo · Foundations and wheels on a slope'],
-      [practiceMap(original),'Practice · A short approach through the pines'],
-      [depotMap(original),'Practice · A depot with two vehicles'],
-      [lantern,'Mission demo · Night rescue and automatic lighting'],
-      [relay,'Mission demo · Three intel cases and extraction'],
-      [ashDistrict,'1 km countryside · Three drivable jeeps, six villages and winding roads'],
-      [belfry,'European town · Switch to night to ignite the ruins'],
-      [cinder,'European town · Embers, a burning car and a warehouse rescue'],
-      [cinderInferno,'Territorial Supremacy · Hold the burning city with finite reinforcements'],
-      [fallow,'Countryside · A farm and hedged orchard'],
-      [timber,'Temperate forest · 512 m patrol with 20 enemies'],
-      [divide,'Alpine pass · Rescue in a mountain camp'],
-      [tram,'Winter village · Rescue across the snow'],
-      [salt,'Desert post · Find three cases in the compound'],
-      [foundry,'Industrial district · Machine halls and a freight yard'],
-      [hollowGrove,'Tropical settlement · A camp in the palms'],
-      [quay,'Coastal harbor · Reach the boats on the north shore'],
-      [canalVillage,'512 m · Jungle insertion, canal maze and extraction'],
-      [firstLightBasin,'1 km · Recover five intel files in three occupied alpine towns'],
-      [karskaXL,'1 km · Five villages, eight intel files and two checkpoints to hold with your squad'],
-      [larkspurPass,'Terrain features · A lakeside rescue, forest village and hill town'],
-      [junction,'Five operations · Search, defend, sabotage, split up or survive'],
-      [infernoMap(),'Inferno · Territory, armor, barrages and events'],
-      [emberSquare,'Inferno · A burning avenue under heavy combined-arms fire'],
-      [whiteQuay,'Inferno · Smoke, a flyover and a burning lorry at the docks'],
-      [lastBell,'Inferno · A street firefight and an alarm in the snow']
-    ]
+    this.templates=studioTemplates(this.app.original)
     const rows=this.templates.map(([m,description],i)=>`<div class="ed-save-row">
       <button class="ed-load" data-do="ed-template" data-template="${i}">
         ${ico('copy')}<span class="grow"><b>${esc(m.name)}</b>
@@ -882,7 +826,9 @@ export class Editor extends MissionEditor{
       </button>${m===larkspurPass?'<a class="ed-field-guide" href="./guide/index.html" target="_blank" rel="noopener" aria-label="Larkspur Pass field guide (opens in a new tab)">Field guide</a>':''}</div>`)
     const list=$('.ed-saves')
     const operations=this.templates.findIndex(([m])=>m===junction)
-    list.insertAdjacentHTML('beforeend',`<section><div class="cap">Project Inferno</div>${rows.slice(operations+1).join('')}</section>
+    const forces=this.templates.findIndex(([m])=>m===alderGreen)
+    list.insertAdjacentHTML('beforeend',`<section><div class="cap">AI &amp; Forces</div>${rows.slice(forces).join('')}</section>
+      <section><div class="cap">Project Inferno</div>${rows.slice(operations+1,forces).join('')}</section>
       <section><div class="cap">Operations</div>${rows[operations]}</section>
       <section><div class="cap">Environment packs</div>${rows.slice(8,operations).join('')}</section>
       <section><div class="cap">Practice &amp; editing examples</div>${rows.slice(0,8).join('')}</section>

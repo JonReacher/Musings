@@ -1,6 +1,6 @@
 # Level CLI reference
 
-[Quick start](../AGENTS.md) · [AI & Forces](AI_FORCES.md) · [Example missions](../examples/production/README.md) · [Sites](sites.md) · [Validation](validation.md) · [Chromium](browser.md)
+[Quick start](../AGENTS.md) · [AI & Forces](AI_FORCES.md) · [Studio and CLI crosswalk](STUDIO_PARITY.md) · [Example missions](../examples/production/README.md) · [Sites](sites.md) · [Validation](validation.md) · [Chromium](browser.md)
 
 Run `node ghost-studio/level.mjs help` from the repository root with Node 24 and the existing `ridgeline` npm dependencies. The commands below omit this prefix. Native production does not launch Chrome, fetch assets, or require an account.
 
@@ -8,11 +8,12 @@ Run `node ghost-studio/level.mjs help` from the repository root with Node 24 and
 
 | Command | Result |
 | --- | --- |
-| `catalog [schema [section] \| assets [query] \| sites [type] \| packs [name] \| biomes [name] \| terrain \| operations \| effects [id] \| presets [name] \| battlefield [section] \| forces [section] \| actions [name] \| budget]` | Live editor catalog, matching assets, named presets or supported parameters. |
+| `catalog [topic] [key]` | Live topics include schema, templates, assets, markers, packs, sites, biomes, features, terrain, environment, operations, library, effects, triggers, presets, battlefield, forces, actions and budget. |
+| `template NAME -o FILE` | Copy an example from the Studio Open list. Use a key from `catalog templates`, such as `ashbrook`. |
 | `build RECIPE -o FILE` | Create and check a Commander mission. Keep this editable JSON for future updates. |
 | `batch RECIPE... -o DIR` | One process, one result per recipe. Optional `--seeds 7,8` varies world seeds. `--rolls 7,8` varies operation deployments on one layout. |
 | `verify FILE` | Optional clean regeneration. Compares placements, order, settings and author fields except the tracking record. Reports changed sections and exits nonzero for differences. |
-| `apply FILE --actions JSON_OR_FILE -o NEW` | Run an array of Studio draft operations. See `catalog actions` for available steps. Like `edit`, this preserves the original recipe. |
+| `apply FILE --actions JSON_OR_FILE [--preview \| -o NEW]` | Run an array of Studio draft operations. See `catalog actions` for available steps. Like `edit`, this preserves the original recipe. |
 | `inspect FILE` | Summary. Use `--forces` for resolved groups, building IDs, doors, available staging positions, support links and capacities. Add `--kind desk --limit 3` for indices and positions or `--recipe-only` for the embedded recipe. |
 | `update FILE -o NEW` | Change the embedded recipe, supply a revised `--recipe FILE`, or force `--regen sites.harbor`. |
 | `edit FILE -o NEW` | Explicit edits to mission fields on versions 1–5, including hand-made files. Uses mission names such as `items.0.x` and `operations.0.level`. |
@@ -24,7 +25,7 @@ Run `node ghost-studio/level.mjs help` from the repository root with Node 24 and
 | `export FILE -o NEW [--runtime]` | Validate and write portable JSON. Only `--runtime` strips all author metadata, including recipe ownership. |
 | `integrate FILE --id my-level` | Explicitly add a checked runtime copy to the solo and co-op selectors. See integration below. |
 
-Results are JSON on stdout. Exit 0 means success. Read `notes` for unfilled placement targets and `issues` for validation findings. A nonzero exit can still include successful runs in a batch. Writes require new filenames. Build, batch, update, edit and repair accept `--draft` to keep a structurally readable file with failed checks. Inspect that file before deployment. All validating commands accept `--limit N` (default 4 findings) and a replacement `--budget` object or file. Override budgets only deliberately. The CLI never removes assets to meet a limit.
+Results are JSON on stdout. Exit 0 means success. Read `notes` for unfilled placement targets and `issues` for validation findings. A nonzero exit can still include successful runs in a batch. Writes require new filenames. Build, batch, update, edit, apply and repair accept `--draft` to keep a structurally readable file with failed checks. Inspect that file before deployment. All validating commands accept `--limit N` (default 4 findings) and a replacement `--budget` object or file. Override budgets only deliberately. The CLI never removes assets to meet a limit.
 
 For build, batch, update and edit, `--patch` accepts a JSON object or filename. Object fields merge, arrays replace and null in a patch deletes a key. For example, `--patch '{"regions":{"glen":null}}'` removes glen. A `--set` value of null assigns a literal null. Repeat `--set path=value` for specific changes after the patch. Use a zero-based index to edit an existing array entry and quote arguments containing JSON or spaces. Use JSON quotes around strings that start with a digit or minus sign. Examples from the repository root use the full command.
 
@@ -37,6 +38,16 @@ node ghost-studio/level.mjs update watch2.json --patch '{"scatter":{"fringe":{"d
 node ghost-studio/level.mjs adopt ghost-studio/examples/switchback.json -o base.json
 node ghost-studio/level.mjs update base.json \
   --patch '{"scatter":{"edge":{"at":[50,50],"radius":16,"biome":"pine","count":4}}}' -o treeline.json
+```
+
+## Edit an existing draft
+
+Use [Studio actions](STUDIO_PARITY.md) to preview or apply the same placement tools as the graphical panels. Use `catalog actions` for names and fields. Every step runs against the previous result. A failed step prevents the transaction from being saved. `--preview` writes nothing. It returns the same validation, action results and applicable force or battlefield geometry. Keep the input file to undo a saved transaction.
+
+```sh
+node ghost-studio/level.mjs catalog features village
+node ghost-studio/level.mjs catalog battlefield phases
+node ghost-studio/level.mjs apply ghost-studio/examples/forces/ashbrook.json --preview --actions '[{"op":"force.probe","id":"farm","at":[-230,-210]},{"op":"operation.roll","index":1,"coop":true}]'
 ```
 
 ## Recipe fields

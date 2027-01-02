@@ -10,6 +10,10 @@ The shared [site planner](../src/site-recipes.js) uses Studio planting, real foo
 
 The Commander build validates JSON in `ridgeline/missions/` and embeds runtime fields as a separate roster. [Selection](../../ridgeline/src/roster.js) shares the mapping between the briefing and online host. Studio builds have an empty roster. Existing local saves remain independent of the built-in array.
 
+### Studio actions
+
+[Actions](../headless/actions.mjs) routes a transaction to shared editor logic. [Landscape](../headless/landscape-actions.mjs) calls the Features and Populate previews, [items](../headless/item-actions.mjs) use the existing brush and history routines, [operations](../headless/operation-actions.mjs) edit an OperationDraft and [effects](../headless/effect-actions.mjs) share cue movement and presets. The [template library](../src/templates.js) supplies both Open and the CLI. A preview returns action results and validation before any output is created. The input file is the undo revision. See the [crosswalk](STUDIO_PARITY.md) for reproducible examples and coverage.
+
 ## Force authoring
 
 [AI & Forces](AI_FORCES.md) uses the shared [format](../../ridgeline/src/forces/format.js), [issue records](../../ridgeline/src/forces/validate.js) and [geometry](../../ridgeline/src/forces/geometry.js). [ForcePanel](../src/force-panel.js) keeps a transaction with local history. [Draft helpers](../src/force-draft.js) serve the panel and [recipe generator](../headless/forces.mjs). Item bindings travel through the existing runtime reader. A site replacement has to retain the original binding or explicitly regenerate the owning group. The [combat driver](../headless/combat.mjs) uses a real Mission at 30 Hz. It leaves hostile actors active.
