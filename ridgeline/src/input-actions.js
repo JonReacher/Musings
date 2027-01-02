@@ -81,7 +81,12 @@ export function triggerAction(input,entry,down){
     else keys.delete('ShiftLeft')
     return
   }
+  if(id==='prone'){
+    if(down){input.prone=!input.prone;input.crouch=false}
+    return
+  }
   if(id==='crouch'||id==='aim'||id==='hud'){
+    if(id==='crouch'&&down)input.prone=false
     const prop=id==='aim'?'mouseAim':id==='hud'?'reveal':'crouch'
     if(toggle||id==='crouch'&&trigger==='tap'){
       if(down&&pad&&id==='crouch'&&input.aiming()&&input.router.held('crouch'))input.leanButton=input.padDuck=true

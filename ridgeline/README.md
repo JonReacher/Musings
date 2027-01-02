@@ -47,7 +47,7 @@ In co-op, both players need the jeep update. Each leader can drive their squad s
 
 Open **Settings** from the title screen or the field menu. Preferences save on this device when browser storage is available.
 
-- **Suppression** sets **Human players** and **AI soldiers** separately to **Full** (default), **½** or **Off**. Hostile rounds passing within 2 feet of the face have full weight. Passes out to 6 feet have half weight. Repeated near misses build up sight movement, blur and muffled sound for players and reduce AI precision. The host sets both strengths in co-op.
+- **Suppression** sets **Human players** and **AI soldiers** separately to **Full** (default), **½** or **Off**. Hostile rounds passing within 2 feet of the face have full weight. Passes out to 6 feet have half weight. Repeated near misses build up sight movement, directional haze and muffled sound for players and reduce AI precision. The host sets both strengths in co-op.
 - **HUD** offers **Full** (default), **Simple**, **Off** and **Custom**. Set each of 26 components independently to Full, Simple or Off. **Battlefield status** controls the Project Inferno front line and Supremacy counts. Changing a component copies the current layout into Custom. Switching presets preserves that mix. Hold **J** to check the full display temporarily. Sights, lenses and suppression still work with the HUD off.
 - **Bindings** lets you search by action or key and set primary and alternate inputs for mouse and keyboard or Xbox. Select a slot, press the input and choose **Apply**. You can combine keys with Ctrl, Alt or Shift, use mouse buttons and scroll directions, or hold controller buttons together. Choose **Swap** or **Replace** for conflicts. **Unbind**, reset one action or restore the defaults. The same button can perform separate actions on **Tap** and **Hold**. **Esc** always cancels or releases the pointer. Use **Controls** to review the current layout.
 
@@ -160,7 +160,7 @@ Each commander leads **two AI soldiers**. Alpha starts with **Vega** and **Pike*
 
 Co-op uses your lead and the first two squadmate loadouts. Your last two loadouts stay saved for solo missions, where you still command two pairs.
 
-1. Both leaders should load the same build. This update uses co-op protocol 15. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
+1. Both leaders should load the same build. This update uses co-op protocol 16. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
@@ -221,7 +221,7 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 
 **Following.** Crouch to tighten the wedge. Stand to spread it out again. Soldiers face their direction of travel and keep their last heading when they stop. They can still turn to watch nearby threats or tagged enemies. The wedge waits about three seconds before repositioning around a new heading. Moving forward shortens that wait to about 0.4 seconds.
 
-**Enemy sight.** On every difficulty, enemies can engage exposed soldiers out to **250 ft (76.2 m)**. Crouching makes you harder to spot at the edge of a patrol’s view. Use brush, smoke or solid cover to break contact. For clear, steady shots, the baseline hit rates are about 40% for Scout, 55% for Regular, 70% for Veteran and 60% for friendlies. Cover, movement and suppression can reduce those rates.
+**Enemy sight.** On every difficulty, enemies can engage exposed soldiers out to **250 ft (76.2 m)**. Crouching makes you harder to spot at the edge of a patrol’s view. Use brush, smoke or solid cover to break contact. Newly engaged enemies begin with wide fire for 6 seconds on Scout, 4 on Regular or 3 on Veteran. Their aim then tightens over about five seconds in the open. Take cover, go prone or pin the shooter before that happens. A lucky early hit can still kill. See [firefight tuning](GUNPLAY.md#firefight-tuning).
 
 **Surviving contact.** Soldiers have 60 HP and no passive healing. Damage depends on the load, the projectile's energy at impact and the part of the body it hits. A standard M4A1 chest hit deals 47 damage at 10 m and 42 at 100 m. A single Barrett M107A1 chest hit can drop a full-health soldier across Siesta Village. Patrols and both squads use the same rules. Allies try to wait before crossing your line of fire, but friendly fire counts. A bullet that hits a downed soldier kills them immediately, even during a revive. Difficulty changes enemy perception and accuracy. See the [Armory comparison](ARMORY.md#read-the-comparison) and [enemy classes](ARMORY.md#enemy-intel).
 
@@ -257,6 +257,7 @@ These are the defaults. Use **Settings → Bindings** to customize them.
 | Switch variable optic power | N or scroll while aiming | Hold LT and tap View |
 | Night vision / thermal / normal | O | Release LT and hold D-pad down for half a second |
 | Mount a fitted bipod | Aim while still at a flat ledge | Hold LT while still at a flat ledge |
+| Go prone or rise | G | X + B with sights down |
 | Crouch and sprint | C and Shift | B and click LS while moving forward without aiming |
 | ID a guard or remove their number | Hold right click and press Z | Hold LT and click LS on target |
 | Clear selected IDs | Backspace | While aiming with LT, hold LS off target |

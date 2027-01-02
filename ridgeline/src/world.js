@@ -1,3 +1,4 @@
+import {cleanFirefight} from './firefight.js'
 import {setCombatMaterial} from './combat-materials.js'
 import {hasVillage,villageObstacles,villageSurface} from './canal-village.js'
 import {parkedJeep} from './jeep-layout.js'
@@ -34,7 +35,7 @@ export const pos=(x,z)=>({x,z})
 // The feet stay on the walking grid while the head moves around cover.
 // Take ground height at the feet, even when leaning out over a drop.
 export const base=u=>(u.ground??height)(u.x,u.z)
-export const eye=u=>u.hp<=0?.46:(u.mountHeight||(u.crouch?1.05:1.62))+(u.lift||0)-.095*(u.lean||0)**2
+export const eye=u=>u.hp<=0?.46:(u.prone?.46:u.mountHeight||(u.crouch?1.05:1.62))+(u.lift||0)-.095*(u.lean||0)**2
 export const up=u=>base(u)+eye(u)
 export const eyes=u=>({x:u.x+(u.leanX||0),y:up(u),z:u.z+(u.leanZ||0)})
 export const vaultable=k=>k==='wall'||k==='fence'||k==='barrier'||k==='sandbags'
@@ -266,6 +267,7 @@ function readMap(raw,guardLimit){
   if(!isMission(raw)||!Array.isArray(raw.items)||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
   const m={version:raw.version,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
   if(hasLandform(raw))m.landform=cleanLandform(raw.landform)
+  if(Object.hasOwn(raw,'firefight'))m.firefight=cleanFirefight(raw.firefight)
   if(m.version>=4)m.theater=cleanTheater(raw.theater)
   if(m.version>=3){
     m.environment=cleanEnvironment(raw.environment)
@@ -492,7 +494,7 @@ export class World {
     this.prepareSurfaces()
     const x=u.x+.7*(u.leanX||0),z=u.z+.7*(u.leanZ||0)
     const plants=this.surfaces.plants[this.grid.index(x,z)]
-    if(plants)for(const plant of plants)if(plant.contains(x,up(u)-.32,z))return true
+    if(plants)for(const plant of plants)if(plant.contains(x,up(u)-(u.prone?.16:.32),z))return true
     return false
   }
   brush(a){

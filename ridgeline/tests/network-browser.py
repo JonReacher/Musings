@@ -92,7 +92,7 @@ def check(browser):
     }""")
     assert typed == "P7NTJ9M8"
     pair(a, b)
-    assert b.evaluate("outbox.map(p=>JSON.parse(p)).find(p=>p.t==='ask').v") == 15
+    assert b.evaluate("outbox.map(p=>JSON.parse(p)).find(p=>p.t==='ask').v") == 16
     flush(a, b)
     assert a.evaluate("testGame.net.pending===endpoint")
     assert b.evaluate("testGame.net.stage==='requested'")

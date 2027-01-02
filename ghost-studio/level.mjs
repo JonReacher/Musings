@@ -14,7 +14,7 @@ import {produce,provenance,open,adopt,verify} from './headless/produce.mjs'
 import {validate,repair} from './headless/validate.mjs'
 
 const usage={
-  catalog:'[schema|templates|assets|markers|packs|biomes|sites|features|terrain|environment|operations|library|effects|triggers|presets|battlefield|forces|actions|budget] [query]',
+  catalog:'[schema|templates|assets|markers|packs|biomes|sites|features|terrain|environment|firefight|operations|library|effects|triggers|presets|battlefield|forces|actions|budget] [query]',
   template:'NAME -o FILE',
   build:'RECIPE -o FILE [--set path=value] [--patch JSON_OR_FILE]',
   batch:'RECIPE... -o DIR [--seeds 1,2 | --rolls 1,2]',
@@ -167,7 +167,7 @@ async function run(){
   if(v.kind)return m.items.flatMap((o,index)=>o.k===v.kind?[{index,...o}]:[]).slice(0,Number(v.limit??20))
   const {name,version,environment,theater,deployment}=m
   return {name,version,environment,theater,deployment,items:m.items.length,roads:m.roads.length,
-    effects:m.studioEffects?.cues.length,battlefield:m.battlefield,forces:m.forces,
+    effects:m.studioEffects?.cues.length,battlefield:m.battlefield,firefight:m.firefight,forces:m.forces,
     objectives:m.operations?.map(op=>[op.name,...op.stages.map(s=>s.name)])}
 }
 try{

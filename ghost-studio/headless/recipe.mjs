@@ -1,5 +1,6 @@
 // Resolve the small authoring language before touching any map. The resulting
 // records are also the inputs we compare for incremental production.
+import {cleanFirefight,fireFields} from '../../ridgeline/src/firefight.js'
 import {recipeFields,resolveForces} from './forces.mjs'
 import {createHash} from 'node:crypto'
 import {emptyMap,fieldTypes,round,singles,actors,dist} from '../../ridgeline/src/world.js'
@@ -24,7 +25,8 @@ const defaults={seed:1,size:224,pack:'classic',landmarks:{},terrain:{},regions:{
 
 export const schema={
   ...recipeFields,
-  recipe:['name',...Object.keys(defaults),'effects','studioEffects','battlefield','forces'],
+  recipe:['name',...Object.keys(defaults),'effects','studioEffects','battlefield','forces','firefight'],
+  firefight:Object.keys(fireFields),
   effects:['id','mode','at','height','count','spread','to','prop','delay','interval','until','jitter','chance','time','disabled','group','trigger'],
   battlefield:['points','bases','preset','squads','waveSeconds','vehicles','barrages','events','territory'],
   territory:['x','z','radius','ratio','hold','minimum','timeLimit','resolution','sides'],
@@ -307,6 +309,7 @@ export function planRecipe(input,forceDefaults){
   const forces=resolveForces(r,point,fields,digest,groups)
   checkBudget(r.budget)
   const deployment=operations.length?{index:1,seed,...r.deployment}:null
-  return {name,description:r.description,seed,environment,theater,mission,operations,deployment,studioEffects,battlefield,forces,
+  const firefight=Object.hasOwn(r,'firefight')?cleanFirefight(r.firefight):undefined
+  return {name,description:r.description,seed,firefight,environment,theater,mission,operations,deployment,studioEffects,battlefield,forces,
     terrain:{landform,limits,regions,grades:roads.filter(o=>o.grade)},roads:roads.map(s=>s.line),groups,budget:r.budget}
 }

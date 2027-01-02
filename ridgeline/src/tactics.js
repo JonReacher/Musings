@@ -45,7 +45,7 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
     const q=ally.shelter?.spot||ally.coverOrder
     if(q)taken.push(q)
   }
-  const eye=danger.crouch?1.05:1.62
+  const sourceHeight=eye(danger)
   for(const s of w.solids){
     if(s.h<1.08||s.k==='fence'||dist2(s,unit)>(range+Math.max(s.w,s.d)*.5)**2)continue
     const yaw=bearing(danger,s)
@@ -56,8 +56,8 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
       const d=dist(unit,p)
       if(d>range||d>score||dist2(p,danger)<2.5**2||w.blocked(p.x,p.z,.42))continue
       if(unit.side===2&&(unit.battle||unit.arrival)&&recentLoss(sim,p))continue
-      if(taken.some(q=>dist2(q,p)<1.25**2)||!w.protected(danger,p,w.height(danger.x,danger.z)+eye,w.height(p.x,p.z)+1.05))continue
-      let cost=d+(w.visible(danger,p,eye,1.54)?0:1.6)
+      if(taken.some(q=>dist2(q,p)<1.25**2)||!w.protected(danger,p,w.height(danger.x,danger.z)+sourceHeight,w.height(p.x,p.z)+1.05))continue
+      let cost=d+(w.visible(danger,p,sourceHeight,1.54)?0:1.6)
       if(!w.clear(unit,p,.36)){
         if(direct||cost+1.2>=score)continue
         const path=w.nav.path(unit,p)
@@ -71,7 +71,7 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
 }
 
 export function peekSpot(world,spot,danger,low=false){
-  const clear=q=>world.visible(q,danger,low?1.05:1.62,danger.crouch?(low?.73:.9):1.3)
+  const clear=q=>world.visible(q,danger,low?1.05:1.62,danger.prone?.32:danger.crouch?(low?.73:.9):1.3)
   if(clear(spot))return spot
   const yaw=bearing(spot,danger)
   for(const d of [.7,1.25,1.9,2.55])for(const sign of [-1,1]){

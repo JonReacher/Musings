@@ -1,3 +1,4 @@
+import {fireDefaults} from './firefight.js'
 import {targetConfidence,assessExposure,sighting} from './exposure.js'
 import {formationPoint,offset,startHeading,startSlot} from './approach.js'
 import {heardShot,recordLoss,recentLoss} from './investigation.js'
@@ -25,7 +26,7 @@ import {beginRecon,updateRecon,reconHeading,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
 import {attachSites,advanceSites,battlefieldSites} from './environment-sites.js'
 import {aimPitch} from './trajectory.js'
-import {aimError,answering,ENEMY_RANGE,incomingFire,inRange,normalizeSquadRange,sightLimit} from './engagement.js'
+import {aimError,trackAim,aimChance,answering,ENEMY_RANGE,incomingFire,inRange,normalizeSquadRange,sightLimit} from './engagement.js'
 import {braced} from './arsenal.js'
 import {BURST_ROUNDS,beginReload,cancelReload,countdown,tickCooldown,advanceReload,shouldFire,discharge} from './firing.js'
 import {issueLoads,loads,loadFor} from './ammunition.js'
@@ -47,7 +48,7 @@ export const activeRule=o=>roes[o.roe]
 export const EXFIL=4.8
 export {BURST_ROUNDS,BURST_RECOVERY} from './firing.js'
 export const cycle=(choices,value)=>choices[(choices.indexOf(value)+1)%choices.length]
-export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false,revive:null,zoom:0})
+export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false,prone:false,revive:null,zoom:0})
 export const orders=(roe='hold')=>({mode:'follow',roe:roe==='free'?'free':'hold',points:[],draft:[],completed:0,paused:false,reconUntil:0})
 export const LEVELS={scout:'Scout',regular:'Regular',veteran:'Veteran'}
 export const sanitizePoint=(p,bound=BOUND)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?
@@ -95,11 +96,12 @@ export function movePlayer(world,p,i,dt){
   p.yaw=i.yaw;p.pitch=i.pitch
   if(p.vault){advanceVault(p,dt);return}
   p.zoom=OPTICS.includes(i.zoom)&&!p.melee?i.zoom:0
-  p.crouch=i.crouch;p.aim=i.aim&&!p.zoom&&!p.melee
+  p.prone=!!i.prone&&!p.melee
+  p.crouch=p.prone||i.crouch;p.aim=i.aim&&!p.zoom&&!p.melee
   const l=Math.max(1,Math.hypot(i.x,i.z))
   p.sprinting=i.sprint&&!p.crouch&&!p.aim&&!p.zoom&&!p.melee&&!i.fire&&i.z>0
   const sprintSpeed=p.sprinting&&weaponFor(p).belt?5.9:6.4
-  const speed=p.zoom||p.melee?1.25:(p.crouch?(i.aim?1.35:2.25):p.sprinting?sprintSpeed:i.aim?2.25:3.95)
+  const speed=p.prone?.85:p.zoom||p.melee?1.25:(p.crouch?(i.aim?1.35:2.25):p.sprinting?sprintSpeed:i.aim?2.25:3.95)
   const yaw=i.bodycamMove?.yaw??p.yaw,s=Math.sin(yaw),c=Math.cos(yaw)
   const x=p.x,z=p.z
   const vx=(s*i.z+c*i.x)*speed,vz=(-c*i.z+s*i.x)*speed
@@ -191,6 +193,7 @@ export class Mission {
     attachSites(this)
     this.map=map;this.coop=coop;this.difficulty=Object.hasOwn(LEVELS,difficulty)?difficulty:'regular'
     this.dials=VITALS[this.difficulty]
+    this.firefight={...fireDefaults,...map.firefight}
     this.time=0;this.status='live';this.random=rng((plan?.seed??map.seed)+713,!!plan&&!coop)
     this.players=[];this.squads=[[],[]];this.guards=[];this.units=[]
     this.teams=[[orders(),orders()],[orders(),orders()]]
@@ -303,6 +306,7 @@ export class Mission {
     transferPressure(this,p,true);transferPressure(this,next,false)
     for(const u of [p,next]){
       interruptVault(u)
+      u.prone=false
       resetStance(u)
       resetSight(u);lowerRifle(u);u.zoom=0;u.sprinting=false;u.startLow=false;u.burst=0;u.trigger=false
       u.target=null;u.attention=null;u.rescue=null;u.attending=null;u.aid=null;u.path=[];u.routeTime=0;u.shelter=null;u.coverAfter=0
@@ -322,7 +326,7 @@ export class Mission {
     const path=this.world.vaultPath(p,yaw??p.yaw)
     if(!path){this.message('Face a low barrier, wall or fence with a clear landing',side);return false}
     resetStance(p)
-    p.vault=path;p.aim=false;p.sprinting=false;p.burst=0
+    p.prone=false;p.vault=path;p.aim=false;p.sprinting=false;p.burst=0
     return true
   }
   takedown(side,yaw){
@@ -331,7 +335,7 @@ export class Mission {
     const g=takedownTarget(this,p,yaw)
     if(!g){this.message('Approach an unaware guard from behind',side);return false}
     resetStance(p)
-    p.melee=KNIFE_TIME;p.cool=KNIFE_TIME;p.aim=false;p.burst=0
+    p.prone=false;p.melee=KNIFE_TIME;p.cool=KNIFE_TIME;p.aim=false;p.burst=0
     this.stats.takedowns++
     this.damage(p,g,MAX_HP,false,'knife')
     this.message('Silent takedown',side)
@@ -523,6 +527,7 @@ export class Mission {
       if(this.forces&&u.side===2&&from.side<2)witnessLoss(this,u)
       if(u.transport!=null)exitJeep(this,this.jeeps[u.transport],true)
       interruptVault(u)
+      u.prone=false
       resetStance(u)
       cancelReload(u)
       u.moving=0;u.path=[];u.target=null;u.sprinting=false;u.flash=0;u.burst=0;u.trigger=false
@@ -601,7 +606,7 @@ export class Mission {
     const targetHeight=v?mark.y:this.world.height(mark.x,mark.z)+1.1
     if(!guard&&!clearShot(this,u,mark,targetHeight)){u.settle=.12;return false}
     const origin=eyes(u),d=dist(origin,mark)
-    const error=v?aimError(this,u,w,d,syncAim,braced(w,u)*loads[loadFor(u)].spread,lane.confidence):
+    const error=v?aimError(this,u,w,d,syncAim,braced(w,u)*loads[loadFor(u)].spread,aimChance(this,u,v,lane.confidence),v.prone):
       {yaw:(this.random()*2-1)*Math.atan2(1.8,d),pitch:(this.random()*2-1)*Math.atan2(1.33,d)}
     const yaw=bearing(origin,mark)+error.yaw
     const pitch=aimPitch(w,d,targetHeight-up(u))+error.pitch
@@ -723,6 +728,7 @@ export class Mission {
       lowerRifle(u)
       return true
     }
+    if(v&&u.side>=2)trackAim(this,u,v,dt,confidence)
     const id=v?.id??-1
     if(u.aimTarget!==id){
       u.aimTarget=id;u.aim=true;u.burst=0
@@ -733,8 +739,12 @@ export class Mission {
         if(u.kit==='engineer'&&dist2(u,target)<14**2)u.settle*=.72
       }
     }
+    // A pinned rifleman can still see and report the contact, but is
+    // slower to commit to a shot. Use the stronger of flinch and pressure.
+    const composure=1-.42*u.suppression
+    u.confidence=confidence*composure
     const steady=u.injuryTime>0||u.blastTime>0?(u.side===2&&!(this.forces?fieldSoldier(this,u):this.territory)?.63:.84):1
-    u.settle=Math.max(0,u.settle-dt*(v?Math.sqrt(confidence):1)*Math.min(steady,1-.42*u.suppression))
+    u.settle=Math.max(0,u.settle-dt*(v?Math.sqrt(confidence):1)*Math.min(steady,composure))
     if(!u.settle&&!u.cool&&!this.fireAI(u,v,mark))u.burst=0
     return true
   }

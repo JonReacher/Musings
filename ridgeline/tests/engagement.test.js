@@ -21,7 +21,7 @@ function field(n=1,difficulty='regular',coop=false,squadRange,kit='rifleman'){
   return s
 }
 
-test('real rounds at two distances match Scout, Regular, Veteran, friendly and sync accuracy',()=>{
+test('settled rounds at two distances match Scout, Regular, Veteran, friendly and sync accuracy',()=>{
   for(const [level,chance] of [['scout',.4],['regular',.55],['veteran',.7],['ally',.6],['sync',.6]]){
     const s=field(1,level)
     const ally=s.squads[0][0],g=s.guards[0],friendly=level==='ally'||level==='sync'
@@ -29,6 +29,13 @@ test('real rounds at two distances match Scout, Regular, Veteran, friendly and s
     for(const d of [6,30]){
       g.z=-d
       let hits=0
+      if(!friendly){
+        u.yaw=bearing(u,v);u.cool=20
+        for(let tick=0;tick<390;tick++){
+          s.time+=1/30
+          assert(s.engage(u,v,1/30))
+        }
+      }
       s.random=rng(9471)
       s.damage=(_,target)=>{if(target===v)hits++}
       for(let i=0;i<1000;i++){

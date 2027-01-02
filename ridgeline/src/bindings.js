@@ -32,6 +32,7 @@ bind('left','Strafe left','KeyA')
 bind('right','Strafe right','KeyD')
 bind('sprint','Sprint','ShiftLeft ShiftRight','!Pad10',{padWhen:'field',toggle:true})
 bind('crouch','Crouch','!KeyC !ControlLeft','~Pad1',{padWhen:rifle,toggle:true})
+bind('prone','Go prone / rise','KeyG','Pad2+Pad1',{when:rifle,padWhen:'field'})
 bind('vault','Vault','Space','Pad0',{when:rifle})
 bind('leanLeft','Lean left','Comma Mouse3','',{when:rifle})
 bind('leanRight','Lean right','Period Mouse4','',{when:rifle})
@@ -251,7 +252,7 @@ export function cleanBindings(raw,migrate=false){
   }
   // Existing profiles may have assigned a newly introduced shortcut.
   // Leave that action intact, including its alternate, across upgrades.
-  if(migrate)for(const id of ['leanLeft','leanRight','ammo','grenade','grenadeNext','grenadePrev','grenadeThrow','grenadeCancel','swap','switch','crouch','accelerate','reverse','quick']){
+  if(migrate)for(const id of ['leanLeft','leanRight','ammo','grenade','grenadeNext','grenadePrev','grenadeThrow','grenadeCancel','swap','switch','crouch','prone','accelerate','reverse','quick']){
     for(let i=0;i<4;i++){
       const key=id+'.'+i
       if(!Object.hasOwn(result,key)&&conflicts({bindings:result},id,i,slotDefault({},id,i)).length)result[key]=null

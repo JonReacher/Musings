@@ -1,3 +1,4 @@
+import {pressureHaze} from './suppression.js'
 import {hudLevels} from './hud-settings.js'
 import {YARD,windLabel,windageLabel} from './scope.js'
 import {intelCount,intelExit,intelLabel,searchLabel} from './intel.js'
@@ -435,7 +436,7 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
   }
   if(fullHealth){
     const stance=p.vault?'VAULT':p.melee?'KNIFE':p.mountHeight?'BIPOD MOUNTED':
-      p.lean?(p.lean<0?'LEAN LEFT':'LEAN RIGHT'):p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND'
+      p.lean?(p.lean<0?'LEAN LEFT':'LEAN RIGHT'):p.prone?'PRONE':p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND'
     const baseline=h-(gear?28:51)
     text(c,right,baseline,stance+'  ·  '+Math.round(p.hp)+' HP',p.hp>20?white:FOE,16,'right',false,true)
     for(let j=0;j<10;j++)rect(c,right-141+j*14.4,baseline+15,12.5,4,p.hp>j*MAX_HP/10?p.hp>20?col:FOE:ink)
@@ -948,13 +949,14 @@ export class HUD {
     // still use the commander's own settings.
     const goalLevel=!s.notebook&&levels.goals,objectiveLevel=!s.notebook&&levels.objective
     const key=(id,original)=>promptFor(settings,id,pad,original).toUpperCase()
-    const pressure=p.suppression*(settings.combatEffects??1)
-    if(pressure>0&&p.hp>0){
-      const edge=c.createRadialGradient(mx,my,my*.28,mx,my,Math.hypot(mx,my))
-      edge.addColorStop(0,'transparent')
-      edge.addColorStop(.7,'rgba(20,22,21,'+(.38*pressure)+')')
-      edge.addColorStop(1,'rgba(4,7,8,'+(.81*pressure)+')')
-      rect(c,0,0,w,h,edge)
+    const intensity=settings.combatEffects??1
+    const haze=p.hp>0&&p.suppression&&intensity&&pressureHaze(p,view.camera.rotation)
+    if(haze){
+      const x=mx*(1+haze.x),y=my*(1+haze.y),r=h*.48
+      const fog=c.createRadialGradient(x,y,0,x,y,r)
+      fog.addColorStop(0,'rgba(186,181,164,'+haze.opacity*intensity+')')
+      fog.addColorStop(1,'rgba(186,181,164,0)')
+      rect(c,x-r,y-r,2*r,2*r,fog)
     }
     // Vignettes keep fine white marks readable against the sky.
     if([levels.compass,objectiveLevel,levels.stealth].includes('full')){
@@ -1149,7 +1151,7 @@ export class HUD {
         const zone=box&&currentStage(s.operation).goals.find(g=>(!s.notebook||g.kind==='extract')&&available(g)&&atGoal(s,g,p))
         const command=['busy','needHelp'].includes(interaction?.action)?'':'['+key('interact')+']  '
         const free=!treating&&!knife&&!interaction&&!p.mountHeight
-        const mount=free&&!p.lean&&!p.aim&&!p.reload&&p.moving<.1&&gun.slots.under==='bipod'&&bipodHeight(s.world,p)
+        const mount=free&&!p.prone&&!p.lean&&!p.aim&&!p.reload&&p.moving<.1&&gun.slots.under==='bipod'&&bipodHeight(s.world,p)
         const vault=free&&s.world.vaultPath(p,input.yaw)?'['+key('vault')+']  VAULT':''
         const support=mount?'['+key('aim',pad?'LT':'RMB')+']  MOUNT BIPOD'+(vault?'    '+vault:''):vault
         if(levels.interact==='simple'){

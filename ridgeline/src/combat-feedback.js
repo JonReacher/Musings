@@ -91,17 +91,11 @@ export class CombatFeedback {
   }
   draw(c,w,h,time,settings,vision){
     const gain=limit(settings.combatEffects??1)
-    const age=time-this.blast,t=time-this.pass
-    const stress=this.suppression*fade(t,.68)
+    const age=time-this.blast
     const flash=this.glare*fade(age,.27),recover=this.glare*fade(age-.13,.83)
-    if(!gain||!(stress||flash||recover||time<this.lastGrit))return
+    if(!gain||!(flash||recover||time<this.lastGrit))return
     c.save()
     // HUD and optics are drawn afterwards and remain legible.
-    if(stress){
-      const side=this.ear,g=c.createRadialGradient(w*.5,h*.5,h*.18,w*(.5-.18*side),h*.5,w*.6)
-      g.addColorStop(0,'#080d1100');g.addColorStop(1,'#080d11')
-      c.globalAlpha=gain*stress*.42;c.fillStyle=g;c.fillRect(0,0,w,h)
-    }
     if(flash||recover){
       const exposure=.46*flash-.19*recover*limit((age-.13)/.15)
       c.globalAlpha=gain*Math.abs(exposure)

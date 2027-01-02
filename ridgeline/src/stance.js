@@ -50,7 +50,7 @@ export function bipodHeight(world,p){
 }
 
 export function updateStance(world,p,input,dt){
-  if(p.sprinting||p.melee||p.vault||p.zoom||input.tool||input.revive!=null){
+  if(p.prone||p.sprinting||p.melee||p.vault||p.zoom||input.tool||input.revive!=null){
     resetStance(p)
     return
   }

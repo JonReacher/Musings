@@ -41,7 +41,7 @@ function coverCrossing(battleSeed){
 }
 
 test('all cases and extraction remain playable with both armies, barrages and secondary goals live',()=>{
-  const sim=coverCrossing(68)
+  const sim=coverCrossing(3)
   playCases(sim)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)

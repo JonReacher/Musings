@@ -132,6 +132,11 @@ test('seeded hit frequency follows exposed area with no proximity bonus',t=>{
     let hits=0
     s.damage=(_,victim)=>{if(victim===p)hits++}
     const info=assessExposure(w,g,p)
+    g.cool=60
+    for(let i=0;i<360;i++){
+      s.time+=1/30
+      assert(s.engage(g,p,1/30))
+    }
     for(let i=0;i<800;i++){
       g.cool=0;g.ammo=30
       assert(s.fireAI(g,p))

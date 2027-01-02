@@ -13,6 +13,7 @@ import {effects} from '../../ridgeline/src/studio-effects.js'
 import {cueModes,defaultCue,MAX_CUES} from '../../ridgeline/src/studio-cues.js'
 import {effectPresets} from '../src/effect-presets.js'
 import {directorPreview} from '../src/battle-draft.js'
+import {fireFields} from '../../ridgeline/src/firefight.js'
 import {environmentDefaults} from '../../ridgeline/src/environment.js'
 import {fogPresets} from '../../ridgeline/src/fog.js'
 import {startTerritory} from '../src/territory-draft.js'
@@ -48,7 +49,7 @@ export function template(key){
 }
 
 export function catalog(topic,key){
-  const topics=['schema','templates','assets','markers','packs','sites','biomes','features','terrain','environment','operations','library','effects','triggers','presets','battlefield','forces','actions','budget']
+  const topics=['schema','templates','assets','markers','packs','sites','biomes','features','terrain','environment','firefight','operations','library','effects','triggers','presets','battlefield','forces','actions','budget']
   if(!topic)return topics
   const lookup=(entries,describe=x=>x.name)=>{
     if(!key)return Object.fromEntries(Object.entries(entries).map(([k,s])=>[k,describe(s)]))
@@ -75,6 +76,11 @@ export function catalog(topic,key){
   if(topic==='packs')return key?{...packPreset({},key),notes:packs[key][4]}:lookup(packs,a=>a[0])
   if(topic==='biomes')return key?{...populationSettings({seed:1}),biome:key,keepGrades:false,...lookup(biomes)}:lookup(biomes)
   if(topic==='sites')return key?{...lookup(siteTypes),options:siteOptions}:lookup(siteTypes)
+  if(topic==='firefight'){
+    const entries=Object.fromEntries(Object.entries(fireFields).map(([key,[label,value,min,max]])=>
+      [key,{label,default:value,min,max}]))
+    return key?lookup(entries):entries
+  }
   if(topic==='environment'){
     const entries={defaults:environmentDefaults,fog:fogPresets,visibility:'0 or whole metres from 25 to 500',
       time:['day','night'],exposure:[60,140],fixtures:[true,false],sky:['alpine','desert'],backdrop:['pines','open']}

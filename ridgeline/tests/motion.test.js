@@ -495,3 +495,15 @@ test('a recovery step blends into standing, reversing, vaulting, helping or fall
     }
   }
 })
+
+test('a prone co-op rifleman keeps the face above the ground and boots behind the hips',()=>{
+  const a=pose({prone:true,crouch:true,aim:true})
+  for(let i=0;i<40;i++){
+    next(a,{moving:.85,z:-.85*i/60},i/60)
+    checkBones(a)
+    const head=joint(a,5).multiplyScalar(scale)
+    assert(head.y>.25&&head.y<.61,JSON.stringify(head))
+    assert(joint(a,16).z>joint(a,0).z+.55)
+    assert(joint(a,20).z>joint(a,0).z+.55)
+  }
+})

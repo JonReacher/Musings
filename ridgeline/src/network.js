@@ -47,7 +47,7 @@ import {Relay,hasRelay} from './relay.js'
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
 // Both peers must agree on movement intent, sync IDs and the two fire rules.
-const VERSION=15
+const VERSION=16
 // The first terrain build sent boolean true. Its one-cell rock faces have
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
@@ -160,7 +160,7 @@ async function makeExchange(pc,desc){
 
 function inputPacket(i,seq,actor){
   return [seq,Math.round(i.x*1000),Math.round(i.z*1000),Math.round(i.yaw*10000),Math.round(i.pitch*10000),
-    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)|(i.tool?16:0)|(i.lean<0?32:i.lean>0?64:0),
+    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)|(i.tool?16:0)|(i.prone?128:0)|(i.lean<0?32:i.lean>0?64:0),
     actor,i.revive??-1,i.zoom||0,...(i.zero?[i.zero,i.clicks]:[])]
 }
 export function decodeInput(data){
@@ -170,7 +170,7 @@ export function decodeInput(data){
   return {seq,...(zero?{zero,clicks}:{}),x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
     actor,revive:revive>=0&&revive<2*COOP_ROSTER_SIZE?revive:null,zoom:OPTICS.includes(zoom)?zoom:0,
     lean:Number(!!(b&64))-Number(!!(b&32)),
-    pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8),tool:!!(b&16)}
+    pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),prone:!!(b&128),sprint:!!(b&8),tool:!!(b&16)}
 }
 // Keep each trigger or tool sample, including the actions that followed it.
 // Shed stale movement first, then samples taken inside a firing interval.
@@ -211,7 +211,7 @@ function readLoads(u,value){
 }
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
-    (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.tagged?32:0)|(u.waiting?64:0),
+    (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.tagged?32:0)|(u.waiting?64:0)|(u.prone?128:0),
     quant(u.moving,10),quant(u.known,10),quant(u.alert),quant(u.flash),quant(u.hit),
     u.target??-1,u.rescue??-1,
     ...(u.side<2?[quant(u.pitch,1000),u.ammo,u.reserve,quant(u.reload,1000),quant(u.cool,1000),quant(u.hurtAngle,1000),
@@ -532,7 +532,8 @@ export function snapshot(sim,ack){
   const p=sim.players[1]
   const sight=p&&[quant(p.sightTime,1000),quant(p.rise,1e6),quant(p.drift,1e6),
     quant(p.climb,1e6),quant(p.restPitch,1e6),quant(p.follow,1e6),quant(p.cool,1e9),
-    quant(p.suppression,1e5),quant(p.pressureHold,1e5),quant(p.pressureTime,1e5)]
+    quant(p.suppression,1e5),quant(p.pressureHold,1e5),quant(p.pressureTime,1e5),
+    quant(p.pressureYaw,1e4),quant(p.pressurePitch,1e4)]
   return {t:'state',ack,sight,squadRange:sim.squadRange,pressure:[sim.humanSuppression,sim.aiSuppression],wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     sites:packSites(sim.environmentFx),loads:sim.friendlies.map(packLoads),
     grenades:packGrenades(sim),
@@ -746,7 +747,8 @@ export class Replica {
       const vals=data.units[j]
       if(!Array.isArray(vals)||!vals.every(Number.isFinite))return false
       const flags=vals[4]
-      if(!Number.isInteger(flags)||flags<0||flags>127)return false
+      if(!Number.isInteger(flags)||flags<0||flags>255)return false
+      if(flags&128&&sim.units[j].side>=2)return false
       if(sim.units[j].battle){
         // Reinforcements recycle only the fixed autonomous slots. A missed
         // update can span either transition or a complete replacement.
@@ -764,6 +766,7 @@ export class Replica {
         if(vals.length!==SOLDIER_FIELDS&&vals.length!==SOLDIER_FIELDS+VAULT_FIELDS&&
           !(sim.world.village&&vals.length===SOLDIER_FIELDS+VAULT_FIELDS+2))return false
         const [lean,mount]=vals.slice(33,35)
+        if(flags&128&&(!(flags&1)||flags&18||vals[SLOT_INDEX]!==-1||lean||mount||vals.length!==SOLDIER_FIELDS))return false
         if(!Number.isInteger(lean)||Math.abs(lean)>1000||!Number.isInteger(mount)||
           mount&&(mount<990||mount>1770||lean))return false
         if(!Number.isInteger(vals[KIT_INDEX])||!kits[vals[KIT_INDEX]])return false
@@ -854,7 +857,7 @@ export class Replica {
       const joining=(u.waiting||u.battle&&u.dead)&&!(b&64)
       if(sim.operation||u.battle)u.waiting=!!(b&64)
       u.dead=!!(b&16);u.hp=u.dead?0:num(hp,0,MAX_HP)
-      u.crouch=!!(b&1);u.sprinting=!!(b&2);u.aim=!!(b&4);u.hidden=!!(b&8)
+      u.prone=!!(b&128);u.crouch=!!(b&1);u.sprinting=!!(b&2);u.aim=!!(b&4);u.hidden=!!(b&8)
       u.moving=num(moving,0,90)/10;u.known=num(known,0,TAG_TIME*10)/10;u.alert=num(alert,0,100)/100
       u.tagged=b&32?u.known:0
       u.flash=num(flash,0,20)/100;u.hit=num(hit,0,55)/100
@@ -904,6 +907,8 @@ export class Replica {
         p.suppression=num(data.sight?.[7],0,1e5*strength(sim.humanSuppression))/1e5
         p.pressureHold=num(data.sight?.[8],0,32000)/1e5
         p.pressureTime=num(data.sight?.[9],0,1e11)/1e5
+        p.pressureYaw=num(data.sight?.[10],-31416,31416)/1e4
+        p.pressurePitch=num(data.sight?.[11],-15708,15708)/1e4
         // Millisecond precision alone can postpone an exact tick boundary.
         if(gun.automatic)p.cool=num(data.sight?.[6],0,4e9,p.cool*1e9)/1e9
         if(p.hp>0&&p.transport==null)for(const tick of this.pending){
@@ -1714,7 +1719,7 @@ export class Online {
     a.radial?.close()
     if(side===0&&resume&&previous){
       const bravo=previous.players[1]
-      previous.inputs[1]={...neutral(),yaw:bravo.yaw,pitch:bravo.pitch,crouch:bravo.crouch}
+      previous.inputs[1]={...neutral(),yaw:bravo.yaw,pitch:bravo.pitch,crouch:bravo.crouch,prone:bravo.prone}
       a.input.heading(previous.players[0]);a.history=[];a.show(previous.status==='live'?'game':'debrief')
       a.last=now();a.acc=0
     }else{
@@ -1861,7 +1866,7 @@ export class Online {
     }else this.inactive+=dt
     const last=this.remoteInput
     if(last){
-      if(defer||this.inactive>.19)sim.inputs[1]={...neutral(),yaw:last.yaw,pitch:last.pitch,crouch:last.crouch}
+      if(defer||this.inactive>.19)sim.inputs[1]={...neutral(),yaw:last.yaw,pitch:last.pitch,crouch:last.crouch,prone:last.prone}
       else if(early&&(!gun.automatic||cool<=dt+1e-8)||this.inactive>0&&last.fire)sim.inputs[1]={...last,fire:false}
       else sim.inputs[1]=last
       // Semi-auto packets already represent a single edge. A throttled

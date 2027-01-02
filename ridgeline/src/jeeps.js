@@ -107,7 +107,7 @@ export function jeepInteraction(sim,p){
 }
 
 function board(v,u){
-  Object.assign(u,{transport:v.id,aim:false,zoom:0,moving:0,sprinting:false,crouch:false,startLow:false,
+  Object.assign(u,{transport:v.id,aim:false,zoom:0,moving:0,sprinting:false,prone:false,crouch:false,startLow:false,
     trigger:false,burst:0,flash:0,firedUntil:0,pitch:0,aimTarget:null,target:null,rescue:null,attending:null,aid:null,
     shelter:null,path:[],routeTime:0})
   if(u.previous)Object.assign(u.previous,localPoint(v,...seats[u.slot+1]),{leanX:0,leanZ:0})

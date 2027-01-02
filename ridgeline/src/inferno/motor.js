@@ -1,7 +1,7 @@
 import {diagnostics,supportArrival,supportProblem} from '../forces/deployment.js'
 import {supportOwner} from '../forces/territorial.js'
 import {localEvent} from '../forces/garrison.js'
-import {ENEMY_RANGE,inRange,incomingFire,proficiency} from '../engagement.js'
+import {ENEMY_RANGE,inRange,incomingFire,proficiency,trackAim,aimChance} from '../engagement.js'
 import {hullContains} from './hulls.js'
 import {assessExposure,targetConfidence} from '../exposure.js'
 import {contact as bulletContact,penetration} from '../ballistics.js'
@@ -61,7 +61,7 @@ function arrive(s,v){
   if(s.forces)supportArrival(s,v,cost(v))
   else if(s.territory)s.territory.replacements[v.f]-=cost(v)
   const yaw=bearing(from,to)
-  Object.assign(v,from,{hp,integrity:hp,active:true,crashed:false,progress:0,returning:false,delivered:false,to,convoy:null,
+  Object.assign(v,from,{hp,integrity:hp,active:true,crashed:false,tracks:null,progress:0,returning:false,delivered:false,to,convoy:null,
     y:s.world.height(from.x,from.z)+(kind==='heli'?22:0),yaw,turret:yaw,burst:0,target:null,
     speed:0,scan:s.time+b.random()*.35,fire:s.time+1+b.random()*1.4,arrived:s.time})
   b.stats.vehicles.deployed++
@@ -232,7 +232,7 @@ function shoot(s,v,o){
   if(s.forces)localEvent(s,v,'shot')
   const b=s.battlefield,cannon=v.kind==='tank'
   incomingFire(s,v,o)
-  const range=dist(v,o),chance=proficiency(s,v.f===1)*(lane?lane.confidence:1)
+  const range=dist(v,o),chance=lane?aimChance(s,v,o,lane.confidence):proficiency(s,v.f===1)
   const radius=o.kind?1.2:cannon?6:.29
   const roll=b.random(),angle=b.random()*Math.PI*2
   const offset=roll<chance?radius*Math.sqrt(roll/chance):radius+.1+(roll-chance)/(1-chance)*(cannon?4:1.2)
@@ -241,7 +241,7 @@ function shoot(s,v,o){
   const yaw=bearing(v,mark),side=roll<chance?offset*Math.cos(angle):Math.sign(Math.cos(angle))*offset
   const aim=cannon||o.kind?{x:mark.x+offset*Math.cos(angle),z:mark.z+offset*Math.sin(angle),
     y:o.kind?o.y+(o.kind==='heli'?0:1):mark.y}:
-    {x:mark.x+side*Math.cos(yaw),z:mark.z+side*Math.sin(yaw),y:mark.y+Math.sin(angle)*.12}
+    {x:mark.x+side*Math.cos(yaw),z:mark.z+side*Math.sin(yaw),y:mark.y+Math.sin(angle)*.12+(o.prone&&roll>=chance?.65:0)}
   const end=contact(s,v,start,aim)
   const shell=b.freeSalvos.pop()||{}
   Object.assign(shell,{v,start,end:aim,arrival:s.time+range/(cannon?120:690),cannon})
@@ -308,10 +308,14 @@ export function advanceMotor(s,dt){
     if(s.time>=v.scan)acquire(s,v)
     const target=v.target
     if(!target?.hp||target.active===false||!inRange(s,v,target))continue
-    if(!track(s,v,target)){v.target=null;continue}
+    const confidence=track(s,v,target)
+    if(!confidence){v.target=null;continue}
     const yaw=bearing(v,target)
     v.turret+=clamp(diff(yaw,v.turret),-dt*1.6,dt*1.6)
-    if(Math.abs(diff(v.turret,yaw))<.13&&s.time>=v.fire&&b.salvos.length<32)shoot(s,v,target)
+    if(Math.abs(diff(v.turret,yaw))<.13){
+      if(!target.kind)trackAim(s,v,target,dt,confidence)
+      if(s.time>=v.fire&&b.salvos.length<32)shoot(s,v,target)
+    }
   }
   for(let i=b.salvos.length-1;i>=0;i--){
     const shell=b.salvos[i]

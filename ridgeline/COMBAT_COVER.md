@@ -53,4 +53,4 @@ node --test ridgeline/tests/cover.test.js ridgeline/tests/inferno-gunplay.test.j
 node ridgeline/tests/territory-profile.mjs --seconds 120 --seed 7
 ```
 
-The [seeded engagement test](tests/cover.test.js) fires 800 shots per position. At 20 m it recorded 465 hits in the open, 301 at 66% exposure and 56 at 16% exposure. Moving a wall beside or behind the target preserved the open result exactly. These rates depend on range, stance, equipment and the firing angle.
+The [seeded engagement test](tests/cover.test.js) tracks for 12 seconds before sampling 800 shots per position. With [progressive aim](GUNPLAY.md#firefight-tuning) at 20 m it recorded 446 hits in the open, 228 at 66% exposure and 3 at 16% exposure. Moving a wall beside or behind the target preserved the open result exactly. These rates depend on range, stance, equipment and the firing angle.
