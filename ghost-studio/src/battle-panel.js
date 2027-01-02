@@ -116,6 +116,7 @@ export class BattlePanel{
     let message=b?'Routes clear · '+b.squads*8+' infantry slots':'Independent warfare off'
     const zone=b?.territory
     if(zone)message='Routes clear · '+zone.sides.map(s=>s.start).join(' / ')+' starting infantry'
+    if(ed.map.forces)message=b?'Routes clear · AI & Forces owns deployments':'Battlefield off · Forces unchanged'
     this.preview=null
     this.problem=null
     try{
@@ -126,11 +127,11 @@ export class BattlePanel{
       this.problem=error.point
       message=error.message+(error.point?' ('+error.point.x+', '+error.point.z+')':'')
     }
-    $('#bf-warnings').innerHTML=territoryWarnings(b).map(text=>`<p class="orange">${esc(text)}</p>`).join('')
+    $('#bf-warnings').innerHTML=territoryWarnings(b,ed.map.forces).map(text=>`<p class="orange">${esc(text)}</p>`).join('')
     if(zone&&this.section==='zone'){
       $('#bf-rows').innerHTML=`<p><b>${zone.radius} m radius</b><br>${zone.ratio} to 1 for ${zone.hold} s</p>
-        <p>${zone.sides.map((side,f)=>factionNames[f]+' · '+side.start+' + '+side.reserve).join('<br>')}</p>
-        <p>Use Friendly or Enemy to set deployments. Positions guide the battle inside the circle.</p>`
+        ${ed.map.forces?'<p>Manage deployments in AI &amp; Forces. Positions guide the Director.</p>':`<p>${zone.sides.map((side,f)=>factionNames[f]+' · '+side.start+' + '+side.reserve).join('<br>')}</p>
+        <p>Use Friendly or Enemy to set deployments. Positions guide the battle inside the circle.</p>`}`
     }
     $('#bf-status').textContent=message
     $('#bf-status').className=this.preview?'sea':'orange'
@@ -145,12 +146,13 @@ export class BattlePanel{
     this.ask=null
     const box=$('#ed-op-detail'),scroll=stay?box.scrollTop:0
     const zone=b?.territory,side=this.faction!==-1
-    const tabs=zone?zoneSections:sections
+    const forces=this.editor.map.forces
+    const tabs=zone?forces?{zone:'Control zone',...sections,points:'Positions'}:zoneSections:sections
     $('#bf-tabs').innerHTML=b?Object.entries(tabs).map(([key,name])=>`<button data-do="ed-battle-tab" data-section="${key}" aria-pressed="${key===s}">${name}</button>`).join(''):''
     const rows=$('#bf-rows')
     const rowButton=(label,j)=>`<div><button data-do="ed-battle-row" data-row="${j}" aria-pressed="${i===j}">${esc(label)}</button></div>`
-    rows.innerHTML=side?sidePins(row).map((pin,j)=>rowButton(pinText(pin),j)).join(''):!b?'<p>Enable independent forces on this map or load a saved layout.</p>':s==='director'?
-      `<p>${zone?'Territorial Supremacy':b.squads+' squads per side'}<br>${b.vehicles?.length??0} support routes<br>${b.barrages?.length??0} bombardment regions<br>${b.events?.length??0} incident rules</p>`:
+    rows.innerHTML=side?sidePins(row).map((pin,j)=>rowButton(pinText(pin),j)).join(''):!b?'<p>Enable the Director and support tools or load a saved layout.</p>':s==='director'?
+      `<p>${zone?'Territorial Supremacy':forces?'AI &amp; Forces':b.squads+' squads per side'}<br>${b.vehicles?.length??0} support routes<br>${b.barrages?.length??0} bombardment regions<br>${b.events?.length??0} incident rules</p>`:
       (b[s]??[]).map((q,j)=>rowButton((j+1)+' · '+nameOf(s,j,q),j)).join('')||'<p>Add the first entry below.</p>'
     rows.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
     $('#bf-create').innerHTML=side?`
@@ -162,9 +164,9 @@ export class BattlePanel{
       <small>Mirror copies force settings. Each side keeps its own pins and routes.</small>`:b&&kinds[s]?`<label class="field">New entry<select id="bf-kind">${options(kinds[s])}</select></label>
       <div class="ed-io">${button('Add','add','plus','',(b[s]?.length??0)>=limits[s]?'disabled':'')}${button('Remove','remove','bin','danger',row?'':'disabled')}</div>`:''
     if(side)$('#bf-pin').value=this.marker.key
-    $('#bf-enable').innerHTML=(zone?'':button('Territorial Supremacy','territory','flag','wide'))+
-      (b?button('Disable warfare','disable','','wide'):button('Enable warfare','enable','plus','primary wide'))
-    if(!b)box.innerHTML=`<h2>Choose an objective</h2><p>Territorial Supremacy sets victory by infantry strength in a control zone. Choose Enable warfare to keep your current objective.</p><p>Three control points and two reinforcement bases share your rescue or intel mission. Add support routes, bombardment regions and incident rules, then choose a director preset.</p><p>Try Ash Crossing in Open for a working example. Apply checks the routes and saves one undo step.</p>`
+    $('#bf-enable').innerHTML=(zone?forces?button('Use mission goals','unzone','flag','wide'):'':button('Territorial Supremacy','territory','flag','wide'))+
+      (b?button(forces?'Disable Battlefield':'Disable warfare','disable','','wide'):button(forces?'Enable Battlefield':'Enable warfare','enable','plus','primary wide'))
+    if(!b)box.innerHTML=forces?`<h2>Battlefield</h2><p>Enable Battlefield to add Director pacing, support routes and incidents. Choose Territorial Supremacy for a control zone victory. AI &amp; Forces stays independent of either choice.</p>`:`<h2>Choose an objective</h2><p>Territorial Supremacy sets victory by infantry strength in a control zone. Choose Enable warfare to keep your current objective.</p><p>Three control points and two reinforcement bases share your rescue or intel mission. Add support routes, bombardment regions and incident rules, then choose a director preset.</p><p>Try Ash Crossing in Open for a working example. Apply checks the routes and saves one undo step.</p>`
     else if(!row)box.innerHTML=`<h2>${sections[s]}</h2><p>Select a type and choose Add. Each entry can be edited or removed separately.</p>`
     else box.innerHTML=`<h2>${s==='director'?'Battle intensity':esc(nameOf(s,i,row))}</h2>
       ${this.point?`<div class="ed-io">${button('Frame','frame','target')}${button('Move','move','pin')}</div>
@@ -253,6 +255,8 @@ export class BattlePanel{
           this.record();this.battle=layout;this.section=layout.territory?'zone':'director';this.index=0;this.end=false;break
         }
         case 'save':case 'forget':this.store(key);return
+        case 'unzone':
+          this.record();delete this.battle.territory;this.section='director';this.index=0;this.end=false;break
         case 'territory':{
           const next=startTerritory(ed.map,this.battle??undefined)
           this.record();this.battle=next;this.section='zone';this.index=0;this.end=false;break
@@ -280,7 +284,7 @@ export class BattlePanel{
           this.record();this.battle=config;this.section='director';break
         }
         case 'disable':
-          if(!this.confirm('disable','Remove warfare and all schedules from the draft?'))return
+          if(!this.confirm('disable',ed.map.forces?'Remove the Battlefield setup and vehicle routes? Force groups stay.':'Remove warfare and all schedules from the draft?'))return
           this.record();this.battle=null;this.section='director';break
         case 'tab':this.section=b.dataset.section;this.index=0;this.end=false;break
         case 'row':this.index=+b.dataset.row;this.end=false;break

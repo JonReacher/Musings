@@ -54,7 +54,7 @@ function phase(sim,name){
     if(name==='surge'){
       const ready=b.batteries.filter(a=>a.config.interval&&['artillery','mortar'].includes(a.config.kind))
       if(ready.length)callBarrage(sim,ready[Math.floor(d.random()*ready.length)].region)
-      for(const v of b.vehicles)if(!v.hp&&v.kind!=='heli')v.ready=Math.min(v.ready,time+5*d.random())
+      if(!sim.forces)for(const v of b.vehicles)if(!v.hp&&v.kind!=='heli')v.ready=Math.min(v.ready,time+5*d.random())
     }
   }
   signal(sim,'director.phase',{phase:name,until:d.until})

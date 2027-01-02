@@ -11,7 +11,8 @@ export function startBarrage(s){
   b.batteries=(b.config.barrages||[]).map((config,region)=>({
     config,region,next:config.delay,remaining:0,random:rng(b.seed+34577*(region+1),!!s.operation)}))
   b.pending=[];b.shellPool=[]
-  b.sanctuaries=s.territory?[at(s.map,'alpha'),at(s.map,'bravo'),
+  b.sanctuaries=s.forces?[at(s.map,'alpha'),at(s.map,'bravo'),at(s.map,'extract'),
+    ...s.forces.fields.flatMap(p=>p.spec.gates)]:s.territory?[at(s.map,'alpha'),at(s.map,'bravo'),
     ...b.config.territory.sides.flatMap(side=>side.spawns)]:['alpha','bravo','extract'].map(k=>at(s.map,k))
   b.stats.impacts={mortar:0,artillery:0,smoke:0,flare:0,distant:0}
 }

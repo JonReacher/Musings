@@ -42,7 +42,7 @@ export function readReport(sim,t,{report,time,state}){
   const [row,rows]=report
   if(!Array.isArray(row)||row.length!==13||!row.every(n=>Number.isSafeInteger(n)&&n>=0)||
     !Array.isArray(rows)||rows.length<2||rows.length>maxSamples)return null
-  const {sides}=sim.map.battlefield.territory
+  const sides=sim.territory?.limits??sim.map.battlefield.territory.sides
   const [a,b,contested,empty,below]=row
   if(a+b+contested+empty+below>time+3||row[5]+row[6]>Math.ceil(time*.3)||
     row[9]+row[10]>t.deployed[1]-t.active[1]||row[11]>time||row[12]>time||

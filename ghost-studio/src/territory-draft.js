@@ -44,12 +44,12 @@ export function startTerritory(map,battle=startBattle(map,true)){
 
 // Advisory only. Keep asymmetric scenarios playable. Actual placement,
 // connectivity, numeric limits and deployment rules belong to Commander.
-export function territoryWarnings(battle){
+export function territoryWarnings(battle,forces){
   const zone=battle?.territory
   if(!zone)return []
   const warnings=[]
   let active=0
-  for(const [f,side] of zone.sides.entries()){
+  if(!forces)for(const [f,side] of zone.sides.entries()){
     const name=factionNames[f]
     active+=side.cap
     const maximum=Math.min(side.start+side.reserve,side.cap)

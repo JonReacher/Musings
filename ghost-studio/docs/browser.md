@@ -70,3 +70,10 @@ python3 ghost-studio/test-forces.py
 Use `--webgl` to require Enhanced WebGL2 with High assets. Check the reported driver. A software GPU such as SwiftShader validates rendering and geometry but cannot measure laptop frame rates. WebGL frame times here measure submission only. Without this flag the existing native CPU profile and its terrain and scenery counts are retained.
 
 For [AI & Forces](AI_FORCES.md), `--fire quiet`, `--fire suppressed` or `--fire loud` runs the live host before taking pictures. One trigger press with a standard loadout tests the firing path. The optional interaction probe runs afterward. Check `combat.trace`, group totals, peak AI, draws and triangles. Simulated ticks between samples are independent of wall time. For real two-profile exchange use `node ridgeline/tests/check-mission-coop.mjs ghost-studio/examples/forces/alder-green.json`.
+
+For the combined encounter, run both scripts against [Ashbrook](../examples/forces/ashbrook.json). Operation 0 is the classic rescue. Operation 1 reuses the formations during a staged search. The second script uses separate browser profiles with an ordered in-memory connection.
+
+```sh
+python3 ghost-studio/headless/browser.py ghost-studio/examples/forces/ashbrook.json --operation 0 --webgl --coop --fire loud --seconds 12 --frames 3 --out brook-shots --views spawn,aerial,street,map --camera west,-155,2,82,-154,1,48
+node ridgeline/tests/check-mission-coop.mjs ghost-studio/examples/forces/ashbrook.json
+```

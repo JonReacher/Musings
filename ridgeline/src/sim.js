@@ -177,6 +177,9 @@ function indoorSlot(world,p,j,heading,spacing){
   return p
 }
 
+// Existing city crews use symmetric equipment and fire rules regardless
+// of the selected objective. Dedicated guards keep their patrol rules.
+const fieldSoldier=(sim,u)=>u.battle&&(u.force?u.force.spec.policy==='territorial':sim.territory)
 export class Mission {
   constructor(map,{world,coop=false,jeeps=true,difficulty,squads,night,selection,battleSeed,forceDebug=false,humanSuppression,aiSuppression,squadRange}={}){
     if(map.version===5||map.forces&&!map.operation&&world?.map!==map){
@@ -227,7 +230,7 @@ export class Mission {
     // Plan the initial patrols while loading. Otherwise a dense editor map
     // can ask for 20 long paths in the first live simulation tick.
     this.firstPatrols=[]
-    if(!territorial)for(const o of map.items.filter(o=>actors.includes(o.k))){
+    if(!territorial||map.forces)for(const o of map.items.filter(o=>actors.includes(o.k))){
       const g=add('guard',2,-1,o,o.to?bearing(o,o.to):o.r*PI/2)
       if(o.lookout)g.lookout=true
       g.cool=this.random()*.4;g.focus=this.random()*10
@@ -534,7 +537,10 @@ export class Mission {
         this.message('Prisoner killed')
         return
       }
-      if(u.side===2){this.stats.neutralized++;return}
+      if(u.side===2){
+        if(this.territory?.limits&&from.side<2)this.territory.report.kills[from.side]++
+        this.stats.neutralized++;return
+      }
       for(const patient of this.friendlies)if(patient.reviver===u.id)this.stopTreatment(patient)
       this.message(u.name+' down  /  '+BLEED_OUT+' s to revive')
     }
@@ -573,7 +579,7 @@ export class Mission {
   }
   fireAI(u,v,pointTarget=null,syncAim=null){
     // Recheck range on every round, including a burst already in progress.
-    const guard=u.side===2&&!(u.battle&&this.territory),w=weaponFor(u)
+    const guard=u.side===2&&!(fieldSoldier(this,u)),w=weaponFor(u)
     if(!guard&&u.cool>0||u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
     if(!u.ammo){
       if(!guard&&!u.reserve&&(u.stowed||u.spare))this.drawOther(u)
@@ -595,7 +601,7 @@ export class Mission {
     // and pauses. Every round must still pass the per-tick visibility check.
     // Wounded patrol gunners switch to singles. On the active front the
     // support slot still lays down bursts for its advancing partner pair.
-    const specialist=guard||u.battle&&this.territory
+    const specialist=guard||fieldSoldier(this,u)
     const support=specialist&&u.kit==='support'&&(u.battle||u.hp>=MAX_HP/2)
     if(specialist&&u.kit==='engineer'&&d<14)u.cool*=.78
     // A coordinated volley is a single shot. Otherwise a burst rifle
@@ -700,7 +706,7 @@ export class Mission {
       return false
     }
     const dir=bearing(u,target)
-    turn(u,dir,dt,u.side===2||u.battle&&this.territory?undefined:PI*1.35)
+    turn(u,dir,dt,u.side===2||fieldSoldier(this,u)?undefined:PI*1.35)
     if(Math.abs(diff(dir,u.yaw))>.085){
       lowerRifle(u)
       return true
@@ -710,12 +716,12 @@ export class Mission {
       u.aimTarget=id;u.aim=true;u.burst=0
       u.settle=u.battle?.33+this.random()*.27:u.side===2?(.55+this.random()*.35)/this.dials[1]:
         (prepared||v?.firedUntil>this.time) ? .14+this.random()*.09 : .24+this.random()*.13
-      if(u.side===2||u.battle&&this.territory){
+      if(u.side===2||fieldSoldier(this,u)){
         if(u.kit==='recon')u.settle*=1.32
         if(u.kit==='engineer'&&dist2(u,target)<14**2)u.settle*=.72
       }
     }
-    const steady=u.injuryTime>0||u.blastTime>0?(u.side===2&&!this.territory?.63:.84):1
+    const steady=u.injuryTime>0||u.blastTime>0?(u.side===2&&!(this.forces?fieldSoldier(this,u):this.territory)?.63:.84):1
     u.settle=Math.max(0,u.settle-dt*Math.min(steady,1-.42*u.suppression))
     if(!u.settle&&!u.cool&&!this.fireAI(u,v,mark))u.burst=0
     return true

@@ -1,5 +1,5 @@
 import {dist2,rng} from '../world.js'
-import {accessible,entryProblem} from './access.js'
+import {accessible,entryProblem,exposed} from './access.js'
 import {inside} from './format.js'
 
 // Only the host services requests. No callbacks or world objects in this
@@ -11,7 +11,7 @@ export function createDeployment(forces,debug=false){
     units:[],sources:[],paths:new Map(),random:rng(spec.seed,true),cursor:0,
     next:spec.interval,pending:0,retry:0,deployed:0,starting:0,waves:0,awareness:'unaware'
   }))
-  return {groups,locals:groups.filter(p=>p.spec.policy==='garrison'),
+  return {groups,locals:groups.filter(p=>p.spec.policy==='garrison'),fields:groups.filter(p=>p.spec.policy==='territorial'),
     cap:forces.cap,cursor:0,trace:debug?[]:null}
 }
 
@@ -58,7 +58,7 @@ function allowed(sim,pool,source,q,opening){
   }else{
     const gate=source.gate
     if(!inside(q,gate)||w.roomAt(q.x,q.z))return 'outside'
-    if(!opening&&dist2(q,g.area)<(g.area.radius+g.setback)**2)return 'setback'
+    if((!opening||sim.time>0)&&dist2(q,g.area)<(g.area.radius+g.setback)**2)return 'setback'
     if(w.blocked(gate.x,gate.z,.41)||!w.clear(q,gate,.36))return 'gate'
   }
   return entryProblem(sim,q,g.clearance,opening&&sim.time===0)
@@ -67,7 +67,7 @@ function allowed(sim,pool,source,q,opening){
 // Candidates are compiled from the assigned shelters or staging areas.
 // Always recheck the complete exit/approach against current traffic. A
 // successful path is reusable, but a cached path is never permission.
-function pathOpen(world,paths,source,q){
+function pathOpen(world,paths,source,q,u){
   if(source.building){
     const {exits}=source
     for(let i=0;i<exits.length;i++){
@@ -84,12 +84,23 @@ function pathOpen(world,paths,source,q){
     if(!accessible(world,paths,from,to))return false
     from=to
   }
-  return true
+  const front=u.force?.front
+  if(!front)return true
+  // The first-choice destination can be occupied by a moving vehicle.
+  // Accept only a live approach to this formation's own tactical points.
+  for(let i=0;i<front.points.length;i++){
+    const index=(u.group.point+i)%front.points.length
+    if(!accessible(world,paths,from,front.points[index]))continue
+    source.destination=index
+    return true
+  }
+  return false
 }
 
-function slot(pool,time){
+function slot(pool,time,sim){
   const list=pool.units
   let ready=null,space=pool.spec.cap
+  if(pool.spec.includeSquads)for(const u of sim.friendlies)if(!u.dead||u.waiting&&sim.operation?.support>1)space--
   for(const u of list){
     if(living(u))space--
     else if(!ready&&u.force===pool&&u.battle&&u.dead&&u.returnAt<=time)ready=u
@@ -102,13 +113,13 @@ function slot(pool,time){
 export function admit(sim,pool,activate,opening=false){
   const {time,world}=sim
   if(!sim.forces.groups.includes(pool)||sim.status!=='live'||
-    (opening?pool.starting>=pool.spec.start:!pool.pending||!pool.remaining))return false
-  const u=slot(pool,time)
+    (opening?pool.spec.policy!=='territorial'||pool.starting>=(pool.openingSize??pool.spec.start):!pool.pending||!pool.remaining))return false
+  const u=slot(pool,time,sim)
   if(!u||capacity(sim)<=0){
     diagnostics(sim,pool,u===false?'group cap':u?'map cap':'no slot')
     return false
   }
-  const sources=opening?pool.assembly:pool.sources
+  const sources=opening&&time===0?pool.assembly:pool.sources
   if(!sources?.length)return false
   let reason='no candidate',q
   // A blocked building cannot monopolize a tick. Keep cursors moving so
@@ -120,11 +131,11 @@ export function admit(sim,pool,activate,opening=false){
     q=source.points[source.cursor++%source.points.length]
     reason=allowed(sim,pool,source,q,opening)
     if(reason)continue
-    if(!pathOpen(world,pool.paths,source,q)){reason='route';continue}
+    if(!pathOpen(world,pool.paths,source,q,u)){reason='route';continue}
     activate(sim,u,q,source,opening)
     if(!living(u))throw Error('Force activation did not occupy slot '+u.id)
     pool.deployed++
-    if(opening)pool.starting++
+    if(opening){pool.starting++;pool.opening=pool.starting<pool.openingSize}
     else{
       pool.pending--
       pool.remaining--
@@ -146,11 +157,38 @@ export function service(sim,activate){
   let tries=0
   for(let i=0;i<n&&tries<2;i++){
     const p=d.groups[d.cursor%n]
-    if(!p.pending||sim.time+1e-8<p.retry){d.cursor=(d.cursor+1)%n;continue}
+    if(!(p.pending||p.opening)||sim.time+1e-8<p.retry||p.spec.director&&sim.battlefield?.director?.reinforcements===0){d.cursor=(d.cursor+1)%n;continue}
     if(capacity(sim)<=0){diagnostics(sim,p,'map cap');d.retry=sim.time+.25;break}
     d.cursor=(d.cursor+1)%n
     tries++
-    const accepted=admit(sim,p,activate)
+    const accepted=admit(sim,p,activate,!!p.opening)
     p.retry=sim.time+(accepted?(p.spec.policy==='garrison'?.55:.1):.65)
   }
+}
+
+// Vehicle slots retain their authored routes. First deployment is a single
+// authorized sortie, even when delayed. Convoys and recovery use this same
+// check, before assigning a route or consuming any replacement credit.
+export function supportProblem(sim,v,cost){
+  const pool=v.pool
+  if(!pool||!pool.spec.vehicles||cost>pool.replacements)return 'no support'
+  if(sim.time<v.ready)return 'cooldown'
+  const g=pool.spec,q=v.from
+  if(sim.time>0){
+    if(dist2(q,g.area)<(g.area.radius+g.setback)**2)return 'setback'
+    if(exposed(sim,q,g.clearance,v.kind))return 'observable'
+  }
+  if(v.kind==='heli'){
+    if(sim.battlefield.vehicles.some(o=>o!==v&&o.active&&o.kind==='heli'&&dist2(o,q)<14**2))return 'occupied'
+  }else{
+    const margin=v.kind==='mg'?1:2.1
+    if(sim.world.blocked(q.x,q.z,margin,v))return 'blocked'
+    if(v.kind!=='mg'&&sim.world.trace(q,v.to,null,null,margin,false,true,null,v)<=1)return 'route'
+  }
+}
+
+export function supportArrival(sim,v,cost){
+  v.pool.replacements-=cost
+  if(sim.territory&&!sim.territory.reason)sim.territory.replacements[v.f]-=cost
+  diagnostics(sim,v.pool,cost?'vehicle replacement':'vehicle start',v.from)
 }

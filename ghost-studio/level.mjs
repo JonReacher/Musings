@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {applyActions} from './headless/actions.mjs'
 import {inspectForces} from './headless/forces.mjs'
 import {parseArgs} from 'node:util'
 import {basename,resolve,dirname} from 'node:path'
@@ -13,11 +14,12 @@ import {produce,provenance,open,adopt,verify} from './headless/produce.mjs'
 import {validate,repair} from './headless/validate.mjs'
 
 const usage={
-  catalog:'[schema|assets|packs|biomes|sites|terrain|operations|effects|presets|battlefield|forces|budget] [query]',
+  catalog:'[schema|assets|packs|biomes|sites|terrain|operations|effects|presets|battlefield|forces|actions|budget] [query]',
   build:'RECIPE -o FILE [--set path=value] [--patch JSON_OR_FILE]',
   batch:'RECIPE... -o DIR [--seeds 1,2 | --rolls 1,2]',
   update:'MISSION -o FILE [--recipe RECIPE] [--set path=value] [--patch JSON_OR_FILE] [--regen sites.id]',
   adopt:'MISSION -o FILE',
+  apply:'MISSION --actions JSON_ARRAY_OR_FILE -o FILE',
   edit:'MISSION -o FILE [--set path=value] [--patch JSON_OR_FILE]',
   verify:'MISSION',
   inspect:'MISSION [--recipe-only | --kind ASSET | --forces]',
@@ -28,7 +30,7 @@ const usage={
   export:'MISSION -o FILE [--runtime]',
   integrate:'MISSION --id slug',
   browser:'python3 ghost-studio/headless/browser.py MISSION [--out DIR] [--help]',
-  options:'--draft saves a failed build/update/edit/repair for inspection. New files only. --set and --regen repeat.'
+  options:'--draft saves a failed build/update/edit/apply/repair for inspection. New files only. --set and --regen repeat.'
 }
 const text=file=>readFileSync(file,'utf8').replace(/^\uFEFF/,'')
 const json=file=>parse(text(file))
@@ -36,7 +38,7 @@ const object=v=>v.trim().startsWith('{')?parse(v):json(v)
 const string={type:'string'},bool={type:'boolean'}
 function options(){
   return parseArgs({allowPositionals:true,options:{
-  out:{...string,short:'o'},patch:string,set:{...string,multiple:true},budget:string,limit:string,
+  out:{...string,short:'o'},patch:string,actions:string,set:{...string,multiple:true},budget:string,limit:string,
   regen:{...string,multiple:true},seeds:string,rolls:string,item:string,end:bool,radius:string,kind:string,
   operation:string,seed:string,seconds:string,fire:string,side:string,coop:bool,recipe:string,'recipe-only':bool,help:bool,forces:bool,runtime:bool,draft:bool,id:string
   }})
@@ -110,12 +112,12 @@ async function run(){
   if(!Object.hasOwn(usage,command)||['browser','options'].includes(command))throw Error('Run level.mjs help for commands.')
   const enabled={
     verify:[],combat:['operation','seed','seconds','fire','side','coop'],walk:['operation','seed','coop'],catalog:[],build:['patch','set'],batch:['seeds','rolls','patch','set'],update:['recipe','regen','patch','set'],
-    adopt:[],edit:['patch','set'],inspect:['kind','recipe-only','limit','forces'],validate:[],repair:['item','radius','end'],
+    adopt:[],apply:['actions'],edit:['patch','set'],inspect:['kind','recipe-only','limit','forces'],validate:[],repair:['item','radius','end'],
     export:['runtime'],integrate:['id']
   }[command]
   if(!['catalog','inspect','verify','combat','walk'].includes(command))enabled.push('budget','limit')
   if(!['catalog','inspect','verify','combat','walk','integrate','validate'].includes(command))enabled.push('out')
-  if(['batch','update','build','edit','repair'].includes(command))enabled.push('draft')
+  if(['batch','update','build','edit','apply','repair'].includes(command))enabled.push('draft')
   for(const option of Object.keys(v))if(!enabled.includes(option))throw Error('--'+option+' is not supported for '+command+'.')
   if(!Number.isSafeInteger(limit)||limit<1)throw Error('Choose a positive integer --limit.')
   if(command==='catalog'){
@@ -145,6 +147,10 @@ async function run(){
   if(command==='update'){
     const map=open(source)
     return build(v.recipe?json(v.recipe):provenance(map).recipe,v.out,map)
+  }
+  if(command==='apply'){
+    if(!v.actions)throw Error(usage.apply)
+    return save(v.out,applyActions(source,v.actions.trim().startsWith('[')?parse(v.actions):json(v.actions)))
   }
   if(command==='edit')return save(v.out,{map:edit(source,v.patch?object(v.patch):{},v.set)})
   if(command==='export')return save(v.out,{map:open(source)})

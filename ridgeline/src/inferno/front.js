@@ -1,4 +1,5 @@
 import {createDeployment,service} from '../forces/deployment.js'
+import {assemble,advanceField,prepareField} from '../forces/territorial.js'
 import {advanceGarrison,investigation,prepareGarrison} from '../forces/garrison.js'
 import {slots as forceSlots} from '../forces/format.js'
 import {ENEMY_RANGE,inRange} from '../engagement.js'
@@ -33,7 +34,13 @@ function equip(u,i,territory){
 function section(sim,add,f,j,count,base,slots,force){
   const b=sim.battlefield
   const group={f,index:j,point:j%3,units:[],change:6+b.random()*4,contact:null}
-  if(force)group.force=force
+  if(force){
+    group.force=force
+    if(force.front){
+      group.point=force.front.sections.length%force.front.points.length
+      force.front.sections.push(group)
+    }
+  }
   else if(sim.territory)group.point=b.sectors[j%b.sectors.length]
   if(b.longApproach){group.leader=-1;group.order='advance';group.pressing=false}
   b.groups[f].push(group)
@@ -54,15 +61,19 @@ function startForces(sim,add,debug){
   const b=sim.battlefield
   b.longApproach=true
   b.arrival=[-Infinity,-Infinity]
+  b.lanes=(b.config.vehicles??[]).filter(v=>v.kind==='tank'||v.kind==='apc')
+  if(sim.territory)b.sectors=b.points.map((p,i)=>i).filter(i=>dist2(b.points[i],b.config.territory)<b.config.territory.radius**2)
   const d=sim.forces=createDeployment(sim.map.forces,debug)
   const buildings=new Map(sim.map.items.filter(o=>o.forceId).map(o=>[o.forceId,o]))
   for(const pool of d.groups){
     const {spec:g,f}=pool
-    prepareGarrison(sim,pool,add,buildings)
+    if(g.policy==='garrison')prepareGarrison(sim,pool,add,buildings)
+    else prepareField(sim,pool)
     const n=forceSlots(g)-pool.units.length
     for(let i=0;i<n;i+=SIZE)
       section(sim,add,f,b.groups[f].length,Math.min(SIZE,n-i),g.area,n,pool)
   }
+  for(const pool of d.fields)assemble(sim,pool,activate)
 }
 
 export function startBattle(sim,add,seed,debug=false){
@@ -121,9 +132,33 @@ function deploy(sim,group,start,initial=false,slots=SIZE){
   return count
 }
 function activate(sim,u,q,source,opening){
-  const {battlefield:b,world}=sim,{f,point}=u.group
-  const goal=source?investigation(world,source,u.force):null
-  const yaw=bearing(q,source?.via[0]??b.points[point])
+  const {battlefield:b,world}=sim,{f}=u.group,pool=u.force
+  let goal
+  if(source){
+    if(pool.front){
+      const destination=pool.front.points[source.destination]
+      u.group.point=source.destination
+      u.approach=opening&&sim.time===0?[]:[source.gate,...source.via]
+      u.base=source.gate;u.watch=pool.spec.area
+      u.source=(opening&&sim.time===0?'start-':'gate-')+(source.index+1)
+      goal=post(sim,u,destination)
+      if(!opening&&!pool.inWave){
+        b.stats.waves[f]++;b.arrival[f]=sim.time
+        if(sim.territory&&!sim.notebook)sim.message((f?'Enemy':'Friendly')+' reinforcements arriving')
+      }
+    }else{
+      goal=investigation(world,source,pool)
+      u.approach=source.via;u.base=source.exit
+      u.source=source.building;u.watch=source.alert
+    }
+    u.march=0;u.lastAdvance=sim.time;u.lastPosition=q
+    if(sim.territory&&!sim.territory.reason){
+      sim.territory.deployed[f]++
+      if(opening)sim.territory.starting[f]++
+      else if(pool.front)sim.territory.reserves[f]--
+    }
+  }
+  const point=u.group.point,yaw=bearing(q,u.approach?.[0]??goal??b.points[point])
   sim.incoming?.delete(u)
   Object.assign(u,q,{hp:MAX_HP,dead:false,waiting:false,yaw,heading:yaw,home:q,previous:null,
     moving:0,stress:0,injuryTime:0,blastTime:0,pinTime:0,suppression:0,pressureHold:0,pressureTime:0,
@@ -132,11 +167,6 @@ function activate(sim,u,q,source,opening){
     shelter:null,crouch:false,sprinting:false,failed:false,returning:false,settle:0,
     reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
     goal:goal??(sim.territory?post(sim,u,b.points[point]):position(world,b.points[point],u.rank,f,b.random))})
-  if(source){
-    u.approach=source.via;u.base=source.exit
-    u.march=0;u.lastAdvance=sim.time;u.lastPosition=q
-    u.source=source.building;u.watch=source.alert
-  }
   equip(u,u.rank,u.force?u.force.spec.policy==='territorial':sim.territory)
 }
 function position(world,p,i,f,random){
@@ -165,10 +195,10 @@ export function reinforce(sim,f,start,preferred){
 // A sector is a tactical destination inside the larger victory circle.
 // Prefer courtyards and building edges, leaving room on the armored lanes.
 function post(sim,u,p,defending=false){
-  const {world,battlefield:b}=sim,zone=b.config.territory
+  const {world,battlefield:b}=sim,zone=u.force?.spec.area??b.config.territory
   // Both pairs go to the front. The second covers the near edge, then
   // follows the lead across the position once the section has a foothold.
-  const base=b.config.bases[u.group.f],length=Math.hypot(base.x-p.x,base.z-p.z)||1
+  const base=u.base??b.config.bases[u.group.f],length=Math.hypot(base.x-p.x,base.z-p.z)||1
   const guard=(u.rank>>1)===(u.group.index+Math.floor(sim.time/67))%2
   const depth=(u.rank>=2 ? .94 : .36)-(u.group.pressing ? .6 : 0)
   const setback=b.longApproach?p.radius*depth:Math.max(0,zone.radius-35)*(guard ? .79 : .27)
@@ -197,12 +227,14 @@ function post(sim,u,p,defending=false){
 }
 
 function cityOrders(sim,g,living){
-  const {time,battlefield:b,territory:t}=sim,{f}=g,zone=b.config.territory
-  const guard=t.leader===f,contest=t.leader===1-f
+  const {time,battlefield:b,territory:t}=sim,{f}=g,zone=g.force?.spec.area??b.config.territory
+  const {points,sectors}=g.force?.front??b,sections=g.force?.front.sections??b.groups[f]
+  const leader=t?.leader??-1
+  const guard=leader===f,contest=leader===1-f
   // All sections learn of a transfer together, but stagger their path
   // requests. The last push changes destinations and movement, never stats.
-  if(g.leader!==t.leader){
-    g.leader=t.leader
+  if(g.leader!==leader){
+    g.leader=leader
     g.change=time+b.random()
   }
   if(time<g.change)return
@@ -211,9 +243,9 @@ function cityOrders(sim,g,living){
   g.order=contest?'contest':guard?'defend':regroup?'regroup':'advance'
   g.change=time+(guard?12:contest?4:7)+b.random()*4
   let best=-Infinity,point=g.point
-  for(const i of b.sectors){
-    const p=b.points[i],friendly=p.count[f],enemy=p.count[1-f]
-    const assigned=b.groups[f].filter(o=>o!==g&&o.point===i&&o.units.some(u=>u.hp)).length
+  for(const i of sectors){
+    const p=points[i],friendly=p.count[f],enemy=p.count[1-f]
+    const assigned=sections.filter(o=>o!==g&&o.point===i&&o.units.some(u=>u.hp)).length
     const need=regroup&&assigned?3:0
     const contact=enemy?Math.min(4,2+enemy-friendly*.5):0
     // The defending side preserves its anchor. A depleted section joins
@@ -226,18 +258,18 @@ function cityOrders(sim,g,living){
   if(b.longApproach){
     const same=point===g.point
     const settled=living.some(u=>time-u.lastAdvance>6&&dist2(u,u.goal)<1)
-    const pressing=!guard&&!regroup&&(b.points[point].owner===f||same&&(settled||g.pressing))
+    const pressing=!guard&&!regroup&&(points[point].owner===f||same&&(settled||g.pressing))
     // Don't roll a new street corner every time the planner wakes up.
     if(same&&previous===g.order&&pressing===g.pressing&&!living.some(u=>u.failed))return
     g.pressing=pressing
   }
   g.point=point
   for(const u of living){
-    if(guard&&dist2(u,zone)<(zone.radius-2)**2&&dist2(u,b.points[point])<b.points[point].radius**2&&
+    if(guard&&dist2(u,zone)<(zone.radius-2)**2&&dist2(u,points[point])<points[point].radius**2&&
       !u.stress&&!b.lanes.some(v=>edgeDist(v.from,v.to,u.x,u.z)<3))
       u.goal=pos(u.x,u.z)
-    else u.goal=post(sim,u,b.points[point],guard||regroup)
-    if(!zone.sides[f].route[u.march])u.routeTime=0
+    else u.goal=post(sim,u,points[point],guard||regroup)
+    if(!(u.approach??zone.sides[f].route)[u.march])u.routeTime=0
   }
 }
 
@@ -245,7 +277,7 @@ function orders(sim,g){
   const {battlefield:b,time,world}=sim,{f}=g
   const here=b.points[g.point],living=g.units.filter(u=>u.hp)
   if(!living.length)return
-  if(sim.territory)return cityOrders(sim,g,living)
+  if(g.force||sim.territory)return cityOrders(sim,g,living)
   const stressed=living.filter(u=>u.stress>0).length
   if(living.length===1&&here.count[1-f]>1||stressed>=3){
     for(const u of living)if(time>=u.retreat+8){
@@ -271,21 +303,30 @@ function orders(sim,g){
   }
 }
 
-function plan(sim){
-  const {battlefield:b,time}=sim
-  b.nextPlan=time+.5
-  for(const [i,p] of b.points.entries()){
+function survey(sim,points,notify=false){
+  for(const [i,p] of points.entries()){
     p.count.fill(0)
     for(const u of sim.combatants)if(u.hp&&dist2(u,p)<=p.radius**2)p.count[faction(u)]++
     p.pressure=clamp(p.pressure+clamp(p.count[0]-p.count[1],-3,3)*.06,-1,1)
     const owner=Math.abs(p.pressure)===1?+(p.pressure<0):p.owner
     if(owner!==p.owner){
-      signal(sim,'position.taken',{f:owner,previous:p.owner,point:i,x:p.x,z:p.z})
+      if(notify)signal(sim,'position.taken',{f:owner,previous:p.owner,point:i,x:p.x,z:p.z})
       p.owner=owner
     }
   }
+}
+function plan(sim){
+  const {battlefield:b,time}=sim
+  b.nextPlan=time+.5
+  survey(sim,b.points,true)
+  if(sim.forces){
+    for(const {front} of sim.forces.fields){
+      survey(sim,front.points)
+      for(const group of front.sections)orders(sim,group)
+    }
+    return
+  }
   for(const f of [0,1]){
-    if(sim.forces)continue
     for(const group of b.groups[f])orders(sim,group)
     if(!sim.territory&&time>=b.nextWave[f]&&b.director?.reinforcements!==0){
       // Send a second section on the exposed flank when a team
@@ -393,6 +434,7 @@ export function advanceBattle(sim,dt){
     const d=sim.forces
     if(!(time<d.nextCheck)){
       for(const pool of d.locals)advanceGarrison(sim,pool)
+      for(const pool of d.fields)advanceField(sim,pool)
       d.nextCheck=time+.1
     }
     service(sim,activate)

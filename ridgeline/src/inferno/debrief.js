@@ -41,15 +41,15 @@ function history(t,clock){
 }
 
 function forces(s,clock){
-  const t=s.territory,r=t.report,sides=s.map.battlefield.territory.sides
+  const t=s.territory,r=t.report
   const wounded=s.friendlies.filter(u=>!u.hp&&!u.dead).length
   const rows=[
     ['Starting infantry',t.starting],
-    ['Reinforcements used',sides.map((v,f)=>v.reserve-t.reserves[f])],
+    ['Reinforcements used',t.deployed.map((v,f)=>v-t.starting[f])],
     ['Total deployed',t.deployed],
     ['Infantry killed',[t.deployed[0]-t.active[0]-wounded,t.deployed[1]-t.active[1]]],
     ...(wounded?[['Wounded',[wounded,0]]]:[]),
-    ['Active infantry',t.active],['Reserves left',t.reserves],['Vehicles lost',r.vehicles],
+    ['Active infantry',t.active],[s.forces?'Field reserves left':'Reserves left',t.reserves],['Vehicles lost',r.vehicles],
     ['Countdowns started',r.countdowns],['Time in superiority',r.control.map(clock)]
   ]
   return `<table class="zone-forces" aria-label="Faction totals">

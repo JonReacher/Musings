@@ -165,3 +165,7 @@ The [Commander reference](GHOST_COMMANDER_REFERENCE.md) defines the schemas, lim
 The shared editor and `world.js` accept any scenery count so both pages can open and play dense maps. `network.js` checks the guest's scenery capability before sending more than 640 items. Co-op retains its existing packet budgets. Studio-specific UI, generation and author annotations stay out of the game runtime.
 
 `Playtest` checks routes, passes the draft to the regular briefing and calls `GhostCommander.start()`. The game validates and extracts runtime fields again. `leave()` returns to Studio. Saved missions are also available through Commander’s normal menu on the same origin. Cross-origin transfers use JSON. No special loader, executable mission data or Ghost Engine component is involved.
+
+### Independent field formations
+
+`forces/territorial.js` prepares fixed assembly positions and gates. `inferno/front.js` gives each formation a local set of destinations and squads under the existing city planner. `forces/deployment.js` validates each approach before activation. `inferno/entry.js` handles movement goals and replanning from the actor's position. Vehicle routes use a faction-matched owner and a separate support ledger. Only existing layouts without explicit groups use the old reinforcement sources. `forces/strength.js` supplies public field totals to the control objective and networking. The CLI and graphical panel share `src/force-field.js` and `src/force-draft.js` for generation, mirroring, linking and explicit conversion.

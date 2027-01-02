@@ -1,10 +1,17 @@
 import {ALPHA,BRAVO,FOE,GOLD} from '../../ridgeline/src/cartography.js'
 import {point,pos,size,TAU} from '../../ridgeline/src/world.js'
+import {fieldPins} from './force-field.js'
 import {projection} from './battle-guides.js'
 
 const white='#fffce1',ink='#0b191b'
 export function pins(g){
   const result=[{path:'area',p:g.area,label:'Sector',symbol:'◎'}]
+  if(g.policy==='territorial'){
+    result[0].label='Fighting area'
+    for(const [key,title] of Object.entries(fieldPins))for(const [i,p] of g[key].entries())
+      result.push({path:key+'.'+i,p,label:title+' '+(i+1),symbol:title[0]+(i+1)})
+    return result
+  }
   for(const [i,p] of g.posts.entries()){
     result.push({path:'posts.'+i,p,label:(p.to?'Patrol ':'Sentry ')+(i+1),symbol:(p.to?'P':'S')+(i+1)})
     if(p.to)result.push({path:'posts.'+i+'.to',p:p.to,label:'End '+(i+1),symbol:'E'+(i+1)})
@@ -24,9 +31,13 @@ export function pickForce(panel,p){
     if(d<best){best=d;closest=data}
   }
   if(panel.tab==='shelters')for(const r of panel.rooms)test(r.o,{room:r.index})
-  for(const [index,g] of panel.layer.groups.entries()){
-    for(const pin of pins(g))test(pin.p,{index,path:pin.path})
-    if(g===panel.group)test(pos(g.area.x+g.area.radius,g.area.z),{index,path:'area',resize:true})
+  // The two sides can share a fighting area and tactical destinations.
+  // Prefer the selected formation when their handles coincide.
+  const groups=panel.layer.groups.map((g,index)=>({g,index})).sort((a,b)=>+(b.g===panel.group)-+(a.g===panel.group))
+  for(const {g,index} of groups)for(const {p,path} of pins(g)){
+    if(g===panel.group&&p.radius)test(pos(p.x+p.radius,p.z),{index,path,resize:true})
+    if(path==='area'&&g===panel.group&&panel.tab==='routes')continue
+    test(p,{index,path})
   }
   return closest
 }
@@ -64,10 +75,29 @@ export function forceGuides(panel,view){
       label(p,({alpha:'A',bravo:'B',extract:'E',prisoner:'VIP',guard:'S',patrol:'P'})[p.k],
         p.k==='guard'||p.k==='patrol'?FOE:BRAVO)
   }
-  for(const g of panel.layer.groups){
+  const zone=panel.editor.map.battlefield?.territory
+  if(zone)ring(zone,zone.radius,white)
+  const ordered=panel.layer.groups.filter(g=>g!==panel.group)
+  if(panel.group)ordered.push(panel.group)
+  for(const g of ordered){
     const active=g===panel.group,color=!g.enabled?'#99a9a7':g.faction==='friendly'?ALPHA:FOE
     ring(g.area,g.area.radius,color,active)
-    if(active){
+    if(g.policy==='territorial'){
+      if(active)ring(g.area,g.area.radius+g.setback,GOLD)
+      for(const q of g.gates){
+        ring(q,q.radius,color,true)
+        path([q,...g.route],color,2)
+        for(const p of g.destinations)path([g.route.at(-1)??q,p],color,1.5,[5,4])
+      }
+      for(const q of g.destinations)ring(q,q.radius,color)
+      if(active&&panel.tab==='support'){
+        for(const [i,v] of (panel.scene.world.map.battlefield?.vehicles??[]).entries()){
+          if(v.f!==+(g.faction==='enemy'))continue
+          path([v.from,v.to],white,2,[4,4])
+          label(v.from,'V'+(i+1),white,panel.links[i]===g.id)
+        }
+      }
+    }else if(active){
       const probe=panel.probe??g.area
       ring(probe,g.response,GOLD)
       if(panel.probe)label(probe,'!',GOLD,true)
@@ -79,11 +109,14 @@ export function forceGuides(panel,view){
         for(const {door,exit} of exits)path([door,exit],white,3)
         label(o,count+'/'+capacity,tint,index===panel.room)
       }
-      label(pos(g.area.x+g.area.radius,g.area.z),'↔',color)
     }
-    for(const p of g.posts)path([p,p.to??point(p,p.r*Math.PI/2,3.5)],color,2,p.to?[4,3]:[])
-    for(const {path:key,p,symbol} of pins(g))
+    for(const p of g.posts??[])path([p,p.to??point(p,p.r*Math.PI/2,3.5)],color,2,p.to?[4,3]:[])
+    const markers=pins(g)
+    if(active&&panel.tab!=='routes')markers.push(markers.shift())
+    for(const {path:key,p,symbol} of markers){
+      if(active&&p.radius)label(pos(p.x+p.radius,p.z),'↔',color,panel.path===key)
       label(p,key==='area'?g.name.slice(0,18):symbol,color,active&&panel.path===key)
+    }
   }
   if(panel.problem)label(panel.problem,'!',GOLD,true)
   c.restore()

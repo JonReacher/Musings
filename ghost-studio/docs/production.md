@@ -8,11 +8,12 @@ Run `node ghost-studio/level.mjs help` from the repository root with Node 24 and
 
 | Command | Result |
 | --- | --- |
-| `catalog [schema [section] \| assets [query] \| sites [type] \| packs [name] \| biomes [name] \| terrain \| operations \| effects [id] \| presets [name] \| battlefield [section] \| forces [section] \| budget]` | Live editor catalog, matching assets, named presets or supported parameters. |
+| `catalog [schema [section] \| assets [query] \| sites [type] \| packs [name] \| biomes [name] \| terrain \| operations \| effects [id] \| presets [name] \| battlefield [section] \| forces [section] \| actions [name] \| budget]` | Live editor catalog, matching assets, named presets or supported parameters. |
 | `build RECIPE -o FILE` | Create and check a Commander mission. Keep this editable JSON for future updates. |
 | `batch RECIPE... -o DIR` | One process, one result per recipe. Optional `--seeds 7,8` varies world seeds. `--rolls 7,8` varies operation deployments on one layout. |
 | `verify FILE` | Optional clean regeneration. Compares placements, order, settings and author fields except the tracking record. Reports changed sections and exits nonzero for differences. |
-| `inspect FILE` | Summary. Use `--forces` for resolved groups, building IDs, doors and capacities. Add `--kind desk --limit 3` for indices and positions or `--recipe-only` for the embedded recipe. |
+| `apply FILE --actions JSON_OR_FILE -o NEW` | Run an array of Studio draft operations. See `catalog actions` for available steps. Like `edit`, this preserves the original recipe. |
+| `inspect FILE` | Summary. Use `--forces` for resolved groups, building IDs, doors, available staging positions, support links and capacities. Add `--kind desk --limit 3` for indices and positions or `--recipe-only` for the embedded recipe. |
 | `update FILE -o NEW` | Change the embedded recipe, supply a revised `--recipe FILE`, or force `--regen sites.harbor`. |
 | `edit FILE -o NEW` | Explicit edits to mission fields on versions 1–5, including hand-made files. Uses mission names such as `items.0.x` and `operations.0.level`. |
 | `adopt FILE -o NEW` | Attach a recipe to a manual map. Upgrades pre-pack files with Studio defaults. Then add named props, sites or scatter via `update`. |
@@ -59,7 +60,7 @@ Use a UTF-8 JSON object. Unknown recipe keys and duplicate properties fail. Only
 | `mission` | Classic layout, enemies and release settings. Every operation file also has this playable base. |
 | `operations`, `deployment` | Up to eight editable plans. Deployment chooses `index` (1 by default, 0 for classic) and `seed` (world seed by default). |
 | `effects` or `studioEffects` | Compact effect placements or the full version 1 cue layer. Use one format per recipe. |
-| `battlefield` | Optional version 4 classic battle with control points, bases and independent troops. |
+| `battlefield` | Optional Director, positions, bases, support, incidents and control objective. Works on version 4, Story and version 5 with explicit forces. |
 | `forces` | Version 1. Independent groups, shared cap and stable shelter IDs. See [schema, authoring and tested examples](AI_FORCES.md). |
 | `budget` | Optional maxima for `assets`, `triangles`, `boxes`, `rooms`, `bytes`, `sheetBytes`, `effectInstances` and `effectRate`. Use `coop:true` to enforce the network transfer limit. [Measurement scope](validation.md). |
 
@@ -87,7 +88,7 @@ Run `catalog effects` for IDs, then `catalog effects combat.round` for modes, un
 
 Each compact row places one effect or stamps a whole preset at `at`. Use the location syntax below for both `at` and a path's `to`. Use `prop` alone to bind to a named entry in `props`. A global cue follows the listener. In a full `studioEffects` object, use `{"version":1,"cues":[...]}` with numeric `x`, `z`, path endpoints as objects and zero-based scenery item indices for attachments. This form also accepts a cue layer copied from a Studio export.
 
-The 96-cue limit applies after expanding presets. Every stamp produces editable grouped cues with a distinct name. These cues are cosmetic. Use [the battlefield contract](../../ridgeline/PROJECT_INFERNO_PART2.md) for damaging shells, tactical smoke, vehicles and reinforcements. Only classic missions can run that battle layer. Staged operations can use cosmetic effects. Keep the relevant mission events enabled for event-driven cues.
+The 96-cue limit applies after expanding presets. Every stamp produces editable grouped cues with a distinct name. These cues are cosmetic. Use [the battlefield contract](../../ridgeline/PROJECT_INFERNO_PART2.md) for damaging shells, tactical smoke, vehicles and reinforcements. With `forces`, staged operations also support the Battlefield layer. A classic control objective leaves staged goals intact. Story retains its secondary territorial outcome. Keep the relevant mission events enabled for event-driven cues.
 
 Use `update --set effects.1.height=1.2` on the example recipe or `edit --set studioEffects.cues.0.height=1.2` on a placed source. Apply both commands to a mission with a new output path. Recipe updates protect manual changes to each layer independently. After `adopt`, use `edit` for already imported layers. Runtime export retains both playable layers and drops the recipe.
 
@@ -172,8 +173,12 @@ Only when asked, run `node ghost-studio/level.mjs integrate final.json --id new-
 
 ## Territorial Supremacy
 
+With [AI & Forces](AI_FORCES.md), use `catalog forces field` for a complete field formation recipe. Add a `battlefield.territory` control rule independently. Only active soldiers count in the circle. The three Director positions are separate from each group's own destinations. Vehicle routes use `force` to identify their group. The old `territory.sides`, `squads` and `waveSeconds` fields are dormant on explicit force maps. `apply` can import both sides of an old city or toggle a classic objective without moving the groups.
+
+### Legacy configuration without groups
+
 Use `node ghost-studio/level.mjs catalog battlefield territory` from the repository root. Add that example under `battlefield.territory` on a version 4 battle and adjust it to the map. See the [field guide](../../ridgeline/PROJECT_INFERNO_PART4.md#level-cli) for the force, route and timing fields. The three battlefield positions are tactical destinations. At least one must be inside the control circle. `validate` reports force and performance advisories. In the browser harness, `--interact` probes occupation of an interior position and `objective` captures the eligible positions. The staged `walk` command remains specific to version 5.
 
-For new battles, the editor, example catalog and recipe builder use [Cinder Lane: Inferno](../../ridgeline/missions/cinder-inferno.json) for starting strength, additional reserve, interval, wave size, active cap and vehicle replacements. The two sides can differ. Choose **Mirror** for equal forces or supply individual overrides. Check starts and routes on the destination map. The city's geometry, supporting vehicles and strike schedules stay local to the city.
+For new legacy side drafts, the editor, example catalog and recipe builder use [Cinder Lane: Inferno](../../ridgeline/missions/cinder-inferno.json) for starting strength, additional reserve, interval, wave size, active cap and vehicle replacements. The two sides can differ. Choose **Mirror** for equal forces or supply individual overrides. Check starts and routes on the destination map. The city's geometry, supporting vehicles and strike schedules stay local to the city.
 
 The recipe record saves the defaults used to create that battle. This keeps replays of `update` and `verify` consistent even if the showcase is balanced again. Historical recipes without this record still use the previous file defaults. A direct runtime import also honors its original version 4 defaults for any omitted settings.

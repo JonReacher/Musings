@@ -9,7 +9,7 @@ import {mobileLabel} from '../../ridgeline/src/inferno/hulls.js'
 // active battlefield, change pack settings or discard the operation layer.
 export function battleMap(map,battle){
   const draft=editableMap(map)
-  if(draft.version===5&&!draft.operations.every(op=>op.story))throw Error('A battlefield requires a classic mission. Remove staged operations in a copy first.')
+  if(draft.version===5&&!draft.forces&&!draft.operations.every(op=>op.story))throw Error('A battlefield requires a classic mission. Remove staged operations in a copy first.')
   if(!draft.battlefield&&Object.hasOwn(editorFields('',draft),'battlefield'))
     throw Error('Rename custom “battlefield” data in a copy before enabling combat.')
   if(battle===null){
@@ -30,7 +30,7 @@ export function battlePreset(battle){
     if(!Number.isFinite(p?.x)||!Number.isFinite(p?.z)||Math.max(Math.abs(p.x),Math.abs(p.z))>edge)
       throw Error('Place battlefield markers within the supported map size.')
     return pos(round(p.x)||0,round(p.z)||0)
-  })
+  },true)
 }
 
 function protectedSites(map){
@@ -39,7 +39,7 @@ function protectedSites(map){
 
 // Search expanding square rings, keeping placement deterministic across
 // visits. Try a wider lane first, without assuming a road is walkable.
-function near(origin,limit,test){
+export function near(origin,limit,test){
   const x=Math.round(origin.x),z=Math.round(origin.z)
   for(let r=0;r<=limit;r++)for(let i=-r;i<=r;i++){
     for(const sign of [1,-1]){

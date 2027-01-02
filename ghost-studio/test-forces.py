@@ -136,5 +136,73 @@ with tempfile.TemporaryDirectory() as scratch, sync_playwright() as pw:
     assert draft()['forces'] == result['forces']
     deploy()
     tab.close()
+    # Create both formations using the graphical defaults, copy one
+    # balance and compare the entire normalized result to a CLI edit.
+    tab = page()
+    load(edited)
+    click('ed-forces')
+    click('ed-force-field')
+    field('id','south')
+    panel('schedule')
+    field('wave', 5)
+    field('interval', 10)
+    click('ed-force-field')
+    field('id','north')
+    panel('schedule')
+    click('ed-force-mirror')
+    click('ed-force-mirror')
+    assert tab.locator('[data-force=wave]').input_value() == '5'
+    panel('routes')
+    tab.locator('#force-pin').select_option('gates.0')
+    field('gates.0.radius', 4)
+    shot('routes')
+    click('ed-undo')
+    assert tab.locator('[data-force="gates.0.radius"]').input_value() == '5'
+    click('ed-redo')
+    panel('support')
+    field('replacements', 2)
+    click('ed-force-apply')
+    mixed = tmp/'mixed.json'
+    export(mixed)
+    steps = [{'op':'force.add','policy':'territorial','id':'south'},
+             {'op':'force.edit','id':'south','changes':{'wave':5,'interval':10}},
+             {'op':'force.add','policy':'territorial','id':'north'},
+             {'op':'force.mirror','id':'south','target':'north'},
+             {'op':'force.edit','id':'north','changes':{'replacements':2,
+               'gates':[{**draft()['forces']['groups'][2]['gates'][0],'radius':4}]}}]
+    level('apply',edited,'--actions',json.dumps(steps),'-o',tmp/'cli.json')
+    assert draft()['forces'] == json.loads((tmp/'cli.json').read_bytes())['forces']
+    for fire in ['quiet','loud']:
+        args = ['--fire',fire,'--seconds','14','--coop','--seed','112']
+        assert level('combat',mixed,*args) == level('combat',tmp/'cli.json',*args)
+    click('ed-battlefield')
+    click('ed-battle-territory')
+    assert not tab.locator('#bf-tabs [data-section=friendly]').count()
+    click('ed-battle-apply')
+    assert draft()['battlefield']['territory']
+    click('ed-battlefield')
+    click('ed-battle-unzone')
+    click('ed-battle-apply')
+    assert 'territory' not in draft()['battlefield']
+    assert draft()['forces'] == json.loads(mixed.read_bytes())['forces']
+    tab.close()
+    tab = page()
+    load(ROOT/'ridgeline/missions/cinder-inferno.json')
+    before = draft()
+    click('ed-forces')
+    click('ed-force-import')
+    panel('support')
+    assert tab.locator('[data-support]').count() == 6
+    shot('support')
+    panel('setup')
+    field('id','rangers')
+    click('ed-force-apply')
+    click('ed-force-apply')
+    assert draft()['forces']['groups'][0]['start'] == 40
+    assert draft()['battlefield']['vehicles'][0]['force'] == 'rangers'
+    assert draft()['battlefield']['territory'] == before['battlefield']['territory']
+    click('ed-undo')
+    assert draft() == before
+    tab.close()
     browser.close()
-    print('Verified garrison generation, 3D, history, export, CLI edit and Commander deployment.')
+    print('Verified both policies, 3D, history, linked support, objective changes, graphical and CLI equivalence and Commander deployment.')

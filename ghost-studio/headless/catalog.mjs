@@ -1,4 +1,6 @@
-import {forceLimits,forceRanges,garrisonPresets} from '../../ridgeline/src/forces/format.js'
+import {actions} from './actions.mjs'
+import {fieldPins,mirrorKeys} from '../src/force-field.js'
+import {fieldDefaults,forceLimits,forceRanges,garrisonPresets,policies,groupFields} from '../../ridgeline/src/forces/format.js'
 import {effects} from '../../ridgeline/src/studio-effects.js'
 import {cueModes,MAX_CUES} from '../../ridgeline/src/studio-cues.js'
 import {effectPresets} from '../src/effect-presets.js'
@@ -21,7 +23,7 @@ import {brushes,schema} from './recipe.mjs'
 import {budgetKeys} from './validate.mjs'
 
 export function catalog(topic,key){
-  const topics=['schema','assets','packs','sites','biomes','terrain','operations','effects','presets','battlefield','forces','budget']
+  const topics=['schema','assets','packs','sites','biomes','terrain','operations','effects','presets','battlefield','forces','actions','budget']
   if(!topic)return topics
   const lookup=(entries,describe=x=>x.name)=>{
     if(!key)return Object.fromEntries(Object.entries(entries).map(([k,s])=>[k,describe(s)]))
@@ -46,11 +48,21 @@ export function catalog(topic,key){
     relief:[50,150],range:[minGrade/100,maxGrade/100],roads:roadNames,fire:fireNames}
   if(topic==='effects')return lookup(Object.fromEntries(effects.map(e=>[e.id,{...e,modes:cueModes(e.id),maxCues:MAX_CUES}])))
   if(topic==='presets')return lookup(Object.fromEntries(effectPresets.map(p=>[p.name,p])),p=>p.cues.length)
+  if(topic==='actions')return key?lookup(actions):actions
   if(topic==='forces'){
-    const entries={policies:{garrison:'Reactive Garrison'},presets:garrisonPresets,
+    const entries={policies,fields:groupFields,presets:garrisonPresets,
       limits:forceLimits,ranges:forceRanges,units:'Integer [min,max,default]. Metres and seconds. Angles r are quarter turns.',
       groups:'Unique id, name, policy, faction, enabled and director booleans. Place area with at and radius.',
       garrison:'Enemy only. Posts use at, r and optional to. Shelters use building ID and count. Use auto or assign walk-in props with accessible exits. Inspect with --forces.',
+      territorial:{pins:fieldPins,defaults:fieldDefaults,mirror:mirrorKeys,faction:['friendly','enemy'],
+        order:'Assembly is for mission start. Later arrivals follow the ordered route from any eligible gate to a destination inside area.',
+        safety:'Keep every gate radius outside area plus setback. Clearance and geometric visibility apply to both commanders.',
+        support:'vehicles defaults true. Use battlefield.vehicles[].force to link a formation. includeSquads defaults false.'},
+      field:{name:'Field',pack:'europe',size:320,landmarks:{bridge:[0,0]},forces:{groups:['friendly','enemy'].map((faction,f)=>{
+        const sign=f?-1:1
+        return {policy:'territorial',id:f?'north':'south',faction,...fieldDefaults,area:{at:'bridge',radius:36},
+          starts:[[0,65*sign]],gates:[{at:[4,145*sign],radius:6}],route:[[8,97*sign]],destinations:['bridge']}
+      })}},
       example:{name:'Gate',pack:'europe',props:{lodge:{k:'terrace',at:[22,0]}},
         forces:{version:1,groups:[{id:'guard',policy:'garrison',area:{at:[22,0],radius:22},preset:'checkpoint',seed:3}]}}}
     return key?lookup(entries):entries

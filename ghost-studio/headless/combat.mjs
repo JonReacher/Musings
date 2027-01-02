@@ -44,13 +44,13 @@ export function combat(map,{index=0,seed=map.deployment?.seed??map.seed,seconds=
       if(e.reason==='activated'||e.reason==='assembly'){
         const u=sim.units[e.slot]
         if(u?.force!==pool)issue('wrong slot',pool,e)
-        if(e.reason==='activated'){
+        if(e.reason==='activated'||e.time>0){
           if(exposed(sim,e,g.clearance,'infantry'))issue('observable entry',pool,e)
           if(g.policy==='garrison'?sim.world.roomAt(e.x,e.z)?.forceId!==u.source:!g.gates.some(p=>inside(e,p)))
             issue('outside source',pool,e)
         }
         admissions.push({...e,time:round(e.time),source:u.source})
-      }else if(['shot','alarm','blast','witness'].includes(e.reason))
+      }else if(['shot','alarm','blast','witness','vehicle start','vehicle replacement','replanned'].includes(e.reason))
         events.push({...e,time:round(e.time)})
       else{
         const causes=deferred[e.group]??={}

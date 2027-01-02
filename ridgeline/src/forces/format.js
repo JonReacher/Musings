@@ -18,13 +18,17 @@ export const forceRanges={
   garrison:{response:[1,1000,150],delay:[0,120,2],alertFor:[1,600,35],clearance:[2,150,6]},
   territorial:{start:[0,50,8],clearance:[8,500,24],setback:[8,500,24],replacements:[0,100,0]}
 }
+// Version 1 field formations start with the same small detachment in
+// both authoring tools and sparse mission files. A missing garrison
+// reserve still means zero, so manual posts never invent an allocation.
+export const fieldDefaults={start:forceRanges.territorial.start[2],cap:forceRanges.common.cap[2],reserve:24,interval:18,wave:3}
 export const groupFields={
   common:['id','name','policy','faction','enabled','director','area',...Object.keys(forceRanges.common)],
   garrison:['posts','shelters',...Object.keys(forceRanges.garrison)],
-  territorial:['starts','gates','route','destinations','vehicles',...Object.keys(forceRanges.territorial)]
+  territorial:['starts','gates','route','destinations','vehicles','includeSquads',...Object.keys(forceRanges.territorial)]
 }
 export const forceLimits={groups:MAX_GROUPS,slots:MAX_SLOTS,cap:[1,100,DEFAULT_CAP],posts:24,shelters:64,
-  area:[3,1000],gate:[1,30,5],starts:8,gates:8,route:12,destinations:8}
+  area:[3,1000],gate:[1,30,5],destination:[2,50,10],starts:8,gates:8,route:12,destinations:8}
 export const identifier=/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/
 export function forceError(field,cause,fix='Check the field in AI & Forces or run catalog forces.',code='force.format',point){
   const issue={severity:'error',code,location:{field},cause,fix}
@@ -88,7 +92,7 @@ export function cleanForces(raw,bound){
     const g={id,name,policy,faction,enabled:flag(v.enabled,true,path+'.enabled'),director:flag(v.director,false,path+'.director'),
       area:area(v.area,path+'.area')}
     for(const [key,range] of Object.entries({...forceRanges.common,...forceRanges[policy]}))
-      g[key]=number(v[key],range,path+'.'+key)
+      g[key]=number(!local&&v[key]===undefined?fieldDefaults[key]:v[key],range,path+'.'+key)
     if(local){
       g.posts=list(v.posts,'posts',path+'.posts',(p,k)=>({...xy(p,k,['r','to']),r:number(p.r,[0,3,0],k+'.r'),
         ...(p.to===undefined?{}:{to:xy(p.to,k+'.to')})}))
@@ -98,8 +102,10 @@ export function cleanForces(raw,bound){
       })
     }else{
       g.vehicles=flag(v.vehicles,true,path+'.vehicles')
-      for(const key of ['starts','gates','route','destinations'])
-        g[key]=list(v[key],key,path+'.'+key,key==='gates'?(p,k)=>area(p,k,forceLimits.gate):xy)
+      g.includeSquads=flag(v.includeSquads,false,path+'.includeSquads')
+      for(const key of ['starts','route'])g[key]=list(v[key],key,path+'.'+key,xy)
+      g.gates=list(v.gates,'gates',path+'.gates',(p,k)=>area(p,k,forceLimits.gate))
+      g.destinations=list(v.destinations,'destinations',path+'.destinations',(p,k)=>area(p,k,forceLimits.destination))
     }
     return g
   })
@@ -122,7 +128,10 @@ export function forceBudget(map){
   const opening=Math.max(guards,...plans.map(op=>op.posts.filter(p=>!p.stage).length))
   let initial=opening,allocated=count,peak=authored
   for(const g of groups)if(g.enabled){
-    initial+=strength(g)
+    // A migrated city formation counts the players in its authored
+    // strength. A solo operation may initially deploy just one pair.
+    const shared=g.includeSquads?(plans.some(op=>op.support!==1)?3:5):0
+    initial+=Math.max(0,strength(g)-shared)
     allocated+=slots(g)
     peak+=Math.min(g.cap,strength(g)+g.reserve)
   }

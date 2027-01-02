@@ -113,6 +113,16 @@ export function produce(recipe,{source,regenerate=[],forceDefaults}={}){
   // out of validation until all groups are back in their final order.
   const priorForces=data.forces
   if(map?.forces)delete data.forces
+  // Keep the explicit deployment flag during partial layouts so a v5
+  // operation does not accidentally opt into the legacy Story-only rules.
+  if(p.forces||map?.forces&&!changed.has('forces')){
+    const groups=map?.forces?priorForces.groups:[]
+    // Reserve the known authored pins before sites and foliage are placed.
+    // Newly generated posts will instead fit around the finished scenery.
+    const ids=changed.has('forces')?p.forces.ids:groups.map(g=>g.id)
+    data.forces={version:1,groups:ids.map(id=>changed.has('forces.'+id)?
+      p.groups['forces.'+id].spec:groups.find(g=>g.id===id))}
+  }
   const priorEffects=data.studioEffects
   delete data.studioEffects
   if(changed.has('battlefield')){
@@ -121,7 +131,7 @@ export function produce(recipe,{source,regenerate=[],forceDefaults}={}){
   }
   if(data.version===5&&changed.has('operations')&&Object.hasOwn(data,'battlefield')&&!p.battlefield)
     throw Error('Rename custom battlefield data before regenerating operations.')
-  if(p.battlefield&&data.version===5&&!changed.has('operations')&&!data.operations.every(op=>op.story))
+  if(p.battlefield&&!data.forces&&data.version===5&&!changed.has('operations')&&!data.operations.every(op=>op.story))
     throw Error('Battlefields require a classic mission without staged operations.')
   const terrainPass=changed.has('terrain')?ground(p.terrain,old?.terrain,data,regenerate):undefined
   const existing=changed.has('mission')||regenerate.includes('operations')?undefined:data.operations

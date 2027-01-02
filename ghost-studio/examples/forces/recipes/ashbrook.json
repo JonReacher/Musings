@@ -1,0 +1,46 @@
+{
+  "name":"Ashbrook","seed":923,"pack":"europe","size":512,
+  "terrain":{"base":"rolling","seed":923,"relief":94,"grassDensity":114,
+    "waterBodies":[{"kind":"pond","x":-96,"z":116,"radius":14,"level":5.01,"seed":2033577057},{"kind":"lake","x":-30,"z":-36,"radius":30,"level":1.68,"seed":173554670}],
+    "grassZones":[{"x":-160,"z":62,"radius":36,"density":32},{"x":-134,"z":-133,"radius":29,"density":50},{"x":-92,"z":97,"radius":30,"density":142},{"x":102,"z":0,"radius":37,"density":51}]},
+  "environment":{"time":"day","exposure":100,"visibility":265},
+  "theater":{"detail":"high","roads":"trail"},
+  "landmarks":{"south":[-160,62],"orchard":[-134,-133],"crossing":[102,0],"fork":[-127,-32],"van":[-162,213],"hill":[-188,-229]},
+  "roads":{
+    "west":["van",[-161,155],[-151,106],"south",[-150,18],"fork",[-143,-86],"orchard",[-141,-181],"hill"],
+    "brook":[[-254,101],[-213,76],"south",[-100,60],[-26,39],[36,12],"crossing",[172,-3],[255,-45]],
+    "east":[[155,254],[114,167],[90,94],"crossing",[114,-80],[96,-145],[140,-253]],
+    "ridge":[[-253,-162],[-186,-135],"orchard",[-71,-119],[8,-139],[96,-145],[210,-171],[253,-163]]},
+  "sites":{
+    "green":{"at":"south","type":"village","width":111,"depth":84,"slope":12,"density":1.1,"buildings":["terrace","shop","terrace","chapel"],"seed":238},
+    "farm":{"at":"orchard","type":"farm","width":110,"depth":98,"slope":12,"density":1.4,"buildings":["terrace","cabin","barn"],"seed":661},
+    "post":{"at":"crossing","type":"fort","width":98,"depth":78,"slope":12,"density":0.85,"seed":924}},
+  "scatter":{
+    "forest":{"biome":"pine","whole":true,"count":720,"seed":640},
+    "screen":{"biome":"forest","at":[-32,47],"radius":67,"count":86,"seed":392},
+    "verge":{"biome":"low","whole":true,"count":360,"spacing":2.8,"seed":78},
+    "shore":{"biome":"scrub","at":[-41,-14],"radius":83,"count":107,"seed":564}},
+  "mission":{"alpha":[-161,179],"bravo":[-156,183],"prisoner":[-135,-148],"extract":"hill","initialRoe":"return",
+    "enemies":[{"at":[-119,-35],"r":2},{"at":[-191,-32],"to":[-181,-46],"r":1}]},
+  "operations":[{"template":"raid","name":"Orchard search","time":"map","cap":3,"support":0,
+    "posts":[{"at":[-119,-35],"r":2},{"at":[-171,-184],"r":2,"stage":1,"delay":7}],
+    "stages":[{"name":"Village","goals":[{"name":"Search the square","kind":"search","at":"south"}]},
+      {"name":"Orchard","goals":[{"name":"Search the farm","kind":"search","at":"orchard"}]},
+      {"name":"North track","goals":[{"name":"Regroup","kind":"extract"}]}]}],
+  "forces":{"version":1,"cap":44,"groups":[
+    {"id":"green","name":"Village guard","policy":"garrison","area":{"at":"south","radius":60},"seed":60,
+      "response":150,"preset":"village","visible":5,"patrols":2,"reserve":12,"cap":11,"wave":2,"interval":5,"site":"green"},
+    {"id":"farm","name":"Orchard guard","policy":"garrison","area":{"at":"orchard","radius":64},"seed":107,
+      "response":88,"preset":"farmstead","visible":3,"patrols":1,"reserve":6,"cap":8,"wave":1,"interval":4,"site":"farm"},
+    {"id":"bridge","name":"South approach","policy":"territorial","faction":"friendly","seed":311,
+      "start":8,"reserve":25,"cap":14,"interval":7,"wave":2,"setback":70,"area":{"at":"crossing","radius":52},
+      "starts":[[92,61]],"gates":[{"at":[147,231],"radius":7},{"at":[68,198],"radius":6}],
+      "route":[[113,164],[92,84]],"destinations":[[82,4],"crossing",[123,0]]},
+    {"id":"ridge","name":"North approach","policy":"territorial","faction":"enemy","seed":381,
+      "start":8,"reserve":26,"cap":14,"interval":8,"wave":2,"setback":70,"area":{"at":"crossing","radius":52},
+      "starts":[[110,-60]],"gates":[{"at":[126,-228],"radius":7},{"at":[67,-209],"radius":6}],
+      "route":[[96,-145],[114,-80]],"destinations":["crossing",[123,0],[82,4]]}
+  ]},
+  "deployment":{"index":0},
+  "budget":{"assets":1600,"coop":true}
+}

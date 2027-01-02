@@ -2,9 +2,10 @@ import {$,$$,esc,toast} from '../../ridgeline/src/ui.js'
 import {clamp,dist,mapBound,pos} from '../../ridgeline/src/world.js'
 import {cleanForces,forceBudget,forceLimits} from '../../ridgeline/src/forces/format.js'
 import {deploymentIssues} from '../../ridgeline/src/forces/geometry.js'
-import {availableId,buildingId,candidates,emptyForces,forceMap,forceScene,populatePosts,presetCounts,suggest} from './force-draft.js'
+import {createGroup,copyGroup,fieldPins,importFormations,mirrorField} from './force-field.js'
+import {setSupportLinks,supportLinks,buildingId,candidates,emptyForces,forceMap,forceScene,populatePosts,presetCounts,suggest} from './force-draft.js'
 import {button,forceFields,groupList} from './force-controls.js'
-import {pickForce} from './force-guides.js'
+import {pickForce,pins} from './force-guides.js'
 
 const get=(obj,path)=>path.split('.').reduce((o,k)=>o?.[k],obj)
 const set=(obj,path,value)=>{
@@ -20,6 +21,7 @@ export class ForcePanel{
     this.scene=forceScene(editor.map)
     this.bound=mapBound(editor.map)
     this.layer=structuredClone(editor.map.forces??emptyForces())
+    this.links=supportLinks(editor.map)
     this.past=[];this.future=[];this.preset='checkpoint'
     this.select(0)
     editor.choose('select')
@@ -30,6 +32,8 @@ export class ForcePanel{
     $('.ed-palette').insertAdjacentHTML('beforeend',`<div class="ed-op-settings force-list">
       <h2>AI &amp; Forces</h2>
       ${button('New garrison','new','','primary wide')}
+      ${button('New formation','field','','wide')}
+      ${editor.map.battlefield?.territory?button('Import both sides','import','','wide'):''}
       <div class="fx-list" id="force-groups"></div>
       <div class="ed-io">${button('Duplicate','copy')}${button('Delete','delete','','danger')}</div>
       <label class="ed-seed">Map AI cap<input id="force-cap" min="1" max="100" type="number" required></label>
@@ -56,8 +60,8 @@ export class ForcePanel{
     this.patrols=this.group?.posts?.filter(p=>p.to).length??1
   }
   snapshot(){
-    const {layer,index,tab,path,room,visible,patrols}=this
-    return structuredClone({layer,index,tab,path,room,visible,patrols,ids:this.scene.ids})
+    const {layer,index,tab,path,room,visible,patrols,links}=this
+    return structuredClone({layer,index,tab,path,room,visible,patrols,links,ids:this.scene.ids})
   }
   restore({ids,...state}){
     this.scene.ids=ids
@@ -84,6 +88,7 @@ export class ForcePanel{
     let issues=[]
     try{
       world.map.forces=cleanForces(this.layer,this.bound)
+      setSupportLinks(world.map,this.links)
       issues=deploymentIssues(world)
       this.problem=issues.find(v=>v.location.x!=null)?.location
       this.error=issues.find(v=>v.severity==='error')?.cause
@@ -94,6 +99,8 @@ export class ForcePanel{
     $('#force-groups').innerHTML=groupList(this)
     $('#force-cap').value=this.layer.cap
     for(const action of ['copy','delete'])$('[data-do=ed-force-'+action+']').disabled=!this.group
+    const load=$('[data-do=ed-force-import]')
+    if(load)load.disabled=this.layer.groups.some(g=>g.policy==='territorial')
     $('[data-do=ed-force-apply]').disabled=this.invalid
     $('[data-do=ed-undo]').disabled=!this.past.length
     $('[data-do=ed-redo]').disabled=!this.future.length
@@ -107,7 +114,7 @@ export class ForcePanel{
   render(stay=false){
     this.ask=null
     const box=$('#ed-op-detail'),top=stay?box.scrollTop:0
-    this.rooms=this.group?candidates(this.scene,this.layer,this.group):[]
+    this.rooms=this.group?.posts?candidates(this.scene,this.layer,this.group):[]
     box.innerHTML=forceFields(this)
     this.range()
     box.scrollTop=top
@@ -127,6 +134,7 @@ export class ForcePanel{
     const before=this.snapshot()
     try{
       if(el.id==='force-cap')this.layer.cap=+el.value
+      else if(d.support!=null)this.links[+d.support]=el.value
       else if(d.room!=null){
         const room=this.rooms.find(r=>r.index===+d.room)
         const building=buildingId(this.scene,this.layer,room)
@@ -137,13 +145,14 @@ export class ForcePanel{
         this.room=room.index
       }else if(d.force){
         const value=el.type==='checkbox'?el.checked:el.type==='number'||el.hasAttribute('data-number')?+el.value:el.value.trim()
+        if(d.force==='id')this.links=this.links.map(id=>id===g.id?value:id)
         set(g,d.force,value)
         cleanForces(this.layer,this.bound)
       }else return
       this.record(before)
-      if(d.room!=null||el.type==='checkbox'||d.force==='name')this.render(true)
+      if(d.room!=null||el.type==='checkbox'||d.force==='name'||d.support!=null||d.force==='faction')this.render(true)
       else{
-        if(g)this.rooms=candidates(this.scene,this.layer,g)
+        if(g?.posts)this.rooms=candidates(this.scene,this.layer,g)
         this.range();this.check()
       }
     }catch(e){this.restore(before);toast(e.message)}
@@ -172,7 +181,7 @@ export class ForcePanel{
     if(hit){
       if(this.index!==hit.index)this.select(hit.index)
       this.path=hit.path
-      this.tab=this.path==='area'?'setup':'posts'
+      this.tab=this.path==='area'?'setup':this.group.posts?'posts':'routes'
       this.render()
     }
     const drag=ed.drag={type:'force',from:p,before:this.snapshot(),resize:hit?.resize,moved:!!mode}
@@ -184,6 +193,11 @@ export class ForcePanel{
         q.to=pos(q.x,q.z+(q.z>0?-5:5))
         this.path+='.to'
       }
+    }else if(Object.hasOwn(fieldPins,mode)){
+      const q=ed.snapPoint(p)
+      if(mode==='gates')q.radius=forceLimits.gate[2]
+      if(mode==='destinations')q.radius=forceLimits.destination[2]
+      this.path=mode+'.'+(this.group[mode].push(q)-1)
     }else if(mode==='move')Object.assign(this.pin,ed.snapPoint(p))
     if(drag.moved)ed.draw()
     return true
@@ -191,7 +205,10 @@ export class ForcePanel{
   follow(p){
     const ed=this.editor,d=ed.drag
     if(dist(d.from,p)<.25)return
-    if(d.resize)this.group.area.radius=clamp(Math.round(dist(this.group.area,p)),3,this.bound)
+    if(d.resize){
+      const [min,max]=this.path==='area'?forceLimits.area:this.path.startsWith('gates.')?forceLimits.gate:forceLimits.destination
+      this.pin.radius=clamp(Math.round(dist(this.pin,p)),min,Math.min(max,this.bound))
+    }
     else Object.assign(this.pin,ed.snapPoint(p))
     d.moved=true;ed.requestDraw()
   }
@@ -221,7 +238,7 @@ export class ForcePanel{
     const {layer,group:g}=this,{groups}=layer
     const before=this.snapshot()
     this.placing=null
-    if(this.ask!==action)this.ask=null
+    if(this.ask!==(action==='mirror'?action+b.dataset.from:action))this.ask=null
     try{
       switch(action){
         case 'cancel':this.close();return
@@ -229,16 +246,21 @@ export class ForcePanel{
           if(this.invalid||this.error&&!this.confirm(action,'Keep a draft with deployment errors?'))return
           if(!ed.map.forces&&!groups.length){this.close();return}
           if(!ed.map.forces&&ed.map.battlefield&&!this.confirm(action,'Replace implicit battlefield squads with the listed groups?'))return
-          const next=forceMap(ed.map,layer,this.scene.ids)
+          const next=forceMap(ed.map,layer,this.scene.ids,this.links)
           this.close();ed.change(()=>next);return
         }
-        case 'new':case 'copy':{
+        case 'import':
+          this.links=importFormations(ed.map,layer)
+          this.select(groups.length)
+          break
+        case 'mirror':
+          if(!this.confirm(action+b.dataset.from,'Replace the balance settings on '+g.name+'?'))return
+          mirrorField(groups.find(o=>o.id===b.dataset.from),g)
+          break
+        case 'new':case 'field':case 'copy':{
           if(groups.length>=forceLimits.groups)throw Error('Group limit reached.')
-          const key=availableId('group-',new Set(groups.map(o=>o.id)))
-          const value=action==='copy'?{...structuredClone(g),id:key,name:g.name.slice(0,34)+' copy',enabled:false}:
-            {id:key,name:'Garrison '+(groups.length+1),policy:'garrison',seed:ed.map.seed,
-              area:{x:0,z:0,radius:Math.min(35,this.bound-2)},reserve:3}
-          groups.push(cleanForces({version:1,groups:[value]},this.bound).groups[0])
+          if(action==='copy')copyGroup(layer,g)
+          else createGroup(this.scene,layer,action==='field'?'territorial':'garrison')
           this.select(groups.length-1)
           break
         }
@@ -248,16 +270,29 @@ export class ForcePanel{
           groups.splice(this.index,1);this.select(Math.max(0,this.index-1));break
         case 'tab':
           this.tab=b.dataset.tab
-          this.path=this.tab==='posts'&&g.posts.length?'posts.0':'area'
+          this.path=['posts','routes'].includes(this.tab)?pins(g)[1]?.path??'area':'area'
           this.render();return
         case 'move':case 'add':case 'probe':
-          if(action==='add'&&g.posts.length>=forceLimits.posts)throw Error('Post limit reached.')
+          if(action==='add'){
+            const key=g.posts?'posts':b.dataset.kind
+            if(g[key].length>=forceLimits[key])throw Error('Marker limit reached.')
+          }
           this.placing=b.dataset.kind??action
           this.status(action==='probe'?'Click a test event origin.':'Click the map or 3D view to place the marker.')
           return
-        case 'remove':
-          g.posts.splice(+this.path.split('.')[1],1)
-          this.path=g.posts.length?'posts.0':'area';break
+        case 'remove':{
+          const [key,i]=this.path.split('.')
+          g[key].splice(+i,1)
+          this.path=pins(g)[1]?.path??'area'
+          break
+        }
+        case 'earlier':case 'later':{
+          const i=+this.path.split('.')[1],j=i+(action==='later'?1:-1)
+          if(!g.route[j])return
+          g.route.splice(j,0,...g.route.splice(i,1))
+          this.path='route.'+j
+          break
+        }
         case 'room':this.chooseRoom(+b.dataset.index,true);return
         case 'free':g.shelters.splice(+b.dataset.index,1);break
         case 'frame':this.frame();return
@@ -276,7 +311,8 @@ export class ForcePanel{
         default:return
       }
       this.record(before);this.render(true)
-      if(action==='copy')this.status('Copy disabled. Move its posts and assign independent shelters before enabling.')
+      if(action==='copy')this.status(g.posts?'Copy disabled. Move its posts and assign independent shelters before enabling.':
+        'Copy disabled. Set its assembly, gates and support links before enabling.')
     }catch(e){this.restore(before);toast(e.message)}
   }
   close(){
