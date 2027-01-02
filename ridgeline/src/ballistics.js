@@ -1,4 +1,4 @@
-import {bore} from './exposure.js'
+import {bore,proneBody} from './exposure.js'
 import {suppressPasses} from './suppression.js'
 import {lerp,clamp,eyes} from './world.js'
 import {eye,base,up,downed} from './combat.js'
@@ -57,6 +57,17 @@ export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,s
     }
     const prev=moving&&u.previous||u
     const x=from.x-prev.x,z=from.z-prev.z,vx=dx+prev.x-u.x,vz=dz+prev.z-u.z
+    if(u.prone){
+      const c=Math.cos(u.yaw),s=Math.sin(u.yaw)
+      for(const [back,r,h,part] of proneBody){
+        const px=prev.x-s*back,pz=prev.z+c*back
+        const ground=world.height(px,pz)+(prev.lift||0)
+        const rise=world.height(u.x-s*back,u.z+c*back)+(u.lift||0)-ground
+        const entry=cylinder(from.x-px,from.z-pz,from.y-ground,vx,vz,dy-rise,r+extra,part==='head'?.26:0,h)
+        if(entry<t){hit=u;t=entry;zone=part}
+      }
+      continue
+    }
     const r=.335+extra,lx=prev.leanX||0,lz=prev.leanZ||0
     const ox=u.leanX||0,oz=u.leanZ||0
     const pad=r+Math.max(Math.abs(lx),Math.abs(lz),Math.abs(ox),Math.abs(oz))
@@ -100,6 +111,10 @@ export function launch(sim,shooter,yaw,pitch,execution=false,aimYaw=yaw,aimPitch
   const root=bore(shooter),start=muzzle(sim,shooter,root,aimYaw,aimPitch,weapon)
   // Store the build at discharge. A sidearm swap cannot change damage
   // in flight. Pellets share one shot, one report and one accuracy credit.
+  // Highlight one in three incoming rounds during combat. Preserve
+  // ammunition stats, true trajectories and the seeded firing sequence.
+  const highlight=shooter.side===2&&shooter.aimTarget!=null&&!execution&&
+    (shooter.ammo+shooter.id)%3===0
   const group=weapon.pellets?{hit:false,warned:new Set()}:null
   const angle=group?sim.random()*Math.PI*2:0
   for(let i=0;i<(weapon.pellets||1);i++){
@@ -107,7 +122,7 @@ export function launch(sim,shooter,yaw,pitch,execution=false,aimYaw=yaw,aimPitch
     const a=angle+i*2.4,az=yaw+Math.cos(a)*radius,el=pitch+elevation+Math.sin(a)*radius
     const speed=weapon.speed*Math.cos(el)
     const velocity={x:Math.sin(az)*speed,y:weapon.speed*Math.sin(el),z:-Math.cos(az)*speed}
-    sim.rounds.push({shooter,weapon,load,wind:sim.wind,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
+    sim.rounds.push({shooter,weapon,load,highlight,wind:sim.wind,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
   }
   sim.emit('shot',{id:shooter.id,start:root,yaw})
 }
@@ -169,7 +184,7 @@ export function advanceRounds(sim,dt){
     if(sheets?.length){
       retained=penetration(sheets,t,sheet=>{
         const point=along(pos,next,sheet.t)
-        impacts.push({shooter,load,guard,start:shot.trail??start,end:point,...sheet})
+        impacts.push({shooter,load,guard,highlight:shot.highlight,start:shot.trail??start,end:point,...sheet})
         shot.trail=point
       })
       velocity.x*=retained;velocity.y*=retained;velocity.z*=retained
@@ -182,13 +197,13 @@ export function advanceRounds(sim,dt){
       sim.rounds[keep++]=shot
       continue
     }
-    impacts.push({shooter,weapon,load,player,group:shot.group,start,trail:shot.trail,end,guard,t,hit,zone,impactSpeed,
+    impacts.push({shooter,weapon,load,player,group:shot.group,highlight:shot.highlight,start,trail:shot.trail,end,guard,t,hit,zone,impactSpeed,
       casualty:downed(hit),normal:surface.normal,material:surface.material,sourceMobile:surface.mobile?.index})
   }
   sim.rounds.length=keep
-  for(const {shooter,weapon,load,player,group,start,trail,end,guard,t,hit,zone,impactSpeed,casualty,material,normal,sourceMobile} of impacts){
+  for(const {shooter,weapon,load,player,group,highlight,start,trail,end,guard,t,hit,zone,impactSpeed,casualty,material,normal,sourceMobile} of impacts){
     const event={id:shooter.id,start:trail??start,end,hit:!!hit,solid:t<=1&&!hit,material:hit?null:material,normal:hit?null:normal}
-    event.tracer=load===TRACER?guard?2:1:0
+    event.tracer=highlight||load===TRACER?guard?2:1:0
     if(!hit&&sourceMobile!=null)event.sourceMobile=sourceMobile
     sim.emit('impact',event)
     if(hit){

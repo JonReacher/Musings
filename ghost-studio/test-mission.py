@@ -74,6 +74,17 @@ def exercise(browser):
     click('new')
     blank = draft()
     click('mission')
+    find('summary', has_text='Firefight tuning').click()
+    assert field('regularSeconds').get_attribute('placeholder') == '4'
+    field('regularSeconds').fill('0')
+    assert button('mission-apply').is_disabled()
+    field('regularSeconds').fill('4.5')
+    field('veteranMax').fill('64')
+    click('mission-apply')
+    assert draft() == dict(blank, firefight=dict(regularSeconds=4.5, veteranMax=64))
+    click('undo')
+    assert draft() == blank
+    click('mission')
     assert field('release').input_value() == 'solo'
     field('release').select_option('team')
     field('roe').select_option('return')

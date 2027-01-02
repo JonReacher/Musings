@@ -163,6 +163,7 @@ function activate(sim,u,q,source,opening){
   }
   const point=u.group.point,yaw=bearing(q,u.approach?.[0]??goal??b.points[point])
   sim.incoming?.delete(u)
+  u.life=(u.life||0)+1;u.tracks=null;u.focusedBy=null
   Object.assign(u,q,{hp:MAX_HP,dead:false,waiting:false,yaw,heading:yaw,home:q,previous:null,
     moving:0,stress:0,injuryTime:0,blastTime:0,pinTime:0,suppression:0,pressureHold:0,pressureTime:0,
     hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,

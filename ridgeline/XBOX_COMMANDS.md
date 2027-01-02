@@ -71,6 +71,7 @@ With no planned stops for your selection, **LT + RS click** gives **Move here** 
 | Night vision / white-hot thermal / normal | Release LT and hold D-pad down for half a second |
 | Lean without stepping | Hold LT + B and tilt LS left or right |
 | Mount a fitted bipod | Stop at a flat waist-high ledge and hold LT |
+| Go prone or rise | With sights down, press X then immediately tap B while holding X |
 | Brace away from cover | Crouch with B and stop moving |
 | Vault low cover | A facing a barrier, sandbags, low wall or fence |
 | Cycle ammunition and reload | Release LT and press X + Y together |

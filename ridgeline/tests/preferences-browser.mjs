@@ -109,7 +109,14 @@ try{
   await key('j')
   await js('g.start(g.original);window.s=g.sim;window.p=s.players[0];window.i=g.input;tick(2)')
   assert.equal(await js('s.squadRange'),45)
-  assert.deepEqual(await js('[s.humanSuppression,s.aiSuppression,g.settings.hudMode,i.label("reload"),i.label("backward")]'),['half','off','custom','K','W'])
+  await key('g')
+  await js('tick()')
+  await page.keyboard.down('j')
+  assert(await js('p.prone&&draw().some(t=>t.includes("PRONE"))'))
+  await page.keyboard.up('j')
+  await js('poll([2]);poll([2,1]);poll();tick()')
+  assert(await js('!p.prone&&!p.crouch&&!p.reload&&!i.tool'))
+  assert.deepEqual(await js('[s.humanSuppression,s.aiSuppression,g.settings.hudMode,i.label("reload",false),i.label("backward",false)]'),['half','off','custom','K','W'])
   assert(await js('draw().includes("M4A1")&&labels.some(t=>t.includes("°"))'))
   await page.keyboard.down('s')
   assert.equal(await js('i.sample(0).z'),1)
@@ -183,8 +190,23 @@ try{
   await js('fly(1.5)')
   assert(await js('Math.abs(p.suppression-1/12)<.0001&&g.sound.pressureLevel===p.suppression'))
   await js('fly(.47,3)')
-  assert(await js('g.view.canvas.style.filter.includes("blur")&&g.sound.pressureLevel===.5'))
+  assert(await js('!g.view.canvas.style.filter&&Number.isFinite(p.pressureYaw)&&g.sound.pressureLevel===.5'))
   assert.deepEqual(await js('draw()'),[])
+  // Check the actual canvas with the HUD hidden. Turning around should
+  // remove the haze while leaving the authoritative pressure unchanged.
+  const [center,corner,away]=await js(`(()=>{
+    const angle=g.view.camera.rotation,original=angle.clone()
+    const alpha=(x,y)=>g.hud.ctx.getImageData(x,y,1,1).data[3]
+    angle.set(p.pressurePitch,-p.pressureYaw,0,'YXZ')
+    draw()
+    const center=alpha(640,360),corner=alpha(12,12)
+    angle.y+=Math.PI
+    draw()
+    const away=alpha(640,360)
+    angle.copy(original)
+    return [center,corner,away]
+  })()`)
+  assert(center>15&&center<45&&corner===0&&away===0,[center,corner,away])
   await page.waitForFunction('g.sound.wet.gain.value>.34&&g.sound.dry.gain.value<.56',null,{polling:30,timeout:5000})
   assert(await js('g.sound.lowpass.frequency.value<2600'))
   await js('g.pause()')

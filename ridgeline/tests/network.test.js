@@ -350,7 +350,7 @@ test('scenery beyond 640 requires a capable guest and travels in normal mission 
 
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
-  for(const v of [3,4,5,6,7,8,9,10,11,12,13,14]){
+  for(const v of [3,4,5,6,7,8,9,10,11,12,13,14,15]){
     const previous=new EventEmitter(),packets=[]
     Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
     h.bind(previous)
@@ -1137,7 +1137,7 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,15)
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,16)
   const plans=[[1,1],[1,0],[1,2],[1,2]] // A fourth ID exceeds the three-person roster.
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
@@ -2380,4 +2380,23 @@ test('held fire preserves fractional cadence, shot sounds and Bravo sight correc
     }
     assert(g.app.sim.events.filter(e=>e.type==='shot'&&e.id===p.id).every(e=>e.predicted),gun.name)
   }
+})
+
+test('Bravo sends prone intent and predicts the same crawl under the host firefight rules',t=>{
+  const map=emptyMap()
+  map.firefight={regularSeconds:5,recovery:3}
+  const [h,g]=deploy(t,map)
+  const host=h.app.sim,guest=g.app.sim
+  assert.deepEqual(guest.firefight,host.firefight)
+  assert.equal(guest.firefight.recovery,3)
+  ticks(h,g,15,{...neutral(),prone:true,z:1,sprint:true,lean:1})
+  h.sendState()
+  for(const sim of [host,guest]){
+    const p=sim.players[1]
+    assert(p.prone&&p.crouch&&!p.sprinting&&!p.lean)
+    assert(Math.abs(p.moving-.85)<.06)
+  }
+  ticks(h,g,4)
+  h.sendState()
+  assert(!host.players[1].prone&&!guest.players[1].prone)
 })

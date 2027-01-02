@@ -53,6 +53,42 @@ Each automatic has a cyclic rate, initial kick, recovery rate, climb per follow-
 
 The patrol armory also includes profiles for the [AK-47](https://en.wikipedia.org/wiki/AK-47), [AK-74M and AKS-74U](https://en.wikipedia.org/wiki/AK-74), [RPK-74](https://en.wikipedia.org/wiki/RPK) and [PKM](https://en.wikipedia.org/wiki/PK_machine_gun). Patrols choose their own shot intervals. Squadmates following a **Suppress** order against infantry fire short strings, checking the firing lane before each shot. Sync shots stay single.
 
+## Firefight tuning
+
+A guard starts tracking once the rifle turns onto a visible opponent. The initial settle delay runs inside the opening window. Every shot still uses the same muzzle, spread, cover, projectile and damage rules. Precision is the share of shots in the narrow aim band. Actual hits depend on the trajectory and what it crosses. An exposed soldier can still take a lethal first hit. Player fire, quiet takedowns and prepared squad volleys retain their immediate lethality.
+
+| Difficulty | Opening duration | Settled precision | Earliest full precision in the open |
+| --- | ---: | ---: | ---: |
+| Scout | 6 s | 40% | 11 s |
+| Regular (default) | 4 s | 55% | 9 s |
+| Veteran | 3 s | 70% | 8 s |
+
+[Engagement](src/engagement.js) keeps separate sight time for each shooter and target. Only live tracking advances it. After the opening, a smooth curve approaches the ceiling. Movement on either side, weapon dispersion at range, weak contrast and suppression slow the correction and erode established aim. The [six exposure samples](COMBAT_COVER.md) at discharge limit both retained progress and current precision. Changing targets gives no transferable aim. Time away decays the previous solution exponentially, with a fresh start after 1.5 seconds. A radio report can direct covering fire to a location without building aim.
+
+- **Break the silhouette.** Press **G** or **X + B** with sights down to go prone. Crawl at 0.85 m/s with the eyes at 0.46 m. Head, torso and leg volumes follow the facing and terrain. Lean and ledge mounting are unavailable. Dropping to crouch retains 78% of tracked time. Dropping prone retains 22% and reduces precision while low. Each transition rearms after five seconds continuously above that stance.
+- **Concentrated fire.** Each autonomous shooter gets full precision up to two recent shooters on one body. Beyond that, multiply by two divided by the number firing at that target in the past two seconds. Rounds still pass, strike scenery and endanger nearby soldiers. Autonomous friendly sections share the timing with a 60% ceiling. Ordered squadmates keep their normal preparation and remain vulnerable to suppression. Mounted guns use the same progression against infantry. Vehicle duels and explosive damage keep their own rules.
+- **Co-op.** Protocol 16 requires matching builds. The host owns aim history, flight, injury, suppression and AI reactions. Both peers load the same map overrides. Bravo predicts crawling and recovery with the shared rules. Snapshots correct stance, intensity, hold time and incoming direction. Solo Story checkpoints preserve tracking, and replacement soldiers start fresh.
+
+### Authoring
+
+Open **Ghost Studio → Mission → Firefight tuning**. Blank fields inherit [the engine defaults](src/firefight.js). Use **Apply** to save all changes together. Level CLI accepts the same optional top-level `firefight` object on recipes and existing missions. Old maps need no edits.
+
+| Field | Default | Accepted range |
+| --- | ---: | ---: |
+| `scoutSeconds`, `regularSeconds`, `veteranSeconds` | 6, 4, 3 seconds | 1–15 |
+| `scoutMax`, `regularMax`, `veteranMax` | 40, 55, 70 percent | 5–95 |
+| `opening` | 1 percent | 0–5 |
+| `ramp` | 5 seconds | 1–20 |
+| `recovery` | 1.45 seconds | 0.25–5 |
+
+From the repository root, use Node 24 to inspect the limits or tune a copy.
+
+```sh
+node ghost-studio/level.mjs catalog firefight
+node ghost-studio/level.mjs edit ridgeline/missions/alder-green.json --set firefight.regularMax=48 --set firefight.ramp=6 -o tuned.json
+node ghost-studio/level.mjs validate tuned.json --budget '{"coop":true}'
+```
+
 ## Suppression
 
 The closest approach to the moving soldier’s face determines the weight of each hostile pass. The game tests actual flight segments in three dimensions, including elevation and crouching. A solid barrier blocks the effect. A shell counts once per soldier using the closest pellet. Friendly fire, rounds that stop short and direct hits do not add a near miss.
@@ -63,16 +99,22 @@ The closest approach to the moving soldier’s face determines the weight of eac
 | Over 2 ft through 6 ft (1.8288 m) | Half | 6 |
 | Beyond 6 ft | None | — |
 
-Each pass has an immediate effect. Repeated passes add up. After 0.32 seconds without another pass, the effect fades linearly over at most 1.45 seconds. **Full**, **½** and **Off** scale both the contribution and the maximum effect. Human and AI settings are independent. Both default to Full. The co-op host controls these rules, while HUD and bindings remain personal.
+Each pass has an immediate effect. Repeated passes add up. After 0.32 seconds without another pass, the effect fades linearly over at most 1.45 seconds by default. **Full**, **½** and **Off** scale both the contribution and the maximum effect. Human and AI settings are independent. Both default to Full. The co-op host controls these rules, while HUD and bindings remain personal.
 
-- **Players** see defocus, loss of color and darkened edges. The sound mix muffles the surroundings while preserving incoming cracks and radio calls. Extra sway moves the visible aim and the shot together. Ordinary bullet sounds and damage reactions remain when suppression is Off. The [original DICE description of Battlefield 3 suppression](https://web.archive.org/web/20110710162639/http://blogs.battlefield.ea.com/battlefield_bad_company/archive/2011/07/07/battleblog-2-with-a-bit-of-class.aspx) informed the effect. Ghost Commander uses its own rendering and audio.
+- **Players** see a localized patch of haze toward the latest incoming fire. Opacity peaks at 28% at full pressure and falls with the squared cosine of the viewing angle. Turning away clears the patch. One in three aimed enemy infantry rounds gets a brighter tracer. Spatial cracks follow the actual pass, while nearby solid impacts produce material sounds and debris. The sound mix muffles the surroundings while preserving incoming cracks and radio calls. Extra sway moves the visible aim and the shot together. Ordinary bullet sounds and damage reactions remain when suppression is Off. The [original DICE description of Battlefield 3 suppression](https://web.archive.org/web/20110710162639/http://blogs.battlefield.ea.com/battlefield_bad_company/archive/2011/07/07/battleblog-2-with-a-bit-of-class.aspx) informed the effect. Ghost Commander uses its own rendering and audio.
 - **AI** takes longer to settle and loses precision as close passes accumulate. At maximum effect the angular error range is 2.4 times the soldier’s usual range. The penalty also applies to coordinated shots. Suppressing a guard can briefly protect a rescue or a search.
 
-In Project Inferno the same rules apply to independent infantry on both sides and to near misses from mounted machine guns, including helicopter fire. A direct hit, an artillery blast and a tank shell each have separate effects. Turning suppression off leaves those reactions intact. **Visual intensity** adjusts the blur and darkening without changing aim. **Blast ringing and muffling** controls the hearing effect from explosions.
+In Project Inferno the same rules apply to independent infantry on both sides and to near misses from mounted machine guns, including helicopter fire. A direct hit, an artillery blast and a tank shell each have separate effects. Turning suppression off leaves those reactions intact. **Visual intensity** adjusts the haze without changing aim. **Blast ringing and muffling** controls the hearing effect from explosions.
 
 Run `node --test tests/handling.test.js tests/suppression.test.js tests/inferno-gunplay.test.js tests/controls.test.js` from this directory to check the profiles, boundaries, host and guest behavior, HUD presets and binding rules.
 
-## Cinder Lane balance check
+## Firefight regression checks
+
+Run `node --test ridgeline/tests/{firefight,engagement,suppression,cover,network,motion}.test.js ghost-studio/test-firefight.mjs` from the repository root. The live patrol trial starts everyone alerted at 25 m with the commander stationary, alone and exposed. Across 40 seeds per group on Regular, one guard downed the commander once in the first four seconds. Eight and 32 guards recorded no early downs. All groups downed the commander within 20 seconds on every seed. Average times were 8.51, 7.46 and 7.50 seconds respectively. Cover, moving targets, team spacing and different weapons can change those results.
+
+In two AI-only Cinder Lane runs, seeds 47 and 48 ended in enemy holds after 4:11 and 8:13. The same seeds on Phase 1 ended after 2:17 and 2:30. Both revised runs remain shorter than the original city pacing goal. These two runs cannot establish a win rate. Replay with `node tests/territory-trials.mjs --map missions/cinder-inferno.json --modes ai --seed 47 --rounds 2 --jobs 2 --seconds 2700` from `ridgeline/`.
+
+## Historical Cinder Lane balance check before progressive aim
 
 In 40 AI-only battles at Full suppression, the enemy won 30 (75%). All 40 ended with a two-minute hold. The shortest lasted 17:53 and the longest 24:34. These results fall within [Project Inferno’s target for battles without player squads](PROJECT_INFERNO_PART4.md#full-city-ai-trials). Both armies started with 40 soldiers. The map, reserves, reinforcement schedule and victory rules stayed the same.
 

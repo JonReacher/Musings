@@ -41,7 +41,7 @@ Standard issue includes an M17 sidearm and an OKC-3S knife for every squad membe
 
 Changes take effect immediately. The last lineup stays on this browser and device if local storage is available. If the screen says **Session only**, you can still play. Existing saved roles receive their issued primary and M17. Loadouts belong to the squad, so sharing a mission file leaves the recipient’s lineup intact.
 
-Use matching builds with co-op protocol 15. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
+Use matching builds with co-op protocol 16. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
 
 A confirmed mission locks both lineups. A returning guest resumes the existing Bravo soldiers with their current health, weapons and supplies. Restarting the mission restores the deployed loadouts and clears placed mines and vehicle damage. Leaving the mission makes setup available again.
 

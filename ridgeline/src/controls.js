@@ -20,7 +20,7 @@ import {nextVision} from './vision.js'
 export class Controls{
   constructor(app){
     this.app=app;this.keys=new Set();this.yaw=0;this.pitch=0;this.mouseX=0;this.mouseY=0
-    this.crouch=false;this.locked=false;this.was=[];this.padIndex=null
+    this.prone=this.crouch=false;this.locked=false;this.was=[];this.padIndex=null
     this.vibration={}
     this.router=new InputRouter(this);this.pulses=new Set();this.rawWas=[];this.reveal=false
     this.physical=new Set();this.sprintLatch=false
@@ -130,7 +130,7 @@ export class Controls{
   }
   heading(p){
     this.reset()
-    this.actor=p.id;this.transport=p.transport;this.orbit=this.lookDelay=0;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
+    this.actor=p.id;this.transport=p.transport;this.orbit=this.lookDelay=0;this.yaw=p.yaw;this.pitch=p.pitch;this.prone=!!p.prone;this.crouch=p.crouch&&!p.prone
   }
   // The tool is a local aiming mode. Only one deliberate trigger edge sends
   // a use command. Never convert a held launcher trigger into rifle fire.
@@ -477,7 +477,8 @@ export class Controls{
       this.orbit*=follow;this.pitch*=follow
       this.yaw=actor.yaw+this.orbit
     }
-    i.crouch=this.crouch
+    i.prone=this.prone
+    i.crouch=this.crouch||this.prone
     if(this.shoulder){
       this.shoulder.advance(dt,i,actor,app.settings.motion,app.settings.aimDeadzone)
       // Only local aim and the lens are personal in co-op. Both peers

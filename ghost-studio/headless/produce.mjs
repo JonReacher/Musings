@@ -12,7 +12,7 @@ import {generateSite,generateScatter} from './sites.mjs'
 const raw=map=>JSON.parse(editorJSON(map))
 const actorsOrStarts=o=>actors.includes(o.k)||singles.includes(o.k)
 const groupKey=k=>typeof k==='string'&&/^(props|sites|scatter)\./.test(k)
-const optional=['studioEffects','battlefield']
+const optional=['studioEffects','battlefield','firefight']
 const common=['name','seed','description','environment','theater','roads','deployment']
 function hashes(data){
   const groups=new Map()
@@ -126,9 +126,9 @@ export function produce(recipe,{source,regenerate=[],forceDefaults}={}){
   }
   const priorEffects=data.studioEffects
   delete data.studioEffects
-  if(changed.has('battlefield')){
-    if(p.battlefield)data.battlefield=p.battlefield
-    else delete data.battlefield
+  for(const key of ['battlefield','firefight'])if(changed.has(key)){
+    if(p[key])data[key]=p[key]
+    else delete data[key]
   }
   if(data.version===5&&changed.has('operations')&&Object.hasOwn(data,'battlefield')&&!p.battlefield)
     throw Error('Rename custom battlefield data before regenerating operations.')

@@ -21,7 +21,7 @@ export function resetMotion(a,id){
   Object.assign(a,{level:-1,elapsed:0,step:phase(id*.59),clip:'',lastTime:-1,
     feet:{left:contact(),right:contact(),placed:false,changing:false,walking:false},
     x:0,z:0,yaw:0,dx:0,dz:-1,heading:0,pivot:1,pivotTo:0,atRest:false,
-    brace:0,move:0,speed:0,low:0,raise:0,hipFire:0,pitch:0,aimUntil:0,flash:0,recoil:0,discharge:0,flare:0,bolt:0,
+    brace:0,move:0,speed:0,prone:0,low:0,raise:0,hipFire:0,pitch:0,aimUntil:0,flash:0,recoil:0,discharge:0,flare:0,bolt:0,
     fall:0,dead:0,work:0,rescue:0,optics:0,landing:0,lift:0,jump:0,unarmed:0,relaxed:0,
     vault:0,climb:0,cross:0,ledge:0,melee:0,reload:0,lunge:0,tuck:0,draw:0,rack:0})
 }
@@ -165,6 +165,7 @@ export function advanceMotion(a,u,dt,time,cut,x,z,motion=true){
   const aim=aiming&&(u.aim||time<a.aimUntil)
   const low=!!(u.crouch||tending)
   const change=cut?1:dt
+  a.prone=approach(a.prone||0,active&&u.prone?1:0,change*3.5)
   a.low=approach(a.low,u.mountHeight?unit((1.62-u.mountHeight)/.57):+low,change*2.65)
   // A co-op partner can fire on the same tick as the trigger press.
   // Match their first-person carry and ease into it on a soldier switch.
@@ -497,6 +498,16 @@ function legs(a,body,low,move,run,work,roll,cycle){
   const twist=-.17*(1-move)-.04*a.relaxed-.11*low-.13*move*cos(TAU*a.step)-.23*move*a.dx+.19*a.lunge
   angles(rotation[0],-.05-.33*low,twist,.032*sway-.018*a.relaxed)
   if(roll)rotation[0].slerp(angles(q,0,-.12,1.47,'ZXY').premultiply(slope),roll)
+  if(a.prone){
+    const weight=smooth(a.prone)
+    position[0].lerp(v.set(0,.18,.65).applyQuaternion(slope),weight)
+    rotation[0].slerp(angles(q,-1.48,0,0).premultiply(slope),weight)
+    for(const j of [16,20]){
+      const side=j===16?-1:1,stride=.10*side*move*sin(TAU*a.step)
+      position[j].lerp(v.set(side*.23,.115,1.45+stride).applyQuaternion(slope),weight)
+      rotation[j].slerp(angles(q,-1.3,0,side*.45).premultiply(slope),weight)
+    }
+  }
   // Lower the pelvis for a long plant. On steep grades, shorten the
   // downhill step in the terrain plane instead of buckling the hips.
   const floor=position[0].y-.073
@@ -523,6 +534,7 @@ function legs(a,body,low,move,run,work,roll,cycle){
     const standing=.145+(j===18?.115*(1-move):0)
     const spread=lerp(standing,j===18?-.028:.079,low)+(.12*Math.abs(a.dx)+.08*advance)*move+.19*work
     pole.set(s*spread+a.dx*.22*move,.025,-1)
+    if(a.prone)pole.lerp(v.set(s*.95,-.12,0).applyQuaternion(slope),smooth(a.prone))
     if(roll)pole.lerp(v.set(.05,.24,-1).applyQuaternion(slope),roll)
     limb(body,j,pole)
     rotation[j+3].copy(rotation[j+2])
@@ -550,12 +562,14 @@ function torso(a,body,u,low,move,run,aim,work,roll,cycle){
     join(body,j,j-1)
     position[j].x+=.08*lean
     angles(rotation[j],pitch*lerp((j+1)/4,.79+.07*j,low),yaw*j/3,tilt*j/3-.4*lean,'ZXY')
+    if(a.prone)rotation[j].slerp(angles(q,-1.45+.075*j,0,0).premultiply(slope),smooth(a.prone))
     if(roll)rotation[j].slerp(angles(q,-.11,-.41,1.265+.166*dead+.018*pulse,'ZXY').premultiply(slope),roll)
   }
   join(body,4,3)
   // Tuck the chin and bank the neck toward the stock in a cheek weld.
   position[4].add(v.set(0,-.025*low-.008*aim,0).applyQuaternion(rotation[3]))
   angles(rotation[4],-.124+.08*a.relaxed-.433*low-.14*aim+.49*a.pitch,-.08,-.44*aim)
+  if(a.prone)rotation[4].slerp(angles(q,-.52,0,0),smooth(a.prone))
   join(body,5,4)
   const glance=(1-aim)*(.147*sin(cycle*.5)+.031*sin(cycle*1.5))
   angles(rotation[5],-.045+.102*a.relaxed+.016*breath-.079*low+a.pitch-work*.42,glance+.134*a.relaxed,.03*sway)
@@ -823,6 +837,7 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
     // Roll the trigger elbow out just enough to keep the wrist straight.
     // The support elbow settles lower and closer to the ribs.
     const bend=pole.set(side*lerp(.465,side>0?.19:.36,a.relaxed),-1,lerp(.26,side>0?-.95:-.19,a.relaxed))
+    if(a.prone)bend.lerp(v.set(side*.95,-.38,.15),smooth(a.prone))
     if(side<0&&work)bend.lerp(v.set(-.95,.08,-.34),work)
     if(u.side===3)bend.set(side*.46,-.23,.78)
     if(roll)bend.lerp(v.set(-.92,.019,.31).applyQuaternion(slope),roll)

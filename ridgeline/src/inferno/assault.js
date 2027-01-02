@@ -31,7 +31,7 @@ export function seekCover(sim,u,target){
   const spot=coverSpot(sim,u,danger,7,taken,true)
   u.coverAfter=time+1.2
   if(!spot)return
-  const last={x:danger.x,z:danger.z,crouch:danger.crouch}
+  const last={x:danger.x,z:danger.z,crouch:danger.crouch,prone:danger.prone}
   u.shelter={spot,danger:last,phase:'move',until:time+2.6}
   u.routeTime=0
 }

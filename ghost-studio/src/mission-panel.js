@@ -1,5 +1,6 @@
 import {$,$$,btn,esc,ico,timeField,toast} from '../../ridgeline/src/ui.js'
 import {configureMission,editableMap,environmentDefaults,gridName,mapStatus} from '../../ridgeline/src/editor-state.js'
+import {fireFields,cleanFirefight} from '../../ridgeline/src/firefight.js'
 import {fogPresets} from '../../ridgeline/src/fog.js'
 import {actors,fieldTypes,MAX_GUARDS,singles} from '../../ridgeline/src/world.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
@@ -130,6 +131,11 @@ function settings(staged){
     </div>
     ${btn('Preview in 3D','ed-mission-view','cube','slim wide')}
     <small class="muted" id="ed-mission-camera">Zoom in or frame a marker to see through thick fog.</small>
+    <details class="ed-enemies"><summary>Firefight tuning</summary>
+      <small>Enemy precision sets the share of carefully aimed shots in the open. Cover and movement reduce it. Blank fields use the defaults shown.</small>
+      ${Object.entries(fireFields).map(([k,[label,value,min,max]])=>
+        `<label class="field">${label}<input id="ed-mission-${k}" type="number" min="${min}" max="${max}" step="any" placeholder="${value}"></label>`).join('')}
+    </details>
   </div>`
 }
 
@@ -194,6 +200,7 @@ export class MissionPanel{
       field('release').value=map.battlefield?.territory?'territory':map.collectIntel?'intel':map.teamRescue?'team':'solo'
       field('roe').value=map.initialRoe??'free'
       this.setEnvironment(map.environment??environmentDefaults)
+      for(const k of Object.keys(fireFields))field(k).value=map.firefight?.[k]??''
     }
     panel.oninput=()=>this.read()
     panel.onkeydown=e=>{
@@ -241,6 +248,12 @@ export class MissionPanel{
       b.setAttribute('aria-pressed',String(visibility===Number(b.dataset.visibility)))
     try{
       if(!valid)throw Error('Use 0 for standard haze or a whole distance from 25 to 500 m.')
+      const overrides={}
+      for(const k of Object.keys(fireFields)){
+        const input=field(k)
+        if(input.value||input.validity.badInput)overrides[k]=input.valueAsNumber
+      }
+      const firefight=cleanFirefight(overrides)
       // Reuse a validated preview while scrubbing exposure or fog. Rebuild
       // from the original for a rule change or a return to legacy settings.
       const custom=Object.keys(environmentDefaults).some(k=>environment[k]!==environmentDefaults[k])
@@ -254,6 +267,8 @@ export class MissionPanel{
         configureMission(next,{teamRescue:collectIntel?undefined:mode==='team',initialRoe,collectIntel,environment})
         if(key!==this.key&&collectIntel!==!!this.original.collectIntel)next=editableMap(next)
       }
+      if(Object.keys(firefight).length)next.firefight=firefight
+      else delete next.firefight
       if(mode!==this.mode){
         const objective=mode==='territory'?mode:collectIntel
         if(!this.routes.has(objective))this.routes.set(objective,routeWithMarker(next,mapStatus(next)))

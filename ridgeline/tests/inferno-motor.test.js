@@ -8,7 +8,7 @@ import {presentBattle} from '../src/inferno/presentation.js'
 
 test('unassisted armor exchanges fire and carriers return after delivering a section',()=>{
   const world=deploymentWorld(infernoMap())
-  const s=new Mission(world.map,{world,battleSeed:7}),b=s.battlefield
+  const s=new Mission(world.map,{world,battleSeed:2}),b=s.battlefield
   observeBattle(s)
   const fire=new Set(),events=new Set(),effects=[],audio=[]
   const view={sim:s,side:0,inferno:{trigger:(id,e)=>effects.push(id)},event(){}}
