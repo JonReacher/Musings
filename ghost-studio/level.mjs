@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {inspectForces} from './headless/forces.mjs'
 import {parseArgs} from 'node:util'
 import {basename,resolve,dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -12,14 +13,15 @@ import {produce,provenance,open,adopt,verify} from './headless/produce.mjs'
 import {validate,repair} from './headless/validate.mjs'
 
 const usage={
-  catalog:'[schema|assets|packs|biomes|sites|terrain|operations|effects|presets|battlefield|budget] [query]',
+  catalog:'[schema|assets|packs|biomes|sites|terrain|operations|effects|presets|battlefield|forces|budget] [query]',
   build:'RECIPE -o FILE [--set path=value] [--patch JSON_OR_FILE]',
   batch:'RECIPE... -o DIR [--seeds 1,2 | --rolls 1,2]',
   update:'MISSION -o FILE [--recipe RECIPE] [--set path=value] [--patch JSON_OR_FILE] [--regen sites.id]',
   adopt:'MISSION -o FILE',
   edit:'MISSION -o FILE [--set path=value] [--patch JSON_OR_FILE]',
   verify:'MISSION',
-  inspect:'MISSION [--recipe-only | --kind ASSET]',
+  inspect:'MISSION [--recipe-only | --kind ASSET | --forces]',
+  combat:'MISSION [--operation N] [--seed N] [--seconds N] [--fire quiet|suppressed|loud] [--coop] [--side 0|1]',
   walk:'MISSION [--operation N] [--seed N] [--coop]',
   validate:'MISSION [--budget JSON_OR_FILE] [--limit N]',
   repair:'MISSION --item N [--end] [--radius N] -o FILE',
@@ -36,7 +38,7 @@ function options(){
   return parseArgs({allowPositionals:true,options:{
   out:{...string,short:'o'},patch:string,set:{...string,multiple:true},budget:string,limit:string,
   regen:{...string,multiple:true},seeds:string,rolls:string,item:string,end:bool,radius:string,kind:string,
-  operation:string,seed:string,coop:bool,recipe:string,'recipe-only':bool,help:bool,runtime:bool,draft:bool,id:string
+  operation:string,seed:string,seconds:string,fire:string,side:string,coop:bool,recipe:string,'recipe-only':bool,help:bool,forces:bool,runtime:bool,draft:bool,id:string
   }})
 }
 let args
@@ -107,12 +109,12 @@ async function run(){
   if(!command||v.help||command==='help')return usage
   if(!Object.hasOwn(usage,command)||['browser','options'].includes(command))throw Error('Run level.mjs help for commands.')
   const enabled={
-    verify:[],walk:['operation','seed','coop'],catalog:[],build:['patch','set'],batch:['seeds','rolls','patch','set'],update:['recipe','regen','patch','set'],
-    adopt:[],edit:['patch','set'],inspect:['kind','recipe-only','limit'],validate:[],repair:['item','radius','end'],
+    verify:[],combat:['operation','seed','seconds','fire','side','coop'],walk:['operation','seed','coop'],catalog:[],build:['patch','set'],batch:['seeds','rolls','patch','set'],update:['recipe','regen','patch','set'],
+    adopt:[],edit:['patch','set'],inspect:['kind','recipe-only','limit','forces'],validate:[],repair:['item','radius','end'],
     export:['runtime'],integrate:['id']
   }[command]
-  if(!['catalog','inspect','verify','walk'].includes(command))enabled.push('budget','limit')
-  if(!['catalog','inspect','verify','walk','integrate','validate'].includes(command))enabled.push('out')
+  if(!['catalog','inspect','verify','combat','walk'].includes(command))enabled.push('budget','limit')
+  if(!['catalog','inspect','verify','combat','walk','integrate','validate'].includes(command))enabled.push('out')
   if(['batch','update','build','edit','repair'].includes(command))enabled.push('draft')
   for(const option of Object.keys(v))if(!enabled.includes(option))throw Error('--'+option+' is not supported for '+command+'.')
   if(!Number.isSafeInteger(limit)||limit<1)throw Error('Choose a positive integer --limit.')
@@ -121,12 +123,18 @@ async function run(){
     return catalog(...files)
   }
   if(!file||command!=='batch'&&files.length!==1)throw Error(command+' '+usage[command])
-  if(!v.out&&!['validate','inspect','verify','walk','integrate'].includes(command))throw Error('Provide -o with a new destination.')
+  if(!v.out&&!['validate','inspect','verify','combat','walk','integrate'].includes(command))throw Error('Provide -o with a new destination.')
   if(command==='batch')return batch()
   if(command==='build')return build(json(file),v.out)
   const source=text(file)
   if(command==='verify')return verify(open(source))
   if(command==='validate')return report(source)
+  if(command==='combat'){
+    const {combat}=await import('./headless/combat.mjs')
+    const number=k=>v[k]===undefined?undefined:Number(v[k])
+    return combat(open(source),{index:number('operation'),seed:number('seed'),seconds:number('seconds'),
+      fire:v.fire,side:number('side'),coop:v.coop})
+  }
   if(command==='walk'){
     const {walk}=await import('./headless/walk.mjs')
     return walk(open(source),{index:v.operation===undefined?undefined:Number(v.operation),
@@ -142,11 +150,12 @@ async function run(){
   if(command==='export')return save(v.out,{map:open(source)})
   if(command==='repair')return save(v.out,repair(source,{item:Number(v.item),end:v.end,radius:Number(v.radius??4)}))
   const m=open(source)
+  if(v.forces)return inspectForces(m)
   if(v['recipe-only'])return provenance(m).recipe
   if(v.kind)return m.items.flatMap((o,index)=>o.k===v.kind?[{index,...o}]:[]).slice(0,Number(v.limit??20))
   const {name,version,environment,theater,deployment}=m
   return {name,version,environment,theater,deployment,items:m.items.length,roads:m.roads.length,
-    effects:m.studioEffects?.cues.length,battlefield:m.battlefield,
+    effects:m.studioEffects?.cues.length,battlefield:m.battlefield,forces:m.forces,
     objectives:m.operations?.map(op=>[op.name,...op.stages.map(s=>s.name)])}
 }
 try{
@@ -154,6 +163,6 @@ try{
   console.log(JSON.stringify(result))
   if(result.ok===false)process.exitCode=1
 }catch(e){
-  console.log(JSON.stringify({ok:false,error:e.message}))
+  console.log(JSON.stringify({ok:false,error:e.message,...(e.issue?{issues:[e.issue]}:{})}))
   process.exitCode=1
 }

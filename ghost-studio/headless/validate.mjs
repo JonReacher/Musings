@@ -1,3 +1,5 @@
+import {deploymentIssues} from '../../ridgeline/src/forces/geometry.js'
+import {forceBudget,strength} from '../../ridgeline/src/forces/format.js'
 import {territoryWarnings} from '../src/territory-draft.js'
 import {effectLoad} from '../src/effect-cost.js'
 // Static production checks. Use the real import, walking grid, deployment,
@@ -64,6 +66,10 @@ export function validate(level,{budget={},limit=12}={}){
     // operation centers) and returns the navigation world with every vehicle.
     world=deploymentWorld(map,{index:0,seed:0})
   }catch(e){
+    if(e.issue){
+      for(const {severity,code,location,cause,fix} of e.issues??[e.issue])add(severity,code,location,cause,fix)
+      return report()
+    }
     const location=e.index?{operation:e.index,marker:e.marker}:{field:map?'layout':'mission'}
     if(e.point){
       Object.assign(location,coord(e.point))
@@ -76,6 +82,11 @@ export function validate(level,{budget={},limit=12}={}){
   }
 
   Object.assign(metrics,{side:world.bound*2,doors:0})
+  if(map.forces){
+    metrics.forces={...forceBudget(map),groups:map.forces.groups.map(g=>({id:g.id,policy:g.policy,
+      faction:g.faction,enabled:g.enabled,start:strength(g),cap:g.cap,reserve:g.reserve}))}
+    for(const {severity,code,location,cause,fix} of deploymentIssues(world))add(severity,code,location,cause,fix)
+  }
   const {all,areas,siteBytes,copies,overlaps:duplicates}=performanceReview(map,at(map,'alpha'),'high')
   const {count:assets,triangles,boxes,rooms,lamps,fires}=all
   Object.assign(metrics,{assets,triangles,boxes,rooms,lamps,fires,sheetBytes:sheetBytes+highSheetBytes+siteBytes})

@@ -73,7 +73,7 @@ function shelterGoal(sim,u){
 
 export function advanceSection(sim,u,dt){
   const {time,battlefield:b}=sim,g=u.group,target=sim.units[u.target]
-  const base=b.config.bases[g.f],cover=shelterGoal(sim,u)
+  const base=u.base??b.config.bases[g.f],cover=shelterGoal(sim,u)
   const goal=cover||(u.returning?base:marchGoal(sim,u))
   const d=dist2(u,goal),tolerance=cover?REACHED:.85,hold=d<tolerance**2
   const duck=u.shelter?.phase==='duck',peek=u.shelter?.phase==='peek'
@@ -99,8 +99,9 @@ export function advanceSection(sim,u,dt){
   if(suppress&&sim.world.visible(u,g.last,1.05,1.1)&&sim.engage(u,null,dt,true,g.last))return
   u.aim=false;u.aimTarget=null;u.burst=0
   if(hold||peek){
-    const watch=u.shelter?.danger??b.config.bases[1-g.f]
+    const watch=u.shelter?.danger??u.watch??b.config.bases[1-g.f]
     u.yaw+=clamp(diff(bearing(u,watch),u.yaw),-2*dt,2*dt)
-    if(hold&&b.points[g.point].owner===g.f)u.phase='defend'
+    if(hold&&u.force)u.phase=target?'engage':'search'
+    else if(hold&&b.points[g.point].owner===g.f)u.phase='defend'
   }
 }

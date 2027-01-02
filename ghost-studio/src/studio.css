@@ -813,3 +813,19 @@
 #bf-rows p+p{margin-top:8px}
 .fx-fields .bf-switch{display:flex;align-items:center;gap:7px}
 .bf-switch input{width:17px;height:17px;accent-color:var(--warm)}
+
+/* AI & Forces shares the reversible map and 3D layout of Operations. */
+.force-wide{grid-column:1/-1}
+.force-tabs{display:grid;grid-template-columns:1fr 1fr}
+.force-tabs button[aria-pressed=true]{color:var(--warm);background:#443325;border-color:var(--warm)}
+.force-review h2,.force-list button,.force-room,.force-list small,#force-status{overflow-wrap:anywhere;min-width:0}
+.force-review .ed-op-footer small,.force-list>small,.force-room span{font:400 .92rem/1.35 var(--body)}
+#force-issues:empty{display:none}
+#force-issues p{padding:5px 0;border-top:1px solid var(--line)}
+#force-groups{min-height:125px}
+.force-room{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:6px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
+.force-room>button{font:600 1rem var(--cond);text-align:left;padding:4px;overflow-wrap:anywhere}
+.force-room>button:hover,.force-room[data-active=true]{background:#23433b}
+.force-room small{display:block}
+.force-room input:disabled{opacity:.45}
+.force-fields input:invalid{border-color:var(--red)}

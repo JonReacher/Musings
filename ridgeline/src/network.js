@@ -39,6 +39,7 @@ import {packReport,readReport} from './inferno/report.js'
 import {presets} from './inferno/director.js'
 import {barrageKinds,incidentKinds,taskKinds} from './inferno/config.js'
 import {Chart} from './cartography.js'
+import {FORCE_VERSION} from './forces/format.js'
 import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
@@ -1188,7 +1189,7 @@ export class Online {
   // Manual WebRTC has no reusable lobby code. Retain the host simulation
   // and locked kits, close the old connection and require a fresh approval.
   savableOperation(){
-    return this.suspended||(this.selection||this.map?.battlefield)&&this.app.sim&&this.connected&&!this.provisional
+    return this.suspended||(this.selection||this.map?.battlefield||this.map?.forces)&&this.app.sim&&this.connected&&!this.provisional
   }
   pauseDirect(message){
     this.destroy()
@@ -1239,7 +1240,7 @@ export class Online {
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
         send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,landscape:1,population:1,jeeps:1,placedJeeps:1,
-          environment:1,fog:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,squadOps:SQUAD_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION})
+          environment:1,fog:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,squadOps:SQUAD_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION,forces:FORCE_VERSION})
       }
     }
     channel.on('data',raw=>{
@@ -1311,6 +1312,7 @@ export class Online {
       channel.squadOps=p.squadOps===SQUAD_REVISION
       channel.inferno=p.inferno===INFERNO_REVISION
       channel.territory=p.territory===TERRITORY_REVISION
+      channel.forces=p.forces===FORCE_VERSION
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)
@@ -1499,6 +1501,11 @@ export class Online {
       return
     }
     if(!this.suspended)this.jeeps=!!this.partner.jeeps
+    if(this.map.forces&&(!this.partner.forces||!this.partner.inferno)){
+      notice('Your partner needs the AI & Forces update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     if(territory&&!this.partner.territory){
       notice('Your partner needs the Territorial Supremacy update to play this mission.')
       this.decline(this.partner,'version')
@@ -1567,10 +1574,11 @@ export class Online {
       ...(hasStory(this.map)?{story:STORY_REVISION}:{}),
       ...(operations?{operations:squad?SQUAD_REVISION:OPERATION_REVISION,selection:this.selection}:{}),
       ...(battlefield?{inferno:INFERNO_REVISION}:{}),
+      ...(this.map.forces?{forces:FORCE_VERSION}:{}),
       ...(territory?{territory:TERRITORY_REVISION}:{}),
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
     for(let i=0;i<parts&&sent;i++)sent=send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
-    if(!sent&&(operations||battlefield)&&this.partner)this.fail('Could not send the mission. Try a fresh connection.')
+    if(!sent&&(operations||battlefield||this.map.forces)&&this.partner)this.fail('Could not send the mission. Try a fresh connection.')
   }
   manifest(p){
     const landform=p.landform===true,environment=p.environment===true
@@ -1579,6 +1587,7 @@ export class Online {
     if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
     if(p.fog!==undefined&&!isFogPreset(p.fog)){this.fail('The host sent an invalid fog setting.');return}
     if(p.story!==undefined&&p.story!==STORY_REVISION){this.fail('Incompatible Story operation.');return}
+    if(p.forces!==undefined&&p.forces!==FORCE_VERSION){this.fail('Incompatible AI & Forces mission.');return}
     if(p.territory!==undefined&&(p.territory!==TERRITORY_REVISION||p.inferno!==INFERNO_REVISION)){
       this.fail('The host sent an incompatible Territorial Supremacy mission. Load the same version of Ghost Commander.')
       return
@@ -1599,7 +1608,7 @@ export class Online {
     }
     this.transit={id:p.id,squad,story:p.story===STORY_REVISION,jeeps:p.jeeps,parts:p.parts,landform,environment,theater:p.theater===true,night:p.night===true,index:0,
       who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),fogOverride:p.fog??null,selection,text:'',
-      alpha:p.alpha,locked:p.locked,battlefield:p.inferno===INFERNO_REVISION,territory:p.territory===TERRITORY_REVISION}
+      alpha:p.alpha,locked:p.locked,forces:p.forces===FORCE_VERSION,battlefield:p.inferno===INFERNO_REVISION,territory:p.territory===TERRITORY_REVISION}
     this.ready=false
     this.arm(22000,'The mission transfer stopped. Ask the host to re-open the room.')
   }
@@ -1617,6 +1626,7 @@ export class Online {
       this.map=checkMission(raw===SIESTA?siestaMap():raw)
       if(squadPlan(this.map)!==t.squad)throw Error('Squad operation format mismatch.')
       if(hasStory(this.map)!==t.story)throw Error('Story format mismatch.')
+      if(!!this.map.forces!==t.forces)throw Error('Force configuration mismatch.')
       if(!!this.map.battlefield!==t.battlefield||!!this.map.battlefield?.territory!==t.territory)
         throw Error('Battlefield mismatch.')
       if(t.selection){

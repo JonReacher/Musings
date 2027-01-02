@@ -1,6 +1,8 @@
 import {hasVillage,villageObstacles,villageSurface} from './canal-village.js'
 import {parkedJeep} from './jeep-layout.js'
 import {cleanStudioEffects,trackAttachments} from './studio-cues.js'
+import {cleanForces,forceId} from './forces/format.js'
+import {checkForces} from './forces/geometry.js'
 import {cleanBattlefield} from './inferno/config.js'
 import {mobileBlocked,mobileMask,traceMobiles} from './inferno/hulls.js'
 import {makeSurfaces,surfaceTrace} from './collision.js'
@@ -275,6 +277,8 @@ function readMap(raw,guardLimit){
   }
   const bound=mapBound(m)
   if(m.version===5)Object.assign(m,cleanOperations(raw,bound))
+  // Recognize only the versioned layer, leaving unrelated legacy metadata alone.
+  if(raw.forces?.version!==undefined||raw.forces?.groups!==undefined)m.forces=cleanForces(raw.forces,bound)
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
   const xy=(o,max=bound-1)=>pos(number(o?.x,max),number(o?.z,max))
   // Legacy v5 files may use 'battlefield' for opaque author metadata.
@@ -300,6 +304,7 @@ function readMap(raw,guardLimit){
     if(!o||typeof o.k!=='string'||!Object.hasOwn(fieldTypes,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')
     if(m.version<4&&isTheaterProp(o.k))throw Error('This object needs a version 4 mission. Choose a pack in Studio.')
     let v={k:o.k,...xy(o),r:o.r,s:round(o.s)}
+    if(m.forces&&Object.hasOwn(o,'forceId'))v.forceId=forceId(o.forceId,'items.'+m.items.length+'.forceId')
     if(v.k==='sign'&&Object.hasOwn(o,'board')){
       if(typeof o.board!=='string'||!/^[A-Z0-9 <>]{1,12}$/.test(o.board)||!o.board.trim())
         throw Error('Use 1–12 capital letters, digits, spaces or arrows (< >) on a road sign.')
@@ -955,6 +960,7 @@ function checkedWorld(map){
     for(const p of [...points,...bases])if(w.blocked(p.x,p.z,.45)||!w.nav.reachable(at(m,'alpha'),p))
       throw Error('Each battlefield position and base needs a clear route from Alpha.')
   }
+  if(m.forces)checkForces(w)
   if(m.version===5)checkOperations(w)
   return w
 }

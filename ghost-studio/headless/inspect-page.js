@@ -4,9 +4,12 @@ globalThis.inspection=(()=>{
   const app=globalThis.testGame
   const tick=1/30
   const round=n=>Math.round(n*100)/100
-  let start,deployMs
+  let start,deployMs,webgl
 
-  function deploy({mission,coop,operation,seed,time}){
+  function deploy({mission,coop,operation,seed,time,webgl:enhanced,fire}){
+    webgl=!!enhanced
+    if(webgl)Object.assign(app.settings,{backend:'gpu',quality:'enhanced',adaptive:false,assetQuality:'high'})
+    if(fire&&!mission.forces)throw Error('Choose an AI & Forces mission to test combat.')
     const selection={...mission.deployment}
     if(operation!==null)selection.index=operation
     if(seed!==null)selection.seed=seed
@@ -16,11 +19,14 @@ globalThis.inspection=(()=>{
     app.input.unlocked=true
     const previous=app.sim
     start=performance.now()
-    app.start(mission,0,coop,undefined,undefined,night,selection)
+    const squads=fire?[['rifleman','rifleman','support','recon','engineer']]:undefined
+    if(fire==='loud')[squads[0][0],squads[0][2]]=[squads[0][2],squads[0][0]]
+    app.start(mission,0,coop,undefined,squads,night,selection)
     deployMs=round(performance.now()-start)
     const s=app.sim
     if(app.screen!=='game'||s===previous||s?.map.name!==mission.name||s.players.length!==(coop?2:1))
       throw Error('Commander failed to deploy this mission. Validate it first.')
+    if(fire)s.forces.trace=[]
     if(s.night!==!!app.view.env.night||night!==undefined&&s.night!==night)
       throw Error('Time of day mismatch')
     if(mission.version===5&&selection.index){
@@ -44,10 +50,15 @@ globalThis.inspection=(()=>{
 
   function checkFrame(){
     const {renderer,canvas,env,quality}=app.view
-    if(canvas.width!==innerWidth||canvas.height!==innerHeight||quality!=='native'||
-      env.assetQuality!=='high'||!renderer.software||renderer.fallbackReason)
+    if(canvas.width!==innerWidth||canvas.height!==innerHeight||quality!==(webgl?'enhanced':'native')||
+      env.assetQuality!=='high'||!!renderer.software===webgl||renderer.fallbackReason)
       throw Error('Unexpected rendering profile or fallback')
     if(!renderer.info.render.triangles||!renderer.info.render.calls)throw Error('Empty render')
+    if(webgl){
+      const gl=renderer.getContext()
+      if(gl.isContextLost()||gl.getError())throw Error('Enhanced WebGL2 draw failed')
+      return
+    }
     const colors=new Set()
     for(let i=0;i<renderer.rgb.length;i+=509)colors.add(renderer.rgb[i])
     if(colors.size<4)throw Error('Blank image. Check camera placement or rendering errors.')
@@ -76,21 +87,53 @@ globalThis.inspection=(()=>{
     checkFrame()
     // Query the current culling result through the renderer's own iterator.
     let ground=0,assets=0
-    renderer.backgroundMeshes(env,(mesh,mode,index)=>{
+    if(!webgl)renderer.backgroundMeshes(env,(mesh,mode,index)=>{
       const n=Math.min(mesh.geometry.drawRange.count,index.count)
       if(mesh===env.terrain||mesh.parent===env.terrain)ground+=n
       else assets+=n
     })
-    if(!env.terrain.geometry.index.count||!ground||!assets)throw Error('Spawn view missing terrain or scenery')
+    if(!env.terrain.geometry.index.count||!webgl&&(!ground||!assets))throw Error('Spawn view missing terrain or scenery')
     samples.sort((a,b)=>a-b)
     const op=s.operation
     return {time:s.night?'night':'day',operation:op?{name:op.name,seed:op.seed,stages:op.stages.length}:null,
-      guards:s.territory?.active[1]??s.guards.length,friendlies:s.territory?.active[0]??s.friendlies.length,lights:env.night?.lights.length||0,
-      renderer:renderer.simd?'SIMD':renderer.fast?'Wasm':'JS',resolution:[view.canvas.width,view.canvas.height],
-      spawnTriangles:{terrain:ground/3,scenery:assets/3},deployMs,readyMs,frames,
+      guards:s.territory?.active[1]??(s.forces?s.guards.filter(g=>g.hp>0).length:s.guards.length),friendlies:s.territory?.active[0]??s.friendlies.length,lights:env.night?.lights.length||0,
+      renderer:webgl?'WebGL2':renderer.simd?'SIMD':renderer.fast?'Wasm':'JS',resolution:[view.canvas.width,view.canvas.height],
+      ...(webgl?{quality:view.quality,assets:env.assetQuality,driver:renderer.driver}:
+        {spawnTriangles:{terrain:ground/3,scenery:assets/3}}),deployMs,readyMs,frames,
       meanMs:round(samples.reduce((a,b)=>a+b,0)/frames),p95Ms:round(samples[Math.ceil(frames*.95)-1]),
       meanTriangles:Math.round(triangles/frames),meanCalls:Math.round(calls/frames),
       wasmMiB:round((renderer.fast?.memory.buffer.byteLength||0)/1048576)}
+  }
+
+  // Step the authoritative game between rendered samples. The separate
+  // interaction probe may position an actor only after this run and capture.
+  async function combat({fire,seconds}){
+    const {sim:s,view}=app,inputs=s.inputs[0],d=s.forces,rows=[]
+    const start=s.time,shots=s.stats.shots
+    let peak=0
+    for(let i=0;i<seconds*30&&s.status==='live';i++){
+      inputs.fire=i===0&&fire!=='quiet'
+      if(fire!=='quiet')inputs.pitch=.65
+      s.step(tick)
+      let active=0
+      for(const u of s.combatants)if(u.side>=2&&u.hp>0)active++
+      peak=Math.max(peak,active)
+      if(active>d.cap)throw Error('Deployment exceeded the shared AI budget')
+      if(i%60===0||i===seconds*30-1){
+        view.remember()
+        await view.render(tick,app.input.sample(0))
+        checkFrame()
+        const {triangles,calls}=view.renderer.info.render
+        rows.push({second:round(s.time-start),active,triangles,calls})
+      }
+    }
+    if(fire!=='quiet'&&s.stats.shots===shots)throw Error('The test weapon did not fire')
+    return {status:s.status,elapsed:round(s.time-start),peak,rows,
+      groups:d.groups.map(({spec,deployed,starting,remaining,awareness,units})=>{
+        const active=units.filter(u=>u.hp>0).length
+        if(deployed-starting!==spec.reserve-remaining||active>spec.cap)throw Error('Incorrect accounting for '+spec.id)
+        return {id:spec.id,active,deployed,remaining,awareness}
+      }),trace:d.trace}
   }
 
   function views(names){
@@ -236,5 +279,5 @@ globalThis.inspection=(()=>{
     if(!accepted)throw Error('No response from '+kind+' objective')
     return {kind,positioned:true,state:goal.contested?'contested':'triggered'}
   }
-  return {deploy,ready,smoke,views,capture,interact}
+  return {deploy,ready,smoke,combat,views,capture,interact}
 })()

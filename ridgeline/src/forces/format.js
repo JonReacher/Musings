@@ -119,7 +119,8 @@ export function forceBudget(map){
   const plans=map.operations??[]
   const count=Math.max(guards,...plans.map(op=>op.posts.length))
   const authored=Math.max(guards,...plans.map(op=>Math.min(op.cap,op.posts.length)))
-  let initial=authored,allocated=count,peak=authored
+  const opening=Math.max(guards,...plans.map(op=>op.posts.filter(p=>!p.stage).length))
+  let initial=opening,allocated=count,peak=authored
   for(const g of groups)if(g.enabled){
     initial+=strength(g)
     allocated+=slots(g)

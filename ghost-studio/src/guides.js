@@ -9,6 +9,7 @@ import {actors,dist,fieldTypes,item,pos,singles,size,TAU} from '../../ridgeline/
 import {EXFIL} from '../../ridgeline/src/sim.js'
 import {siteGuides} from './site-guides.js'
 import {effectGuides} from './effect-guides.js'
+import {forceGuides} from './force-guides.js'
 import {battleGuides} from './battle-guides.js'
 import {brushGuides} from './asset-controls.js'
 import {overviewPoints} from './operation-guides.js'
@@ -158,6 +159,11 @@ export function guides(view,ed){
   if(view.markers&&!view.pose.aim){
     const rim=loop.map(([x,z])=>pos(x*bound,z*bound))
     path([...rim,rim[0]],'#ffcf80a8',1.4,[8,7])
+  }
+  if(ed.forcePanel){
+    if(view.markers)forceGuides(ed.forcePanel,view)
+    c.restore()
+    return
   }
   if(ed.battlePanel){
     if(view.markers)battleGuides(ed.battlePanel,view)

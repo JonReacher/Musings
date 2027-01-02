@@ -103,13 +103,14 @@ export function advanceEntries(sim,activate){
 // Bypass that waypoint after a sustained stall and let navigation replan
 // from the soldier's actual location. Never relocate or credit a stalled unit.
 export function marchGoal(sim,u){
-  const {time,battlefield:b}=sim,route=b.config.territory.sides[u.group.f].route
+  const {time,battlefield:b}=sim,route=u.approach??b.config.territory.sides[u.group.f].route
   const stop=route[u.march]
   if(dist2(u,u.lastPosition)>2**2){
     u.lastPosition=pos(u.x,u.z)
     u.lastAdvance=time
   }
   if(!stop){
+    if(u.force)return u.goal
     const zone=b.config.territory
     if(time-u.lastAdvance>9&&dist2(u,zone)>zone.radius**2){
       const lane=(b.sectors.indexOf(u.group.point)+1+u.rank)%b.sectors.length

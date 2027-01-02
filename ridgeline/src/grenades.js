@@ -101,7 +101,7 @@ function burst(sim,g,spec){
     return
   }
   const {x,y,z}=g
-  sim.soundAt(g,spec.damage?18:8)
+  sim.soundAt(g,spec.damage?18:8,spec.damage?'blast':'disturbance')
   sim.emit('canister',{x,y,z})
   if(spec.smoke)placeSite(sim.environmentFx,'environment.smoke',{x,y,z,radius:spec.radius,duration:spec.smoke,screen:true})
   if(spec.damage){g.burning=true;g.age=g.tick=0}
