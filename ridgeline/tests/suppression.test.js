@@ -144,7 +144,7 @@ test('the sight, projectile and corrected guest agree during suppression, includ
   close(p.suppression,2/3)
   close(next.suppression,1/6)
   s.inputs[1]=neutral()
-  s.damage(s.guards[0],next,60)
+  s.damage(s.guards[0],next,60,false,'blast')
   close(next.suppression,0)
 })
 

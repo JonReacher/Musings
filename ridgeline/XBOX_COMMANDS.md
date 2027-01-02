@@ -72,6 +72,8 @@ With no planned stops for your selection, **LT + RS click** gives **Move here** 
 | Lean without stepping | Hold LT + B and tilt LS left or right |
 | Mount a fitted bipod | Stop at a flat waist-high ledge and hold LT |
 | Go prone or rise | With sights down, press X then immediately tap B while holding X |
+| Bandage | Release LT, hold X and immediately hold A. Stay still and keep both held until stabilized (3 seconds by default) |
+| Recover dropped primary | After a dressing brings you above critical blood, press A beside your weapon |
 | Brace away from cover | Crouch with B and stop moving |
 | Vault low cover | A facing a barrier, sandbags, low wall or fence |
 | Cycle ammunition and reload | Release LT and press X + Y together |

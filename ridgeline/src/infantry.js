@@ -111,7 +111,7 @@ function matches(rig,weapon,stowed){
 }
 function equip(actor,u){
   if(actor.scout)return
-  const weapon=weaponFor(u),stowed=u.side<2?weaponFor(u,true):null
+  const weapon=weaponFor(u),stowed=u.side<2&&!u.drop?weaponFor(u,true):null
   if(matches(actor.rig,weapon,stowed))return
   if(actor.level>=0)actor.levels[actor.level].visible=false
   const slot=weapon.pistol?'pistol':'primary'

@@ -97,10 +97,12 @@ test('a prone commander crawls, cannot lean or sprint, and has a low, elongated 
   assert.equal(sweep(.35,.29).zone,'chest')
   assert.equal(sweep(1.45,.15).zone,'legs')
   assert(assessExposure(s.world,g,p).mark.y<.4)
-  // A hit is still lethal at the start of an engagement.
+  // A catastrophic head hit is still lethal at the start of an engagement.
+  s.random=()=>0
   launch(s,g,0,Math.atan2(up(p)-up(g)+.07,25)-g.primary.zeroAngle)
   advanceRounds(s,.06)
   assert.equal(p.hp,0)
+  assert(p.dead)
 })
 
 test('crossfire on one target produces repeated passes with bounded opening hits and dangerous sustained fire',t=>{

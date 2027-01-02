@@ -200,7 +200,7 @@ test('an empty pair after takeover drops only its own IDs, even before the next 
   const s=field(),p=s.players[0],[a,b]=s.squads[0]
   s.order(0,1,'silent')
   assert(tag(s,0,1));assert(tag(s,3,2))
-  s.damage(s.guards[0],b,MAX_HP);s.damage(s.guards[0],p,MAX_HP)
+  s.damage(s.guards[0],b,MAX_HP,false,'blast');s.damage(s.guards[0],p,MAX_HP,false,'blast')
   assert(s.switchSoldier(0,a.id))
   assert.deepEqual(s.sync[0].targets,[{id:s.guards[3].id,number:2,mask:2}])
   assert.deepEqual(s.sync[0].assignments,[0,0,2,2])

@@ -14,7 +14,7 @@ export const hudGroups={
     weapon:['Weapon & ammunition','Count after firing or swapping, during reloads and when low'],
     secondary:['Stowed weapon','Spare weapon on a swap'],
     kit:['Equipment','Charges while equipped or on cooldown'],
-    health:['Health & stance','Health when wounded or down'],
+    health:['Health & stance','Health, bleeding and bandage progress'],
     optics:['Optics & vision','Power and range inside the lens'],
     tool:['Equipment targeting','Landing point and safety warnings']
   },

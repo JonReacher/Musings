@@ -168,7 +168,7 @@ function activate(sim,u,q,source,opening){
     moving:0,stress:0,injuryTime:0,blastTime:0,pinTime:0,suppression:0,pressureHold:0,pressureTime:0,
     hit:0,flash:0,aim:false,aimTarget:null,threat:null,target:null,last:null,
     alert:0,known:0,tagged:0,firedUntil:0,phase:'advance',path:[],routeTime:0,coverAfter:0,
-    shelter:null,crouch:false,sprinting:false,failed:false,returning:false,settle:0,
+    shelter:null,prone:false,crouch:false,sprinting:false,failed:false,returning:false,settle:0,
     reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
     goal:goal??(sim.territory?post(sim,u,b.points[point]):position(sim,b.points[point],u.rank,f,b.random))})
   equip(u,u.rank,u.force?u.force.spec.policy==='territorial':sim.territory)
@@ -467,7 +467,9 @@ export function advanceBattle(sim,dt){
     const u=b.units[b.cursor++%b.units.length]
     if(!u.hp)continue
     if(budget&&time>=u.thinkAt){choose(sim,u);budget--}
+    u.prone=!!(u.suppression>=.9&&u.crouch&&u.target!=null&&u.retreat<=time&&!u.sprinting&&!u.shelter&&sim.world.crawlClear(u.x,u.z,u.yaw))
     advance(sim,u,dt)
+    if(!u.crouch||u.sprinting)u.prone=false
   }
   if(b.units.length)b.cursor=(b.cursor+5)%b.units.length
 }

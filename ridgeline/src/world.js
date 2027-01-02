@@ -610,13 +610,22 @@ export class World {
     const ya=this.height(a.x,a.z)+ah,yb=this.height(b.x,b.z)+bh
     return this.contrast(a,b,ya,yb)>.15
   }
+  // Keep the rear of the crawl profile on the same side of solid
+  // obstacles as the eyes. Test the shoulder, hips and boots on turns too.
+  crawlClear(x,z,yaw){
+    const dx=-Math.sin(yaw)*.36,dz=Math.cos(yaw)*.36
+    for(let i=1;i<=4;i++){
+      if(this.blocked(x+i*dx,z+i*dz,i===1?.31:.24))return false
+    }
+    return true
+  }
   move(a,dx,dz,r=.35){
     // The same non-stacking penalty is used for AI and guest prediction.
     if(this.craters?.some(c=>dist2(c,a)<c.radius**2)){dx*=.68;dz*=.68}
     const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.25)||1
     for(let j=0;j<n;j++){
-      if(!this.blocked(a.x+dx/n,a.z,r))a.x+=dx/n
-      if(!this.blocked(a.x,a.z+dz/n,r))a.z+=dz/n
+      if(!this.blocked(a.x+dx/n,a.z,r)&&(!a.prone||this.crawlClear(a.x+dx/n,a.z,a.yaw)))a.x+=dx/n
+      if(!this.blocked(a.x,a.z+dz/n,r)&&(!a.prone||this.crawlClear(a.x,a.z+dz/n,a.yaw)))a.z+=dz/n
     }
   }
   safe(p,r=.41){

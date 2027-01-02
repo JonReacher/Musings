@@ -29,6 +29,7 @@ function task(s,kind,point,cause='front'){
 }
 function supply(u){
   // Account for a drawn sidearm without swapping it or interrupting a reload.
+  if(u.drop)return
   if(u.drawn)u.spare=u.primary.reserve
   else u.reserve=u.primary.reserve
 }
@@ -101,7 +102,7 @@ function perform(s,kind,point){
       break
     case 'resupply':
       if(s.territory||b.task||p.owner===1||![...s.friendlies,...b.teams[0]].some(u=>
-        u.hp&&(u.drawn?u.spare:u.reserve)<u.primary.reserve))return false
+        u.hp&&!u.drop&&(u.drawn?u.spare:u.reserve)<u.primary.reserve))return false
       break
     default:return false
   }

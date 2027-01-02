@@ -72,7 +72,7 @@ export class RescueTrack{
       }
       return
     }
-    i.sprint=this.events.rescueAt>35
+    i.sprint=this.events.rescueAt>35||p.blood<100&&!i.aim
     const pace=Math.min(1,dist(p,target)/((i.sprint?6.4:3.95)*STEP))
     const angle=bearing(p,target)-i.yaw
     i.x=Math.sin(angle)*pace;i.z=Math.cos(angle)*pace
@@ -145,7 +145,8 @@ export class RescueTrack{
       if(enemy&&!p.trigger&&Math.abs(diff(desired,i.yaw))<.014&&Math.abs(elevation-i.pitch)<.012)i.fire=true
     }
     if(k===855||k===1270)sim.reload(0)
-    this.drive(t,i)
+    if(p.bleeding&&!i.fire&&!i.aim){i.bandage=true;i.prone=true}
+    else this.drive(t,i)
     if(t>=29&&!sim.saved&&!sim.release&&sim.nextInteraction(0)?.action==='vip')sim.interact(0)
     this.input=sim.inputs[0]=i
     sim.step(STEP)

@@ -7,7 +7,7 @@ const field=all+' wheel map',menu='menu editor setup arm inspect range rangeAds 
 // These states have to survive a simulation sample. A tap or wheel tick
 // would turn them on and back off before the game could observe them.
 const sustained=new Set(['forward','backward','left','right','lookUp','lookDown','lookLeft','lookRight',
-  'aim','rangeAim','sprint','crouch','hud','mapFine','leanLeft','leanRight','grenade','accelerate','reverse'])
+  'bandage','aim','rangeAim','sprint','crouch','hud','mapFine','leanLeft','leanRight','grenade','accelerate','reverse'])
 let section,context
 function group(title,when){section=title;context=when}
 function bind(id,name,keys='',pad='',options={}){
@@ -32,7 +32,7 @@ bind('left','Strafe left','KeyA')
 bind('right','Strafe right','KeyD')
 bind('sprint','Sprint','ShiftLeft ShiftRight','!Pad10',{padWhen:'field',toggle:true})
 bind('crouch','Crouch','!KeyC !ControlLeft','~Pad1',{padWhen:rifle,toggle:true})
-bind('prone','Go prone / rise','KeyG','Pad2+Pad1',{when:rifle,padWhen:'field'})
+bind('prone','Go prone / rise','KeyG Alt+Mouse1','Pad2+Pad1',{when:rifle,padWhen:'field'})
 bind('vault','Vault','Space','Pad0',{when:rifle})
 bind('leanLeft','Lean left','Comma Mouse3','',{when:rifle})
 bind('leanRight','Lean right','Period Mouse4','',{when:rifle})
@@ -43,6 +43,7 @@ bind('aim','Aim down sights','Mouse2','Pad6',{when:rifle+' tool',toggle:true})
 bind('reload','Reload','KeyR','~Pad2',{when:rifle+' tool',padWhen:'field'})
 bind('ammo','Cycle ammunition','KeyI','Pad2+Pad3',{padWhen:'field'})
 bind('swap','Swap weapon','KeyY','~Pad3')
+bind('bandage','Hold to bandage','KeyK Alt+Mouse3','Pad2+Pad0',{padWhen:'field'})
 bind('interact','Interact / revive','KeyE','Pad0',{when:rifle+' tool',padWhen:rifle})
 bind('knife','Silent takedown','KeyV','Pad11',{padWhen:'field'})
 bind('power','Change scope power','KeyN','Pad8',{padWhen:'variable'})
@@ -252,7 +253,7 @@ export function cleanBindings(raw,migrate=false){
   }
   // Existing profiles may have assigned a newly introduced shortcut.
   // Leave that action intact, including its alternate, across upgrades.
-  if(migrate)for(const id of ['leanLeft','leanRight','ammo','grenade','grenadeNext','grenadePrev','grenadeThrow','grenadeCancel','swap','switch','crouch','prone','accelerate','reverse','quick']){
+  if(migrate)for(const id of ['leanLeft','leanRight','ammo','grenade','grenadeNext','grenadePrev','grenadeThrow','grenadeCancel','swap','switch','crouch','prone','bandage','accelerate','reverse','quick']){
     for(let i=0;i<4;i++){
       const key=id+'.'+i
       if(!Object.hasOwn(result,key)&&conflicts({bindings:result},id,i,slotDefault({},id,i)).length)result[key]=null

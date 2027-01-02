@@ -1,3 +1,4 @@
+import {issueMedical} from './injury.js'
 import {bearing,clamp,diff,dist,dist2,lerp,point} from './world.js'
 import {base,eye,up,MAX_HP,assisting} from './combat.js'
 import {contact,GRAVITY} from './ballistics.js'
@@ -18,6 +19,7 @@ export function issueEquipment(sim,squads){
     const choices=normalizeSquad(squads?.[side])
     for(const [i,u] of roster.entries()){
       const {kit,primary,sidearm}=loadout(choices[i])
+      issueMedical(u,sim.firefight)
       u.kit=kit.id
       u.primary=primary;u.sidearm=sidearm;u.drawn=false
       u.stowed=sidearm.mag;u.spare=sidearm.reserve
@@ -156,7 +158,10 @@ export function advanceEquipment(sim,dt){
 }
 
 function recipients(sim,u,kind,radius){
-  return sim.friendlies.filter(v=>v.hp>0&&(kind==='medkit'?v.hp<MAX_HP:v.reserve<weaponFor(v).reserve||v.spare<weaponFor(v,true).reserve)&&
+  const eligible=kind==='medkit'?
+    v=>needsDressing(v)&&(u.role==='leader'||sim.time>=v.aidAfter):
+    v=>v.reserve<weaponFor(v).reserve||!v.drop&&v.spare<weaponFor(v,true).reserve
+  return sim.friendlies.filter(v=>v.hp>0&&eligible(v)&&
     dist2(v,u)<=radius**2&&(u===v||sim.world.clear(v,u,.03)&&sim.world.visible(u,v,eye(u),eye(v)-.25)))
 }
 
@@ -165,7 +170,7 @@ export function equipmentProblem(sim,u,hand=false){
   if(!hand&&!u.charges)return 'No charges left'
   if(!hand&&u.toolCool>0)return 'Ready in '+(Math.ceil(u.toolCool*10)/10).toFixed(1)+' s'
   if(u.reload)return 'Reloading'
-  if(u.vault||u.zoom||u.melee||u.sprinting||u.cool||u.attending!=null||u.rescue!=null||
+  if(u.bandage||u.vault||u.zoom||u.melee||u.sprinting||u.cool||u.attending!=null||u.rescue!=null||
     assisting(sim,u)||sim.friendlies.some(v=>v.reviver===u.id))return 'Soldier busy'
   return ''
 }
@@ -189,7 +194,7 @@ function planTool(sim,u,yaw,pitch,draw=false){
   if(!Number.isFinite(yaw)||!Number.isFinite(pitch)){p.reason='Invalid aim';return plan}
   if(kind==='medkit'||kind==='ammo'){
     const list=plan.targets=recipients(sim,u,kind,radius)
-    if(!list.length)p.reason=kind==='medkit'?'No wounded soldiers in reach':'Nearby reserves full'
+    if(!list.length)p.reason=kind==='medkit'?u.bleeding?'Bandage first':'No stabilized wounds in reach':'Nearby reserves full'
     else{
       p.label=(kind==='medkit'?'Treat ':'Resupply ')+list.length+(list.length===1?' soldier':' soldiers')
       if(draw)p.recipients=list.map(v=>v===u?'You':v.name)
@@ -246,13 +251,13 @@ function commit(sim,u,{kind,targets,preview:p,shot}){
     for(const v of targets){
       if(kind==='medkit'){
         const added=Math.min(MAX_HP-v.hp,MEDICAL_HP)
-        v.hp+=added;sim.stats.healedHP+=added
+        v.hp+=added;v.blood=Math.min(100,v.blood+MEDICAL_HP);sim.stats.healedHP+=added
       }else{
         const w=weaponFor(v)
         const added=Math.min(w.reserve-v.reserve,w.mag*AMMO_MAGS)
         v.reserve+=added
         const other=weaponFor(v,true)
-        const spare=Math.min(other.reserve-v.spare,other.mag*AMMO_MAGS)
+        const spare=v.drop?0:Math.min(other.reserve-v.spare,other.mag*AMMO_MAGS)
         v.spare+=spare;sim.stats.roundsShared+=added+spare
       }
     }
@@ -282,14 +287,15 @@ export function useTool(sim,side,yaw,pitch){
   return commit(sim,u,planTool(sim,u,yaw??u.yaw,pitch??u.pitch))
 }
 
-const wounded=v=>v.hp>0&&v.hp<=MAX_HP-15
-const lowAmmo=v=>v.hp>0&&(v.reserve<=weaponFor(v).mag||v.spare<=weaponFor(v,true).mag)
+const needsDressing=v=>!v.bleeding&&(v.hp<MAX_HP||v.blood<100)
+const wounded=v=>v.hp>0&&!v.bleeding&&(v.hp<=MAX_HP-15||v.blood<=70)
+const lowAmmo=v=>v.hp>0&&(v.reserve<=weaponFor(v).mag||!v.drop&&v.spare<=weaponFor(v,true).mag)
 export function aidTeam(sim,u,o){
   if(!u.charges||u.toolCool||u.cool||u.reload||u.stress||o.preSync!=null||u.shelter)return
   const medical=u.kit==='rifleman',supply=u.kit==='support'
   if(!medical&&!supply||u.target!=null||o.mode!=='hold'&&o.mode!=='follow')return
   if(assisting(sim,u))return
-  const urgent=medical?wounded:lowAmmo
+  const urgent=medical?v=>wounded(v)&&sim.time>=v.aidAfter:lowAmmo
   if(!sim.friendlies.some(urgent))return
   const plan=planTool(sim,u,u.yaw,u.pitch)
   if(!plan.preview.reason&&plan.targets.some(urgent)){

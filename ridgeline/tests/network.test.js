@@ -350,7 +350,7 @@ test('scenery beyond 640 requires a capable guest and travels in normal mission 
 
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
-  for(const v of [3,4,5,6,7,8,9,10,11,12,13,14,15]){
+  for(const v of [3,4,5,6,7,8,9,10,11,12,13,14,15,16]){
     const previous=new EventEmitter(),packets=[]
     Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
     h.bind(previous)
@@ -1137,7 +1137,7 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,16)
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,17)
   const plans=[[1,1],[1,0],[1,2],[1,2]] // A fourth ID exceeds the three-person roster.
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
@@ -2399,4 +2399,44 @@ test('Bravo sends prone intent and predicts the same crawl under the host firefi
   ticks(h,g,4)
   h.sendState()
   assert(!host.players[1].prone&&!guest.players[1].prone)
+})
+
+test('Bravo can bandage from a prone crawl and reconnect with the same detached rifle and wounds',t=>{
+  const [h,g]=deploy(t,{...emptyMap(),firefight:{bleedSeconds:12,bandageSeconds:2}})
+  const host=h.app.sim,guest=g.app.sim,p=host.players[1],q=guest.players[1]
+  for(const a of host.friendlies)a.charges=0
+  p.ammo=12;p.reserve=33
+  host.damage({side:2,x:0,z:20},p,45)
+  h.sendState()
+  ticks(h,g,30,{...neutral(),prone:true,z:1})
+  h.sendState()
+  assert(p.prone&&q.prone&&q.bleeding===7.5)
+  assert(Math.abs(p.moving-q.moving)<.06)
+  ticks(h,g,205,{...neutral(),prone:true})
+  const input={...neutral(),prone:true,bandage:true}
+  ticks(h,g,20,input)
+  h.sendState()
+  assert(p.bandage>0&&p.bandage===q.bandage)
+  assert(q.drawn&&q.drop&&q.drop.ammo===12&&q.drop.reserve===33)
+  assert.deepEqual(q.drop,p.drop)
+  assert(!q.stowed&&!q.spare)
+  assert(!host.swapWeapon(1))
+  const rejoined=new Replica(new Mission(host.map,{coop:true}))
+  assert(rejoined.accept(snapshot(host,0)))
+  assert.deepEqual(rejoined.sim.players[1].drop,p.drop)
+  for(const mutate of [a=>a.medical[p.id][0]=-1,a=>a.medical[p.id][1]=Infinity,
+    a=>a.medical[p.id][7]=900,a=>a.units[p.id][30]=0,a=>a.units[p.id][32]=30]){
+    const packet=snapshot(host,0)
+    mutate(packet)
+    assert(!rejoined.accept(packet))
+    assert.deepEqual(rejoined.sim.players[1].drop,p.drop)
+  }
+  ticks(h,g,42,input)
+  h.sendState()
+  assert(!q.bleeding&&!q.bandage&&q.blood===p.blood&&q.blood<30)
+  assert(host.switchSoldier(1))
+  h.sendState()
+  assert.notEqual(guest.players[1].id,q.id)
+  assert.equal(q.blood,p.blood)
+  assert.deepEqual(q.drop,p.drop)
 })

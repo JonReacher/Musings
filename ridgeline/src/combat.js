@@ -11,13 +11,14 @@ export const OPTICS=[3,6,9], TAG_TIME=25, KNIFE_TIME=.72, VAULT_TIME=.7
 export {weaponDamage}
 export const rifleDamage=range=>weaponDamage(WEAPONS.carbine,range)
 export const downed=u=>u?.side<2&&u.hp<=0&&!u.dead
-export const secondsLeft=u=>Math.max(0,Math.ceil(BLEED_OUT-u.down-1e-8))
+const rescueTime=u=>Math.min(BLEED_OUT-u.down,u.bleeding?u.blood/u.bleeding:Infinity)
+export const secondsLeft=u=>Math.max(0,Math.ceil(rescueTime(u)-1e-8))
 export {eye,base,up}
 export const searchFor=(s,u)=>s.intel?.find(site=>site.search?.helper===u.id)
 export const assisting=(s,u)=>s.release?.helper===u.id||!!searchFor(s,u)
 
 export function takedownTarget(sim,p,yaw=p.yaw){
-  if(p.transport!=null||!p.knife||p.hp<=0||p.zoom||p.vault||p.sprinting||p.melee>0||p.reload>0||p.cool>0)return null
+  if(p.bandage||p.transport!=null||!p.knife||p.hp<=0||p.zoom||p.vault||p.sprinting||p.melee>0||p.reload>0||p.cool>0)return null
   let target=null,best=2.1**2
   for(const g of sim.guards){
     const d=dist2(p,g)
@@ -90,10 +91,10 @@ export function chooseMedic(sim,patient,candidates){
   if(!downed(patient))return null
   let best=Infinity,medic=null
   for(const a of candidates){
-    if(a.hp<=0||a.transport!=null||a.melee||a.vault||assisting(sim,a))continue
+    if(a.hp<=0||a.bandage||a.transport!=null||a.melee||a.vault||assisting(sim,a))continue
     if(patient.reviver===a.id)return a
     const distance=dist(a,patient)
-    if(distance/4.5+REVIVE_TIME>BLEED_OUT-patient.down+.5)continue
+    if(distance/4.5+REVIVE_TIME>rescueTime(patient)+.5)continue
     const cost=distance+(a.stress>0?10:0)+(a.hp<=25?4:0)
     if(cost<best&&sim.world.nav.reachable(a,patient)){medic=a;best=cost}
   }
@@ -107,7 +108,7 @@ export function autoRescues(sim,side,clear){
   const squad=sim.squads[side],lead=sim.players[side]
   if(!downed(lead)&&(!clear||!squad.some(downed)))return
   const jobs=[]
-  const patients=sim.rosters[side].filter(downed).sort((a,b)=>b.down-a.down)
+  const patients=sim.rosters[side].filter(downed).sort((a,b)=>rescueTime(a)-rescueTime(b))
   for(const patient of patients){
     if(patient!==lead&&!clear||patient.treatedAt===sim.time||
       sim.friendlies.some(a=>a.hp>0&&a.rescue===patient.id))continue

@@ -52,7 +52,7 @@ test('60 HP, two M4A1 chest hits at mission ranges and no regeneration on any di
   }
 })
 
-test('human and AI headshots are lethal to guards and down friendlies, including a human',()=>{
+test('headshots kill guards, down friendly-fire victims and severely wound squad members under hostile fire',()=>{
   const s=field([item('guard',-9,49)],{coop:true})
   const p=s.players[0],g=s.guards[0],a=place(s.squads[0][0],-9,53)
   aim(p,a);s.shoot(0);resolveShot(s)
@@ -64,9 +64,11 @@ test('human and AI headshots are lethal to guards and down friendlies, including
     const target=f.units.find(u=>u.role===role)
     const shooter=role==='guard'?f.squads[0][1]:f.guards[0]
     place(target,0,0);place(shooter,0,12)
+    f.random=()=>.5
     aim(shooter,target)
     launch(f,shooter,shooter.yaw,shooter.pitch);resolveShot(f)
-    assert.equal(target.hp,0)
+    if(role==='guard')assert.equal(target.hp,0)
+    else assert(target.hp>0&&target.bleeding>3)
     assert.equal(target.dead,role==='guard')
     assert.equal(f.events.findLast(e=>e.type==='damage').head,true)
   }
@@ -213,7 +215,7 @@ test('medics wait out an exposed approach and route directly to a casualty when 
   s.order(0,0,'silent')
   // Keep the threat alive while the approaches are exposed.
   for(const u of s.squads[0])u.cool=2
-  s.damage(g,p,60);g.firedUntil=5
+  s.damage(g,p,60,false,'blast');g.firedUntil=5
   ticks(s,10)
   assert.equal(a.x,p.x-4);assert.equal(a.attending,null);assert.equal(p.revive,0)
   a.path=[pos(-29,57)];a.routeTime=1
