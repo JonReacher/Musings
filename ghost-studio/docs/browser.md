@@ -65,7 +65,7 @@ The single JSON result includes `chunks`, `transferUnits` in UTF-16 code units, 
 ## Deployment checks
 
 ```sh
-python3 ghost-studio/headless/browser.py ghost-studio/examples/forces/alder-green.json --webgl --coop --fire loud --seconds 12 --frames 3 --out alder-shots --views spawn,aerial,street --camera bank,-27,2,42,-46,1,62
+python3 ghost-studio/headless/browser.py ghost-studio/examples/forces/alder-green.json --webgl --coop --fire loud --seconds 12 --frames 3 --out alder-shots --views spawn,aerial,street --camera bank,-27,2,42,-46,1,62 --camera orchard,-122,6,258,-160,1,220 --camera exit,14,3,-395,21,1,-453
 python3 ghost-studio/test-forces.py
 ```
 

@@ -1,3 +1,5 @@
+import {skyHorizon,thermalAmbient,thermalReach} from './atmosphere.js'
+
 // Local camera modes. A thermal sample belongs to a visible surface, so
 // teammates, patrols and the captive all go through the same depth test.
 export const NORMAL=0,NIGHT=1,THERMAL=2
@@ -107,10 +109,10 @@ export class Sensor {
       }
     }
   }
-  apply(rgb,mode,clock,gain=1,depth=null,simd=null,scratch=0){
+  apply(rgb,mode,clock,gain=1,depth=null,simd=null,scratch=0,density=0){
     if(!mode)return
     const {aperture,response,step,cols,bloom,w,h}=this
-    const seed=sensorSeed(clock)
+    const seed=sensorSeed(clock),fog=depth?density/thermalReach**2:0
     if(mode===NIGHT){
       for(let i=0;i<256;i++){
         // Compress bright lamp pools as the gain rises after dark.
@@ -122,7 +124,7 @@ export class Sensor {
     if(simd){
       new Uint8Array(simd.memory.buffer,scratch,this.tables.length).set(this.tables)
       const mask=scratch+aperture.byteOffset
-      if(mode===THERMAL)simd.whiteHot(mask,seed,!!depth)
+      if(mode===THERMAL)simd.whiteHot(mask,seed,!!depth,fog,thermalAmbient,1/skyHorizon)
       else simd.intensify(mask,seed,this.shift,cols)
       return
     }
@@ -135,7 +137,11 @@ export class Sensor {
         const sky=depth&&depth[i]===0
         const fire=Math.max(0,r-b-98)*Math.max(0,r-212)>>5
         const ambient=sky?57-(l>>2):14+(l>>1)+((r-b)>>3)+fire
-        const signal=ambient+(255-(c>>>24))
+        let signal=ambient+(255-(c>>>24))
+        if(fog){
+          const q=depth[i]||1/skyHorizon,t=q*q/(q*q+fog)
+          signal=Math.round(thermalAmbient+(Math.min(255,signal)-thermalAmbient)*t*t)
+        }
         const level=Math.min(255,Math.max(0,signal+(noise(i,seed)>>7)))
         rgb[i]=whiteHot[(level*aperture[i]+128)>>8]
       }

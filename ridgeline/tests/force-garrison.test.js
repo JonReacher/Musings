@@ -61,7 +61,7 @@ test('a witness can raise a local alert without identifying a hidden shooter',()
 })
 test('loud fire activates multiple concealed rooms, walks doors, then keeps spent reserves spent',()=>{
   const s=game(),[a,b]=s.forces.groups,patrol=a.units[1],assigned={...patrol.patrol}
-  const groups=new Set(),entries=new Map(),orders=structuredClone(s.teams),n=s.units.length
+  const groups=new Set(),entries=[],orders=structuredClone(s.teams),n=s.units.length
   loud(s)
   assert.equal(a.awareness,'alerted')
   assert.equal(a.remaining,6)
@@ -69,27 +69,29 @@ test('loud fire activates multiple concealed rooms, walks doors, then keeps spen
   assert(!reinforce(s,1,pos(0,0)))
   for(let i=0;i<30*19;i++){
     s.step(1/30)
-    for(const u of a.units)if(u.battle&&u.hp&&!entries.has(u)){
-      const record=s.forces.trace.find(v=>v.slot===u.id)
+    // A blocked door can delay the next wave long enough to reuse a
+    // fallen soldier's slot. Check every admission, including reused IDs.
+    for(const record of s.forces.trace)if(record.reason==='activated'&&record.time===s.time){
+      const u=s.units[record.slot]
       assert(record.time>=2&&dist2(u,record)<.25)
       assert(!exposed(s,record,a.spec.clearance,'infantry'))
       assert.equal(s.world.roomAt(record.x,record.z).forceId,u.source)
       assert(u.group.units.includes(u)&&u.group.force===a)
       assert.equal(u.target,null)
       groups.add(u.source)
-      entries.set(u,record)
+      entries.push(u)
     }
   }
   assert.deepEqual(groups,new Set(['mill','cottage']))
-  assert.equal(entries.size,6)
-  assert([...entries.keys()].some(u=>u.march===2&&!s.world.roomAt(u.x,u.z)))
+  assert.equal(entries.length,6)
+  assert(entries.some(u=>u.march===2&&!s.world.roomAt(u.x,u.z)))
   assert.equal(a.remaining,0)
   assert.equal(a.deployed,8)
   assert.equal(b.remaining,2)
   assert.deepEqual(patrol.patrol,assigned)
   assert.equal(s.units.length,n)
   assert.deepEqual(s.teams,orders)
-  for(const u of entries.keys())s.damage(s.players[0],u,1000)
+  for(const u of new Set(entries))s.damage(s.players[0],u,1000)
   s.players[0].z=75;step(s,4);s.players[0].z=54
   loud(s);step(s,8)
   assert.equal(a.deployed,8)
@@ -100,7 +102,11 @@ test('response is measured from the event to each building, with no sector-wide 
   g.response=12;g.posts=[];g.area.x=11;g.area.radius=40
   const s=game(m),[a,b]=s.forces.groups
   s.soundAt(pos(-14,7),40,'blast')
-  step(s,10)
+  step(s,8)
+  assert(a.sources[0].remaining<3)
+  assert.equal(a.sources[1].remaining,3)
+  // A casualty outside the mill can defer the last admission by nine seconds.
+  step(s,8)
   assert.deepEqual(a.sources.map(v=>v.remaining),[0,3])
   assert.equal(b.remaining,2)
   assert.equal(a.remaining,3)
@@ -182,4 +188,86 @@ test('blocking all real exits holds a wave until a route out of the room reopens
     assert.deepEqual(u.approach[1],source.exits[0].exit)
     assert.equal(u.source,source.building)
   }
+})
+
+test('reserves follow uncertain bearings, spread out and keep walking after contact is lost',()=>{
+  const s=game(),[pool]=s.forces.groups
+  s.fogOverride=25
+  loud(s)
+  const source=pool.sources[0],report={...source.alert}
+  assert.notDeepEqual(report,pos(s.players[0].x,s.players[0].z))
+  assert(report.z>30)
+  s.players[0].x=21
+  assert.deepEqual(source.alert,report)
+  step(s,12)
+  const deployed=pool.units.filter(u=>u.battle&&u.hp)
+  assert.equal(deployed.length,6)
+  assert(deployed.every(u=>u.target==null))
+  const initial=deployed.map(u=>u.goal)
+  assert(initial.some(p=>dist2(p,initial[0])>18**2))
+  const g=deployed[0],loss=pos(g.goal.x,g.goal.z)
+  // A new death at a planned stop forces an alternate search position.
+  const victim=pool.units[0]
+  Object.assign(victim,loss)
+  s.damage(s.players[0],victim,100)
+  step(s,2)
+  assert(dist2(g.goal,loss)>=6**2)
+  assert(g.hp>0)
+  const last=g.watch
+  s.soundAt(s.players[0],95,'shot')
+  assert.notEqual(g.watch,last)
+  assert.equal(g.target,null)
+  step(s,37)
+  assert(deployed.filter((u,i)=>u.hp&&dist2(initial[i],u.goal)>6**2).length>=4)
+  assert(deployed.some(u=>u.moving>1&&!u.crouch))
+  assert.equal(pool.remaining,0)
+})
+
+test('a loss just outside a door sends the next wave through another exit',()=>{
+  const s=game(),[pool]=s.forces.groups
+  s.fogOverride=25
+  const [source]=pool.sources,door=source.exits[source.door].exit
+  const loss=pos(door.x,door.z+Math.sign(door.z)*4)
+  Object.assign(pool.units[0],loss)
+  s.damage(s.players[0],pool.units[0],100)
+  loud(s)
+  step(s,5)
+  const first=pool.units.filter(u=>u.battle&&u.hp&&u.source===source.building)
+  assert(first.length)
+  for(const u of first){
+    assert(dist2(u.base,loss)>=6**2)
+    assert(dist2(u.goal,loss)>=6**2)
+  }
+})
+
+test('repeated shots update the bearing without holding the searchers in place',()=>{
+  const s=game(),[pool]=s.forces.groups
+  s.fogOverride=25
+  loud(s)
+  step(s,13)
+  const active=pool.units.filter(u=>u.battle&&u.hp)
+  const before=active.map(u=>pos(u.x,u.z))
+  for(let i=0;i<36;i++){
+    s.soundAt(s.players[0],95,'shot')
+    step(s,.5)
+  }
+  assert.equal(pool.remaining,0)
+  assert(active.every(u=>u.target==null&&u.reported>s.time-2))
+  assert(active.filter((u,i)=>dist2(u,before[i])>8**2).length>=3)
+})
+
+test('a casualty covering all entry points defers the room without spending its reserves',()=>{
+  const s=game(),[pool]=s.forces.groups
+  s.fogOverride=25
+  const [source,other]=pool.sources
+  const loss=source.exits[source.door].exit
+  Object.assign(pool.units[0],loss)
+  s.damage(s.players[0],pool.units[0],100)
+  loud(s)
+  step(s,8)
+  assert.equal(source.remaining,3)
+  assert.equal(other.remaining,0)
+  step(s,6)
+  assert.equal(source.remaining,0)
+  assert(pool.units.filter(u=>u.hp&&u.source===source.building).every(u=>dist2(u.goal,loss)>=6**2))
 })

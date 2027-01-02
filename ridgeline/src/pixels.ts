@@ -216,7 +216,7 @@ export function resolve(thermal:bool):void{
 @inline function read4(table:i32,index:v128):v128{
   return sample4(i32x4.add(int4(table),i32x4.shl(index,2)))
 }
-@inline function expose(i:i32,mask:i32,seed:i32,hot:bool,sky:bool,glow:v128):v128{
+@inline function expose(i:i32,mask:i32,seed:i32,hot:bool,sky:bool,glow:v128,fog:f32=0,tint:f32=0,horizon:f32=0):v128{
   const p=v128.load(RGB+(i<<2)),noise=grain4(i,seed)
   const red=v128.and(p,int4(255)),green=v128.and(i32x4.shr_u(p,8),int4(255))
   const blue=v128.and(i32x4.shr_u(p,16),int4(255))
@@ -229,7 +229,15 @@ export function resolve(thermal:bool):void{
     level=i32x4.add(ambient,i32x4.shr_u(fire,5))
     if(sky)level=v128.bitselect(i32x4.sub(int4(57),i32x4.shr_u(light,5)),level,i32x4.eq(v128.load(DEPTH+(i<<2)),int4(0)))
     const heat=i32x4.sub(int4(255),i32x4.shr_u(p,24))
-    level=i32x4.add(level,i32x4.add(heat,i32x4.shr_s(noise,7)))
+    level=i32x4.add(level,heat)
+    if(fog>0){
+      const q=f32x4.max(v128.load(DEPTH+(i<<2)),float4(0))
+      const depth=v128.bitselect(float4(horizon),q,f32x4.eq(q,float4(0)))
+      const qq=f32x4.mul(depth,depth),t=f32x4.div(qq,f32x4.add(qq,float4(fog)))
+      const delta=f32x4.sub(f32x4.convert_i32x4_s(bounded4(level,255)),float4(tint))
+      level=i32x4.trunc_sat_f32x4_s(f32x4.add(float4(tint+.5),f32x4.mul(delta,f32x4.mul(t,t))))
+    }
+    level=i32x4.add(level,i32x4.shr_s(noise,7))
   }else{
     const signal=read4(mask-1024,i32x4.shr_u(light,3))
     const grain=i32x4.shr_s(i32x4.mul(noise,i32x4.sub(int4(480),signal)),13)
@@ -249,10 +257,10 @@ export function resolve(thermal:bool):void{
     if(remaining>2)v128.store32_lane(p+8,rgba,2)
   }
 }
-export function whiteHot(mask:i32,seed:i32,sky:bool):void{
+export function whiteHot(mask:i32,seed:i32,sky:bool,fog:f32,tint:f32,horizon:f32):void{
   if(!ASC_FEATURE_SIMD)return
   const end=width*height
-  for(let i=0;i<end;i+=4)put4(i,expose(i,mask,seed,true,sky,int4(0)),end-i)
+  for(let i=0;i<end;i+=4)put4(i,expose(i,mask,seed,true,sky,int4(0),fog,tint,horizon),end-i)
 }
 export function intensify(mask:i32,seed:i32,shift:i32,cols:i32):void{
   if(!ASC_FEATURE_SIMD)return

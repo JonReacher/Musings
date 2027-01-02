@@ -3,7 +3,7 @@ import {optics,rayVertex,lensFragment} from './optics.js'
 import {nightFragment,nightUniforms,glarePoints} from './night-gl.js'
 import {fireFragment,fireUniforms,fireSprites} from './fire-gl.js'
 import {combatFragment,combatUniforms,setCombatUniforms} from './combat-gl.js'
-import {skyHorizon,mistHorizon} from './atmosphere.js'
+import {skyHorizon,mistHorizon,thermalReach,thermalAmbient} from './atmosphere.js'
 import {sampleMist,mistWidth,mistHeight,mistScale} from './mist.js'
 import {NORMAL,NIGHT,THERMAL,sensorSeed} from './vision.js'
 
@@ -150,7 +150,13 @@ export function createResolve(enhanced=false,night=null,air=null,fire=null,varia
         if(vision==${THERMAL}){
           // A slightly softer detector footprint, including at silhouettes.
           float around=temperature(left)+temperature(right)+temperature(down)+temperature(up);
-          float level=.72*temperature(raw)+.07*around+grain()/32640.;
+          float level=.72*temperature(raw)+.07*around;
+          ${fog?`
+          float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).x;
+          float range=z>=1.?${skyHorizon}.:z<handLens.x?0.:worldLens.z/(worldLens.x-z+worldLens.y);
+          float t=1./(1.+airDensity*range*range/${thermalReach**2});
+          level=mix(${thermalAmbient}./255.,level,t*t);`:''}
+          level+=grain()/32640.;
           gl_FragColor=vec4(vec3(clamp(level,0.,1.)*aperture()),1.);
           return;
         }

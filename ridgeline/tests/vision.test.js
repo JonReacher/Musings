@@ -65,3 +65,17 @@ test('white hot separates skin, clothes and cold metal at the same visible brigh
   assert(green(frame(THERMAL,0xff1044ff,0,1,sky)[center])<40)
   assert(green(frame(THERMAL,0xff1044ff)[center])>230)
 })
+
+test('thermal retains some contrast beyond visible fog and fades far heat toward ambient',()=>{
+  const density=(Math.sqrt(20)-1)/65**2
+  function signal(d,heat,fog=density){
+    const rgb=new Uint32Array(n).fill(0xff404040^(heat<<24))
+    sensor.apply(rgb,THERMAL,0,1,new Float32Array(n).fill(1/d),null,0,fog)
+    return green(rgb[center])
+  }
+  const contrast=d=>signal(d,160)-signal(d,0)
+  assert.equal(signal(1,160),signal(1,160,0))
+  assert(contrast(35)>contrast(65))
+  assert(contrast(65)>160*.05&&contrast(65)<160*.25)
+  assert(contrast(145)<5)
+})

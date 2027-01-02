@@ -3,6 +3,7 @@ import {sightAngles} from './handling.js'
 import {bearing,diff,dist,dist2,eyes,point} from './world.js'
 import {contact,up} from './ballistics.js'
 import {clearShot,assisting} from './combat.js'
+import {sightLimit} from './engagement.js'
 import {focusShot,seesGuard} from './sim.js'
 
 // Numbers belong to a leader, not to a guard's global unit ID. Bit 0 is
@@ -43,7 +44,7 @@ export function guardMarker(sim,side,g){
 }
 
 function sightLine(sim,a,g){
-  if(!a.hp||a.transport!=null||a.rescue!=null||a.attending!=null||assisting(sim,a)||
+  if(!a.hp||dist2(a,g)>sightLimit(sim)**2||a.transport!=null||a.rescue!=null||a.attending!=null||assisting(sim,a)||
     a.cool>0||a.reload>0||!a.ammo||a.melee||a.vault||a.zoom)return null
   // Trace both heights independently. Low cover may leave only the head
   // exposed, and a crossing guard can block an otherwise clear sightline.

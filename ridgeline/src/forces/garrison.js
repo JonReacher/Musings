@@ -1,6 +1,7 @@
+import {heardShot,recentLoss} from '../investigation.js'
 import {bearing,diff,dist2,eye,point,pos} from '../world.js'
 import {issuePatrol} from '../patrol.js'
-import {ENEMY_RANGE} from '../engagement.js'
+import {ENEMY_RANGE,sightLimit} from '../engagement.js'
 import {inside} from './format.js'
 import {diagnostics,request} from './deployment.js'
 import {shelterPlan} from './geometry.js'
@@ -31,9 +32,9 @@ export function prepareGarrison(sim,pool,add,buildings){
 // suppressed. The witness knows where their comrade fell, not who fired.
 export function witnessLoss(sim,victim){
   for(const g of sim.guards){
-    if(!g.hp||g.battle||dist2(g,victim)>ENEMY_RANGE**2||
+    if(!g.hp||g.battle||dist2(g,victim)>Math.min(ENEMY_RANGE,sightLimit(sim))**2||
       Math.abs(diff(g.yaw,bearing(g,victim)))>.91||!sim.world.visible(g,victim,eye(g),1.1))continue
-    if(g.phase!=='engage'){
+    if(g.phase!=='engage'&&!(sim.time<g.heardUntil)){
       g.phase='search';g.look=7;g.routeTime=0;g.last=pos(victim.x,victim.z)
       g.alert=Math.max(.5,g.alert)
     }
@@ -52,14 +53,22 @@ export function localEvent(sim,origin,kind,noise=0){
     const g=pool.spec,quiet=kind==='disturbance'
     const reach=quiet?Math.min(noise,g.response):g.response
     if(dist2(origin,g.area)>(g.area.radius+reach)**2)continue
+    // A defender's own gun and a witnessed casualty can raise the alarm,
+    // but neither should overwrite a recent bearing to incoming fire.
+    const shot=kind==='shot'&&origin.side!==2&&origin.f!==1
+    if(shot)for(const u of pool.units){
+      if(!u.battle||!u.hp||dist2(u,origin)>reach**2||time-u.reported<1.5)continue
+      u.watch=heardShot(sim,u,origin);u.reported=time;u.searchUntil=time+g.alertFor
+    }
     let heard=false
     for(const s of pool.sources){
       if(!s.remaining||dist2(origin,s.at)>reach**2)continue
       heard=true
       if(quiet)continue
-      if(!s.alert||time-s.reported>.75){
-        s.alert=pos(origin.x,origin.z)
+      if(!s.alert||time-s.reported>.75&&(shot||time>s.bearingUntil)){
+        s.alert=shot?heardShot(sim,s.at,origin):pos(origin.x,origin.z)
         s.reported=time
+        s.bearingUntil=shot?time+10:time
       }
       s.until=time+g.alertFor
     }
@@ -106,15 +115,43 @@ export function advanceGarrison(sim,pool){
   pool.awareness='engaged'
 }
 
-// Search a reachable part of the local sector near the sound. Never feed
-// a player reference into section contact or tracking.
-export function investigation(world,source,pool){
-  const {area}=pool.spec,{alert}=source
-  const center=inside(alert,area)?alert:point(area,bearing(area,alert),area.radius*.8)
-  for(let i=0;i<5;i++){
-    const q=point(center,pool.random()*Math.PI*2,3+pool.random()*6)
-    if(inside(q,area)&&!world.roomAt(q.x,q.z)&&!world.blocked(q.x,q.z,.46)&&
-      world.nav.reachable(source.exit,q))return q
+// Sweep the reported side of the sector. Spread successive pairs across
+// different positions, with a smaller sweep for a cramped checkpoint.
+export function investigation(sim,u,from,report){
+  const {world}=sim,{random,spec:{area},units}=u.force
+  const center=inside(report,area)?report:point(area,bearing(area,report),area.radius*.72)
+  const radius=Math.min(36,area.radius*.8)
+  for(let i=0;i<12;i++){
+    const q=point(center,random()*Math.PI*2,radius*(.26+random()*.74))
+    if(!inside(q,area)||dist2(from,q)<Math.min(8,radius*.45)**2||
+      recentLoss(sim,q)||world.roomAt(q.x,q.z)||world.blocked(q.x,q.z,.46))continue
+    if(units.some(a=>a!==u&&a.hp&&dist2(a.goal??a,q)<Math.min(6,radius*.35)**2))continue
+    if(world.nav.reachable(from,q))return q
   }
-  return source.exit
+  return null
+}
+
+// Called at the section's staggered perception rate. Finish the door route,
+// let cover and combat take priority, then resume a walking search. Once
+// the report goes cold the same soldiers patrol the wider settlement.
+export function searchSector(sim,u,target){
+  const {time}=sim
+  if(target){
+    u.watch=pos(target.x,target.z);u.reported=time;u.searchUntil=time+u.force.spec.alertFor
+  }
+  if(u.approach[u.march]||u.returning||u.shelter)return
+  const unsafe=recentLoss(sim,u.goal)
+  if(!unsafe){
+    if(target||u.stress||time<u.searchAt)return
+    if(!u.failed&&dist2(u,u.goal)>.85**2&&u.departed>=u.reported)return
+    if(!u.searchAt){
+      u.searchAt=time+.7+u.force.random()*1.9
+      return
+    }
+  }
+  const report=time<u.searchUntil?u.watch:u.force.spec.area
+  const goal=investigation(sim,u,u,report)
+  if(!goal){u.searchAt=time+1.5;return}
+  u.goal=goal;u.departed=time;u.searchAt=0
+  u.routeTime=0;u.failed=false;u.lastAdvance=time
 }

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 
 def run(example, *options, ok=True):
     job = subprocess.run([sys.executable, ROOT / 'headless/browser.py',
-                          ROOT / f'examples/{example}.json', *options],
+                          example if isinstance(example, Path) else ROOT / f'examples/{example}.json', *options],
                          text=True, capture_output=True, timeout=300)
     report = json.loads(job.stdout)
     assert (job.returncode == 0) == report['ok'] == ok, (report, job.stderr)
@@ -28,11 +28,11 @@ def check():
     classic, = solo['runs']
     assert classic['operation'] is None and classic['time'] == 'day'
     assert 'views' not in classic and classic['frames'] == 8
-    for mode, remaining in [('quiet', 13), ('loud', 9)]:
+    for mode in ['quiet', 'loud']:
         run_data = run('forces/alder-green', '--coop', '--game-only', '--fire', mode, '--seconds', '12', '--frames', '3')
         combat = run_data['runs'][0]['combat']
-        assert combat['groups'][0]['remaining'] == remaining
-        assert len([e for e in combat['trace'] if e['reason'] == 'activated']) == 13 - remaining
+        assert [g['remaining'] for g in combat['groups']] == [13, 6, 7, 7, 6]
+        assert not any(e['reason'] == 'activated' for e in combat['trace'])
     # Deliberately use a different pan duration. Render timings must never
     # affect the shared host simulation or which building answers first.
     opts = ['--coop', '--fire', 'loud', '--seconds', '15']
@@ -53,6 +53,17 @@ def check():
     assert entries(host['trace']) == entries(sim['admissions'])
 
     with TemporaryDirectory() as folder:
+        # The default drop is out of earshot. Probe the village separately.
+        near = json.loads((ROOT / 'examples/forces/alder-green.json').read_text())
+        for key, x, z in [('alpha', -19, 121), ('bravo', -13, 117)]:
+            next(p for p in near['items'] if p['k'] == key).update(x=x, z=z)
+            near['operations'][0][key].update(x=x, z=z)
+        probe = Path(folder) / 'village.json'
+        probe.write_text(json.dumps(near))
+        result = run(probe, '--coop', '--game-only', '--fire', 'loud', '--seconds', '12', '--frames', '3')
+        combat = result['runs'][0]['combat']
+        assert [g['remaining'] for g in combat['groups']] == [9, 6, 7, 7, 6]
+        assert sum(e['reason'] == 'activated' for e in combat['trace']) == 4
         result = run('iron-junction', '--coop', '--game-only', '--operation', '1', '--seed', '42',
                      '--frames', '3', '--interact', '--out', folder, '--time', 'both',
                      '--camera', 'plaza,1,8,7,0,1,0')

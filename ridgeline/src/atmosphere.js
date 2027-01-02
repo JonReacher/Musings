@@ -3,7 +3,8 @@ import {mistWidth,mistHeight,mistScale} from './mist.js'
 // An optional layer over the game's existing haze. For forward distance d,
 // transmission is 1 / (1 + density * d²)², leaving 5% of the contrast at
 // the nominal visibility distance.
-// Thermal optics and simulation queries use the original scene.
+// Thermal receives a longer, still finite visibility distance.
+export const thermalReach=1.5,thermalAmbient=80
 export const skyRadius=290
 // Haze on the painted panorama ends at the edge of the valley air layer.
 // The physical sky dome and all world-space depths stay at their old distances.

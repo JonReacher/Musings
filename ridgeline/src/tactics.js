@@ -1,3 +1,4 @@
+import {recentLoss} from './investigation.js'
 import {dist2,dist,pos,point,bearing,clamp,PI,eyes,base,eye} from './world.js'
 import {weaponFor} from './kits.js'
 import {sightAngles} from './handling.js'
@@ -54,6 +55,7 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
       const p=point(s,h,r+.85)
       const d=dist(unit,p)
       if(d>range||d>score||dist2(p,danger)<2.5**2||w.blocked(p.x,p.z,.42))continue
+      if(unit.side===2&&(unit.battle||unit.arrival)&&recentLoss(sim,p))continue
       if(taken.some(q=>dist2(q,p)<1.25**2)||w.visible(danger,p,eye,1.05))continue
       let cost=d+(w.visible(danger,p,eye,1.54)?0:1.6)
       if(!w.clear(unit,p,.36)){

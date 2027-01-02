@@ -20,7 +20,7 @@ import {budgets} from './effect-catalog.js'
 import {storyClips} from './story-clips.js'
 import {SquadRadio} from './radio.js'
 import {bearing,clamp} from './world.js'
-import {FieldAudio,bedGain} from './ambience.js'
+import {FieldAudio,bedGain,windGain} from './ambience.js'
 
 // The headset rolls off above 4 kHz. Keep its long mono bank at the encoded
 // rate even on 48/96 kHz devices. Web Audio resamples each short transmission.
@@ -168,7 +168,9 @@ export class Sound {
     if(this.shelter===shelter)return
     this.shelter=shelter
     const gain=theater?bedGain(theater,this.field.night,shelter):arid?[.52,.34,.19][shelter]:.39
-    this.air.input.gain.setTargetAtTime(gain,now,.12)
+    // Legacy fields have the outdoor recording only. Keep gunfire, voices
+    // and the separate fire layer at their existing levels.
+    this.air.input.gain.setTargetAtTime(gain*windGain,now,.12)
     this.air.frequency.setTargetAtTime([19000,6700,2400][shelter],now,.11)
   }
   set(){

@@ -1,3 +1,4 @@
+import {unsafeEntry} from '../investigation.js'
 import {bearing,dist2,rng} from '../world.js'
 import {accessible,entryProblem,exposed} from './access.js'
 import {inside} from './format.js'
@@ -67,12 +68,13 @@ function allowed(sim,pool,source,q,opening){
 // Candidates are compiled from the assigned shelters or staging areas.
 // Always recheck the complete exit/approach against current traffic. A
 // successful path is reusable, but a cached path is never permission.
-function pathOpen(world,paths,source,q,u){
+function pathOpen(sim,paths,source,q,u){
+  const {world}=sim
   if(source.building){
     const {exits}=source
     for(let i=0;i<exits.length;i++){
       const {door,exit}=exits[source.door++%exits.length]
-      if(world.blocked(exit.x,exit.z,.42)||!world.clear(door,exit,.38)||!accessible(world,paths,q,door))continue
+      if(unsafeEntry(sim,exit)||world.blocked(exit.x,exit.z,.42)||!world.clear(door,exit,.38)||!accessible(world,paths,q,door))continue
       source.exit=exit
       source.via=[door,exit]
       return true
@@ -111,7 +113,7 @@ function slot(pool,time,sim){
 // One activation is atomic. Never charge a rejected candidate, an occupied
 // slot, a repeated request, or a request belonging to another group.
 export function admit(sim,pool,activate,opening=false){
-  const {time,world}=sim
+  const {time}=sim
   if(!sim.forces.groups.includes(pool)||sim.status!=='live'||
     (opening?pool.spec.policy!=='territorial'||pool.starting>=(pool.openingSize??pool.spec.start):!pool.pending||!pool.remaining))return false
   const u=slot(pool,time,sim)
@@ -131,7 +133,7 @@ export function admit(sim,pool,activate,opening=false){
     q=source.points[source.cursor++%source.points.length]
     reason=allowed(sim,pool,source,q,opening)
     if(reason)continue
-    if(!pathOpen(world,pool.paths,source,q,u)){reason='route';continue}
+    if(!pathOpen(sim,pool.paths,source,q,u)){reason='route';continue}
     activate(sim,u,q,source,opening)
     if(!living(u))throw Error('Force activation did not occupy slot '+u.id)
     pool.deployed++
