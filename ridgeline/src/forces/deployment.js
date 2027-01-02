@@ -11,7 +11,8 @@ export function createDeployment(forces,debug=false){
     units:[],sources:[],paths:new Map(),random:rng(spec.seed,true),cursor:0,
     next:spec.interval,pending:0,retry:0,deployed:0,starting:0,waves:0,awareness:'unaware'
   }))
-  return {groups,cap:forces.cap,cursor:0,trace:debug?[]:null}
+  return {groups,locals:groups.filter(p=>p.spec.policy==='garrison'),
+    cap:forces.cap,cursor:0,trace:debug?[]:null}
 }
 
 export function diagnostics(sim,pool,reason,at,unit){
@@ -67,6 +68,17 @@ function allowed(sim,pool,source,q,opening){
 // Always recheck the complete exit/approach against current traffic. A
 // successful path is reusable, but a cached path is never permission.
 function pathOpen(world,paths,source,q){
+  if(source.building){
+    const {exits}=source
+    for(let i=0;i<exits.length;i++){
+      const {door,exit}=exits[source.door++%exits.length]
+      if(world.blocked(exit.x,exit.z,.42)||!world.clear(door,exit,.38)||!accessible(world,paths,q,door))continue
+      source.exit=exit
+      source.via=[door,exit]
+      return true
+    }
+    return false
+  }
   let from=source.gate??q
   for(const to of source.via){
     if(!accessible(world,paths,from,to))return false
@@ -130,11 +142,12 @@ export function admit(sim,pool,activate,opening=false){
 // Rotate after success even if every other group must wait for capacity.
 export function service(sim,activate){
   const d=sim.forces,n=d.groups.length
+  if(sim.time<d.retry)return
   let tries=0
   for(let i=0;i<n&&tries<2;i++){
     const p=d.groups[d.cursor%n]
     if(!p.pending||sim.time+1e-8<p.retry){d.cursor=(d.cursor+1)%n;continue}
-    if(capacity(sim)<=0){diagnostics(sim,p,'map cap');break}
+    if(capacity(sim)<=0){diagnostics(sim,p,'map cap');d.retry=sim.time+.25;break}
     d.cursor=(d.cursor+1)%n
     tries++
     const accepted=admit(sim,p,activate)

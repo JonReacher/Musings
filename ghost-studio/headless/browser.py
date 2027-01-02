@@ -41,9 +41,14 @@ def arguments(argv):
     parser.add_argument('--seed', type=int, help='Operation seed override')
     parser.add_argument('--coop', action='store_true', help='Local two-squad simulation, no network')
     parser.add_argument('--interact', action='store_true', help='Probe initial objective with controlled positioning')
+    parser.add_argument('--webgl', action='store_true', help='Use Enhanced WebGL2 and High assets. Fail on fallback')
+    parser.add_argument('--fire', choices=['quiet', 'suppressed', 'loud'], help='Run live AI & Forces combat after the smoke test')
+    parser.add_argument('--seconds', type=int, help='Simulated combat duration, default 12')
     parser.add_argument('--frames', type=int, default=8, help='Number of turning frames to measure (default 8)')
     parser.add_argument('--game-only', action='store_true', help='Skip Studio import/edit/export')
     args = parser.parse_args(argv)
+    if args.seconds is not None and (not args.fire or not 1 <= args.seconds <= 600):
+        raise ValueError('Choose --fire and 1–600 simulated seconds')
     if not args.out and (args.views or args.camera):
         raise ValueError('Pass --out DIR to capture images')
     views = args.views or ','.join(VIEWS)
@@ -115,10 +120,12 @@ def inspect(browser, args, data, errors):
         if time == 'both':
             time = 'authored' if not index else ('night' if runs[0]['time'] == 'day' else 'day')
         tab.evaluate('opts=>inspection.deploy(opts)', dict(mission=data, coop=args.coop,
-                     operation=args.operation, seed=args.seed, time=time))
+                     operation=args.operation, seed=args.seed, time=time, webgl=args.webgl, fire=args.fire))
         tab.wait_for_function('inspection.ready', polling=25)
         run = tab.evaluate('n=>inspection.smoke(n)', args.frames)
         run['override'] = time != 'authored'
+        if args.fire:
+            run['combat'] = tab.evaluate('opts=>inspection.combat(opts)', dict(fire=args.fire, seconds=args.seconds or 12))
         if args.out:
             args.out.mkdir(parents=True, exist_ok=True)
             views = tab.evaluate('names=>inspection.views(names)', args.views)
@@ -155,7 +162,8 @@ def main(argv):
             raise RuntimeError('Install Python Playwright and Chromium. See ghost-studio/docs/browser.md')
         with sync_playwright() as pw:
             exe = os.getenv('CHROMIUM') or shutil.which('chromium')
-            browser = pw.chromium.launch(executable_path=exe)
+            flags = ['--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] if args.webgl else []
+            browser = pw.chromium.launch(executable_path=exe, args=flags)
             try:
                 result = inspect(browser, args, data, errors)
             finally:

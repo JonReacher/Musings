@@ -1,0 +1,26 @@
+{
+  "name":"Alder Green", "seed":417, "size":256, "pack":"europe",
+  "terrain":{"base":"rolling","seed":417,"relief":76,"grassDensity":110,
+    "grassZones":[{"x":0,"z":-10,"radius":26,"density":35},{"x":-49,"z":58,"radius":22,"density":145}],
+    "waterBodies":[{"kind":"pond","x":-47,"z":59,"radius":11,"level":0.35,"seed":671}]},
+  "environment":{"time":"day","exposure":100,"visibility":240},
+  "theater":{"detail":"high","roads":"trail"},
+  "landmarks":{"green":[0,-10],"turn":[14,42],"north":[-6,-92]},
+  "roads":{"lane":[[-15,125],[-12,86],"turn",[0,19],"green",[0,-42],"north",[-30,-126]],
+    "track":[[-126,39],[-78,33],[-43,-2],"green",[64,-10],[124,-29]]},
+  "sites":{"hamlet":{"at":"green","type":"village","width":94,"depth":72,"density":1.6,"buildings":["terrace","shop","terrace","chapel"],"slope":12,"seed":384}},
+  "scatter":{
+    "woods":{"biome":"pine","whole":true,"count":235,"seed":974},
+    "verge":{"biome":"low","whole":true,"spacing":2.4,"count":146,"seed":482},
+    "bank":{"biome":"scrub","at":[-52,58],"radius":42,"count":43,"seed":150}
+  },
+  "mission":{"alpha":[-9,84],"bravo":[-14,88],"prisoner":[3,-27],"extract":"north","initialRoe":"return"},
+  "operations":[{"name":"Search the green","template":"raid","time":"map","cap":2,"posts":[],"support":0,
+    "stages":[{"name":"Village","goals":[{"name":"Search","kind":"search","at":"green"}]},
+      {"name":"North road","goals":[{"name":"Regroup","kind":"extract"}]}]}],
+  "forces":{"version":1,"cap":32,"groups":[
+    {"id":"green","name":"Village watch","policy":"garrison","area":{"at":"green","radius":51},
+      "preset":"village","site":"hamlet","seed":351,"cap":14,"wave":2,"interval":6}
+  ]},
+  "budget":{"assets":650,"coop":true}
+}

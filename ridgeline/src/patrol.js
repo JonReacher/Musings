@@ -26,8 +26,8 @@ function lanes(world,g){
 
 // Limit marksmen per deployment, including delayed reserves. A compact
 // engagement area with no long approaches favors short carbines instead.
-export function issuePatrol(sim){
-  const {guards,world,map}=sim,op=map.operation
+export function issuePatrol(sim,guards=sim.guards,op=sim.map.operation){
+  const {world}=sim
   if(!guards.length)return
   const count=guards.length
   const slots=guards.map((g,i)=>{

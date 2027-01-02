@@ -10,6 +10,10 @@ Source paths refer to [`ridgeline/src/`](../../ridgeline/src/). The standalone b
 - `ui.js` uses origin-local browser storage. `ridgeline.editorDraft` holds one working map and `ridgeline.maps` holds the saved array. Another tab can change these keys. Across origins, export JSON and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Reload an already-open Commander tab to refresh the library.
 - Playtest passes the draft to the normal briefing. `GhostCommander.start()` calls `deploymentWorld()`, gives its validated world and map to `Mission` and loads `View`. The editor calls `checkMission()` for the same validation without retaining the world. `leave()` returns to the editor. The simulation runs at 30 Hz independently of drawing.
 
+## AI & Forces
+
+The optional [force layer](AI_FORCES.md) is independent of the objective. Pass `{forceDebug:true}` to `Mission` for an in-memory trace. `forces/deployment.js` owns the admission queue and per-group ledgers. `forces/garrison.js` schedules local defenders. Dedicated posts use the guard and patrol loop, while mobilized soldiers occupy fixed sections in `inferno/front.js`. Only the authoritative simulation advances the queues. The versioned capability is required for both clients on a force map. No actor is created for each undeployed reserve.
+
 ## Portable JSON contract
 
 [`world.js`](../../ridgeline/src/world.js) defines `emptyMap()`, `defaultMap()`, `cleanMap()` and `checkMission()`. Both editors export complete maps. `editor-state.js: fileWarning` is 512 KiB in UTF-8. Larger local files prompt before reading and use compact JSON on export. Co-op has a separate allowance below.

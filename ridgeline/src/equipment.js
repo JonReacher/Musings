@@ -98,7 +98,7 @@ export function blast(sim,at,kind,{vehicle,remaining,normal=null,thrown=false}={
   if(thrown)event.thrown=true
   if(hull?.kind)event.sourceMobile=hull.index
   sim.emit('blast',event)
-  sim.soundAt(at,40)
+  sim.soundAt(at,40,'blast')
   // Use the same friendly-fire policy as bullets even if control switched
   // while a round was airborne. Only guards can kill the captive.
   const targets=at.player||kind==='mine'?sim.combatants:sim.guards
@@ -269,7 +269,7 @@ function commit(sim,u,{kind,targets,preview:p,shot}){
     sim.mines.push({owner:u.id,x:p.x,z:p.z,arm:ARM_SECONDS})
     label='Mine placed  /  Clear the blast area'
   }else{
-    sim.shells.push(shot);sim.soundAt(u,23)
+    sim.shells.push(shot);sim.soundAt(u,23,'shot')
     label=kind==='grenade'?'Grenade out':'Rocket away'
   }
   sim.message(u.name+'  /  '+label)

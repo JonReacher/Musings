@@ -28,6 +28,11 @@ def check():
     classic, = solo['runs']
     assert classic['operation'] is None and classic['time'] == 'day'
     assert 'views' not in classic and classic['frames'] == 8
+    for mode, remaining in [('quiet', 13), ('loud', 9)]:
+        run_data = run('forces/alder-green', '--coop', '--game-only', '--fire', mode, '--seconds', '12', '--frames', '3')
+        combat = run_data['runs'][0]['combat']
+        assert combat['groups'][0]['remaining'] == remaining
+        assert len([e for e in combat['trace'] if e['reason'] == 'activated']) == 13 - remaining
     with TemporaryDirectory() as folder:
         result = run('iron-junction', '--coop', '--game-only', '--operation', '1', '--seed', '42',
                      '--frames', '3', '--interact', '--out', folder, '--time', 'both',
@@ -41,7 +46,7 @@ def check():
             assert report['meanMs'] > 0 and min(report['spawnTriangles'].values()) > 0
             assert report['operation'] == dict(name='Paper Trail', seed=42, stages=3)
             assert report['interaction'] == dict(kind='search', positioned=True, state='triggered')
-            assert report['friendlies'] == 10
+            assert report['friendlies'] == 6  # Two commanders and two followers apiece.
             views = report['views']
             assert [v['name'] for v in views] == ['map', 'aerial', 'spawn', 'objective-1', 'objective-2',
                                                  'objective-3', 'street', 'custom-plaza']

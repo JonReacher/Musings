@@ -1,3 +1,4 @@
+import {forceHashes,placeForces} from './forces.mjs'
 import {isDeepStrictEqual} from 'node:util'
 import {actors,singles} from '../../ridgeline/src/world.js'
 import {editableMap,editorJSON,editorFields,configureOperations,configureMission,configureTheater} from '../../ridgeline/src/editor-state.js'
@@ -17,7 +18,12 @@ function hashes(data){
   const groups=new Map()
   for(const item of data.items)if(groupKey(item.gs)){
     if(!groups.has(item.gs))groups.set(item.gs,[])
-    groups.get(item.gs).push(item)
+    // A binding belongs to the force layer. Adding one to a generated
+    // building must not mark an unrelated scenery lot as manually moved.
+    if(data.forces&&item.forceId){
+      const {forceId,...placement}=item
+      groups.get(item.gs).push(placement)
+    }else groups.get(item.gs).push(item)
   }
   const result={terrain:digest([data.landform,data.terrainPaint]),
     operations:digest(data.operations??[]),
@@ -25,6 +31,7 @@ function hashes(data){
   for(const field of common)result[field]=digest(data[field]??null)
   for(const k of optional)if(Object.hasOwn(data,k))result[k]=digest(data[k])
   for(const [key,items] of groups)result[key]=digest(items)
+  forceHashes(data,digest,result)
   return result
 }
 
@@ -53,7 +60,7 @@ export function adopt(source){
   const recipe={name:map.name,seed:map.seed,size,terrain,pack,theater,environment:map.environment}
   const imported=['seed','terrain','mission','roads','description']
   if(map.version===5||Object.hasOwn(data,'operations')||Object.hasOwn(data,'deployment'))imported.push('operations','deployment')
-  for(const k of optional)if(Object.hasOwn(data,k))imported.push(k)
+  for(const k of [...optional,'forces'])if(Object.hasOwn(data,k))imported.push(k)
   // An opaque legacy field must never be discarded by a pack replacement.
   for(const k of ['environment','theater'])if(editorFields('',map[k])!==map[k])imported.push(k)
   data.studioRecipe={version:1,recipe,imported,hashes:hashes(data)}
@@ -62,7 +69,7 @@ export function adopt(source){
 
 function changes(plan,previous,regenerate){
   const keys=new Set([...common,'terrain','mission','operations',...Object.keys(previous?.groups??{}),...Object.keys(plan.groups)])
-  for(const k of optional)if(plan[k]||previous?.[k])keys.add(k)
+  for(const k of [...optional,'forces'])if(plan[k]||previous?.[k])keys.add(k)
   const changed=new Set()
   for(const k of keys)if(!previous||!isDeepStrictEqual(plan[k]??plan.groups[k],previous[k]??previous.groups[k]))changed.add(k)
   for(const k of regenerate){
@@ -104,6 +111,8 @@ export function produce(recipe,{source,regenerate=[],forceDefaults}={}){
   for(const k of common)if(changed.has(k))data[k]=p[k]
   // Intermediate layouts have incomplete item arrays. Keep attachments
   // out of validation until all groups are back in their final order.
+  const priorForces=data.forces
+  if(map?.forces)delete data.forces
   const priorEffects=data.studioEffects
   delete data.studioEffects
   if(changed.has('battlefield')){
@@ -156,7 +165,7 @@ export function produce(recipe,{source,regenerate=[],forceDefaults}={}){
     }
   }
   for(const [key,s] of Object.entries(p.groups)){
-    if(!changed.has(key)||key.startsWith('props.'))continue
+    if(!changed.has(key)||key.startsWith('props.')||key.startsWith('forces.'))continue
     const generate=key.startsWith('sites.')?generateSite:generateScatter
     try{
       const {items,warnings}=generate(editableMap(data),s)
@@ -164,6 +173,7 @@ export function produce(recipe,{source,regenerate=[],forceDefaults}={}){
       insert(key,items)
     }catch(e){throw Error(key+' · '+e.message)}
   }
+  placeForces(data,before,map?.forces?priorForces:null,p,changed,notes)
   let reindexed=false
   if(changed.has('studioEffects')){
     if(p.studioEffects){

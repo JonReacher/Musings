@@ -7,7 +7,7 @@ const names={tank:'Tank',apc:'APC',heli:'Heli',mg:'MG',artillery:'Artillery',mor
 
 // Use CSS pixels even when the chart has a zoomed, translated viewport.
 // The translation is already applied by Chart.draw and cancels in picking.
-function projection(panel,view){
+export function projection(panel,view){
   if(view)return {c:view.ctx,project:p=>view.project(p),unit:1}
   const {chart}=panel.editor,{X}=chart.viewport??chart
   const unit=chart.canvas.width/(chart.canvas.getBoundingClientRect().width||chart.canvas.width)

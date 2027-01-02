@@ -10,6 +10,7 @@ export function duplicate(map,index){
   const original=map.items[index]
   if(!original||singles.includes(original.k))throw Error('Required markers can only be moved.')
   const copy=editableMap(map).items[index],limit=mapBound(map)-1
+  delete copy.forceId // A shelter assignment belongs only to the original building.
   const {w,d}=size(copy)
   const dx=Math.ceil(w)+1,dz=Math.ceil(d)+1
   const offsets=[[dx,0],[-dx,0],[0,dz],[0,-dz],[1,0],[-1,0],[0,1],[0,-1]]

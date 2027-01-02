@@ -1,6 +1,6 @@
 # Level CLI reference
 
-[Quick start](../AGENTS.md) · [Example missions](../examples/production/README.md) · [Sites](sites.md) · [Validation](validation.md) · [Chromium](browser.md)
+[Quick start](../AGENTS.md) · [AI & Forces](AI_FORCES.md) · [Example missions](../examples/production/README.md) · [Sites](sites.md) · [Validation](validation.md) · [Chromium](browser.md)
 
 Run `node ghost-studio/level.mjs help` from the repository root with Node 24 and the existing `ridgeline` npm dependencies. The commands below omit this prefix. Native production does not launch Chrome, fetch assets, or require an account.
 
@@ -8,16 +8,17 @@ Run `node ghost-studio/level.mjs help` from the repository root with Node 24 and
 
 | Command | Result |
 | --- | --- |
-| `catalog [schema [section] \| assets [query] \| sites [type] \| packs [name] \| biomes [name] \| terrain \| operations \| effects [id] \| presets [name] \| battlefield [section] \| budget]` | Live editor catalog, matching assets, named presets or supported parameters. |
+| `catalog [schema [section] \| assets [query] \| sites [type] \| packs [name] \| biomes [name] \| terrain \| operations \| effects [id] \| presets [name] \| battlefield [section] \| forces [section] \| budget]` | Live editor catalog, matching assets, named presets or supported parameters. |
 | `build RECIPE -o FILE` | Create and check a Commander mission. Keep this editable JSON for future updates. |
 | `batch RECIPE... -o DIR` | One process, one result per recipe. Optional `--seeds 7,8` varies world seeds. `--rolls 7,8` varies operation deployments on one layout. |
 | `verify FILE` | Optional clean regeneration. Compares placements, order, settings and author fields except the tracking record. Reports changed sections and exits nonzero for differences. |
-| `inspect FILE` | Summary. Add `--kind desk --limit 3` for indices and positions or `--recipe-only` for the embedded recipe. |
+| `inspect FILE` | Summary. Use `--forces` for resolved groups, building IDs, doors and capacities. Add `--kind desk --limit 3` for indices and positions or `--recipe-only` for the embedded recipe. |
 | `update FILE -o NEW` | Change the embedded recipe, supply a revised `--recipe FILE`, or force `--regen sites.harbor`. |
 | `edit FILE -o NEW` | Explicit edits to mission fields on versions 1–5, including hand-made files. Uses mission names such as `items.0.x` and `operations.0.level`. |
 | `adopt FILE -o NEW` | Attach a recipe to a manual map. Upgrades pre-pack files with Studio defaults. Then add named props, sites or scatter via `update`. |
 | `validate FILE [--limit 10] [--budget JSON_OR_FILE]` | Static compatibility, routes, space, transfer and cost checks. |
 | `repair FILE --item 4 [--radius 3] [--end] -o NEW` | Try one bounded move of a blocked classic marker or patrol endpoint. |
+| `combat FILE [--fire loud] [--seconds 12] [--coop] [--side 1]` | Simulate live deployment, with optional `--operation` and `--seed`. Inspect group admissions and deferrals. |
 | `walk FILE [--operation 1] [--seed 42] [--coop]` | Controlled Commander simulation of one version 5 operation with threats disabled. |
 | `export FILE -o NEW [--runtime]` | Validate and write portable JSON. Only `--runtime` strips all author metadata, including recipe ownership. |
 | `integrate FILE --id my-level` | Explicitly add a checked runtime copy to the solo and co-op selectors. See integration below. |
@@ -59,6 +60,7 @@ Use a UTF-8 JSON object. Unknown recipe keys and duplicate properties fail. Only
 | `operations`, `deployment` | Up to eight editable plans. Deployment chooses `index` (1 by default, 0 for classic) and `seed` (world seed by default). |
 | `effects` or `studioEffects` | Compact effect placements or the full version 1 cue layer. Use one format per recipe. |
 | `battlefield` | Optional version 4 classic battle with control points, bases and independent troops. |
+| `forces` | Version 1. Independent groups, shared cap and stable shelter IDs. See [schema, authoring and tested examples](AI_FORCES.md). |
 | `budget` | Optional maxima for `assets`, `triangles`, `boxes`, `rooms`, `bytes`, `sheetBytes`, `effectInstances` and `effectRate`. Use `coop:true` to enforce the network transfer limit. [Measurement scope](validation.md). |
 
 ### Effects and battlefield authoring

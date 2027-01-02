@@ -1,3 +1,4 @@
+import {localEvent} from '../forces/garrison.js'
 import {at,clamp,dist2,rng} from '../world.js'
 import {up} from '../combat.js'
 import {blastStress} from '../suppression.js'
@@ -55,6 +56,7 @@ function resolve(s,round){
     placeSite(s.environmentFx,'environment.'+kind,{...p,radius,duration,scale:Math.min(1.6,b.director?.environment??1),y:p.y+(kind==='flare'?2:0)})
     return
   }
+  if(s.forces)localEvent(s,p,'blast')
   const heavy=kind==='artillery'
   battlefieldSites(s,{type:'blast',kind:heavy?'heavyrocket':'grenade',...p})
   if(b.craters.length===12)b.craters.shift()

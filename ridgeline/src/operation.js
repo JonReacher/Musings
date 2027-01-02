@@ -1,6 +1,8 @@
 // Optional rules for Studio operations. Simulation runs on the host.
 // Stable unit slots let the existing renderer, orders and replication
 // follow reinforcements without creating a second kind of actor.
+import {entryProblem,accessible} from './forces/access.js'
+import {capacity} from './forces/deployment.js'
 import {dist2,bearing,point,pos} from './world.js'
 import {openNotebook,recordSearch} from './notebook.js'
 import {saveStage} from './checkpoint.js'
@@ -218,9 +220,11 @@ function reinforcements(sim){
     if(!sim.guards.some(g=>live(g)&&dist2(g,op.rally)<12**2)){
       for(const u of sim.friendlies)if(u.waiting){
         const p=operationSlot(sim.world,op.rally,op.rally,sim.units)
+        if(sim.forces&&(entryProblem(sim,p,6)||!sim.world.nav.reachable(p,sim.players[u.side])))continue
         join(u,p)
         u.heading=u.yaw=bearing(p,sim.players[u.side])
       }
+      if(sim.friendlies.some(u=>u.waiting))return
       op.nextSupport=Infinity
       sim.message('Second pair on the field')
     }
@@ -236,7 +240,9 @@ function reinforcements(sim){
   for(const [i,post] of op.posts.entries()){
     const g=sim.guards[i]
     if(!g.waiting||post.due===null||t+1e-8<post.due)continue
-    if(sim.friendlies.some(u=>live(u)&&(dist2(u,g)<16**2||
+    if(sim.forces&&(capacity(sim)<=0||entryProblem(sim,g,16)||
+      !accessible(sim.world,sim.forces.operationPaths??=new Map(),post.at,post.to??sim.extract))||
+      sim.friendlies.some(u=>live(u)&&(dist2(u,g)<16**2||
       dist2(u,g)<38**2&&sim.world.visible(u,g)))||
       sim.guards.some(other=>live(other)&&dist2(other,g)<1.4**2)){
       post.due=t+1

@@ -1,3 +1,4 @@
+import {forceLimits,forceRanges,garrisonPresets} from '../../ridgeline/src/forces/format.js'
 import {effects} from '../../ridgeline/src/studio-effects.js'
 import {cueModes,MAX_CUES} from '../../ridgeline/src/studio-cues.js'
 import {effectPresets} from '../src/effect-presets.js'
@@ -20,7 +21,7 @@ import {brushes,schema} from './recipe.mjs'
 import {budgetKeys} from './validate.mjs'
 
 export function catalog(topic,key){
-  const topics=['schema','assets','packs','sites','biomes','terrain','operations','effects','presets','battlefield','budget']
+  const topics=['schema','assets','packs','sites','biomes','terrain','operations','effects','presets','battlefield','forces','budget']
   if(!topic)return topics
   const lookup=(entries,describe=x=>x.name)=>{
     if(!key)return Object.fromEntries(Object.entries(entries).map(([k,s])=>[k,describe(s)]))
@@ -45,6 +46,15 @@ export function catalog(topic,key){
     relief:[50,150],range:[minGrade/100,maxGrade/100],roads:roadNames,fire:fireNames}
   if(topic==='effects')return lookup(Object.fromEntries(effects.map(e=>[e.id,{...e,modes:cueModes(e.id),maxCues:MAX_CUES}])))
   if(topic==='presets')return lookup(Object.fromEntries(effectPresets.map(p=>[p.name,p])),p=>p.cues.length)
+  if(topic==='forces'){
+    const entries={policies:{garrison:'Reactive Garrison'},presets:garrisonPresets,
+      limits:forceLimits,ranges:forceRanges,units:'Integer [min,max,default]. Metres and seconds. Angles r are quarter turns.',
+      groups:'Unique id, name, policy, faction, enabled and director booleans. Place area with at and radius.',
+      garrison:'Enemy only. Posts use at, r and optional to. Shelters use building ID and count. Use auto or assign walk-in props with accessible exits. Inspect with --forces.',
+      example:{name:'Gate',pack:'europe',props:{lodge:{k:'terrace',at:[22,0]}},
+        forces:{version:1,groups:[{id:'guard',policy:'garrison',area:{at:[22,0],radius:22},preset:'checkpoint',seed:3}]}}}
+    return key?lookup(entries):entries
+  }
   if(topic==='battlefield'){
     const example=infernoMap()
     const entries={presets,vehicles:mobileLabel,barrages:barrageKinds,events:incidentKinds,objectives:taskKinds,

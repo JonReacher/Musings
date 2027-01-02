@@ -71,7 +71,7 @@ function territoryStrip(sim,node){
 }
 export function showFront(sim,node,level='full'){
   const b=sim.battlefield
-  if(!b||!level||sim.notebook){node.hidden=true;return}
+  if(!b||!level||sim.notebook||sim.forces&&!sim.map.battlefield){node.hidden=true;return}
   // A preset change or a temporary reveal must be visible immediately,
   // even between updates of the battle clock.
   if(!node.hidden&&b.stripLevel===level&&sim.time<b.nextStrip)return

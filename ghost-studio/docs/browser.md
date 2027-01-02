@@ -59,3 +59,14 @@ node ridgeline/tests/check-mission-coop.mjs ghost-studio/examples/production/mis
 Only Alpha starts with the mission in its library. Bravo joins from a clean profile. The harness supplies the lobby identities and a local, ordered message channel. Both sides use Commander's approval, chunked map transfer, validation, Ready and launch flow with High assets. The check compares the received mission with the validated source, verifies the authored operation index and seed, then compares actor positions and objective state before and after Bravo sends a crouch input. It runs two host ticks, checks the acknowledgment and fails on JavaScript errors.
 
 The single JSON result includes `chunks`, `transferUnits` in UTF-16 code units, operation and seed, actor and objective counts and `inputAcknowledged`. Failure returns `ok:false` and a nonzero exit. This checks the game's co-op protocol locally. It does not exercise WebRTC connectivity, matchmaking, network latency or mission completion. Use the Python command for rendered views and frame timings.
+
+## Deployment checks
+
+```sh
+python3 ghost-studio/headless/browser.py ghost-studio/examples/forces/alder-green.json --webgl --coop --fire loud --seconds 12 --frames 3 --out alder-shots --views spawn,aerial,street --camera bank,-27,2,42,-46,1,62
+python3 ghost-studio/test-forces.py
+```
+
+Use `--webgl` to require Enhanced WebGL2 with High assets. Check the reported driver. A software GPU such as SwiftShader validates rendering and geometry but cannot measure laptop frame rates. WebGL frame times here measure submission only. Without this flag the existing native CPU profile and its terrain and scenery counts are retained.
+
+For [AI & Forces](AI_FORCES.md), `--fire quiet`, `--fire suppressed` or `--fire loud` runs the live host before taking pictures. One trigger press with a standard loadout tests the firing path. The optional interaction probe runs afterward. Check `combat.trace`, group totals, peak AI, draws and triangles. Simulated ticks between samples are independent of wall time. For real two-profile exchange use `node ridgeline/tests/check-mission-coop.mjs ghost-studio/examples/forces/alder-green.json`.

@@ -1,3 +1,4 @@
+import {localEvent,witnessLoss} from './forces/garrison.js'
 import {COOP_ROSTER_SIZE,groupOf,groupName} from './squad.js'
 import {hasVillage} from './canal-village.js'
 import {startJeeps,jeepInteraction,enterJeep,exitJeep,driveJeep,boardingPoint} from './jeeps.js'
@@ -177,8 +178,8 @@ function indoorSlot(world,p,j,heading,spacing){
 }
 
 export class Mission {
-  constructor(map,{world,coop=false,jeeps=true,difficulty,squads,night,selection,battleSeed,humanSuppression,aiSuppression,squadRange}={}){
-    if(map.version===5){
+  constructor(map,{world,coop=false,jeeps=true,difficulty,squads,night,selection,battleSeed,forceDebug=false,humanSuppression,aiSuppression,squadRange}={}){
+    if(map.version===5||map.forces&&!map.operation&&world?.map!==map){
       world=deploymentWorld(map,selection,coop)
       map=world.map
     }
@@ -248,9 +249,9 @@ export class Mission {
     // Park before randomized armies deploy so both peers start with
     // the same vehicle slots and reinforcement points stay clear.
     startJeeps(this,jeeps)
-    if(map.battlefield){
-      startTerritory(this)
-      startBattle(this,add,battleSeed??plan?.seed??Math.floor(Math.random()*4294967296))
+    if(map.battlefield||map.forces){
+      if(map.battlefield)startTerritory(this)
+      startBattle(this,add,battleSeed??plan?.seed??(map.forces?map.seed:Math.floor(Math.random()*4294967296)),forceDebug)
       if(this.territory)countForces(this)
       startMotor(this)
       this.world.setJeeps(this.jeeps)
@@ -468,8 +469,10 @@ export class Mission {
   }
   // Each recipient keeps independent fire rules and routes.
   order(...args){return issue(this,...args)}
-  soundAt(p,r){
+  soundAt(p,r,kind='disturbance'){
+    if(this.forces)localEvent(this,p,kind,r)
     for(const g of this.guards){
+      if(this.forces&&g.battle)continue
       if(g.hp<=0||dist2(g,p)>r*r||g.phase==='engage')continue
       if(g.phase!=='search'||dist2(p,g.last||p)>16){
         g.last=pos(p.x,p.z);g.routeTime=0;g.phase='search'
@@ -506,6 +509,7 @@ export class Mission {
     }
     this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head,cause,angle:u.hurtAngle})
     if(u.hp===0){
+      if(this.forces&&u.side===2&&from.side<2)witnessLoss(this,u)
       if(u.transport!=null)exitJeep(this,this.jeeps[u.transport],true)
       interruptVault(u)
       resetStance(u)
@@ -545,7 +549,7 @@ export class Mission {
     // Trailing rounds of an existing burst cannot release a new volley.
     if(first)releaseSync(this,side,angles)
     this.quietAt[side]=this.time+AFTER_CONTACT
-    this.soundAt(p,w.noise)
+    this.soundAt(p,w.noise,w.suppressed?'disturbance':'shot')
     if(p.ammo===0&&p.reserve>0)this.reload(side)
   }
   alarm(g,u){
@@ -559,8 +563,9 @@ export class Mission {
     // A callout reports a last sighting. Nearby patrols investigate. Sentries
     // cover their assigned posts instead of chasing a live position through walls.
     if(!fresh)return
+    if(this.forces)localEvent(this,g,'alarm')
     for(const h of this.guards){
-      if(h!==g&&h.hp>0&&h.phase!=='engage'&&dist2(h,g)<22*22){
+      if(h!==g&&(!this.forces||!h.battle)&&h.hp>0&&h.phase!=='engage'&&dist2(h,g)<22*22){
         if(h.phase!=='search')h.routeTime=0
         h.phase='search';h.last=g.last;h.alert=Math.max(h.alert,.5);h.look=7.5
       }
@@ -604,6 +609,7 @@ export class Mission {
     launch(this,u,yaw,pitch)
     if(v)incomingFire(this,u,v)
     if(u.battle){
+      if(this.forces&&u.force?.spec.policy!=='garrison')localEvent(this,u,w.suppressed?'disturbance':'shot',w.noise)
       this.battlefield.stats.shots[faction(u)]++
       u.firedUntil=this.time+5
       if(v?.side<2){
@@ -620,7 +626,7 @@ export class Mission {
       if(v?.side<2)this.lastFire[v.side]=this.time
       u.firedUntil=this.time+5
     }
-    this.soundAt(u,guard?w.noise:w.noise-1)
+    this.soundAt(u,guard?w.noise:w.noise-1,w.suppressed?'disturbance':'shot')
     return true
   }
   steer(u,p,speed,dt,tolerance=.35,facePath=true){
@@ -635,7 +641,7 @@ export class Mission {
       u.failed=!u.path.length
       // City sections keep long street routes until orders change. A
       // collision still invalidates the route immediately below.
-      u.routeTime=u.battle&&this.territory?(u.failed?1.5:3+this.random()*2):.5+this.random()*.38
+      u.routeTime=u.battle&&(this.territory||u.force)?(u.failed?1.5:3+this.random()*2):.5+this.random()*.38
       if(u.failed)return false
     }
     let next=u.path[0]
@@ -1005,6 +1011,7 @@ export class Mission {
     const think=this.clock>=.12,interval=this.clock
     if(think)this.clock=0
     for(const u of this.units){
+      if(u.force&&u.waiting)continue
       u.previous??=pos(u.x,u.z)
       u.previous.x=u.x;u.previous.z=u.z;u.previous.lift=u.lift
       if(u.side<2){u.previous.leanX=u.leanX;u.previous.leanZ=u.leanZ}

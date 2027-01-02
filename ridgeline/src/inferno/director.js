@@ -35,15 +35,15 @@ function phase(sim,name){
   if(name==='lull'){
     // Local security sections hold ground. The rest fall back or break
     // contact and return to their own line for ammunition.
-    for(const u of b.units)if(u.hp){
+    for(const u of b.units)if(u.hp&&!u.force){
       u.target=null;u.aim=false;u.aimTarget=null;u.routeTime=0
       if(!sim.territory&&(u.rank>0||u.stress))u.retreat=d.until
     }
-    for(const g of b.groups.flat())g.until=0
+    for(const g of b.groups.flat())if(!g.force)g.until=0
   }
   if(name==='rally'||name==='surge'){
     // A losing side stages first. Keep the cap and normal spawn checks.
-    if(!sim.territory)for(const f of [0,1]){
+    if(!sim.territory&&!sim.forces)for(const f of [0,1]){
       const lost=b.points.filter(p=>p.owner===1-f)
       const target=lost.length?b.points.indexOf(lost[Math.floor(d.random()*lost.length)]):undefined
       if(lost.length>=2){
@@ -71,7 +71,7 @@ export function advanceDirector(sim){
   // over the lull. It never accelerates a territorial reinforcement wave.
   const final=sim.territory&&!sim.territory.reason&&sim.territory.leader!==-1&&sim.territory.held>=b.config.territory.hold*.66
   if(d.phase==='lull'){
-    for(const u of b.units)if(u.hp&&dist2(u,b.config.bases[u.group.f])<7**2)u.reserve=u.primary.reserve
+    for(const u of b.units)if(u.hp&&!u.force&&dist2(u,b.config.bases[u.group.f])<7**2)u.reserve=u.primary.reserve
     if(final||time>=d.until)phase(sim,'rally')
     return
   }
@@ -82,7 +82,7 @@ export function advanceDirector(sim){
   }
   // In a contested sector a local reserve can stage a relief attack
   // between phase boundaries. The wave still consumes ordinary vacancies.
-  if(!sim.territory&&d.events&&time>=d.nextAction&&!vulnerable){
+  if(!sim.territory&&!sim.forces&&d.events&&time>=d.nextAction&&!vulnerable){
     const candidates=b.points.filter(p=>p.count[0]+p.count[1]>0)
     if(candidates.length){
       const p=candidates[Math.floor(d.random()*candidates.length)],index=b.points.indexOf(p)

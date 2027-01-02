@@ -1,5 +1,6 @@
 // Resolve the small authoring language before touching any map. The resulting
 // records are also the inputs we compare for incremental production.
+import {recipeFields,resolveForces} from './forces.mjs'
 import {createHash} from 'node:crypto'
 import {emptyMap,fieldTypes,round,singles,actors,dist} from '../../ridgeline/src/world.js'
 import {effectById} from '../../ridgeline/src/studio-effects.js'
@@ -20,8 +21,10 @@ import {checkSite,checkScatter,siteOptions} from './sites.mjs'
 const defaults={seed:1,size:224,pack:'classic',landmarks:{},terrain:{},regions:{},roads:{},sites:{},scatter:{},props:{},
   environment:{},theater:{},mission:{},operations:[],deployment:{},budget:{},description:''}
 // Expose the same field lists for catalog discovery and input checks.
+
 export const schema={
-  recipe:['name',...Object.keys(defaults),'effects','studioEffects','battlefield'],
+  ...recipeFields,
+  recipe:['name',...Object.keys(defaults),'effects','studioEffects','battlefield','forces'],
   effects:['id','mode','at','height','count','spread','to','prop','delay','interval','until','jitter','chance','time','disabled','group','trigger'],
   battlefield:['points','bases','preset','squads','waveSeconds','vehicles','barrages','events','territory'],
   territory:['x','z','radius','ratio','hold','minimum','timeLimit','resolution','sides'],
@@ -301,8 +304,9 @@ export function planRecipe(input,forceDefaults){
     battlefield=battlePreset(zone&&forceDefaults!==null?
       {...r.battlefield,territory:{...zone,sides:draftForces(zone.sides,forceDefaults)}}:r.battlefield)
   }
+  const forces=resolveForces(r,point,fields,digest,groups)
   checkBudget(r.budget)
   const deployment=operations.length?{index:1,seed,...r.deployment}:null
-  return {name,description:r.description,seed,environment,theater,mission,operations,deployment,studioEffects,battlefield,
+  return {name,description:r.description,seed,environment,theater,mission,operations,deployment,studioEffects,battlefield,forces,
     terrain:{landform,limits,regions,grades:roads.filter(o=>o.grade)},roads:roads.map(s=>s.line),groups,budget:r.budget}
 }

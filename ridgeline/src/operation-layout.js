@@ -4,7 +4,8 @@
 import {actors,dist,dist2,item,pos,rng,round} from './world.js'
 import {cleanSelection} from './operation-format.js'
 
-const centers=zone=>zone.alternates?[zone,...zone.alternates]:zone.other?[zone,zone.other]:[zone]
+const dedicated=map=>map.forces?.groups.flatMap(g=>g.enabled&&g.posts?g.posts:[])??[]
+export const centers=zone=>zone.alternates?[zone,...zone.alternates]:zone.other?[zone,zone.other]:[zone]
 const apart=(p,points,metres)=>points.every(q=>dist2(p,q)+1e-9>=metres*metres)
 const motor=o=>o.k==='truck'||o.k==='armor'
 const open=(w,p)=>Math.max(Math.abs(p.x),Math.abs(p.z))<=w.bound-1&&!w.blocked(p.x,p.z,.41)
@@ -164,7 +165,8 @@ export function resolveOperation(w,selection,coop){
   const plan=map.operations[index-1]
   const pick=(channel,values)=>values[Math.floor(stream(seed,channel)()*values.length)]
   const vehicles=map.items.filter(motor),required=new Set()
-  const foeCenters=plan.posts.filter(p=>!p.stage).flatMap(p=>centers(p.at))
+  const postsInPlace=dedicated(map)
+  const foeCenters=plan.posts.filter(p=>!p.stage).flatMap(p=>centers(p.at)).concat(postsInPlace)
   // A direct line to a spawn region's center doesn't guarantee a link
   // out of a long, sub-grid alley. Preserve every route checked above,
   // even when the other pin ultimately falls back to its exact center.
@@ -185,7 +187,7 @@ export function resolveOperation(w,selection,coop){
   })
   const exit=sample(w,plan.exit,stream(seed,12),p=>apart(p,avoidExit,5)&&reachable(p))
   const rally=plan.support>1?sample(w,plan.rally,stream(seed,13),reachable):alpha
-  const posts=[],occupied=[]
+  const posts=[],occupied=postsInPlace.slice()
   for(const [i,post] of plan.posts.entries()){
     if(post.coop&&!coop)continue
     // Leave room for every later center, including overlapping regions.

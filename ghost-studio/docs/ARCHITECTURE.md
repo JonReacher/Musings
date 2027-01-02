@@ -10,6 +10,10 @@ The shared [site planner](../src/site-recipes.js) uses Studio planting, real foo
 
 The Commander build validates JSON in `ridgeline/missions/` and embeds runtime fields as a separate roster. [Selection](../../ridgeline/src/roster.js) shares the mapping between the briefing and online host. Studio builds have an empty roster. Existing local saves remain independent of the built-in array.
 
+## Force authoring
+
+[AI & Forces](AI_FORCES.md) uses the shared [format](../../ridgeline/src/forces/format.js), [issue records](../../ridgeline/src/forces/validate.js) and [geometry](../../ridgeline/src/forces/geometry.js). [ForcePanel](../src/force-panel.js) keeps a transaction with local history. [Draft helpers](../src/force-draft.js) serve the panel and [recipe generator](../headless/forces.mjs). Item bindings travel through the existing runtime reader. A site replacement has to retain the original binding or explicitly regenerate the owning group. The [combat driver](../headless/combat.mjs) uses a real Mission at 30 Hz. It leaves hostile actors active.
+
 ## Build and launch
 
 - Run `node build.mjs --studio` in `ridgeline/` to rebuild only `ghost-studio/index.html`. The normal `npm run build` writes both release pages. HTML is generated output. Commit it with the source changes.
