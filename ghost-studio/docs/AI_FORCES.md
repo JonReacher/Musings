@@ -10,7 +10,9 @@ For a working example choose **Open → AI & Forces → Ashbrook**. Open **AI & 
 4. Use **Timing** for the response radius, delay, soldiers per wave, interval, alert duration, cap and clearance. Preview a combat event on the map. Each assigned building tests its distance from the event, with a default of 150 m. A single sector can have quiet and active buildings at the same time. The optional Director setting uses the current reinforcement tempo.
 5. Select a warning with an affected group or position to return to that location. Undo and redo inside the panel, cancel to discard the transaction, or apply to make a single map edit. Applying a draft with spatial errors requires confirmation. Fix the indicated positions before play or final export. Duplicate groups start disabled. Move or reassign their posts and shelters before enabling them.
 
-A sector's cap includes its dedicated sentries and patrols. An eligible alarm queues only available defenders. Simulated shots, witnessed losses and explosions can mobilize a group. Quiet movements and suppressed shots can draw attention, and a real detection can lead to an alarm. Cosmetic events never deploy anyone. A living commander watching a door or occupying a room can force a delay. The host checks both commanders and the current approach before charging an entry. Allow solid cover around the whole soldier. Glass, trim, smoke and moving vehicles are unreliable concealment and the entry check ignores them. No fallback places a soldier in the street. Active sections investigate the report and use ordinary navigation, cover, contact and combat. Normal play hides the reserve total.
+A sector's cap includes its dedicated sentries and patrols. An eligible alarm queues only available defenders. Simulated shots, witnessed losses and explosions can mobilize a group. Quiet movements and suppressed shots can draw attention, and a real detection can lead to an alarm. Cosmetic events never deploy anyone. A living commander watching a door or occupying a room can force a delay. The host checks both commanders and the current approach before charging an entry. Allow solid cover around the whole soldier. Glass, trim, smoke and moving vehicles are unreliable concealment and the entry check ignores them. No fallback places a soldier in the street.
+
+Reserves estimate the direction and range of incoming fire. They leave through available doors, spread out and walk between search points up to 36 m from the estimated position, within their sector. After the alert expires they patrol the area. They avoid stopping within 6 m of recent squad kills for 35 seconds. A casualty at an entrance also delays use of that entrance for nine seconds. Sentries and patrols keep their assignments. Normal play hides the reserve total.
 
 ## Territorial Warfare
 
@@ -25,6 +27,10 @@ Starting actors may be visible. Later infantry use validated exterior gates, eve
 ### Existing battlefields
 
 Maps without `forces` retain their stored settings and legacy deployment paths. **Import both sides** copies the current territorial sides into explicit formations, preserving all counts, schedules, support budgets, assembly positions, entry centres and routes. It derives a separate fighting area from the battlefield points, links vehicles and keeps the original control rule. Inspect the new gate radii and setback warnings before play. The new safety checks can delay arrivals that a legacy battle would allow. The original sides remain in the file for compatibility. Only the explicit groups authorize replacements while the layer is present. A layer with no groups permits static opposition only.
+
+### Player approaches
+
+At deployment both games check the opening positions of each squad against enemy posts, patrol endpoints, assembly points and vehicles. Exposed starts can shift to reachable ground beyond rifle range or behind solid cover. If a tight layout offers no suitable alternative, the authored start stays in place. Playable copies can also gain rocks on bare approaches. Some lanes stay open for long shots. These changes leave editor markers and exported layouts intact.
 
 ## Level CLI
 
@@ -46,7 +52,11 @@ node ghost-studio/level.mjs combat green.json --operation 1 --seed 417 --coop --
 node ghost-studio/level.mjs export slower.json --runtime -o play.json
 ```
 
-Alder Green has five visible defenders and thirteen reserves at four buildings. With seed 417 and stationary squads the first 12 seconds leave all thirteen hidden during quiet play. A single loud shot mobilizes four. The alternate operation uses the same deployment layer. `combat` takes real trigger input with ordinary loadouts and no invulnerability. It reports admissions, deferred attempts, live actors, phases, route progress, caps and ledger checks. Its success flag covers those checks. Read `status` separately for mission success or loss. `walk` stands down hostiles for route testing.
+[Alder Green](../examples/forces/alder-green.json) covers 1 km². From the southern insertion, approach the village through the trees or across the open east pasture. Four camps flank the route. The north road leads to a quiet extraction point about 909 m from Alpha. The village has five posted defenders and thirteen reserves across four buildings. The four camps bring the total to nineteen posted defenders and thirty-nine reserves in classic and staged play.
+
+With seed 417, even a loud shot at insertion leaves every group quiet. For a controlled comparison, place Alpha at (−19, 121) and Bravo at (−13, 117) in a copy of the mission and its operation. One loud shot there mobilizes four village reserves within twelve seconds.
+
+`combat` takes real trigger input with ordinary loadouts and no invulnerability. It reports admissions, deferred attempts, live actors, phases, route progress, caps and ledger checks. Its success flag covers those checks. Read `status` separately for mission success or loss. `walk` stands down hostiles for route testing.
 
 Use `forces.version` 1 and an ordered `groups` array. Each recipe group has a stable letter-led `id`, a policy and an `area` with `at` and `radius`. Positions may reference existing landmarks, sites and offsets. A garrison can specify a `preset`, or set `visible`, `patrols`, `reserve` and `auto` directly. Restrict automatic allocation to a named `site` if desired. For manual placement use `posts` with `at`, quarter-turn `r` and optional `to`, and `shelters` with `building` and `count`. A named prop can be referenced by name. The exported mission keeps a stable `forceId` on each assigned item. Inspect the resolved geometry to find generated IDs and available exits.
 

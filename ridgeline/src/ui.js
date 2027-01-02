@@ -17,7 +17,7 @@ export function openingVisibility(map,override){
 }
 export function fogField(map,override,id='fog'){
   const distance=openingVisibility(map,override)
-  return `<label class="field" title="Mission follows the map and any weather changes. Choose a preset to keep the same fog throughout. AI and thermal sights are unaffected.">
+  return `<label class="field" title="Mission follows the map and any weather changes. Choose a preset to keep the same fog throughout. Fog shortens AI sight. Thermal sees farther through it.">
     <span>Fog <span class="fog-distance" aria-live="polite">${distance?distance+' m':'Off'}</span></span>
     <select id="${id}" aria-label="Fog">
       <option value="map" ${override==null?'selected':''}>Mission</option>

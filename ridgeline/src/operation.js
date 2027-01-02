@@ -1,3 +1,4 @@
+import {unsafeEntry} from './investigation.js'
 // Optional rules for Studio operations. Simulation runs on the host.
 // Stable unit slots let the existing renderer, orders and replication
 // follow reinforcements without creating a second kind of actor.
@@ -244,7 +245,7 @@ function reinforcements(sim){
   for(const [i,post] of op.posts.entries()){
     const g=sim.guards[i]
     if(!g.waiting||post.due===null||t+1e-8<post.due)continue
-    if(sim.forces&&(capacity(sim)<=0||entryProblem(sim,g,16)||
+    if(unsafeEntry(sim,g)||sim.forces&&(capacity(sim)<=0||entryProblem(sim,g,16)||
       !accessible(sim.world,sim.forces.operationPaths??=new Map(),post.at,post.to??sim.extract))||
       sim.friendlies.some(u=>live(u)&&(dist2(u,g)<16**2||
       dist2(u,g)<38**2&&sim.world.visible(u,g)))||
@@ -253,6 +254,7 @@ function reinforcements(sim){
       continue
     }
     join(g,post.at)
+    g.arrival=true
     if(sim.territory?.limits&&!sim.territory.reason)sim.territory.deployed[1]++
     op.nextArrival=t+op.interval
     if(!op.story&&t-op.lastNotice>=7){

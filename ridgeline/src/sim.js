@@ -1,3 +1,5 @@
+import {formationPoint,offset,startHeading,startSlot} from './approach.js'
+import {heardShot,recordLoss,recentLoss} from './investigation.js'
 import {localEvent,witnessLoss} from './forces/garrison.js'
 import {COOP_ROSTER_SIZE,groupOf,groupName} from './squad.js'
 import {hasVillage} from './canal-village.js'
@@ -22,7 +24,7 @@ import {beginRecon,updateRecon,reconHeading,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
 import {attachSites,advanceSites,battlefieldSites} from './environment-sites.js'
 import {aimPitch} from './trajectory.js'
-import {aimError,answering,ENEMY_RANGE,incomingFire,inRange,normalizeSquadRange} from './engagement.js'
+import {aimError,answering,ENEMY_RANGE,incomingFire,inRange,normalizeSquadRange,sightLimit} from './engagement.js'
 import {braced} from './arsenal.js'
 import {BURST_ROUNDS,beginReload,cancelReload,countdown,tickCooldown,advanceReload,shouldFire,discharge} from './firing.js'
 import {issueLoads,loads,loadFor} from './ammunition.js'
@@ -139,12 +141,6 @@ export function lookPoint(sim,p,yaw=p.yaw,pitch=p.pitch){
   if(r.range>=range||mark.x!==r.x||mark.z!==r.z)mark.offMap=true
   return mark
 }
-const offset=(p,rgt,back,h)=>pos(p.x+Math.cos(h)*rgt-Math.sin(h)*back,p.z+Math.sin(h)*rgt+Math.cos(h)*back)
-function formationPoint(p,j,heading,spacing=1){
-  const side=j<2?-1:1
-  return offset(p,side*(j%2?4.1:2.2)*spacing,(j%2?4.8:2.4)*spacing,heading)
-}
-
 // Following the leader's position and turning the wedge are independent.
 // Wait for a steady bearing, allowing small aiming corrections. Only a
 // stride toward that bearing (not a strafe or a backstep) speeds it up.
@@ -199,6 +195,7 @@ export class Mission {
     this.teams=[[orders(),orders()],[orders(),orders()]]
     this.inputs=[neutral(),neutral()];this.pings=[null,null];this.lastFire=[-100,-100];this.quietAt=[0,0]
     this.formation=[];this.squadRange=normalizeSquadRange(squadRange)
+    this.losses=[];this.hearing=null
     this.reports=[]
     this.stats={shots:0,hits:0,neutralized:0,takedowns:0,alarms:0,revives:0,commands:0,
       healedHP:0,roundsShared:0,scanTags:0,blastKills:0}
@@ -216,13 +213,11 @@ export class Mission {
     this.sync=[createSync(count),createSync(count)]
     for(let side=0;side<(coop?2:1);side++){
       const start=at(map,side===0?'alpha':'bravo')
-      const goal=territorial??(plan?.story?this.extract:plan?plan.stages[0].goals.find(g=>!g.optional):
-        map.collectIntel?map.intel[0]:at(map,'prisoner'))
-      const leader=add('leader',side,-1,start,start.heading??bearing(start,map.battlefield?.points[1]??goal))
+      const leader=add('leader',side,-1,start,startHeading(map,start))
       this.inputs[side].yaw=leader.yaw;this.inputs[side].pitch=-.115;leader.pitch=-.115
       this.players.push(leader);this.formation.push(newFormation(leader))
       for(let j=0;j<count;j++){
-        let p=coop||j%2===0?offset(leader,j===0?-3.2:3.2,-4.45,leader.yaw):formationPoint(leader,j,leader.yaw)
+        let p=startSlot(leader,j,leader.yaw,coop)
         p=plan||hasVillage(map)?operationSlot(this.world,start,p,this.units):this.world.safe(p)||start
         this.squads[side].push(add('ally',side,j,p,leader.yaw))
       }
@@ -477,8 +472,12 @@ export class Mission {
     for(const g of this.guards){
       if(this.forces&&g.battle)continue
       if(g.hp<=0||dist2(g,p)>r*r||g.phase==='engage')continue
+      const shot=kind==='shot'&&p.side!==2&&p.f!==1
+      if(this.time<g.heardUntil&&(!shot||this.time<g.heardUntil-4))continue
       if(g.phase!=='search'||dist2(p,g.last||p)>16){
-        g.last=pos(p.x,p.z);g.routeTime=0;g.phase='search'
+        g.last=shot?heardShot(this,g,p):pos(p.x,p.z)
+        if(shot)g.heardUntil=this.time+5
+        g.routeTime=0;g.phase='search'
       }
       g.look=Math.max(g.look,5);g.alert=Math.max(g.alert,.32)
     }
@@ -506,12 +505,20 @@ export class Mission {
       }
     }
     u.hp=Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
-    if(u.side===2&&!u.battle&&u.hp>0&&!from.battle)this.alarm(u,from)
+    let estimate
+    if(u.side===2&&u.hp>0&&from.side<2&&cause==='shot'&&(!inRange(this,u,from)||!seesTarget(this.world,u,from))){
+      estimate=heardShot(this,u,from)
+      if(!u.battle&&u.phase!=='engage'){
+        u.phase='search';u.last=estimate;u.look=7;u.routeTime=0;u.heardUntil=this.time+5
+        if(this.forces)localEvent(this,u,'alarm')
+      }
+    }else if(u.side===2&&!u.battle&&u.hp>0&&!from.battle)this.alarm(u,from)
     if(u.role!=='leader'){
-      u.threat=pos(from.x,from.z);u.injuryTime=1.6;u.stress=Math.max(u.stress,u.injuryTime)
+      u.threat=estimate??pos(from.x,from.z);u.injuryTime=1.6;u.stress=Math.max(u.stress,u.injuryTime)
     }
     this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head,cause,angle:u.hurtAngle})
     if(u.hp===0){
+      if(u.side===2&&from.side<2)recordLoss(this,u)
       if(this.forces&&u.side===2&&from.side<2)witnessLoss(this,u)
       if(u.transport!=null)exitJeep(this,this.jeeps[u.transport],true)
       interruptVault(u)
@@ -586,7 +593,7 @@ export class Mission {
       else this.reloadRifle(u)
       return false
     }
-    if(!syncAim&&!inRange(this,u,v||pointTarget))return false
+    if(syncAim?dist2(u,v)>sightLimit(this)**2:!inRange(this,u,v||pointTarget))return false
     const mark=pointTarget||(v.lean?eyes(v):v)
     const targetHeight=v?up(v)-(syncAim==='head'?0:aimDrop(v)):this.world.height(mark.x,mark.z)+1.1
     if(!guard&&!clearShot(this,u,mark,targetHeight))return false
@@ -746,6 +753,7 @@ export class Mission {
       u.shelter=null;u.routeTime=0;u.coverAfter=this.time+1.8
       return false
     }
+    if(guard&&u.arrival&&recentLoss(this,s.peek??s.spot))return leave()
     if(!guard&&!holding&&dist2(s.spot,this.players[u.side])>10**2)return leave()
     if(s.phase==='peek'){
       if(this.time<s.until){
@@ -802,7 +810,7 @@ export class Mission {
     if(g.look>0&&g.last){
       g.phase='search'
       const engineer=g.kit==='engineer'
-      if(g.patrol||dist2(g.last,g.home)<(engineer?15:9)**2){
+      if((g.patrol||dist2(g.last,g.home)<(engineer?15:9)**2)&&(!(g.arrival||g.force)||!recentLoss(this,g.last))){
         const there=this.steer(g,g.last,g.stress>0?1.1:engineer?3.4:2.65,dt,2)
         if(there)g.yaw+=dt*1.2
       }else turn(g,bearing(g,g.last)+Math.sin(this.time*1.8+g.focus)*.38,dt)
@@ -831,7 +839,7 @@ export class Mission {
       const d=dist2(a,g),reply=answering(this,a,g),near=d<=this.squadRange**2
       const tagged=g.known>0||g.tagged>0||o.preSync!=null&&
         this.sync[a.side].targets.some(t=>t.id===g.id&&t.mask & (1<<groupOf(a)))
-      if(!near&&!reply&&!tagged)continue
+      if(d>sightLimit(this)**2||!near&&!reply&&!tagged)continue
       if(!seesTarget(this.world,a,g))continue
       const priority=d*(reply?.18:tagged?.55:1)
       if(priority<nearest){nearest=priority;a.attention=g.id}
@@ -882,7 +890,7 @@ export class Mission {
         if(patient&&patient.treatedAt!==this.time){
           const exposed=a.stress>0&&a.threat&&this.world.visible(a.threat,a,1.62,1.05)
             ||this.guards.some(g=>g.hp>0&&g.stress<=0&&g.firedUntil>this.time+3.5&&
-              dist2(g,patient)<28**2&&this.world.visible(g,patient,eye(g),1.05))
+              dist2(g,patient)<Math.min(sightLimit(this),28)**2&&this.world.visible(g,patient,eye(g),1.05))
           if(exposed)patient=null
         }else patient=null
         // Paths to a patient and paths to an order are never interchangeable.
@@ -979,7 +987,7 @@ export class Mission {
     const v=this.prisoner,escort=this.players[this.escort]
     const abandoned=this.saved&&(!escort||escort.hp<=0||dist2(escort,v)>12**2)
     const contact=this.alertUntil>this.time
-    const eligible=g=>g?.hp>0&&(g.ammo||g.reserve)&&dist2(g,v)<(this.saved?23:16)**2&&
+    const eligible=g=>g?.hp>0&&(g.ammo||g.reserve)&&dist2(g,v)<Math.min(sightLimit(this),this.saved?23:16)**2&&
       ((contact&&g.phase!=='idle')||(abandoned&&Math.abs(diff(bearing(g,v),g.yaw))<.91))&&
       this.world.visible(g,v,eye(g),eye(v)-.15)
     let guard=this.units[this.execution?.id]

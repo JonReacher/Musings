@@ -1513,3 +1513,17 @@ test('lighting preserves M5 colours at silhouettes, sky, the near plane and clip
       :[3498053805,2787043403,274139501,4062754388])
   }
 })
+
+test('the vector detector attenuates body heat at the same depths as JS',()=>{
+  const {wasm,rgb,depth,end}=vector,sensor=new Sensor(width,height)
+  const density=(Math.sqrt(20)-1)/65**2
+  for(let i=0;i<count;i++){
+    depth[i]=i%5?1/(i%160+1):0
+    rgb[i]=Math.imul(i+31,0x738bdd87)
+  }
+  const expected=rgb.slice(),saved=depth.slice()
+  sensor.apply(expected,THERMAL,1,1,depth,null,0,density)
+  sensor.apply(rgb,THERMAL,1,1,depth,wasm,end,density)
+  for(let i=0;i<count;i++)assert(Math.abs((expected[i]&255)-(rgb[i]&255))<=1)
+  assert.deepEqual(depth,saved)
+})

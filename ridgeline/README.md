@@ -9,6 +9,12 @@ Open [Ghost Commander v0.11.0](index.html) in a desktop browser for solo play an
 
 **Campaign development:** [The Gazprimov Campaign — story, enemy, mission motivation and concept art](GAZPRIMOV_CAMPAIGN.md).
 
+## Alder Green
+
+[Play Alder Green](https://jonragland.com/ridgeline/?mission=alder-green) or select **Alder Green · Campaign** in **Solo mission** or as the **Online co-op** host. In **Search the green**, approach the village from the south, search the centre and leave by the north road. Four camps guard the side tracks. The east pasture has long, open sightlines. Choose **Classic** to rescue a prisoner on the same map.
+
+To edit the mission, choose **Open → Alder Green** in [Ghost Studio](https://jonragland.com/ghost-studio/).
+
 ## Karska Basin XL
 
 [Play Karska Basin XL](https://jonragland.com/ridgeline/?mission=karska-basin-xl) or select **Karska Basin XL · Campaign** in **Solo mission** or as the **Online co-op** host. In **The Sixth Driver**, recover eight records across five occupied villages. At Bell Gate and Scale House, leave a pair on the checkpoint while you go inside to copy the file.
@@ -73,7 +79,7 @@ Co-op keeps the same movement and recoil rules for both players. Each player can
 
 Choose **Fog** in the mission briefing or as the co-op host. **Mission** follows the map and any weather changes during an operation. **Off** keeps normal haze. **Light** (220 m), **Medium** (120 m) and **Dense** (65 m) set visibility for the entire deployment, including restarts. Changing missions restores **Mission**.
 
-Try **Medium** on First Light and follow the trail down toward the village. Mist gathers in low ground and drifts with the wind. At night it catches the light around streetlamps. Fog affects normal sight and night vision. Thermal optics, AI detection and ballistics stay unchanged. Sierra Seca uses the same distances on its outdoor range.
+Try **Medium** on First Light and follow the trail down toward the village. Mist gathers in low ground and drifts with the wind. At night it catches the light around streetlamps. Fog shortens AI sight and limits normal and night vision. White-hot thermal gives about 50% more visibility through fog, but distant heat signatures still fade. Fog leaves ballistics unchanged. Sierra Seca uses the same distances on its outdoor range.
 
 For a firelit view, try **Medium** at night on **Cinder Lane: Inferno** or **Ash Crossing**. Low fog glows orange and brightens with nearby flames. Daylight gives it a softer amber tint. The original Cinder Lane rescue keeps its cool fog.
 
@@ -316,7 +322,7 @@ Try [Belfry Crossing](../ghost-studio/examples/belfry-crossing.json) in **Missio
 
 [Cinder Lane](../ghost-studio/examples/cinder-lane.json) starts at night. Look up to the right for windblown embers above the damaged shops. Walk east past the smoking car and rescue the scout in the freight shed. The wreck also burns by day. In Studio, [3 → Find fire → Play fire](../ghost-studio/DEVELOPMENT_HANDOFF.md#watch-the-embers-in-studio) lets you pause the sparks and inspect them from another angle.
 
-In Studio, try **Open → Lantern Pass** for a night rescue or **Open → Relay Station** for intel. **Mission** sets the objective, day or night, automatic lighting, exposure, fog, sky and distant trees. Fog changes normal sight and night vision. AI detection and thermal sight stay the same. Use matching builds for version 3 missions. For separate devices choose **Export** in Studio, then **Mission editor → Import → Save → Back → Solo mission** here.
+In Studio, try **Open → Lantern Pass** for a night rescue or **Open → Relay Station** for intel. **Mission** sets the objective, day or night, automatic lighting, exposure, fog, sky and distant trees. Fog limits AI detection and all three vision modes. Thermal sees farther through it. Use matching builds for version 3 missions. For separate devices choose **Export** in Studio, then **Mission editor → Import → Save → Back → Solo mission** here.
 
 Try **Open → Pine Hollow** in Studio for a forest rescue. Choose an asset and use **Paint** or **Erase** in the right panel to brush just that type. **Populate** previews a seeded mix. Both editors now accept scenery beyond the old 640-object limit. **Warn at** in Studio sets a personal reminder. Larger local files prompt before opening. For co-op, use matching releases and check the transfer warning in Studio.
 

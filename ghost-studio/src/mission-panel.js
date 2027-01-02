@@ -118,7 +118,7 @@ function settings(staged){
         ${fogPresets.map(({label,visibility})=>`<button data-do="ed-mission-fog" data-visibility="${visibility}"
           title="${visibility?visibility+' m visibility':'Normal haze'}">${esc(label)}</button>`).join('')}
       </div>
-      <small class="muted" id="ed-fog-note">0 for haze, 25–500 m for fog. AI and thermal sight stay unchanged.</small>
+      <small class="muted" id="ed-fog-note">0 for haze, 25–500 m for fog. Fog limits AI sight. Thermal sees farther.</small>
     </div>
     <div class="ed-horizon">
       <label class="field">Sky<select id="ed-mission-sky" aria-label="Sky panorama">

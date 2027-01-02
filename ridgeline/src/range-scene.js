@@ -1,5 +1,5 @@
 import {THERMAL} from './vision.js'
-import {cameraAir,lampGain} from './atmosphere.js'
+import {cameraAir,lampGain,thermalReach} from './atmosphere.js'
 import {sightAngles} from './handling.js'
 import {mesa,bench,landscapeReady} from './mesa.js'
 import {PI,rng,clamp} from './world.js'
@@ -298,7 +298,7 @@ export class RangeScene{
     }
     if(session.desert){
       const night=session.night&&renderer.vision!==THERMAL
-      const visibility=renderer.vision===THERMAL?0:session.fogOverride??0
+      const visibility=(session.fogOverride??0)*(renderer.vision===THERMAL?thermalReach:1)
       if(this.visibility!==visibility||this.night!==night||this.revision!==session.revision||this.f!==f||this.w!==w||this.h!==h||!this.outside){
         this.night=night;this.outside=true;this.visibility=visibility
         this.revision=session.revision;this.f=f;this.w=w;this.h=h

@@ -1,3 +1,4 @@
+import {unsafeEntry} from '../investigation.js'
 import {bearing,dist2,eye,point} from '../world.js'
 import {surfaceTrace} from '../collision.js'
 import {supportFrame} from '../vehicle-ground.js'
@@ -86,6 +87,7 @@ export function exposed(sim,q,clearance=24,profile='legacy',yaw=0){
 export function entryProblem(sim,q,clearance,initial=false){
   if(sim.world.blocked(q.x,q.z,.41))return 'blocked'
   if(sim.units.some(u=>!u.dead&&!u.waiting&&dist2(u,q)<1.15**2))return 'occupied'
+  if(!initial&&unsafeEntry(sim,q))return 'casualty'
   if(!initial&&exposed(sim,q,clearance,'infantry'))return 'observable'
 }
 

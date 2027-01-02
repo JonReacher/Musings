@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {infernoMap} from '../src/inferno/map.js'
 import {at,bearing,checkMission,dist,pos,World} from '../src/world.js'
+import {playWorld} from '../src/approach.js'
 import {Mission} from '../src/sim.js'
 
 test('Both overlooks see the crossing and all three fronts have open approaches',()=>{
@@ -32,7 +33,8 @@ test('Ash Crossing geometry plays through with ordinary version 4 case and extra
 
 function coverCrossing(battleSeed){
   // Cover the crossing from the ridge while the first wave moves up.
-  const sim=new Mission(checkMission(infernoMap()),{battleSeed,squadRange:90})
+  const world=playWorld(infernoMap())
+  const sim=new Mission(world.map,{world,battleSeed,squadRange:90})
   sim.order(0,0,'free')
   for(let i=0;i<30*30;i++)sim.step(1/30)
   return sim
@@ -48,7 +50,7 @@ test('all cases and extraction remain playable with both armies, barrages and se
 })
 
 test('Ash Crossing can recover the last file after a helper goes down under fire',()=>{
-  const sim=coverCrossing(9)
+  const sim=coverCrossing(1)
   assert.equal(playCases(sim,true),1)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)
@@ -95,7 +97,7 @@ function playCases(sim,retry=false){
       // Step clear of the revive prompt while staying beside the file.
       input.yaw=bearing(first.helper,leader)
       input.z=1
-      wait(20)
+      wait(32)
       input.z=0
       const next=sim.nextInteraction(0)
       assert.equal(next?.action,'intel')

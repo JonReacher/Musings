@@ -90,7 +90,8 @@ export function advanceSection(sim,u,dt){
     const plan=!u.routeTime||!u.path.length
     if(!plan||b.navBudget){
       if(plan)b.navBudget--
-      const speed=u.crouch?(u.stress?1.35:1.8):dash?6.1:5.65+(g.index%3)*.22-u.rank*.22
+      const search=u.force?.spec.policy==='garrison'&&!target&&!u.returning&&!u.approach[u.march]
+      const speed=u.crouch?(u.stress?1.35:1.8):dash?6.1:search?2.35:5.65+(g.index%3)*.22-u.rank*.22
       sim.steer(u,goal,speed,dt,tolerance,!fire&&!suppress&&!peek)
       u.sprinting=!u.crouch&&u.moving>4.5
     }

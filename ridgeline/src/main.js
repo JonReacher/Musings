@@ -1,3 +1,4 @@
+import {playWorld} from './approach.js'
 import {CuePlayer} from './cue-player.js'
 import {presentBattle,syncOutage} from './inferno/presentation.js'
 import {roster,selectedMap} from './roster.js'
@@ -245,7 +246,7 @@ class GhostCommander {
         // Switching maps picks up the author's default. Returning from
         // Controls or Squad setup keeps the player's explicit choice.
         if(this.map!==this.deploymentMap){this.selection=this.map.deployment;this.operationLevel=null;this.fogOverride=null}
-        this.briefMap=this.map.version===5?deploymentWorld(this.map,this.selection).map:this.map
+        this.briefMap=this.practice?this.map:playWorld(this.map,this.selection).map
         this.night=this.briefMap.operation?this.briefMap.environment.time==='night':deploymentNight(this.map,this.deploymentMap,this.night)
         this.deploymentMap=this.map
         layer.innerHTML=briefing(this);drawBrief(this);preload(this.briefMap,this.settings.assetQuality);break
@@ -444,7 +445,7 @@ class GhostCommander {
   start(source,side=0,coop=false,difficulty,squads=[this.squad],night,selection=source.deployment,fogOverride=null){
     this.bench.deployStart()
     try{
-      const world=deploymentWorld(source,selection,coop),map=world.map
+      const world=(this.practice?deploymentWorld:playWorld)(source,selection,coop),map=world.map
       if(difficulty===undefined)difficulty=map.operation?.level??this.settings.difficulty
       if(night===undefined)night=map.operation?map.environment.time==='night':deploymentNight(source,this.deploymentMap,this.night)
       const {backend,adaptive}=this.settings
@@ -456,6 +457,7 @@ class GhostCommander {
       sim.fogOverride=fogOverride
       if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)
+      this.deployedSource=source
       this.run=source.version===5?{source,selection:{...selection}}:null
       this.briefMap=null
       this.enterGame(sim,side)
@@ -481,7 +483,7 @@ class GhostCommander {
       const {source,selection}=this.run
       this.selection={index:selection.index,seed:nextSeed(selection.seed)}
       this.start(source,0,false,this.sim.difficulty,[this.squad],undefined,this.selection,this.sim.fogOverride)
-    }else this.start(this.run?.source??this.sim.map,0,false,this.sim.difficulty,[this.squad],this.sim.night,this.run?.selection,this.sim.fogOverride)
+    }else this.start(this.deployedSource??this.sim.map,0,false,this.sim.difficulty,[this.squad],this.sim.night,this.run?.selection,this.sim.fogOverride)
   }
   pause(){
     if(!this.sim||!['game','map'].includes(this.screen))return

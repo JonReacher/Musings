@@ -1,6 +1,7 @@
+import {recentLoss,unsafeEntry} from '../investigation.js'
 import {createDeployment,service} from '../forces/deployment.js'
 import {assemble,advanceField,prepareField} from '../forces/territorial.js'
-import {advanceGarrison,investigation,prepareGarrison} from '../forces/garrison.js'
+import {advanceGarrison,investigation,prepareGarrison,searchSector} from '../forces/garrison.js'
 import {slots as forceSlots} from '../forces/format.js'
 import {ENEMY_RANGE,inRange} from '../engagement.js'
 import {muster,advanceEntries,marchGoal} from './entry.js'
@@ -119,7 +120,7 @@ function deploy(sim,group,start,initial=false,slots=SIZE){
     for(let k=0;k<12;k++){
       const offset=(u.rank-1.5)*2.6
       const q=world.safe(pos(start.x+offset+(b.random()-.5)*(k+1),start.z+(b.random()-.5)*(5+k)))
-      if(!q||sim.combatants.some(v=>v.hp&&dist2(v,q)<1.1)||!world.nav.reachable(q,b.points[point]))continue
+      if(!q||unsafeEntry(sim,q)||sim.combatants.some(v=>v.hp&&dist2(v,q)<1.1)||!world.nav.reachable(q,b.points[point]))continue
       activate(sim,u,q)
       count++
       break
@@ -132,7 +133,7 @@ function deploy(sim,group,start,initial=false,slots=SIZE){
   return count
 }
 function activate(sim,u,q,source,opening){
-  const {battlefield:b,world}=sim,{f}=u.group,pool=u.force
+  const {battlefield:b}=sim,{f}=u.group,pool=u.force
   let goal
   if(source){
     if(pool.front){
@@ -147,7 +148,8 @@ function activate(sim,u,q,source,opening){
         if(sim.territory&&!sim.notebook)sim.message((f?'Enemy':'Friendly')+' reinforcements arriving')
       }
     }else{
-      goal=investigation(world,source,pool)
+      goal=investigation(sim,u,source.exit,source.alert)??source.exit
+      u.searchAt=0;u.departed=sim.time;u.reported=source.reported;u.searchUntil=source.until
       u.approach=source.via;u.base=source.exit
       u.source=source.building;u.watch=source.alert
     }
@@ -166,12 +168,17 @@ function activate(sim,u,q,source,opening){
     alert:0,known:0,tagged:0,firedUntil:0,phase:'advance',path:[],routeTime:0,coverAfter:0,
     shelter:null,crouch:false,sprinting:false,failed:false,returning:false,settle:0,
     reload:0,burst:0,cool:.3+b.random(),thinkAt:0,retreat:0,
-    goal:goal??(sim.territory?post(sim,u,b.points[point]):position(world,b.points[point],u.rank,f,b.random))})
+    goal:goal??(sim.territory?post(sim,u,b.points[point]):position(sim,b.points[point],u.rank,f,b.random))})
   equip(u,u.rank,u.force?u.force.spec.policy==='territorial':sim.territory)
 }
-function position(world,p,i,f,random){
+function position(sim,p,i,f,random){
   const spread=p.radius*.65
-  return world.safe(pos(p.x+(i-1.5)*spread*.55,p.z+(f?-1:1)*spread*(random()-.36)))||p
+  for(let n=0;n<6;n++){
+    const x=n?random()*2-1:(i-1.5)*.55
+    const q=sim.world.safe(pos(p.x+x*spread,p.z+(f?-1:1)*spread*(random()-.36)))
+    if(q&&(!f||!recentLoss(sim,q)))return q
+  }
+  return p
 }
 
 export function reinforce(sim,f,start,preferred){
@@ -208,7 +215,7 @@ function post(sim,u,p,defending=false){
     const angle=b.random()*Math.PI*2,r=(.23+b.random()*.88)*p.radius*(b.longApproach?.67:1)
     const q=pos(p.x+Math.cos(angle)*r+(base.x-p.x)*setback/length,
       p.z+Math.sin(angle)*r+(base.z-p.z)*setback/length)
-    if(dist2(q,zone)>(zone.radius-.6)**2||world.blocked(q.x,q.z,.46)||
+    if(u.side===2&&recentLoss(sim,q)||dist2(q,zone)>(zone.radius-.6)**2||world.blocked(q.x,q.z,.46)||
       b.lanes.some(v=>edgeDist(v.from,v.to,q.x,q.z)<3)||
       allies.some(a=>a!==u&&a.hp&&a.goal&&dist2(a.goal,q)<2.25)||!world.nav.reachable(p,q))continue
     // A protected corner that cannot see the street can strand a whole
@@ -274,7 +281,7 @@ function cityOrders(sim,g,living){
 }
 
 function orders(sim,g){
-  const {battlefield:b,time,world}=sim,{f}=g
+  const {battlefield:b,time}=sim,{f}=g
   const here=b.points[g.point],living=g.units.filter(u=>u.hp)
   if(!living.length)return
   if(g.force||sim.territory)return cityOrders(sim,g,living)
@@ -298,7 +305,7 @@ function orders(sim,g){
   }
   g.point=point
   for(const u of living){
-    u.goal=position(world,b.points[point],u.rank,f,b.random)
+    u.goal=position(sim,b.points[point],u.rank,f,b.random)
     u.routeTime=0
   }
 }
@@ -380,6 +387,15 @@ function choose(sim,u){
     g.contact=target.id;g.last=pos(target.x,target.z);g.until=time+1.8
     u.phase='engage'
   }else u.phase='advance'
+  if(u.side===2&&u.shelter&&recentLoss(sim,u.shelter.peek??u.shelter.spot)){
+    u.shelter=null;u.routeTime=0
+  }
+  if(u.force?.spec.policy==='garrison')searchSector(sim,u,target)
+  else if(u.side===2&&recentLoss(sim,u.goal)){
+    const p=(u.force?.front??b).points[g.point]
+    u.goal=sim.territory||u.force?post(sim,u,p):position(sim,p,u.rank,g.f,b.random)
+    u.routeTime=0
+  }
   if(b.longApproach)seekCover(sim,u,target)
   else if(u.stress&&u.threat&&time>=u.coverAfter&&b.coverBudget){
     b.coverBudget--
@@ -455,7 +471,7 @@ export function advanceBattle(sim,dt){
 // Commit a live section for a short push. Stress, retreat and path budgets
 // still take precedence over the new destination.
 export function redirect(sim,f,point){
-  const {battlefield:b,time,world}=sim
+  const {battlefield:b,time}=sim
   let group,best=0
   for(const g of b.groups[f]){
     if(g.force)continue
@@ -467,7 +483,7 @@ export function redirect(sim,f,point){
   if(b.longApproach)group.pressing=false
   group.point=point;group.change=time+14
   for(const u of group.units)if(u.hp){
-    u.goal=sim.territory?post(sim,u,b.points[point]):position(world,b.points[point],u.rank,f,b.random)
+    u.goal=sim.territory?post(sim,u,b.points[point]):position(sim,b.points[point],u.rank,f,b.random)
     u.routeTime=0
   }
   return true

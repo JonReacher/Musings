@@ -253,3 +253,33 @@ test('patrol issue reserves a few separated sniper positions for open lanes',()=
   assert.equal(pair.length,2)
   assert(dist(...pair)>=75)
 })
+
+test('fog bounds recognition, fire, return fire and radio sightings even as weather changes',()=>{
+  const s=field(1,'veteran',false,140),g=s.guards[0],a=s.squads[0][0]
+  s.map.version=3;s.map.environment={visibility:65}
+  for(const u of s.friendlies)if(u!==a)Object.assign(u,{x:66,z:42})
+  Object.assign(g,{z:-42,yaw:Math.PI})
+  s.perceive(g,4)
+  assert(!g.sighted)
+  assert(!s.fireAI(g,a))
+  assert(!s.fireAI(a,g,null,'head'))
+  assert(!new SquadRadio(s,0).step([],0))
+  s.damage(a,g,1)
+  assert.equal(g.target,null)
+  assert(!s.seen&&g.phase==='search')
+  assert(g.last.z>g.z&&g.last.x!==a.x)
+  s.fogOverride=0
+  s.perceive(g,4)
+  assert.equal(g.target,a.id)
+  assert(s.fireAI(g,a))
+  s.fogOverride=65
+  assert(!s.engage(g,a,1/30))
+  assert.equal(s.squadTarget(a,s.teams[0][0]),null)
+  s.fogOverride=null
+  s.operation={visibility:120}
+  assert(s.engage(g,a,1/30))
+  s.operation.visibility=25
+  assert(!s.engage(g,a,1/30))
+  g.z=-12
+  assert(s.engage(g,a,1/30))
+})

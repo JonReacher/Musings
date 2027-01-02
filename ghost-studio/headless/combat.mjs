@@ -1,3 +1,4 @@
+import {playWorld} from '../../ridgeline/src/approach.js'
 // Real host simulation. Unlike walk, keep all actors, collision, perception,
 // victory conditions and weapon rules live. A stationary observer is a
 // reproducible probe, not a bot attempting to solve the mission.
@@ -17,7 +18,8 @@ export function combat(map,{index=0,seed=map.deployment?.seed??map.seed,seconds=
   if(side!==0&&!(coop&&side===1))throw Error('Use side 0, or side 1 with --coop.')
   const squads=[DEFAULT_SQUAD.slice(),DEFAULT_SQUAD.slice()]
   if(fire==='loud')[squads[side][0],squads[side][2]]=[squads[side][2],squads[side][0]]
-  const sim=new Mission(map,{selection:{index,seed},battleSeed:seed,coop,squads,forceDebug:true})
+  const world=playWorld(map,{index,seed},coop)
+  const sim=new Mission(world.map,{world,battleSeed:seed,coop,squads,forceDebug:true})
   const d=sim.forces,inputs=sim.inputs[side],admissions=[],events=[],issues=[],deferred=Object.create(null)
   const ids=new Set(),steps=seconds*30
   let peak=0

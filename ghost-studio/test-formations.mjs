@@ -182,7 +182,8 @@ test('combat diagnoses a delayed support route visible only to Bravo',()=>{
   const map=example('slate-junction')
   for(const v of map.battlefield.vehicles)v.delay=1
   Object.assign(at(map,'alpha'),{x:78.37,z:65.11})
-  for(const [x,z,seen] of [[-54.36,-85.83,true],[-92.05,-169.82,false]]){
+  // Both observation points must be clear of the enemy opening formation.
+  for(const [x,z,seen] of [[-60,-175,true],[-92.05,-169.82,false]]){
     Object.assign(at(map,'bravo'),{x,z})
     checkMission(map)
     const run=combat(map,{seconds:3,coop:true})

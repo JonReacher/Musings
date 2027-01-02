@@ -1,3 +1,4 @@
+import {playWorld} from '../../ridgeline/src/approach.js'
 // One controlled branch through the actual operation. The host simulation
 // owns progress, timing, interactions, movement, conditions and extraction.
 // Retire hostile slots after deployment so combat cannot mask route issues.
@@ -45,7 +46,8 @@ export function walk(source,{index=source?.deployment?.index||1,seed=source?.dep
 
   try{
     if(source?.version!==5||!index)fail('selection','Select a version 5 operation numbered from 1. Classic has no stages.')
-    sim=new Mission(source,{selection,coop})
+    const world=playWorld(source,selection,coop)
+    sim=new Mission(world.map,{world,coop})
     const op=sim.operation
     report.name=op.name
     report.players=sim.players.length

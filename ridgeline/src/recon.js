@@ -2,6 +2,7 @@ import {groupOf,groupName,groupMembers} from './squad.js'
 import {dist2,PI,TAU} from './world.js'
 import {eye,roes} from './sim.js'
 import {assisting} from './combat.js'
+import {sightLimit} from './engagement.js'
 import {TOOLS} from './kits.js'
 
 export const RECON_SECONDS=6,REPORT_SECONDS=18,RECON_RANGE=60
@@ -20,7 +21,7 @@ function scan(s,side,k,post,arriving=false){
   if(!pair.length)return
   function report(u,kind,id=u.id){
     const height=kind==='extract'?.55:kind==='intel'?1:eye(u)-.1
-    if(!pair.some(a=>dist2(a,u)<=(a.kit==='recon'?TOOLS.scanner.radius:RECON_RANGE)**2&&
+    if(!pair.some(a=>dist2(a,u)<=Math.min(sightLimit(s),a.kit==='recon'?TOOLS.scanner.radius:RECON_RANGE)**2&&
       s.world.visible(a,u,eye(a),height)))return false
     let pin=s.reports.find(r=>r.id===id)
     if(!pin){

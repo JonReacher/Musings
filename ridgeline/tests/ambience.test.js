@@ -78,3 +78,13 @@ test('daylight coast has stronger surf near the north border and works without S
   assert.ok(gains[0].value>inland*1.5)
   a.stop()
 })
+
+test('the regional wind channel runs at one quarter gain indoors and out',()=>{
+  const {ctx,gains}=context()
+  const a=new FieldAudio(ctx,{},field('europe',0),false)
+  for(const [shelter,level] of [1,.61,.28].entries()){
+    a.frame({x:0,z:0,yaw:0},shelter)
+    assert.equal(gains[0].value,.25*.57*level)
+    ctx.currentTime++
+  }
+})

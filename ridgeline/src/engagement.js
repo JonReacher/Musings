@@ -6,6 +6,14 @@ export const MIN_SQUAD_RANGE=5,MAX_SQUAD_RANGE=150,DEFAULT_SQUAD_RANGE=100*.3048
 export const normalizeSquadRange=value=>Number.isFinite(value)?
   Math.max(MIN_SQUAD_RANGE,Math.min(MAX_SQUAD_RANGE,value)):DEFAULT_SQUAD_RANGE
 export const ENEMY_RANGE=250*.3048
+
+// Nominal fog visibility leaves only 5% contrast. At 60% of that distance
+// a silhouette still has about 20%. Match the camera's override precedence,
+// including an explicit zero (clear), without changing physical ray tests.
+export function sightLimit(sim){
+  const visibility=sim.fogOverride??sim.operation?.visibility??(sim.map?.version>=3?sim.map.environment?.visibility:0)
+  return visibility>0?visibility*.6:Infinity
+}
 const accuracy={scout:.4,regular:.55,veteran:.7}
 export const proficiency=(sim,hostile)=>hostile?accuracy[sim.difficulty]:.6
 
@@ -25,6 +33,7 @@ export function incomingFire(sim,attacker,victim){
 }
 export const answering=(sim,u,v)=>sim.incoming?.get(recipient(sim,u))?.get(v)>sim.time
 export function inRange(sim,u,v,d=dist2(u,v)){
+  if(d>sightLimit(sim)**2)return false
   // Hostile infantry and mounted guns use the same limit against troops.
   // Armour duels retain their own reach.
   if(hostile(u))return v.f!=null||d<=ENEMY_RANGE**2
@@ -33,7 +42,7 @@ export function inRange(sim,u,v,d=dist2(u,v)){
 }
 
 export function spots(sim,a,g,range=sim.squadRange){
-  return a.hp>0&&a.transport==null&&g.hp>0&&dist2(a,g)<=range**2&&
+  return a.hp>0&&a.transport==null&&g.hp>0&&dist2(a,g)<=Math.min(range,sightLimit(sim))**2&&
     (a.target===g.id||Math.abs(diff(bearing(a,g),a.yaw))<1.25)&&
     sim.world.visible(a,g,eye(a),eye(g)-.1)
 }

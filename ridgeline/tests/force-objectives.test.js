@@ -69,6 +69,8 @@ test('both clients retain Story goals after the time limit and receive post-batt
   const m=dispatch(2)
   m.battlefield.territory.hold=20
   m.forces.groups[1].interval=12
+  // Keep the late wave behind solid cover from both commanders after the search.
+  Object.assign(m.forces.groups[1].gates[0],pos(-45,-72))
   const run=()=>new Mission(m,{coop:true})
   const a=run(),b=new Replica(run())
   recover(a)

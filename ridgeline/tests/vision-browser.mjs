@@ -16,6 +16,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/
 try{
   for(const path of ['cpu','js','gpu']){
     const page=await browser.newPage({viewport:{width:800,height:450}})
+    page.setDefaultTimeout(120000)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -31,6 +32,7 @@ try{
       window.g=testGame;g.input.unlocked=true
       const quality={cpu:'native',js:'low',gpu:'enhanced'}[path]
       Object.assign(g.settings,{backend:path==='gpu'?'gpu':'cpu',quality,mute:true,adaptive:false,motion:false})
+      g.practice=map
       g.start(map)
       window.v=g.view
       g.input.yaw=0;g.input.pitch=-.1
@@ -101,6 +103,10 @@ try{
       assert.deepEqual(frame.hot.map(n=>n>10),[true,false,false,true],JSON.stringify(frame))
     }
     check(thermal)
+    // Use the same camera and depth buffers. Distant heat must fade in fog.
+    const fog=await js('g.sim.fogOverride=25;v.updateWeather();sample()')
+    assert(fog.hot[0]<thermal.hot[0]&&fog.hot[3]<thermal.hot[3],JSON.stringify({path,fog,thermal}))
+    await js('g.sim.fogOverride=null;v.updateWeather()')
     assert.deepEqual(await js('[g.sim.sync[0].targets.length,g.sim.stats.commands]'),[0,0])
     await key('o')
     assert.deepEqual(await js('sample()'),plain)

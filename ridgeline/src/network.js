@@ -11,7 +11,8 @@ import {startCycle,tickCooldown} from './firing.js'
 import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key,timeField,fogField,openingVisibility} from './ui.js'
 import {isFogPreset} from './fog.js'
-import {Scenario,checkMission,clamp,deploymentWorld,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
+import {playWorld} from './approach.js'
+import {Scenario,checkMission,clamp,diff,lerp,LEGACY_ITEMS,PI} from './world.js'
 import {hasLandform,needsLandscape} from './landform.js'
 import {deploymentNight} from './environment.js'
 import {packNotebook,readNotebook} from './notebook.js'
@@ -1043,7 +1044,7 @@ export class Online {
   // with both leaders present, including any co-op-only reinforcements.
   resolveSelection(value){
     const selection=cleanSelection(value,this.map.operations.length)
-    const preview=deploymentWorld(this.map,selection,true).map
+    const preview=playWorld(this.map,selection,true).map
     this.preview=preview;this.selection=selection;this.planSource=this.map
     this.night=preview.environment.time==='night'
     this.level=preview.operation?.level??oneOf(this.app.settings.difficulty,LEVELS,'regular')

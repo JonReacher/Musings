@@ -1,3 +1,5 @@
+import {investigation} from '../forces/garrison.js'
+import {unsafeEntry} from '../investigation.js'
 import {dist2,pos} from '../world.js'
 import {diagnostics} from '../forces/deployment.js'
 import {accessible,exposed} from '../forces/access.js'
@@ -27,7 +29,7 @@ function* positions(sim,f,opening){
         if(time>0&&!screened&&sim.players.some(v=>!v.dead&&dist2(v,q)<8**2))continue
         if(world.blocked(q.x,q.z,.41)||!world.clear(q,p,.36))continue
         if(sim.combatants.some(v=>!v.dead&&dist2(v,q)<1.15**2))continue
-        if(screened&&exposed(sim,q))continue
+        if(unsafeEntry(sim,q)||screened&&exposed(sim,q))continue
         yield q
       }
     }
@@ -115,10 +117,10 @@ export function marchGoal(sim,u){
       // The entry was valid when reserved. Approach the next reachable
       // point from this soldier's actual position if a hull now blocks it.
       if(time-u.lastAdvance>6&&(u.failed||dist2(u,u.goal)>2**2)){
-        const points=u.force.front?.points??[u.base]
+        const points=u.force.front?.points??[investigation(sim,u,u,time<u.searchUntil?u.watch:u.force.spec.area)]
         for(let i=1;i<=points.length;i++){
           const p=points[(u.group.point+u.rank+i)%points.length]
-          if(sim.world.blocked(p.x,p.z,.42)||!sim.world.nav.reachable(u,p))continue
+          if(!p||sim.world.blocked(p.x,p.z,.42)||!sim.world.nav.reachable(u,p))continue
           u.goal=p;u.routeTime=0
           diagnostics(sim,u.force,'replanned',p,u)
           break

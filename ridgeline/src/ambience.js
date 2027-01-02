@@ -4,6 +4,7 @@ import {bearing,dist2,rng} from './world.js'
 import {firesEnabled} from './fire.js'
 
 const rate=22050
+export const windGain=.25
 // Base recording level, outdoor gusts, speed, sibilance, low rumble.
 const climate={
   classic:[.39,0,1,0,0],europe:[.075,.57,.91,.03,.26],
@@ -95,7 +96,7 @@ export class FieldAudio{
     const indoor=[1,.61,.28][shelter]
     // Bearing zero faces the sea on the northern shore.
     const coast=this.region==='coast',near=coast?Math.min(1,26/(14+Math.max(0,p.z+this.bound))):0
-    this.wind?.mix(indoor*climate[this.region][1]*(coast?.48+.7*near:1),coast?-Math.sin(p.yaw)*.62*near:0)
+    this.wind?.mix(windGain*indoor*climate[this.region][1]*(coast?.48+.7*near:1),coast?-Math.sin(p.yaw)*.62*near:0)
     if(!this.fire)return
     let weight=0,pan=0,peak=0
     for(const q of this.sites){

@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {editorJSON,MapEdits,configureMission} from '../ridgeline/src/editor-state.js'
-import {cleanMap,deploymentWorld} from '../ridgeline/src/world.js'
+import {roster,rosterOptions,selectedMap} from '../ridgeline/src/roster.js'
+import {playWorld} from '../ridgeline/src/approach.js'
+import {Mission} from '../ridgeline/src/sim.js'
+import {at,bearing,dist,cleanMap,deploymentWorld} from '../ridgeline/src/world.js'
 import {duplicate} from './src/editing.js'
 import {candidates,forceMap,forceScene,populatePosts,presetCounts,suggest} from './src/force-draft.js'
 import {catalog} from './headless/catalog.mjs'
@@ -108,17 +111,70 @@ test('generated sites protect allocations until explicitly regenerated',()=>{
   assert.equal(view.sectors[0].shelters.length,4)
   assert(view.sectors[0].shelters.every(s=>s.capacity&&s.exits.length&&!s.used))
   assert.throws(()=>produce(r,{source:map,regenerate:['sites.hamlet']}),/Reassign/)
-  const next=produce(r,{source:map,regenerate:['sites.hamlet','forces.green']}).map
+  const next=produce(r,{source:map,regenerate:['sites.hamlet','scatter.grove','forces.green']}).map
   // Replacing a site around the retained trees can change which buildings fit.
   assert.equal(next.forces.groups[0].shelters.reduce((n,s)=>n+s.count,0),13)
-  const all=['sites.hamlet','scatter.woods','scatter.verge','scatter.bank','forces.green']
+  const all=['sites.hamlet',...Object.keys(r.scatter).map(k=>'scatter.'+k),'forces.green']
   assert.deepEqual(produce(r,{source:map,regenerate:all}).map.forces,map.forces)
   assert.deepEqual(produce(r,{source:map,regenerate:['forces.green']}).map.forces,map.forces)
   assert.equal(validate(next).ok,true)
   assert.deepEqual(deploymentWorld(next,{index:1,seed:6}).map.forces,next.forces)
 })
+test('Commander offers the current Studio Alder Green campaign with no saved missions',()=>{
+  const runtime=readFileSync(new URL('../ridgeline/missions/alder-green.json',import.meta.url),'utf8')
+  assert(JSON.stringify(open(example('alder-green')))===runtime.trim(),'Sync Commander with the Studio example')
+  const app={library:[],roster:roster([JSON.parse(runtime)]),choice:'roster0'}
+  assert.match(rosterOptions(app,true),/Alder Green · Campaign/)
+  const map=selectedMap(app)
+  assert.equal(map.operations[map.deployment.index-1].name,'Search the green')
+})
+test('Alder Green keeps both ends of the north road quiet in classic and staged play',()=>{
+  const m=open(example('alder-green'))
+  assert.equal(m.landform.size,1000)
+  for(const index of [0,1]){
+    const {map,nav}=deploymentWorld(m,{index,seed:417},true)
+    const exit=at(map,'extract')
+    assert(exit.z< -440)
+    assert.equal(map.forces.groups.length,5)
+    for(const k of ['alpha','bravo']){
+      const start=at(map,k)
+      assert(start.z>440&&dist(start,exit)>900&&nav.reachable(start,exit))
+      for(const g of map.forces.groups){
+        assert(g.posts.length>=3&&g.shelters.length>=2&&g.reserve>0)
+        for(const p of [start,exit])assert(dist(p,g.area)>g.area.radius+Math.max(180,g.response))
+      }
+    }
+    const data=combat(m,{index,seconds:12,coop:true,fire:'loud',side:index})
+    assert(data.ok&&data.shots===1&&!data.admissions.length&&!data.alarms)
+  }
+})
+test('a rescued prisoner can walk the final northern approach without drawing fire',()=>{
+  const world=playWorld(open(example('alder-green')),{index:0,seed:417})
+  const s=new Mission(world.map,{world}),leader=s.players[0],input=s.inputs[0]
+  // Start just beyond the village, keeping every live patrol and reserve.
+  const dx=-30-leader.x,dz=-161-leader.z
+  for(const u of s.friendlies)Object.assign(u,world.safe({x:u.x+dx,z:u.z+dz}))
+  Object.assign(s.prisoner,{x:leader.x,z:leader.z+1})
+  s.saved=true;s.escort=0
+  for(const q of world.nav.path(leader,s.extract)){
+    while(dist(leader,q)>.12&&s.status==='live'&&s.time<120){
+      input.yaw=bearing(leader,q);input.z=Math.min(1,dist(leader,q)*4)
+      s.step(1/30)
+    }
+  }
+  input.z=0
+  for(let n=0;n<90;n++)s.step(1/30)
+  assert.equal(s.status,'won')
+  assert(!s.seen&&!s.stats.alarms&&!s.stats.shots)
+  assert(s.forces.groups.every(g=>g.awareness==='unaware'))
+})
 test('fixed input runs keep the operation grid and classic interiors usable in solo and co-op',()=>{
   const m=open(example('alder-green'))
+  // Move this probe within earshot of the village, away from the camps.
+  for(const [k,x,z] of [['alpha',-19,121],['bravo',-13,117]]){
+    Object.assign(at(m,k),{x,z})
+    Object.assign(m.operations[0][k],{x,z})
+  }
   for(const index of [0,1]){
     const options={index,seconds:12,coop:index===1,seed:417}
     for(const fire of ['quiet','suppressed','loud']){

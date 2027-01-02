@@ -242,12 +242,12 @@ export class Software {
       depth.fill(64,(row+1)*w-edge,(row+1)*w)
     }
   }
-  finish(clock,gain,depth,fire){
+  finish(clock,gain,depth,fire,density=0){
     this.fast?.resolve(this.vision===THERMAL)
     if(this.vision){
       this.sensor??=new Sensor(this.w,this.h)
       if(this.simd)this.reserve(this.arena+this.sensor.tables.length)
-      this.sensor.apply(this.rgb,this.vision,clock,gain,depth,this.simd&&this.fast,this.arena)
+      this.sensor.apply(this.rgb,this.vision,clock,gain,depth,this.simd&&this.fast,this.arena,density)
     }
     if(fire)fireParticles(this,fire)
     if(this.fast&&this.copyBytes)this.output.data.set(this.copyBytes)
@@ -643,7 +643,7 @@ export class Software {
       if(air)applyAir(this,air,sampleMist(view.env,view.camera,view.clock,view.sim?.wind))
       if(this.night)lampGlare(this,view.camera,this.night,air)
     }
-    this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth,fire)
+    this.finish(view.clock,this.vision===NIGHT?nightGain(view.env.uniforms,this.night):1,this.depth,fire,air?.density)
   }
   billboards(geometry,inv){
     const {w,h,f,cx,cy,rgb,depth}=this,m=inv.elements
