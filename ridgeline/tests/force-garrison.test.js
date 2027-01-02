@@ -142,3 +142,44 @@ test('missing references, duplicate allocation, blocked exits and impossible cap
   for(const z of [-4,4])m.items.push(item('wall',-13,z))
   check('exit')
 })
+
+test('a remote post holds its assignment through a village fight and engages a later sighting',()=>{
+  const m=village()
+  m.forces.groups[1].posts=[{x:64,z:10,r:2}]
+  const s=game(m),[green,hill]=s.forces.locals,[guard]=hill.units
+  const start=pos(guard.x,guard.z)
+  loud(s)
+  step(s,4)
+  assert(green.remaining<6)
+  assert.equal(hill.remaining,2)
+  assert.equal(hill.awareness,'unaware')
+  assert.equal(dist2(guard,start),0)
+  assert.equal(guard.target,null)
+  Object.assign(s.players[0],pos(64,13))
+  step(s,1)
+  assert.equal(guard.target,s.players[0].id)
+  assert.equal(guard.phase,'engage')
+  assert.equal(hill.awareness,'alerted')
+  assert.equal(dist2(guard.home,start),0)
+})
+
+test('blocking all real exits holds a wave until a route out of the room reopens',()=>{
+  const m=village(),g=m.forces.groups[0]
+  g.posts=[];g.shelters.length=1;g.reserve=3
+  const s=game(m),[p]=s.forces.locals,[source]=p.sources
+  assert(source.exits.length>=2)
+  const trucks=source.exits.map(({exit})=>({...exit,kind:'apc',yaw:0,y:0,hp:2,active:true}))
+  s.world.mobiles=trucks
+  loud(s)
+  step(s,5)
+  assert.equal(p.remaining,3)
+  assert.equal(p.deployed,0)
+  assert.equal(p.pending,2)
+  trucks[0].active=false
+  step(s,3)
+  assert(p.deployed>0)
+  for(const u of p.units.filter(u=>u.hp)){
+    assert.deepEqual(u.approach[1],source.exits[0].exit)
+    assert.equal(u.source,source.building)
+  }
+})

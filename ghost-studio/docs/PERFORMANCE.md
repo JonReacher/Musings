@@ -1,6 +1,6 @@
 # Battlefield performance checks
 
-Start with WebGL for the full [Larkspur Pass](../examples/larkspur-pass/README.md) and First Light comparison. The [Commander audit](../../ridgeline/PERFORMANCE.md#basic-and-high-assets) covers Basic and High artwork and adaptive play. Software measurements for the original terrain release and earlier milestones follow below.
+Start with WebGL for the full [Larkspur Pass](../examples/larkspur-pass/README.md) and First Light comparison. The [Commander audit](../../ridgeline/PERFORMANCE.md#basic-and-high-assets) covers Basic and High artwork and adaptive play. For mixed combat, arrival frames, co-op packet sizes and the 100-AI test, see [AI & Forces verification](AI_FORCES_VERIFICATION.md). Software measurements for the original terrain release and earlier milestones follow below.
 
 ## Full-quality WebGL playtests
 

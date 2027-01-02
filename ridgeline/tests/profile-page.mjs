@@ -40,7 +40,7 @@ function probe(){
 }
 
 function deploy(){
-  g.start(scene.map,0,scene.coop,'regular',undefined,scene.night)
+  g.start(scene.map,0,scene.coop,'regular',scene.squads,scene.night)
   if(g.screen!=='game')throw Error('Deployment failed')
   sim=g.sim;view=g.view;renderer=view.renderer
   gl=renderer.software?null:renderer.getContext()
@@ -63,6 +63,8 @@ async function run(start,n,record){
     if(scene.coop)sim.inputs[1]={...inputs[i][1]}
     timer?.poll()
     const timed=timer?.begin('route')
+    const groups=sim.forces?.groups
+    const total=groups&&groups.reduce((n,g)=>n+g.deployed,0)
     const t=now()
     if(inputs[i][0].interact)sim.interact(0)
     const job=g.update(tick,tick)
@@ -79,6 +81,13 @@ async function run(start,n,record){
       throw Error('Resolution changed')
     stats.push({ms:end-t,step:stepMs,render:view.drawMs,read:end-drawn,calls,triangles,
       worker:+!!renderer.parallelFrame,particles:view.env.fire?.count||0})
+    if(groups){
+      const active=sim.combatants.reduce((n,u)=>n+Number(u.side>=2&&u.hp>0),0)
+      if(active>sim.forces.cap)throw Error('Shared AI budget exceeded')
+      stats.at(-1).active=active
+      stats.at(-1).inView=sim.combatants.reduce((n,u)=>n+Number(u.side>=2&&u.hp>0&&view.people[u.id].root.visible),0)
+      stats.at(-1).arrivals=groups.reduce((n,g)=>n+g.deployed,0)-total
+    }
   }
 }
 async function start(args){
@@ -130,6 +139,7 @@ function state(){
   return {frame,time:sim.time,status:sim.status,stats:{...sim.stats},camera:[p.x,p.y,p.z,...view.camera.rotation.toArray()],
     ...(sim.operation?{operation:{seed:sim.operation.seed,stage:sim.operation.stage+1,visibility:sim.operation.visibility,
       bonus:sim.operation.bonus,arrivals:sim.guards.map(u=>!u.waiting)}}:{}),
+    ...(sim.forces?{forces:sim.forces.groups.map(g=>[g.spec.id,g.deployed,g.remaining,g.pending])}:{}),
     actors:sim.units.map(u=>[u.x,u.z,u.yaw,u.hp,u.alert,u.mode,u.ammo,u.dead]),rounds:sim.rounds.length}
 }
 function capture(picture){

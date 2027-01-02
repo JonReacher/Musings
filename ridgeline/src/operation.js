@@ -220,14 +220,17 @@ function reinforcements(sim){
     if(!sim.guards.some(g=>live(g)&&dist2(g,op.rally)<12**2)){
       for(const u of sim.friendlies)if(u.waiting){
         const p=operationSlot(sim.world,op.rally,op.rally,sim.units)
-        if(sim.forces&&(entryProblem(sim,p,6)||!sim.world.nav.reachable(p,sim.players[u.side])))continue
+        if(sim.forces&&(entryProblem(sim,p,6)||!sim.world.nav.path(p,sim.players[u.side]).length))continue
         join(u,p)
         if(sim.territory?.limits&&!sim.territory.reason)sim.territory.deployed[0]++
         u.heading=u.yaw=bearing(p,sim.players[u.side])
       }
-      if(sim.friendlies.some(u=>u.waiting))return
-      op.nextSupport=Infinity
-      sim.message('Second pair on the field')
+      // A visible rally may have to wait. Independent operation posts
+      // still get their own visibility, route and budget checks this tick.
+      if(!sim.friendlies.some(u=>u.waiting)){
+        op.nextSupport=Infinity
+        sim.message('Second pair on the field')
+      }
     }
   }
   if(!op.posts.length)return

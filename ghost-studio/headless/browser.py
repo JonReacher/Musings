@@ -114,17 +114,24 @@ def inspect(browser, args, data, errors):
         round_trip(browser, args.mission, data, errors)
     tab = open_page(browser, GAME, errors)
     tab.add_script_tag(path=HERE / 'inspect-page.js')
+
+    def deploy(time):
+        tab.evaluate('opts=>inspection.deploy(opts)', dict(mission=data, coop=args.coop,
+                     operation=args.operation, seed=args.seed, time=time, webgl=args.webgl, fire=args.fire))
+        tab.wait_for_function('inspection.ready', polling=25)
+
     runs = []
     for index in range(2 if args.time == 'both' else 1):
         time = args.time
         if time == 'both':
             time = 'authored' if not index else ('night' if runs[0]['time'] == 'day' else 'day')
-        tab.evaluate('opts=>inspection.deploy(opts)', dict(mission=data, coop=args.coop,
-                     operation=args.operation, seed=args.seed, time=time, webgl=args.webgl, fire=args.fire))
-        tab.wait_for_function('inspection.ready', polling=25)
+        deploy(time)
         run = tab.evaluate('n=>inspection.smoke(n)', args.frames)
         run['override'] = time != 'authored'
         if args.fire:
+            # Smoke includes a real pan and an arbitrary number of ticks.
+            # Start the fixed-input comparison from a clean deployment.
+            deploy(time)
             run['combat'] = tab.evaluate('opts=>inspection.combat(opts)', dict(fire=args.fire, seconds=args.seconds or 12))
         if args.out:
             args.out.mkdir(parents=True, exist_ok=True)

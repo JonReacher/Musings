@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto'
 import {once} from 'node:events'
 import {arch,cpus,release,platform} from 'node:os'
 import assert from 'node:assert/strict'
-import {cases,operations,landscapes,battlefield,command} from './battlefield-scenarios.mjs'
+import {cases,operations,landscapes,mixed,battlefield,command} from './battlefield-scenarios.mjs'
 import {ASSET_QUALITY,defaultAssets} from '../src/asset-quality.js'
 
 const path=name=>fileURLToPath(new URL(name,import.meta.url))
@@ -30,7 +30,7 @@ for(const k of numbers){
 if(opt.frames<12||opt.width*opt.height>1920*1080)throw Error('Use 12 or more frames at up to 1080p')
 if(!backends.every(k=>['worker','cpu','js','gpu'].includes(k)))throw Error('Use worker, cpu, js or gpu')
 if(!Object.hasOwn(ASSET_QUALITY,opt.assets))throw Error('Use --assets basic or --assets high')
-const choices=[...cases,...operations,...landscapes]
+const choices=[...cases,...operations,...landscapes,...mixed]
 if(!scenes.every(k=>choices.includes(k)))throw Error('Use '+choices.join(', '))
 const pictures=new Set(opt.pictures?opt.pictures.split(',').map(Number):[])
 for(const k of pictures){
@@ -170,6 +170,16 @@ async function measure(browser,scene,backend,name){
     if(frames>=246)assert.equal(record.final.operation.stage,2,'Missed the ledger or the stage change')
   }
   const summary=summarize(record.stats)
+  if(mixed.includes(scene.id)){
+    const waves=record.stats.filter(r=>r.arrivals)
+    const peak=Math.max(...record.stats.map(r=>r.active))
+    if(frames>=300){
+      assert(record.final.stats.shots&&waves.length,'Expected live deployment pressure')
+      if(scene.id!=='ashbrook')assert.equal(peak,scene.map.forces.cap)
+    }
+    record.pressure={peak,arrivalFrames:waves.length,summary:waves.length?summarize(waves):null}
+    console.log(scene.id,peak,'active AI at peak,',waves.length,'arrival frames,',record.pressure.summary?.p95,'p95 ms on arrivals')
+  }
   if(backend==='worker')assert.ok(summary.worker>.9,'CPU worker was not used')
   const cpu={}
   for(const k of ['cpu','thread','script','tasks'])

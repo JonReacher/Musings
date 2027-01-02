@@ -1,14 +1,19 @@
 import {bearing,dist2,eye,point} from '../world.js'
 import {surfaceTrace} from '../collision.js'
 
-// Preserve the shipped city's six rays. New policies also sample the
-// silhouette at each edge, use the leaning eye and ignore smoke and moving
-// hulls as cover. Turning the camera never creates a deployment window.
-const body=[1.62,1.8,1.1,.4],edges=[1.3,1.7,.65,.18]
+// Preserve the shipped city's six rays. A narrow door can expose a
+// shoulder while hiding both the centre and the edges. Probe between
+// those limits as well, starting with the most likely clear sightlines.
+// Only attempted entries pay for this test. Ignore smoke and moving hulls.
+const body=[1.62,1.8,1.1,.4]
+const columns=[0,-1,1,-.5,.5,-.25,.25,-.75,.75]
+// The collision screen insets static solids by more than half a
+// 12 x 20 cm infantry sample. An edge hit alone never hides the sample.
+const levels=[.85,.55,.95,.15,.35,.75,.65,.45,.25,.05]
 export function exposed(sim,q,clearance=24,profile='legacy'){
   const w=sim.world,legacy=profile==='legacy',vehicle=profile!=='infantry'&&!legacy
-  const width=vehicle?profile==='mg'?1:profile==='heli'?7:4.5:.44
-  const top=profile==='heli'?24.5:vehicle&&profile!=='mg'?3.3:1.88
+  const width=vehicle?profile==='mg'?1:profile==='heli'?7:4.5:.48
+  const top=profile==='heli'?24.5:vehicle&&profile!=='mg'?3.3:2
   const floor=profile==='heli'?20:0
   for(const p of sim.players){
     if(p.dead)continue
@@ -26,10 +31,10 @@ export function exposed(sim,q,clearance=24,profile='legacy'){
     w.prepareSurfaces()
     const from=p.leanX||p.leanZ?{x:p.x+(p.leanX||0),z:p.z+(p.leanZ||0)}:p
     const y=w.height(p.x,p.z)+h,base=w.height(q.x,q.z)+floor
-    for(const side of vehicle?[0,-1,1,-.5,.5]:[0,-1,1]){
+    for(const side of columns){
       const to=side?point(q,across,side*width):q
-      for(const height of side?edges:body)
-        if(surfaceTrace(w,from,to,y,base+height*(top-floor)/1.8,true)>1)return true
+      for(const height of levels)
+        if(surfaceTrace(w,from,to,y,base+height*(top-floor),true,null,true)>1)return true
     }
   }
   return false

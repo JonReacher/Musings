@@ -41,14 +41,10 @@ async function solo(){
     if(walk)await p.keyboard.up('w')
   }
   await p.keyboard.down('q')
-  const label=await p.evaluate(()=>{
-    const wheel=game.radial
-    const g=game.sim.operation.stages[0].goals[0]
-    wheel.target={x:g.x,z:g.z}
-    wheel.paint()
-    return wheel.center.querySelector('.rw-position b').textContent
-  })
-  assert.match(label,/^Target/)
+  // Quick orders now display the squad's current mode. Opening the
+  // wheel during Story must still reveal no hidden objectives or codes.
+  assert.equal(await p.locator('#wheel .rw-position b').textContent(),'Follow')
+  assert.doesNotMatch(await p.locator('#wheel').innerText(),/objective|collect the log|carbon copy|reach the truck/i)
   await p.keyboard.up('q')
   await p.evaluate(()=>game.radial.close())
   await advance(60,true)

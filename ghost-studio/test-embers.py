@@ -118,8 +118,19 @@ def exercise(browser):
     assert draft() == data
     print('Unapplied pack settings, extinguish, deterministic relight and cancel passed.', flush=True)
 
-    # A visibility edit reuses the existing scene. The preview should
-    # animate on its own by day and share the clock with fires at night.
+    # Ordinary mission visibility uses steady haze since Larkspur.
+    # Battlefield authoring enables animated mist at the same density.
+    click('mission')
+    find('[data-do=ed-mission-fog][data-visibility="120"]').click()
+    hold()
+    assert button.is_hidden() and tour.is_hidden()
+    click('mission-cancel')
+    assert draft() == data
+    click('battlefield')
+    click('battle-enable')
+    click('battle-apply')
+    battle = draft()
+    assert 'battlefield' in battle
     click('mission')
     find('[data-do=ed-mission-fog][data-visibility="120"]').click()
     button.wait_for()
@@ -133,8 +144,10 @@ def exercise(browser):
     click('mission-cancel')
     button.wait_for(state='hidden')
     hold()
-    assert tour.is_hidden() and draft() == data
-    print('Fog playback, combined fire and fog, and cancellation passed.', flush=True)
+    assert tour.is_hidden() and draft() == battle
+    click('undo')
+    assert draft() == data
+    print('Steady haze, Battlefield mist, combined fire and fog, and cancellation passed.', flush=True)
 
     click('map')
     data['environment']['time'] = 'night'

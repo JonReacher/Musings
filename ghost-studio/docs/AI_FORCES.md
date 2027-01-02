@@ -10,7 +10,7 @@ For a working example choose **Open → AI & Forces → Ashbrook**. Open **AI & 
 4. Use **Timing** for the response radius, delay, soldiers per wave, interval, alert duration, cap and clearance. Preview a combat event on the map. Each assigned building tests its distance from the event, with a default of 150 m. A single sector can have quiet and active buildings at the same time. The optional Director setting uses the current reinforcement tempo.
 5. Select a warning with an affected group or position to return to that location. Undo and redo inside the panel, cancel to discard the transaction, or apply to make a single map edit. Applying a draft with spatial errors requires confirmation. Fix the indicated positions before play or final export. Duplicate groups start disabled. Move or reassign their posts and shelters before enabling them.
 
-A sector's cap includes its dedicated sentries and patrols. An eligible alarm queues only available defenders. Simulated shots, witnessed losses and explosions can mobilize a group. Quiet movements and suppressed shots can draw attention, and a real detection can lead to an alarm. Cosmetic events never deploy anyone. A living commander watching a door or occupying a room can force a delay. The host checks both commanders and the current approach before charging an entry. No fallback places a soldier in the street. Active sections investigate the report and use ordinary navigation, cover, contact and combat. Normal play hides the reserve total.
+A sector's cap includes its dedicated sentries and patrols. An eligible alarm queues only available defenders. Simulated shots, witnessed losses and explosions can mobilize a group. Quiet movements and suppressed shots can draw attention, and a real detection can lead to an alarm. Cosmetic events never deploy anyone. A living commander watching a door or occupying a room can force a delay. The host checks both commanders and the current approach before charging an entry. Allow solid cover around the whole soldier. Glass, trim, smoke and moving vehicles are unreliable concealment and the entry check ignores them. No fallback places a soldier in the street. Active sections investigate the report and use ordinary navigation, cover, contact and combat. Normal play hides the reserve total.
 
 ## Territorial Warfare
 
@@ -54,7 +54,7 @@ Use `update` for recipe edits and `edit` for direct changes to a generated resul
 
 To assign a specific building use the item index from `inspect --forces`, then `{"op":"force.shelter","id":"watch","index":4,"count":3}` in an action array. Change the reserve total separately. Use `force.probe` with a loud event position to check which assigned buildings can hear it. A preview can show geometry and hearing. Actual occupancy and concealment are checked again when someone deploys. See [all actions and examples](STUDIO_PARITY.md).
 
-See the [design](AI_FORCE_DEPLOYMENT.md), [implementation handoff](AI_FORCES_HANDOFF.md), [production guide](production.md) and [browser checks](browser.md).
+See the [design](AI_FORCE_DEPLOYMENT.md), [implementation handoff](AI_FORCES_HANDOFF.md), [release checks](AI_FORCES_VERIFICATION.md), [production guide](production.md) and [browser checks](browser.md).
 
 ### Field and mixed examples
 

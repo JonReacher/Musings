@@ -2,7 +2,7 @@ import {featureFields} from './landscape-actions.mjs'
 import {featureTypes,featureSettings} from '../src/features.js'
 import {emptyMap,actors,singles,MAX_GUARDS} from '../../ridgeline/src/world.js'
 import {editableMap} from '../../ridgeline/src/editor-state.js'
-import {studioTemplates} from '../src/templates.js'
+import {createRequire} from 'node:module'
 import {labels} from '../src/trigger-options.js'
 import {collection} from '../src/effect-collection.js'
 import {actions} from './actions.mjs'
@@ -33,6 +33,9 @@ import {brushes,schema} from './recipe.mjs'
 import {budgetKeys} from './validate.mjs'
 
 function templates(){
+  // Node 24 can load the shared ESM library on demand. Keep normal
+  // builds, validation and other catalogs independent of example files.
+  const {studioTemplates}=createRequire(import.meta.url)('../src/templates.js')
   return Object.fromEntries(studioTemplates().map(([map,description])=>[
     normalize(map.name).replace(/[^a-z0-9]+/g,'-'),{map,description}
   ]))

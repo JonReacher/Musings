@@ -112,7 +112,7 @@ globalThis.inspection=(()=>{
     const start=s.time,shots=s.stats.shots
     let peak=0
     for(let i=0;i<seconds*30&&s.status==='live';i++){
-      inputs.fire=i===0&&fire!=='quiet'
+      inputs.fire=i===6&&fire!=='quiet'
       if(fire!=='quiet')inputs.pitch=.65
       s.step(tick)
       let active=0

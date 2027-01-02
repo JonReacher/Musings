@@ -85,7 +85,7 @@ def exercise(browser):
     assert choice.locator('option:checked').text_content() == NAME
     assert time.input_value() == 'night'
     assert '162 m' in tab.locator('#brief-time').text_content()
-    assert 'return fire' in tab.locator('.brief-desc').text_content()
+    assert 'Hold fire' in tab.locator('.brief-desc').text_content()
     assert '2 seconds' in tab.locator('.goals').text_content()
     time.select_option('day')
     click('controls')
@@ -110,13 +110,17 @@ def exercise(browser):
                 s.map.items.some(o=>'studioScatter' in o), s.map.teamRescue]
     }""")
     assert state[0] and state[1] == mission['environment'] and state[2] > 10, state
-    assert state[3:] == ['return', False, True], state
+    # Legacy "return" missions now use the merged squad's Hold fire rule.
+    assert state[3:] == ['hold', False, True], state
 
     def walk(z):
         tab.keyboard.down('w')
         tab.wait_for_function('z=>testGame.sim.players[0].z<z', arg=z)
         tab.keyboard.up('w')
 
+    # Let the western patrol walk past the gap before the trailing
+    # soldier crosses it. Use game time so slow renders do not change it.
+    tab.wait_for_function('testGame.sim.time >= 3.5')
     walk(-3)
     tab.wait_for_function("testGame.sim.nextInteraction(0)?.action==='vip'")
     tab.keyboard.press('e')
