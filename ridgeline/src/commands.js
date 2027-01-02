@@ -81,12 +81,15 @@ export function applyCommand(sim,side,type,args){
   const [group,id,p]=args
   if(![0,1,2].includes(group))return
   if(type==='awareness'){
-    if(args.length!==2||!validHeading(id))return false
-    const focused=livePairs(sim,side,group).every(o=>o.watch!=null)
-    return sim.order(side,group,focused?'swivel':'cover',id)
+    const yaw=args[1]
+    if(args.length!==2||!validHeading(yaw))return false
+    const pairs=livePairs(sim,side,group)
+    return pairs.length&&pairs.every(o=>o.watch!=null)?
+      sim.order(side,group,'swivel'):sim.order(side,group,'cover',yaw)
   }
   if(type==='toggleHold')return sim.order(side,group,holdOrder(sim,side,group))
   if(type==='clearSync')return clearSync(sim,side,group)
+  if(type==='order'&&id==='cover')return sim.order(side,group,id,p)
   const point=sanitizePoint(p,sim.world.bound)
   if(p?.id!=null){
     if(!point||!Number.isSafeInteger(p.id))return
@@ -98,7 +101,7 @@ export function applyCommand(sim,side,type,args){
   return sim.order(side,group,id,point)
 }
 
-// Movement and fire rules are independent. Neither cancels numbered targets.
+// Movement, awareness and fire rules are independent of numbered targets.
 // A draft only belongs to its selected group, even if the other group is moving.
 export function issue(sim,side,group,cmd,p=null){
   const lead=sim.players[side],loc=sanitizePoint(p,sim.world.bound)

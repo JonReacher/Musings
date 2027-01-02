@@ -18,7 +18,7 @@ export const recognition={
 export const roleText={
   rifleman:`Restore up to ${MEDICAL_HP} HP and blood points to stabilized soldiers within ${TOOLS.medkit.radius} m. Riflemen move to treat wounds after combat.`,
   support:`Share up to ${AMMO_MAGS} spare magazines within ${TOOLS.ammo.radius} m. Support soldiers refill low reserves automatically.`,
-  recon:`Switch to Recon and scan to tag visible guards within ${TOOLS.scanner.radius} m for ${SCAN_SECONDS} s. Both squads see the tags.`,
+  recon:`Switch to Recon and scan to tag visible guards within ${TOOLS.scanner.radius} m for ${SCAN_SECONDS} s. Both players see the tags. Only your squad receives IDs.`,
   engineer:'Switch to this soldier to fire. One hit disables a truck. Armor takes two.',
   heavy:'Switch to this soldier to fire. One round disables an armored carrier or a truck.',
   grenadier:'Switch to this soldier to fire. Check the arc and blast area for friendlies.',

@@ -19,6 +19,7 @@ Each player in co-op commands two AI soldiers. Double-tap **Y** to take control 
 | Field action | Xbox |
 | --- | --- |
 | Move here, or start the selected route | Hold LT and click RS |
+| Cover direction / Head on a swivel | Hold LT and double-click RS |
 | Assign or remove a numbered ID | Aim at a guard with LT and click LS |
 | Clear the selection’s IDs | Hold LT, aim away from guards and hold LS in |
 | Hold position or regroup | Release LT and tap D-pad down |
@@ -27,6 +28,12 @@ Each player in co-op commands two AI soldiers. Double-tap **Y** to take control 
 | Open the tactical map | Release LT and press View |
 
 While aiming, the D-pad adjusts your sights. Lower the weapon to change recipients or give a D-pad order.
+
+### Cover two approaches
+
+With LT released, tap **D-pad left**, face the first approach, then hold **LT** and click **RS** twice within 250 ms. Release LT, tap **D-pad right** and repeat facing the second approach. The squad cards show each sector. You can keep firing through these orders.
+
+Repeat on a focused selection for **Head on a swivel**. One click still starts the move or route, even if you release LT immediately. RS with LT released remains the takedown control.
 
 ### Command wheel
 
@@ -45,7 +52,7 @@ Your squad starts on **Hold fire**. Moving, stopping and regrouping preserve the
 
 Hold **LT** and click **LS** on a visible guard. A number beside a soldier shows which target they can cover. With one ID, every selected rifle with a clear shot can join you. With several IDs, aim at your own target and check the others have assigned shooters. A full squad can assign up to five IDs solo or three per player in co-op.
 
-Fire with **RT** to take the shot together under either fire rule. Soldiers check their firing lanes again when you shoot. The volley clears the IDs. Manual binocular tags and spotting scope scans can add IDs while slots are available. Squadmates report sightings without tagging enemies.
+Fire with **RT** to take the shot together under either fire rule. Soldiers check their firing lanes again when you shoot. The volley clears the IDs. Manual binocular tags and spotting scope scans can add IDs while slots are available. Squadmates report sightings without tagging enemies. In co-op, your partner sees an unnumbered contact. Only your own IDs assign shots to your squad.
 
 ### Plan a route
 

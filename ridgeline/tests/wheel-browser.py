@@ -153,6 +153,14 @@ def test_commands(p):
     assert js('[...document.querySelectorAll("[data-do=map-order]")].map(s=>s.dataset.cmd)') == ['route','recon','clearDraft','undoPoint']
     assert 'Move route' in tab.locator('.tm-plan').text_content()
     keys.press('Tab')
+    js('g.input.yaw=0')
+    keys.press('f')
+    js('g.input.yaw=1.2')
+    keys.press('f')
+    assert js('g.sim.teams[0].map(o=>o.watch??null)') == [1.2, None]
+    js('g.input.unlocked=true')
+    mouse.dblclick(*center('#world'), button='middle')
+    assert js('g.sim.teams[0][0].watch==null && g.sim.teams[0][0].draft.length===3')
     keys.press('f')
     for _ in range(7):
         poll()

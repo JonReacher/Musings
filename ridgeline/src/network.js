@@ -889,7 +889,7 @@ export class Replica {
     sim.teams=sim.teams.map((side,n)=>side.map((_,j)=>readOrders(data.teams?.[n]?.[j],sim.world)))
     sim.pings=[0,1].map(j=>{
       const ping=data.pings?.[j],loc=sanitizePoint(ping,sim.world.bound)
-      if(!loc)return null
+      if(!loc||!Number.isFinite(ping.life)||ping.life<=0)return null
       return {...loc,kind:['danger','mark','rally'].includes(ping.kind)?ping.kind:'mark',
         life:num(ping.life,0,12),id:Number.isSafeInteger(ping.id)?ping.id:null}
     })
@@ -1462,7 +1462,7 @@ export class Online {
         // A handoff cancels the previous soldier's buffered input immediately.
         // A tool needs the exact preceding movement and stance. Don't use
         // an older pose if overload forced that sample out of the queue.
-        const equipment=p.name==='tool'||p.name==='throw'
+        const equipment=p.name==='tool'||p.name==='throw'||p.name==='tag'
         if(equipment&&this.droppedInput)return
         const prior=p.name==='switch'?null:equipment?this.queue.at(-1):this.queue.findLast(i=>i.fire||i.after)
         if(!prior)applyCommand(sim,1,p.name,p.args)
@@ -1804,7 +1804,7 @@ export class Online {
   command(type,args){
     if(!this.connected||!this.streaming||this.role!=='guest'||!commandTypes.includes(type))return
     // Movement can be throttled, but never skip the pose a tool was aimed from.
-    if(type==='tool'||type==='throw'){
+    if(type==='tool'||type==='throw'||type==='tag'){
       const i=this.replica.pending.at(-1)?.input
       if(i&&i.seq>this.lastSeq&&!this.sendInput(inputPacket(i,i.seq,i.actor)))return
     }

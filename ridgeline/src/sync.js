@@ -1,3 +1,4 @@
+import {countdown} from './firing.js'
 import {groupOf,groupName} from './squad.js'
 import {sightAngles} from './handling.js'
 import {bearing,diff,dist,dist2,eyes,point} from './world.js'
@@ -22,11 +23,11 @@ export function markContact(g,side,seconds,tagged){
   if(tagged)g.tagged=Math.max(g.tagged,seconds)
 }
 export function ageMarks(g,dt){
-  g.known=Math.max(0,g.known-dt)
-  g.tagged=Math.max(0,g.tagged-dt)
+  g.known=countdown(g.known,dt)
+  g.tagged=countdown(g.tagged,dt)
   if(!g.known)g.marks=null
   else if(g.marks){
-    for(let side=0;side<2;side++)g.marks[side]=Math.max(0,g.marks[side]-dt)
+    for(let side=0;side<2;side++)g.marks[side]=countdown(g.marks[side],dt)
   }
 }
 export function liveMask(sim,side,group=0){
@@ -195,9 +196,18 @@ export function updateSync(sim,side,angles){
   else{plan.assignments.fill(0);plan.player=0}
 }
 
-function remove(sim,side,mask){
-  for(const t of sim.sync[side].targets)t.mask&=~mask
-  updateSync(sim,side)
+// Removing the last assignment explicitly also retracts that leader's
+// mark. Firing a volley releases the rifles but leaves optical tags up.
+function unmark(sim,side,t,mask){
+  t.mask&=~mask
+  if(t.mask)return
+  const g=sim.units[t.id]
+  if(!g?.marks)return
+  g.marks[side]=0
+  g.known=g.marks[1-side]
+  g.tagged=Math.min(g.tagged,g.known)
+  if(!g.known)g.marks=null
+  if(sim.pings[side]?.id===t.id)sim.pings[side]=null
 }
 
 export function clearSync(sim,side,group=0){
@@ -207,7 +217,8 @@ export function clearSync(sim,side,group=0){
     sim.message('No IDs for '+groupName(sim,side,group),side)
     return false
   }
-  remove(sim,side,mask)
+  for(const t of sim.sync[side].targets)unmark(sim,side,t,mask)
+  updateSync(sim,side)
   feedback(sim,side,groupName(sim,side,group)+'  /  IDs cleared')
   sim.emit('ping',{side});sim.stats.commands++
   return true
@@ -226,7 +237,7 @@ export function identify(sim,side,group,point){
   if(!mask)return fail('No soldier available')
   let tag=plan.targets.find(t=>t.id===g.id)
   if(tag&&(tag.mask & mask)===mask){
-    tag.mask&=~mask
+    unmark(sim,side,tag,mask)
     updateSync(sim,side)
     feedback(sim,side,groupName(sim,side,group)+'  /  ID '+tag.number+' removed')
     sim.emit('ping',{side});sim.stats.commands++
@@ -260,7 +271,8 @@ export function releaseSync(sim,side,angles){
     a.yaw=bearing(a,g)
     if(sim.fireAI(a,g,null,aim))fired++
   }
-  remove(sim,side,3)
+  for(const t of plan.targets)t.mask=0
+  updateSync(sim,side)
   feedback(sim,side,fired?'Sync shot  /  '+fired+(fired===1?' rifle':' rifles'):'Sync shot  /  No clear shot')
   return fired
 }

@@ -2555,11 +2555,55 @@ test('partner optics never bias a clear local shot, even when the owner has no I
   s.order(1,0,'free')
   const pick=()=>s.squadTarget(a,s.teams[1][0])
   assert.equal(pick(),near)
-  for(const g of [near,...s.guards.slice(2)])s.ping(0,g,'mark',true)
+  // Fill Alpha's plan manually. Only the more distant guard gets a timed tag.
+  for(const g of [near,...s.guards.slice(2)])assert(identify(s,0,0,g))
   assert.equal(s.sync[0].targets.length,3)
   s.ping(0,far,'mark',true)
   assert.deepEqual(guardMarker(s,1,far),{number:0})
   assert.equal(pick(),near)
   assert.equal(a.attention,near.id)
   assert.equal(s.sync[1].targets.length,0)
+})
+
+test('clearing the final scanner assignment retracts only that player’s tag',t=>{
+  const [h,g]=deploy(t,sightLines(),five('recon'),five('recon'))
+  const s=h.app.sim
+  Object.assign(s.players[0],pos(1,12))
+  assert(s.useTool(0,0,0))
+  h.sendState()
+  assert(!toolPreview(g.app.sim,g.app.sim.players[1],0,0).reason)
+  g.command('tool',[0,0])
+  h.sendState()
+  for(const sim of [s,g.app.sim])assert.deepEqual(sim.guards[0].marks,[18,18])
+  g.command('clearSync',[1])
+  h.sendState()
+  for(const sim of [s,g.app.sim])assert.deepEqual(sim.guards[0].marks,[18,18])
+  g.command('clearSync',[2])
+  h.sendState()
+  for(const sim of [s,g.app.sim]){
+    assert.deepEqual(sim.guards[0].marks,[18,0])
+    assert.equal(guardMarker(sim,1,sim.guards[0]).number,0)
+    assert.equal(guardMarker(sim,0,sim.guards[0]).number,1)
+  }
+  assert(clearSync(s,0))
+  h.sendState()
+  for(const sim of [s,g.app.sim])for(const side of [0,1])assert.equal(guardMarker(sim,side,sim.guards[0]),null)
+})
+
+test('guest binocular tag resolves after the queued zoom sample',t=>{
+  const [h,g]=deploy(t,sightLines()),s=h.app.sim
+  const p=s.players[1],target=s.guards[1]
+  const yaw=Math.atan2(target.x-p.x,p.z-target.z),pitch=Math.atan2(up(target)-.2-up(p),dist(p,target))
+  g.step(dt,{...neutral(),yaw,pitch,zoom:6})
+  assert(!p.zoom)
+  g.command('tag',[yaw,pitch])
+  h.step(dt,neutral())
+  h.sendState()
+  for(const sim of [s,g.app.sim]){
+    const mark=sim.units[target.id]
+    assert.equal(guardMarker(sim,1,mark).number,1)
+    assert.deepEqual(guardMarker(sim,0,mark),{number:0})
+    assert.deepEqual(mark.marks,[0,25])
+    assert(!sim.sync[0].targets.length)
+  }
 })

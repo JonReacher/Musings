@@ -178,9 +178,9 @@ async function awarenessChecks(js){
       poll([7,button]);poll([7]);poll([7,6,11]);poll([7,6])
       i.yaw=yaw;poll([7,6,11]);poll([7])
     }
-    tick([7]);cover(14,1.4);tick([7]);cover(15,-1.3);tick([7])`)
+    tick([7],undefined,7);cover(14,1.4);tick([7],undefined,3);cover(15,-1.3);tick([7],undefined,5)`)
   assert.deepEqual(await js('team.map(o=>[o.watch,o.mode,o.roe])'),[[1.4,'hold','free'],[-1.3,'hold','free']])
-  assert(await js('g.sim.stats.shots>0&&g.sim.stats.commands===4&&g.sim.teams[1].every(o=>o.watch==null)'))
+  assert(await js('g.sim.stats.shots>4&&g.sim.stats.commands===4&&g.sim.teams[1].every(o=>o.watch==null)'))
   assert(await js('g.hud.log.some(m=>m.text.includes("Pike  /  Cover W 286°"))'))
   await js('poll([7,6,11]);poll([7,6]);poll([7,6,11]);poll();tick()')
   assert.deepEqual(await js('team.map(o=>o.watch??null)'),[1.4,null])

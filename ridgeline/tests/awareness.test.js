@@ -78,8 +78,8 @@ test('first-shot latency increases continuously to the rear without losing the s
     Object.assign(a,{yaw:0,cool:0,aimTarget:null,burst:0})
     assert.equal(s.squadTarget(a,o),g)
     const before=a.ammo
-    for(let i=1;i<=90;i++){
-      assert(s.engage(a,g,1/60,false,null,o))
+    for(let i=1;i<=60;i++){
+      assert(s.engage(a,g,1/30,false,null,o))
       if(a.ammo<before)return i
     }
     assert.fail('Target was never engaged')
@@ -87,7 +87,7 @@ test('first-shot latency increases continuously to the rear without losing the s
   const normal=delay(0)
   assert(watch(s,1,0))
   const times=[0,30,60,90,120,150,180].map(deg=>delay(deg*Math.PI/180))
-  assert(times[0]<normal&&times.at(-1)>normal+36)
+  assert(times[0]<normal&&times.at(-1)>normal+18)
   assert(times.every((n,i)=>!i||n>times[i-1]))
   for(let deg=1;deg<=180;deg++){
     const angle=deg*Math.PI/180

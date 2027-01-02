@@ -1,4 +1,7 @@
-import {actions,chord,contexts,modifiers,padCode,slots} from './bindings.js'
+import {actions,byId,chord,contexts,modifiers,padCode,slots} from './bindings.js'
+
+// A single aimed click still resolves after LT is released.
+const moveContexts=contexts(byId.quick,0)
 
 // Keep the meaning of a physical down event through its release. A key
 // held across a menu, wheel or soldier change can never start a new action.
@@ -151,7 +154,7 @@ export class InputRouter{
   }
   advance(dt,buttons,rising){
     if(this.moveTap){
-      if(this.input.app.waiting||!['field','ads','scope','variable'].includes(this.input.context()))this.moveTap=null
+      if(this.input.app.waiting||!moveContexts.includes(this.input.context()))this.moveTap=null
       else if((this.moveTap.remaining-=dt)<=1e-8)this.commitMove()
     }
     const first=this.firstTap
