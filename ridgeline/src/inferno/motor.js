@@ -3,7 +3,8 @@ import {supportOwner} from '../forces/territorial.js'
 import {localEvent} from '../forces/garrison.js'
 import {ENEMY_RANGE,inRange,incomingFire,proficiency} from '../engagement.js'
 import {hullContains} from './hulls.js'
-import {smokeBlocks} from '../environment-smoke.js'
+import {assessExposure,targetConfidence} from '../exposure.js'
+import {contact as bulletContact,penetration} from '../ballistics.js'
 import {bearing,clamp,diff,dist,dist2,edgeDist,lerp,pos} from '../world.js'
 import {up} from '../combat.js'
 import {blastStress,suppressPasses} from '../suppression.js'
@@ -182,6 +183,10 @@ function drive(s,v,dt){
   }
 }
 
+function track(s,v,o){
+  return o.kind?s.world.contrast(v,o,level(v),level(o),v,o):
+    targetConfidence(s.world,v,o,position(v),v)
+}
 function acquire(s,v){
   const b=s.battlefield
   let target=null,best=Infinity
@@ -194,10 +199,9 @@ function acquire(s,v){
     if(vehicle&&o.kind==='heli'&&v.kind==='tank')return
     const priority=d*(vehicle?.045:1)*(o===v.target?.65:1)
     if(priority>=best)return
-    const aim=vehicle?level(o):up(o)-.24
-    if(s.world.smoke?.length&&smokeBlocks(s.world.smoke,s.world.smokeWind,v,o,level(v),aim))return
-    if(s.world.trace(v,o,level(v),aim,0,false,false,null,v,vehicle?o:null)<=1)return
-    target=o;best=priority
+    const confidence=track(s,v,o)
+    if(!confidence||priority/confidence>=best)return
+    target=o;best=priority/confidence
   }
   if(v.kind==='tank'||v.kind==='heli')for(const o of b.vehicles)consider(o,true)
   for(const u of s.combatants)consider(u,false)
@@ -208,21 +212,36 @@ function acquire(s,v){
 // Forecast the visible trajectory at launch, but keep the original aim point
 // for the authoritative trace. Re-tracing an already clipped segment can
 // round the final contact just outside the ray, or retain a departed hull.
-function contact(s,v,start,aim,surface){
-  const t=s.world.trace(start,aim,start.y,aim.y,0,false,false,surface,v)
+function contact(s,v,start,aim,surface={}){
+  let t
+  if(v.kind==='tank')t=s.world.trace(start,aim,start.y,aim.y,0,false,false,surface,v)
+  else{
+    const result=bulletContact(s.world,start,aim,s.battlefield.targets[v.f],0,false,v,surface,true)
+    t=result.t
+    surface.hit=result.hit
+    surface.retained=penetration(result.sheets,t)
+  }
   if(t>1)return aim
   return {x:lerp(start.x,aim.x,t),y:lerp(start.y,aim.y,t),z:lerp(start.z,aim.z,t)}
 }
 function shoot(s,v,o){
+  const start=position(v)
+  const lane=!o.kind&&assessExposure(s.world,v,o,{from:start,origin:start,source:v})
+  if(lane&&!lane.mark){v.target=null;return}
+  const mark=lane?lane.mark:o
   if(s.forces)localEvent(s,v,'shot')
   const b=s.battlefield,cannon=v.kind==='tank'
   incomingFire(s,v,o)
-  const range=dist(v,o),chance=proficiency(s,v.f===1)
-  const radius=o.kind?1.2:cannon?6:.49
+  const range=dist(v,o),chance=proficiency(s,v.f===1)*(lane?lane.confidence:1)
+  const radius=o.kind?1.2:cannon?6:.29
   const roll=b.random(),angle=b.random()*Math.PI*2
   const offset=roll<chance?radius*Math.sqrt(roll/chance):radius+.1+(roll-chance)/(1-chance)*(cannon?4:1.2)
-  const start=position(v),aim={x:o.x+offset*Math.cos(angle),z:o.z+offset*Math.sin(angle),
-    y:o.kind?o.y+(o.kind==='heli'?0:1):up(o)-.28}
+  // Machine gun dispersion is perpendicular to the firing line. An
+  // overshoot along the line would pass directly through the target.
+  const yaw=bearing(v,mark),side=roll<chance?offset*Math.cos(angle):Math.sign(Math.cos(angle))*offset
+  const aim=cannon||o.kind?{x:mark.x+offset*Math.cos(angle),z:mark.z+offset*Math.sin(angle),
+    y:o.kind?o.y+(o.kind==='heli'?0:1):mark.y}:
+    {x:mark.x+side*Math.cos(yaw),z:mark.z+side*Math.sin(yaw),y:mark.y+Math.sin(angle)*.12}
   const end=contact(s,v,start,aim)
   const shell=b.freeSalvos.pop()||{}
   Object.assign(shell,{v,start,end:aim,arrival:s.time+range/(cannon?120:690),cannon})
@@ -237,31 +256,30 @@ function shoot(s,v,o){
 }
 function impact(s,{v,start,end:aim,cannon}){
   const b=s.battlefield,surface={}
-  const end=contact(s,v,start,aim,surface),solid=end!==aim,hull=solid&&surface.mobile
+  const end=contact(s,v,start,aim,surface),solid=!surface.hit&&end!==aim,hull=solid&&surface.mobile
   const source=hull?{sourceMobile:hull.index}:null
   if(hull?.hp&&hull.f!==v.f&&(cannon||b.random()<.09)){
     hitVehicle(s,hull,1,v)
     if(cannon&&!hull.hp)return // vehicle.loss already carries this blast
   }
-  if(cannon&&s.forces)localEvent(s,end,'blast')
-  if(cannon)report(s,v,'hit',end,source)
-  let hit=false,victims
+  const attacker={battle:true,side:v.f?2:4,x:v.x,z:v.z}
+  if(!cannon){
+    const hit=surface.hit,damage=Math.round(17*surface.retained)
+    if(hit&&damage)s.damage(attacker,hit,damage,false,'shot')
+    suppressPasses(s,b.targets[v.f],{shooter:v,start,mounted:true,openEnd:!solid&&!hit},start,end,hit)
+    report(s,v,'round',end,{start,solid,hit:!!hit,...source,
+      material:solid?surface.material??null:null,normal:solid?surface.normal??null:null})
+    return
+  }
+  if(s.forces)localEvent(s,end,'blast')
+  report(s,v,'hit',end,source)
   if(!hull)for(const u of s.combatants){
     if(!u.hp||faction(u)===v.f)continue
     const d=dist(u,end)
-    if((cannon?d>6:d>=.49)||s.world.trace(end,u,end.y,up(u)-.3,0,false,false,null,v)<=1)continue
-    if(cannon)blastStress(u,pos(v.x,v.z),1.4)
-    const damage=cannon?Math.ceil(55*(1-d/6)):17
-    if(damage){
-      hit=true
-      if(!cannon)(victims??=new Set()).add(u)
-      s.damage({battle:true,side:v.f?2:4,x:v.x,z:v.z},u,damage,false,cannon?'blast':'shot')
-    }
-  }
-  if(!cannon){
-    suppressPasses(s,b.targets[v.f],{shooter:v,start,victims,mounted:true,openEnd:!solid},start,end)
-    report(s,v,'round',end,{start,solid,hit:hit&&!solid,...source,
-      material:solid?surface.material??null:null,normal:solid?surface.normal??null:null})
+    if(d>6||s.world.trace(end,u,end.y,up(u)-.3,0,false,false,null,v)<=1)continue
+    blastStress(u,pos(v.x,v.z),1.4)
+    const damage=Math.ceil(55*(1-d/6))
+    if(damage)s.damage(attacker,u,damage,false,'blast')
   }
 }
 export function advanceMotor(s,dt){
@@ -290,6 +308,7 @@ export function advanceMotor(s,dt){
     if(s.time>=v.scan)acquire(s,v)
     const target=v.target
     if(!target?.hp||target.active===false||!inRange(s,v,target))continue
+    if(!track(s,v,target)){v.target=null;continue}
     const yaw=bearing(v,target)
     v.turret+=clamp(diff(yaw,v.turret),-dt*1.6,dt*1.6)
     if(Math.abs(diff(v.turret,yaw))<.13&&s.time>=v.fire&&b.salvos.length<32)shoot(s,v,target)

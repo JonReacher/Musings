@@ -113,7 +113,8 @@ test('A round hits the nearest soldier once, leaves the scout safe and keeps its
   launch(s,p,p.yaw,p.pitch)
   s.switchSoldier(0,s.squads[0][1].id)
   advanceRounds(s,dt)
-  assert.deepEqual(s.guards.map(g=>g.hp),[MAX_HP,13])
+  // The forward muzzle shortens the drag distance by 56 cm.
+  assert.deepEqual(s.guards.map(g=>g.hp),[MAX_HP,12])
   assert.equal(s.prisoner.hp,MAX_HP)
   assert.equal(s.stats.hits,1)
 })

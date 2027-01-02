@@ -1,6 +1,6 @@
 # Ghost Commander gunplay
 
-[Field guide](README.md#customize-your-game) · [Armory](ARMORY.md) · [Profiles](src/arsenal.js) · [Sight motion](src/handling.js) · [Suppression](src/suppression.js)
+[Field guide](README.md#customize-your-game) · [Armory](ARMORY.md) · [Cover and concealment](COMBAT_COVER.md) · [Profiles](src/arsenal.js) · [Sight motion](src/handling.js) · [Suppression](src/suppression.js)
 
 ## Automatic fire
 

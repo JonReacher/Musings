@@ -25,7 +25,10 @@ function route(map,side,night,difficulty='regular'){
     }
     s.inputs[side].z=0
   }
-  if(side)walk(pos(0,24))
+  if(side){
+    walk(pos(0,24))
+    if(map.collectIntel&&difficulty!=='scout')tick(30) // Let the pair catch up before the exposed searches.
+  }else if(map.collectIntel&&difficulty==='veteran')tick(60)
   return {s,walk,tick}
 }
 

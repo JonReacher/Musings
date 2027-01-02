@@ -1,3 +1,4 @@
+import {bore} from './exposure.js'
 import {suppressPasses} from './suppression.js'
 import {lerp,clamp,eyes} from './world.js'
 import {eye,base,up,downed} from './combat.js'
@@ -37,10 +38,10 @@ const proneParts=[
   [.39,-.03,.24,.37,'legs'],[.74,.13,.26,.27,'legs']
 ]
 export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,surface=null,bullets=false){
-  const sheets=bullets&&world.village?[]:null
-  if(sheets)(surface??={}).sheets=sheets
-  let t=world.trace(from,to,from.y,to.y,0,false,false,surface),hit=null,zone=null
-  if(sheets)surface.sheets=null
+  const sheets=bullets?[]:null
+  if(sheets){surface??={};surface.ballistic=true;surface.sheets=sheets}
+  let t=world.trace(from,to,from.y,to.y,0,false,false,surface,ignore),hit=null,zone=null
+  if(sheets){surface.sheets=null;surface.ballistic=false}
   const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y
   for(const u of targets){
     if(u===ignore)continue
@@ -80,13 +81,23 @@ export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,s
   return {t,hit,head:zone==='head',zone,sheets}
 }
 
-export function launch(sim,shooter,yaw,pitch,execution=false){
+// The range measures from the firing line. In the field, sweep the short
+// bore-to-muzzle segment too. Retract to the breech on contact so the first
+// live sweep resolves the obstruction, even a thin pane or a nearby actor.
+function muzzle(sim,shooter,root,yaw,pitch,weapon){
+  if(!sim.combatants)return root
+  const reach=weapon.pistol?.29:.56,d=reach*Math.cos(pitch)
+  const tip={x:root.x+d*Math.sin(yaw),y:root.y+reach*Math.sin(pitch),z:root.z-d*Math.cos(yaw)}
+  if(contact(sim.world,root,tip,sim.combatants,0,false,shooter).t<=1)return root
+  return tip
+}
+
+export function launch(sim,shooter,yaw,pitch,execution=false,aimYaw=yaw,aimPitch=pitch){
   const weapon=weaponFor(shooter),load=loadFor(shooter)
   const dial=shooter.role==='leader'&&weapon.power>1?shooter.dial:null
   const elevation=dial?.angle??weapon.zeroAngle
   yaw+=(dial?.clicks||0)*CLICK
-  const start=eyes(shooter)
-  start.y-=weapon.sightHeight
+  const root=bore(shooter),start=muzzle(sim,shooter,root,aimYaw,aimPitch,weapon)
   // Store the build at discharge. A sidearm swap cannot change damage
   // in flight. Pellets share one shot, one report and one accuracy credit.
   const group=weapon.pellets?{hit:false,warned:new Set()}:null
@@ -98,7 +109,7 @@ export function launch(sim,shooter,yaw,pitch,execution=false){
     const velocity={x:Math.sin(az)*speed,y:weapon.speed*Math.sin(el),z:-Math.cos(az)*speed}
     sim.rounds.push({shooter,weapon,load,wind:sim.wind,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
   }
-  sim.emit('shot',{id:shooter.id,start,yaw})
+  sim.emit('shot',{id:shooter.id,start:root,yaw})
 }
 
 // Test only the segment the round actually traversed this step. Waiting for
@@ -125,6 +136,20 @@ function flyby(sim,shot,a,b,hit,speed,nextSpeed){
 
 const along=(a,b,t)=>({x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),z:lerp(a.z,b.z,t)})
 
+// Order only real crossings. Ignore shared triangle edges and surfaces
+// beyond the first body or solid stop. Mounted rounds use the same loss.
+export function penetration(sheets,t,onCrossing){
+  let retained=1,last=-1
+  for(const sheet of sheets.sort((a,b)=>a.t-b.t)){
+    if(sheet.t>=t)break
+    if(sheet.t-last<1e-6)continue
+    last=sheet.t
+    onCrossing?.(sheet)
+    retained*=sheet.speed
+  }
+  return retained
+}
+
 export function advanceRounds(sim,dt){
   if(!sim.rounds.length)return
   // Resolve all contacts before applying casualties. The first lethal hit
@@ -142,19 +167,11 @@ export function advanceRounds(sim,dt){
     const end=t>1?next:along(pos,next,t)
     let retained=1
     if(sheets?.length){
-      // The grid visits meshes out of order. Discard hits behind the
-      // nearest body/solid and count a shared triangle edge only once.
-      let last=0
-      for(const sheet of sheets.sort((a,b)=>a.t-b.t)){
-        if(sheet.t>=t)break
-        if(sheet.t-last<1e-6)continue
-        last=sheet.t
-        const point=along(pos,next,last)
-        impacts.push({shooter,load,guard,start:shot.trail??start,end:point,...sheet,material:'metal'})
+      retained=penetration(sheets,t,sheet=>{
+        const point=along(pos,next,sheet.t)
+        impacts.push({shooter,load,guard,start:shot.trail??start,end:point,...sheet})
         shot.trail=point
-        // Apply the loss both to same-tick damage and to later flight.
-        retained*=.8
-      }
+      })
       velocity.x*=retained;velocity.y*=retained;velocity.z*=retained
     }
     suppressPasses(sim,opponents,shot,pos,end,hit,Math.min(1,t))

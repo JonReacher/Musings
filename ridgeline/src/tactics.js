@@ -22,7 +22,7 @@ export function avoidCrossfire(sim,u,x,z){
     origin.y-=gun.sightHeight
     const y=origin.y+Math.tan(pitch+gun.zeroAngle)*along
     if(y<ground-.1||y>ground+eye(u)+.25)continue
-    if(sim.world.trace(origin,point(origin,yaw,along),origin.y,y,0,false,true)<=1)continue
+    if(sim.world.protected(origin,point(origin,yaw,along),origin.y,y))continue
     const step=Math.hypot(u.x-x,u.z-z)
     u.x=x;u.z=z
     if(inside){
@@ -47,7 +47,7 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
   }
   const eye=danger.crouch?1.05:1.62
   for(const s of w.solids){
-    if(s.h<1.08||s.k==='fir'||s.k==='fence'||dist2(s,unit)>(range+Math.max(s.w,s.d)*.5)**2)continue
+    if(s.h<1.08||s.k==='fence'||dist2(s,unit)>(range+Math.max(s.w,s.d)*.5)**2)continue
     const yaw=bearing(danger,s)
     for(const turn of [0,-.65,.65,-1.12,1.12]){
       const h=yaw+turn
@@ -56,7 +56,7 @@ export function coverSpot(sim,unit,danger,range=15,reserved=[],direct=false){
       const d=dist(unit,p)
       if(d>range||d>score||dist2(p,danger)<2.5**2||w.blocked(p.x,p.z,.42))continue
       if(unit.side===2&&(unit.battle||unit.arrival)&&recentLoss(sim,p))continue
-      if(taken.some(q=>dist2(q,p)<1.25**2)||w.visible(danger,p,eye,1.05))continue
+      if(taken.some(q=>dist2(q,p)<1.25**2)||!w.protected(danger,p,w.height(danger.x,danger.z)+eye,w.height(p.x,p.z)+1.05))continue
       let cost=d+(w.visible(danger,p,eye,1.54)?0:1.6)
       if(!w.clear(unit,p,.36)){
         if(direct||cost+1.2>=score)continue

@@ -1,6 +1,7 @@
 import {$,btn,esc,head,toast,download} from './ui.js'
 import {neutral,eye,up} from './sim.js'
 import {ASSET_QUALITY} from './asset-quality.js'
+import {bore} from './exposure.js'
 import {clearShot} from './combat.js'
 import {DEFAULT_SQUAD_RANGE,ENEMY_RANGE} from './engagement.js'
 import {emulated,PRESETS as presets} from './performance.js'
@@ -124,12 +125,14 @@ export class RescueTrack{
     // Raise the sights there, then lower them to check the valley and advance.
     const ridge=k>=120&&k<270
     if(ridge||k>=294&&k<855||k>=990&&k<1300){
+      const origin=bore(p)
       let enemy=null,best=Infinity
       for(const g of sim.guards){
         const range=dist(p,g)
         if(!g.hp||range>ENEMY_RANGE||!sim.world.visible(p,g,eye(p),eye(g))||!clearShot(sim,p,g,up(g)-.1))continue
         if(g.phase!=='engage'&&Math.abs(diff(bearing(p,g),yaw))>1.3)continue
-        const priority=g.id===sim.execution?.id ? .38 : g.phase==='engage' ? .72 : 1
+        if(sim.world.protected(origin,g,origin.y,up(g)-.1))continue
+        const priority=g.id===sim.execution?.id ? .3 : g.target===p.id ? .5 : g.phase==='engage' ? .72 : 1
         const score=range*priority
         if(score<best){enemy=g;best=score}
       }

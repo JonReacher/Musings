@@ -80,7 +80,10 @@ for(const [side,name] of ['Alpha','Bravo'].entries())for(const night of [false,t
       }
       sim.inputs[side].z=0
     }
-    for(const p of map.roads[0].slice().reverse())if(p.z<=66&&p.z>=-91)walk(p)
+    for(const p of map.roads[0].slice().reverse())if(p.z<=66&&p.z>=-91){
+      walk(p)
+      if(live&&side&&p.z===-10)tick(30) // Cover the long straight before advancing.
+    }
     walk(pos(0,-105))
     walk(pos(8.35,-105))
     tick(60)

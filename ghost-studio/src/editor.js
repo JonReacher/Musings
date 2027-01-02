@@ -1,7 +1,8 @@
+import {materials,materialOptions,setCombatMaterial} from '../../ridgeline/src/combat-materials.js'
 import {promptFor} from '../../ridgeline/src/bindings.js'
 import {Editor as MissionEditor} from '../../ridgeline/src/editor.js'
 import {editableMap,editorJSON,gridName,MapEdits,move,objectAt,uniqueName} from '../../ridgeline/src/editor-state.js'
-import {actors,fieldTypes,pos,singles} from '../../ridgeline/src/world.js'
+import {actors,fieldTypes,isSolid,pos,singles} from '../../ridgeline/src/world.js'
 import {europeanForm} from '../../ridgeline/src/europe-types.js'
 import {isTheaterProp} from '../../ridgeline/src/theater.js'
 import {packButton} from './pack-controls.js'
@@ -672,6 +673,20 @@ export class Editor extends MissionEditor{
       if(isFoundation(this.kind))panel.querySelector('p').textContent='Arrows show door approaches. Check red obstructions and amber slopes.'
       if(!o&&isTheaterProp(this.kind)&&this.map.version<4)panel.querySelector('p').insertAdjacentHTML('beforeend',
         ' <span class="orange">Placement upgrades to version 4. Undo restores your draft.</span>')
+      const options=o&&materialOptions(o.k,isSolid(o.k))
+      if(options?.length){
+        panel.querySelector('.ed-controls').insertAdjacentHTML('beforeend',`
+          <label class="ed-seed ed-damage" title="Override the shell’s response to sight and gunfire. Movement and appearance stay unchanged.">
+            Combat<select id="ed-material"><option value="auto">Automatic</option>
+            ${options.map(k=>`<option value="${k}">${materials[k].label}</option>`).join('')}</select>
+          </label>`)
+        const field=$('#ed-material')
+        field.value=o.combatMaterial??'auto'
+        field.onchange=()=>{
+          this.change(m=>setCombatMaterial(m.items[sel.index],field.value,isSolid(o.k)),true)
+          focusCanvas()
+        }
+      }
       const form=europeanForm(o?.k)
       if(form){
         panel.querySelector('.ed-controls').insertAdjacentHTML('afterbegin',

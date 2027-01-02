@@ -237,4 +237,5 @@ export function extendSpan(map,index,sign){
   if(doors.some(d=>d.blocked))throw Error('Leave the doorway clear. Use Stamp for manual placement.')
   if(conflicts.some(q=>q.index!==index))throw Error('The next span overlaps an object. Use Stamp for manual placement.')
   place(map,o.k,next,o.r,o.s)
+  if(o.combatMaterial)map.items.at(-1).combatMaterial=o.combatMaterial
 }

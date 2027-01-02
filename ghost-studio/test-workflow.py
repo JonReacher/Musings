@@ -59,6 +59,10 @@ def exercise(browser):
     assert first['name'].startswith('First Light')
     cabin = next(o for o in first['items'] if o['k'] == 'cabin')
     place('select', (cabin['x'], cabin['z']))
+    tab.locator('#ed-material').select_option('solid')
+    assert next(o for o in draft()['items'] if o['k'] == 'cabin')['combatMaterial'] == 'solid'
+    tab.locator('#ed-material').select_option('auto')
+    assert draft() == first
     tab.keyboard.press('r')
     cabin['r'] = (cabin['r'] + 1) % 4
     assert draft() == first

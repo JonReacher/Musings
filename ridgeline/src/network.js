@@ -1244,7 +1244,7 @@ export class Online {
         this.stage='requested';this.render()
         this.arm(95000,'The host did not answer. Check with your partner and try again.')
         send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket,landform:TERRAIN_REVISION,landscape:1,population:1,jeeps:1,placedJeeps:1,
-          environment:1,fog:1,theater:1,story:STORY_REVISION,operations:OPERATION_REVISION,squadOps:SQUAD_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION,forces:FORCE_VERSION})
+          environment:1,fog:1,theater:1,combatMaterial:1,story:STORY_REVISION,operations:OPERATION_REVISION,squadOps:SQUAD_REVISION,inferno:INFERNO_REVISION,territory:TERRITORY_REVISION,forces:FORCE_VERSION})
       }
     }
     channel.on('data',raw=>{
@@ -1316,6 +1316,7 @@ export class Online {
       channel.squadOps=p.squadOps===SQUAD_REVISION
       channel.inferno=p.inferno===INFERNO_REVISION
       channel.territory=p.territory===TERRITORY_REVISION
+      channel.combatMaterial=p.combatMaterial===1
       channel.forces=p.forces===FORCE_VERSION
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
       this.editing=false // Bring the request and its check number into view.
@@ -1505,6 +1506,11 @@ export class Online {
       return
     }
     if(!this.suspended)this.jeeps=!!this.partner.jeeps
+    if(!this.partner.combatMaterial&&this.map.items.some(o=>o.combatMaterial)){
+      notice('Your partner needs the combat material update to play this mission.')
+      this.decline(this.partner,'version')
+      return
+    }
     if(this.map.forces&&(!this.partner.forces||!this.partner.inferno)){
       notice('Your partner needs the AI & Forces update to play this mission.')
       this.decline(this.partner,'version')

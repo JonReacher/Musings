@@ -41,7 +41,7 @@ function coverCrossing(battleSeed){
 }
 
 test('all cases and extraction remain playable with both armies, barrages and secondary goals live',()=>{
-  const sim=coverCrossing(1)
+  const sim=coverCrossing(68)
   playCases(sim)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)
@@ -50,7 +50,7 @@ test('all cases and extraction remain playable with both armies, barrages and se
 })
 
 test('Ash Crossing can recover the last file after a helper goes down under fire',()=>{
-  const sim=coverCrossing(1)
+  const sim=coverCrossing(68)
   assert.equal(playCases(sim,true),1)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)

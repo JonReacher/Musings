@@ -32,6 +32,8 @@ for(const [region,slug] of Object.entries(examples)){
       }
       s.inputs[0].z=0
     }
+    if(slug==='salt-yard')tick(30) // Give the squad time to return fire at spawn.
+    if(slug==='high-divide')tick(120)
     const sites=map.collectIntel?map.intel:[at(map,'prisoner')]
     for(const site of sites){
       walk(pos(site.x,site.z+(map.collectIntel?-1.5:1)))

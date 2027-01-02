@@ -1,3 +1,4 @@
+import {setCombatMaterial} from './combat-materials.js'
 import {hasVillage,villageObstacles,villageSurface} from './canal-village.js'
 import {parkedJeep} from './jeep-layout.js'
 import {cleanStudioEffects,trackAttachments} from './studio-cues.js'
@@ -304,6 +305,7 @@ function readMap(raw,guardLimit){
     if(!o||typeof o.k!=='string'||!Object.hasOwn(fieldTypes,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')
     if(m.version<4&&isTheaterProp(o.k))throw Error('This object needs a version 4 mission. Choose a pack in Studio.')
     let v={k:o.k,...xy(o),r:o.r,s:round(o.s)}
+    if(Object.hasOwn(o,'combatMaterial'))setCombatMaterial(v,o.combatMaterial,isSolid(v.k))
     if(m.forces&&Object.hasOwn(o,'forceId'))v.forceId=forceId(o.forceId,'items.'+m.items.length+'.forceId')
     if(v.k==='sign'&&Object.hasOwn(o,'board')){
       if(typeof o.board!=='string'||!/^[A-Z0-9 <>]{1,12}$/.test(o.board)||!o.board.trim())
@@ -486,6 +488,13 @@ export class World {
     }
     return null
   }
+  concealed(u){
+    this.prepareSurfaces()
+    const x=u.x+.7*(u.leanX||0),z=u.z+.7*(u.leanZ||0)
+    const plants=this.surfaces.plants[this.grid.index(x,z)]
+    if(plants)for(const plant of plants)if(plant.contains(x,up(u)-.32,z))return true
+    return false
+  }
   brush(a){
     const q=this.brushCells[this.grid.index(a.x,a.z)]
     if(q)for(const b of q){
@@ -510,8 +519,10 @@ export class World {
   prepareSurfaces(){
     if(this.surfaces)return
     const grid=this.grid,cells=new Array(grid.width**2)
-    makeSurfaces(this.map,(obj,...bounds)=>addToCells(grid,cells,obj,...bounds))
-    this.surfaces={cells,cell:grid.cell,width:grid.width,size:CELL,peaks:new Array(cells.length),seq:0}
+    const plants=new Array(cells.length)
+    const insert=list=>(obj,...bounds)=>addToCells(grid,list,obj,...bounds)
+    makeSurfaces(this.map,insert(cells),insert(plants))
+    this.surfaces={cells,plants,cell:grid.cell,width:grid.width,size:CELL,peaks:new Array(cells.length),seq:0}
   }
   // Shots need the nearest hit. Visibility and path tests may return on any hit.
   trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false,surface=null,source=null,target=null) {
@@ -582,10 +593,20 @@ export class World {
     }
     return null
   }
+  // Optical queries share the exact solid, hull and terrain traversal with
+  // rounds. Smoke and porous surfaces affect only the contrast channel.
+  contrast(a,b,ya,yb,source=null,target=null){
+    const sight={contrast:1}
+    if(this.trace(a,b,ya,yb,0,true,true,sight,source,target)<=1||
+      this.smoke?.length&&smokeBlocks(this.smoke,this.smokeWind,a,b,ya,yb))return 0
+    return sight.contrast
+  }
+  protected(a,b,ya,yb,source=null){
+    return this.trace(a,b,ya,yb,0,false,true,{ballistic:true},source)<=1
+  }
   visible(a,b,ah=1.55,bh=1.31) {
     const ya=this.height(a.x,a.z)+ah,yb=this.height(b.x,b.z)+bh
-    return this.trace(a,b,ya,yb,0,true,true)>1&&
-      (!this.smoke?.length||!smokeBlocks(this.smoke,this.smokeWind,a,b,ya,yb))
+    return this.contrast(a,b,ya,yb)>.15
   }
   move(a,dx,dz,r=.35){
     // The same non-stacking penalty is used for AI and guest prediction.

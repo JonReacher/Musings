@@ -1,6 +1,8 @@
+import {addFoliage} from './foliage.js'
+import {materials} from './combat-materials.js'
 import * as T from 'three'
 import {Batch} from './mesh.js'
-import {populate,BARK,PLANK,GLASS,LAMP,STEEL,FLAT} from './scenery.js'
+import {populate,BARK,PLANK,GLASS,LAMP,LIT_GLASS,STEEL,FLAT} from './scenery.js'
 import {rng} from './world.js'
 import {VEHICLES} from './kits.js'
 
@@ -20,8 +22,11 @@ class Surfaces extends Batch {
   // Keep the finish of the exact struck part (e.g. glass, frame or plaster
   // on the same chalet). This adds no second raycast for impact sounds.
   use(type){
-    this.material=type===BARK||type===PLANK?'wood':type===GLASS||type===LAMP?'glass':
+    this.material=type===BARK||type===PLANK?'wood':type===GLASS||type===LAMP||type===LIT_GLASS?'glass':
       type===STEEL||type===FLAT?'metal':'stone'
+    this.leaves=this.kind==='palm'&&type===FLAT
+    this.profile=this.override??(this.material==='glass'?materials.glass:
+      this.kind==='tent'&&type!==STEEL&&type!==PLANK?materials.canvas:materials.solid)
     return this
   }
   fine(){return this}
@@ -29,25 +34,33 @@ class Surfaces extends Batch {
   box(x,y,z,w,h,d,col,rx,ry,rz){
     // A tilted prop's world-space bounding box includes empty wedges.
     // Trace its actual triangles just as for individually rotated parts.
+    if(this.leaves)return
     const e=this.location.elements
-    if(rx||ry||rz||e[1]||e[9])return super.box(x,y,z,w,h,d,col,rx,ry,rz)
+    const profile=!this.override&&this.kind==='fence'&&d<.1?materials.board:this.profile
+    if(rx||ry||rz||e[1]||e[9]){
+      super.box(x,y,z,w,h,d,col,rx,ry,rz)
+      Object.assign(this.parts.at(-1),{profile,closed:true})
+      return
+    }
     const bounds=new T.Box3(new T.Vector3(x-w/2,y-h/2,z-d/2),new T.Vector3(x+w/2,y+h/2,z+d/2))
     bounds.applyMatrix4(this.location)
     this.bounds.union(bounds)
-    this.parts.push({bounds,material:this.material})
+    this.parts.push({bounds,material:this.material,profile})
   }
   collect(start,sheetMetal){
     const bounds=new T.Box3()
     for(let i=start;i<this.indices.length;i++)bounds.expandByPoint(a.fromArray(this.positions,3*this.indices[i]))
     this.bounds.union(bounds)
-    this.parts.push({bounds,material:this.material,start,end:this.indices.length,sheetMetal})
+    this.parts.push({bounds,material:this.material,profile:this.profile,start,end:this.indices.length,sheetMetal})
   }
   put(g,...args){
+    if(this.leaves)return
     const start=this.indices.length
     super.put(g,...args)
     this.collect(start,g.sheetMetal)
   }
   tri(...args){
+    if(this.leaves)return
     const start=this.indices.length
     super.tri(...args)
     this.collect(start)
@@ -77,12 +90,11 @@ class SurfaceGroup {
     }
   }
   // Deployment needs solid cover over a small patch, not a hit on a
-  // single point. Use only the opaque interior of actual boxes. A leaf,
-  // trim, pane or triangle can stop a round without hiding the patch.
+  // single point. Use only the opaque interior of actual boxes.
   screens(column){
     if(enter(this.bounds)>1)return false
     for(const part of this.parts){
-      if(part.start!=null||part.material==='glass'||enter(part.bounds)>1)continue
+      if(part.start!=null||part.profile?.sight||enter(part.bounds)>1)continue
       cover.copy(part.bounds)
       cover.min.add(inset)
       cover.max.sub(inset)
@@ -102,45 +114,58 @@ class SurfaceGroup {
     for(const part of this.parts){
       const t=enter(part.bounds)
       if(t>limit||t>=nearest)continue
+      const profile=part.profile??materials.solid
+      const sight=surface?.contrast!=null,round=surface?.ballistic
+      const passes=sight?profile.sight>0:round&&profile.speed>0
+      if(passes&&round&&!surface.sheets)continue
       if(part.start==null){
-        nearest=t
-        if(surface){
-          surface.material=part.material
-          // Retain the entry face for decals. enter() uses shared scratch
-          // coordinates, so reconstruct the contact before the next query.
+        if(passes&&sight){surface.contrast*=profile.sight;continue}
+        if(surface&&!sight){
+          const normal=passes?pNormal:face
           const {min,max}=part.bounds
           ray.at(t,p)
-          if(Math.abs(p.x-min.x)<1e-5)face.set(-1,0,0)
-          else if(Math.abs(p.x-max.x)<1e-5)face.set(1,0,0)
-          else if(Math.abs(p.y-min.y)<1e-5)face.set(0,-1,0)
-          else if(Math.abs(p.y-max.y)<1e-5)face.set(0,1,0)
-          else face.set(0,0,p.z<=(min.z+max.z)/2?-1:1)
+          if(Math.abs(p.x-min.x)<1e-5)normal.set(-1,0,0)
+          else if(Math.abs(p.x-max.x)<1e-5)normal.set(1,0,0)
+          else if(Math.abs(p.y-min.y)<1e-5)normal.set(0,-1,0)
+          else if(Math.abs(p.y-max.y)<1e-5)normal.set(0,1,0)
+          else normal.set(0,0,p.z<=(min.z+max.z)/2?-1:1)
+          if(passes){
+            // An origin still inside a pane already paid on entry.
+            if(t>0)crossing(surface,t,normal,profile,part)
+            continue
+          }
+          surface.material=profile.impact??part.material
         }
-      }
-      else for(let i=part.start;i<part.end;i+=3){
-        a.fromArray(this.positions,this.indices[i]*3)
-        b.fromArray(this.positions,this.indices[i+1]*3)
-        c.fromArray(this.positions,this.indices[i+2]*3)
-        if(!ray.intersectTriangle(a,b,c,false,p))continue
-        const u=p.sub(ray.origin).dot(ray.direction)*invLength2
-        if(u<=limit&&u<nearest){
+        nearest=t
+      }else{
+        // A closed tilted pane has front and back triangles. Charge only
+        // its first face. Mixed Canal Village batches contain distinct sheets.
+        let entry=2
+        for(let i=part.start;i<part.end;i+=3){
+          a.fromArray(this.positions,this.indices[i]*3)
+          b.fromArray(this.positions,this.indices[i+1]*3)
+          c.fromArray(this.positions,this.indices[i+2]*3)
+          if(!ray.intersectTriangle(a,b,c,passes&&round&&part.closed,p))continue
+          const u=p.sub(ray.origin).dot(ray.direction)*invLength2
+          if(u>limit||u>=nearest)continue
           const tin=part.sheetMetal?.[(i-part.start)/3]
-          // Only a live round requests crossings. Keep searching for
-          // the nearest hard stop, even within the same mesh or tick.
-          if(tin&&surface?.sheets){
-            T.Triangle.getNormal(a,b,c,p)
-            if(p.dot(ray.direction)>0)p.negate()
-            surface.sheets.push({t:u,normal:p.toArray()})
+          if(round&&tin){
+            if(surface.sheets&&u>0)crossing(surface,u,triangleNormal(pNormal),materials.sheet,part)
+            continue
+          }
+          if(passes){
+            if(sight){surface.contrast*=profile.sight;break}
+            if(u<entry){entry=u;triangleNormal(pNormal)}
             continue
           }
           nearest=u
-          if(surface){
-            surface.material=tin?'metal':part.material
-            T.Triangle.getNormal(a,b,c,face)
-            if(face.dot(ray.direction)>0)face.negate()
+          if(surface&&!sight){
+            surface.material=tin?'metal':profile.impact??part.material
+            triangleNormal(face)
           }
+          if(anyHit)return nearest
         }
-        if(anyHit&&nearest<=limit)return nearest
+        if(entry>0&&entry<=1)crossing(surface,entry,pNormal,profile,part)
       }
       if(anyHit&&nearest<=limit)return nearest
     }
@@ -149,7 +174,14 @@ class SurfaceGroup {
 }
 
 const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),p=new T.Vector3(),ray=new T.Ray()
-const face=new T.Vector3()
+const face=new T.Vector3(),pNormal=new T.Vector3()
+function triangleNormal(out){
+  T.Triangle.getNormal(a,b,c,out)
+  return out.dot(ray.direction)>0?out.negate():out
+}
+function crossing(surface,t,normal,profile,part){
+  surface.sheets.push({t,normal:normal.toArray(),material:profile.impact??part.material,speed:profile.speed})
+}
 const cover=new T.Box3(),inset=new T.Vector3(.065,.105,.065)
 let invLength2,x0,x1,y0,y1,z0,z1
 function enter(box){
@@ -162,14 +194,17 @@ function enter(box){
   return p.sub(ray.origin).dot(ray.direction)*invLength2
 }
 
-export function makeSurfaces(map,add){
+export function makeSurfaces(map,add,addPlant){
   const batch=new Surfaces()
   let index=0,vehicle
   // Each call to tile begins a distinct body, including the interior
   // following a shell. Flush the last one after the traversal as well.
-  populate(map,rng(map.seed),(x,z,kind)=>{
+  populate(map,rng(map.seed),(x,z,kind,item,y)=>{
     batch.emit(add,vehicle)
-    batch.material=undefined
+    if(item)addFoliage(item,y,addPlant)
+    batch.kind=kind
+    batch.override=materials[item?.combatMaterial]
+    batch.use(FLAT)
     vehicle=Object.hasOwn(VEHICLES,kind)?index++:undefined
     return batch
   })
@@ -228,7 +263,7 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface,screen=false){
   // A static scene can be reused by a fresh mission with its own world.
   const stamp=++world.surfaces.seq
   // Visit every crossed cell, including short clips across a cell corner.
-  const {cells,cell,width,size,peaks}=world.surfaces
+  const {cells,plants,cell,width,size,peaks}=world.surfaces
   let low=false
   let tx=edge(from.x/size,dx/size),tz=edge(from.z/size,dz/size)
   const sx=size/Math.abs(dx),sz=size/Math.abs(dz)
@@ -236,6 +271,12 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface,screen=false){
     const next=Math.min(tx,tz,1),mid=(t+next)*.5
     const col=cell(from.x+dx*mid),row=cell(from.z+dz*mid),index=col+row*width
     if(!low&&y0<=(peaks[index]??=highest(world,col,row,width,size)))low=true
+    const brush=surface?.contrast!=null&&plants[index]
+    if(brush)for(const plant of brush){
+      if(plant.stamp===stamp)continue
+      plant.stamp=stamp
+      surface.contrast*=plant.transmission(ray)
+    }
     const group=cells[index]
     if(group)for(const obj of group){
       if(obj.stamp===stamp)continue
@@ -258,6 +299,6 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface,screen=false){
   }
   const terrain=low?groundHit(world,from.x,from.z,y,dx,dz,screen?dy+.2:dy,Math.min(nearest,1)):2
   if(surface&&terrain<nearest){surface.vehicle=null;surface.material='dirt'}
-  if(surface)surface.normal=nearest<=1&&nearest<=terrain?face.toArray():null
+  if(surface&&!anyHit&&surface.contrast==null)surface.normal=nearest<=1&&nearest<=terrain?face.toArray():null
   return Math.min(nearest,terrain)
 }

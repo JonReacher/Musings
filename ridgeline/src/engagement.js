@@ -50,9 +50,9 @@ export function spots(sim,a,g,range=sim.squadRange){
 // Sample a lateral offset at the target, then convert to angular error.
 // Even at point blank the outer band clears the silhouette. The actual
 // trajectory still resolves cover, recoil, movement, wind and hit location.
-export function aimError(sim,u,w,d,aim,spread){
+export function aimError(sim,u,w,d,aim,spread,confidence=1){
   const horizontal=sim.random()*2-1,vertical=sim.random()*2-1
-  const chance=proficiency(sim,u.side===2),roll=Math.abs(horizontal)
+  const chance=proficiency(sim,u.side===2)*confidence,roll=Math.abs(horizontal)
   const width=aim==='head'?.14:.26
   const wide=aim?.53:w.role==='support'?1.6:1.42
   const offset=roll<chance?width*roll/chance:.44+(wide-.44)*(roll-chance)/(1-chance)

@@ -1,4 +1,5 @@
-import {dist,fieldTypes,item,mapBound,singles} from '../../ridgeline/src/world.js'
+import {materialOptions,materials,setCombatMaterial} from '../../ridgeline/src/combat-materials.js'
+import {dist,fieldTypes,isSolid,item,mapBound,singles} from '../../ridgeline/src/world.js'
 import {addTrail,editorFields,insertBend,maxRadius,move,place,remove} from '../../ridgeline/src/editor-state.js'
 import {inspectSite,extendSpan,sitePlan,groundRisk} from '../src/sites.js'
 import {populationBatch} from '../src/population.js'
@@ -8,7 +9,8 @@ import {change,choice,flag,index,line,number,xy} from './action-tools.mjs'
 
 export const itemActions={
   'asset.inspect':{fields:['index','kind','at','r','s'],use:'Select an existing item by index or survey a proposed kind and [x,z] location. Includes door clearance, conflicts, grade and batch.'},
-  'asset.place':{fields:['kind','at','r','s','to'],use:'Place a scenery object, marker, sentry or patrol. Use to for its second point.'},
+  'asset.material':{fields:['index','material'],use:'Override combat response on scenery. Use solid, glass, sheet, board or canvas, sparse, brush or dense for vegetation, or auto to restore defaults.'},
+  'asset.place':{fields:['kind','at','r','s','to','material'],use:'Place a scenery object, marker, sentry or patrol. Use to for its second point.'},
   'asset.brush':{fields:['kind','mode','path','radius','spacing','r','s','snap'],use:'Paint or erase one type along [x,z] points. Defaults to paint, radius 8, spacing 4, quarter turn 0, scale 1 and snap on.'},
   'asset.duplicate':{fields:['index'],use:'Copy an object or patrol with an independent identity.'},
   'asset.move':{fields:['index','at','end'],use:'Move an actor or prop while preserving attachments. Set end for a patrol endpoint.'},
@@ -47,13 +49,17 @@ function road(map,a){
 function inspect(map,o,i){
   const {conflicts,...site}=inspectSite(map,o,i)
   const refs=o.forceId?map.forces?.groups.filter(g=>g.shelters?.some(s=>s.building===o.forceId)).map(g=>g.id):undefined
-  return {...site,conflicts:conflicts.map(q=>({index:q.index,kind:q.o.k,box:q.box})),
+  const profiles=materialOptions(o.k,isSolid(o.k)).map(k=>[k,materials[k]])
+  return {...site,materials:Object.fromEntries(profiles),conflicts:conflicts.map(q=>({index:q.index,kind:q.o.k,box:q.box})),
     risk:groundRisk(o,sitePlan(map).ground),item:editorFields('',o),batch:populationBatch(map,i),groups:refs}
 }
 export function itemAction(map,a,result){
   if(a.op.startsWith('road.'))return road(map,a)
   const {kind,op,index:i,r=0,s=1}=a
   if(i!==undefined||!['asset.inspect','asset.place','asset.brush'].includes(op))index(map.items,i,'item')
+  if(op==='asset.material'){
+    return change(map,draft=>setCombatMaterial(draft.items[i],a.material,isSolid(map.items[i].k)))
+  }
   if(op==='asset.inspect'&&i!==undefined){
     if(['kind','at','r','s'].some(k=>Object.hasOwn(a,k)))throw Error('Select an item index or a proposed placement.')
     result.site=inspect(map,map.items[i],i)
@@ -74,7 +80,10 @@ export function itemAction(map,a,result){
     if(a.to!==undefined&&kind!=='patrol')throw Error('Only a patrol has an endpoint.')
     const end=a.to===undefined?undefined:xy(map,a.to)
     result.index=singles.includes(kind)?map.items.findIndex(o=>o.k===kind):map.items.length
-    return change(map,draft=>place(draft,kind,p,r,s,end))
+    return change(map,draft=>{
+      place(draft,kind,p,r,s,end)
+      if(a.material!==undefined)setCombatMaterial(draft.items[result.index],a.material,isSolid(kind))
+    })
   }
   if(op==='asset.brush'){
     const points=line(map,a.path)
