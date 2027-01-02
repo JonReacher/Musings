@@ -138,7 +138,7 @@ export function briefing(app){
         <div id="brief-time" class="eyebrow row">${briefTime(app)}</div>
         <h2 class="hero">${esc(map.name)}</h2>
         ${operationFields(source,app.selection)}
-        <p class="brief-desc${app.practice?' practice':''}">${op?operationBrief(map):zone?territoryBrief(zone):map.battlefield?
+        <p class="brief-desc${app.practice?' practice':''}">${op?operationBrief(map):zone?territoryBrief(zone):map.battlefield&&!map.forces?
           'Rangers are fighting for three crossings. Watch from the ridge or join their advance. Your squad starts on Hold fire.':range?
           'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel&&!map.collectIntel?
           'Break through either camp, then push into Siesta. Watch for patrols in the agave field and the east wash.':depot?
@@ -286,6 +286,9 @@ function rangeText(key,value){
 }
 export function settings(app,tab='settings'){
   const controls=tab==='controls',hud=tab==='hud',edit=tab==='bindings'
+  // The selected operation can use different goals from the Classic map.
+  const mission=app.briefMap??app.sim?.map??app.map
+  const zone=mission?.operation?null:mission?.battlefield?.territory
   const coop=app.sim?.coop,recipient=i=>groupName(app.sim,app.side,i)
   const guest=app.side===1&&app.sim
   const s=guest?{...app.settings,humanSuppression:guest.humanSuppression,aiSuppression:guest.aiSuppression,squadRange:guest.squadRange}:app.settings
@@ -302,7 +305,7 @@ export function settings(app,tab='settings'){
       <p><b>Automatic fire.</b> The muzzle climbs during sustained fire. Short bursts give the weapon time to settle. Incoming rounds close to the face affect both aim and awareness. In Settings you can adjust suppression separately for commanders and AI.</p>
       <p><b>Field HUD.</b> ${revealHint(s)}. Use HUD to choose Full, Simple, Off or a custom mix.</p>
       <p><b>Vision.</b> Use ${keyHint(s,'vision','O','Hold ↓ without LT')} to cycle through green night vision, white-hot thermal and normal sight. Thermal shows heat from friends and enemies alike. Use binoculars to identify and tag a guard.</p>
-      ${app.sim?.notebook?`<p><b>Captain’s notebook.</b> Review orders, reports and recovered intelligence in the field menu.</p>`:app.map?.battlefield?.territory?`<p><b>Territorial Supremacy.</b> ${territoryBrief(app.map.battlefield.territory)} Use ${keyHint(s,'map','Tab','View')} to check the boundary and send your squad into the zone.</p>`:app.map?.intel?`<p><b>${app.map.collectIntel?'Intel sites':'Siesta Village'}.</b> Use ${keyHint(s,'mapZoom','Z','RT')} on the map to zoom in on doorways.${coop?'':` With the default squad, ${keyHint(s,'soldier2','6','Double tap Y to cycle','switch')} switches to Sato with the Mk 13 Mod 7.`}</p>
+      ${app.sim?.notebook||mission?.operation?.story?`<p><b>Captain’s notebook.</b> Review orders, reports and recovered intelligence in the field menu.</p>`:zone?`<p><b>Territorial Supremacy.</b> ${territoryBrief(zone)} Use ${keyHint(s,'map','Tab','View')} to check the boundary and send your squad into the zone.</p>`:mission?.intel?`<p><b>${mission.collectIntel?'Intel sites':'Siesta Village'}.</b> Use ${keyHint(s,'mapZoom','Z','RT')} on the map to zoom in on doorways.${coop?'':` With the default squad, ${keyHint(s,'soldier2','6','Double tap Y to cycle','switch')} switches to Sato with the Mk 13 Mod 7.`}</p>
       <p><b>Copy intel.</b> Approach with a teammate, press ${keyHint(s,'interact','E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover the search.</b> On the map, select <b>Recon point</b>. Place the last stop on a gold case and send ${coop?'both soldiers':'the pair'} with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}
       <p><b>Squad setup.</b> Give any role to yourself and your ${coop?'two':'four'} squadmates. In co-op, both leaders see changes live. Each soldier keeps their kit, health and ammo when you switch.</p>
@@ -322,7 +325,7 @@ export function settings(app,tab='settings'){
       <p><b>Formation.</b> Crouch to tighten the wedge. Soldiers face their path and keep their heading at rest. The wedge shifts after about three seconds. Moving forward shortens the wait.</p>
       <p>Switch to a standing squadmate with ${keyHint(s,'switch','Z without aim','Double tap Y')}. Your previous soldier takes their place and follows their orders.</p>
       <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. Hold ${keyHint(s,'interact','E','A')} nearby for 5 seconds to revive within 20 seconds. Another bullet kills a downed soldier immediately. On death you take over a surviving squadmate.</p>
-      <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${keyHint(s,'knife','V','RS')} to use the knife. Use ${keyHint(s,'binos','B','Hold ↑')} for binoculars and ${keyHint(s,'binTag','Click','RT')} to tag a guard. ${app.map?.battlefield?.territory?'Cover the approaches as your squad moves in.':app.map?.intel?'Mark sentries before sending soldiers to a case.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
+      <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${keyHint(s,'knife','V','RS')} to use the knife. Use ${keyHint(s,'binos','B','Hold ↑')} for binoculars and ${keyHint(s,'binTag','Click','RT')} to tag a guard. ${zone?'Cover the approaches as your squad moves in.':mission?.intel?'Mark sentries before sending soldiers to a case.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>
       <p class="keyboard-key">Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use ${key(promptFor(s,'lookLeft lookRight lookUp lookDown',false,'the arrow keys'))} and ${key(promptFor(s,'fire',false,'Enter'))}. Press ${key(buttonLabel(s,'lock'))} to retry capture.</p>
       </section>

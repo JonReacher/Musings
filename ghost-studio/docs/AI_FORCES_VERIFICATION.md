@@ -18,6 +18,8 @@ node ridgeline/tests/force-coop-browser.mjs
 node ridgeline/tests/force-visibility-browser.mjs
 node ridgeline/tests/territory-browser.mjs
 node ridgeline/tests/territory-report-browser.mjs
+node ridgeline/tests/story-browser.mjs
+python3 ghost-studio/test-deployment.py
 ```
 
 Use a new output directory for each set of captures.
@@ -31,7 +33,7 @@ python3 ghost-studio/headless/browser.py ghost-studio/examples/forces/ashbrook.j
 
 ### Authoring, combat and objectives
 
-- Rebuilt the mixed example in the CLI. In Studio, edited only the orchard interval from 4 to 11 s, exercised undo, redo, named save and reload, then exported and deployed it in Commander. A parallel CLI edit matched the complete editable file and the quiet and loud results. The reverse test started with graphical authoring, exported both policies and edited the result through the CLI. Checked preset generation, cancel, attachment repair, conversion and operation switching.
+- Rebuilt the mixed example in the CLI. In Studio, edited only the orchard interval from 4 to 11 s, exercised undo, redo, named save and reload, then exported and deployed it in Commander. A parallel CLI edit matched the complete editable file and the quiet and loud results. The reverse test started with graphical authoring, exported both policies and edited the result through the CLI. Checked preset generation, cancel, attachment repair, conversion and operation switching. After removing the control rule with Battlefield still enabled, the briefing showed the rescue. Changing from Classic control to a staged search also changed the controls help.
 - The combat checks use actual inputs, normal damage and AI. The separate controlled walks stand down the opposition to exercise routes. In Alder Green, 12 seconds of quiet play left 13 concealed, a loud shot left nine. In Ashbrook at 15 seconds, quiet and suppressed probes preserved both local reserves. The loud shot mobilized the village alone. The two formations retained 21 and 24 under both conditions.
 - The two selections on all three templates ran with threats enabled in solo and co-op under quiet, suppressed and loud inputs. All 36 short probes passed. The browser now restarts after its timing pan so the camera frame count cannot change the fight. With a real loud shot on tick seven the CLI and Commander agreed on all 11 Ashbrook arrivals through 15 seconds, including group IDs, slots, times and positions. Peak active AI was 34.
 - Slate Junction sent its first wave through two southern gates at 15.03 and 15.13 seconds. At seed 719 with both players stationary, the enemy held the classic objective for 90 seconds and won at 105.30 seconds. Both commanders still had full health. The same formations remained in play through 120 seconds of the staged search.

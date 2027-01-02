@@ -186,6 +186,11 @@ with tempfile.TemporaryDirectory() as scratch, sync_playwright() as pw:
     click('ed-battle-apply')
     assert 'territory' not in draft()['battlefield']
     assert draft()['forces'] == json.loads(mixed.read_bytes())['forces']
+    # Keeping a Director and routes must not replace rescue orders with
+    # the built-in battlefield briefing when the control goal is removed.
+    click('ed-test')
+    assert 'Find the prisoner' in tab.locator('.brief-desc').text_content()
+    click('back')
     tab.close()
     # Start from the actual recipe, verify its independently generated
     # template, then edit just one of its four groups in graphical Studio.
@@ -230,6 +235,14 @@ with tempfile.TemporaryDirectory() as scratch, sync_playwright() as pw:
     click('ed-mission-apply')
     assert draft()['battlefield']['territory'] and draft()['forces'] == expected['forces']
     assert draft()['operations'] == expected['operations']
+    click('ed-test')
+    assert 'Territorial Supremacy' in tab.locator('#brief-time').text_content()
+    tab.locator('#op-index').select_option('1')
+    assert 'Orchard search' in tab.locator('#brief-time').text_content()
+    click('controls')
+    assert 'Territorial Supremacy' not in tab.locator('.keyGrid').text_content()
+    tab.keyboard.press('Escape')
+    click('back')
     click('ed-undo')
     assert draft() == expected
     click('ed-save')

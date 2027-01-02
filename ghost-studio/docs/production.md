@@ -149,7 +149,7 @@ A road joins named or literal positions with straight segments. Add intermediate
 
 ### Squads and operations
 
-Set classic `alpha`, `bravo`, `prisoner`, `extract` positions in `mission`. Set `teamRescue` or `collectIntel` booleans and `initialRoe` free or return. Intel uses the first three desk props in file order. Give up to 20 `enemies` as positions or `{"at":[10,0],"to":[10,24],"r":2}` for a patrol. Use `{"at":{"from":"gate","offset":[-6,0]}}` for a relative sentry.
+Set classic `alpha`, `bravo`, `prisoner`, `extract` positions in `mission`. Set `teamRescue` or `collectIntel` booleans. The optional `initialRoe` value `free` or `return` is for compatibility with older builds. Both squads now start on Hold fire. Intel uses the first three desk props in file order. Give up to 20 `enemies` as positions or `{"at":[10,0],"to":[10,24],"r":2}` for a patrol. Use `{"at":{"from":"gate","offset":[-6,0]}}` for a relative sentry.
 
 Each operation starts from Commander's assault, raid, cooperative, defense, sabotage or survival `template`. A template can set a time, kit, support, stages and enemy posts. Supplying stages or posts replaces that list. Use `time:"map"` and `mist:-1` to inherit the environment without randomized fog. For sabotage, reserve a truck or armor under props and put the disable location within 12 m, before site placement. Commander chooses the nearest vehicle.
 
