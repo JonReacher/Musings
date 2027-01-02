@@ -8,7 +8,16 @@ export const fireFields={
   veteranMax:['Veteran precision (%)',70,5,95],
   ramp:['Time to settle (s)',5,1,20],
   opening:['Opening precision (%)',1,0,5],
-  recovery:['Suppression fade (s)',1.45,.25,5]
+  recovery:['Suppression fade (s)',1.45,.25,5],
+  bleedSeconds:['Serious wound (s)',30,10,90],
+  bandageSeconds:['Bandage time (s)',3,1,8],
+  seriousHit:['Serious hit (damage)',35,20,45],
+  severeHit:['Severe hit (damage)',70,50,120],
+  fatalHead:['Fatal head hits (%)',5,0,100],
+  criticalBlood:['Critical blood (%)',30,10,50],
+  slowPercent:['Max speed loss (%)',45,0,75],
+  swayMrad:['Max wound sway (mrad)',9,0,25],
+  primaryPenalty:['Primary penalty (%)',65,0,100]
 }
 export const fireDefaults=Object.fromEntries(Object.entries(fireFields).map(([k,v])=>[k,v[1]]))
 export function cleanFirefight(raw){
@@ -22,3 +31,8 @@ export function cleanFirefight(raw){
   }
   return settings
 }
+
+export const critical=u=>u.blood<=u.medical.criticalBlood
+export const severity=u=>u.blood<100?Math.min(1,(100-u.blood)/(100-u.medical.criticalBlood)):0
+export const mobility=u=>u.blood<100?1-severity(u)*u.medical.slowPercent/100:1
+export const handlingCost=u=>u.blood<100&&!u.drawn?1+severity(u)*u.medical.primaryPenalty/100:1

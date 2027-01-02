@@ -9,7 +9,7 @@ import {Mission} from '../ridgeline/src/sim.js'
 import {exportMission,readMission} from './src/files.js'
 
 test('firefight settings survive recipe revisions, manual edits, runtime export and old terrain versions',()=>{
-  const firefight={regularSeconds:4.5,regularMax:47,recovery:2.2}
+  const firefight={regularSeconds:4.5,regularMax:47,recovery:2.2,bleedSeconds:26,criticalBlood:33,primaryPenalty:45}
   const recipe={name:'Crossfire',firefight}
   const {map}=produce(recipe)
   assert(verify(map).ok)
@@ -21,6 +21,8 @@ test('firefight settings survive recipe revisions, manual edits, runtime export 
   const manual=edit(editorJSON(map),{},['firefight.ramp=7'])
   const runtime=new Mission(readMission(exportMission(manual)))
   assert.equal(runtime.firefight.ramp,7)
+  assert.equal(runtime.players[0].medical.criticalBlood,33)
+  assert.equal(runtime.firefight.bleedSeconds,26)
   assert.equal(runtime.firefight.regularMax,47)
   assert.equal(runtime.firefight.veteranSeconds,3)
   assert.throws(()=>produce({...recipe,firefight:changed},{source:editorJSON(manual)}),/Manual edit/)
@@ -33,7 +35,7 @@ test('firefight settings survive recipe revisions, manual edits, runtime export 
 })
 
 test('invalid overrides cannot reach a deployment through recipes or manual imports',()=>{
-  for(const firefight of [null,[],{regularMax:100},{ramp:'3'},{unknown:1},{opening:-1},{recovery:0}]){
+  for(const firefight of [null,[],{regularMax:100},{ramp:'3'},{unknown:1},{opening:-1},{recovery:0},{criticalBlood:0},{bandageSeconds:0},{slowPercent:101},{bleedSeconds:-1}]){
     assert.throws(()=>cleanMap({...emptyMap(),firefight}))
     assert.throws(()=>produce({name:'Invalid',firefight}))
   }

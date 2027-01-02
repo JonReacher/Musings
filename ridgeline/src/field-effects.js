@@ -124,7 +124,7 @@ export class FieldEffects {
     this.material=material
     this.cloud=billboards()
     this.solids=new T.Group()
-    this.mines=[];this.vehicles={truck:[],armor:[],damaged:[]}
+    this.drops=[];this.mines=[];this.vehicles={truck:[],armor:[],damaged:[]}
     this.canisters=grenades.map(()=>[])
     this.traces=tracerMesh()
     this.cloud.add(this.traces)
@@ -234,6 +234,24 @@ export class FieldEffects {
       this.puff(x,y,z,r*2.6,kind==='grenade'?0xffbc32:0xff682c,.69)
       this.puff(x,y,z,r,0xfff7d0)
     }
+    let dropped=false
+    for(const u of sim.friendlies??[]){
+      const d=u.drop
+      if(!d)continue
+      dropped=true
+      let part=this.drops[u.id]
+      if(part?.userData.build!==u.primary.key){
+        if(part){this.solids.remove(part);part.traverse(m=>m.geometry?.dispose())}
+        part=this.drops[u.id]=itemModel(u.primary,this.material,3)
+        part.traverse(m=>{if(m.geometry)m.geometry.setAttribute('bindPoint',m.geometry.attributes.position)})
+        part.userData.build=u.primary.key
+        part.rotation.z=PI/2
+        part.scale.setScalar(.78)
+        this.solids.add(part)
+      }
+      part.position.set(d.x,d.y+.075,d.z+.3)
+      part.visible=true
+    }
     for(const [i,mine] of sim.mines.entries()){
       const part=this.part(this.mines,i,()=>itemModel('mine',this.material).geometry)
       const {x,z,arm}=mine,y=(sim.world?.height??height)(x,z)
@@ -300,7 +318,7 @@ export class FieldEffects {
         }
       }
     }
-    this.solids.visible=!!(counts.truck||counts.armor||counts.damaged||sim.mines.length||sim.thrown?.length)
+    this.solids.visible=!!(dropped||counts.truck||counts.armor||counts.damaged||sim.mines.length||sim.thrown?.length)
     this.cloud.visible=g.instanceCount>0||this.traces.visible
     if(this.cloud.visible)g.attributes.centerSize.needsUpdate=g.attributes.tone.needsUpdate=true
   }

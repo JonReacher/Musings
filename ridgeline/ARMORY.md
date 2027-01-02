@@ -138,7 +138,7 @@ The [flight model](src/trajectory.js) uses a representative load per calibre and
 The same round can hit harder up close than at a distance. Damage scales with the square root of the remaining energy, tuned for 60 HP. Relative to a chest hit, a head hit does 3× damage, an abdominal hit 0.8× and a leg hit 0.45×. Each pellet gets its own flight and impact. The simulation uses simplified hit volumes. It does not model wound anatomy, armour penetration or ricochets.
 
 - **Green** marks a favorable change and **red** a tradeoff. Check the **vs** label for the comparison target. After equipping, it shows the previous choice.
-- **DMG 10 m** and **DMG 100 m** show chest damage at those two distances. The curve continues beyond 100 m. Shotgun totals assume every pellet hits the chest.
+- **DMG 10 m** and **DMG 100 m** show chest damage at those two distances. The curve continues beyond 100 m. The numbers show raw impact damage. Alpha and Bravo use [reduced trauma and progressive bleeding](GUNPLAY.md#wounds-and-treatment) for hostile small arms. Shotgun totals assume every pellet hits the chest.
 - **Handling** measures aim speed. Higher is faster. Lower **recoil** means less kick. Each automatic also has its own [cyclic rate, climb and recovery](GUNPLAY.md). Lower **spread** means a tighter pattern. Moving and braced values multiply spread.
 - **Noise** is the in-game sound radius in metres. **Flash** measures muzzle flash relative to a plain muzzle. Suppressed shots can still attract nearby guards.
 - **Capacity** counts loaded rounds. A larger magazine leaves the reserve unchanged. **Reload** gives seconds for a full reload, except on the M1014 where the display reads **Per shell**.

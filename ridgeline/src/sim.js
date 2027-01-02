@@ -1,4 +1,5 @@
-import {fireDefaults} from './firefight.js'
+import {canRecover,recoverPrimary,wound,advanceBlood,dressWound,stabilize} from './injury.js'
+import {fireDefaults,mobility,handlingCost} from './firefight.js'
 import {targetConfidence,assessExposure,sighting} from './exposure.js'
 import {formationPoint,offset,startHeading,startSlot} from './approach.js'
 import {heardShot,recordLoss,recentLoss} from './investigation.js'
@@ -34,7 +35,7 @@ import {WEAPONS,weaponFor} from './kits.js'
 import {issueEquipment,advanceEquipment,clearMine,aidTeam,useTool} from './equipment.js'
 import {advanceGrenades,fullBelt} from './grenades.js'
 import {avoidCrossfire,coverSpot,peekSpot} from './tactics.js'
-import {autoRescues,MAX_HP,BLEED_OUT,REVIVE_TIME,RELOAD,KNIFE_TIME,OPTICS,TAG_TIME,downed,
+import {autoRescues,MAX_HP,BLEED_OUT,REVIVE_TIME,secondsLeft,RELOAD,KNIFE_TIME,OPTICS,TAG_TIME,downed,
   takedownTarget,canTreat,advanceVault,interruptVault,clearShot,seesTarget,searchFor} from './combat.js'
 export {eye,base,up,RELOAD}
 export const leaders=['Alpha','Bravo']
@@ -48,7 +49,7 @@ export const activeRule=o=>roes[o.roe]
 export const EXFIL=4.8
 export {BURST_ROUNDS,BURST_RECOVERY} from './firing.js'
 export const cycle=(choices,value)=>choices[(choices.indexOf(value)+1)%choices.length]
-export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false,prone:false,revive:null,zoom:0})
+export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false,prone:false,bandage:false,revive:null,zoom:0})
 export const orders=(roe='hold')=>({mode:'follow',roe:roe==='free'?'free':'hold',points:[],draft:[],completed:0,paused:false,reconUntil:0})
 export const LEVELS={scout:'Scout',regular:'Regular',veteran:'Veteran'}
 export const sanitizePoint=(p,bound=BOUND)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?
@@ -93,15 +94,17 @@ function moveBodycam(world,p,motion,vx,vz,dt){
 }
 // Shared deterministic movement is also used for guest-side input prediction.
 export function movePlayer(world,p,i,dt){
+  if(p.blood<100)p.woundTime+=dt
   p.yaw=i.yaw;p.pitch=i.pitch
   if(p.vault){advanceVault(p,dt);return}
   p.zoom=OPTICS.includes(i.zoom)&&!p.melee?i.zoom:0
-  p.prone=!!i.prone&&!p.melee
+  const forced=p.prone&&world.village?.lowCeiling(world,p)
+  p.prone=!!forced||!!i.prone&&!p.melee&&(!!world.village||world.crawlClear(p.x,p.z,p.yaw))
   p.crouch=p.prone||i.crouch;p.aim=i.aim&&!p.zoom&&!p.melee
   const l=Math.max(1,Math.hypot(i.x,i.z))
   p.sprinting=i.sprint&&!p.crouch&&!p.aim&&!p.zoom&&!p.melee&&!i.fire&&i.z>0
   const sprintSpeed=p.sprinting&&weaponFor(p).belt?5.9:6.4
-  const speed=p.prone?.85:p.zoom||p.melee?1.25:(p.crouch?(i.aim?1.35:2.25):p.sprinting?sprintSpeed:i.aim?2.25:3.95)
+  const speed=mobility(p)*(p.prone?.85:p.zoom||p.melee?1.25:(p.crouch?(i.aim?1.35:2.25):p.sprinting?sprintSpeed:i.aim?2.25:3.95))
   const yaw=i.bodycamMove?.yaw??p.yaw,s=Math.sin(yaw),c=Math.cos(yaw)
   const x=p.x,z=p.z
   const vx=(s*i.z+c*i.x)*speed,vz=(-c*i.z+s*i.x)*speed
@@ -306,14 +309,14 @@ export class Mission {
     transferPressure(this,p,true);transferPressure(this,next,false)
     for(const u of [p,next]){
       interruptVault(u)
-      u.prone=false
+      u.bandage=0
       resetStance(u)
       resetSight(u);lowerRifle(u);u.zoom=0;u.sprinting=false;u.startLow=false;u.burst=0;u.trigger=false
       u.target=null;u.attention=null;u.rescue=null;u.attending=null;u.aid=null;u.path=[];u.routeTime=0;u.shelter=null;u.coverAfter=0
       for(const v of this.friendlies)if(v.reviver===u.id)this.stopTreatment(v)
     }
     for(const team of this.teams[side])if(team.mode==='follow')team.deployed=true
-    this.inputs[side]={...neutral(),yaw:next.yaw,pitch:next.pitch,crouch:next.crouch}
+    this.inputs[side]={...neutral(),yaw:next.yaw,pitch:next.pitch,crouch:next.crouch,prone:next.prone}
     // A pair keeps its IDs, but the old leader now fills the vacated slot.
     // Recheck its firing lanes before a same-frame trigger can release them.
     updateSync(this,side)
@@ -322,7 +325,8 @@ export class Mission {
   }
   vault(side,yaw){
     const p=this.players[side]
-    if(!p||p.transport!=null||p.hp<=0||p.vault||p.melee||p.zoom||this.status!=='live')return false
+    if(!p||p.bandage||p.transport!=null||p.hp<=0||p.vault||p.melee||p.zoom||this.status!=='live')return false
+    if(p.prone&&this.world.village?.lowCeiling(this.world,p))return false
     const path=this.world.vaultPath(p,yaw??p.yaw)
     if(!path){this.message('Face a low barrier, wall or fence with a clear landing',side);return false}
     resetStance(p)
@@ -331,7 +335,7 @@ export class Mission {
   }
   takedown(side,yaw){
     const p=this.players[side]
-    if(!p||this.status!=='live')return false
+    if(!p||this.status!=='live'||p.prone&&this.world.village?.lowCeiling(this.world,p))return false
     const g=takedownTarget(this,p,yaw)
     if(!g){this.message('Approach an unaware guard from behind',side);return false}
     resetStance(p)
@@ -353,7 +357,7 @@ export class Mission {
     return person?.hp>0&&person.transport==null&&dist2(person,other)<3.35**2&&this.world.visible(person,other,eye(person),.7)
   }
   canHelp(u){
-    return u&&u.side<2&&!u.vault&&!u.melee&&u.rescue==null&&u.attending==null&&this.inReach(u,this.prisoner)
+    return u&&u.side<2&&!u.bandage&&!u.vault&&!u.melee&&u.rescue==null&&u.attending==null&&this.inReach(u,this.prisoner)
   }
   releaseLabel(){
     const u=this.units[this.release.helper]
@@ -361,13 +365,14 @@ export class Mission {
   }
   nextInteraction(side){
     const p=this.players[side]
-    if(!p||p.hp<=0||p.vault||p.zoom||p.melee)return null
+    if(!p||p.bandage||p.hp<=0||p.vault||p.zoom||p.melee)return null
     if(p.transport!=null)return jeepInteraction(this,p)
     let other=null
     for(const u of this.friendlies){
       if(canTreat(this.world,p,u)&&(!other||dist2(p,u)<dist2(p,other)))other=u
     }
     if(other)return {action:'revive',u:other,label:'Revive '+other.name}
+    if(canRecover(this,p))return {action:'recover',label:'Recover '+p.primary.name}
     const vehicle=jeepInteraction(this,p)
     if(this.operation)return operationInteraction(this,p)??vehicle
     if(this.territory)return vehicle
@@ -406,6 +411,7 @@ export class Mission {
   interact(side){
     const action=this.nextInteraction(side)
     if(!action){this.message(this.notebook?'Nothing to interact with':this.territory?'Move closer to a casualty':this.operation?'Move closer to an active search, vehicle marker or casualty':this.intel?'Move closer to a casualty or an intel case':'Move closer to a casualty or the prisoner',side);return}
+    if(action.action==='recover')return recoverPrimary(this,this.players[side])
     if(action.action==='drive')return enterJeep(this,side,action.vehicle)
     if(action.action==='exit')return exitJeep(this,this.jeeps[this.players[side].transport])
     if(action.action==='revive')return
@@ -433,6 +439,7 @@ export class Mission {
     medic.aim=false;medic.sprinting=false;cancelReload(medic)
     if(u.revive+1e-8<REVIVE_TIME)return true
     this.stopTreatment(u)
+    if(u.bleeding)stabilize(this,u)
     u.hp=MAX_HP;u.hit=0;u.down=0;u.cool=.55;this.stats.revives++
     this.message(u.name+' back on their feet')
     this.emit('revive',{id:u.id})
@@ -440,11 +447,12 @@ export class Mission {
   }
   swapWeapon(side){
     const p=this.players[side]
-    if(!p?.hp||p.transport!=null||p.vault||p.melee||p.zoom||p.attending!=null||this.status!=='live'||
+    if(!p?.hp||p.bandage||p.transport!=null||p.vault||p.melee||p.zoom||p.attending!=null||this.status!=='live'||
       this.friendlies.some(v=>v.reviver===p.id))return false
     return this.drawOther(p)
   }
   drawOther(p){
+    if(p.drop)return false
     resetStance(p)
     const {ammo,reserve}=p
     p.ammo=p.stowed;p.reserve=p.spare
@@ -488,6 +496,7 @@ export class Mission {
     }
   }
   loseCasualty(u){
+    u.bleeding=u.bandage=0
     u.down=BLEED_OUT;u.dead=true;this.stopTreatment(u)
     for(const a of this.friendlies){
       if(a.rescue===u.id)a.rescue=null
@@ -509,7 +518,15 @@ export class Mission {
         from.firedUntil=this.time+5
       }
     }
-    u.hp=Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
+    if(u.side<2&&amount>0){
+      u.bandage=0
+      // Only hostile small arms get the reduced trauma curve. Surviving
+      // a blast or friendly bullet can still open a bleeding wound.
+      const hostile=from.side===2&&cause==='shot'&&(head||amount<2*MAX_HP)
+      if(hostile||amount<u.hp&&(cause==='shot'||cause==='blast'))amount=wound(this,u,amount,head,hostile)
+    }
+    u.hp=Math.max(0,u.hp-amount)
+    if(cause!=='blood'){u.hit=.55;u.hurtAngle=bearing(u,from)}
     let estimate
     if(u.side===2&&u.hp>0&&from.side<2&&cause==='shot'&&(!inRange(this,u,from)||targetConfidence(this.world,u,from)<.5)){
       estimate=heardShot(this,u,from)
@@ -518,10 +535,10 @@ export class Mission {
         if(this.forces)localEvent(this,u,'alarm')
       }
     }else if(u.side===2&&!u.battle&&u.hp>0&&!from.battle)this.alarm(u,from)
-    if(u.role!=='leader'){
+    if(u.role!=='leader'&&cause!=='blood'){
       u.threat=estimate??pos(from.x,from.z);u.injuryTime=1.6;u.stress=Math.max(u.stress,u.injuryTime)
     }
-    this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head,cause,angle:u.hurtAngle})
+    if(cause!=='blood')this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head,cause,angle:u.hurtAngle})
     if(u.hp===0){
       if(u.side===2&&from.side<2)recordLoss(this,u)
       if(this.forces&&u.side===2&&from.side<2)witnessLoss(this,u)
@@ -555,7 +572,8 @@ export class Mission {
         this.stats.neutralized++;return
       }
       for(const patient of this.friendlies)if(patient.reviver===u.id)this.stopTreatment(patient)
-      this.message(u.name+' down  /  '+BLEED_OUT+' s to revive')
+      if(u.blood===0){this.loseCasualty(u);return}
+      this.message(u.name+' down  /  '+secondsLeft(u)+' s to revive')
     }
   }
   shoot(side){
@@ -593,7 +611,7 @@ export class Mission {
   fireAI(u,v,pointTarget=null,syncAim=null){
     // Recheck range on every round, including a burst already in progress.
     const guard=u.side===2&&!(fieldSoldier(this,u)),w=weaponFor(u)
-    if(!guard&&u.cool>0||u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
+    if(u.bandage||!guard&&u.cool>0||u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
     if(!u.ammo){
       if(!guard&&!u.reserve&&(u.stowed||u.spare))this.drawOther(u)
       else this.reloadRifle(u)
@@ -606,7 +624,7 @@ export class Mission {
     const targetHeight=v?mark.y:this.world.height(mark.x,mark.z)+1.1
     if(!guard&&!clearShot(this,u,mark,targetHeight)){u.settle=.12;return false}
     const origin=eyes(u),d=dist(origin,mark)
-    const error=v?aimError(this,u,w,d,syncAim,braced(w,u)*loads[loadFor(u)].spread,aimChance(this,u,v,lane.confidence),v.prone):
+    const error=v?aimError(this,u,w,d,syncAim,handlingCost(u)*braced(w,u)*loads[loadFor(u)].spread,aimChance(this,u,v,lane.confidence),v.prone):
       {yaw:(this.random()*2-1)*Math.atan2(1.8,d),pitch:(this.random()*2-1)*Math.atan2(1.33,d)}
     const yaw=bearing(origin,mark)+error.yaw
     const pitch=aimPitch(w,d,targetHeight-up(u))+error.pitch
@@ -670,7 +688,7 @@ export class Mission {
     if(!next)return d<tolerance+.3
     const yaw=bearing(u,next)
     if(facePath)turn(u,yaw,dt)
-    const step=Math.min(dist(u,next),speed*dt),x=u.x,z=u.z
+    const step=Math.min(dist(u,next),(u.prone?.85:speed)*mobility(u)*dt),x=u.x,z=u.z
     this.world.move(u,Math.sin(yaw)*step,-Math.cos(yaw)*step)
     const yielding=u.side!==2&&avoidCrossfire(this,u,x,z)
     u.moving=Math.hypot(u.x-x,u.z-z)/dt
@@ -772,7 +790,7 @@ export class Mission {
     if(!guard&&!holding&&dist2(s.spot,this.players[u.side])>10**2)return leave()
     if(s.phase==='peek'){
       if(this.time<s.until){
-        u.crouch=false
+        u.prone=u.crouch=false
         if(!this.steer(u,s.peek,2.9,dt,.19,false)){
           lowerRifle(u);turn(u,bearing(u,s.danger),dt)
           return true
@@ -805,7 +823,7 @@ export class Mission {
     return true
   }
   guardAI(g,dt){
-    g.crouch=false
+    g.crouch=g.prone=!!(g.suppression>=.6&&!g.shelter&&g.phase==='engage'&&!g.clearing&&this.world.crawlClear(g.x,g.z,g.yaw))
     if(this.execution?.id===g.id&&this.execution.remaining<1&&!g.stress){
       turn(g,bearing(g,this.prisoner),dt);lowerRifle(g)
       return
@@ -879,7 +897,9 @@ export class Mission {
         if(a.hp<=0||a.transport!=null)continue
         if(changed&&o.mode==='follow')a.routeTime=0
         if(a.startLow&&dist2(a,a.home)>.35)a.startLow=false
-        a.crouch=!!(p.crouch||a.startLow||a.stress>0&&!a.shelter)
+        const crawl=p.prone&&o.mode==='follow'||a.bleeding&&a.stress
+        a.prone=!!crawl&&!a.shelter&&this.world.crawlClear(a.x,a.z,a.yaw)
+        a.crouch=!!(a.prone||p.crouch||a.startLow||a.stress>0&&!a.shelter)
         if(think)a.target=this.squadTarget(a,o)?.id??null
       }
     }
@@ -895,6 +915,7 @@ export class Mission {
         if(a.hp<=0||a.transport!=null)continue
         const task=this.release?.helper===a.id?this.prisoner:searchFor(this,a)
         if(task){
+          a.prone=false;a.bandage=0
           a.crouch=true;a.shelter=null;a.target=null;lowerRifle(a)
           turn(a,bearing(a,task),dt)
           arrived=false
@@ -914,6 +935,7 @@ export class Mission {
           a.attending=attending;a.routeTime=0;a.path=[];a.shelter=null;a.aid=null
         }
         if(patient){
+          a.prone=false;a.bandage=0
           a.target=null;lowerRifle(a)
           if(canTreat(this.world,a,patient)){
             a.crouch=true;a.yaw=bearing(a,patient)
@@ -923,6 +945,13 @@ export class Mission {
           continue
         }
         live++
+        if(a.bleeding&&!a.stress&&(clear||a.shelter?.phase==='duck'||a.blood<=a.medical.criticalBlood)){
+          lowerRifle(a);a.crouch=true;arrived=false
+          dressWound(this,a,dt)
+          continue
+        }
+        a.bandage=0
+        if(a.drop)recoverPrimary(this,a)
         // Assigned rifles wait without calling fireAI, which normally reloads
         // an empty magazine. Let them prepare while the leader aims.
         // Never substitute a different weapon in a numbered volley.
@@ -1063,6 +1092,7 @@ export class Mission {
       if(u.routeTime>0)u.routeTime=Math.max(0,u.routeTime-dt)
       if(u.melee>0)u.melee=Math.max(0,u.melee-dt)
       if(u.reload>0)advanceReload(this,u,dt)
+      if(u.bleeding)advanceBlood(this,u,dt)
       if(downed(u)){
         u.down+=dt
         if(u.down+1e-8>=BLEED_OUT)this.loseCasualty(u)
@@ -1085,6 +1115,12 @@ export class Mission {
         (p.dial?.zero!==i.zero||p.dial.clicks!==i.clicks))
         p.dial=dialFor(p.primary,i.zero,i.clicks)
       movePlayer(this.world,p,i,dt)
+      if(p.bleeding&&i.bandage&&!i.fire&&!i.aim&&!i.tool&&!i.zoom&&i.revive==null&&
+        !p.vault&&!p.melee&&!p.sprinting&&p.moving<.1&&!i.x&&!i.z){
+        dressWound(this,p,dt)
+        continue
+      }
+      p.bandage=0
       advanceSight(p,i,dt)
       if(shouldFire(p,i))this.shoot(p.side)
       else if(!i.fire&&i.revive!=null&&!p.sprinting)this.treat(p,this.units[i.revive],dt)

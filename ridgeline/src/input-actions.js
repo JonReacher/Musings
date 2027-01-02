@@ -81,6 +81,7 @@ export function triggerAction(input,entry,down){
     else keys.delete('ShiftLeft')
     return
   }
+  if(id==='bandage')return // Sample the held binding each simulation tick.
   if(id==='prone'){
     if(down){input.prone=!input.prone;input.crouch=false}
     return

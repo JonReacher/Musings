@@ -351,6 +351,25 @@ export function crosshair(c,x,y,gun,p,view,laser,halfHeight=y){
   if(!laser||view.vision===THERMAL)dot(c,0,0,1.4,white)
   c.restore()
 }
+function bloodPanel(c,right,y,width,p,key){
+  const danger=p.blood<=p.medical.criticalBlood
+  const color=danger?FOE:p.bleeding?GOLD:mint
+  const left=right-width,amount=Math.ceil(p.blood)
+  const seconds=p.bleeding?Math.ceil(p.blood/p.bleeding-1e-8):0
+  const status=p.bleeding?(danger?'CRITICAL':'BLEEDING')+'  '+seconds+' s':danger?'STABLE · CRITICAL':'STABILIZED'
+  const progress=p.bandage/p.medical.bandageSeconds
+  const hint=p.transport!=null?'EXIT TO BANDAGE':progress?'BANDAGING  '+Math.floor(progress*100)+'%':
+    p.moving>.1?'STOP TO BANDAGE':'HOLD  ['+key+']  TO BANDAGE'
+  rect(c,left,y-17,width,p.bleeding?48:28,'#071412e8')
+  text(c,left+8,y-5,status,color,14)
+  text(c,right-8,y-5,amount+'% BLOOD',white,13,'right')
+  rect(c,left+8,y+5,width-16,3,'#ffffff44')
+  rect(c,left+8,y+5,(width-16)*p.blood/100,3,color)
+  if(p.bleeding){
+    text(c,left+8,y+19,hint,white,13)
+    if(progress)rect(c,left,y+29,width*progress,2,mint)
+  }
+}
 function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels,timers){
   const {settings,input}=timers.app
   const button=(id,fallback)=>promptFor(settings,id,pad,fallback).toUpperCase()
@@ -422,7 +441,8 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
   }
   if(swap){
     rect(c,l,h-117,width,25,'#14282491')
-    row(h-104,tool?'—':button('swap','Y'),(tool?'':compact?'SWAP ':'SWAP   ')+other.name.toUpperCase(),
+    if(p.drop)row(h-104,'—','PRIMARY DROPPED','',FOE)
+    else row(h-104,tool?'—':button('swap','Y'),(tool?'':compact?'SWAP ':'SWAP   ')+other.name.toUpperCase(),
       p.stowed+'/'+p.spare,tool?light:p.stowed||p.spare?white:FOE)
   }
   if(gear){
@@ -446,6 +466,10 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
   }
   // A short, contextual column can coexist with any combination of cards.
   let y=h-(long?221:swap?138:gear?113:fullHealth?80:health?54:38)
+  if(levels.health&&p.blood<100){
+    bloodPanel(c,right,y-(p.bleeding?21:2),width,p,button('bandage',pad?'X+A':'K'))
+    y-=p.bleeding?57:36
+  }
   if(levels.weapon==='simple'&&(timers.ammoTime||p.reload||low)){
     c.globalAlpha=low||p.reload?1:Math.min(1,timers.ammoTime*3)
     const count=p.reload?'RELOADING':String(p.ammo).padStart(2,'0')+' / '+p.reserve
@@ -454,7 +478,7 @@ function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner,levels
     c.globalAlpha=1;y-=26
   }
   if(levels.secondary==='simple'&&timers.swapTime){
-    text(c,right,y,other.name.toUpperCase()+'  '+p.stowed+'/'+p.spare,light,15,'right',false,true)
+    text(c,right,y,p.drop?'PRIMARY DROPPED':other.name.toUpperCase()+'  '+p.stowed+'/'+p.spare,light,15,'right',false,true)
     y-=21
   }
   if(levels.kit==='simple'&&hand)text(c,right,y,grenade+'  ·  '+left+' LEFT',GOLD,16,'right',false,true)
@@ -583,7 +607,7 @@ function squadCard(c,x,y,j,o,members,focused,accent,compact,time,shortcut,assign
       u.name.toUpperCase()+(u.dead?' ×':!u.hp?' '+secondsLeft(u)+'s':'')
     text(c,xx,y+29,call,u.dead?'#95a19d':u.hp?white:FOE,!u.hp||compact?12:15)
     if(u.hp&&assignments?.[u.slot])idBadge(c,xx+cols-(compact?17:21),y+28,assignments[u.slot],compact?7:8)
-    text(c,xx,y+43,kitCode(u)+(u.hp?' '+u.charges:''),u.hp&&u.charges?accent:light,11,'left',true)
+    text(c,xx,y+43,u.hp&&u.bleeding?'BLEED '+Math.ceil(u.blood/u.bleeding)+'s':kitCode(u)+(u.hp?' '+u.charges:''),u.hp&&u.charges?accent:light,11,'left',true)
     rect(c,xx,y+52,cols-12,2,'#acb1aa53');rect(c,xx,y+52,(cols-12)*u.hp/MAX_HP,2,col)
     if(u.revive>0)rect(c,xx,y+52,(cols-12)*u.revive/REVIVE_TIME,2,mint)
   }
@@ -888,6 +912,7 @@ function drivePanel(c,s,p,v,right,h,col,levels,key){
       text(c,right-13,y+57,v.speed<0?'REV':v.speed?'DRIVE':'PARK',v.speed<0?GOLD:col,18,'right')
     }
     if(levels.health){
+      if(p.blood<100)bloodPanel(c,right,y-39,212,p,'')
       rect(c,x+15,y+83,184,3,'#ffffff44')
       rect(c,x+15,y+83,184*p.hp/MAX_HP,3,p.hp>25?col:FOE)
     }
@@ -993,7 +1018,7 @@ export class HUD {
       diamond(c,x,y,7,colour);text(c,x,y-21,caption,colour,15,'center',false,true)
     }
     if(!wheel){
-      const raised=!jeep&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&!p.reload&&!p.sprinting
+      const raised=!jeep&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&!p.bandage&&!p.reload&&!p.sprinting
       const rail=raised&&(gun.light||gun.laser)
       const range=rail||view.scoped?sightDistance(s,p,sightAngles(p,input)):s.world.sight
       if(rail)railLight(c,ax,ay,view,gun,range,my)
@@ -1062,7 +1087,7 @@ export class HUD {
       }
       if(s.prisoner&&!s.saved&&s.time<1.7&&distance<=3.35)mark(s.prisoner,'PRISONER',GOLD)
       if(levels.damage&&p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
-      if(!jeep&&levels.reticle&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped){
+      if(!jeep&&levels.reticle&&p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&!p.bandage&&view.aim<.9&&!view.scoped){
         const laser=raised&&gun.laser&&range<54
         if(levels.reticle==='full')crosshair(c,ax,ay,gun,p,view,laser,my)
         else if(!laser||view.vision===THERMAL){
@@ -1231,7 +1256,7 @@ export class HUD {
       let bottom=levels.squad==='full'?194:levels.squad?97:42
       if(net?.connected&&levels.partner){
         const other=s.players[1-side]
-        const state=other.dead?'KIA':other.hp>0?Math.round(dist(p,other))+' M':'DOWN '+secondsLeft(other)+'s'
+        const state=other.dead?'KIA':other.hp&&other.bleeding?'BLEEDING '+Math.ceil(other.blood/other.bleeding)+'s':other.hp>0?Math.round(dist(p,other))+' M':'DOWN '+secondsLeft(other)+'s'
         const info=levels.partner==='simple'?state:kitCode(other)+' · '+state+(net.latency?'   '+net.latency+' MS':'')
         text(c,left,h-bottom,leaders[1-side].toUpperCase()+' · '+info,other.hp?side?ALPHA:BRAVO:FOE,14,'left',true,true)
         bottom+=30

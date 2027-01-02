@@ -126,6 +126,10 @@ export class VillageSurface {
     for(let j=starts[k];j<starts[k+1];j++)if(blocks(this.triangles,indices[j],x,z,low,high))return true
     return false
   }
+  lowCeiling(world,p){
+    const feet=world.height(p.x,p.z)+p.lift
+    return this.blocked(p.x,p.z,feet+.62,feet+1.12)
+  }
   move(world,p,dx,dz,dt){
     let y=world.height(p.x,p.z)+p.lift
     const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.13)||1
@@ -142,7 +146,7 @@ export class VillageSurface {
       if(base>y+step)return
       const next=this.floor(x,z,base,y+step)
       const feet=Math.max(next,y)
-      if(this.blocked(x,z,feet+step,feet+1.12))return
+      if(this.blocked(x,z,feet+step,feet+(p.prone?.62:1.12)))return
       if(!p.crouch&&this.blocked(x,z,feet+1.12,feet+1.68))p.crouch=true
       p.x=x;p.z=z;y=Math.max(y,next)
     }

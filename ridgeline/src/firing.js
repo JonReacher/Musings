@@ -21,7 +21,7 @@ export function startCycle(p,w){
 }
 
 export function beginReload(sim,p,changeLoad=false){
-  if(!p||p.transport!=null||p.hp<=0||p.zoom||p.melee||p.vault)return false
+  if(!p||p.bandage||p.transport!=null||p.hp<=0||p.zoom||p.melee||p.vault)return false
   const w=weaponFor(p)
   if(changeLoad){
     if(p.burst||p.attending!=null||sim.friendlies.some(u=>u.reviver===p.id))return false
@@ -63,7 +63,7 @@ export function shotSpread(p,w){
     (p.moving>2?w.motionSpread:1)*loads[loadFor(p)].spread
 }
 export function discharge(sim,p){
-  if(!p||p.hp<=0||p.cool>0||p.vault||p.melee||p.zoom)return
+  if(!p||p.bandage||p.hp<=0||p.cool>0||p.vault||p.melee||p.zoom)return
   if(p.reload){
     if(!p.ammo||!weaponFor(p).pellets)return
     cancelReload(p)

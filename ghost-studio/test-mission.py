@@ -80,8 +80,11 @@ def exercise(browser):
     assert button('mission-apply').is_disabled()
     field('regularSeconds').fill('4.5')
     field('veteranMax').fill('64')
+    assert field('bleedSeconds').get_attribute('placeholder') == '30'
+    field('bleedSeconds').fill('28')
+    field('criticalBlood').fill('35')
     click('mission-apply')
-    assert draft() == dict(blank, firefight=dict(regularSeconds=4.5, veteranMax=64))
+    assert draft() == dict(blank, firefight=dict(regularSeconds=4.5, veteranMax=64, bleedSeconds=28, criticalBlood=35))
     click('undo')
     assert draft() == blank
     click('mission')

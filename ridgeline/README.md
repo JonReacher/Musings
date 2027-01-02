@@ -160,7 +160,7 @@ Each commander leads **two AI soldiers**. Alpha starts with **Vega** and **Pike*
 
 Co-op uses your lead and the first two squadmate loadouts. Your last two loadouts stay saved for solo missions, where you still command two pairs.
 
-1. Both leaders should load the same build. This update uses co-op protocol 16. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
+1. Both leaders should load the same build. This update uses co-op protocol 17. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
@@ -223,15 +223,19 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 
 **Enemy sight.** On every difficulty, enemies can engage exposed soldiers out to **250 ft (76.2 m)**. Crouching makes you harder to spot at the edge of a patrol’s view. Use brush, smoke or solid cover to break contact. Newly engaged enemies begin with wide fire for 6 seconds on Scout, 4 on Regular or 3 on Veteran. Their aim then tightens over about five seconds in the open. Take cover, go prone or pin the shooter before that happens. A lucky early hit can still kill. See [firefight tuning](GUNPLAY.md#firefight-tuning).
 
-**Surviving contact.** Soldiers have 60 HP and no passive healing. Damage depends on the load, the projectile's energy at impact and the part of the body it hits. A standard M4A1 chest hit deals 47 damage at 10 m and 42 at 100 m. A single Barrett M107A1 chest hit can drop a full-health soldier across Siesta Village. Patrols and both squads use the same rules. Allies try to wait before crossing your line of fire, but friendly fire counts. A bullet that hits a downed soldier kills them immediately, even during a revive. Difficulty changes enemy perception and accuracy. See the [Armory comparison](ARMORY.md#read-the-comparison) and [enemy classes](ARMORY.md#enemy-intel).
+**Surviving contact.** Alpha and Bravo soldiers start with 60 HP and 100% blood. A typical rifle wound gives you **30 seconds** before fatal blood loss. Get behind cover, call your orders and go prone. The health display shows remaining blood, time to bleed out and bandage progress. Severe hits and further wounds shorten the window. A direct hit can still put you down, and some head hits kill outright. Friendly fire counts. Patrols still take the full [ballistic damage](ARMORY.md#read-the-comparison).
+
+**Stop the bleeding.** Stay still and hold **K**, **Alt + Mouse 4** or Xbox **X then A** together for **3 seconds**. Lower your sights first. Moving, aiming, firing, releasing the buttons or taking a fresh hit interrupts treatment. Any kit can bandage without spending a field dressing. Stabilizing stops the clock. Lost HP and blood stay lost until further care.
+
+**Critical wounds.** As blood falls, movement slows, aim wavers and the primary becomes harder to raise and control. At **30% blood** you drop it and draw your sidearm. After stabilization and a Rifleman’s dressing bring you above 30%, return to your weapon and press **E** or Xbox **A** to recover it with its remaining ammunition. Only the owner can pick it up. See [wounds and treatment](GUNPLAY.md#wounds-and-treatment).
 
 **Switch weapons** with keyboard **Y** or tap Xbox **Y**. The second weapon row shows the stowed firearm and its ammunition. Each weapon keeps its own loaded rounds and reserve. Swapping interrupts a reload.
 
 **Switch soldiers** with keyboard **Z** while unaimed or double-tap Xbox **Y**. This cycles through standing soldiers, even while you’re down. You can also press 4–7 in solo or 4–5 in co-op for the current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Both weapons, equipment charges, health, ammo and position stay with each soldier. The pair keeps its orders.
 
-A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. Soldiers can rescue a downed leader under cover. After the fight, followers automatically revive nearby squadmates. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
+A downed soldier has **at most 20 seconds** for rescue. Active blood loss can leave less time. Another bullet kills even during treatment. A revive restores HP and stops bleeding while preserving the current blood level. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. Soldiers can rescue a downed leader under cover. After the fight, followers automatically revive nearby squadmates. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
 
-**After contact.** Once the squad has a couple of quiet seconds, Riflemen use field dressings for wounds of 15 HP or more and Support brings ammunition to soldiers running low. Each pair staggers routine reloads. These actions use the soldiers’ own supplies. [Squad setup](SQUAD_SETUP.md#equipment-and-orders) covers treatment range and charges.
+**After contact.** Once the squad has a couple of quiet seconds, Riflemen use field dressings on stabilized soldiers at or below 45 HP or 70% blood and Support brings ammunition to soldiers running low. Each pair staggers routine reloads. These actions use the soldiers’ own supplies. [Squad setup](SQUAD_SETUP.md#equipment-and-orders) covers treatment range and charges.
 
 **Vision.** Press **O** or release **LT** and hold **D-pad down** for half a second. Each press cycles from normal sight to green night vision, white-hot thermal and back to normal. Night vision brings out detail in shade. Thermal shows exposed people through gaps in cover. Friends, guards and the captive all give off heat. Switching vision never marks a target or changes your teammate’s view. The mode stays on when you switch soldiers and resets on deployment.
 
@@ -257,7 +261,8 @@ These are the defaults. Use **Settings → Bindings** to customize them.
 | Switch variable optic power | N or scroll while aiming | Hold LT and tap View |
 | Night vision / thermal / normal | O | Release LT and hold D-pad down for half a second |
 | Mount a fitted bipod | Aim while still at a flat ledge | Hold LT while still at a flat ledge |
-| Go prone or rise | G | X + B with sights down |
+| Go prone or rise | G or Alt + middle click | X + B with sights down |
+| Bandage | Hold K or Alt + Mouse 4 | Hold X then immediately hold A with sights down |
 | Crouch and sprint | C and Shift | B and click LS while moving forward without aiming |
 | ID a guard or remove their number | Hold right click and press Z | Hold LT and click LS on target |
 | Clear selected IDs | Backspace | While aiming with LT, hold LS off target |

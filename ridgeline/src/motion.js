@@ -28,7 +28,7 @@ export function resetMotion(a,id){
 
 function helping(sim,u){
   if(!sim||u.side>=2||u.hp<=0)return false
-  if(assisting(sim,u))return true
+  if(u.bandage||assisting(sim,u))return true
   for(const other of sim.friendlies)if(other.reviver===u.id)return true
   return false
 }

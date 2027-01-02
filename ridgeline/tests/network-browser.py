@@ -92,7 +92,7 @@ def check(browser):
     }""")
     assert typed == "P7NTJ9M8"
     pair(a, b)
-    assert b.evaluate("outbox.map(p=>JSON.parse(p)).find(p=>p.t==='ask').v") == 16
+    assert b.evaluate("outbox.map(p=>JSON.parse(p)).find(p=>p.t==='ask').v") == 17
     flush(a, b)
     assert a.evaluate("testGame.net.pending===endpoint")
     assert b.evaluate("testGame.net.stage==='requested'")
@@ -305,7 +305,7 @@ def check(browser):
         assert page.evaluate("testGame.sim.players[1].zoom===3")
     a.evaluate("""()=>{
       const s=testGame.sim,casualty=s.players[1]
-      s.damage(s.guards[0],casualty,60,true)
+      s.damage(s.guards[0],casualty,60,false,'blast')
       casualty.down=19.97
     }""")
     sync_frames()

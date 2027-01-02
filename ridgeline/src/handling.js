@@ -1,3 +1,4 @@
+import {handlingCost,severity} from './firefight.js'
 import {braced} from './arsenal.js'
 import {weaponFor} from './kits.js'
 import {clamp} from './world.js'
@@ -13,7 +14,7 @@ export function advanceSight(p,input,dt){
     resetSight(p)
     return
   }
-  p.sightTime=p.aim&&!p.reload?(p.sightTime||0)+dt:0
+  p.sightTime=p.aim&&!p.reload?(p.sightTime||0)+dt/handlingCost(p):0
   const decay=Math.exp(-(weaponFor(p).automatic?.recovery??10)*dt)
   p.rise=p.rise>.000001?p.rise*decay:0
   p.drift=Math.abs(p.drift)>.000001?p.drift*decay:0
@@ -38,6 +39,7 @@ export function recoilStrength(sim,p){
 // One impulse per discharge, after launch (including multi-pellet rounds).
 // Deterministic lateral variation needs no extra draws from the shot RNG.
 export function recoil(p,w,ammo,strength=1){
+  strength*=handlingCost(p)
   const profile=w.automatic,scale=w.kick*braced(w,p)*(p.crouch?.8:1)*(p.aim?1:1.35)*strength
   const kick=.006*scale
   p.rise=Math.min(.024*strength,(p.rise||0)+kick)
@@ -68,6 +70,11 @@ export function sightAngles(p,input=p){
     const amount=p.suppression*(p.aim?.0052:.0065)
     yaw+=amount*(.72*Math.sin(9.7*phase+.7)+.28*Math.sin(16.2*phase))
     pitch+=amount*(.76*Math.sin(11.4*phase+1.8)+.24*Math.sin(19*phase+.5))
+  }
+  if(p.blood<100){
+    const t=p.woundTime,amount=severity(p)*p.medical.swayMrad*.001*handlingCost(p)
+    yaw+=amount*(.7*Math.sin(6*t+.4)+.3*Math.sin(17*t))
+    pitch+=amount*(.6*Math.cos(8*t)+.4*Math.cos(15*t))
   }
   const t=p.sightTime
   if(t>0&&p.aim&&!p.reload){

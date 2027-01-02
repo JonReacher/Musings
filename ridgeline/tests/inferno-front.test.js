@@ -45,7 +45,7 @@ test('Rangers neither inherit command nor prevent a defeat',()=>{
   const s=new Mission(infernoMap())
   const ranger=s.battlefield.teams[0][0]
   assert.equal(s.switchSoldier(0,ranger.id),false)
-  for(const u of s.friendlies)s.damage(s.guards[0],u,MAX_HP)
+  for(const u of s.friendlies)s.damage(s.guards[0],u,MAX_HP,false,'blast')
   s.step(1/30)
   assert.equal(s.status,'lost')
   assert(ranger.hp>0)

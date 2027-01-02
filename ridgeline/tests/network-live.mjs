@@ -4,6 +4,7 @@
  *
  *   npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0 ws@8 https-proxy-agent@9
  *   node tests/network-live.mjs --direct
+ *   node tests/network-live.mjs --direct --injury
  *   node tests/network-live.mjs --direct --forces
  *   node tests/network-live.mjs --direct --story
  *   node tests/network-live.mjs --direct --cinder
@@ -178,6 +179,22 @@ async function connectDirect(map,night,selection,edit=false){
 }
 // Exercise the actual manual offer and answer, including on machines where
 // a headless browser cannot gather ICE candidates. No public broker is used.
+async function injury(){
+  const [h,g]=await connectDirect({...emptyMap(),firefight:{bleedSeconds:12,bandageSeconds:2}})
+  const a=h.app.sim,b=g.app.sim,p=a.players[1],q=b.players[1],tick=stepTogether(h,g)
+  a.damage({side:2,x:0,z:20},p,48)
+  const crawl={...neutral(),prone:true,z:1}
+  for(let i=0;i<240;i++)await tick(neutral(),i<30?crawl:{...crawl,z:0})
+  h.sendState()
+  await until(()=>q.drop&&b.time>=a.time-.006)
+  assert(p.prone&&q.prone&&q.drawn&&q.bleeding)
+  assert.deepEqual(q.drop,p.drop)
+  for(let i=0;i<61;i++)await tick(neutral(),{...crawl,z:0,bandage:true})
+  h.sendState()
+  await until(()=>!q.bleeding&&b.time>=a.time-.006)
+  assert(q.blood===p.blood&&p.blood<30)
+  console.log('Native WebRTC synchronized crawling, critical drop and stabilization.')
+}
 async function infernoFire(){
   const [h,g]=await connectDirect(infernoMap())
   const a=h.app.sim,b=g.app.sim,p=a.players[1],guest=b.players[1]
@@ -929,7 +946,7 @@ async function handoff(h,g){
   h.sendState()
   await until(()=>guest.players[1].name==='Vale')
   const casualty=host.players[1]
-  host.damage(host.guards[0],casualty,60,true)
+  host.damage(host.guards[0],casualty,60,false,'blast')
   casualty.down=19.97
   h.step(1/30,neutral());h.step(1/30,neutral())
   await until(()=>guest.players[1].name==='Knox')
@@ -991,7 +1008,8 @@ async function broker(){
 }
 let status=0
 try{
-  if(mode==='--direct'&&process.argv.includes('--forces'))await forceOperation()
+  if(mode==='--direct'&&process.argv.includes('--injury'))await injury()
+  else if(mode==='--direct'&&process.argv.includes('--forces'))await forceOperation()
   else if(mode==='--direct'&&process.argv.includes('--story'))await storyOperation()
   else if(mode==='--direct'&&process.argv.includes('--cinder'))await cinderOperation()
   else if(mode==='--direct')await direct()

@@ -41,7 +41,8 @@ function coverCrossing(battleSeed){
 }
 
 test('all cases and extraction remain playable with both armies, barrages and secondary goals live',()=>{
-  const sim=coverCrossing(3)
+  // Seed 2 includes both a successful and a failed secondary objective.
+  const sim=coverCrossing(2)
   playCases(sim)
   assert.equal(sim.stats.shots,0)
   assert(sim.battlefield.stats.objectives.secured>0)
@@ -87,7 +88,7 @@ function playCases(sim,retry=false){
     if(retry&&site===sim.intel.at(-1)){
       // Exercise the real injury and interruption path independently of hit probability.
       assert(site.search)
-      sim.damage(sim.guards.find(g=>g.hp),first.helper,first.helper.hp)
+      sim.damage(sim.guards.find(g=>g.hp)??sim.guards[0],first.helper,first.helper.hp,false,'blast')
     }
     wait(100)
     if(retry&&!site.done){

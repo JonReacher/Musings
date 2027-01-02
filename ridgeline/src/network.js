@@ -47,7 +47,7 @@ import {Relay,hasRelay} from './relay.js'
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
 // Both peers must agree on movement intent, sync IDs and the two fire rules.
-const VERSION=16
+const VERSION=17
 // The first terrain build sent boolean true. Its one-cell rock faces have
 // different collision, so negotiate the sampler without excluding older
 // clients from original missions or Siesta.
@@ -160,7 +160,8 @@ async function makeExchange(pc,desc){
 
 function inputPacket(i,seq,actor){
   return [seq,Math.round(i.x*1000),Math.round(i.z*1000),Math.round(i.yaw*10000),Math.round(i.pitch*10000),
-    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)|(i.tool?16:0)|(i.prone?128:0)|(i.lean<0?32:i.lean>0?64:0),
+    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)|(i.tool?16:0)|
+    (i.lean<0?32:i.lean>0?64:0)|(i.prone?128:0)|(i.bandage?256:0),
     actor,i.revive??-1,i.zoom||0,...(i.zero?[i.zero,i.clicks]:[])]
 }
 export function decodeInput(data){
@@ -170,7 +171,7 @@ export function decodeInput(data){
   return {seq,...(zero?{zero,clicks}:{}),x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
     actor,revive:revive>=0&&revive<2*COOP_ROSTER_SIZE?revive:null,zoom:OPTICS.includes(zoom)?zoom:0,
     lean:Number(!!(b&64))-Number(!!(b&32)),
-    pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),prone:!!(b&128),sprint:!!(b&8),tool:!!(b&16)}
+    pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),prone:!!(b&128),bandage:!!(b&256),sprint:!!(b&8),tool:!!(b&16)}
 }
 // Keep each trigger or tool sample, including the actions that followed it.
 // Shed stale movement first, then samples taken inside a firing interval.
@@ -208,6 +209,31 @@ function readLoads(u,value){
   u.primaryLoad=value&3
   u.sideLoad=(value>>2)&3
   u.nextLoad=value<16?null:(value>>4)-1
+}
+// The immutable builds travel with the soldier. Only a dropped primary
+// needs coordinates and its detached ammunition, including on reconnect.
+function packMedical(u){
+  if(u.blood===100&&!u.drop)return null
+  const d=u.drop
+  return [u.blood,u.bleeding,u.bandage,quant(u.woundTime,1000),
+    ...(d?[d.x,d.z,d.y,d.ammo,d.reserve]:[])]
+}
+function validMedical(row,bound,vals,primary,rules){
+  if(row===null)return true
+  if(!Array.isArray(row)||![4,9].includes(row.length)||!row.every(Number.isFinite))return false
+  const [blood,rate,progress,clock,x,z,y,ammo,reserve]=row
+  if(blood<0||blood>100||rate<0||rate>100||progress<0||progress>=rules.bandageSeconds||
+    progress&&(!rate||!vals[3])||!blood&&!(vals[4]&16)||clock<0||!Number.isSafeInteger(clock))return false
+  if(row.length===4)return !vals[3]||blood>rules.criticalBlood
+  return vals[DRAWN_INDEX]===1&&!vals[STOWED_INDEX]&&!vals[SPARE_INDEX]&&
+    Math.max(Math.abs(x),Math.abs(z))<=bound&&Math.abs(y)<=1000&&
+    Number.isInteger(ammo)&&ammo>=0&&ammo<=primary.mag&&
+    Number.isInteger(reserve)&&reserve>=0&&reserve<=primary.reserve
+}
+function readMedical(u,row){
+  const [blood,bleeding,bandage,clock,x,z,y,ammo,reserve]=row??[100,0,0,0]
+  u.blood=blood;u.bleeding=bleeding;u.bandage=bandage;u.woundTime=clock/1000
+  u.drop=x==null?null:{x,z,y,ammo,reserve}
 }
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
@@ -511,7 +537,7 @@ function validJeeps(sim,rows,units){
     return sim.rosters[side].every(u=>{
       const values=units[u.id]
       return !(mask & (1<<(values[SLOT_INDEX]+1)))||
-        values[3]>0&&!(values[4]&16)&&values.length===SOLDIER_FIELDS
+        values[3]>0&&!(values[4]&144)&&values.length===SOLDIER_FIELDS
     })
   })
 }
@@ -535,7 +561,7 @@ export function snapshot(sim,ack){
     quant(p.suppression,1e5),quant(p.pressureHold,1e5),quant(p.pressureTime,1e5),
     quant(p.pressureYaw,1e4),quant(p.pressurePitch,1e4)]
   return {t:'state',ack,sight,squadRange:sim.squadRange,pressure:[sim.humanSuppression,sim.aiSuppression],wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
-    sites:packSites(sim.environmentFx),loads:sim.friendlies.map(packLoads),
+    sites:packSites(sim.environmentFx),loads:sim.friendlies.map(packLoads),medical:sim.friendlies.map(packMedical),
     grenades:packGrenades(sim),
     ...(sim.jeeps.length?{jeeps:sim.jeeps.map(v=>packJeep(sim,v))}:{}),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
@@ -701,7 +727,7 @@ export class Replica {
     // Reserve each audible round until the host supplies a new ammo count.
     // Shot events can arrive a tick before the corresponding snapshot.
     const roundsLeft=p.ammo-this.predictedShots.length-this.confirmedShots
-    if(p.transport==null&&!this.swapSeq&&p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&(p.reload<=0||gun.pellets)&&p.cool<=0&&local.fire&&!local.tool&&(gun.automatic||this.age-this.shotAt+1e-8>=shotSteps(gun)/30)){
+    if(p.transport==null&&!p.bandage&&!this.swapSeq&&p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&(p.reload<=0||gun.pellets)&&p.cool<=0&&local.fire&&!local.tool&&(gun.automatic||this.age-this.shotAt+1e-8>=shotSteps(gun)/30)){
       // Recoil and audio happen now. Only server hits, damage and ammo are accepted.
       tick.ammo=roundsLeft-1
       if(gun.automatic)startCycle(p,gun)
@@ -735,6 +761,7 @@ export class Replica {
     if(report)territory.report=report
     if(!Array.isArray(data.loads)||data.loads.length!==sim.friendlies.length||
       !data.loads.every(v=>Number.isInteger(v)&&v>=0&&v<80))return false
+    if(!Array.isArray(data.medical)||data.medical.length!==sim.friendlies.length)return false
     if(!validGrenades(sim,data.grenades))return false
     // A damaged carrier and an intact truck both send 1, but only a
     // carrier can send 2. Validate all state before changing either squad.
@@ -748,7 +775,7 @@ export class Replica {
       if(!Array.isArray(vals)||!vals.every(Number.isFinite))return false
       const flags=vals[4]
       if(!Number.isInteger(flags)||flags<0||flags>255)return false
-      if(flags&128&&sim.units[j].side>=2)return false
+      if(flags&128&&(!(flags&1)||flags&18||!vals[3]||sim.units[j].side===3))return false
       if(sim.units[j].battle){
         // Reinforcements recycle only the fixed autonomous slots. A missed
         // update can span either transition or a complete replacement.
@@ -766,7 +793,7 @@ export class Replica {
         if(vals.length!==SOLDIER_FIELDS&&vals.length!==SOLDIER_FIELDS+VAULT_FIELDS&&
           !(sim.world.village&&vals.length===SOLDIER_FIELDS+VAULT_FIELDS+2))return false
         const [lean,mount]=vals.slice(33,35)
-        if(flags&128&&(!(flags&1)||flags&18||vals[SLOT_INDEX]!==-1||lean||mount||vals.length!==SOLDIER_FIELDS))return false
+        if(flags&128&&(lean||mount||vals.length!==SOLDIER_FIELDS))return false
         if(!Number.isInteger(lean)||Math.abs(lean)>1000||!Number.isInteger(mount)||
           mount&&(mount<990||mount>1770||lean))return false
         if(!Number.isInteger(vals[KIT_INDEX])||!kits[vals[KIT_INDEX]])return false
@@ -781,11 +808,15 @@ export class Replica {
       const slots=roster.map(u=>data.units[u.id][SLOT_INDEX])
       if(new Set(slots).size!==roster.length||!slots.every(slot=>Number.isInteger(slot)&&slot>=-1&&slot<roster.length-1))return false
     }
+    for(const [i,u] of sim.friendlies.entries()){
+      if(!validMedical(data.medical[i],sim.world.bound,data.units[u.id],builds[u.id].primary,sim.firefight))return false
+    }
     if(!validJeeps(sim,data.jeeps,data.units))return false
     if(sim.intel&&(!Array.isArray(data.intel)||data.intel.length!==sim.intel.length||
       !sim.intel.every((_,i)=>validCase(sim,data.intel[i],data.units))))return false
     for(const [index,u] of sim.friendlies.entries()){
       readLoads(u,data.loads[index])
+      readMedical(u,data.medical[index])
       Object.assign(u,builds[u.id])
       u.slot=data.units[u.id][SLOT_INDEX]
       u.kit=kits[data.units[u.id][KIT_INDEX]]
@@ -898,8 +929,8 @@ export class Replica {
         p.x=next.x;p.z=next.z
         if(this.initial||changed)p.yaw=next.yaw
         p.sightTime=num(data.sight?.[0],0,1e10)/1000
-        p.rise=num(data.sight?.[1],0,24000)/1e6
-        p.drift=num(data.sight?.[2],-6000,6000)/1e6
+        p.rise=num(data.sight?.[1],0,48000)/1e6
+        p.drift=num(data.sight?.[2],-12000,12000)/1e6
         p.climb=num(data.sight?.[3],0,50000)/1e6
         p.restPitch=num(data.sight?.[4],0,5000)/1e6
         p.follow=num(data.sight?.[5],0,200000)/1e6

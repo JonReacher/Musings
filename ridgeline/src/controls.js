@@ -438,6 +438,7 @@ export class Controls{
       i.z=clamp(k('KeyW')-k('KeyS')+throttle,-1,1)
       i.zoom=this.zoom
       i.tool=this.tool
+      i.bandage=this.router.held('bandage')
       if(this.grenade!=null)i.grenade=this.grenade
       if(this.throwAge!=null){
         i.throwAge=this.throwAge

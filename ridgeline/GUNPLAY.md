@@ -65,9 +65,28 @@ A guard starts tracking once the rifle turns onto a visible opponent. The initia
 
 [Engagement](src/engagement.js) keeps separate sight time for each shooter and target. Only live tracking advances it. After the opening, a smooth curve approaches the ceiling. Movement on either side, weapon dispersion at range, weak contrast and suppression slow the correction and erode established aim. The [six exposure samples](COMBAT_COVER.md) at discharge limit both retained progress and current precision. Changing targets gives no transferable aim. Time away decays the previous solution exponentially, with a fresh start after 1.5 seconds. A radio report can direct covering fire to a location without building aim.
 
-- **Break the silhouette.** Press **G** or **X + B** with sights down to go prone. Crawl at 0.85 m/s with the eyes at 0.46 m. Head, torso and leg volumes follow the facing and terrain. Lean and ledge mounting are unavailable. Dropping to crouch retains 78% of tracked time. Dropping prone retains 22% and reduces precision while low. Each transition rearms after five seconds continuously above that stance.
+- **Break the silhouette.** Press **G**, **Alt + middle click** or **X + B** with sights down to go prone. Crawl at 0.85 m/s with the eyes at 0.46 m. Head, torso and leg volumes follow the facing and terrain. Lean and ledge mounting are unavailable. Dropping to crouch retains 78% of tracked time. Dropping prone retains 22% and reduces precision while low. Each transition rearms after five seconds continuously above that stance.
 - **Concentrated fire.** Each autonomous shooter gets full precision up to two recent shooters on one body. Beyond that, multiply by two divided by the number firing at that target in the past two seconds. Rounds still pass, strike scenery and endanger nearby soldiers. Autonomous friendly sections share the timing with a 60% ceiling. Ordered squadmates keep their normal preparation and remain vulnerable to suppression. Mounted guns use the same progression against infantry. Vehicle duels and explosive damage keep their own rules.
-- **Co-op.** Protocol 16 requires matching builds. The host owns aim history, flight, injury, suppression and AI reactions. Both peers load the same map overrides. Bravo predicts crawling and recovery with the shared rules. Snapshots correct stance, intensity, hold time and incoming direction. Solo Story checkpoints preserve tracking, and replacement soldiers start fresh.
+- **Co-op.** Protocol 17 requires matching builds. The host owns aim history, flight, injury, suppression and AI reactions. Both peers load the same map overrides. Bravo predicts crawling and recovery with the shared rules. Snapshots correct stance, intensity, hold time and incoming direction. Solo Story checkpoints preserve tracking, and replacement soldiers start fresh.
+
+Followers crawl with a prone leader. Wounded squadmates under pressure and heavily suppressed patrols can also drop on their own. Independent infantry in Project Inferno can go prone under intense suppression. The engine checks space for shoulders, hips and boots around solid obstacles. In Canal Village the crawl profile clears low openings down to 0.62 m, and the soldier stays low until there is room to rise.
+
+### Wounds and treatment
+
+Alpha and Bravo track impact trauma (60 HP) and blood (100%) separately. The [engine](src/injury.js) uses damage after range, cover and hit zone adjustments to classify each wound. For hostile gunfire up to 25 damage, the full amount comes off HP. Above that, add 16% of the excess to 25, rounded to the nearest point, up to 35 HP total. Body hits of 120 or more, friendly fire and blasts retain full trauma. Surviving a friendly round or blast can also start bleeding. By default 5% of hostile head hits kill outright. Patrols and independent battlefield infantry retain direct damage and existing stealth lethality, without running additional treatment logic for every combatant.
+
+| Wound from full blood | Initial loss | Loss per second | Time to death without care |
+| --- | ---: | ---: | ---: |
+| Light, below 35 damage | 5 | 1.5 | 63.3 s |
+| Serious, 35 to below 70 | 10 | 3 | 30 s |
+| Severe, 70 or above or a surviving head hit | 16 | 4.8 | 17.5 s |
+
+A fresh hit adds its initial loss and rate to the existing wound. The serious rate is 90 divided by `bleedSeconds`, with light and severe rates scaled by 0.5 and 1.6. The HUD shows remaining blood and rounds the time left up to whole seconds. Zero blood kills immediately. A soldier downed by trauma has the shorter of the remaining blood window and the 20-second rescue window. A five-second revive restores HP and stops bleeding at the current blood level.
+
+- **Stabilize.** Leave vehicles, find cover, lower sights and hold **K**, **Alt + Mouse 4** or Xbox **X then A** together for three seconds. Movement, firing, aiming, equipment use, reviving, a new wound or releasing the control interrupts progress. Blood continues to drain until treatment finishes. AI squadmates can bandage during a lull, while ducking behind cover or at critical blood once immediate stress subsides.
+- **Manage the injury.** Lost blood linearly increases sway and slows movement up to the critical threshold. A primary takes longer to aim and has extra recoil and sway. Bandaging is available to every kit and leaves these penalties in place. There is no passive recovery. A separate [Rifleman field dressing](SQUAD_SETUP.md#equipment-and-orders) restores up to 30 HP and 30 blood points to stabilized soldiers in reach.
+- **Recover the primary.** At 30% blood a conscious soldier drops the primary and draws the sidearm. The host keeps the exact weapon build, load, magazine and reserve with the owner. Resupply cannot refill a detached weapon. Stabilize and get above critical blood, then use **E** or Xbox **A** within 1.8 m with a clear path to the weapon. Squad AI can pick up its own weapon in reach.
+- **Co-op.** Health, bleeding, treatment progress and drops belong to the soldier through handoffs and reconnects. The guest sends held input. The host validates actions and sends the resulting state over protocol 17. Both builds must match.
 
 ### Authoring
 
@@ -80,6 +99,15 @@ Open **Ghost Studio → Mission → Firefight tuning**. Blank fields inherit [th
 | `opening` | 1 percent | 0–5 |
 | `ramp` | 5 seconds | 1–20 |
 | `recovery` | 1.45 seconds | 0.25–5 |
+| `bleedSeconds` | 30 seconds | 10–90 |
+| `bandageSeconds` | 3 seconds | 1–8 |
+| `seriousHit` | 35 damage | 20–45 |
+| `severeHit` | 70 damage | 50–120 |
+| `fatalHead` | 5 percent | 0–100 |
+| `criticalBlood` | 30 percent | 10–50 |
+| `slowPercent` | 45 percent | 0–75 |
+| `swayMrad` | 9 milliradians | 0–25 |
+| `primaryPenalty` | 65 percent | 0–100 |
 
 From the repository root, use Node 24 to inspect the limits or tune a copy.
 
@@ -110,9 +138,19 @@ Run `node --test tests/handling.test.js tests/suppression.test.js tests/inferno-
 
 ## Firefight regression checks
 
-Run `node --test ridgeline/tests/{firefight,engagement,suppression,cover,network,motion}.test.js ghost-studio/test-firefight.mjs` from the repository root. The live patrol trial starts everyone alerted at 25 m with the commander stationary, alone and exposed. Across 40 seeds per group on Regular, one guard downed the commander once in the first four seconds. Eight and 32 guards recorded no early downs. All groups downed the commander within 20 seconds on every seed. Average times were 8.51, 7.46 and 7.50 seconds respectively. Cover, moving targets, team spacing and different weapons can change those results.
+From the repository root run `node --test ridgeline/tests/{injury,firefight,engagement,suppression,cover,network,motion,village-traversal}.test.js ghost-studio/test-firefight.mjs`. From `ridgeline/` run `npm run build:qa`, `node tests/preferences-browser.mjs` and `python3 tests/network-browser.py` for the controller, HUD and two-browser scenarios. With the native test runtime installed, run `node tests/network-live.mjs --direct --injury` for local WebRTC.
 
-In two AI-only Cinder Lane runs, seeds 47 and 48 ended in enemy holds after 4:11 and 8:13. The same seeds on Phase 1 ended after 2:17 and 2:30. Both revised runs remain shorter than the original city pacing goal. These two runs cannot establish a win rate. Replay with `node tests/territory-trials.mjs --map missions/cinder-inferno.json --modes ai --seed 47 --rounds 2 --jobs 2 --seconds 2700` from `ridgeline/`.
+The [retreat trial](tests/injury.test.js) starts a lone commander on Regular facing alerted patrols at 25 m. After the first live hit, allow 10 ticks to react (one third of a second), sprint toward a wall about 6 m away for 34 ticks, drop prone and bandage for 90 ticks. Success requires survival, no active bleeding and full cover from every guard. The comparison trial keeps the commander exposed and stationary.
+
+| Guards | Survived first hit | Reached cover and stabilized | Mean time until down if stationary |
+| ---: | ---: | ---: | ---: |
+| 1 | 40/40 | 36/40 | 8.78 s |
+| 8 | 40/40 | 33/40 | 8.13 s |
+| 32 | 40/40 | 31/40 | 8.15 s |
+
+Every stationary run ended in a casualty within 20 seconds. None fell in the first four seconds. Another 20 runs with a scripted serious wound, movement to cover and a squad order all ended in stabilization. These are fixed-seed checks of one encounter. Spacing, terrain, weapons and difficulty can change the outcome.
+
+In two Phase 2 AI-only Cinder Lane runs, seeds 47 and 48 ended in enemy holds after 4:11 and 8:13. The same seeds on Phase 1 ended after 2:17 and 2:30. Both revised runs remain shorter than the original city pacing goal. These two runs cannot establish a win rate. Replay with `node tests/territory-trials.mjs --map missions/cinder-inferno.json --modes ai --seed 47 --rounds 2 --jobs 2 --seconds 2700` from `ridgeline/`.
 
 ## Historical Cinder Lane balance check before progressive aim
 

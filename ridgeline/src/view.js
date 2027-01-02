@@ -1,3 +1,4 @@
+import {handlingCost} from './firefight.js'
 import {poseJeeps,drawJeeps,driverCamera} from './jeep-model.js'
 import {sightAngles,recoilStrength} from './handling.js'
 import {strength} from './suppression.js'
@@ -328,7 +329,7 @@ export class View {
     const alive=p.hp>0,motion=this.settings.motion?1:0
     this.feedback.suppression=Math.min(this.feedback.suppression,alive?strength(sim.humanSuppression):0)
     const zoom=alive?p.zoom:0
-    const treating=sim.friendlies.some(u=>u.reviver===p.id)
+    const treating=p.bandage||sim.friendlies.some(u=>u.reviver===p.id)
     const spec=weaponFor(p),tool=input.tool&&!!p.kit
     const jeep=sim.jeeps[p.transport]
     poseJeeps(this,alpha)
@@ -338,7 +339,7 @@ export class View {
     // the sight when the authoritative weapon changes on this screen.
     if(this.drawn!==p.drawn){this.aim=this.kick=0;this.drawn=p.drawn}
     const raise=input.aim&&ready
-    this.aim=lerp(this.aim,raise?1:0,1-Math.exp(-dt*(raise&&!tool?18*spec.handling:18)))
+    this.aim=lerp(this.aim,raise?1:0,1-Math.exp(-dt*(raise&&!tool?18*spec.handling/handlingCost(p):18)))
     this.walk=lerp(this.walk,Math.min(1,p.moving*.28),1-Math.exp(-dt*11))
     this.crouch=lerp(this.crouch,alive?(p.crouch?1:0):1.94,1-Math.exp(-dt*14))
     this.step+=dt*p.moving*2.48

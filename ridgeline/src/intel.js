@@ -19,7 +19,7 @@ export function objectiveSite(s,side){
   return target??s.extract
 }
 function ready(s,u,site){
-  return u?.hp>0&&!u.melee&&!u.vault&&u.rescue==null&&u.attending==null&&u.reviver==null&&
+  return u?.hp>0&&!u.bandage&&!u.melee&&!u.vault&&u.rescue==null&&u.attending==null&&u.reviver==null&&
     s.world.roomAt(u.x,u.z)===s.world.roomAt(site.x,site.z)&&s.inReach(u,site)&&s.world.clear(u,site,.04)
 }
 export function searchLabel(s,site){
