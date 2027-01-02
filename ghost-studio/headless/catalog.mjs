@@ -1,9 +1,19 @@
+import {featureFields} from './landscape-actions.mjs'
+import {featureTypes,featureSettings} from '../src/features.js'
+import {emptyMap,actors,singles,MAX_GUARDS} from '../../ridgeline/src/world.js'
+import {editableMap} from '../../ridgeline/src/editor-state.js'
+import {studioTemplates} from '../src/templates.js'
+import {labels} from '../src/trigger-options.js'
+import {collection} from '../src/effect-collection.js'
 import {actions} from './actions.mjs'
 import {fieldPins,mirrorKeys} from '../src/force-field.js'
 import {fieldDefaults,forceLimits,forceRanges,garrisonPresets,policies,groupFields} from '../../ridgeline/src/forces/format.js'
 import {effects} from '../../ridgeline/src/studio-effects.js'
-import {cueModes,MAX_CUES} from '../../ridgeline/src/studio-cues.js'
+import {cueModes,defaultCue,MAX_CUES} from '../../ridgeline/src/studio-cues.js'
 import {effectPresets} from '../src/effect-presets.js'
+import {directorPreview} from '../src/battle-draft.js'
+import {environmentDefaults} from '../../ridgeline/src/environment.js'
+import {fogPresets} from '../../ridgeline/src/fog.js'
 import {startTerritory} from '../src/territory-draft.js'
 import {infernoMap} from '../../ridgeline/src/inferno/map.js'
 import {barrageKinds,incidentKinds,taskKinds} from '../../ridgeline/src/inferno/config.js'
@@ -22,8 +32,19 @@ import {siteTypes,siteOptions} from './sites.mjs'
 import {brushes,schema} from './recipe.mjs'
 import {budgetKeys} from './validate.mjs'
 
+function templates(){
+  return Object.fromEntries(studioTemplates().map(([map,description])=>[
+    normalize(map.name).replace(/[^a-z0-9]+/g,'-'),{map,description}
+  ]))
+}
+export function template(key){
+  const all=templates()
+  if(!Object.hasOwn(all,key))throw Error('Choose a template from catalog templates.')
+  return editableMap(all[key].map)
+}
+
 export function catalog(topic,key){
-  const topics=['schema','assets','packs','sites','biomes','terrain','operations','effects','presets','battlefield','forces','actions','budget']
+  const topics=['schema','templates','assets','markers','packs','sites','biomes','features','terrain','environment','operations','library','effects','triggers','presets','battlefield','forces','actions','budget']
   if(!topic)return topics
   const lookup=(entries,describe=x=>x.name)=>{
     if(!key)return Object.fromEntries(Object.entries(entries).map(([k,s])=>[k,describe(s)]))
@@ -31,6 +52,12 @@ export function catalog(topic,key){
     return entries[key]
   }
   if(topic==='schema')return key?lookup(schema):Object.keys(schema)
+  if(topic==='templates')return lookup(Object.fromEntries(Object.entries(templates()).map(([id,{map,description}])=>
+    [id,{name:map.name,version:map.version,description,items:map.items.length,groups:map.forces?.groups.length}])))
+  if(topic==='markers')return lookup(Object.fromEntries([...singles,...actors].map(k=>[k,{
+    name:fieldTypes[k][0],required:singles.includes(k),combinedLimit:actors.includes(k)?MAX_GUARDS:undefined,
+    apply:{op:'asset.place',kind:k,at:[20,0],...(k==='patrol'?{to:[25,0]}:{})}
+  }])))
   if(topic==='assets')return assetGroups.flatMap(([group,keys])=>keys.flatMap(k=>{
     if(k==='road')return []
     const [name,width,depth,height]=fieldTypes[k]
@@ -42,12 +69,31 @@ export function catalog(topic,key){
   if(topic==='packs')return key?{...packPreset({},key),notes:packs[key][4]}:lookup(packs,a=>a[0])
   if(topic==='biomes')return key?{...populationSettings({seed:1}),biome:key,keepGrades:false,...lookup(biomes)}:lookup(biomes)
   if(topic==='sites')return key?{...lookup(siteTypes),options:siteOptions}:lookup(siteTypes)
+  if(topic==='environment'){
+    const entries={defaults:environmentDefaults,fog:fogPresets,visibility:'0 or whole metres from 25 to 500',
+      time:['day','night'],exposure:[60,140],fixtures:[true,false],sky:['alpine','desert'],backdrop:['pines','open']}
+    return key?lookup(entries):entries
+  }
   if(topic==='terrain')return {size:mapSizes,base:terrainBases,wallSmoothing:wallSmoothingLevels,brushes:Object.keys(brushes),
     grassDensity:[0,150],grassZones:{fields:['x','z','radius','density'],max:maxGrassZones},
     waterBodies:{kinds:Object.keys(waterSizes),radius:[7,48],level:[-49,69],fields:['kind','x','z','radius','level','seed'],max:maxWaters},
     relief:[50,150],range:[minGrade/100,maxGrade/100],roads:roadNames,fire:fireNames}
-  if(topic==='effects')return lookup(Object.fromEntries(effects.map(e=>[e.id,{...e,modes:cueModes(e.id),maxCues:MAX_CUES}])))
+  if(topic==='triggers')return lookup(Object.fromEntries(Object.entries(labels).map(([kind,name])=>[kind,{
+    name,trigger:kind==='schedule'?null:{kind,...(kind==='enter'&&{radius:12}),...(kind==='threshold'&&{threshold:1})},
+    ...(kind==='enter'&&{radius:[1,100]}),...(kind==='threshold'&&{threshold:[.1,2]}),
+    ...(['capture','loss'].includes(kind)&&{point:'Optional 0, 1 or 2'})
+  }])))
+  if(topic==='library')return lookup(Object.fromEntries(collection.map(e=>[e.id,e])))
+  if(topic==='effects')return lookup(Object.fromEntries(effects.map(e=>[e.id,{
+    ...e,modes:cueModes(e.id),defaults:defaultCue(e.id),maxCues:MAX_CUES
+  }])))
   if(topic==='presets')return lookup(Object.fromEntries(effectPresets.map(p=>[p.name,p])),p=>p.cues.length)
+  if(topic==='features')return lookup(Object.fromEntries(Object.entries(featureTypes).map(([kind,info])=>{
+    const fields=featureFields(kind),settings=featureSettings(emptyMap(),kind)
+    const defaults=Object.fromEntries(fields.filter(k=>k in settings).map(k=>[k,k==='seed'?'map seed':
+      k==='count'&&info.group==='nature'?'by region and map size':k==='count'&&kind==='grass'?'map density':settings[k]]))
+    return [kind,{...info,fields,defaults,apply:{op:'feature.place',kind,options:{count:info.count}}}]
+  })))
   if(topic==='actions')return key?lookup(actions):actions
   if(topic==='forces'){
     const entries={policies,fields:groupFields,presets:garrisonPresets,
@@ -69,7 +115,8 @@ export function catalog(topic,key){
   }
   if(topic==='battlefield'){
     const example=infernoMap()
-    const entries={presets,vehicles:mobileLabel,barrages:barrageKinds,events:incidentKinds,objectives:taskKinds,
+    const phases=Object.fromEntries(Object.keys(presets).map(id=>[id,directorPreview(id)]))
+    const entries={presets,phases,vehicles:mobileLabel,barrages:barrageKinds,events:incidentKinds,objectives:taskKinds,
       example:example.battlefield,territory:startTerritory(example,example.battlefield).territory}
     return key?lookup(entries):entries
   }

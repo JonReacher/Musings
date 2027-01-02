@@ -165,3 +165,24 @@ test('one-shot triggers survive frame budget deferral without repeating or queui
   frame(.2);frame(.3);frame(.4,0,[{type:'alarm'}])
   assert.deepEqual(calls.map(c=>c.x),Array.from({length:60},(_,i)=>i))
 })
+
+test('explicit forces use actual slot changes for wave cues on both peers',()=>{
+  for(const side of [0,1]){
+    const {sim,frame,calls}=stage([{...on('wave',5),interval:1}])
+    sim.map.forces={version:1,groups:[]}
+    const units=[{hp:100},{hp:0},{hp:0}]
+    sim.battlefield={points:[],units}
+    frame(0,side)
+    frame(2,side)
+    assert.equal(calls.length,0)
+    units[1].hp=units[2].hp=100
+    frame(3,side)
+    frame(5,side)
+    assert.equal(calls.length,1)
+    units[1].hp=0
+    frame(6,side)
+    units[1].hp=100
+    frame(7,side)
+    assert.equal(calls.length,2)
+  }
+})

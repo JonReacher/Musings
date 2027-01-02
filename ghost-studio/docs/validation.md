@@ -11,6 +11,12 @@ node ghost-studio/level.mjs validate moved.json
 
 The CLI checks a generated mission against its embedded recipe budget. An explicit `--budget` object or JSON file replaces those limits. An error gives a nonzero exit. Builds and edits are checked before saving. Use `--draft` to save an invalid candidate for inspection. Always choose a new destination.
 
+## Editor previews
+
+`node ghost-studio/level.mjs apply ghost-studio/examples/forces/ashbrook.json --preview --actions '[{"op":"map.cost","at":[20,0]},{"op":"effect.inspect"}]'` runs the same static checks as a saved edit. Read each step in `results`. A disabled or unavailable trigger can be inspected before play. `effect.trigger` warns about enabled cues with no current source. An intentionally unused cue may stay in a draft.
+
+Feature and population actions reject partial results unless `allowPartial:true` is supplied. Review the actual count and proposed items in the error's `result` object. Zero matches still fails. A missing shelter on a disabled group warns until the group is enabled, when it blocks deployment. The [authoring guide](STUDIO_PARITY.md) lists each placement and survey command.
+
 ## AI & Forces
 
 `node ghost-studio/level.mjs inspect ghost-studio/examples/forces/alder-green.json --forces` lists the same doors, allocations, capacities and AI budgets as the panel. Errors include unknown IDs, duplicate assignments, conflicting posts, unwalkable routes and shortfalls. A warning on combined peak demand means a wave may need to queue. Disabled groups do not claim actors. See [authoring](AI_FORCES.md) for revision and repair examples.

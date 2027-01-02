@@ -8,7 +8,7 @@ import {effectPresets} from './effect-presets.js'
 // The sample is always identified as one isolated cue in the preview.
 const support={
   tank:['Tank fire','combat.blast','Move an armored unit along a clear lane and engage detected targets.'],
-  apc:['Armored carrier','audio.tracks','Carry infantry forward and unload at an available squad slot.'],
+  apc:['Armored carrier','audio.tracks','Provide mobile cover. Legacy battles can also unload infantry.'],
   heli:['Helicopter pass','combat.round','Fly a low pass with a mounted weapon.'],
   mg:['Machine gun','combat.muzzle','Place an emplacement and aim its firing arc.']
 }

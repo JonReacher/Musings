@@ -50,12 +50,14 @@ export function resolveForces(r,point,fields,digest,groups){
         throw Error(key+' · Use a named site with automatic allocation.')
       if(g.posts!==undefined&&visible!==undefined||patrols!==undefined&&visible===undefined)
         throw Error(key+' · Choose explicit posts or generated visible and patrols counts.')
+      if(g.posts!==undefined&&!Array.isArray(g.posts))throw Error(key+'.posts must be a list.')
       if(g.posts!==undefined)g.posts=g.posts.map(p=>{
         const q=pin(p,['to','r'])
         if(q.to!==undefined)q.to=pin(q.to)
         return q
       })
     }else for(const k of ['starts','gates','route','destinations']){
+      if(g[k]!==undefined&&!Array.isArray(g[k]))throw Error(key+'.'+k+' must be a list.')
       if(g[k]!==undefined)g[k]=g[k].map(p=>pin(p,k==='gates'||k==='destinations'?['radius']:[]))
     }
     const spec=cleanForces({version:1,groups:[g]},r.size/2).groups[0]
@@ -87,12 +89,14 @@ export function placeForces(data,before,prior,plan,changed,notes){
     else for(const g of groups)if(g.shelters?.some(s=>s.building===item.forceId)&&!changed.has('forces.'+g.id))
       throw Error('Replacing '+item.forceId+' affects '+g.name+'. Reassign the building or use --regen forces.'+g.id+' with automatic allocation.')
   }
-  for(const g of groups)for(const s of g.shelters??[]){
+  // A removed binding on an untouched group is a repairable error, not
+  // permission to attach the next prop that happens to have its old name.
+  const requested=groups.filter(g=>changed.has('forces.'+g.id)&&g.policy==='garrison')
+  for(const g of requested)for(const s of g.shelters??[]){
     if(data.items.some(o=>o.forceId===s.building))continue
     const item=data.items.find(o=>o.gs==='props.'+s.building)
     if(item&&!item.forceId)item.forceId=s.building
   }
-  const requested=groups.filter(g=>changed.has('forces.'+g.id)&&g.policy==='garrison')
   if(!requested.length)return
   const scene=forceScene(editableMap(data))
   for(const g of requested){

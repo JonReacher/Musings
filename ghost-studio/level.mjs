@@ -8,18 +8,19 @@ import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {editorJSON} from '../ridgeline/src/editor-state.js'
 import {parse} from './src/files.js'
-import {catalog} from './headless/catalog.mjs'
+import {catalog,template} from './headless/catalog.mjs'
 import {patch,edit} from './headless/edit.mjs'
 import {produce,provenance,open,adopt,verify} from './headless/produce.mjs'
 import {validate,repair} from './headless/validate.mjs'
 
 const usage={
-  catalog:'[schema|assets|packs|biomes|sites|terrain|operations|effects|presets|battlefield|forces|actions|budget] [query]',
+  catalog:'[schema|templates|assets|markers|packs|biomes|sites|features|terrain|environment|operations|library|effects|triggers|presets|battlefield|forces|actions|budget] [query]',
+  template:'NAME -o FILE',
   build:'RECIPE -o FILE [--set path=value] [--patch JSON_OR_FILE]',
   batch:'RECIPE... -o DIR [--seeds 1,2 | --rolls 1,2]',
   update:'MISSION -o FILE [--recipe RECIPE] [--set path=value] [--patch JSON_OR_FILE] [--regen sites.id]',
   adopt:'MISSION -o FILE',
-  apply:'MISSION --actions JSON_ARRAY_OR_FILE -o FILE',
+  apply:'MISSION --actions JSON_ARRAY_OR_FILE [--preview | -o FILE]',
   edit:'MISSION -o FILE [--set path=value] [--patch JSON_OR_FILE]',
   verify:'MISSION',
   inspect:'MISSION [--recipe-only | --kind ASSET | --forces]',
@@ -38,7 +39,7 @@ const object=v=>v.trim().startsWith('{')?parse(v):json(v)
 const string={type:'string'},bool={type:'boolean'}
 function options(){
   return parseArgs({allowPositionals:true,options:{
-  out:{...string,short:'o'},patch:string,actions:string,set:{...string,multiple:true},budget:string,limit:string,
+  out:{...string,short:'o'},patch:string,actions:string,preview:bool,set:{...string,multiple:true},budget:string,limit:string,
   regen:{...string,multiple:true},seeds:string,rolls:string,item:string,end:bool,radius:string,kind:string,
   operation:string,seed:string,seconds:string,fire:string,side:string,coop:bool,recipe:string,'recipe-only':bool,help:bool,forces:bool,runtime:bool,draft:bool,id:string
   }})
@@ -67,6 +68,9 @@ function save(path,result){
   const {map,...summary}=result
   const original=editorJSON(map),data=v.runtime?JSON.stringify(map):original
   const check=report(data,original)
+  if(v.preview)return {preview:true,...summary,...check,
+    ...(summary.actions.some(a=>a.startsWith('force.'))&&{forces:inspectForces(map)}),
+    ...(summary.actions.some(a=>a.startsWith('battlefield.'))&&{battlefield:map.battlefield??null})}
   if(check.ok||v.draft)write(path,data)
   return {output:check.ok||v.draft?path:null,...summary,...check}
 }
@@ -111,8 +115,8 @@ async function run(){
   if(!command||v.help||command==='help')return usage
   if(!Object.hasOwn(usage,command)||['browser','options'].includes(command))throw Error('Run level.mjs help for commands.')
   const enabled={
-    verify:[],combat:['operation','seed','seconds','fire','side','coop'],walk:['operation','seed','coop'],catalog:[],build:['patch','set'],batch:['seeds','rolls','patch','set'],update:['recipe','regen','patch','set'],
-    adopt:[],apply:['actions'],edit:['patch','set'],inspect:['kind','recipe-only','limit','forces'],validate:[],repair:['item','radius','end'],
+    verify:[],combat:['operation','seed','seconds','fire','side','coop'],walk:['operation','seed','coop'],catalog:[],template:[],build:['patch','set'],batch:['seeds','rolls','patch','set'],update:['recipe','regen','patch','set'],
+    adopt:[],apply:['actions','preview'],edit:['patch','set'],inspect:['kind','recipe-only','limit','forces'],validate:[],repair:['item','radius','end'],
     export:['runtime'],integrate:['id']
   }[command]
   if(!['catalog','inspect','verify','combat','walk'].includes(command))enabled.push('budget','limit')
@@ -125,8 +129,10 @@ async function run(){
     return catalog(...files)
   }
   if(!file||command!=='batch'&&files.length!==1)throw Error(command+' '+usage[command])
-  if(!v.out&&!['validate','inspect','verify','combat','walk','integrate'].includes(command))throw Error('Provide -o with a new destination.')
+  if(v.preview&&(v.out||v.draft))throw Error('Use --preview alone, without -o or --draft.')
+  if(!v.out&&!v.preview&&!['validate','inspect','verify','combat','walk','integrate'].includes(command))throw Error('Provide -o with a new destination.')
   if(command==='batch')return batch()
+  if(command==='template')return save(v.out,{map:template(file)})
   if(command==='build')return build(json(file),v.out)
   const source=text(file)
   if(command==='verify')return verify(open(source))
@@ -169,6 +175,6 @@ try{
   console.log(JSON.stringify(result))
   if(result.ok===false)process.exitCode=1
 }catch(e){
-  console.log(JSON.stringify({ok:false,error:e.message,...(e.issue?{issues:[e.issue]}:{})}))
+  console.log(JSON.stringify({ok:false,error:e.message,...(e.issue?{issues:[e.issue]}:{}),...(e.result?{result:e.result}:{})}))
   process.exitCode=1
 }

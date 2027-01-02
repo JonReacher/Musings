@@ -1,25 +1,6 @@
 import {esc} from '../../ridgeline/src/ui.js'
-import {actors} from '../../ridgeline/src/world.js'
+import {labels,available} from './trigger-options.js'
 import {editorFields} from '../../ridgeline/src/editor-state.js'
-import {VEHICLES} from '../../ridgeline/src/kits.js'
-
-const labels={
-  schedule:'On schedule',enter:'Player enters area',alarm:'Alarm raised',
-  capture:'Rangers capture a position',loss:'Rangers lose a position',
-  destroyed:'Vehicle destroyed',wave:'Reinforcements arrive',
-  threshold:'Director intensity rises',impact:'Barrage impact'
-}
-
-function available(map,selection){
-  const battle=map.battlefield
-  return {
-    schedule:true,enter:selection.every(c=>c.mode!=='global'),
-    alarm:map.items.some(o=>actors.includes(o.k)),
-    capture:!!battle,loss:!!battle,wave:!!battle,
-    destroyed:map.items.some(o=>Object.hasOwn(VEHICLES,o.k))||!!battle?.vehicles?.length,
-    threshold:!!battle?.preset,impact:!!battle?.barrages?.length
-  }
-}
 
 const option=(key,text,selected,enabled=true)=>
   `<option value="${esc(key)}"${selected?' selected':''}${enabled?'':' disabled'}>${esc(text)}</option>`

@@ -18,6 +18,8 @@ npm --prefix ridgeline run build -- --studio
 
 Rebuild the ignored QA fixture after changing Commander. Reuse it across missions and seed changes.
 
+For the [AI & Forces](AI_FORCES.md) release-page round trip, build both pages with `npm --prefix ridgeline run build`, then run `python3 ghost-studio/test-forces.py`. Use `FORCE_SHOTS=/tmp/force-panels python3 ghost-studio/test-forces.py` for panel captures. This uses Playwright on the actual controls and download paths, including a fresh Ashbrook recipe, edits in both directions, save and reload, objective changes and solo deployment. It compares quiet and loud fixed-seed host runs separately. Use the two-profile check below for guest input.
+
 ```sh
 file=ghost-studio/examples/iron-junction.json
 python3 ghost-studio/headless/browser.py "$file"

@@ -14,6 +14,15 @@ export function mirrorField(source,target){
 export function fieldOwners(layer,v){
   return layer.groups.filter(g=>g.policy==='territorial'&&g.faction===factionNames[v.f])
 }
+// When a second formation would make the implicit choice ambiguous,
+// record the old owner before adding it. Leave other routes untouched.
+export function retainOwners(map,layer,links,faction){
+  for(const [i,v] of (map.battlefield?.vehicles??[]).entries()){
+    if(links[i]||faction!==factionNames[v.f])continue
+    const owners=fieldOwners(layer,v)
+    if(owners.length===1)links[i]=owners[0].id
+  }
+}
 function nextId(groups){return availableId('group-',new Set(groups.map(o=>o.id)))}
 
 export function copyGroup(layer,g,id=nextId(layer.groups)){

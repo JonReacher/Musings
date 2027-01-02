@@ -3,7 +3,8 @@ import {esc} from '../../ridgeline/src/ui.js'
 import {factions,sidePins} from './territory-draft.js'
 import {mapBound} from '../../ridgeline/src/world.js'
 import {barrageKinds,incidentKinds} from '../../ridgeline/src/inferno/config.js'
-import {presets,startDirector,advanceDirector} from '../../ridgeline/src/inferno/director.js'
+import {directorPreview} from './battle-draft.js'
+import {presets} from '../../ridgeline/src/inferno/director.js'
 
 const incidents={
   breakthrough:['Tank breakthrough','An enemy tank needs a clear route through the position and beyond it.'],
@@ -27,40 +28,27 @@ const select=(key,label,value,choices,numeric=false,wide=false)=>
   `<label ${wide?full:''}>${label}<select data-battle-field="${key}"${numeric?' data-number':''}>${choices.map(([k,text])=>
     `<option value="${esc(k)}"${k===(value??'')?' selected':''}>${esc(text)}</option>`).join('')}</select></label>`
 
-// Exercise the real phase transitions on a private, empty front, with a
-// healthy observer so mission pressure cannot interrupt the phase sequence.
 // Cache only display text. No entries refer to editor or game objects.
 const readouts=new Map()
-function readout(preset,territorial){
-  const key=territorial?'territory/'+preset:preset
+function readout(preset,territorial,explicit){
+  const key=explicit?'forces/'+preset:territorial?'territory/'+preset:preset
   if(readouts.has(key))return readouts.get(key)
-  const b={config:{preset},seed:0,points:[],groups:[],units:[],vehicles:[],batteries:[],nextWave:[]}
-  const sim={battlefield:b,time:0,players:[],friendlies:[{hp:100}],emit(){}}
-  startDirector(sim)
+  const stages=directorPreview(preset)
   const channels={infantry:'Infantry',armor:'Armor',reinforcements:'Waves',artillery:'Artillery',events:'Events',
     ambient:'Ambience',environment:'Smoke / flare',audio:'Audio'}
-  if(territorial){
-    delete channels.infantry
-    delete channels.reinforcements
-  }
-  const stages=[]
-  for(let i=0;i<4;i++){
-    const d=b.director
-    stages.push({...d})
-    sim.time=d.until
-    if(i<3)advanceDirector(sim)
-  }
+  if(territorial||explicit)delete channels.infantry
+  if(territorial&&!explicit)delete channels.reinforcements
   const row=(name,format)=>`<tr><th scope="row" style="text-align:left">${name}</th>${stages.map(d=>`<td>${format(d)}</td>`).join('')}</tr>`
   const html=`<h3>Phase multipliers</h3>
     <div style="grid-column:1/-1;overflow:auto">
       <table style="width:100%;font:400 .88rem/1.4 var(--body);text-align:right;font-variant-numeric:tabular-nums">
         <thead class="sea"><tr><th></th>${stages.map(d=>`<th scope="col">${title(d.phase)}</th>`).join('')}</tr></thead>
-        <tbody>${row('Base time',d=>presets[preset][d.phase]+' s')}
+        <tbody>${row('Base time',d=>d.seconds+' s')}
         ${Object.entries(channels).map(([key,name])=>row(name,d=>+d[key].toFixed(2))).join('')}</tbody>
       </table>
     </div>
-    <small>Each phase can run up to 30% longer. ${territorial?'Both sides keep the same wave schedule through a lull.':'Heavy losses, searches or extraction can bring a lull forward. Rally favors the weaker side.'} Surge can call a fresh salvo.</small>
-    <small>The preset links these rates. ${territorial?'':'Infantry limits replacements. '}Audio scales the background mix. Player volume and combat warnings take priority.</small>`
+    <small>Each phase can run up to 30% longer. ${explicit?'Waves set the tempo for participating garrisons. Participating formations hold arrivals during lulls and keep their authored intervals.':territorial?'Both sides keep the same wave schedule through a lull.':'Heavy losses, searches or extraction can bring a lull forward. Rally favors the weaker side.'} Surge can call a fresh salvo.</small>
+    <small>The preset links these rates. ${territorial||explicit?'':'Infantry limits replacements. '}Audio scales the background mix. Player volume and combat warnings take priority.</small>`
   readouts.set(key,html)
   return html
 }
@@ -73,7 +61,7 @@ function director(b,forces){
     ${number('squads','Squads per side',b.squads,1,8)}
     ${number('waveSeconds','Wave interval (s)',b.waveSeconds,6,180)}
     <small>Up to ${capacity} independent soldiers across both sides, including reserves. Wave timing varies by ±25%.</small>`}
-    ${Object.hasOwn(presets,b.preset)?readout(b.preset,!!b.territory):'<small>Manual timing keeps your schedules active without automatic lulls or surges. Choose a preset for adaptive pacing.</small>'}
+    ${Object.hasOwn(presets,b.preset)?readout(b.preset,!!b.territory,!!forces):'<small>Manual timing keeps your schedules active without automatic lulls or surges. Choose a preset for adaptive pacing.</small>'}
     <small>Set vehicle replacement time, barrage intervals and event frequency in their own sections.</small>`
 }
 

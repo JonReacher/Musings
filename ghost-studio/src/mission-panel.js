@@ -42,8 +42,9 @@ export function markerList(map,bound,preview=false){
 }
 
 export function objectiveInfo(editor,object,panel){
-  if(editor.map.battlefield?.territory&&['desk','prisoner','extract',...actors].includes(editor.kind)){
-    panel.querySelector('p').textContent='Inactive in Territorial Supremacy. Configure forces and the control zone in Battlefield.'
+  if(editor.map.battlefield?.territory&&(['desk','prisoner','extract'].includes(editor.kind)||
+      !editor.map.forces&&actors.includes(editor.kind))){
+    panel.querySelector('p').textContent='Inactive in Territorial Supremacy. Set the control zone in Battlefield.'
     return
   }
   if(!editor.map.collectIntel||!['desk','prisoner'].includes(editor.kind))return
@@ -64,7 +65,7 @@ export function objectiveInfo(editor,object,panel){
 // Use item indices, not proximity. An endpoint may share a grid square
 // (or even its exact position) with another enemy.
 export function enemyList(map,bound,preview=false){
-  if(map.battlefield?.territory)return ''
+  if(map.battlefield?.territory&&!map.forces)return ''
   const rows=[]
   let guards=0,patrols=0
   for(const [i,o] of map.items.entries()){
@@ -98,7 +99,7 @@ function settings(staged){
       <option value="intel">Collect intel</option>
       <option value="territory"${staged?' disabled':''}>Territorial Supremacy</option>
     </select></label>
-    ${staged?'<small>Territorial Supremacy requires a copy without staged operations.</small>':''}
+    ${staged?'<small>Add AI &amp; Forces to use a classic control objective alongside staged operations.</small>':''}
     <label class="field" title="This setting is for older releases. Both squads now start on Hold fire.">Legacy fire orders<select id="ed-mission-roe">
       <option value="free">Weapons free</option><option value="return">Return fire</option>
     </select></label>
@@ -142,7 +143,7 @@ function briefing(map,bound,status){
       ${map.forces?'<p>All active infantry count. Edit deployments in AI &amp; Forces.</p>':`<p>Opening forces · ${zone.sides.map(s=>s.start).join(' / ')}<br>Extra reserves · ${zone.sides.map(s=>s.reserve).join(' / ')}</p>`}
     </div>
     ${markerList(map,bound,true)}
-    ${map.forces?'<p>Use Battlefield → Use mission goals to return to rescue or intel. Staged operations keep their own objectives.</p>'+enemyList(map,bound,true):
+    ${map.forces?'<p>Select rescue or intel here to change the classic goal. Staged operations keep their own objectives.</p>'+enemyList(map,bound,true):
       '<p>Classic guards, cases, rescue and extraction stay in the file and are inactive. Use Battlefield for the zone, forces, support routes and pacing.</p>'}
     ${btn('Apply & edit battlefield','ed-mission-battle','pin','slim wide')}`
   const intel=map.collectIntel
@@ -176,7 +177,7 @@ export class MissionPanel{
     editor.cursor=null
     this.locked=$$('#screen .bar button:enabled,[data-do=ed-undo]:enabled,[data-do=ed-redo]:enabled')
     for(const b of this.locked)b.disabled=true
-    $('.ed-palette').insertAdjacentHTML('beforeend',pack?packSettings():settings(map.version===5))
+    $('.ed-palette').insertAdjacentHTML('beforeend',pack?packSettings():settings(map.version===5&&!map.forces&&!map.operations.every(op=>op.story)))
     $('.ed-inspector').insertAdjacentHTML('beforeend',`
       <div class="ed-mission-review">
         <div class="ed-mission-summary"></div>

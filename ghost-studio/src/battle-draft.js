@@ -3,7 +3,24 @@ import {editableMap,configureTheater,editorFields} from '../../ridgeline/src/edi
 import {mapSizes} from '../../ridgeline/src/landform.js'
 import {cleanBattlefield,barrageKinds,incidentKinds} from '../../ridgeline/src/inferno/config.js'
 import {planInteriors} from '../../ridgeline/src/rooms.js'
+import {presets,startDirector,advanceDirector} from '../../ridgeline/src/inferno/director.js'
 import {mobileLabel} from '../../ridgeline/src/inferno/hulls.js'
+
+// Exercise the actual transitions without mission pressure or gameplay.
+export function directorPreview(preset){
+  if(!Object.hasOwn(presets,preset))throw Error('Choose a Director preset.')
+  const b={config:{preset},seed:0,points:[],groups:[],units:[],vehicles:[],batteries:[],nextWave:[]}
+  const sim={battlefield:b,time:0,players:[],friendlies:[{hp:100}],emit(){}}
+  startDirector(sim)
+  const stages=[]
+  for(let i=0;i<4;i++){
+    const {phase,until,infantry,armor,reinforcements,artillery,events,ambient,environment,audio}=b.director
+    stages.push({phase,seconds:presets[preset][phase],infantry,armor,reinforcements,artillery,events,ambient,environment,audio})
+    sim.time=until
+    if(i<3)advanceDirector(sim)
+  }
+  return stages
+}
 
 // A panel holds its own copy until Apply. Never turn author fields into an
 // active battlefield, change pack settings or discard the operation layer.

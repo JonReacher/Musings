@@ -79,6 +79,7 @@ function changes(plan,previous,regenerate){
     }
     if(!keys.has(k))throw Error('Cannot regenerate '+k+'. Choose '+[...keys].join(', ')+'.')
     changed.add(k)
+    if(k==='forces')for(const id of plan.forces?.ids??[])changed.add('forces.'+id)
   }
   if(changed.has('mission')&&plan.operations.length)changed.add('operations')
   if(previous&&!plan.operations.length&&!previous.operations.length){

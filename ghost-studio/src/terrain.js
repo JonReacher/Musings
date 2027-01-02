@@ -59,6 +59,11 @@ function checkShrink(map,bound){
   }
   for(const line of map.roads)for(const p of line)if(outside(p,bound))
     throw Error('A trail would leave the map at '+p.x+', '+p.z+' m. Move its points first.')
+  for(const g of map.forces?.groups??[]){
+    if([g.area,...g.gates??[]].some(p=>outside(p,bound-p.radius))||
+      [...g.posts??[],...g.starts??[],...g.route??[],...g.destinations??[]].some(p=>outside(p,bound-1)||p.to&&outside(p.to,bound-1)))
+      throw Error(g.name+' would cross the edge. Move its markers or reduce its area in AI & Forces first.')
+  }
   // Include alternate areas and dormant markers. Reject the shrink while
   // Generate can still show the author which operation needs attention.
   if(map.version===5)cleanOperations(map,bound)
